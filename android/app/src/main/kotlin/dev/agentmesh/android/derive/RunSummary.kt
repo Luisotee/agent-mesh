@@ -53,7 +53,7 @@ fun modeSourceText(source: String, mode: String = "", project: String = ""): Str
 enum class Pace(val id: String, val label: String, val hint: String) {
     Patient("patient", "Patient", "No deadline: a fitting local model first, then free ones, waits for a busy local model or a free quota to reset instead of going paid"),
     Normal("normal", "Normal", en("Cheap first, never waits: a fitting local model first, then free ones, then the rest as they come; a busy local model or a spent free pool is skipped")),
-    Urgent("urgent", "Urgent", "Timed work: fast models first at the same band and effort, never a wait"),
+    Urgent("urgent", "Urgent", en("Timed work: fastest reliable models (local and metered free included), 1 fast review, lifts Economy to Balanced, never waits")),
 }
 
 fun normalizePace(id: String): String = when (id) {

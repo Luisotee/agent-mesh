@@ -681,9 +681,13 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		// two: extra slots are dropped, and a computed chain (one slot) is repeated so its next
 		// family takes the second place (`taken` keeps the families apart).
 		if key == "large" {
-			n := d.modeReviewersLargeMode(r, ln.mode)
+			n := d.modeReviewersLargeMode(r, ln)
 			if len(slots) > n {
-				notes = append(notes, fmt.Sprintf("a large PR gets %d reviewer(s) in this mode (`mode.%s.reviewers_large`): %d slot(s) dropped", n, d.resolveMode(r, ln.mode), len(slots)-n))
+				if d.resolvePace(r, ln.pace) == paceUrgent {
+					notes = append(notes, fmt.Sprintf("a large PR gets %d reviewer under urgent pace: %d slot(s) dropped", n, len(slots)-n))
+				} else {
+					notes = append(notes, fmt.Sprintf("a large PR gets %d reviewer(s) in this mode (`mode.%s.reviewers_large`): %d slot(s) dropped", n, d.resolveMode(r, ln.mode), len(slots)-n))
+				}
 				slots = slots[:n]
 			} else if computed && len(slots) == 1 {
 				for len(slots) < n {

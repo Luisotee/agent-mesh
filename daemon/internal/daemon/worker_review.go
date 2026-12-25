@@ -1287,8 +1287,12 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, repo, number, url
 			checks += "; the PR's head is not the one the security review read (commits after it, count unknown)"
 		}
 	}
-	return head + fmt.Sprintf("SETTLED: %s (%s); %d finding(s): %d agreed, %d other, %d disagreed (%d blocking declined); %s%s",
-		what, strings.Join(kinds, ", "), findings, agreed, other, disagreed, declinedBlocking, checks, late), "settled", true
+	urgentNote := ""
+	if skipped := d.urgentReviewSkipped(r, self.RunId, repo, last.Size, steps > 0); len(skipped) > 0 {
+		urgentNote = "; urgent skipped: " + strings.Join(skipped, ", ")
+	}
+	return head + fmt.Sprintf("SETTLED: %s (%s); %d finding(s): %d agreed, %d other, %d disagreed (%d blocking declined); %s%s%s",
+		what, strings.Join(kinds, ", "), findings, agreed, other, disagreed, declinedBlocking, checks, late, urgentNote), "settled", true
 }
 
 // relayHasFindings tells whether the relay's latest step left findings the author used (agreed with, or found

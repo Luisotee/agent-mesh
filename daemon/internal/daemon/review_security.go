@@ -181,22 +181,27 @@ func securityReported(r store.Reader, a *v1.Ask) bool {
 // computedSecurityChain is the computed security ordering when no chain/setting is pinned: the catalog's
 // (review, strong, strength) ranking for the repo. It is the one shared ordering for the security pass and
 // for `review.relay.security`'s computed slot — and it never reorders by price: a free model is a full
-// agent here, so no entry is demoted for being free (the old paid-first partition is gone).
-func (d *Daemon) computedSecurityChain(r store.Reader, repo string) []string {
-	return d.catalogReviewChain(r, routing.Strong, true, "", repo)
+// agent here, so no entry is demoted for being free (the old paid-first partition is gone). Under urgent pace,
+// the strong-rated candidates are ordered by speed without ever lowering the strong level.
+func (d *Daemon) computedSecurityChain(r store.Reader, runID, repo string) []string {
+	var ln lean
+	if p, _ := d.paceFor(r, runID, repo); p == paceUrgent {
+		ln = lean{pace: paceUrgent, run: runID}
+	}
+	return d.catalogReviewChainBand(r, routing.Strong, true, "", repo, ln)
 }
 
 // securityChain is the one slot of `review.security.chain` (a flat list of entries is read the same way),
 // or the computed ordering when none is pinned. repo is the PR's repo top, for a computed chain's
 // `repos.no_free_models` rule.
-func (d *Daemon) securityChain(r store.Reader, repo string) []string {
+func (d *Daemon) securityChain(r store.Reader, runID, repo string) []string {
 	v, err := d.Setting(r, "review.security.chain")
 	if err != nil {
 		return nil
 	}
 	slots, _ := v.([]any)
 	if len(slots) == 0 {
-		return d.computedSecurityChain(r, repo)
+		return d.computedSecurityChain(r, runID, repo)
 	}
 	if sl, ok := slots[0].([]any); ok {
 		var out []string
@@ -248,9 +253,13 @@ func roundFamilies(r store.Reader, pr string) map[string]bool {
 // reviews by default is used only when nothing else is usable (never lock the host out). ok is false with every
 // entry's reason in notes when none is usable.
 func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID, top, explicitTier string, author reviewerAuthor, taken map[string]bool) (reviewerPick, []string, bool) {
-	chain := d.securityChain(r, top)
+	chain := d.securityChain(r, runID, top)
 	if len(chain) == 0 {
 		return reviewerPick{}, []string{"`review.security.chain` names no reviewer"}, false
+	}
+	secLean := lean{run: runID}
+	if p, _ := d.paceFor(r, runID, top); p == paceUrgent {
+		secLean.pace = paceUrgent
 	}
 	tierBase := explicitTier
 	if tierBase == "" {
@@ -287,7 +296,7 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 		}
 		// A bare kind resolves to a model of a family the round hasn't had when one exists;
 		// a family the round did have is passed over across entries by the walk below.
-		p, ok := d.resolvePickBand(r, k, tier, top, off, "review_risky", taken, author, lean{run: runID})
+		p, ok := d.resolvePickBand(r, k, tier, top, off, "review_risky", taken, author, secLean)
 		if !ok {
 			return reviewerPick{}, e + " has no model to start on now"
 		}

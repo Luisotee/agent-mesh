@@ -79,6 +79,9 @@ const (
 	// localOutsideLinger is how long an engine stays "in outside use" after the last sight of it: short, since a
 	// wrong busy must not shut users out (and `local.order_release` may be longer for the order's own reasons).
 	localOutsideLinger = 2 * time.Minute
+	// defaultLocalLoadPenalty is the assumed cold-load duration added to urgent speed estimates when an asleep or
+	// loading local engine has not been timed waking yet.
+	defaultLocalLoadPenalty = 60 * time.Second
 )
 
 const localLoadingWhy = "the model is not loaded yet"
@@ -109,13 +112,14 @@ type localEngineRT struct {
 	told         bool      // the user was told it is down, so its return is told too
 	waking       chan struct{}
 	wakeSince    time.Time
-	failed       time.Time // its last start failed then (localRetryIn)
-	fails        int       // starts that failed in a row
-	failWhy      string    // why the last one failed
-	loadingSince time.Time // when this loading spell began (why is localLoadingWhy)
-	percent      float64   // how far the load is, where the engine says; 0 unknown
-	progressAt   time.Time // when the load last advanced (its start, or its percent grew)
-	restarted    bool      // this loading spell already got one stop+start
+	failed       time.Time     // its last start failed then (localRetryIn)
+	fails        int           // starts that failed in a row
+	failWhy      string        // why the last one failed
+	loadingSince time.Time     // when this loading spell began (why is localLoadingWhy)
+	percent      float64       // how far the load is, where the engine says; 0 unknown
+	progressAt   time.Time     // when the load last advanced (its start, or its percent grew)
+	restarted    bool          // this loading spell already got one stop+start
+	lastWakeDur  time.Duration // duration of the last cold start or loading wait, for urgent speed estimates
 
 	lastActive time.Time
 	counter    int64
@@ -205,7 +209,8 @@ type localView struct {
 	reserved bool
 	// heldUntil: when the GPU hold on the engine ends (zero: none). A patient pick waits for it (localWaitable); it is
 	// never woken before then.
-	heldUntil time.Time
+	heldUntil   time.Time
+	lastWakeDur time.Duration
 }
 
 // canWake reports whether a pick may count on the engine: up, starting, or startable (a `start`, and no failed start
@@ -432,7 +437,8 @@ func (d *Daemon) localViews() []localView {
 		out = append(out, localView{name: name, spec: e.spec, models: models, slots: e.slots, up: e.up, probed: e.probed,
 			off: lr.off[name], waking: e.waking != nil, stopping: e.stopDone != nil, why: e.why,
 			failed: e.failed, fails: e.fails, failWhy: e.failWhy, loading: loading, startingSince: since, percent: percent,
-			held: lr.held[name], heldUntil: lr.heldUntil[name], outside: now.Before(e.outsideUntil), reserved: lr.reserved[name] != ""})
+			held: lr.held[name], heldUntil: lr.heldUntil[name], outside: now.Before(e.outsideUntil), reserved: lr.reserved[name] != "",
+			lastWakeDur: e.lastWakeDur})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	for i := range out {
@@ -1390,12 +1396,27 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 		}
 		from = d.now()
 	}
+	startedAt := d.now()
+	noteWakeDur := func() {
+		dur := d.now().Sub(startedAt)
+		if dur < 5*time.Second {
+			dur = 5 * time.Second
+		} else if dur > localLoadMax {
+			dur = localLoadMax
+		}
+		lr.mu.Lock()
+		if e := lr.engines[name]; e != nil {
+			e.lastWakeDur = dur
+		}
+		lr.mu.Unlock()
+	}
 	// wait returns why the engine is still not up once nothing advanced for localWakeTimeout, "" when it is.
 	wait := func(from time.Time) (string, error) {
 		end := from.Add(localLoadMax)
 		for {
 			p := probeEngine(ctx, spec)
 			if p.why == "" {
+				noteWakeDur()
 				d.noteEngineProbe(ctx, name, p)
 				return "", nil
 			}
@@ -1453,6 +1474,43 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 		err = fmt.Errorf("%w; the old process may still run: its stop command failed: %v", err, stopErr)
 	}
 	return err
+}
+
+// localLoadPenalty is the estimated wait to load a local model before it can answer under urgent pace: 0 when an
+// enabled engine serving it is already up (or not probed yet), else the shortest measured wake time (remaining when
+// already loading) or defaultLocalLoadPenalty when never timed.
+func (d *Daemon) localLoadPenalty(model string) time.Duration {
+	if !isLocalModel(model) {
+		return 0
+	}
+	now := d.now()
+	var best time.Duration
+	for _, v := range d.localEnginesOf(model) {
+		if v.off || v.drain {
+			continue
+		}
+		if v.up || !v.probed {
+			return 0
+		}
+		if !v.canWake(now) {
+			continue
+		}
+		pen := v.lastWakeDur
+		if pen <= 0 {
+			pen = defaultLocalLoadPenalty
+		}
+		if (v.loading || v.waking) && !v.startingSince.IsZero() {
+			if rem := pen - now.Sub(v.startingSince); rem > 10*time.Second {
+				pen = rem
+			} else {
+				pen = 10 * time.Second
+			}
+		}
+		if best == 0 || pen < best {
+			best = pen
+		}
+	}
+	return best
 }
 
 // wakeLocal makes sure the engine of a local model is up before a launch on it: it starts an asleep engine and waits

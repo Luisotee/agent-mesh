@@ -540,7 +540,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	}
 	for _, c := range ranked {
 		cm := &v1.ChainModel{Model: routePickName(c.CLI, c.Model), Standing: standing(c)}
-		if pace == routing.PaceUrgent && !c.Local && !c.Free {
+		if pace == routing.PaceUrgent {
 			cm.Speed = d.speedEstimate(c.CLI, c.ID, kind, sizeName).text(kind, c.Fast)
 		}
 		chain = append(chain, cm)
@@ -549,7 +549,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	if waitNote != "" {
 		reason += "; " + waitNote
 	}
-	if pace == routing.PaceUrgent && !top.Local && !top.Free {
+	if pace == routing.PaceUrgent {
 		reason += "; urgent: " + d.speedEstimate(top.CLI, top.ID, kind, sizeName).text(kind, top.Fast)
 	}
 	// Agent work (plan, build, build_ui) is spawned, not called: the pick a spawn at this tier makes comes from the

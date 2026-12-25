@@ -14,6 +14,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 )
 
 // Urgent pace ranks the models of one fit by the time they take to finish this kind of job, measured from what
@@ -38,6 +39,8 @@ const (
 	speedMinCalls   = 20                  // calls F needs in the recent window
 	speedCallCap    = 10 * time.Minute    // a call longer than this is a stall, not a speed
 	speedBucketStep = 1.25                // expected times within 25% of each other rank as equal
+	speedReworkMin  = 5                   // finished/rework outcomes a cell needs before rework penalises its time
+	speedReworkMax  = 2.0                 // cap on the rework multiplier (1 + rework rate)
 )
 
 // speedCell is what busy time is grouped by: tasks of one kind at one level on one model of one CLI.
@@ -60,6 +63,7 @@ type speedSlow struct {
 type speedSnap struct {
 	cells   map[speedCell]speedStat
 	kinds   map[[2]string]speedStat // (kind, level) over every model; level "" is the kind alone
+	rework  map[speedCell]float64   // rework multiplier (1..speedReworkMax) when outcomes >= speedReworkMin
 	slow    map[string]speedSlow
 	builtAt time.Time
 }
@@ -67,11 +71,13 @@ type speedSnap struct {
 // speedEst is the expected time to finish one kind of job on a model.
 type speedEst struct {
 	haveB    bool
-	minutes  float64 // B (shrunk), before F
+	minutes  float64 // B (shrunk), before F and rework
 	n        int     // finished tasks behind B
 	haveF    bool
 	factor   float64 // F; 1 without it
-	expected float64 // minutes × factor
+	rework   float64 // rework multiplier from redos, non-infra failures and up-switches; 1 without enough data
+	loadMins float64 // cold-load minutes added when a local engine is asleep or loading
+	expected float64 // minutes × factor × rework + loadMins
 }
 
 type speedSample struct {
@@ -80,10 +86,19 @@ type speedSample struct {
 	mins float64
 }
 
+type speedOutcome struct {
+	at     time.Time
+	cell   speedCell
+	rework bool
+}
+
 type speedAgent struct {
-	model string
-	busy  time.Duration
-	since time.Time // WORKING since; zero while not
+	model    string
+	busy     time.Duration
+	since    time.Time // WORKING since; zero while not
+	redo     bool      // current task was sent with --redo: its done does not add a short speed sample
+	lastCell speedCell
+	hasLast  bool
 }
 
 type callPoint struct {
@@ -93,13 +108,14 @@ type callPoint struct {
 
 // speedState is the pass's own memory between runs (one goroutine, so no lock).
 type speedState struct {
-	started bool
-	seq     int64
-	agents  map[string]*speedAgent
-	samples []speedSample
-	cursors map[string]claude.CallCursor
-	claude  map[string][]callPoint
-	oc      map[string][]callPoint
+	started  bool
+	seq      int64
+	agents   map[string]*speedAgent
+	samples  []speedSample
+	outcomes []speedOutcome
+	cursors  map[string]claude.CallCursor
+	claude   map[string][]callPoint
+	oc       map[string][]callPoint
 }
 
 // speedCallKey is what the call times of a model are kept under. Claude's transcripts carry full ids
@@ -165,6 +181,7 @@ func (d *Daemon) speedEvents(ctx context.Context, st *speedState, now time.Time)
 		}
 		st.seq, st.started = seq, true
 	}
+	cat := d.catalog(r)
 	for ctx.Err() == nil {
 		evs, err := r.EventsAfter(st.seq, "", 2000)
 		if err != nil {
@@ -172,7 +189,7 @@ func (d *Daemon) speedEvents(ctx context.Context, st *speedState, now time.Time)
 			return
 		}
 		for _, ev := range evs {
-			st.apply(ev, func(id string) *v1.Agent {
+			st.apply(ev, cat, func(id string) *v1.Agent {
 				a, err := r.GetAgent(id)
 				if err != nil {
 					return nil
@@ -193,25 +210,65 @@ func (d *Daemon) speedEvents(ctx context.Context, st *speedState, now time.Time)
 		}
 	}
 	st.samples = keep
+	keepOut := st.outcomes[:0]
+	for _, o := range st.outcomes {
+		if o.at.After(cut) {
+			keepOut = append(keepOut, o)
+		}
+	}
+	st.outcomes = keepOut
+}
+
+func speedCellOf(a *v1.Agent, model string) (speedCell, bool) {
+	if a == nil || a.Kind == "" || model == "" {
+		return speedCell{}, false
+	}
+	level := a.ExecTier
+	if level == "" {
+		level = a.Tier
+	}
+	return speedCell{cli: a.Kind, model: model, kind: agentCatKind(a), level: level}, true
 }
 
 // apply folds one event in. An agent spawned before the window is not followed: its model at the time is not known.
-func (st *speedState) apply(ev *v1.Event, agent func(id string) *v1.Agent) {
+func (st *speedState) apply(ev *v1.Event, cat map[string]settings.CatalogModel, agent func(id string) *v1.Agent) {
 	at := ev.Time.AsTime()
 	switch p := ev.Payload.(type) {
 	case *v1.Event_AgentSpawned:
 		if a := p.AgentSpawned.GetAgent(); a != nil && a.Model != "" {
 			st.agents[a.Id] = &speedAgent{model: a.Model}
 		}
+	case *v1.Event_AgentReopenRequested:
+		ag := st.agents[ev.AgentId]
+		ro := p.AgentReopenRequested.GetReopen()
+		if ag == nil || ro == nil || ro.Model == "" || ro.Model == ag.model || ro.Why != "moved" {
+			return
+		}
+		by := ro.GetRequestedBy().GetClass()
+		if by != v1.ActorClass_ACTOR_CLASS_ROOT && by != v1.ActorClass_ACTOR_CLASS_DEVICE {
+			return
+		}
+		if a := agent(ev.AgentId); a != nil && isWorker(a) {
+			job := agentCatKind(a)
+			oldLvl, oldOK := ratingOf(cat, a.Kind, ag.model, job)
+			newLvl, newOK := ratingOf(cat, a.Kind, ro.Model, job)
+			if oldOK && newOK && newLvl > oldLvl {
+				if cell, ok := speedCellOf(a, ag.model); ok {
+					st.outcomes = append(st.outcomes, speedOutcome{at: at, cell: cell, rework: true})
+				}
+			}
+		}
 	case *v1.Event_AgentReopened:
 		ag := st.agents[ev.AgentId]
 		if ro := p.AgentReopened.GetReopen(); ag != nil && ro.GetModel() != "" && ro.Model != ag.model {
 			// The model changed: the time to finish counts from here, on the model that finishes.
 			ag.model = ro.Model
+			ag.redo = false
 			ag.restart(at)
 		}
 	case *v1.Event_AgentPhaseChanged:
 		if ag := st.agents[ev.AgentId]; ag != nil && p.AgentPhaseChanged.To == v1.AgentPhase_AGENT_PHASE_EXECUTING {
+			ag.redo = false
 			ag.restart(at) // an approved plan: the build is what this model is timed on
 		}
 	case *v1.Event_AgentStateChanged:
@@ -231,10 +288,28 @@ func (st *speedState) apply(ev *v1.Event, agent func(id string) *v1.Agent) {
 		switch m.GetType() {
 		case v1.MessageType_MESSAGE_TYPE_TASK:
 			if ag := st.agents[m.ToId]; ag != nil {
+				if m.GetRedo() {
+					ag.redo = true
+					if ag.hasLast {
+						// Credit the send-back to the model whose work was sent back; do not reward it with a short redo sample.
+						st.outcomes = append(st.outcomes, speedOutcome{at: at, cell: ag.lastCell, rework: true})
+					}
+				} else {
+					ag.redo = false
+				}
 				ag.restart(at)
 			}
 		case v1.MessageType_MESSAGE_TYPE_FAILED:
 			if ag := st.agents[m.GetFrom().GetId()]; ag != nil {
+				ag.close(at, false)
+				if !ratingsInfraFailRE.MatchString(m.Body) {
+					if a := agent(m.From.Id); a != nil && isWorker(a) {
+						if cell, ok := speedCellOf(a, ag.model); ok {
+							st.outcomes = append(st.outcomes, speedOutcome{at: at, cell: cell, rework: true})
+						}
+					}
+				}
+				ag.redo = false
 				ag.restart(at)
 			}
 		case v1.MessageType_MESSAGE_TYPE_DONE:
@@ -244,20 +319,19 @@ func (st *speedState) apply(ev *v1.Event, agent func(id string) *v1.Agent) {
 			}
 			ag.close(at, true)
 			busy := ag.busy
+			wasRedo := ag.redo
+			ag.redo = false
 			ag.restart(at)
-			if busy < speedMinBusy {
+			if wasRedo || busy < speedMinBusy {
 				return
 			}
-			a := agent(m.From.Id)
-			if a == nil || a.Kind == "" {
+			cell, ok := speedCellOf(agent(m.From.Id), ag.model)
+			if !ok {
 				return
 			}
-			level := a.ExecTier
-			if level == "" {
-				level = a.Tier
-			}
-			st.samples = append(st.samples, speedSample{at: at, mins: busy.Minutes(), cell: speedCell{
-				cli: a.Kind, model: ag.model, kind: agentCatKind(a), level: level}})
+			ag.lastCell, ag.hasLast = cell, true
+			st.samples = append(st.samples, speedSample{at: at, mins: busy.Minutes(), cell: cell})
+			st.outcomes = append(st.outcomes, speedOutcome{at: at, cell: cell, rework: false})
 		}
 	}
 }
@@ -351,7 +425,13 @@ func medianOf(v []float64) float64 {
 }
 
 func (st *speedState) snapshot(now time.Time) *speedSnap {
-	snap := &speedSnap{cells: map[speedCell]speedStat{}, kinds: map[[2]string]speedStat{}, slow: map[string]speedSlow{}, builtAt: now}
+	snap := &speedSnap{
+		cells:   map[speedCell]speedStat{},
+		kinds:   map[[2]string]speedStat{},
+		rework:  map[speedCell]float64{},
+		slow:    map[string]speedSlow{},
+		builtAt: now,
+	}
 	byCell := map[speedCell][]float64{}
 	byKind := map[[2]string][]float64{}
 	for _, s := range st.samples {
@@ -372,6 +452,29 @@ func (st *speedState) snapshot(now time.Time) *speedSnap {
 	}
 	for k, v := range byKind {
 		snap.kinds[k] = speedStat{n: len(v), med: medianOf(v)}
+	}
+	type rwCount struct{ total, reworks int }
+	byRW := map[speedCell]rwCount{}
+	addRW := func(c speedCell, rw bool) {
+		cur := byRW[c]
+		cur.total++
+		if rw {
+			cur.reworks++
+		}
+		byRW[c] = cur
+	}
+	for _, o := range st.outcomes {
+		addRW(o.cell, o.rework)
+		kindOnly := o.cell
+		kindOnly.level = ""
+		if kindOnly != o.cell {
+			addRW(kindOnly, o.rework)
+		}
+	}
+	for c, rc := range byRW {
+		if rc.total >= speedReworkMin && rc.reworks > 0 {
+			snap.rework[c] = math.Min(speedReworkMax, 1+float64(rc.reworks)/float64(rc.total))
+		}
 	}
 	recent := now.Add(-speedRecent)
 	slowOf := func(all map[string][]callPoint) {
@@ -400,9 +503,10 @@ func (st *speedState) snapshot(now time.Time) *speedSnap {
 }
 
 // speedEstimate is the expected time of a model for a job, from the last snapshot (none yet: no estimate).
+// For an asleep or loading local engine, its cold-load penalty is added onto expected time.
 func (d *Daemon) speedEstimate(cli, model string, kind routing.Kind, level string) speedEst {
 	snap := d.speed.Load()
-	est := speedEst{factor: 1}
+	est := speedEst{factor: 1, rework: 1}
 	if snap == nil {
 		return est
 	}
@@ -420,12 +524,22 @@ func (d *Daemon) speedEstimate(cli, model string, kind routing.Kind, level strin
 			est.minutes = (float64(own.n)*own.med + speedShrink*base.med) / float64(own.n+speedShrink)
 		}
 	}
+	if rw, ok := snap.rework[speedCell{cli: cli, model: model, kind: kind, level: level}]; ok && rw > 1 {
+		est.rework = rw
+	} else if rw, ok := snap.rework[speedCell{cli: cli, model: model, kind: kind}]; ok && rw > 1 {
+		est.rework = rw
+	}
 	if k := speedCallKey(cli, model); k != "" {
 		if s, ok := snap.slow[k]; ok {
 			est.haveF, est.factor = true, s.factor
 		}
 	}
-	est.expected = est.minutes * est.factor
+	if d.isLocal(cli, model) {
+		if pen := d.localLoadPenalty(model); pen > 0 {
+			est.loadMins = pen.Minutes()
+		}
+	}
+	est.expected = est.minutes*est.factor*est.rework + est.loadMins
 	return est
 }
 
@@ -439,7 +553,7 @@ func (e speedEst) bucket() int {
 func (e speedEst) text(kind routing.Kind, fast bool) string {
 	var b strings.Builder
 	if e.haveB {
-		fmt.Fprintf(&b, "≈ %s a %s task (%d tasks)", speedMinutes(e.expected/e.factor), kind, e.n)
+		fmt.Fprintf(&b, "≈ %s a %s task (%d tasks)", speedMinutes(e.minutes), kind, e.n)
 	} else if fast {
 		b.WriteString("no data: family order")
 	} else {
@@ -452,6 +566,12 @@ func (e speedEst) text(kind routing.Kind, fast bool) string {
 		case e.factor <= 0.87:
 			fmt.Fprintf(&b, ", %.1f× faster now", 1/e.factor)
 		}
+	}
+	if e.rework >= 1.10 {
+		fmt.Fprintf(&b, ", %.1f× rework", e.rework)
+	}
+	if e.loadMins > 0 {
+		fmt.Fprintf(&b, ", +%s cold load", speedMinutes(e.loadMins))
 	}
 	return b.String()
 }

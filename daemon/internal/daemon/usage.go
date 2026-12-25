@@ -36,7 +36,9 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hook"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/probe"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -1818,6 +1820,10 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 				}
 			}
 		}
+		urgentRun := false
+		if p, _ := d.paceFor(r, run.Id, ""); p == paceUrgent {
+			urgentRun = true
+		}
 		for _, al := range alerts {
 			if !d.shouldSendReserveAlert(run.Id, al.key, now) {
 				continue
@@ -1837,6 +1843,17 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 			if err == nil && delivered {
 				d.markReserveAlertSent(run.Id, al.key, al.expiresAt)
 				d.deliverSoon(lead.Id)
+				if urgentRun && d.push != nil {
+					d.push.announce(context.WithoutCancel(ctx), &v1.Event{RunId: run.Id, AgentId: lead.Id}, &notice.Notice{
+						Kind:    notice.Notify,
+						Title:   say.Say("A quota reserve was hit during an urgent run"),
+						Body:    notice.Brief(al.body),
+						AgentID: lead.Id,
+						Tab:     notice.TabChat,
+						ForUser: true,
+						Tag:     "urgent-reserve:" + run.Id + ":" + al.key,
+					})
+				}
 			}
 		}
 	}

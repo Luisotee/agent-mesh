@@ -8,6 +8,7 @@ import { VendorIcon } from '@/components/vendor-icon'
 import { useApp, useHostState } from '@/context'
 import type { CliModels } from '@/gen/agentmesh/v1/mesh_pb'
 import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
+import { t } from '@/lang'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { effortLabel, modelLabel, pendingText, refusal, shownEffort, shownModel } from '@/models'
@@ -33,15 +34,20 @@ export const PACES: [string, string, LucideIcon][] = [['patient', 'Patient', Hou
 export const normalizePace = (v: string) => (v === 'frugal' ? 'normal' : v)
 
 /** The mode (which models its agents get) or the pace (how it spends the limits) of a lead. */
-export function RuleChip({ of, value, onPick, disabled, bare }: { of: 'mode' | 'pace'; value: string; onPick: (v: string) => void; disabled?: boolean; bare?: boolean }) {
+export function RuleChip({ of, value, onPick, disabled, bare, urgent }: { of: 'mode' | 'pace'; value: string; onPick: (v: string) => void; disabled?: boolean; bare?: boolean; urgent?: boolean }) {
   const list = of === 'mode' ? MODES : PACES
   const at = of === 'pace' ? normalizePace(value) : value
   const [, name, Icon] = list.find(([v]) => v === at) ?? list[1]!
+  const chipLabel = of === 'mode' && at === 'economy' && urgent
+    ? t('Mode: Economy (Urgent uses Balanced models and 1 fast review)')
+    : of === 'pace' && at === 'urgent'
+      ? t('Pace: Urgent — fastest reliable models, 1 fast review, no waiting')
+      : `${of === 'mode' ? 'Mode' : 'Pace'}: ${name}`
   return (
     <ActionMenu
       side="top"
       entries={[{ heading: of === 'mode' ? 'Mode' : 'Pace' }, ...list.map(([v, label, I]) => ({ label, icon: <I aria-hidden className="size-4" />, checked: v === at, onSelect: () => onPick(v) }))]}
-      trigger={<Chip label={`${of === 'mode' ? 'Mode' : 'Pace'}: ${name}`} bare={bare} disabled={disabled} icon={<Icon aria-hidden className="size-4 text-muted-foreground" />}><span className="max-md:sr-only">{name}</span></Chip>}
+      trigger={<Chip label={chipLabel} bare={bare} disabled={disabled} className={cn(of === 'mode' && at === 'economy' && urgent && 'text-muted-foreground')} icon={<Icon aria-hidden className="size-4 text-muted-foreground" />}><span className="max-md:sr-only">{name}</span></Chip>}
     />
   )
 }
@@ -61,9 +67,10 @@ export function RunRules({ host, runId, disabled }: { host: HostRuntime; runId: 
   if (!now.mode) return null
   const pick = (of: 'mode' | 'pace') => (v: string) =>
     (of === 'mode' ? setMode : setPace)(host.client, { runId }, v).then((r) => setNow({ mode: r.mode, pace: r.pace }), (e: unknown) => app.notify(refusal(e), 'error'))
+  const urgent = normalizePace(now.pace) === 'urgent'
   return (
     <>
-      <RuleChip of="mode" value={now.mode} onPick={pick('mode')} disabled={disabled} />
+      <RuleChip of="mode" value={now.mode} onPick={pick('mode')} disabled={disabled} urgent={urgent} />
       <span className="max-md:hidden"><RuleChip of="pace" value={now.pace} onPick={pick('pace')} disabled={disabled} /></span>
     </>
   )

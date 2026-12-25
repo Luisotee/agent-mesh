@@ -357,11 +357,15 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 	}
 	ocCosts, ocKnown := d.openCodeCosts()
 	fastFams := map[string]bool{}
+	minHeadroom := 15.0
 	if job.Pace == routing.PaceUrgent {
 		if fams, err := d.settingStrings(r, "pace.urgent.families"); err == nil {
 			for _, f := range fams {
 				fastFams[f] = true
 			}
+		}
+		if v, ok := d.settingNumber(r, "pace.urgent.min_headroom"); ok {
+			minHeadroom = max(0, v)
 		}
 	}
 
@@ -503,7 +507,11 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				effort = "medium"
 			}
 			if err := d.catalogReserveCheck(r, cli, id, effort); err != nil && !d.planFree(cli, id) {
-				note(fmt.Sprintf("%s skipped: %s", name, strings.TrimSpace(err.Error())))
+				msg := fmt.Sprintf("%s skipped: %s", name, strings.TrimSpace(err.Error()))
+				if job.Pace == routing.PaceUrgent {
+					msg += " (`mesh reserve off` lifts reserves for this run)"
+				}
+				note(msg)
 				continue
 			}
 			free := d.planFree(cli, id)
@@ -526,9 +534,23 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			if pf.note != "" {
 				costNote += "; " + pf.note
 			}
+			// Under urgent pace, demote only pools likely to stall mid-task (unmetered free pools or metered pools
+			// below pace.urgent.min_headroom); local models (planFree returns true for them too) have no vendor cap
+			// and compete directly on speed whenever a slot is free right now.
+			riskyPool := false
+			if job.Pace == routing.PaceUrgent && !local {
+				switch {
+				case free && !pf.readings:
+					riskyPool = true
+					costNote = withNote(costNote, "unmetered free pool: behind reliable pools on urgent")
+				case pf.hasFreshWindow && minHeadroom > 0 && pf.minLeft < minHeadroom:
+					riskyPool = true
+					costNote = withNote(costNote, fmt.Sprintf("only %.0f%% left (<%.0f%% urgent floor): behind reliable pools", pf.minLeft, minHeadroom))
+				}
+			}
 			var speedKnown bool
 			var speedBucket int
-			if job.Pace == routing.PaceUrgent && !local && !free {
+			if job.Pace == routing.PaceUrgent {
 				if est := d.speedEstimate(cli, id, job.Kind, job.Level.String()); est.haveB {
 					speedKnown, speedBucket = true, est.bucket()
 				}
@@ -540,7 +562,8 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				Cost: cost, CostKnown: costKnown, Discount: pf.discount, CostNote: costNote,
 				Prefer: prefer[m.Family], Order: order, NamedOnly: rt.NamedOnly,
 				Breadth:    catalogBreadth(m),
-				Fast:       job.Pace == routing.PaceUrgent && m.Family != "" && fastFams[m.Family] && !local && !free,
+				Fast:       job.Pace == routing.PaceUrgent && m.Family != "" && fastFams[m.Family] && !local && !riskyPool,
+				RiskyPool:  riskyPool,
 				SpeedKnown: speedKnown, SpeedBucket: speedBucket,
 			})
 		}
@@ -665,6 +688,11 @@ func (d *Daemon) rankedCandidatesWith(ctx context.Context, r store.Reader, job r
 			job.Band = d.modeBand(r, d.repoMode(r, repo))
 		}
 	}
+	// Urgent pace floors good-enough picks at `fit` (balanced) so an inherited or set economy mode does not
+	// downgrade models to `low` when the user only wants fast delivery; quality (`high`) stays `high`.
+	if job.Pace == routing.PaceUrgent && job.Band == "low" {
+		job.Band = "fit"
+	}
 	cands, notes := d.candidates(ctx, r, job, kindNarrow, repo, job.Level.String())
 	cands = append(cands, extra...)
 	ranked, rnotes := routing.Rank(job, cands)
@@ -773,16 +801,10 @@ func levelOfTier(tier string) routing.Level {
 	}
 }
 
-// catalogReviewChain is the computed reviewer entries (`kind:model`) for a review level: the ranked
-// catalog candidates for review at that level, other family than the author first when one is named.
-// repo is the PR's repo top ("" when none): a repo in `repos.no_free_models` keeps its code from the
-// free models in a computed chain exactly as in a pinned one.
-func (d *Daemon) catalogReviewChain(r store.Reader, level routing.Level, strength bool, authorFamily, repo string) []string {
-	return d.catalogReviewChainBand(r, level, strength, authorFamily, repo, lean{})
-}
-
-// catalogReviewChainBand is catalogReviewChain with a lean preset on the ranked job (a zero lean leaves
-// the rank to the run's/host's, as in rankedCandidates; a strength job takes no band).
+// catalogReviewChainBand is the computed reviewer entries (`kind:model`) for a review level with a lean preset
+// on the ranked job (a zero lean leaves the rank to the run's/host's, as in rankedCandidates; a strength job
+// takes no band). repo is the PR's repo top ("" when none): a repo in `repos.no_free_models` keeps its code
+// from the free models in a computed chain exactly as in a pinned one.
 func (d *Daemon) catalogReviewChainBand(r store.Reader, level routing.Level, strength bool, authorFamily, repo string, ln lean) []string {
 	job := routing.Job{Kind: routing.Review, Level: level, Strength: strength, AuthorFamily: authorFamily}
 	if ln.band != "" && !strength {

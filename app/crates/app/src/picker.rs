@@ -8,6 +8,7 @@ use std::sync::Arc;
 use agent_mesh_client::models::{cli_name, effort_label, efforts_of, lead_cli, model_label, route_pick, shown_effort, shown_model};
 use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::{Agent, CliModels, ListModelChoicesRequest, RouteModelRequest, SetModeRequest, SwitchAgentRequest};
+use agent_mesh_client::t;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -414,6 +415,7 @@ impl Shell {
                 pace = all_pace;
             }
         }
+        let urgent = pace == "urgent";
         [("mode-chip", "Mode", &MODES[..], mode, "Balanced"), ("pace-chip", "Pace", &PACES[..], pace, "Normal")]
             .into_iter()
             .map(|(id, name, options, value, fallback)| {
@@ -423,8 +425,13 @@ impl Shell {
                 let run = run.clone();
                 let options = options.to_vec();
                 let is_mode = name == "Mode";
+                let tip: SharedString = match (is_mode, value.as_str(), urgent) {
+                    (true, "economy", true) => t!("Mode: Economy (Urgent uses Balanced models and 1 fast review)").into(),
+                    (false, "urgent", _) => t!("Pace: Urgent — fastest reliable models, 1 fast review, no waiting").into(),
+                    _ => name.into(),
+                };
                 chip(id, parts::icon(icon, 15.).into_any_element(), label, name, cx)
-                    .tip(name)
+                    .tip(tip)
                     .dropdown_menu(move |mut menu, _, _| {
                         for (key, label, icon) in options.clone() {
                             let (me, run) = (me.clone(), run.clone());

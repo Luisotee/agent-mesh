@@ -336,7 +336,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	author := d.reviewAuthor(ctx, r, actor, a.Repo, pr.HeadRef)
 	var pick reviewerPick
 	if a.RelayStep > 0 {
-		slot, err := d.relaySlot(r, d.relaySetting(ctx, r, actor, a.Repo, pr, d.classifyPR(ctx, r, a.Repo, pr)), int(a.RelayStep), a.Repo)
+		slot, err := d.relaySlot(r, d.relaySetting(ctx, r, actor, a.Repo, pr, d.classifyPR(ctx, r, a.Repo, pr)), int(a.RelayStep), a.RunId, a.Repo)
 		if err != nil {
 			giveUp()
 			return
@@ -351,9 +351,9 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 		}
 	}
 	// The web app is a candidate too, rated beside the CLI pick (a tie goes to the app): not on a re-review (its courier
-	// reviews the whole diff) nor a relay's step.
+	// reviews the whole diff), a relay's step, or urgent pace.
 	web := false
-	if a.RelayStep == 0 && a.Since == "" {
+	if a.RelayStep == 0 && a.Since == "" && d.leanFor(r, a.RunId, a.Repo).pace != paceUrgent {
 		taken := map[string]bool{}
 		for _, p := range inRound {
 			taken[p.Family] = true
