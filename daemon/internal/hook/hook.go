@@ -285,6 +285,10 @@ func printContext(o Options, reply string) {
 	switch {
 	case o.Kind == claude.Kind && o.Event == "SessionStart", o.Kind == opencode.Kind && o.Event == "compacted":
 		fmt.Fprintln(o.Stdout, reply)
+	case (o.Kind == claude.Kind || o.Kind == codex.Kind) && o.Event == "UserPromptSubmit":
+		b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{
+			"hookEventName": "UserPromptSubmit", "additionalContext": reply}})
+		o.Stdout.Write(append(b, '\n'))
 	case (o.Kind == claude.Kind || o.Kind == codex.Kind || o.Kind == cursor.Kind) && o.Event == "PostToolUse":
 		b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{
 			"hookEventName": "PostToolUse", "additionalContext": reply}})

@@ -75,7 +75,7 @@ func CutSession(path, offsetStr, oldID, newID string) (string, error) {
 		return "", ErrNotAPrompt
 	}
 	if !answered {
-		return "", ErrFirstPrompt
+		return text, ErrFirstPrompt
 	}
 	if err := fsutil.WriteAtomic(dst, out.Bytes(), 0o600); err != nil {
 		return "", fmt.Errorf("writing the rewound conversation: %w", err)

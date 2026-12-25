@@ -64,7 +64,7 @@ func CutSession(convDir, sessionID, stepIdxStr, newID string) (string, error) {
 		return "", err
 	}
 	if priorModel == 0 {
-		return "", ErrFirstPrompt
+		return text, ErrFirstPrompt
 	}
 
 	tmpPath := filepath.Join(convDir, "."+newID+".db.tmp")

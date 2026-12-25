@@ -633,6 +633,16 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 	d.rt.mu.Lock()
 	rg.first = !d.rt.introduced[a.TerminalId]
 	d.rt.mu.Unlock()
+	forget, sent := func() {}, false
+	if atPrompt(a.State) {
+		forget = d.recordTurnStart(ctx, a) // before the doorbell's turn can change a file
+	}
+	// A held doorbell is tried again and again: a try that sends nothing keeps no snapshot.
+	defer func() {
+		if !sent {
+			forget()
+		}
+	}()
 	line := Doorbell(msgs, rg.token)
 	if rg.first {
 		line += d.protocolPointer(a)
@@ -647,6 +657,7 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 			rg.attempts++
 			d.setRing(a.Id, rg)
 			d.clearHold(a.Id)
+			sent = true
 			return ringOutcome{rung: true, via: "socket"}, nil
 		} else if reason != "" {
 			d.log.Debug("doorbell not written to the inbox socket", "agent", a.Name, "reason", reason)
@@ -707,7 +718,7 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 		}
 	}
 	rg.attempts++
-	rg.typed = true
+	rg.typed, sent = true, true
 	d.setRing(a.Id, rg)
 	return ringOutcome{rung: true, via: "pty"}, nil
 }

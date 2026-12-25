@@ -218,19 +218,124 @@ message GetPromptSuggestionResponse {
   string text = 1;
 }
 
+// What `RewindAgent` takes back.
+enum RewindWhat {
+  REWIND_WHAT_UNSPECIFIED = 0; // the conversation
+  REWIND_WHAT_CONVERSATION = 1;
+  REWIND_WHAT_FILES = 2;
+  REWIND_WHAT_BOTH = 3;
+}
+
 message RewindAgentRequest {
   RequestMeta meta = 1;
   // Agent id or name.
   string agent = 2;
   // The transcript entry of the prompt to go back to before (`ReadTranscript`'s `id` of a USER entry).
   string entry_id = 3;
+  RewindWhat what = 4;
+  // That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+  google.protobuf.Timestamp at = 5;
+  // Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+  repeated string include = 6;
 }
 
 message RewindAgentResponse {
-  // The prompt's text, to edit and send again.
+  // The prompt's text, to edit and send again (empty when only files went back).
   string text = 1;
-  // The conversation the agent reopens on (OpenCode keeps the one it had).
+  // The conversation the agent goes on with.
   string session_id = 2;
+  // The files written back or deleted.
+  int32 files = 3;
+  // Files that were to go back and were left alone (ignored or too large now, or in the way).
+  repeated string left = 4;
+  // For `UndoRewind`.
+  string rewind_id = 5;
+}
+
+// A file that going back would change.
+message RewindFile {
+  string path = 1;
+  // Lines added and removed since that point.
+  int32 added = 2;
+  int32 removed = 3;
+  bool binary = 4;
+  // It was not there then: going back deletes it.
+  bool created = 5;
+  // It was deleted since: going back brings it back.
+  bool deleted = 6;
+}
+
+message PreviewRewindRequest {
+  // Agent id or name.
+  string agent = 1;
+  // The prompt's transcript entry and its `time`, as `ReadTranscript` gave them.
+  string entry_id = 2;
+  google.protobuf.Timestamp at = 3;
+}
+
+message PreviewRewindResponse {
+  // The files that would go back: changed during the agent's turns since that point.
+  repeated RewindFile files = 1;
+  // Of those, the ones also changed between its turns (by you, or another agent): kept unless included.
+  repeated RewindFile kept = 2;
+  // Why files can't go back here; empty when they can.
+  string files_unavailable = 3;
+  // Why the conversation can't go back here; empty when it can.
+  string conversation_unavailable = 4;
+  // Commits made on the branch since, and how many of them a remote has. They stay.
+  int32 commits = 5;
+  int32 commits_pushed = 6;
+  // Agents this one has sent messages to since. The messages stay sent.
+  repeated string sent_to = 7;
+  // A lead's workers started since. They go on.
+  repeated string workers = 8;
+  // The agent is in a turn: interrupt it first.
+  bool working = 9;
+  // No snapshot was taken as that prompt was sent (its CLI reports a typed prompt late, or it was sent mid-turn): files
+  // go back to the last one before it.
+  bool approximate = 10;
+}
+
+// One time an agent was taken back.
+message Rewind {
+  string id = 1;
+  string agent_id = 2;
+  google.protobuf.Timestamp time = 3;
+  RewindWhat what = 4;
+  // The time of the prompt it went back to before.
+  google.protobuf.Timestamp at = 5;
+  // That prompt's text, when the conversation went back.
+  string text = 6;
+  int32 files = 7;
+  // It has been put back.
+  bool undone = 8;
+  // Why it can't be put back; empty when it can.
+  string undo_unavailable = 9;
+}
+
+message ListRewindsRequest {
+  // Agent id or name.
+  string agent = 1;
+}
+
+message ListRewindsResponse {
+  repeated Rewind rewinds = 1;
+}
+
+message UndoRewindRequest {
+  RequestMeta meta = 1;
+  // Agent id or name.
+  string agent = 2;
+  // The `Rewind.id`.
+  string rewind_id = 3;
+  // Files to put back although they changed since, outside the agent's turns.
+  repeated string include = 4;
+}
+
+message UndoRewindResponse {
+  int32 files = 1;
+  repeated string left = 2;
+  string session_id = 3;
 }
 
 message AddAttachmentRequest {
