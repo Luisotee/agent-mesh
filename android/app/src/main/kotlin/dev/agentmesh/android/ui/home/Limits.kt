@@ -60,6 +60,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
+import dev.agentmesh.android.lang.bestDatePattern
 import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.lang.t
 
@@ -141,7 +142,7 @@ fun LimitsSheet(model: HomeModel, limits: Limits, onDismiss: () -> Unit) {
 fun LimitsBody(model: HomeModel, limits: Limits) {
     val now = remember(limits) { System.currentTimeMillis() }
     val locale = languageLocale()
-    val format = remember(locale) { SimpleDateFormat("EEE HH:mm" /* lang:ok: date format pattern */, locale) }
+    val format = remember(locale) { SimpleDateFormat(bestDatePattern(locale, "EEEHm" /* lang:ok: date skeleton */, "EEE HH:mm" /* lang:ok: date format pattern */), locale) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp).testTag("limits-sheet"), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         SheetTitle(t("Limits"), Modifier)
         model.hosts.forEach { h ->

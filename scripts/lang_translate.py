@@ -115,6 +115,19 @@ def key_of(t: lang.Text) -> str:
     return f"{t.english}|{t.context}" if t.context else t.english
 
 
+def sections_of(item: dict) -> list[tuple[str, str]]:
+    """Every (section, key) a catalog must hold for `item`: direct uses need `texts`, `en`/`say` with placeholders need `patterns`, and a `say.N` plural needs its singular too."""
+    out: list[tuple[str, str]] = []
+    has_ph = bool(lang.PLACEHOLDER.search(item["english"]))
+    if item["direct"] or not has_ph:
+        out.append(("texts", item["key"]))
+    if item["later"] and has_ph:
+        out.append(("patterns", item["key"]))
+        if item["one"] and item["one"] != item["english"] and lang.PLACEHOLDER.search(item["one"]):
+            out.append(("patterns", item["one"]))
+    return out
+
+
 def items_of(texts: list[lang.Text]) -> list[dict]:
     """One item a catalog key, with the code round one place it is used and the texts near it: context is most of the cost."""
     by_file: dict[str, list[lang.Text]] = {}
@@ -127,10 +140,20 @@ def items_of(texts: list[lang.Text]) -> list[dict]:
             lines[t.path] = (lang.ROOT / t.path).read_text(encoding="utf-8").splitlines()
         item = items.get(key_of(t))
         if not item:
-            item = items[key_of(t)] = {"key": key_of(t), "english": t.english, "one": t.one, "context": t.context, "later": t.drawn_later}
+            item = items[key_of(t)] = {
+                "key": key_of(t), "english": t.english, "one": t.one, "context": t.context,
+                "direct": not t.drawn_later, "later": t.drawn_later,
+                "plain": not t.drawn_later and t.one is None,
+            }
             item["near"] = [o.english[:60] for o in by_file[t.path] if o is not t and abs(o.line - t.line) <= 8][:5]
             code = "\n".join(line.strip()[:100] for line in lines[t.path][max(0, t.line - 3):t.line + 1])
             item["place"] = f"{t.path}:{t.line}\n{code}"
+        else:
+            item["direct"] |= not t.drawn_later
+            item["later"] |= t.drawn_later
+            item["plain"] |= not t.drawn_later and t.one is None
+            if t.one and not item["one"]:
+                item["one"] = t.one
     return list(items.values())
 
 
@@ -313,21 +336,51 @@ def fixed(tags: list[str]) -> int:
     return 0
 
 
+def has_item(catalog: dict, item: dict) -> bool:
+    """Whether `catalog` holds a matching translation (or an intentional English entry) for every section `item` needs."""
+    if item["key"] in catalog.get("english", []):
+        return True
+    want_dict = bool(item["one"])
+    for section, key in sections_of(item):
+        val = catalog.get(section, {}).get(key)
+        if val is None or isinstance(val, dict) != want_dict:
+            return False
+    return True
+
+
+def existing_value(catalog: dict, item: dict) -> object | None:
+    """An already-translated value of `item` in any of its sections, if its shape matches (`dict` for plural, `str` otherwise)."""
+    want_dict = bool(item["one"])
+    for section, key in sections_of(item):
+        val = catalog.get(section, {}).get(key)
+        if val is not None and isinstance(val, dict) == want_dict:
+            return val
+    return None
+
+
 def translate(tags: list[str], texts: list[lang.Text], out: Path, draft: str, check: str, prune: bool) -> int:
     items = items_of(texts)
+    keep = {s: set() for s in ("texts", "patterns")}
+    for item in items:
+        for section, key in sections_of(item):
+            keep[section].add(key)
     keys = {i["key"] for i in items}
     out.mkdir(parents=True, exist_ok=True)
     for tag in tags:
         path = out / f"{tag}.json"
         catalog = load(path)
+        # Mirror any dual-use or say.N singular value already translated in one section into its other required section(s).
+        for item in items:
+            if not has_item(catalog, item) and (val := existing_value(catalog, item)) is not None:
+                for section, key in sections_of(item):
+                    catalog.setdefault(section, {})[key] = val
         if prune:
             # What no code uses any more.
             for section in ("texts", "patterns"):
-                catalog[section] = {k: v for k, v in catalog.get(section, {}).items() if k in keys}
+                catalog[section] = {k: v for k, v in catalog.get(section, {}).items() if k in keep[section]}
             catalog["english"] = [k for k in catalog.get("english", []) if k in keys]
         apply_fixed(catalog, tag)
-        done = have(catalog)
-        todo = [i for i in items if i["key"] not in done]
+        todo = [i for i in items if not has_item(catalog, i)]
         print(f"{tag}: {len(todo)} to translate", flush=True)
         run = Run(tag, draft, check)
         for at in range(0, len(todo), BATCH):
@@ -335,24 +388,36 @@ def translate(tags: list[str], texts: list[lang.Text], out: Path, draft: str, ch
             values, english = run.batch(part)
             for i in part:
                 if i["key"] in values:
-                    section = "patterns" if i["later"] and lang.PLACEHOLDER.search(i["english"]) else "texts"
-                    catalog.setdefault(section, {})[i["key"]] = values[i["key"]]
+                    for section, key in sections_of(i):
+                        catalog.setdefault(section, {})[key] = values[i["key"]]
             catalog.setdefault("english", []).extend(english)
             save(path, catalog)
         save(path, catalog)
         for model, (sent, got) in SPENT.items():
             print(f"{tag}: the run so far: {model} {sent} in, {got} out")
-        if left := [i["key"] for i in items if i["key"] not in have(catalog)]:
+        if left := [i["key"] for i in items if not has_item(catalog, i)]:
             print(f"{tag}: {len(left)} got no usable translation; run again")
     return 0
 
 
 def missing(tags: list[str], texts: list[lang.Text]) -> int:
-    keys = {key_of(t) for t in texts}
+    items = items_of(texts)
     bad = 0
+    for item in items:
+        if item["one"] and item["plain"]:
+            bad = 1
+            print(f"code: {item['key']!r} is used both as plural (tn) and plain (t): use tn everywhere")
     for tag in tags:
         catalog = load(lang.LANG / f"{tag}.json")
-        gaps = keys - have(catalog)
+        gaps: list[str] = []
+        for item in items:
+            if item["key"] in catalog.get("english", []):
+                continue
+            want_dict = bool(item["one"])
+            for section, key in sections_of(item):
+                val = catalog.get(section, {}).get(key)
+                if val is None or isinstance(val, dict) != want_dict:
+                    gaps.append(f"{section}:{key}")
         for key in catalog.get("english", []):
             print(f"{tag}: stays English: {key!r}")
         if gaps:

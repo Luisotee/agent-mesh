@@ -650,15 +650,24 @@ impl View {
 
 impl Render for View {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let rail = Rail::of(cx);
+        let fallback = |body: AnyElement, this: &Self, cx: &mut Context<Self>| {
+            let content = v_flex()
+                .size_full()
+                .min_h_0()
+                .text_color(rail.fg)
+                .child(div().flex_none().w_full().max_w(px(640.)).px(px(28.)).pt(px(8.)).child(this.language(cx)))
+                .child(div().flex_1().min_h_0().child(body));
+            page(Screen::Settings, [], content, cx)
+        };
         if let Some(body) = unavailable(&self.ctx, cx) {
-            return page(Screen::Settings, [], body, cx);
+            return fallback(body, self, cx);
         }
         let state = self.ctx.state();
         if state.settings.is_empty() {
             let body = if state.synced { empty(IconName::Settings, t!("This host has no settings"), cx).into_any_element() } else { loading() };
-            return page(Screen::Settings, [], body, cx);
+            return fallback(body, self, cx);
         }
-        let rail = Rail::of(cx);
         let search = self.search.read(cx).value().trim().to_owned();
         let first = self.ctx.client.hosts().first().map(|h| h.id().to_owned()) == self.ctx.host.as_ref().map(|h| h.id().to_owned());
         let listed = state.settings.values().filter(|s| {

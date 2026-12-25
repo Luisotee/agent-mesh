@@ -116,6 +116,13 @@ fun languageLocale(): Locale = catalog?.locale
     ?: Locale.getDefault().takeIf { it.language == "en" }
     ?: Locale.ENGLISH
 
+/** A locale-appropriate date/time pattern for [skeleton] (e.g. `"MMMd"` -> `"M月d日"` in Japanese/Chinese), falling back to [fallback]. */
+fun bestDatePattern(locale: Locale, skeleton: String, fallback: String): String =
+    runCatching { android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton) }
+        .getOrNull()
+        ?.takeIf { it.isNotBlank() }
+        ?: fallback
+
 /** Speak the picked language, else the system's, when the app carries it. */
 fun loadLanguage(context: Context) {
     val system = Resources.getSystem().configuration.locales

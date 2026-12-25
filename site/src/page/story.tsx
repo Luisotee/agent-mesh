@@ -6,7 +6,7 @@ import { Link } from "@/components/link"
 import { buttonVariants } from "@/components/ui/button"
 import { WEB_APP, doc } from "@/content"
 import { LEAD, PLAN, TASKS, ember, opus, sonnet } from "@/facts"
-import { en, t, tr, tx } from "@/lang"
+import { en, t, tn, tr, tx } from "@/lang"
 import { cn } from "@/lib/utils"
 
 interface Stage extends Shown {
@@ -58,7 +58,7 @@ const stages = (): Stage[] => [
     zoom: "lg:[zoom:1.5]",
     part: (
       <>
-        <LeadRow name={tr(LEAD)} now={t("Waiting on {n} agents", { n: 4 })} />
+        <LeadRow name={tr(LEAD)} now={tn("Waiting on {n} agent", "Waiting on {n} agents", 4)} />
         <Tree>
           {[charge, retry, calendar, cancel].map((task) => (
             // lang:ok

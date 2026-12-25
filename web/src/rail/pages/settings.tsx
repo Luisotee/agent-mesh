@@ -25,7 +25,7 @@ import { openForm } from './form'
 import { Beside, Blank, Btn, Column, Entries, Entry, Group, MenuButton, Page, Pick, Row, RowsSkeleton, Section, tell, usePageHost, useReadOnly, useUnreached } from './kit'
 import { LocalModels } from './local'
 import { PushRow } from './push'
-import { chooseLanguage, chosenLanguage, en, LANGUAGES, t, tr, currentLanguage } from '@/lang'
+import { chooseLanguage, chosenLanguage, en, LANGUAGES, t, tn, tr, currentLanguage } from '@/lang'
 
 /** Settings that do nothing in a browser: a window's own, and the second key of the search, which its row shows. */
 const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray', 'local.prefer'])
@@ -111,12 +111,12 @@ export function SettingsPage({ sub }: { sub?: string }) {
   )
   return (
     <Page id="settings" hosts within={searching ? { name: t('Settings'), up: () => setQuery('') } : picked ? { name: tr(picked), up: () => up({ at: 'page', page: 'settings' }) } : undefined}>
-      {unreached ?? (listed.length === 0 ? <Column><RowsSkeleton rows={6} label={t("Reading the settings")} /></Column> : (
+      {unreached ? <Column><Language />{unreached}</Column> : listed.length === 0 ? <Column><Language /><RowsSkeleton rows={6} label={t("Reading the settings")} /></Column> : (
         // A pick in the list ends a search.
         <div className="contents" onClickCapture={(e) => searching && e.target instanceof Element && e.target.closest('a[href^="#/settings/settings"]') && setQuery('')}>
           <Beside list={list} open={searching || !!picked}>{detail}</Beside>
         </div>
-      ))}
+      )}
     </Page>
   )
 }
@@ -288,7 +288,7 @@ function ControlOf({ host, setting: s, name, say, disabled }: { host: HostRuntim
       return <Chord host={host} id={s.key} name={name} value={typeof now === 'string' ? now : ''} bare={!!control.bare} save={(v) => void set(v)} clear={() => ask({ title: t('Clear {name}?', { name }), text: clearReason(s, displayChord(typeof now === 'string' ? now : '')), action: t('Clear'), danger: true, run: () => setSetting(host.client, s.key, '') })} say={say} disabled={disabled} />
     default: { // lang:ok: code
       const text = toText(control, now)
-      const shown = control.kind === 'json' ? t('Edit') : control.kind === 'lines' ? (Array.isArray(now) && now.length > 0 ? (now.length === 1 ? String(now[0]) : t('{n} set', { n: now.length })) : t('None')) : text || t('Not set')
+      const shown = control.kind === 'json' ? t('Edit') : control.kind === 'lines' ? (Array.isArray(now) && now.length > 0 ? (now.length === 1 ? String(now[0]) : tn('{n} set', '{n} set', now.length)) : t('None')) : text || t('Not set')
       const edit = () => openForm({
         title: name, about: s.schema?.summary && tr(s.schema.summary), verb: t('Save'),
         fields: [control.kind === 'lines' ? { key: 'v', label: t('One on each line, the first one first'), kind: 'text', rows: 6, value: text } : control.kind === 'json' ? { key: 'v', label: 'JSON' /* lang:ok: a format name */, kind: 'text', rows: 8, value: text, mono: true } : { key: 'v', label: t('Value'), kind: 'line', value: text, number: control.kind === 'number' && control.min >= 0 }],

@@ -21,7 +21,7 @@ export function Languages({ of }: { of: { tag: string; name: string; href: strin
                 {l.name}
               </span>
             ) : (
-              <a href={l.tag === "en" ? `${l.href}?home` : l.href} hrefLang={l.tag} lang={l.tag} className="rounded-xs underline underline-offset-4 outline-offset-4 focus-visible:outline-2">
+              <a href={l.href.endsWith("/") ? `${l.href}?home` : l.href} hrefLang={l.tag} lang={l.tag} className="rounded-xs underline underline-offset-4 outline-offset-4 focus-visible:outline-2">
                 {l.name}
               </a>
             )}
@@ -61,7 +61,7 @@ export function Offer() {
   if (!offer) return null
   return (
     <aside className="fixed inset-x-3 bottom-3 z-30 mx-auto flex w-fit max-w-full items-center gap-3 rounded-full bg-foreground py-2 pr-2 pl-5 text-base text-white shadow-lg [--ring:#fff]">
-      <a href={offer.tag === "en" ? "/?home" : home(offer.tag)} hrefLang={offer.tag} lang={offer.tag} className="underline underline-offset-4">
+      <a href={`${home(offer.tag)}?home`} hrefLang={offer.tag} lang={offer.tag} className="underline underline-offset-4">
         {offer.line}
       </a>
       <button type="button" onClick={() => setOffer(undefined)} aria-label={t("Close")} className="grid size-8 shrink-0 place-items-center rounded-full outline-offset-2 hover:bg-white/10 focus-visible:outline-2">

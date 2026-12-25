@@ -4,7 +4,7 @@ import { ArrowUp, CalendarDays, ChevronUp, Newspaper, Plus, Smartphone, type Luc
 import { AgentRow, LeadDisc, LeadRow, Mine, Said, Tree } from "@/app/parts"
 import { Mark } from "@/components/marks"
 import { LEAD_MODEL } from "@/facts"
-import { t } from "@/lang"
+import { t, tn } from "@/lang"
 import { cn } from "@/lib/utils"
 
 function Tile({ icon: Icon, name, className }: { icon: LucideIcon; name: string; className: string }) {
@@ -49,7 +49,7 @@ export function SuperProject() {
             <Plus size={16} />
             {t("New lead")}
           </p>
-          <LeadRow duo name={t("Cancel from the app")} now={t("Waiting on {n} agents", { n: 2 })} />
+          <LeadRow duo name={t("Cancel from the app")} now={tn("Waiting on {n} agent", "Waiting on {n} agents", 2)} />
           <Tree>
             {/* lang:ok */}
             <AgentRow name={t("Cancel a booking")} doing="Building" repo="courtside-web" />

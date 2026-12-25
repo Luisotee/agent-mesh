@@ -3,7 +3,7 @@
 import { Fragment, type ReactNode } from "react"
 import { LANGUAGES, currentLanguage, t } from "../../web/src/lang"
 
-export { currentLanguage, en, t, tr } from "../../web/src/lang"
+export { currentLanguage, en, t, tn, tr } from "../../web/src/lang"
 
 /** The languages that have a page: those with a catalog that holds texts (vite.config.ts), English first. */
 export const PAGES = LANGUAGES.filter(([tag]) => tag === "en" || __LANGS__.includes(tag))

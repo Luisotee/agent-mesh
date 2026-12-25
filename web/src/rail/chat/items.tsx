@@ -13,7 +13,7 @@ import { answersFromResult } from '@/prompts'
 import { doorbellLine, sameBlock, type Block, type Item, type ToolCall } from '@/transcript'
 import type { Lists } from '../lists'
 import { saidAt, toolLine, toolNow, toolsLine } from '../words'
-import { t, tr } from '@/lang'
+import { t, tn, tr } from '@/lang'
 
 /** The parts of a conversation: what was said, and in one quiet line what was done between. */
 
@@ -157,7 +157,7 @@ function QuietLine({ items, running, lists, agentId }: { items: Quiet[]; running
                 <button key={i.id} type="button" aria-expanded={expanded} onClick={() => toggle(i.id)} className={chip}>
                   <Wrench aria-hidden className="size-4 shrink-0" />
                   <span className="min-w-0 truncate">{now ? toolNow(now.tool) : toolsLine(i.calls)}</span>
-                  {failed > 0 && <span className="shrink-0 text-destructive">{t('{n} failed', { n: failed })}</span>}
+                  {failed > 0 && <span className="shrink-0 text-destructive">{tn('{n} failed', '{n} failed', failed)}</span>}
                   {more}
                 </button>
               )

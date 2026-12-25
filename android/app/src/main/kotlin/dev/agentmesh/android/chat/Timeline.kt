@@ -1,5 +1,6 @@
 package dev.agentmesh.android.chat
 
+import dev.agentmesh.android.lang.bestDatePattern
 import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Message
@@ -85,7 +86,9 @@ fun messageTime(thenMs: Long, nowMs: Long, zone: java.util.TimeZone = java.util.
     val a = Calendar.getInstance(zone).apply { timeInMillis = thenMs }
     val b = Calendar.getInstance(zone).apply { timeInMillis = nowMs }
     if (a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)) return time
-    val day = java.text.SimpleDateFormat(if (a.get(Calendar.YEAR) == b.get(Calendar.YEAR)) "MMM d" /* lang:ok: date format pattern */ else "MMM d, yyyy" /* lang:ok: date format pattern */, locale).apply { timeZone = zone }.format(Date(thenMs))
+    val sameYear = a.get(Calendar.YEAR) == b.get(Calendar.YEAR)
+    val pattern = bestDatePattern(locale, if (sameYear) "MMMd" /* lang:ok: date skeleton */ else "yMMMd" /* lang:ok: date skeleton */, if (sameYear) "MMM d" /* lang:ok: date format pattern */ else "MMM d, yyyy" /* lang:ok: date format pattern */)
+    val day = java.text.SimpleDateFormat(pattern, locale).apply { timeZone = zone }.format(Date(thenMs))
     return "$day, $time"
 }
 

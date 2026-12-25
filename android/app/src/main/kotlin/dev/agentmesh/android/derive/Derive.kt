@@ -1,5 +1,6 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.bestDatePattern
 import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tn
@@ -145,7 +146,7 @@ fun waitSentence(w: AgentWait, who: String = w.from): String {
             val time = end?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale).format(it) }
             // Another day than today says which, so a deadline tomorrow does not read as one already past.
             val until = if (end != null && time != null && end.time > System.currentTimeMillis()) {
-                val day = java.text.SimpleDateFormat("MMM d" /* lang:ok: a date format pattern */, locale).format(end)
+                val day = java.text.SimpleDateFormat(bestDatePattern(locale, "MMMd" /* lang:ok: a date skeleton */, "MMM d" /* lang:ok: a date format pattern */), locale).format(end)
                 val sameDay = java.text.SimpleDateFormat("yyyy-MM-dd" /* lang:ok: a date format pattern */, java.util.Locale.ROOT).format(end) ==
                     java.text.SimpleDateFormat("yyyy-MM-dd" /* lang:ok: a date format pattern */, java.util.Locale.ROOT).format(java.util.Date())
                 if (sameDay) time else "$day $time"
