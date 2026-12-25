@@ -338,21 +338,14 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 			return "", "", "", "", patientRefusal(w)
 		}
 		if len(kept) == 0 && len(w.yielded) > 0 {
-			return "", "", "", "", invalid("frugal pace: every model for %s is a local slot left to a patient run waiting for it; name a model or set the run's pace", what)
+			return "", "", "", "", invalid("%s pace: every model for %s is a local slot left to a patient run waiting for it; name a model or set the run's pace", pace, what)
 		}
 		chain = kept
 		if len(w.yielded) > 0 {
 			yieldNote = strings.Join(w.yielded, ", ") + " left to a patient run waiting for its local slot"
 		}
-	} else if pace == routing.PaceNormal {
-		kept := d.normalYieldChain(r, kind, chain, pickPin, ln.run, d.now())
-		if len(kept) == 0 && len(chain) > 0 {
-			return "", "", "", "", invalid("normal pace: every model for %s is a free pool left to a cost-first run on its OpenCode account, or a local slot left to a patient run waiting for it; name a model or set the run's pace", what)
-		}
-		chain = kept
-	}
-	if !routing.CostFirst(pace) && pace != routing.PaceNormal {
-		// urgent: only `local.order` holds a run back from a local model (the cost-first and normal paces applied it above)
+	} else {
+		// urgent: only `local.order` holds a run back from a local model (the cost-first paces applied it above)
 		if kept := d.orderYieldChain(r, kind, chain, ln.run); len(kept) != len(chain) {
 			if len(kept) == 0 {
 				return "", "", "", "", invalid("every model for %s is a local model kept for a run that comes first in `local.order`; name a model or change the order", what)

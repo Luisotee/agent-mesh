@@ -192,7 +192,7 @@ public interface ProjectOrBuilder extends
 
   /**
    * <pre>
-   * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
    * </pre>
    *
    * <code>string pace = 9 [json_name = "pace"];</code>
@@ -201,7 +201,7 @@ public interface ProjectOrBuilder extends
   java.lang.String getPace();
   /**
    * <pre>
-   * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
    * </pre>
    *
    * <code>string pace = 9 [json_name = "pace"];</code>

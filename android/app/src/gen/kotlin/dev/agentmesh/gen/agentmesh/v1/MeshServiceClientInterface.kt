@@ -711,7 +711,7 @@ public interface MeshServiceClientInterface {
   public suspend fun listWebapps(request: ListWebappsRequest, headers: Headers = emptyMap()): ResponseMessage<ListWebappsResponse>
 
   /**
-   *  Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
+   *  Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of a run, or of a repo with `repo`.
    */
   public suspend fun setMode(request: SetModeRequest, headers: Headers = emptyMap()): ResponseMessage<SetModeResponse>
 
