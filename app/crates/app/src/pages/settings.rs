@@ -410,13 +410,17 @@ impl View {
             }
             menu.scrollable(true).max_h(px(420.))
         });
-        let note = div().flex_1().min_w(px(180.)).child(t!("Some words change when the app starts again."));
+        // 140 px and no more: at the narrowest window this column is under 190 px.
+        let note = div().flex_1().min_w(px(140.)).child(t!("Some words change when the app starts again."));
         let row = h_flex().w_full().min_h(px(52.)).flex_wrap().items_center().gap(px(10.)).pl(px(16.)).pr(px(12.)).py(px(8.)).child(note).child(button.into_any_element());
         let mut rows = vec![row.into_any_element()];
         if let Some(tag) = lang::tag() {
             let url = format!("https://github.com/Luisotee/agent-mesh/issues/new?template=translation.md&title=Translation%20%28{tag}%29%3A%20"); // lang:ok: a link
-            let say = div().flex_1().min_w(px(180.)).child(t!("Translated by models and checked by a second one."));
-            let tell = kit::button("translation", t!("Found a wrong text? Tell us."), None, cx).on_click(move |_, _, cx| cx.open_url(&url));
+            let say = div().flex_1().min_w(px(140.)).child(t!("Translated by models and checked by a second one."));
+            // The kit's button holds one line, and in some languages these words need two.
+            let words = t!("Found a wrong text? Tell us.");
+            let tell = parts::plain("translation", 10., Some(Rail::of(cx).soft), cx).max_w_full().h_auto().accessibility_label(words).on_click(move |_, _, cx| cx.open_url(&url));
+            let tell = tell.child(div().min_w_0().px(px(13.)).py(px(7.)).whitespace_normal().text_size(px(14.5)).font_weight(FontWeight::MEDIUM).child(words));
             rows.push(h_flex().w_full().min_h(px(52.)).flex_wrap().items_center().gap(px(10.)).pl(px(16.)).pr(px(12.)).py(px(8.)).child(say).child(tell).into_any_element());
         }
         kit::section(t!("Language"), None, None, rows, cx)
