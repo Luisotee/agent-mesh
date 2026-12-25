@@ -143,13 +143,10 @@ import dev.agentmesh.android.chat.SENT_SHOWN_MS
 import dev.agentmesh.android.chat.ChatSync
 import dev.agentmesh.android.chat.POLL_MS
 import dev.agentmesh.android.chat.SETTLE_MS
-import dev.agentmesh.android.chat.TURN_END_MS
-import dev.agentmesh.android.chat.REST_MS
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
 import dev.agentmesh.android.chat.ToolCall
 import dev.agentmesh.android.chat.Attached
+import dev.agentmesh.android.chat.REST_MS
+import dev.agentmesh.android.chat.TURN_END_MS
 import dev.agentmesh.android.chat.attachName
 import dev.agentmesh.android.chat.attachProblem
 import dev.agentmesh.android.chat.attachmentsUnsupported
@@ -196,6 +193,9 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextRange as ComposeTextRange
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
