@@ -20,7 +20,7 @@ Neither model is required. A host with no local engine skips both with a note; a
 You do not need a `models.pins` entry when your engine serves a model under one of its upstream ids. `chains.json` ships verified aliases and matches them automatically (and passes the engine's actual wire id to the CLI):
 
 - **`qwen4-35b-a3b`**: `qwen4:35b-a3b` (Ollama), `Qwen/Qwen4-35B-A3B` (vLLM / HF), `unsloth/Qwen4-35B-A3B-GGUF` (LM Studio / GGUF).
-- **`muse-glimmer-1.5`**: `muse-glimmer-1.5:latest` (Ollama), `meta-models/Muse-Glimmer-1.5-30B` (vLLM / HF), `lmstudio-community/Muse-Glimmer-1.5-30B-GGUF`, `unsloth/Muse-Glimmer-1.5-30B-GGUF`.
+- **`muse-glimmer-1.5`**: `muse-glimmer-1.5:latest` and `muse-glimmer-1.5:30b` (Ollama), `meta-models/Muse-Glimmer-1.5-30B` (vLLM / HF), `lmstudio-community/Muse-Glimmer-1.5-30B-GGUF`, `unsloth/Muse-Glimmer-1.5-30B-GGUF`.
 
 Any other served id still works with a host pin (`models.pins`).
 
@@ -84,7 +84,7 @@ Both models can stay resident at once with zero swap overhead:
 - **Safe swapping & anti-flapping.**
   - An engine sharing a GPU with another engine is never stopped while it has an active turn, an in-flight `mesh llm` call, outside use, or a `--keep-running` reservation.
   - An engine started by hand (outside `meshd`) or configured without a `stop` command is never stopped by a swap.
-  - After a swap, `local.swap_cooldown` (default `120` s; `0` disables) prevents immediate ping-pong back to the other model unless a higher-ranked run in `local.order` needs it or a caller explicitly names the model.
+  - After a swap, `local.swap_cooldown` (default `120` s; `0` disables) prevents immediate ping-pong back to the other model, for new picks and for messages to idle agents alike, and inside a router server that swaps models itself, unless a higher-ranked run in `local.order` needs it or a caller explicitly names the model.
   - Queued asks (`ask_queue.go`, `review_queue.go`) and pending doorbells (`delivery.go`) drain work for the currently loaded model ahead of cold-model swaps within equal `local.order` rank.
   - `local.off` keeps its exact meaning: an off engine is never started, by a swap or anything else.
   - `mesh local-hold` (non-`--keep-running`) drains and stops every engine sharing that GPU pool.
@@ -100,4 +100,4 @@ Both models can stay resident at once with zero swap overhead:
 
 ## Live-verification note
 
-Basalt multi-engine swapping and alias matching were exercised locally; Ollama (`/api/ps`), LM Studio (`/api/v1/models` and `/api/v0/models`) and `llama-server` router mode (`status.value` and `/models/load`) were written against their current upstream API docs (2026-12-25) and have not yet been tested live on this machine.
+Swapping between two engines and alias matching were exercised against stand-in HTTP engines, not yet with the two real models on one card; Ollama (`/api/ps`), LM Studio (`/api/v1/models` and `/api/v0/models`) and `llama-server` router mode (`status.value` and `/models/load`) were written against their current upstream API docs (2026-12-25) and have not yet been tested live on this machine.

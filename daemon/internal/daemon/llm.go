@@ -117,7 +117,7 @@ func (d *Daemon) claimLocalCall(r store.Reader, runID, engine, who string, bypas
 	l := &d.rt.llm
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if agents+len(l.local[engine]) >= engineSlots(view) {
+	if d.swappingOut(engine) || agents+len(l.local[engine]) >= engineSlots(view) {
 		return nil, false
 	}
 	for _, p := range peers {

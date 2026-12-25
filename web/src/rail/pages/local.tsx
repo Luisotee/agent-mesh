@@ -109,25 +109,6 @@ export function LocalModels({ host }: { host: HostRuntime }) {
             />
           ))}
         </Group>
-        {localModels.length >= 2 && (
-          <Group>
-            <Row
-              mark={<VendorIcon decorative vendor="local" className="size-[18px]" />}
-              name={t('Default local model')}
-              actions={
-                <Pick
-                  label={t('Default local model')}
-                  value={prefer || t('Automatic')}
-                  disabled={busy || readOnly}
-                  entries={[
-                    { label: t('Automatic'), onSelect: () => set('local.prefer', '') },
-                    ...localModels.map((id) => ({ label: id, onSelect: () => set('local.prefer', id) })),
-                  ]}
-                />
-              }
-            />
-          </Group>
-        )}
       </Section>
     </>
   )

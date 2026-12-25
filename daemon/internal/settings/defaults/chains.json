@@ -2411,6 +2411,7 @@
         "local": {
           "aliases": [
             "muse-glimmer-1.5:latest",
+            "muse-glimmer-1.5:30b",
             "meta-models/Muse-Glimmer-1.5-30B",
             "lmstudio-community/Muse-Glimmer-1.5-30B-GGUF",
             "unsloth/Muse-Glimmer-1.5-30B-GGUF"

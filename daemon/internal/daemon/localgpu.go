@@ -249,36 +249,6 @@ func poolPeers(name string, views []localView, gpus []gpuMem) []localView {
 	return peers
 }
 
-// gpuPoolKey returns the canonical pool key for engine name ("" when independent / no peers).
-func gpuPoolKey(name string, views []localView, gpus []gpuMem) string {
-	var me localView
-	found := false
-	for _, v := range views {
-		if v.name == name {
-			me, found = v, true
-			break
-		}
-	}
-	if !found || gpuIndependent(me.spec.GPU) {
-		return ""
-	}
-	if me.spec.GPU != "" {
-		return engineHostKey(me.spec) + ":" + me.spec.GPU
-	}
-	peers := poolPeers(name, views, gpus)
-	if len(peers) == 0 {
-		return ""
-	}
-	// Deterministic key across the excluding component: smallest engine name in {me} U peers.
-	best := me.name
-	for _, p := range peers {
-		if p.name < best {
-			best = p.name
-		}
-	}
-	return "auto:" + engineHostKey(me.spec) + ":" + best
-}
-
 // gpuPoolLabel is the short human-readable pool name for Hello.local_engines ("" when independent).
 func gpuPoolLabel(v localView, peers []localView) string {
 	if len(peers) == 0 {
@@ -385,19 +355,18 @@ func (d *Daemon) poolSwapBlock(r store.Reader, v localView, views []localView, g
 	if v.up {
 		return "", false
 	}
-	poolKey := gpuPoolKey(v.name, views, gpus)
-	if poolKey == "" {
+	peers := poolPeers(v.name, views, gpus)
+	if len(peers) == 0 {
 		return "", false
 	}
 	lr := &d.rt.local
 	lr.mu.Lock()
-	swapping := lr.poolSwapping[poolKey]
-	lastSwap := lr.poolSwappedAt[poolKey]
+	swapping := lr.swapConflict(v.name, peers)
+	swappedAt := maps.Clone(lr.poolSwappedAt)
 	lr.mu.Unlock()
-	if swapping != "" && swapping != v.name {
-		return "GPU pool is switching to engine " + swapping, true
+	if swapping != "" {
+		return "its GPU is being switched to engine " + swapping, true
 	}
-	peers := poolPeers(v.name, views, gpus)
 	now := d.now()
 	for _, p := range peers {
 		if p.drain || (p.off && p.held != "") {
@@ -422,13 +391,66 @@ func (d *Daemon) poolSwapBlock(r store.Reader, v localView, views []localView, g
 			return "GPU pool shared with engine " + p.name + " (started outside agent-mesh; not stopped by a swap)", false
 		}
 		if !bypassCooldown && !d.outranksEngine(r, runID, p) {
-			if cd := d.swapCooldown(r); cd > 0 && !lastSwap.IsZero() && now.Sub(lastSwap) < cd {
-				left := cd - now.Sub(lastSwap)
-				return fmt.Sprintf("GPU pool switched to %s %s ago (cooldown %s left)", p.name, roundSecs(now.Sub(lastSwap)), roundSecs(left)), true
+			if at := swappedAt[p.name]; !at.IsZero() && now.Sub(at) < d.swapCooldown(r) {
+				return cooldownWhy(p.name, now.Sub(at), d.swapCooldown(r)), true
 			}
 		}
 	}
 	return "", false
+}
+
+// cooldownWhy says a shared GPU was given to `to` too recently to be taken from it (`local.swap_cooldown`).
+func cooldownWhy(to string, ago, cooldown time.Duration) string {
+	return fmt.Sprintf("its GPU was switched to %s %s ago (`local.swap_cooldown`: %s left)", to, roundSecs(ago), roundSecs(cooldown-ago))
+}
+
+// routerSwapBlock is poolSwapBlock's cooldown for a server that swaps its models itself (Ollama, LM Studio,
+// llama-server's router): why a model it does not have loaded must wait, "" when it need not. Its turns in flight are
+// protected by its slots.
+func (d *Daemon) routerSwapBlock(r store.Reader, v localView, model, runID string, bypassCooldown bool) string {
+	served, _, ok := d.engineServes(v, model)
+	if !ok || bypassCooldown || !v.up || !v.hasLoadedInfo || len(v.loaded) == 0 || v.loaded[served] {
+		return ""
+	}
+	lr := &d.rt.local
+	lr.mu.Lock()
+	at := lr.poolSwappedAt[v.name]
+	lr.mu.Unlock()
+	if ago, cd := d.now().Sub(at), d.swapCooldown(r); !at.IsZero() && ago < cd && !d.outranksEngine(r, runID, v) {
+		return cooldownWhy("another model of engine "+v.name, ago, cd)
+	}
+	return ""
+}
+
+// swapConflict names the engine whose swap in progress keeps `name` from starting: a peer being started, or one that
+// is stopping `name` for its place. "" when none does. Caller holds mu.
+func (lr *localRuntime) swapConflict(name string, peers []localView) string {
+	for target, out := range lr.poolSwapping {
+		if target != name && (slices.Contains(out, name) || slices.ContainsFunc(peers, func(p localView) bool { return p.name == target })) {
+			return target
+		}
+	}
+	return ""
+}
+
+// swappingOut reports whether engine `name` is being stopped to make room for another: nothing new may start on it.
+func (d *Daemon) swappingOut(name string) bool {
+	d.rt.local.mu.Lock()
+	defer d.rt.local.mu.Unlock()
+	for _, out := range d.rt.local.poolSwapping {
+		if slices.Contains(out, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// freshHostGPUs is cachedHostGPUs with the cached reading dropped first.
+func (d *Daemon) freshHostGPUs(ctx context.Context, views []localView) []gpuMem {
+	d.rt.local.mu.Lock()
+	d.rt.local.lastGPUsAt = time.Time{}
+	d.rt.local.mu.Unlock()
+	return d.cachedHostGPUs(ctx, views)
 }
 
 // poolSwapPenalty adds the expected peer stop overhead when starting v requires stopping a running peer in its GPU pool.
@@ -444,73 +466,74 @@ func (d *Daemon) poolSwapPenalty(v localView, views []localView, gpus []gpuMem) 
 	return 0
 }
 
-// swapPoolFor stops any running peer engine in target's GPU pool before target starts, holding an atomic per-pool
-// swap claim until the returned release func is called. Returns nil, release when no peer needs stopping or all
-// peers stopped cleanly. Never stops a busy, reserved, stop-less, or hand-started peer.
-func (d *Daemon) swapPoolFor(ctx context.Context, name string) (release func(swapped bool), err error) {
+// swapPoolFor makes room on target's GPU before it starts: it claims the GPU until release is called (so two sleeping
+// engines that share it never load at once), then stops the peers that run. It stops none when one of them is busy,
+// reserved, without `stop` or started by hand. The claim is taken before the peers' users are read, and a doorbell or a
+// call checks it (swappingOut) before it takes a seat, so no turn starts on an engine about to be stopped.
+func (d *Daemon) swapPoolFor(ctx context.Context, name string) (release func(started bool), err error) {
 	noop := func(bool) {}
 	views := d.localViews()
-	gpus := d.cachedHostGPUs(ctx, views)
-	poolKey := gpuPoolKey(name, views, gpus)
-	if poolKey == "" {
+	peers := poolPeers(name, views, d.freshHostGPUs(ctx, views))
+	if len(peers) == 0 {
 		return noop, nil
 	}
-	peers := poolPeers(name, views, gpus)
 	var toStop []localView
+	var out []string
 	for _, p := range peers {
 		if p.up || p.loading {
-			toStop = append(toStop, p)
+			toStop, out = append(toStop, p), append(out, p.name)
 		}
-	}
-	if len(toStop) == 0 {
-		return noop, nil
 	}
 	lr := &d.rt.local
 	lr.mu.Lock()
-	if lr.poolSwapping == nil {
-		lr.poolSwapping = map[string]string{}
-	}
-	if cur := lr.poolSwapping[poolKey]; cur != "" && cur != name {
+	if cur := lr.swapConflict(name, peers); cur != "" {
 		lr.mu.Unlock()
-		return noop, fmt.Errorf("GPU pool is already switching to engine %s", cur)
+		return noop, fmt.Errorf("its GPU is being switched to engine %s", cur)
 	}
-	lr.poolSwapping[poolKey] = name
+	if lr.poolSwapping == nil {
+		lr.poolSwapping = map[string][]string{}
+	}
+	lr.poolSwapping[name] = out
 	lr.mu.Unlock()
 
-	rel := func(swapped bool) {
+	rel := func(started bool) {
 		lr.mu.Lock()
-		if lr.poolSwapping[poolKey] == name {
-			delete(lr.poolSwapping, poolKey)
+		defer lr.mu.Unlock()
+		delete(lr.poolSwapping, name)
+		if started && len(toStop) > 0 {
+			lr.noteSwap(name, d.now())
 		}
-		if swapped {
-			if lr.poolSwappedAt == nil {
-				lr.poolSwappedAt = map[string]time.Time{}
-			}
-			lr.poolSwappedAt[poolKey] = d.now()
-		}
-		lr.mu.Unlock()
 	}
-
 	r := d.store.Read(ctx)
 	for _, p := range toStop {
-		if p.reserved {
-			rel(false)
-			return noop, fmt.Errorf("GPU pool shared with engine %s, which is reserved", p.name)
+		switch active := d.localActiveUsers(r, p, ""); {
+		case p.reserved:
+			err = fmt.Errorf("it shares a GPU with engine %s, which is reserved", p.name)
+		case len(active) > 0:
+			err = fmt.Errorf("it shares a GPU with engine %s, in use by %s", p.name, strings.Join(active, ", "))
+		case !canStopForSwap(p):
+			err = fmt.Errorf("it shares a GPU with engine %s, which a swap may not stop (started by hand, or no `stop` command)", p.name)
 		}
-		if active := d.localActiveUsers(r, p, ""); len(active) > 0 {
+		if err != nil {
 			rel(false)
-			return noop, fmt.Errorf("GPU pool shared with engine %s, in use by %s", p.name, strings.Join(active, ", "))
+			return noop, err
 		}
-		if !canStopForSwap(p) {
+	}
+	for _, p := range toStop {
+		if err := d.stopEngineSync(ctx, p.name, "swapping GPU to "+name); err != nil {
 			rel(false)
-			return noop, fmt.Errorf("GPU pool shared with engine %s, which cannot be stopped by a swap", p.name)
-		}
-		if serr := d.stopEngineSync(ctx, p.name, "swapping GPU to "+name); serr != nil {
-			rel(false)
-			return noop, fmt.Errorf("stopping peer engine %s before starting %s: %w", p.name, name, serr)
+			return noop, fmt.Errorf("stopping engine %s, which shares its GPU: %w", p.name, err)
 		}
 	}
 	return rel, nil
+}
+
+// noteSwap records when engine `name` last took its GPU from another model. Caller holds mu.
+func (lr *localRuntime) noteSwap(name string, now time.Time) {
+	if lr.poolSwappedAt == nil {
+		lr.poolSwappedAt = map[string]time.Time{}
+	}
+	lr.poolSwappedAt[name] = now
 }
 
 // stopEngineSync runs engine's stop command and waits for it to exit and stop answering, plus a brief VRAM settle.
@@ -577,7 +600,7 @@ func (d *Daemon) stopEngineSync(ctx context.Context, name, why string) error {
 func (d *Daemon) recordEngineCoexistence(views []localView) {
 	var up []localView
 	for _, v := range views {
-		if v.up && v.spec.GPU == "" {
+		if v.up && v.spec.GPU == "" && (!v.hasLoadedInfo || len(v.loaded) > 0) { // a router with no model loaded proves nothing
 			up = append(up, v)
 		}
 	}
