@@ -93,9 +93,24 @@ func renderOverview(m proto.Message, w io.Writer) {
 			agent(a)
 		}
 	}
-	if len(o.Idle) > 0 {
+	var waiting, idle []*v1.OverviewAgent
+	for _, a := range o.Idle {
+		switch a.Wait.GetKind() {
+		case v1.AgentWaitKind_AGENT_WAIT_KIND_UNSPECIFIED, v1.AgentWaitKind_AGENT_WAIT_KIND_REPORTED, v1.AgentWaitKind_AGENT_WAIT_KIND_MESSAGE:
+			idle = append(idle, a)
+		default:
+			waiting = append(waiting, a)
+		}
+	}
+	if len(waiting) > 0 {
+		section("WAITING FOR SOMETHING ELSE") // than the user, whose own come first
+		for _, a := range waiting {
+			agent(a)
+		}
+	}
+	if len(idle) > 0 {
 		section("IDLE")
-		for _, a := range o.Idle {
+		for _, a := range idle {
 			agent(a)
 		}
 	}

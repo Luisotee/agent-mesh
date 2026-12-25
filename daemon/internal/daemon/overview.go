@@ -16,7 +16,7 @@ import (
 
 // The run overview (`GetRunOverview`): one run as the user who comes back to it needs it. Everything in it is read from
 // stored state (agents, messages, pull requests the refresher already keeps, held tasks, decisions, events): no GitHub
-// call, no transcript read, no terminal read. The lead writes only what needs judgment (the headline, the decisions).
+// call, no transcript read, no read of a screen (the process table is, for a background job). The lead writes only what needs judgment (the headline, the decisions).
 const (
 	overviewReportChars = 160  // characters of a report's first line
 	overviewDonePRs     = 30   // merged or closed pull requests listed
@@ -85,21 +85,7 @@ func nowText(a *v1.Agent, w *v1.AgentWait) string {
 	case v1.AgentState_AGENT_STATE_NEEDS_INPUT:
 		return detail("Needs you")
 	case v1.AgentState_AGENT_STATE_IDLE:
-		if w == nil {
-			return "Idle"
-		}
-		switch w.Kind {
-		case v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED:
-			if w.Detail != "" {
-				return "Waiting: " + w.Detail
-			}
-			return "Waiting"
-		case v1.AgentWaitKind_AGENT_WAIT_KIND_ANSWER:
-			return "Asked " + orDefault(w.From, "its parent") + ", waiting for the answer"
-		case v1.AgentWaitKind_AGENT_WAIT_KIND_REPORTED:
-			return "Reported to " + orDefault(w.From, "its parent") + ", nothing owed"
-		}
-		return "Idle"
+		return waitText(w)
 	case v1.AgentState_AGENT_STATE_LIMITED:
 		return detail("Hit a usage limit")
 	case v1.AgentState_AGENT_STATE_ERROR:
@@ -118,6 +104,46 @@ func nowText(a *v1.Agent, w *v1.AgentWait) string {
 		return "Retired"
 	}
 	return ""
+}
+
+// waitText is what an idle agent waits on, as a sentence.
+func waitText(w *v1.AgentWait) string {
+	about := func(text string) string {
+		if w.Detail == "" {
+			return text
+		}
+		return text + ": " + w.Detail
+	}
+	switch w.GetKind() {
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND:
+		return about("Waiting on its background job")
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG:
+		return atDialogLine
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_CONTINUING:
+		return "Goes on in a moment"
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_SUBAGENT:
+		return "Waiting on its subagent"
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED:
+		return about("Waiting")
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_ANSWER:
+		return "Asked " + orDefault(w.From, "its parent") + ", waiting for the answer"
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_ASK:
+		return about("Waiting for an answer")
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_QUEUED:
+		return about("Its question is queued")
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_AGENTS:
+		if w.Count == 1 {
+			return "Waiting on " + orDefault(w.From, "1 agent")
+		}
+		return fmt.Sprintf("Waiting on %d agents", w.Count)
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_NEXT_TASK:
+		return about("Its next task comes once another is done")
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_NO_REPORT:
+		return "No report yet"
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_REPORTED:
+		return "Reported to " + orDefault(w.From, "its parent") + ", nothing owed"
+	}
+	return "Idle"
 }
 
 // givenUpText says what a given-up doorbell leaves: unread mail nobody announced, and when it is rung again.
@@ -201,13 +227,9 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 		return nil, err
 	}
 	reports := lastReports(msgs)
-	var waitMax, unseen time.Duration
-	if v, err := d.Setting(r, "accountability.wait_max"); err == nil {
-		waitMax = time.Duration(v.(float64) * float64(time.Second))
-	}
-	if v, err := d.Setting(r, "accountability.wait_unseen"); err == nil {
-		unseen = time.Duration(v.(float64) * float64(time.Second))
-	}
+	waits := d.newWaitReader(ctx, r)
+	waits.still = true
+	waits.msgs[runID] = msgs
 	now := d.now()
 	seq, err := r.LastSeq()
 	if err != nil {
@@ -226,24 +248,6 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 			userWaits[nw.AgentId] = nw
 		}
 	}
-	waitingBy := map[string]map[string]bool{} // each parent's open plans and questions, by message id
-	waitingFor := func(parentID string) map[string]bool {
-		if parentID == "" {
-			return nil
-		}
-		if set, ok := waitingBy[parentID]; ok {
-			return set
-		}
-		var set map[string]bool
-		if open, err := r.Waiting(parentID); err == nil {
-			set = make(map[string]bool, len(open))
-			for _, m := range open {
-				set[m.Id] = true
-			}
-		}
-		waitingBy[parentID] = set
-		return set
-	}
 	reviewers := map[string][]*v1.Agent{} // the live reviewers and askers, by the agent they work for
 	for _, ra := range agents {
 		if (ra.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || ra.Role == v1.AgentRole_AGENT_ROLE_ASKER || ra.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER) && ra.ParentId != "" &&
@@ -257,13 +261,10 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 		if err != nil {
 			return nil, err
 		}
-		parent := "user"
-		if p := byID[a.ParentId]; p != nil {
-			parent = p.Name
-		} else if p, err := r.GetAgent(a.ParentId); err == nil {
-			parent = p.Name // the run's lead, of another run
+		wait := d.messageWait(ctx, r, a, msgs)
+		if a.State == v1.AgentState_AGENT_STATE_IDLE {
+			wait = waits.of(a)
 		}
-		wait := waitFrom(a, parent, msgs, now, waitMax, unseen, func(at time.Time) bool { return d.waits.peek(a, at) }, waitingFor(a.ParentId))
 		row := d.overviewAgent(a, wait, prs, reports[a.Id], stageFacts{user: userWaits[a.Id], reviewers: reviewers[a.Id]})
 		given, doorbellGivenUp := d.givenUpOf(a)
 		if doorbellGivenUp {
@@ -290,6 +291,7 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 		case a.Peer && a.State == v1.AgentState_AGENT_STATE_IDLE:
 			// A peer's asker between asks is standing by, not part of the run's work.
 		case a.State == v1.AgentState_AGENT_STATE_IDLE:
+			row.Wait = wait
 			out.Idle = append(out.Idle, row)
 		default:
 			out.Working = append(out.Working, row)
@@ -374,7 +376,7 @@ func withholdFromViewer(out *v1.RunOverview, viewer string) {
 	for _, rows := range [][]*v1.OverviewAgent{out.Working, out.Idle, out.Trouble, out.DoneReports} {
 		for _, row := range rows {
 			if row.AgentId != viewer {
-				row.Report, row.Now, row.StageDetail = "", "", ""
+				row.Report, row.Now, row.StageDetail, row.Wait = "", "", "", nil
 			}
 		}
 	}

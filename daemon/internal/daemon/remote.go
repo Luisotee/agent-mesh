@@ -764,6 +764,16 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 			d.log.Debug("mirror agent state", "agent", mirror.Id, "err", err)
 		}
 	}
+	if d.mirrored.due(l.RunID, d.now()) {
+		wctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		res, err := c.Mesh.ListAgentWaits(wctx, connect.NewRequest(&v1.ListAgentWaitsRequest{RunId: l.RunID}))
+		cancel()
+		if err == nil {
+			d.mirrored.take(res.Msg.Waits, byRemote, d.now())
+		} else {
+			d.log.Debug("mirror agent waits", "host", h.Name, "err", err)
+		}
+	}
 	// B's own PR read can be slow (its `gh` calls): it runs off this 2 s loop, on a client of its own, once every
 	// prs.mirror_refresh per link, and never while an earlier pass still runs.
 	if key := h.Id + "/" + local.LocalRunId; d.prs.mirrorStart(key, d.now(), d.mirrorRefreshEvery(ctx)) {

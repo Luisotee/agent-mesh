@@ -13,22 +13,14 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// agentWait is what an agent waits on now, for the apps to word an idle state truthfully: "waiting for a message" is only
-// one of six things. First match wins: a background command it started, a dialog on its screen (Claude only, `atDialog`),
-// a wait it declared, an answer to its newest question or plan, a report it sent for its current task, else a message.
-// The apps poll it, so the read of the process table is shared (`shownBackgroundCommand`).
+// agentWait is what an agent waits on now, for the apps to word an idle state truthfully (waits.go).
 func (d *Daemon) agentWait(ctx context.Context, a *v1.Agent) *v1.AgentWait {
-	if cmd, ok := d.shownBackgroundCommand(ctx, a); ok {
-		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND, Detail: cmd}
-	}
-	if d.atDialog(ctx, a) {
-		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG}
-	}
-	return d.messageWait(ctx, d.store.Read(ctx), a, nil)
+	return d.newWaitReader(ctx, d.store.Read(ctx)).of(a)
 }
 
-// messageWait is agentWait past the background command: what the run's messages say it waits on. `msgs` is the run's
-// messages when the caller has read them already (a list of agents reads them once per run), else nil and read here.
+// messageWait is what the messages between an agent and its parent say it waits on: a wait it declared, an answer to its
+// newest question or plan, a report it sent for its current task, else a message. `msgs` is the run's messages when the
+// caller has read them already (a list of agents reads them once per run), else nil and read here.
 func (d *Daemon) messageWait(ctx context.Context, r store.Reader, a *v1.Agent, msgs []*v1.Message) *v1.AgentWait {
 	if isCourier(a) {
 		if w := d.collectWaitOf(r, a); w != nil {
@@ -66,7 +58,9 @@ func (d *Daemon) messageWait(ctx context.Context, r store.Reader, a *v1.Agent, m
 			}
 		}
 	}
-	return waitFrom(a, parent, msgs, d.now(), waitMax, unseen, func(wait time.Time) bool { return d.waits.peek(a, wait) }, waiting)
+	w := waitFrom(a, parent, msgs, d.now(), waitMax, unseen, func(wait time.Time) bool { return d.waits.peek(a, wait) }, waiting)
+	w.FromId = a.ParentId
+	return w
 }
 
 // ListAgentWaits says what each idle agent waits on, for the apps to word and count them without asking per agent; and
@@ -90,46 +84,25 @@ func (d *Daemon) ListAgentWaits(ctx context.Context, req *connect.Request[v1.Lis
 		}
 	}
 	out := &v1.ListAgentWaitsResponse{}
+	w := d.newWaitReader(ctx, r)
 	for _, id := range runs {
 		agents, err := r.ListAgents(id)
 		if err != nil {
 			return nil, err
 		}
-		var msgs []*v1.Message
+		w.add(id, agents)
 		for _, a := range agents {
 			if a.Archived {
 				continue
 			}
-			state := d.agentView(a).State
-			if state != v1.AgentState_AGENT_STATE_IDLE && state != v1.AgentState_AGENT_STATE_STARTING {
-				continue
-			}
-			if state == v1.AgentState_AGENT_STATE_STARTING {
+			switch d.agentView(a).State {
+			case v1.AgentState_AGENT_STATE_STARTING:
 				if d.atDialog(ctx, a) {
 					out.Waits = append(out.Waits, &v1.AgentWaitRow{AgentId: a.Id, Wait: &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG}})
 				}
-				continue
+			case v1.AgentState_AGENT_STATE_IDLE:
+				out.Waits = append(out.Waits, &v1.AgentWaitRow{AgentId: a.Id, Wait: w.of(a)})
 			}
-			if cmd, bg := d.shownBackgroundCommand(ctx, a); bg {
-				out.Waits = append(out.Waits, &v1.AgentWaitRow{AgentId: a.Id, Wait: &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND, Detail: cmd}})
-				continue
-			}
-			if d.atDialog(ctx, a) {
-				out.Waits = append(out.Waits, &v1.AgentWaitRow{AgentId: a.Id, Wait: &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG}})
-				continue
-			}
-			if msgs == nil {
-				// A run whose messages cannot be read words its agents as waiting for a message (as `agentWait` does),
-				// and does not fail the list for the other runs. An empty read stays non-nil: not read again per agent.
-				if msgs, err = r.RunMessages(id, "", -1); err != nil {
-					d.log.Debug("reading a run's messages for the agent waits", "run", id, "err", err)
-				}
-				if msgs == nil {
-					msgs = []*v1.Message{}
-				}
-			}
-			w := d.messageWait(ctx, r, a, msgs)
-			out.Waits = append(out.Waits, &v1.AgentWaitRow{AgentId: a.Id, Wait: w})
 		}
 	}
 	return connect.NewResponse(out), nil
