@@ -1,19 +1,5 @@
 # Files whose texts are not marked yet (scripts/lang.py). The list only shrinks.
 web/src/components/agent-work.tsx
-web/src/components/command-popup.tsx
-web/src/components/composer-assist.tsx
-web/src/components/hand-over.tsx
-web/src/components/markdown.tsx
-web/src/components/model-menu.tsx
-web/src/components/notices.tsx
-web/src/components/state-icon.tsx
-web/src/components/terminal-view.tsx
-web/src/components/ui/button.tsx
-web/src/components/ui/confirm.tsx
-web/src/components/ui/dialog.tsx
-web/src/components/update-banner.tsx
-web/src/components/view-toasts.tsx
-web/src/components/voice-button.tsx
 web/src/rail/app.tsx
 web/src/rail/ask.tsx
 web/src/rail/changed.ts

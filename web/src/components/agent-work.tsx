@@ -7,6 +7,7 @@ import { AgentWaitKind, type AgentWait } from '@/gen/agentmesh/v1/mesh_pb'
 import type { Agent } from '@/gen/agentmesh/v1/types_pb'
 import { AgentState } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
+import { t } from '@/lang'
 import { usePolled } from '@/polled'
 
 const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
@@ -62,34 +63,34 @@ export function ArchiveDialog({ host, agent, open, onOpenChange: setOpen }: { ho
   }
   return (
       <Dialog open={open} onOpenChange={close}>
-        <DialogContent title={`Archive ${agent.name}?`} description="Stops it and removes its worktree from the disk; its branch is kept, and a message to it (or Restore) makes the worktree again.">
+        <DialogContent title={t('Archive {name}?', { name: agent.name })} description={t('Stops it and removes its worktree from the disk; its branch is kept, and a message to it (or Restore) makes the worktree again.')}>
           <div className="flex flex-col gap-3 text-sm">
-            {LIVE.includes(agent.state) && <p className="text-xs text-state-needs">It is {agent.state === AgentState.WORKING ? 'working' : 'busy'} now: archiving stops it.</p>}
+            {LIVE.includes(agent.state) && <p className="text-xs text-state-needs">{agent.state === AgentState.WORKING ? t('It is working now: archiving stops it.') : t('It is busy now: archiving stops it.')}</p>}
             {read.value && <p className="text-xs text-muted-foreground">{changeSummary(read.value)}</p>}
             {ignored.lines.length > 0 && (
               <div className="text-xs">
-                <p className="text-muted-foreground">Ignored files that go with it, and that git has no copy of:</p>
-                <ul aria-label="Ignored files that will be deleted" className="mt-1 max-h-32 overflow-y-auto font-mono">
+                <p className="text-muted-foreground">{t('Ignored files that go with it, and that git has no copy of:')}</p>
+                <ul aria-label={t('Ignored files that will be deleted')} className="mt-1 max-h-32 overflow-y-auto font-mono">
                   {ignored.lines.map((e) => (
                     <li key={e.path} className="flex justify-between gap-3"><span className="truncate">{e.path}</span><span className="shrink-0 text-muted-foreground">{e.size}</span></li>
                   ))}
-                  {ignored.more > 0 && <li className="text-muted-foreground">and {ignored.more} more</li>}
+                  {ignored.more > 0 && <li className="text-muted-foreground">{t('and {n} more', { n: ignored.more })}</li>}
                 </ul>
               </div>
             )}
-            {read.error && !read.value && <p role="alert" className="text-xs text-destructive">Couldn't read the worktree: {read.error}</p>}
+            {read.error && !read.value && <p role="alert" className="text-xs text-destructive">{t("Couldn't read the worktree: {error}", { error: read.error })}</p>}
             {advice.blocked && <p role="alert" className="text-xs text-destructive">{advice.blocked}</p>}
             {advice.warn && (
               <label className="flex items-start gap-2 text-xs">
                 <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="mt-0.5" />
-                <span>{advice.warn} Archive anyway.</span>
+                <span>{t('{warn} Archive anyway.', { warn: advice.warn })}</span>
               </label>
             )}
             <p className="text-xs text-muted-foreground">Ignored files in the worktree (such as <code className="font-mono">node_modules</code>) go with it; the ones listed in the repo's <code className="font-mono">.worktreeinclude</code> are copied back on restore.</p>
             {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => close(false)}>Cancel</Button>
-              <Button variant="destructive" disabled={busy || !read.value || !!advice.blocked || (!!advice.warn && !sure)} onClick={() => void confirm()}>Archive</Button>
+              <Button variant="ghost" onClick={() => close(false)}>{t('Cancel')}</Button>
+              <Button variant="destructive" disabled={busy || !read.value || !!advice.blocked || (!!advice.warn && !sure)} onClick={() => void confirm()}>{t('Archive')}</Button>
             </div>
           </div>
         </DialogContent>

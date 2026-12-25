@@ -2,6 +2,7 @@ import { Dialog as Base } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { t } from '@/lang'
 
 export const Dialog = Base.Root
 export const DialogTrigger = Base.Trigger
@@ -20,7 +21,7 @@ export function DialogContent({ className, children, title, description, ...prop
           {description && <Base.Description className="text-sm break-words text-muted-foreground">{description}</Base.Description>}
         </div>
         {children}
-        <Base.Close aria-label="Close" className="absolute top-3 right-3 coarse:top-1.5 coarse:right-1.5 cursor-pointer rounded-[10px] p-2 text-muted-foreground coarse:p-3.5 hover:bg-soft hover:text-foreground">
+        <Base.Close aria-label={t('Close')} className="absolute top-3 right-3 coarse:top-1.5 coarse:right-1.5 cursor-pointer rounded-[10px] p-2 text-muted-foreground coarse:p-3.5 hover:bg-soft hover:text-foreground">
           <X className="size-4" />
         </Base.Close>
       </Base.Popup>
