@@ -20,7 +20,7 @@ interface Stage extends Shown {
 const { charge, retry, calendar, cancel } = TASKS
 
 const ROADS: Job[] = [
-  { title: charge.title, word: en("Merged"), doing: en("#{number} merged", { number: 214 }), at: 5 },
+  { title: charge.title, word: en("Merged"), doing: en("#{number} merged", { number: 214 }), at: 5, pr: "#214" },
   { title: cancel.title, word: en("Checks"), doing: en("#{number}, checks running", { number: 215 }), at: 3 },
   { title: calendar.title, word: en("Reviewing"), doing: en("Review of #{number}", { number: 216 }), at: 2 },
   { title: retry.title, word: en("Building"), doing: en("Sending the payment key with each try"), at: 1 },

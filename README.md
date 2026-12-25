@@ -26,7 +26,7 @@
 
 <img src="docs/media/feature-plan.jpg" alt="A plan with findings, steps and done-when, Approve and Request changes" width="100%">
 
-**Every agent in one view.** A lead with its agents under it, each task's road to a merged PR beside the chat, and a yellow mark on what needs you.
+**Every agent in one view.** A lead, named by what it is about, with its agents under it, each task's road to a merged PR beside the chat, and a yellow mark on what needs you.
 
 <img src="docs/media/feature-watch.jpg" alt="A lead's chat with its agents in the sidebar and the overview of its tasks, one of them waiting for you" width="100%">
 
@@ -42,8 +42,6 @@
 
 ## What you get
 
-Each line links to its doc.
-
 **Run agents**
 - **Agents inside your repos.** `/delegate` hands a repo's part of a change, or a question, to an agent running in that repo with its own rules, hooks and skills: [guide](docs/guide.md#ways-to-use-it).
 - **Plan first, then build.** Nothing is edited until the plan is approved, by the lead or, if you choose, by you: [how a task runs](docs/guide.md#how-a-task-runs-in-detail).
@@ -56,9 +54,9 @@ Each line links to its doc.
 
 **Spend less**
 - **The right model and effort per task.** Tiers from `light` to `strong` and profiles pick each worker's CLI, model and effort; an unset tier is ranked from the signed model catalog, a set one is your pin: [tiers](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
-- **Chains that stay current.** The maintainers' signed catalog and defaults reach hosts that never set their own within hours (Follow maintainers in the app to follow again); your own pin stays yours: [configuration](docs/configuration.md#make-it-yours).
-- **Economy, balanced or quality** per run, project or host: no mode shapes the lead (a lead runs at its `leads.chain` entry's effort in every mode; `mesh switch <root> --chain` puts a running lead on it) and a pool that runs out moves to the next usable entry: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
-- **Your own local models.** A model server on your machine (Basalt, llama-server, Ollama, LM Studio) is a free, private route on OpenCode, Claude Code and Codex, started when work needs it and stopped when idle: [local models](docs/configuration.md#make-it-yours).
+- **Chains that stay current.** The maintainers' signed catalog and defaults reach hosts that never set their own within hours; your own pin stays yours: [configuration](docs/configuration.md#make-it-yours).
+- **Economy, balanced or quality** per run, project or host: the lead keeps its own model (`leads.chain`), and a pool that runs out moves to the next usable entry: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
+- **Your own local models.** A model server on your machine (Basalt, llama-server, Ollama, LM Studio) is a free, private route on OpenCode, Claude Code and Codex, started when work needs it and stopped when idle; two that share one graphics card take turns on it: [local models](docs/configuration.md#make-it-yours).
 - **One-shot calls for your own programs.** `mesh llm` routes one prompt like a worker pick and returns text or schema-checked JSON, no agent started; `mesh local-hold -- <job>` frees a local model's GPU for the job: [configuration](docs/configuration.md#make-it-yours).
 - **Token optimisation.** Lean sessions (about 39k tokens per call saved), idle agents reopened in the same conversation, small tasks straight to a PR: [what it costs](docs/configuration.md#what-it-costs).
 - **Spend and usage trackers.** `mesh usage` and `mesh cost`: quota windows with pace, a reserve per vendor, tokens and API-equivalent cost, per account: [what it costs](docs/configuration.md#what-it-costs).
@@ -66,6 +64,8 @@ Each line links to its doc.
 **Watch and steer**
 - **Desktop, browser, Android and CLI** on the same daemon: pipeline per worker, chat or raw terminal, stop and resume, notifications: [the apps](docs/guide.md#the-apps).
 - **A browser, nothing to install.** [agent-mesh.luisotee.com/app](https://agent-mesh.luisotee.com/app/), signed in with a code from the app or `mesh pair-browser`, through the encrypted hosted relay: [web client](docs/guide.md#in-a-browser).
+- **Go back to an earlier message:** the conversation, the files or both, after seeing what would change: [going back](docs/guide.md#who-decides-autonomy-modes-and-quota).
+- **24 languages.** English and 23 more, in the apps and on the website: [languages](docs/languages.md).
 - **Meeting and voice recording.** Record a meeting or call, transcribed as it goes; an agent summarises it with decisions and tasks; dictate to any agent: [recordings](docs/guide.md#voice-and-recordings).
 - **Preferences said once** reach every agent on every CLI, free models included: [guidance](docs/guide.md#say-it-once-your-preferences-reach-every-agent).
 
@@ -96,7 +96,7 @@ Each line links to its doc.
 | A reserve kept, work moved on a limit | ✅ | ❌ | stops when spent | ❌ | ❌ | ❌ | ❌ |
 | Model and effort picked per task | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Economy, balanced or quality mode | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Patient, normal or urgent pace (cost-first with waiting, local and free first without waiting, or speed) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Patient, normal or urgent pace | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Cost per task | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | Meeting recording, interpreted by an agent | ✅ | voice only | dictation | ❌ | dictation | ❌ | ❌ |
 | Your servers, notes and secrets known to agents | ✅ | partly | ❌ | ❌ | partly | ❌ | ❌ |
@@ -142,7 +142,7 @@ agent-mesh runs the CLIs you already pay for, as real sessions: chat or raw term
 | `/delegate` from your own session | ✅ | ✅ | ✅ |
 | `mesh adopt`: your session becomes the lead in place | ✅ | ✅ | ✅ |
 
-Copilot runs only when you name it. Codex is picked like any other once it is installed and logged in, but it is built from its published docs and not yet run live (no `mesh adopt`, attachments or quota read beyond ChatGPT auth yet). Grok Build (Cursor's successor; the `cursor` kind, `grok` accepted as its alias) is verified live on grok 2.0.21, quota read included. Each worker's CLI is picked by the task, or by you (`/delegate with agy: …`): [how](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
+Copilot runs only when you name it. Codex is picked like any other once it is installed and logged in, but it is built from its published docs and not yet run live (no `mesh adopt`, attachments or quota read beyond ChatGPT auth yet). Grok Build (Cursor's successor) is verified live on grok 2.0.21, quota read included. Each worker's CLI is picked by the task, or by you (`/delegate with agy: …`): [how](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
 
 ## Before you try it
 

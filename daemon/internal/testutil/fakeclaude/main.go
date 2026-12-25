@@ -652,7 +652,9 @@ func run(line string, next func() string) {
 		if box {
 			drawBox() // the working TUI shows an empty box, ready for the next prompt to be typed or sent now
 		}
+		stop := busy()
 		got := next()
+		stop()
 		if got == "\x1b" {
 			// Interrupted (Esc, with $FAKECLAUDE_ESC): Claude Code fires no Stop hook for a turn the user interrupts.
 			say("Interrupted by user\r\n")
@@ -1155,4 +1157,26 @@ func touchSession() {
 	if f, err := os.OpenFile(filepath.Join(dir, session+".jsonl"), os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
 		f.Close()
 	}
+}
+
+// busy draws for as long as a turn is held, as a working CLI's spinner does: meshd takes a still screen with an empty box
+// for a turn a person stopped. Only with $FAKECLI_BUSY (app/scripts/ui.sh); the call it returns ends it.
+func busy() func() {
+	if os.Getenv("FAKECLI_BUSY") == "" {
+		return func() {}
+	}
+	done := make(chan struct{})
+	go func() {
+		tick := time.NewTicker(500 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+				fmt.Print("\x1b[?25h") // shows the cursor, which is shown already
+			}
+		}
+	}()
+	return func() { close(done) }
 }

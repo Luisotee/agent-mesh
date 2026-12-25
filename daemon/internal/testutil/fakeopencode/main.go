@@ -357,7 +357,9 @@ func main() {
 		switch line {
 		case "/hold":
 			fmt.Print("holding\r\n")
+			stop := busy()
 			held, _ := next()
+			stop()
 			nextLine := strings.TrimSpace(strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "").Replace(held))
 			if nextLine == "\x1b" {
 				// The first Esc only arms the interrupt (OpenCode 1.19.6: `esc again to interrupt`).
@@ -743,4 +745,26 @@ func readKeys(lines chan<- string) {
 			}
 		}
 	}
+}
+
+// busy draws for as long as a turn is held, as a working CLI's spinner does: meshd takes a still screen with an empty box
+// for a turn a person stopped. Only with $FAKECLI_BUSY (app/scripts/ui.sh); the call it returns ends it.
+func busy() func() {
+	if os.Getenv("FAKECLI_BUSY") == "" {
+		return func() {}
+	}
+	done := make(chan struct{})
+	go func() {
+		tick := time.NewTicker(500 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+				fmt.Print("\x1b[?25h") // shows the cursor, which is shown already
+			}
+		}
+	}()
+	return func() { close(done) }
 }
