@@ -540,12 +540,13 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			riskyPool := false
 			if job.Pace == routing.PaceUrgent && !local {
 				switch {
-				case free && !pf.readings:
+				case (free || (!poolFree && costKnown && cost == 0)) && !pf.readings:
+					// cost 0: free by the catalog's price too, while OpenCode's listing was not read (planFree needs it)
 					riskyPool = true
-					costNote = withNote(costNote, "unmetered free pool: behind reliable pools on urgent")
+					costNote += "; unmetered free pool: behind reliable pools on urgent"
 				case pf.hasFreshWindow && minHeadroom > 0 && pf.minLeft < minHeadroom:
 					riskyPool = true
-					costNote = withNote(costNote, fmt.Sprintf("only %.0f%% left (<%.0f%% urgent floor): behind reliable pools", pf.minLeft, minHeadroom))
+					costNote += fmt.Sprintf("; only %.0f%% left (<%.0f%% urgent floor): behind reliable pools", pf.minLeft, minHeadroom)
 				}
 			}
 			var speedKnown bool
