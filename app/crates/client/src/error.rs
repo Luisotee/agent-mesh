@@ -64,13 +64,15 @@ impl Code {
 pub struct Error {
     pub code: Code,
     pub message: String,
+    /// Seconds until the service limit that failed this call ends; 0 when it wasn't a limit.
+    pub retry_after: u64,
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 impl Error {
     pub fn new(code: Code, message: impl Into<String>) -> Self {
-        Self { code, message: message.into() }
+        Self { code, message: message.into(), retry_after: 0 }
     }
 
     /// The host can't be reached now; trying again may work.

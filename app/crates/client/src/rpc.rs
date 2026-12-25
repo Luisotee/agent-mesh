@@ -30,6 +30,11 @@ impl<T: Send + 'static> Call<T> {
 
     /// Lets the call run with nobody waiting for its answer.
     pub fn detach(self) {}
+
+    /// A guard that stops the call (and so tells the host to) when dropped.
+    pub fn abort_on_drop(&self) -> AbortOnDrop {
+        AbortOnDrop(self.0.abort_handle())
+    }
 }
 
 impl<T> Future for Call<T> {
@@ -37,6 +42,15 @@ impl<T> Future for Call<T> {
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         Pin::new(&mut self.0).poll(cx).map(|r| r.unwrap_or_else(|_| Err(Error::internal(t!("the call was stopped")))))
+    }
+}
+
+/// Stops its call when dropped; see [`Call::abort_on_drop`].
+pub struct AbortOnDrop(tokio::task::AbortHandle);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
     }
 }
 

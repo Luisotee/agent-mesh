@@ -193,9 +193,10 @@ impl Link {
         timeout(CALL_TIMEOUT, async {
             let (response, sender) = self.send(path, "application/proto", body, authorized, true).await?;
             let status = response.status();
+            let limit = response.headers().get("mesh-limited-by-service").and_then(|v| v.to_str().ok()?.parse().ok()).unwrap_or(0);
             let body = read_body(response).await?;
             self.give_back(sender);
-            if status == StatusCode::OK { Ok(body) } else { Err(wire_error(status, &body)) }
+            if status == StatusCode::OK { Ok(body) } else { Err(Error { retry_after: limit, ..wire_error(status, &body) }) }
         })
         .await
         .map_err(|_| Error::new(Code::DeadlineExceeded, t!("the host did not answer in time")))?

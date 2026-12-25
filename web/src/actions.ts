@@ -209,8 +209,8 @@ export const addAttachment = (c: MeshClient, agent: string, name: string, data: 
 export const getAttachment = (c: MeshClient, agent: string, path: string) => c.getAttachment({ agent, path })
 
 /** Turns a voice message into text with the host's transcription service; the audio is sent on and dropped, never kept. */
-export const transcribeAudio = (c: MeshClient, name: string, data: Uint8Array, opts: { language?: string; agentId?: string; runId?: string } = {}) =>
-  c.transcribeAudio({ name, data, language: opts.language ?? '', agentId: opts.agentId ?? '', runId: opts.runId ?? '' })
+export const transcribeAudio = (c: MeshClient, name: string, data: Uint8Array, opts: { language?: string; agentId?: string; runId?: string; signal?: AbortSignal } = {}) =>
+  c.transcribeAudio({ name, data, language: opts.language ?? '', agentId: opts.agentId ?? '', runId: opts.runId ?? '' }, { signal: opts.signal })
 
 /** Sets the language the user dictates in for a run or one agent (an ISO code, `auto`, or empty to follow the next level up: the run's, then the host's `transcribe.dictation_language`). */
 export const setLanguage = (c: MeshClient, target: { runId?: string; agent?: string }, language: string) =>
