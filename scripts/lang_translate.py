@@ -109,7 +109,7 @@ def key_of(t: lang.Text) -> str:
 
 
 def items_of(texts: list[lang.Text]) -> list[dict]:
-    """One item a catalog key, with up to two places it is used and the texts near the first."""
+    """One item a catalog key, with the code round one place it is used and the texts near it: context is most of the cost."""
     by_file: dict[str, list[lang.Text]] = {}
     for t in texts:
         by_file.setdefault(t.path, []).append(t)
@@ -120,11 +120,10 @@ def items_of(texts: list[lang.Text]) -> list[dict]:
             lines[t.path] = (lang.ROOT / t.path).read_text(encoding="utf-8").splitlines()
         item = items.get(key_of(t))
         if not item:
-            item = items[key_of(t)] = {"key": key_of(t), "english": t.english, "one": t.one, "context": t.context, "later": t.drawn_later, "places": [], "near": []}
-            item["near"] = [o.english for o in by_file[t.path] if o is not t and abs(o.line - t.line) <= 12][:8]
-        if len(item["places"]) < 2:
-            code = "\n".join(line.strip()[:160] for line in lines[t.path][max(0, t.line - 4):t.line + 2])
-            item["places"].append(f"{t.path}:{t.line}\n{code}")
+            item = items[key_of(t)] = {"key": key_of(t), "english": t.english, "one": t.one, "context": t.context, "later": t.drawn_later}
+            item["near"] = [o.english[:60] for o in by_file[t.path] if o is not t and abs(o.line - t.line) <= 8][:5]
+            code = "\n".join(line.strip()[:100] for line in lines[t.path][max(0, t.line - 3):t.line + 1])
+            item["place"] = f"{t.path}:{t.line}\n{code}"
     return list(items.values())
 
 
@@ -139,10 +138,10 @@ def ask_of(items: list[dict], tag: str, extra: dict[str, dict] | None = None) ->
             one["meaning"] = item["context"]
         if item["near"]:
             one["near"] = item["near"]
-        one["code"] = item["places"]
+        one["code"] = item["place"]
         one.update((extra or {}).get(item["key"], {}))
         out.append(one)
-    return json.dumps(out, ensure_ascii=False, indent=1)
+    return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
 
 
 def system_of(tag: str, task: str) -> str:
@@ -246,10 +245,10 @@ class Run:
         back, _ = llm(self.draft, f"Translate these interface texts of a developer tool from {TAGS[self.tag][0]} into English, literally. Keep placeholders.",
                       json.dumps([{"id": n, "text": values[i["key"]]} for n, i in enumerate(items)], ensure_ascii=False), listing("translations", text={"type": "string"}))
         english = {a["id"]: a.get("text", "") for a in back["translations"]}
-        pairs = [{"id": n, "original": i["english"], "translated_back": english.get(n, ""), "code": i["places"]} for n, i in enumerate(items)]
+        pairs = [{"id": n, "original": i["english"], "translated_back": english.get(n, ""), "code": i["place"]} for n, i in enumerate(items)]
         got = self.checked("Each pair is an interface text and its translation translated back to English. A press on a wrong one can delete, approve, pay or stop. "
                            "Return ONLY the pairs whose meaning differs (another action, another object, a lost `not`), not mere wording.",
-                           json.dumps(pairs, ensure_ascii=False, indent=1), listing("differs", why={"type": "string"}))
+                           json.dumps(pairs, ensure_ascii=False, separators=(",", ":")), listing("differs", why={"type": "string"}))
         return {items[a["id"]]["key"]: f"translated back it said: {english.get(a['id'], '')!r}" for a in got["differs"]
                 if isinstance(a.get("id"), int) and 0 <= a["id"] < len(items)}
 
