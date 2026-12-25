@@ -6,11 +6,13 @@ Served at `https://agent-mesh.luisotee.com/privacy`, the URL the Play listing na
 
 **agent-mesh: privacy policy**
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 agent-mesh is an open-source tool for running AI coding agents on your own computer. The Android app and the browser client are clients for a host you run. This policy describes the website agent-mesh.luisotee.com, the browser client, the app and the relay that can carry their connection.
 
 **Visits to the front page** are counted with PostHog, hosted in the EU, with no cookie and nothing stored in your browser. What is sent: the page's address and the referring one without their query and fragment, how long you stayed and how far the page was scrolled, which of its buttons were clicked, and your browser, system, screen and window size, language and time zone. To count a visitor once a day, PostHog makes a number out of your IP address, your browser and the site's name that changes every day, and then discards the address; it derives no location from it. No session is recorded, and a browser that sends Do Not Track is not counted. Nothing of the browser client or of a pairing link is sent, and this privacy page is not counted.
+
+**The language** you pick on this website or in the browser client is remembered in your browser's local storage and sent nowhere. The website otherwise follows your browser's language settings.
 
 **Serving the pages.** The website is static files on Cloudflare Pages, which sees your browser's address and the time, under its own privacy policy. Cloudflare also asks the browser to report to it when a connection to a page fails.
 

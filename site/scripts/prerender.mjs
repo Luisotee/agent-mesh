@@ -27,7 +27,12 @@ for (const tag of tags) {
     ["privacy.html", privacy, "privacy"],
   ]) {
     let out = shells[name]
-    if (tag !== "en") {
+    if (tag === "en") {
+      // public/site/enter.js sends a visitor of the English pages on to their language: these are the ones there are.
+      const script = /<script src="[^"]*\/enter\.js"/
+      if (!script.test(out)) throw new Error(`${name} does not load enter.js`)
+      out = out.replace(script, (found) => `${found} data-languages="${tags}"`)
+    } else {
       // The shell is English: its head is rewritten, and its files are one folder up.
       out = out.replace('<html lang="en">', `<html lang="${tag}">`).replaceAll('="./', '="../')
       for (const key of Object.keys(english)) out = out.replaceAll(`"${english[key]}"`, () => `"${escape(meta[key])}"`).replaceAll(`>${english[key]}<`, () => `>${escape(meta[key])}<`)

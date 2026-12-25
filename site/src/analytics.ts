@@ -28,9 +28,12 @@ export function countVisits() {
 
   /** Ties the events of this one load together; kept nowhere. */
   const view = String(Math.random()).slice(2)
+  // Someone enter.js sent on to their language: it noted where they came from.
+  const noted = window.name.startsWith("agent-mesh.referrer ")
+  // An address goes without what follows "?" or "#".
+  const referrer = (noted ? window.name.slice("agent-mesh.referrer ".length) : document.referrer).split(/[?#]/)[0]
+  if (noted) window.name = ""
   const send = (event: string, more?: object) => {
-    // An address goes without what follows "?" or "#".
-    const referrer = document.referrer.split(/[?#]/)[0]
     const properties = {
       $cookieless_mode: true,
       $process_person_profile: false,
