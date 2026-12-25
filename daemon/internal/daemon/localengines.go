@@ -176,6 +176,10 @@ type localRuntime struct {
 	// bound is the engine each agent's last launch on a local model reached, loopback or LAN, by agent id
 	// (bindLocalAgent; kept in local-bound.json across a restart, read at the first sync).
 	bound map[string]localBinding
+	// seats are the agents being given a turn on a local engine right now (claimLocalSeat), under seatMu, taken after
+	// an agent's lock and before mu.
+	seatMu sync.Mutex
+	seats  map[string]bool
 }
 
 // localView is a copy of an engine's state, for a reader outside the lock.
@@ -720,13 +724,40 @@ func (d *Daemon) reopensOn(a *v1.Agent, v localView) bool {
 	return a.PendingReopen != nil && d.servedBy(a.Kind, orDefault(a.PendingReopen.Model, a.Model), v)
 }
 
-// localSeatTaken reports whether an idle agent's doorbell must wait: it kept no slot of its engine while it sat idle (a
-// patient run or `local.order` took it), and other agents in a turn fill every engine that serves its model. An idle
-// holder never counts, so two agents can't wait for each other. retryDoorbells rings again once a turn ends.
-func (d *Daemon) localSeatTaken(r store.Reader, a *v1.Agent) bool {
+// claimLocalSeat asks whether an idle agent on a local model may be given a turn now, and claims it until release is
+// called, so two waiting agents rung at the same moment don't both start one: by the release the turn shows as a
+// doorbell in flight or a working agent. An agent on no local model always may.
+func (d *Daemon) claimLocalSeat(ctx context.Context, a *v1.Agent) (ok bool, release func()) {
 	if a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil || !d.isLocal(a.Kind, a.Model) || isAdopted(a) {
-		return false
+		return true, func() {}
 	}
+	lr := &d.rt.local
+	lr.seatMu.Lock()
+	defer lr.seatMu.Unlock()
+	// The doorbells are read before the store: one that ended since shows as its agent's turn there.
+	starting := d.doorbellsInFlight()
+	for id := range lr.seats {
+		starting[id] = true
+	}
+	if d.localSeatTaken(d.store.Read(ctx), a, starting) {
+		return false, func() {}
+	}
+	if lr.seats == nil {
+		lr.seats = map[string]bool{}
+	}
+	lr.seats[a.Id] = true
+	return true, func() {
+		lr.seatMu.Lock()
+		delete(lr.seats, a.Id)
+		lr.seatMu.Unlock()
+	}
+}
+
+// localSeatTaken reports whether an idle agent's doorbell must wait: it kept no slot of its engine while it sat idle (a
+// patient run or `local.order` took it), and other agents in a turn, or about to start one (starting), fill every engine
+// that serves its model. An idle holder never counts, so two agents can't wait for each other. retryDoorbells rings
+// again once a turn ends.
+func (d *Daemon) localSeatTaken(r store.Reader, a *v1.Agent, starting map[string]bool) bool {
 	agents, err := r.ListAgents("")
 	if err != nil {
 		return false
@@ -739,7 +770,7 @@ func (d *Daemon) localSeatTaken(r store.Reader, a *v1.Agent) bool {
 		engines++
 		busy := 0
 		for _, o := range agents {
-			if o.Id != a.Id && localTurnInFlight(o) && d.servedBy(o.Kind, o.Model, v) && !d.courierCollecting(r, o) {
+			if o.Id != a.Id && (localTurnInFlight(o) || starting[o.Id] && !stopped(o)) && d.servedBy(o.Kind, o.Model, v) && !d.courierCollecting(r, o) {
 				busy++
 			}
 		}

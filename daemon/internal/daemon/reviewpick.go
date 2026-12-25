@@ -344,7 +344,7 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off, run string) (r
 	if len(rt.Chain) == 0 || rt.Chain[0] == "" {
 		return reviewerPick{}, key + " names no model"
 	}
-	p, why := d.pinnedPick(r, rt.Kind, rt.Chain[0], top, off, run, false, false)
+	p, why := d.pinnedPick(r, rt.Kind, rt.Chain[0], top, off, run, false)
 	if why != "" {
 		return reviewerPick{}, why
 	}
@@ -361,7 +361,7 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off, run string) (r
 // entry (the cheap paid Go model only where the chain itself reaches it).
 // patient applies a patient round's slot rule to a local model: an idle agent of another pace does not hold it
 // (localBusyAs), as the patient ranking and patientPickWait count it.
-func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run string, patient, asked bool) (reviewerPick, string) {
+func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run string, patient bool) (reviewerPick, string) {
 	if !d.goAllowed(r, model) {
 		return reviewerPick{}, model + " is an OpenCode Go model the host doesn't allow (opencode.go_models)"
 	}

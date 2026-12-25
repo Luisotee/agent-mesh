@@ -191,6 +191,19 @@ func (d *Daemon) hasRing(agentID string) bool {
 	return d.rt.rings[agentID] != nil
 }
 
+// doorbellsInFlight are the agents with a doorbell not taken yet, those given up on left out.
+func (d *Daemon) doorbellsInFlight() map[string]bool {
+	d.rt.mu.Lock()
+	defer d.rt.mu.Unlock()
+	out := map[string]bool{}
+	for id := range d.rt.rings {
+		if _, gaveUp := d.rt.givenUp[id]; !gaveUp {
+			out[id] = true
+		}
+	}
+	return out
+}
+
 func (d *Daemon) ringOf(agentID string) *ring {
 	d.rt.mu.Lock()
 	defer d.rt.mu.Unlock()
@@ -231,11 +244,18 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 	if d.localWakeStep(ctx, a) {
 		return nil // its local engine is starting: a compaction, the reopen and the doorbell wait for it (deliverLocal rings again)
 	}
-	if d.ringOf(agentID) == nil && d.localSeatTaken(r, a) {
-		return nil // another agent's turn has its local engine's slot (retryDoorbells rings again)
+	// While another agent's turn has its local engine's slot, neither a compaction nor a doorbell starts a turn here
+	// (retryDoorbells rings again). A prompt the user queued is still typed: they chose to send it.
+	seat := true
+	if d.ringOf(agentID) == nil {
+		var release func()
+		seat, release = d.claimLocalSeat(ctx, a)
+		defer release()
 	}
-	if held, err := d.compactStep(ctx, a); held || err != nil {
-		return err // a compaction first: the reopen and the doorbell wait for it
+	if seat {
+		if held, err := d.compactStep(ctx, a); held || err != nil {
+			return err // a compaction first: the reopen and the doorbell wait for it
+		}
 	}
 	if isAdopted(a) {
 		return d.deliverAdopted(ctx, a) // a session of the user's own: one frame into its socket, no ring to follow
@@ -292,6 +312,9 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 	if len(msgs) == 0 {
 		d.setRing(agentID, nil)
 		d.clearHold(agentID)
+		return nil
+	}
+	if !seat {
 		return nil
 	}
 	if !takesDoorbell(a.State) {

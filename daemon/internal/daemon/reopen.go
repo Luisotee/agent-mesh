@@ -2028,7 +2028,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		return nil, err
 	}
 	if at, ok := d.capFreed.Load(a0.Id); ok && d.nowTime().Sub(at.(time.Time)) < capFreedFor {
-		ctx = withCapReplacing(ctx)
+		ctx = withCapReplacing(ctx, a0.Id)
 	}
 	spec := reviveSpec{task: task != "", plan: m.Plan, tier: m.Tier, model: m.Model, effort: m.Effort, why: m.Why,
 		compact: m.Compact, focus: strings.TrimSpace(m.Focus), taskText: task, capShared: capShared(ctx)}
@@ -2493,6 +2493,10 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	wasModel := model
 	said := false // the task says what kind of work it is
 	var err error
+	// Asked before the first write of each path below: a refusal is stored as the send's resume_error, not rolled back.
+	slot := func() error {
+		return d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true)
+	}
 	// A resume that names no tier or model keeps the model the agent had (a task, or an effort, on it): checked first,
 	// before the phase changes below write anything, so a refusal leaves the agent exactly as it was. A tier or a
 	// model named is checked where it is picked (pickFor).
@@ -2525,6 +2529,9 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, effort, "resuming "+a.Name, isReviewer(a)); err != nil {
 				return nil, err
 			}
+		}
+		if err := slot(); err != nil {
+			return nil, err
 		}
 		if err := setPhase(tx, a, v1.AgentPhase_AGENT_PHASE_PLANNING, "planned task"); err != nil {
 			return nil, err
@@ -2562,6 +2569,9 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 				return nil, err
 			}
 		}
+		if err := slot(); err != nil {
+			return nil, err
+		}
 		if err := setPhase(tx, a, v1.AgentPhase_AGENT_PHASE_UNSPECIFIED, "direct task"); err != nil {
 			return nil, err
 		}
@@ -2583,6 +2593,11 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 		}
 	case spec.effort != "":
 		effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, spec.effort)
+	}
+	if !spec.plan && !spec.task {
+		if err := slot(); err != nil {
+			return nil, err
+		}
 	}
 	// A resume onto a model it did not already run on is a hand pick, recorded as at a switch; a tier is
 	// routing's and clears it. Resuming on the model it had (the unstick reopen) keeps its pin.
@@ -2614,9 +2629,6 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 				return nil, err
 			}
 		}
-	}
-	if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
-		return nil, err
 	}
 	rv, err := requestReopen(tx, a, model, effort, deny, "resumed", spec.why)
 	if err != nil {

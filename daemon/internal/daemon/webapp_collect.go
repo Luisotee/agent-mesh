@@ -504,7 +504,11 @@ func (d *Daemon) collectSubmittedCourier(ctx context.Context, agentID string) {
 		case "limit":
 			d.limitCourierCollect(ctx, r, w, a, rec, signal)
 			return
-		case "done", "stalled", "timeout":
+		case "stalled":
+			// The research never started, so the page has no report to extract: the signal says what became of its button.
+			d.failCourierCollect(ctx, a, rec, "the research never started: "+signal)
+			return
+		case "done", "timeout":
 			d.finishCourierCollect(ctx, w, bin, a, rec, dir, tab, phase, signal)
 			return
 		default:
@@ -775,7 +779,7 @@ func (d *Daemon) collectDoneBody(w *webappRecipe, rec courierCollect, text strin
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s, %s\n%s\n", w.Label, mode, verdict)
-	if phase == "stalled" || phase == "timeout" {
+	if phase == "timeout" {
 		if signal != "" {
 			fmt.Fprintf(&b, "The wait ended %s (%s).\n", phase, signal)
 		} else {

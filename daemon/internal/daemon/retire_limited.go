@@ -197,7 +197,11 @@ func (d *Daemon) wakeLimitedPass(ctx context.Context) {
 			warmed[key] = true
 			r = d.store.Read(ctx)
 		}
-		if w := d.limitWake(r, a, now, auto); w.err != nil || !w.ok && w.kept == nil {
+		w := d.limitWake(r, a, now, auto)
+		if w.noSlot {
+			continue // its limit is over: it waits for its engine's slot, and moves nowhere else meanwhile
+		}
+		if w.err != nil || !w.ok && w.kept == nil {
 			// Its own CLI has nothing for it yet: another CLI's model that fits takes its work, as for a worker still
 			// LIMITED (settleLimit), instead of the wait for its reset.
 			if w.err == nil && auto == "switch" && limitedCandidate(a) && d.limitedMoveOK(r, a) {
@@ -220,6 +224,7 @@ type wake struct {
 	model, effort, account, why string
 	deny                        bool
 	body                        string
+	noSlot                      bool  // the limit is over but another agent has its local engine's slot: the next pass asks again
 	kept                        error // the limit is over but the agent may not go back on its model (a free one its repo is set against)
 	err                         error
 }
@@ -238,7 +243,8 @@ func (d *Daemon) limitWake(r store.Reader, a *v1.Agent, now time.Time, auto stri
 	case !allHeld.IsZero():
 	case held.IsZero():
 		if busy, _ := d.localSlotCheck(r, a.RunId, a.Repo, model, a.Id, d.agentPatient(r, a)); busy != "" {
-			break // its local engine's slot is another agent's: it waits, and the next pass asks again
+			w.noSlot = true
+			break
 		}
 		if w.kept = d.checkKept(r, a, model); w.kept == nil {
 			w.ok, w.why = true, "limit reset"

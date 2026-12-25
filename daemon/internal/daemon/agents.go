@@ -1963,11 +1963,12 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	if err != nil {
 		return nil, err
 	}
+	from := top // where the base is read: HEAD is the caller's worktree's, not the main checkout's
 	if role != v1.AgentRole_AGENT_ROLE_RESEARCHER && within(top, d.worktrees()) {
 		// A worker spawned from its lead's worktree (`--repo .`) belongs to the main checkout, not to that
 		// worktree: otherwise its Repo, name, settings and review guard disagree with the main checkout.
 		if main := repoOfWorktree(ctx, top); main != "" {
-			top = main
+			from, top = top, main
 		}
 	}
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
@@ -2049,6 +2050,12 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	}
 	if strings.HasPrefix(base, "-") {
 		return nil, invalid("base %q looks like an option", base)
+	}
+	if from != top && (m.Base != "" || base == "HEAD") {
+		if base, err = gitRO(ctx, from, "rev-parse", "--verify", base+"^{commit}"); err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+		base = strings.TrimSpace(base)
 	}
 	seatFrom, _ := ctx.Value(seatFromCtxKey{}).(string)
 	if d.isLocal(kind, model) {
