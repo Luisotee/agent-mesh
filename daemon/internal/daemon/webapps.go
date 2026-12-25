@@ -1132,6 +1132,9 @@ func (d *Daemon) autoCourierReview(ctx context.Context, actor *v1.Actor, m *v1.A
 	if v, err := d.Setting(r, "webapps.review"); err != nil || v != true {
 		return
 	}
+	if p, _ := d.paceFor(r, actor.RunId, top); p == paceUrgent {
+		return // urgent skips slow web-app couriers on automatic review rounds; explicit --webapp still runs
+	}
 	for _, w := range d.webappSites(r) {
 		note, ag, cut := d.courierReview(ctx, actor, m.Meta, top, pr, "", w, webappPickReq{Size: m.Size})
 		out.Notes = append(out.Notes, note)

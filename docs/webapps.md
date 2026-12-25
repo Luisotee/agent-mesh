@@ -75,7 +75,7 @@ The app's limit is a pool like any other. A courier that reads the page's limit 
 (`mesh webapp-hold`; the page's words are shown by `mesh webapps`, a hold is at most a week, 5 hours when the page names no
 reset), and a courier that finds no browser connected (the PC is off, Chrome closed) holds it for ten minutes. A held
 site, a repo kept from models that train (`repos.no_free_models`) or a training site under `models.training` `avoid`, or a site's own cap (`webapps.parallel`, when set) full make the ask **fall back** for `normal` and `urgent`: a question goes to a
-researcher, a round gives the app no slot, and a single reviewer's first look gets no extra courier; the response says why. The user is never locked out.
+researcher, a round gives the app no slot, and a single reviewer's first look gets no extra courier; the response says why. Under `urgent` pace, automatic PR review rounds and single reviewers skip web-app couriers altogether in favour of faster CLI reviewers (an explicit `--webapp` ask still runs). The user is never locked out.
 
 ## What a courier can reach, and what it never sends
 

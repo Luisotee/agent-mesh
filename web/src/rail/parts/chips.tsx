@@ -34,16 +34,19 @@ export const PACES: [string, string, LucideIcon][] = [['patient', en('Patient'),
 export const normalizePace = (v: string) => (v === 'frugal' ? 'normal' : v)
 
 /** The mode (which models its agents get) or the pace (how it spends the limits) of a lead. */
-export function RuleChip({ of, value, onPick, disabled, bare }: { of: 'mode' | 'pace'; value: string; onPick: (v: string) => void; disabled?: boolean; bare?: boolean }) {
+export function RuleChip({ of, value, onPick, disabled, bare, urgent }: { of: 'mode' | 'pace'; value: string; onPick: (v: string) => void; disabled?: boolean; bare?: boolean; urgent?: boolean }) {
   const list = of === 'mode' ? MODES : PACES
   const at = of === 'pace' ? normalizePace(value) : value
   const [, word, Icon] = list.find(([v]) => v === at) ?? list[1]!
   const name = tr(word)
+  const label = of === 'mode'
+    ? at === 'economy' && urgent ? t('Mode: Economy (Urgent uses Balanced models and 1 fast review)') : t('Mode: {name}', { name })
+    : at === 'urgent' ? t('Pace: Urgent — fastest reliable models, 1 fast review, no waiting') : t('Pace: {name}', { name })
   return (
     <ActionMenu
       side="top"
-      entries={[{ heading: of === 'mode' ? t('Mode') : t('Pace') }, ...list.map(([v, label, I]) => ({ label: tr(label), icon: <I aria-hidden className="size-4" />, checked: v === at, onSelect: () => onPick(v) }))]}
-      trigger={<Chip label={of === 'mode' ? t('Mode: {name}', { name }) : t('Pace: {name}', { name })} bare={bare} disabled={disabled} icon={<Icon aria-hidden className="size-4 text-muted-foreground" />}><span className="max-md:sr-only">{name}</span></Chip>}
+      entries={[{ heading: of === 'mode' ? t('Mode') : t('Pace') }, ...list.map(([v, word, I]) => ({ label: tr(word), icon: <I aria-hidden className="size-4" />, checked: v === at, onSelect: () => onPick(v) }))]}
+      trigger={<Chip label={label} bare={bare} disabled={disabled} className={cn(of === 'mode' && at === 'economy' && urgent && 'text-muted-foreground')} icon={<Icon aria-hidden className="size-4 text-muted-foreground" />}><span className="max-md:sr-only">{name}</span></Chip>}
     />
   )
 }
@@ -63,9 +66,10 @@ export function RunRules({ host, runId, disabled }: { host: HostRuntime; runId: 
   if (!now.mode) return null
   const pick = (of: 'mode' | 'pace') => (v: string) =>
     (of === 'mode' ? setMode : setPace)(host.client, { runId }, v).then((r) => setNow({ mode: r.mode, pace: r.pace }), (e: unknown) => app.notify(refusal(e), 'error'))
+  const urgent = normalizePace(now.pace) === 'urgent'
   return (
     <>
-      <RuleChip of="mode" value={now.mode} onPick={pick('mode')} disabled={disabled} />
+      <RuleChip of="mode" value={now.mode} onPick={pick('mode')} disabled={disabled} urgent={urgent} />
       <span className="max-md:hidden"><RuleChip of="pace" value={now.pace} onPick={pick('pace')} disabled={disabled} /></span>
     </>
   )

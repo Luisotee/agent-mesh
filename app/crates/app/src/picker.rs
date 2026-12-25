@@ -415,6 +415,7 @@ impl Shell {
                 pace = all_pace;
             }
         }
+        let urgent = pace == "urgent";
         [("mode-chip", en!("Mode"), &MODES[..], mode, en!("Balanced")), ("pace-chip", en!("Pace"), &PACES[..], pace, en!("Normal"))]
             .into_iter()
             .map(|(id, name, options, value, fallback)| {
@@ -424,8 +425,13 @@ impl Shell {
                 let run = run.clone();
                 let options = options.to_vec();
                 let is_mode = name == "Mode";
+                let tip: SharedString = match (is_mode, value.as_str(), urgent) {
+                    (true, "economy", true) => t!("Mode: Economy (Urgent uses Balanced models and 1 fast review)").into(),
+                    (false, "urgent", _) => t!("Pace: Urgent — fastest reliable models, 1 fast review, no waiting").into(),
+                    _ => lang::tr(name).into_owned().into(),
+                };
                 chip(id, parts::icon(icon, 15.).into_any_element(), lang::tr(label).into_owned(), lang::tr(name), cx)
-                    .tip(lang::tr(name).into_owned())
+                    .tip(tip)
                     .dropdown_menu(move |mut menu, _, _| {
                         for (key, label, icon) in options.clone() {
                             let (me, run) = (me.clone(), run.clone());
