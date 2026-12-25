@@ -16,6 +16,7 @@ import { Elapsed, stopRecording, useRecorder } from '../recording'
 import { go } from '../router'
 import { openForm } from './form'
 import { ago, Blank, Btn, Column, Group, More, Page, Problem, Row, RowsSkeleton, Section, Tag, useAct, usePageHost, useRead, useReadOnly, useUnreached } from './kit'
+import { t, tn } from '@/lang'
 
 /** A part is sent every ten minutes: one that says nothing for much longer is not being recorded any more. */
 const STILL_MS = 25 * 60_000
@@ -31,7 +32,7 @@ function Body({ host }: { host: HostRuntime }) {
   const snap = useRecorder()
   // A running recording can be stopped from here whatever the picked computer is doing.
   if (unreached && snap.phase === 'idle') return <>{unreached}</>
-  if (locked) return <Blank icon={AudioLines}>This browser may only look at the computer</Blank>
+  if (locked) return <Blank icon={AudioLines}>{t('This browser may only look at the computer')}</Blank>
   return (
     <Column>
       <Recorder host={host} />
@@ -53,14 +54,14 @@ function Recorder({ host }: { host: HostRuntime }) {
   if (snap.phase === 'recording' || snap.phase === 'finishing') {
     const finishing = snap.phase === 'finishing'
     const elsewhere = to && to.info.id !== host.info.id ? to : undefined
-    const words = [elsewhere && `To ${elsewhere.info.name}`, snap.pending > 0 && `${snap.pending} part${snap.pending === 1 ? '' : 's'} to send`, snap.failed > 0 && `${snap.failed} lost`].filter(Boolean).join(', ')
+    const words = [elsewhere && t('To {name}', { name: elsewhere.info.name }), snap.pending > 0 && tn('{n} part to send', '{n} parts to send', snap.pending), snap.failed > 0 && t('{n} lost', { n: snap.failed })].filter(Boolean).join(', ')
     return (
       <div className={card}>
         <div className="flex items-center gap-3.5">
           {finishing ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-destructive" />}
           <span role="timer" className="text-[34px] leading-10 font-bold"><Elapsed since={snap.startedAt} /></span>
-          <span className="min-w-0 flex-1 text-muted-foreground">{finishing ? 'Sending the rest' : words}</span>
-          {!finishing && <Btn main icon={Square} aria-label="Stop recording" onClick={() => stopRecording(app)}>Stop</Btn>}
+          <span className="min-w-0 flex-1 text-muted-foreground">{finishing ? t('Sending the rest') : words}</span>
+          {!finishing && <Btn main icon={Square} aria-label={t("Stop recording")} onClick={() => stopRecording(app)}>{t('Stop')}</Btn>}
         </div>
         {!finishing && <Level />}
         {snap.error && <p role="alert" className="text-sm text-needtx">{snap.error}</p>}
@@ -72,17 +73,17 @@ function Recorder({ host }: { host: HostRuntime }) {
   const send = (f: File) => {
     setSending(0)
     importAudio(host.client, f, title || f.name.replace(/\.[^.]+$/, ''), (sent, total) => setSending(Math.round((sent / total) * 100)))
-      .then(() => (setTitle(''), app.notify('File sent. An agent opens on its transcript shortly.')), fail)
+      .then(() => (setTitle(''), app.notify(t('File sent. An agent opens on its transcript shortly.'))), fail)
       .finally(() => setSending(undefined))
   }
   return (
     <form className={card} onSubmit={(e) => (e.preventDefault(), void (busy || start()))}>
-      <input aria-label="Title" placeholder="What it is about (optional)" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className="h-11 w-full rounded-[11px] bg-background px-3.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+      <input aria-label={t("Title")} placeholder={t("What it is about (optional)")} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className="h-11 w-full rounded-[11px] bg-background px-3.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring" />
       <div className="flex flex-wrap items-center gap-2.5">
-        <p className="min-w-52 flex-1 text-sm text-muted-foreground">A browser records your microphone only. The desktop app records the computer’s sound too.</p>
+        <p className="min-w-52 flex-1 text-sm text-muted-foreground">{t('A browser records your microphone only. The desktop app records the computer’s sound too.')}</p>
         <input ref={file} type="file" hidden accept="audio/*,.m4a,.mp3,.wav,.flac,.ogg,.opus,.webm,.mp4" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) send(f) }} />
-        <Btn icon={Upload} disabled={busy} onClick={() => file.current?.click()}>{sending === undefined ? 'Import a file…' : `Sending ${sending}%`}</Btn>
-        <Btn main icon={Mic} type="submit" disabled={busy}>{snap.phase === 'starting' ? 'Starting' : 'Record'}</Btn>
+        <Btn icon={Upload} disabled={busy} onClick={() => file.current?.click()}>{sending === undefined ? t('Import a file…') : t('Sending {percent}%', { percent: sending })}</Btn>
+        <Btn main icon={Mic} type="submit" disabled={busy}>{snap.phase === 'starting' ? t('Starting') : t('Record')}</Btn>
       </div>
     </form>
   )
@@ -114,7 +115,7 @@ function Level() {
   return (
     <div className="flex items-center gap-3">
       <Mic aria-hidden className="size-[18px] shrink-0 text-muted-foreground" />
-      <span className="shrink-0 text-[15px]">Microphone</span>
+      <span className="shrink-0 text-[15px]">{t('Microphone')}</span>
       <div aria-hidden className="h-2 flex-1 overflow-hidden rounded bg-track"><div ref={bar} className="h-full origin-left scale-x-0 rounded bg-state-done transition-[scale] duration-100 ease-linear motion-reduce:transition-none" /></div>
     </div>
   )
@@ -137,31 +138,31 @@ function Recordings({ host }: { host: HostRuntime }) {
   const error = unfinished.error || opened.error
   return (
     <>
-      {open.length > 0 && <Section name="In progress" count={open.length}><Group>{open.map((r) => <Unfinished key={r.id} host={host} r={r} onDone={again} />)}</Group></Section>}
+      {open.length > 0 && <Section name={t('In progress')} count={open.length}><Group>{open.map((r) => <Unfinished key={r.id} host={host} r={r} onDone={again} />)}</Group></Section>}
       {error && <Problem why={error} onRetry={again} />}
       {!opened.value ? !opened.error && <RowsSkeleton />
-        : opened.value.length > 0 && <Section name="Recordings" count={opened.value.length}><Group>{opened.value.map((r) => <Opened key={r.id} host={host} r={r} />)}</Group></Section>}
+        : opened.value.length > 0 && <Section name={t('Recordings')} count={opened.value.length}><Group>{opened.value.map((r) => <Opened key={r.id} host={host} r={r} />)}</Group></Section>}
     </>
   )
 }
 
 function Unfinished({ host, r, onDone }: { host: HostRuntime; r: Recording; onDone: () => void }) {
   const { busy, act } = useAct()
-  const title = r.title || 'Untitled'
+  const title = r.title || t('Untitled')
   if (r.state === RecordingState.TRANSCRIBING) {
-    return <Row icon={AudioLines} name={title} lines={[`${r.transcribed} of ${r.segments} parts`]} chips={<Tag>Transcribing</Tag>} actions={<Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />} />
+    return <Row icon={AudioLines} name={title} lines={[tn('{done} of {n} part', '{done} of {n} parts', r.segments, { done: r.transcribed })]} chips={<Tag>{t('Transcribing')}</Tag>} actions={<Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />} />
   }
   const failed = r.state === RecordingState.FAILED
   // What to do about it before why.
   const [why, next] = r.error.split('\nnext: ')
-  const discard = () => ask({ title: r.title ? `Discard “${r.title}”?` : 'Discard the recording?', text: 'Its audio and what was transcribed of it are deleted.', action: 'Discard', danger: true, run: () => discardRecording(host.client, r.id).then(onDone) })
+  const discard = () => ask({ title: r.title ? t('Discard “{title}”?', { title: r.title }) : t('Discard the recording?'), text: t('Its audio and what was transcribed of it are deleted.'), action: t('Discard'), danger: true, run: () => discardRecording(host.client, r.id).then(onDone) })
   return (
     <Row
       icon={AudioLines} name={title}
-      lines={failed ? (next ? [next] : []) : [`Stopped after ${r.segments} part${r.segments === 1 ? '' : 's'}`]} wrong={failed ? why || 'Failed' : undefined}
+      lines={failed ? (next ? [next] : []) : [tn('Stopped after {n} part', 'Stopped after {n} parts', r.segments)]} wrong={failed ? why || t('Failed') : undefined}
       actions={<>
-        <Btn onClick={discard}>Discard…</Btn>
-        <Btn disabled={busy} onClick={() => act(() => finishRecording(host.client, r.id).then(onDone))}>{failed ? 'Retry' : 'Finish'}</Btn>
+        <Btn onClick={discard}>{t('Discard…')}</Btn>
+        <Btn disabled={busy} onClick={() => act(() => finishRecording(host.client, r.id).then(onDone))}>{failed ? t('Retry') : t('Finish')}</Btn>
       </>}
     />
   )
@@ -182,28 +183,28 @@ function Opened({ host, r }: { host: HostRuntime; r: Recording }) {
   const fail = (e: unknown) => app.notify(refusal(e), 'error')
   const read = () => listRecordings(host.client, { opened: true, runId: r.runId }).then((a) => a.recordings[0]?.transcript ?? '')
   const toAgent = (agent: string) => go({ at: 'agent', host: host.info.id, agent })
-  const place = r.openedIn === 'the recordings scratch project' ? 'No project' : r.openedIn
+  const place = r.openedIn === 'the recordings scratch project' ? t('No project') : r.openedIn // lang:ok: the daemon's value
   const reopen = () => listProjects(host.client, '', true).then((a) => {
     const groups = Object.keys(groupsOf(jsonOf(host.store.getState().settings[GROUPS])))
     openForm({
-      title: `Open “${r.title}” elsewhere`, about: 'A new agent there gets the transcript.', verb: 'Open',
-      fields: [{ key: 'to', label: 'Project', kind: 'pick', options: [['', 'Choose a project'], ...groups.map((g) => [`group:${g}`, `${g} (super project)`] as const), ...a.projects.map((p) => [p.path, p.name] as const)] }],
+      title: t('Open “{title}” elsewhere', { title: r.title }), about: t('A new agent there gets the transcript.'), verb: t('Open'),
+      fields: [{ key: 'to', label: t('Project'), kind: 'pick', options: [['', t('Choose a project')], ...groups.map((g) => [`group:${g}`, t('{name} (super project)', { name: g })] as const), ...a.projects.map((p) => [p.path, p.name] as const)] }],
       run: async (v) => {
         const to = v.text('to')
-        if (!to) throw new Error('Choose a project.')
+        if (!to) throw new Error(t('Choose a project.'))
         const got = await reopenRecording(host.client, r.runId, to.startsWith('group:') ? { group: to.slice(6) } : { project: to })
         toAgent(got.agentId)
       },
     })
   }, fail)
-  const speakers = () => read().then((t) => {
-    const labels = speakersOf(t)
-    if (labels.length === 0) return app.notify('The transcript names no speaker.')
+  const speakers = () => read().then((transcript) => {
+    const labels = speakersOf(transcript)
+    if (labels.length === 0) return app.notify(t('The transcript names no speaker.'))
     openForm({
-      title: 'Name the speakers', verb: 'Save', fields: labels.map((label) => ({ key: label, label, kind: 'line' as const })),
+      title: t('Name the speakers'), verb: t('Save'), fields: labels.map((label) => ({ key: label, label, kind: 'line' as const })),
       run: async (v) => {
         const names = Object.fromEntries(labels.map((l) => [l, v.text(l)]).filter(([, n]) => n))
-        if (Object.keys(names).length === 0) throw new Error('Enter a name.')
+        if (Object.keys(names).length === 0) throw new Error(t('Enter a name.'))
         await nameRecordingSpeakers(host.client, r.runId, names)
       },
     })
@@ -211,16 +212,16 @@ function Opened({ host, r }: { host: HostRuntime; r: Recording }) {
   return (
     <>
       <Row
-        icon={AudioLines} name={r.title || 'Untitled'} lines={[[ago(Number(r.startedAt?.seconds ?? 0n) * 1000), place].filter(Boolean).join(', ')]}
+        icon={AudioLines} name={r.title || t('Untitled')} lines={[[ago(Number(r.startedAt?.seconds ?? 0n) * 1000), place].filter(Boolean).join(', ')]}
         actions={<>
-          <Btn aria-label={`Transcript of ${r.title}`} onClick={() => read().then((t) => setText(parts(t).text.replaceAll('\n[', '\n\n[')), fail)}>Transcript</Btn>
-          {known && <Btn aria-label={`Open ${r.title}`} onClick={() => toAgent(r.agentId)}>Open</Btn>}
-          <More of={r.title} entries={[{ label: 'Open in another project…', onSelect: () => void reopen() }, { label: 'Name the speakers…', onSelect: () => void speakers() }]} />
+          <Btn aria-label={t('Transcript of {title}', { title: r.title })} onClick={() => read().then((transcript) => setText(parts(transcript).text.replaceAll('\n[', '\n\n[')), fail)}>{t('Transcript')}</Btn>
+          {known && <Btn aria-label={t('Open {title}', { title: r.title })} onClick={() => toAgent(r.agentId)}>{t('Open')}</Btn>}
+          <More of={r.title} entries={[{ label: t('Open in another project…'), onSelect: () => void reopen() }, { label: t('Name the speakers…'), onSelect: () => void speakers() }]} />
         </>}
       />
       {text !== undefined && (
         <Dialog open onOpenChange={(o) => !o && setText(undefined)}>
-          <DialogContent title={r.title || 'Transcript'} className="w-[min(48rem,calc(100vw-2rem))]"><div className="max-h-[70dvh] overflow-y-auto"><Markdown breaks className="text-[15px] leading-[23px]">{text}</Markdown></div></DialogContent>
+          <DialogContent title={r.title || t('Transcript')} className="w-[min(48rem,calc(100vw-2rem))]"><div className="max-h-[70dvh] overflow-y-auto"><Markdown breaks className="text-[15px] leading-[23px]">{text}</Markdown></div></DialogContent>
         </Dialog>
       )}
     </>

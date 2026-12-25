@@ -4,6 +4,7 @@ import { repoName } from '@/derive'
 import { AgentPhase, AgentRole, AgentState, AgentStep, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { leadAgents, type Lead, type Lists, type Project, type View } from './lists'
 import { COLOURS } from './theme'
+import { en } from '@/lang'
 
 /** How the host's records look: the colour and icon each project and lead keeps, and an agent's badge (`app/crates/app/src/look.rs`). */
 
@@ -70,6 +71,7 @@ function colourOf(p: Project, all: Project[]): number | 'quiet' {
 /** A lead across repos is filled with the colours of them all, a slice each. */
 function slices(p: Project, all: Project[]): string {
   const step = 360 / p.parts.length
+  // lang:ok: CSS conic-gradient
   return `conic-gradient(${p.parts.map((x, i) => `var(--tone-${colourOf(x, all)}) ${i * step}deg ${(i + 1) * step}deg`).join(', ')})`
 }
 
@@ -100,7 +102,7 @@ export function roleIcon(a: Agent): LucideIcon {
 }
 
 export type Badge = 'need' | 'working' | 'done' | 'pause' | 'failed' | 'stopped' | 'later' | 'idle'
-export const BADGE_WORD: Record<Badge, string> = { need: 'Needs you', working: 'Working', done: 'Finished', pause: 'At a limit', failed: 'Failed', stopped: 'Stopped', later: 'Waiting', idle: 'Idle' }
+export const BADGE_WORD: Record<Badge, string> = { need: en('Needs you'), working: en('Working'), done: en('Finished'), pause: en('At a limit'), failed: en('Failed'), stopped: en('Stopped'), later: en('Waiting'), idle: en('Idle') }
 
 export interface Status {
   badge?: Badge

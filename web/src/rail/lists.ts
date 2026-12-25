@@ -6,6 +6,7 @@ import { AgentPhase, AgentRole, AgentState, MessageType, RunStatus, type Agent, 
 import { jsonOf } from '@/prefs'
 import { groupsOf } from '@/sidebar'
 import type { HostState } from '@/store'
+import { t } from '@/lang'
 
 /**
  * The lists the client shows of one host: its projects with their leads, and what each agent is doing. The rules are the
@@ -317,7 +318,7 @@ function projectsOf(hostId: string, s: HostState, leads: Lead[], pinned: string[
   const get = (repo: string): Project => {
     let p = by.get(repo)
     if (!p) {
-      p = { key: `${hostId}:${repo}`, hostId, repo, name: looks[repo]?.name || repoName(repo) || 'No repository', parts: [], leads: [], earlier: [], also: [], needs: 0, newest: 0, colour: looks[repo]?.colour ?? '', shown: shown.includes(repo) }
+      p = { key: `${hostId}:${repo}`, hostId, repo, name: looks[repo]?.name || repoName(repo) || t('No repository'), parts: [], leads: [], earlier: [], also: [], needs: 0, newest: 0, colour: looks[repo]?.colour ?? '', shown: shown.includes(repo) }
       by.set(repo, p)
     }
     return p

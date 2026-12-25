@@ -1,8 +1,8 @@
 import { worksForLead } from './active'
-import { t, tn } from './lang'
 import { compareMessages } from './order'
 import { AgentPhase, AgentRole, AgentState, MessageType, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
 import { AgentWaitKind, WaitingKind, type AgentWait, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
+import { en, t, tn, tr } from '@/lang'
 
 export interface TreeNode {
   agent: Agent
@@ -77,23 +77,25 @@ export function waitSentence(w: AgentWait, who = w.from): string {
   const cut = (s: string) => (s.length > 60 ? `${s.slice(0, 59)}…` : s)
   switch (w.kind) {
     case AgentWaitKind.BACKGROUND:
-      return w.detail ? `Waiting on its background job: ${cut(w.detail)}` : 'Waiting on a background job'
+      return w.detail ? t('Waiting on its background job: {detail}', { detail: cut(w.detail) }) : t('Waiting on a background job')
     case AgentWaitKind.DECLARED: {
       const end = w.until ? new Date(Number(w.until.seconds) * 1000) : undefined
       const time = end?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       // Another day than today says which, so a deadline tomorrow does not read as one already past.
       // The host ends a wait at its deadline; a deadline past by the time the client reads (between polls) says nothing.
       const until = end && time && end.getTime() > Date.now() ? (end.toDateString() === new Date().toDateString() ? time : `${end.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`) : ''
-      return `Waiting${w.detail ? `: ${cut(w.detail)}` : ''}${until ? `, until ${until}` : ''}`
+      return w.detail
+        ? until ? t('Waiting: {detail}, until {until}', { detail: cut(w.detail), until }) : t('Waiting: {detail}', { detail: cut(w.detail) })
+        : until ? t('Waiting, until {until}', { until }) : t('Waiting')
     }
     case AgentWaitKind.ANSWER:
-      return `Asked ${who || 'its parent'}, waiting for the answer`
+      return t('Asked {from}, waiting for the answer', { from: who || t('its parent') })
     case AgentWaitKind.REPORTED:
-      return `Reported to ${who || 'its parent'}, nothing owed`
+      return t('Reported to {from}, nothing owed', { from: who || t('its parent') })
     case AgentWaitKind.DIALOG:
-      return 'Stopped at a dialog in its terminal'
+      return t('Stopped at a dialog in its terminal')
     case AgentWaitKind.AGENTS:
-      return w.count <= 1 && who ? t('Waiting on {agent}', { agent: who }) : tn('Waiting on {n} agent', 'Waiting on {n} agents', Math.max(1, w.count))
+      return w.count <= 1 && who ? t('Waiting on {who}', { who }) : tn('Waiting on {n} agent', 'Waiting on {n} agents', Math.max(1, w.count))
     case AgentWaitKind.SUBAGENT:
       return t('Waiting on a subagent')
     case AgentWaitKind.ASK:
@@ -107,7 +109,7 @@ export function waitSentence(w: AgentWait, who = w.from): string {
     case AgentWaitKind.NO_REPORT:
       return t('No report yet')
     default:
-      return !w.from || w.from === 'user' ? 'Idle, waiting for you' : `Idle, waiting for a task from ${who}`
+      return !w.from || w.from === 'user' ? t('Idle, waiting for you') : t('Idle, waiting for a task from {from}', { from: who })
   }
 }
 
@@ -184,29 +186,33 @@ export function messagesOf(messages: Record<string, Message>, agentId: string): 
 }
 
 const ONLY_YOU: Record<string, string> = {
-  hands: 'Only you can do this.',
-  brake: 'You asked to decide this.',
-  outward: "Public or can't be undone.",
-  refusal: 'You may have refused this.',
-  choice: 'Your choice.',
+  hands: en('Only you can do this.'),
+  brake: en('You asked to decide this.'),
+  outward: en("Public or can't be undone."),
+  refusal: en('You may have refused this.'),
+  choice: en('Your choice.'),
 }
 
 /** Why a lead's question needs the user, and how the run goes on without the answer. Empty for one that says neither. */
 export function askedWhy(m: Message): string {
-  return [ONLY_YOU[m.only], m.default && `Without an answer: ${m.default}`, m.meanwhile && `Meanwhile: ${m.meanwhile}`].filter(Boolean).join(' ')
+  const out: string[] = []
+  if (m.only && ONLY_YOU[m.only]) out.push(tr(ONLY_YOU[m.only]!))
+  if (m.default) out.push(t('Without an answer: {default}', { default: m.default }))
+  if (m.meanwhile) out.push(t('Meanwhile: {meanwhile}', { meanwhile: m.meanwhile }))
+  return out.join(' ')
 }
 
 export const MESSAGE_LABEL: Record<MessageType, string> = {
-  [MessageType.UNSPECIFIED]: 'Message',
-  [MessageType.TASK]: 'Task',
-  [MessageType.PLAN]: 'Plan',
-  [MessageType.QUESTION]: 'Question',
-  [MessageType.NOTIFY]: 'Notification',
-  [MessageType.ANSWER]: 'Answer',
-  [MessageType.DONE]: 'Report',
-  [MessageType.FAILED]: 'Failed',
-  [MessageType.INFO]: 'Info',
-  [MessageType.WAIT]: 'Waiting',
+  [MessageType.UNSPECIFIED]: en('Message'),
+  [MessageType.TASK]: en('Task'),
+  [MessageType.PLAN]: en('Plan'),
+  [MessageType.QUESTION]: en('Question'),
+  [MessageType.NOTIFY]: en('Notification'),
+  [MessageType.ANSWER]: en('Answer'),
+  [MessageType.DONE]: en('Report'),
+  [MessageType.FAILED]: en('Failed'),
+  [MessageType.INFO]: en('Info'),
+  [MessageType.WAIT]: en('Waiting'),
 }
 
 /** A held tool prompt the daemon keeps for the agent's lead (`mesh permission`): the lead answers it, so it is not the user's until the hold ends. */

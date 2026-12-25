@@ -28,6 +28,7 @@ import { Find, finding } from './find'
 import { ChatLine, GoBackCard, useRewinds, WentBack, type Prompt } from './go-back'
 import { Bubble, ItemView, group } from './items'
 import { say, useChat, type Chat } from './state'
+import { en, t, tr } from '@/lang'
 
 export interface Open { at: HostLists; project?: Project; lead?: Lead; agent: Agent }
 
@@ -49,14 +50,14 @@ export function ChatHead({ open: o, projects, terminal, onTerminal, extra }: { o
         {of && <a href={href(projectRoute(of))} className="flex w-fit max-w-full items-center gap-2 rounded text-sm font-bold text-tone"><Tile icon={projectIcon(of, projects)} size={20} /><span className="truncate">{of.name}</span></a>}
         <h1 className="truncate text-[23px] leading-8 font-bold tracking-tight">{agentName(o)}</h1>
         <p className="flex min-w-0 items-center gap-3 text-[13px] text-muted-foreground">
-          <span className="flex shrink-0 items-center gap-1.5">{lead && <span className="relative size-3.5"><Crown size={14} /></span>}{o.lead?.run.setup ? 'Operator' : roleName(a)}</span>
+          <span className="flex shrink-0 items-center gap-1.5">{lead && <span className="relative size-3.5"><Crown size={14} /></span>}{o.lead?.run.setup ? t('Operator') : roleName(a)}</span>
           <ModelLine agent={a} className="shrink-0 text-[13px]" />
           {!lead && a.branch && <span className="truncate font-mono text-xs">{a.branch}</span>}
         </p>
       </div>
       {extra}
-      <IconButton icon={SquareTerminal} label={terminal ? 'Chat' : 'Terminal'} on={terminal} onClick={onTerminal} className="size-[38px]" />
-      <ActionMenu align="end" entries={menu} trigger={<IconButton icon={Ellipsis} label="More" className="size-[38px]" />} />
+      <IconButton icon={SquareTerminal} label={terminal ? t('Chat') : t('Terminal')} on={terminal} onClick={onTerminal} className="size-[38px]" />
+      <ActionMenu align="end" entries={menu} trigger={<IconButton icon={Ellipsis} label={t("More")} className="size-[38px]" />} />
     </header>
   )
 }
@@ -76,7 +77,7 @@ export function PhoneHead({ open: o, projects, onBack, terminal, onTerminal, ext
   return (
     <header className="shrink-0">
       <div style={tone(repo)} className="flex items-center gap-1 px-1.5 pt-1.5">
-        <IconButton icon={ArrowLeft} label="Back" size={24} onClick={onBack} />
+        <IconButton icon={ArrowLeft} label={t("Back")} size={24} onClick={onBack} />
         <Disc icon={iconOf(o)} size={48} lead={lead} status={statusOf(a, views[a.id], lead)} says={doing(o.at.host.store.getState(), o.at.lists, a)} />
         <div className="min-w-0 flex-1 pl-2.5">
           <h1 className="line-clamp-2 text-[16px] leading-[19px] font-bold">{agentName(o)}</h1>
@@ -86,11 +87,11 @@ export function PhoneHead({ open: o, projects, onBack, terminal, onTerminal, ext
           </div>
         </div>
         {extra}
-        <IconButton icon={SquareTerminal} label={terminal ? 'Chat' : 'Terminal'} size={22} on={terminal} onClick={onTerminal} />
-        <ActionMenu align="end" entries={menu} trigger={<IconButton icon={Ellipsis} label="More" size={22} />} />
+        <IconButton icon={SquareTerminal} label={terminal ? t('Chat') : t('Terminal')} size={22} on={terminal} onClick={onTerminal} />
+        <ActionMenu align="end" entries={menu} trigger={<IconButton icon={Ellipsis} label={t("More")} size={22} />} />
       </div>
       {team.length > 1 && (
-        <nav aria-label="Its agents" className="flex gap-1.5 overflow-x-auto overscroll-x-contain px-3 pt-2 pb-2.5 [scrollbar-width:none]">
+        <nav aria-label={t("Its agents")} className="flex gap-1.5 overflow-x-auto overscroll-x-contain px-3 pt-2 pb-2.5 [scrollbar-width:none]">
           {team.map((x) => {
             const top = isLead(x) && x === o.lead?.agent
             const on = x.id === a.id
@@ -98,7 +99,7 @@ export function PhoneHead({ open: o, projects, onBack, terminal, onTerminal, ext
               // Between the agents of one lead Back does not step: it leaves the chat.
               <button key={x.id} ref={on ? here : undefined} type="button" aria-pressed={on} onClick={() => go({ at: 'agent', host: o.at.host.info.id, agent: x.id }, true)} style={tone(otherRepo(o.at.lists, x, o.lead))} className={cn('flex h-12 shrink-0 cursor-pointer items-center gap-2.5 rounded-2xl py-1 pr-4 pl-1.5 text-[14.5px]', on ? 'bg-picked font-bold' : 'font-medium text-muted-foreground')}>
                 <Disc icon={top && o.lead ? leadIcon(o.lead, o.project) : roleIcon(x)} size={40} status={statusOf(x, views[x.id], top)} says={doing(o.at.host.store.getState(), o.at.lists, x)} className={cn(top && '[&>span:first-child]:bg-tone [&>span:first-child]:text-ink')} />
-                {top ? 'Lead' : (views[x.id]?.name ?? x.name)}
+                {top ? t('Lead') : (views[x.id]?.name ?? x.name)}
               </button>
             )
           })}
@@ -110,8 +111,8 @@ export function PhoneHead({ open: o, projects, onBack, terminal, onTerminal, ext
 
 /** What a queued message waits for, as the host says. */
 const HELD: Record<string, string> = {
-  working: 'Queued', starting: 'Sent once it has started', at_prompt: 'Sent once its prompt is answered', limited: 'Sent once it is off its limit', stopped: 'Sent when it runs again',
-  draft: 'Held: its terminal holds a draft', typing: 'Held: someone is typing in its terminal', no_box: 'Held: its terminal shows no input box',
+  working: en('Queued'), starting: en('Sent once it has started'), at_prompt: en('Sent once its prompt is answered'), limited: en('Sent once it is off its limit'), stopped: en('Sent when it runs again'),
+  draft: en('Held: its terminal holds a draft'), typing: en('Held: someone is typing in its terminal'), no_box: en('Held: its terminal shows no input box'),
 }
 const small = 'cursor-pointer rounded font-semibold text-foreground hover:underline coarse:min-h-9 coarse:px-1.5'
 
@@ -133,7 +134,7 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
     const card = asks && box?.querySelector('[data-need]')
     if (box && card && card.getBoundingClientRect().top < box.getBoundingClientRect().top + 12) box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top - 12
   }, [asks, c.scroller, c.loaded])
-  const who = { name: o.lead?.run.setup && lead ? 'Operator' : roleName(a), mark: <Disc icon={iconOf(o)} size={38} lead={isLead(a)} className="-ml-1.5 self-start" /> }
+  const who = { name: o.lead?.run.setup && lead ? t('Operator') : roleName(a), mark: <Disc icon={iconOf(o)} size={38} lead={isLead(a)} className="-ml-1.5 self-start" /> }
   const searched = finding((s) => s.agent === a.id)
   const canGoBack = !c.readOnly && a.adoptedPid === 0
   const goBack = useAppState((s) => (s.goBack?.hostId === host.info.id && s.goBack.agentId === a.id ? s.goBack : undefined))
@@ -148,7 +149,7 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
       return
     }
     app.setGoBack(undefined)
-    if (canGoBack && !goBack.entry) app.notify('There is no message of yours to go back to')
+    if (canGoBack && !goBack.entry) app.notify(t('There is no message of yours to go back to'))
   })
   const talks = goBack?.what !== RewindWhat.FILES
   // Where the chat would be taken back to, and what would go: all but gone already.
@@ -172,25 +173,25 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
   const wentLine = went && <WentBack key={went.id} host={host} rewind={went} onDone={() => (readRewinds(), void c.sync())} />
   const openBack = (entry: string) => app.setGoBack({ hostId: host.info.id, agentId: a.id, entry, what: app.store.getState().goBack?.what ?? RewindWhat.CONVERSATION, keyboard: false })
   return (
-    <section aria-label="Chat" className="relative flex min-h-0 flex-1 flex-col" hidden={!active} {...c.drop}>
-      {c.dragging && <div role="status" className="pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-2xl border-2 border-dashed border-tone bg-background/85 text-lg font-bold">Drop files to attach</div>}
+    <section aria-label={t("Chat")} className="relative flex min-h-0 flex-1 flex-col" hidden={!active} {...c.drop}>
+      {c.dragging && <div role="status" className="pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-2xl border-2 border-dashed border-tone bg-background/85 text-lg font-bold">{t('Drop files to attach')}</div>}
       <div className="relative flex min-h-0 flex-1 flex-col">
         {searched && active && <Find items={c.items} scroller={c.scroller} more={c.loaded && !c.transcript.atStart} onMore={() => void c.loadEarlier()} reveal={c.reveal} />}
         <div ref={c.scroller} data-testid="chat" onScroll={(e) => c.onScroll(e.currentTarget)} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-auto flex min-h-full max-w-[836px] flex-col justify-end gap-5 px-4 py-5 md:justify-start md:px-7">
             {!c.transcript.supported && <NoRecord onOpen={toTerminal} />}
             {c.transcript.supported && !c.loaded && !c.error && (
-              <div role="status" aria-label="Loading the conversation" className="flex flex-col gap-5"><Skeleton className="h-10 w-1/2 self-end rounded-2xl" /><SkeletonLines lines={3} className="w-5/6" /><Skeleton className="h-10 w-1/3 self-end rounded-2xl" /></div>
+              <div role="status" aria-label={t("Loading the conversation")} className="flex flex-col gap-5"><Skeleton className="h-10 w-1/2 self-end rounded-2xl" /><SkeletonLines lines={3} className="w-5/6" /><Skeleton className="h-10 w-1/3 self-end rounded-2xl" /></div>
             )}
-            {c.error && <p role="alert" className="flex items-center gap-3 text-sm text-destructive"><span className="flex-1">Couldn’t read the conversation: {c.error}</span><Action onClick={() => void c.sync()}>Try again</Action></p>}
-            {(c.hidden > 0 || (c.loaded && c.transcript.supported && !c.transcript.atStart)) && <Action className="self-center" disabled={c.earlierBusy} onClick={() => void c.earlier()}>{c.earlierBusy ? 'Loading' : 'Earlier messages'}</Action>}
-            {c.messageLoad === 'failed' && <p role="alert" className="flex items-center gap-3 text-sm text-destructive"><span className="flex-1">Couldn’t read its messages.</span><Action onClick={() => host.loadMessages(a.runId, true)}>Try again</Action></p>}
+            {c.error && <p role="alert" className="flex items-center gap-3 text-sm text-destructive"><span className="flex-1">{t('Couldn’t read the conversation: {error}', { error: c.error })}</span><Action onClick={() => void c.sync()}>{t('Try again')}</Action></p>}
+            {(c.hidden > 0 || (c.loaded && c.transcript.supported && !c.transcript.atStart)) && <Action className="self-center" disabled={c.earlierBusy} onClick={() => void c.earlier()}>{c.earlierBusy ? t('Loading') : t('Earlier messages')}</Action>}
+            {c.messageLoad === 'failed' && <p role="alert" className="flex items-center gap-3 text-sm text-destructive"><span className="flex-1">{t('Couldn’t read its messages.')}</span><Action onClick={() => host.loadMessages(a.runId, true)}>{t('Try again')}</Action></p>}
             {rows.length > 0 && (
-              <ol aria-label="Conversation" className="flex flex-col gap-5">
+              <ol aria-label={t("Conversation")} className="flex flex-col gap-5">
                 {rows.map((i, n) => (
                   <Fragment key={i.id}>
                     {n === wentRow && <li>{wentLine}</li>}
-                    {n === chosenRow && <li><ChatLine><span className="text-[13px] font-bold text-tone">{talks ? 'You’ll be back here' : 'Files go back to here'}</span></ChatLine></li>}
+                    {n === chosenRow && <li><ChatLine><span className="text-[13px] font-bold text-tone">{talks ? t('You’ll be back here') : t('Files go back to here')}</span></ChatLine></li>}
                     <li data-row={i.kind === 'quiet' ? i.items.map((x) => x.id).join(' ') : i.id} className={cn('rounded-xl data-found:outline-2 data-found:outline-offset-6 data-found:outline-tone', fading, talks && chosenRow >= 0 && n > chosenRow && 'opacity-28')}>
                       <ItemView item={i} host={host} agentId={a.id} lists={lists} who={who} running={c.working && i.kind === 'quiet' && i.items.some((x) => x === c.lastTools)} waiting={i.kind === 'asked' && i.call.toolUseId !== '' && c.prompts.some((p) => p.toolUseId === i.call.toolUseId)} onBack={canGoBack ? openBack : undefined} chosen={n === chosenRow} />
                     </li>
@@ -198,14 +199,14 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
                 ))}
               </ol>
             )}
-            {c.loaded && c.transcript.supported && rows.length === 0 && c.prompts.length === 0 && c.sending.length === 0 && <p className="my-auto py-10 text-center text-muted-foreground">Nothing said yet.</p>}
+            {c.loaded && c.transcript.supported && rows.length === 0 && c.prompts.length === 0 && c.sending.length === 0 && <p className="my-auto py-10 text-center text-muted-foreground">{t('Nothing said yet.')}</p>}
             {wentRow < 0 && wentLine}
             <div className={cn('contents', chosen && talks && '*:opacity-28')}><Tail open={o} c={c} asked={asked} toTerminal={toTerminal} /></div>
           </div>
         </div>
         {c.away && (
           <button type="button" onClick={c.toEnd} className="absolute bottom-3 left-1/2 flex h-10 -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full bg-popover px-4 text-sm font-semibold shadow-lg shadow-black/30 coarse:h-11">
-            <ArrowDown aria-hidden className="size-4" /> {c.unseen > 0 ? `${c.unseen} new` : 'To the end'}
+            <ArrowDown aria-hidden className="size-4" /> {c.unseen > 0 ? t('{n} new', { n: c.unseen }) : t('To the end')}
           </button>
         )}
       </div>
@@ -226,7 +227,7 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
 }
 
 function NoRecord({ onOpen }: { onOpen: () => void }) {
-  return <div className="m-auto flex flex-col items-center gap-3 py-10 text-center"><p>Only the terminal shows this agent.</p><Action onClick={onOpen}>Open terminal</Action></div>
+  return <div className="m-auto flex flex-col items-center gap-3 py-10 text-center"><p>{t('Only the terminal shows this agent.')}</p><Action onClick={onOpen}>{t('Open terminal')}</Action></div>
 }
 
 /** The chat's end: what needs an answer, what is on its way, and what the agent does now. */
@@ -248,13 +249,13 @@ function Tail({ open: o, c, asked, toTerminal }: { open: Open; c: Chat; asked: M
       {asked.map((m) => <AskedCard key={m.id} host={host} message={m} readOnly={c.readOnly} planner={a.role === AgentRole.WORKER && a.phase === AgentPhase.PLANNING ? a : undefined} />)}
       {c.prompts.map((p) => <PromptCard key={p.id} host={host} prompt={p} readOnly={c.readOnly} />)}
       {under.map((p) => <PromptCard key={p.id} host={host} prompt={p} readOnly={c.readOnly} from={s.agents[p.agentId] && { agent: s.agents[p.agentId]!, lists }} />)}
-      {toMerge.length > 0 && prs.filter((p) => p.state === 'open' && !p.draft).map((p) => <NeedCard key={p.url} title={`Pull request #${p.number} is ready`}><Action fill="need" className="self-start" onClick={() => window.platform?.openExternal(p.url)}>Open on GitHub</Action></NeedCard>)}
-      {c.wait?.kind === AgentWaitKind.DIALOG && <NeedCard title="Stopped at a dialog in its terminal"><Action fill="need" className="self-start" onClick={toTerminal}>Open its terminal</Action></NeedCard>}
+      {toMerge.length > 0 && prs.filter((p) => p.state === 'open' && !p.draft).map((p) => <NeedCard key={p.url} title={t('Pull request #{number} is ready', { number: p.number })}><Action fill="need" className="self-start" onClick={() => window.platform?.openExternal(p.url)}>{t('Open on GitHub')}</Action></NeedCard>)}
+      {c.wait?.kind === AgentWaitKind.DIALOG && <NeedCard title={t("Stopped at a dialog in its terminal")}><Action fill="need" className="self-start" onClick={toTerminal}>{t('Open its terminal')}</Action></NeedCard>}
       {c.sending.map((x) => <Bubble key={x.id} host={host} agentId={a.id} body={x.body} faint />)}
       {c.heldPrompts.map((h) => <HeldRow key={h.id} host={host} agentId={a.id} h={h} c={c} />)}
       {c.queued.map((q) => <QueuedRow key={q.id} host={host} agentId={a.id} q={q} readOnly={c.readOnly} />)}
-      {c.loaded && working && <p role="status" className="flex items-center gap-2.5 rounded-[14px] bg-soft px-4 py-3 text-[14px] text-muted-foreground md:ml-[45px]"><SquareTerminal aria-hidden className="size-4 shrink-0" /><span className="min-w-0 truncate">{note || words}</span></p>}
-      {c.loaded && !working && (a.state === AgentState.UNKNOWN || (a.state === AgentState.IDLE && !lead)) && c.prompts.length === 0 && <p role="status" className="rounded-[14px] border border-dashed px-4 py-3 text-[14px] text-muted-foreground md:ml-[45px]">{words}</p>}
+      {c.loaded && working && <p role="status" className="flex items-center gap-2.5 rounded-[14px] bg-soft px-4 py-3 text-[14px] text-muted-foreground md:ml-[45px]"><SquareTerminal aria-hidden className="size-4 shrink-0" /><span className="min-w-0 truncate">{note || tr(words)}</span></p>}
+      {c.loaded && !working && (a.state === AgentState.UNKNOWN || (a.state === AgentState.IDLE && !lead)) && c.prompts.length === 0 && <p role="status" className="rounded-[14px] border border-dashed px-4 py-3 text-[14px] text-muted-foreground md:ml-[45px]">{tr(words)}</p>}
     </div>
   )
 }
@@ -281,7 +282,7 @@ function QueuedRow({ host, agentId, q, readOnly }: { host: HostRuntime; agentId:
     )
   const anyway = () =>
     ask({
-      title: 'Send over the draft?', text: `Its terminal holds this draft: “${q.heldText}”. Sending clears it.`, action: 'Send anyway', danger: true,
+      title: t('Send over the draft?'), text: t('Its terminal holds this draft: “{draft}”. Sending clears it.', { draft: q.heldText }), action: t('Send anyway'), danger: true,
       run: async () => {
         await sendPromptAnyway(host.client, agentId, q.id, q.heldText)
         host.store.setState(dropPrompt(agentId, q.id))
@@ -290,9 +291,9 @@ function QueuedRow({ host, agentId, q, readOnly }: { host: HostRuntime; agentId:
   return (
     <Bubble host={host} agentId={agentId} body={q.text} faint foot={
       <p className="flex items-center gap-3 text-[13px] text-muted-foreground">
-        <span className="flex items-center gap-1.5"><Clock aria-hidden className="size-3.5" />{HELD[q.held] ?? 'Queued'}</span>
-        {!readOnly && q.held === 'draft' && q.heldText && <button type="button" className={small} onClick={anyway}>Send anyway</button>}
-        {!readOnly && <button type="button" className={small} onClick={() => void take()}>Take back</button>}
+        <span className="flex items-center gap-1.5"><Clock aria-hidden className="size-3.5" />{HELD[q.held] ? tr(HELD[q.held]!) : t('Queued')}</span>
+        {!readOnly && q.held === 'draft' && q.heldText && <button type="button" className={small} onClick={anyway}>{t('Send anyway')}</button>}
+        {!readOnly && <button type="button" className={small} onClick={() => void take()}>{t('Take back')}</button>}
         {error && <span role="alert" className="text-destructive">{error}</span>}
       </p>
     } />
@@ -306,10 +307,10 @@ function HeldRow({ host, agentId, h, c }: { host: HostRuntime; agentId: string; 
   return (
     <Bubble host={host} agentId={agentId} body={h.body} faint foot={
       <p className={cn('flex flex-wrap items-center justify-end gap-3 text-[13px]', h.error ? 'text-destructive' : 'text-muted-foreground')}>
-        <span>{h.error ? `Not sent: ${h.error}` : c.online ? 'Sending' : `Sent when ${host.info.name} is back`}</span>
-        {h.error && c.online && <button type="button" className={small} onClick={() => c.keepHeld((cur) => cur.map((x) => (x.id === h.id ? { ...x, error: undefined } : x)))}>Retry</button>}
-        <button type="button" className={small} onClick={() => (back(h.body), drop())}>Take back</button>
-        <button type="button" className={small} onClick={drop}>Discard</button>
+        <span>{h.error ? t('Not sent: {error}', { error: h.error }) : c.online ? t('Sending') : t('Sent when {host} is back', { host: host.info.name })}</span>
+        {h.error && c.online && <button type="button" className={small} onClick={() => c.keepHeld((cur) => cur.map((x) => (x.id === h.id ? { ...x, error: undefined } : x)))}>{t('Retry')}</button>}
+        <button type="button" className={small} onClick={() => (back(h.body), drop())}>{t('Take back')}</button>
+        <button type="button" className={small} onClick={drop}>{t('Discard')}</button>
       </p>
     } />
   )
@@ -320,8 +321,8 @@ export function NextWaiting({ all, open }: { all: HostLists[]; open?: string }) 
   const next = useNextWaiting(all, open)
   if (!next) return null
   return (
-    <a href={href({ at: 'agent', host: next.host, agent: next.agent })} title="Go to what waits for you next" className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-state-needs px-3.5 max-md:px-2.5 text-sm font-bold text-onneed transition-[filter,scale] duration-150 hover:brightness-105 active:scale-[0.97] coarse:h-10">
-      <span className="max-md:sr-only @max-2xl:sr-only">Next waiting</span>{next.count}<ArrowRight aria-hidden className="size-4 md:hidden @max-2xl:block" strokeWidth={2.6} />
+    <a href={href({ at: 'agent', host: next.host, agent: next.agent })} title={t("Go to what waits for you next")} className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-state-needs px-3.5 max-md:px-2.5 text-sm font-bold text-onneed transition-[filter,scale] duration-150 hover:brightness-105 active:scale-[0.97] coarse:h-10">
+      <span className="max-md:sr-only @max-2xl:sr-only">{t('Next waiting')}</span>{next.count}<ArrowRight aria-hidden className="size-4 md:hidden @max-2xl:block" strokeWidth={2.6} />
     </a>
   )
 }

@@ -2,6 +2,8 @@
  * Which vendor a CLI or a model belongs to, for the icon beside it. A CLI is known by its kind (`claude`, `agy`,
  * `opencode`, `copilot`, `codex`, `cursor`); a model by its name, since every CLI can run another vendor's model.
  */
+import { en } from '@/lang'
+
 export type Vendor =
   | 'claude'
   | 'gemini'
@@ -67,27 +69,27 @@ export function vendorOfModel(model: string): Vendor {
 }
 
 export const VENDOR_NAME: Record<Vendor, string> = {
-  claude: 'Anthropic Claude',
-  gemini: 'Google Gemini',
-  openai: 'OpenAI',
-  opencode: 'OpenCode',
-  copilot: 'GitHub Copilot',
-  cursor: 'Grok Build',
-  deepseek: 'DeepSeek',
-  moonshot: 'Moonshot AI',
-  zai: 'Z.ai',
-  qwen: 'Alibaba Qwen',
-  minimax: 'MiniMax',
-  xiaomi: 'Xiaomi',
-  xai: 'xAI',
-  tencent: 'Tencent',
-  meituan: 'Meituan',
-  nvidia: 'NVIDIA',
-  stepfun: 'StepFun',
-  mistral: 'Mistral AI',
-  reflection: 'Reflection AI',
-  local: 'Local engine',
-  other: 'Unknown vendor',
+  claude: en('Anthropic Claude'),
+  gemini: en('Google Gemini'),
+  openai: en('OpenAI'),
+  opencode: en('OpenCode'),
+  copilot: en('GitHub Copilot'),
+  cursor: en('Grok Build'),
+  deepseek: en('DeepSeek'),
+  moonshot: en('Moonshot AI'),
+  zai: en('Z.ai'),
+  qwen: en('Alibaba Qwen'),
+  minimax: en('MiniMax'),
+  xiaomi: en('Xiaomi'),
+  xai: en('xAI'),
+  tencent: en('Tencent'),
+  meituan: en('Meituan'),
+  nvidia: en('NVIDIA'),
+  stepfun: en('StepFun'),
+  mistral: en('Mistral AI'),
+  reflection: en('Reflection AI'),
+  local: en('Local engine'),
+  other: en('Unknown vendor'),
 }
 
 /**

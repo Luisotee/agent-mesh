@@ -15,6 +15,7 @@ import { projectIcon, toneStyle } from '../look'
 import { hiddenKey } from '../menus'
 import { GroupTile, Tile } from '../parts/disc'
 import type { HostLists } from '../use'
+import { en, t, tn, tr } from '@/lang'
 
 /** What is picked for a new lead: a project the host has, or a place it checked. */
 export type Picked = { at: HostLists; project: Project } | { at: HostLists; ask: Asked }
@@ -34,7 +35,7 @@ export function useChecked(host: HostRuntime | undefined, ask: Asked | undefined
     if (!of || !ask || !host) return
     let live = true
     setSaid((cur) => ({ ...cur, loading: true }))
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       checkPlace(host.client, { ...ask, task: named ? undefined : task }).then(
         (r) => live && setSaid({ key: of, place: r.place, firstCommit: r.firstCommit, problem: r.problem, loading: false }),
         (e: unknown) => live && setSaid({ key: of, problem: refusal(e), loading: false }),
@@ -42,7 +43,7 @@ export function useChecked(host: HostRuntime | undefined, ask: Asked | undefined
     }, typed ? 350 : 0)
     return () => {
       live = false
-      clearTimeout(t)
+      clearTimeout(timer)
     }
   }, [of, n])
   return { ...said, loading: said.loading || said.key !== of, again: () => setN((x) => x + 1) }
@@ -55,18 +56,18 @@ const isGithub = (url: string) => /github\.com[/:]/.test(url) || /^[\w.-]+\/[\w.
 
 const ProjectMark = ({ project: p, projects, size }: { project: Project; projects: Project[]; size: number }) => <span style={toneStyle(p, projects)} className="shrink-0">{p.group ? <GroupTile project={p} projects={projects} size={size} /> : <Tile icon={projectIcon(p, projects)} size={size} />}</span>
 
-const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 /** What a picked place will do before the lead starts. */
 function willDo(p: Place): string {
   const size = p.size > 0n ? ` (${bytes(Number(p.size))})` : ''
   switch (p.kind) {
-    case PlaceKind.REMOTE: return `Clones it to ${p.shownPath}${size}, then starts`
-    case PlaceKind.NEW: return `Makes ${p.shownPath}, then starts`
-    case PlaceKind.FOLDER: return 'Not a git repo yet: makes its first commit, then starts'
+    case PlaceKind.REMOTE: return t('Clones it to {path}{size}, then starts', { path: p.shownPath, size })
+    case PlaceKind.NEW: return t('Makes {path}, then starts', { path: p.shownPath })
+    case PlaceKind.FOLDER: return t('Not a git repo yet: makes its first commit, then starts')
     default: return ''
   }
 }
 export function bytes(n: number): string {
+  // lang:ok: units
   const unit = ['B', 'KB', 'MB', 'GB']
   let i = 0
   while (n >= 1000 && i < unit.length - 1) (n /= 1000, i++)
@@ -80,15 +81,15 @@ export function Where({ all, projects, picked, checked, onPick, phone }: { all: 
   const project = picked && 'project' in picked ? picked.project : undefined
   const asked = picked && 'ask' in picked ? picked.ask : undefined
   const place = asked && checked.place
-  const name = project?.name ?? (place ? (place.kind === PlaceKind.REMOTE && place.owner ? `${place.owner}/${place.name}` : place.kind === PlaceKind.NEW ? place.name || 'New project' : place.shownPath) : asked ? asked.path || asked.url || asked.name || 'New project' : '')
-  const under = project ? (project.group ? project.parts.map((x) => x.name).join(', ') : '') : asked && checked.loading && !place ? 'Looking…' : place ? willDo(place) : ''
+  const name = project?.name ?? (place ? (place.kind === PlaceKind.REMOTE && place.owner ? `${place.owner}/${place.name}` : place.kind === PlaceKind.NEW ? place.name || t('New project') : place.shownPath) : asked ? asked.path || asked.url || asked.name || t('New project') : '')
+  const under = project ? (project.group ? project.parts.map((x) => x.name).join(', ') : '') : asked && checked.loading && !place ? t('Looking…') : place ? willDo(place) : ''
   const where = picked && all.length > 1 ? picked.at.host.info.name : ''
   const trigger = (
-    <button type="button" aria-label={name ? `Where: ${name}` : 'Where: pick or add a project'} className="flex min-h-15 w-full cursor-pointer items-center gap-3 rounded-[16px] border-[1.5px] border-input bg-card px-3.5 py-2.5 text-left transition-colors hover:bg-secondary data-popup-open:border-muted-foreground/60">
+    <button type="button" aria-label={name ? t('Where: {name}', { name }) : t('Where: pick or add a project')} className="flex min-h-15 w-full cursor-pointer items-center gap-3 rounded-[16px] border-[1.5px] border-input bg-card px-3.5 py-2.5 text-left transition-colors hover:bg-secondary data-popup-open:border-muted-foreground/60">
       {project ? <ProjectMark project={project} projects={projects} size={36} /> : <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-disc [&_svg]:size-[19px]">{asked ? placeMark(place?.kind ?? (asked.url ? PlaceKind.REMOTE : asked.path ? PlaceKind.FOLDER : PlaceKind.NEW)) : <FolderSearch />}</span>}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cn('truncate text-base', name ? 'font-bold' : 'text-muted-foreground')}>{name || 'Pick or add a project'}</span>
-        {(under || where) && <span className="truncate text-[13px] text-muted-foreground">{[under, where && `on ${where}`].filter(Boolean).join(', ')}</span>}
+        <span className={cn('truncate text-base', name ? 'font-bold' : 'text-muted-foreground')}>{name || t('Pick or add a project')}</span>
+        {(under || where) && <span className="truncate text-[13px] text-muted-foreground">{[under, where && t('on {where}', { where })].filter(Boolean).join(', ')}</span>}
       </span>
       <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </button>
@@ -101,7 +102,7 @@ export function Where({ all, projects, picked, checked, onPick, phone }: { all: 
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/60 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
           <Dialog.Popup className="fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-50 flex h-[min(82dvh,calc(100dvh-var(--keyboard-inset,0px)-1.5rem))] flex-col rounded-t-3xl bg-popover px-3 pt-4 pb-[env(safe-area-inset-bottom)] outline-none transition-transform duration-250 ease-drawer data-ending-style:translate-y-full data-starting-style:translate-y-full motion-reduce:transition-none">
-            <Dialog.Title className="px-1 pb-3 text-lg font-bold">Where?</Dialog.Title>
+            <Dialog.Title className="px-1 pb-3 text-lg font-bold">{t('Where?')}</Dialog.Title>
             {panel}
           </Dialog.Popup>
         </Dialog.Portal>
@@ -132,10 +133,10 @@ function usePlaces(host: HostRuntime | undefined, query: string, source: PlaceSo
     if (!host) return setFound(NOTHING)
     let live = true
     setFound((cur) => ({ ...cur, loading: true }))
-    const t = setTimeout(() => listPlaces(host.client, query, source).then((r) => live && setFound({ places: r.places, problem: r.problem, loading: false }), (e: unknown) => live && setFound({ places: [], problem: refusal(e), loading: false })), query ? 180 : 0)
+    const timer = setTimeout(() => listPlaces(host.client, query, source).then((r) => live && setFound({ places: r.places, problem: r.problem, loading: false }), (e: unknown) => live && setFound({ places: [], problem: refusal(e), loading: false })), query ? 180 : 0)
     return () => {
       live = false
-      clearTimeout(t)
+      clearTimeout(timer)
     }
   }, [host, query, source])
   return found
@@ -161,35 +162,35 @@ function Panel({ all, projects, onPick }: { all: HostLists[]; projects: Project[
   const isKnown = (p: Place) => at?.lists.projects.some((x) => x.repo && x.repo === p.path)
   const folders = here.places.filter((p) => !isKnown(p))
   const repos = github.places
-  const note = (h: HostLists, p: Project) => [p.group ? count(p.parts.length, 'repo') : p.within ? `in ${p.within.name}` : hidden[p.hostId]?.includes(hiddenKey(p)) ? 'hidden' : p.leads.length > 0 ? count(p.leads.length, 'lead') : '', several && h.host.info.name].filter(Boolean).join(', ')
+  const note = (h: HostLists, p: Project) => [p.group ? tn('{n} repo', '{n} repos', p.parts.length) : p.within ? t('in {project}', { project: p.within.name }) : hidden[p.hostId]?.includes(hiddenKey(p)) ? t('hidden') : p.leads.length > 0 ? tn('{n} lead', '{n} leads', p.leads.length) : '', several && h.host.info.name].filter(Boolean).join(', ')
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => void list.current?.scrollTo(0, 0), [q])
   const place = (ask: Asked) => at && onPick({ at, ask })
   return (
-    <Command shouldFilter={false} loop label="Where?" className="flex min-h-0 flex-1 flex-col">
+    <Command shouldFilter={false} loop label={t('Where?')} className="flex min-h-0 flex-1 flex-col">
       <label className="flex h-11 shrink-0 items-center gap-3 rounded-[10px] bg-background px-3.5 max-md:h-12">
         <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <Command.Input value={query} onValueChange={setQuery} autoFocus={matchMedia('(pointer: fine)').matches} placeholder={host ? 'Search, type a path or paste a Git URL' : 'Search projects'} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-[15px]" />
+        <Command.Input value={query} onValueChange={setQuery} autoFocus={matchMedia('(pointer: fine)').matches} /* lang:ok: CSS media query */ placeholder={host ? t('Search, type a path or paste a Git URL') : t('Search projects')} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-[15px]" />
       </label>
       {several && can !== undefined && up.length > 1 && (
-        <div role="radiogroup" aria-label="Computer" className="flex shrink-0 gap-1 overflow-x-auto px-1 pt-2">
+        <div role="radiogroup" aria-label={t('Computer')} className="flex shrink-0 gap-1 overflow-x-auto px-1 pt-2">
           {up.map((h) => <button key={h.host.info.id} type="button" role="radio" aria-checked={h === at} onClick={() => setOn(h.host.info.id)} className={cn('h-8 shrink-0 cursor-pointer rounded-[9px] px-3 text-[13px] font-semibold coarse:h-10', h === at ? 'bg-soft' : 'text-muted-foreground hover:text-foreground')}>{h.host.info.name}</button>)}
         </div>
       )}
       <Command.List ref={list} className="mt-1.5 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {url && host && <Row value="url" mark={isGithub(q) ? GITHUB : <FolderGit2 />} name={q.replace(/^https?:\/\/(github\.com\/)?|\.git$/g, '')} note={isGithub(q) ? 'GitHub' : 'Git'} onSelect={() => place({ url: q })} />}
+        {url && host && <Row value="url" mark={isGithub(q) ? GITHUB : <FolderGit2 />} name={q.replace(/^https?:\/\/(github\.com\/)?|\.git$/g, '')} note={isGithub(q) ? 'GitHub' : 'Git'} /* lang:ok: product names */ onSelect={() => place({ url: q })} />}
         {known.map(({ at: h, project: p }) => <Row key={p.key} value={p.key} tile={<ProjectMark project={p} projects={projects} size={32} />} name={p.name} note={note(h, p)} onSelect={() => onPick({ at: h, project: p })} />)}
         {known.length > 0 && folders.length + repos.length > 0 && <Command.Separator alwaysRender className="mx-3 my-1.5 h-px bg-border" />}
-        {folders.map((p) => <Row key={p.path} value={p.path} mark={placeMark(p.kind)} name={p.shownPath} note={p.kind === PlaceKind.FOLDER ? 'no git' : ''} onSelect={() => place({ path: p.path })} />)}
-        {repos.map((p) => <Row key={p.url} value={p.url} mark={GITHUB} name={`${p.owner}/${p.name}`} note={p.private ? 'GitHub, private' : 'GitHub'} onSelect={() => place({ url: p.url })} />)}
-        {(here.loading || github.loading) && folders.length + repos.length === 0 && <Command.Loading><p className="px-3 py-3 text-sm text-muted-foreground">Looking…</p></Command.Loading>}
+        {folders.map((p) => <Row key={p.path} value={p.path} mark={placeMark(p.kind)} name={p.shownPath} note={p.kind === PlaceKind.FOLDER ? t('no git') : ''} onSelect={() => place({ path: p.path })} />)}
+        {repos.map((p) => <Row key={p.url} value={p.url} mark={GITHUB} name={`${p.owner}/${p.name}`} note={p.private ? t('GitHub, private') : 'GitHub'} /* lang:ok: product name */ onSelect={() => place({ url: p.url })} />)}
+        {(here.loading || github.loading) && folders.length + repos.length === 0 && <Command.Loading><p className="px-3 py-3 text-sm text-muted-foreground">{t('Looking…')}</p></Command.Loading>}
         {path && !here.loading && folders.length + known.length === 0 && <Row value="path" mark={<Folder />} name={q} note="" onSelect={() => place({ path: q })} />}
         {[here.problem, github.problem].filter(Boolean).map((p) => <p key={p} role="status" className="px-3 py-2 text-[13px] text-muted-foreground">{p.split('`').map((x, i) => (i % 2 ? <code key={i} className="font-mono text-xs">{x}</code> : x))}</p>)}
-        {!host && known.length === 0 && <p role="status" className="px-3 py-3 text-sm text-muted-foreground">{q ? `No project matches “${q}”.` : 'No projects yet.'}</p>}
+        {!host && known.length === 0 && <p role="status" className="px-3 py-3 text-sm text-muted-foreground">{q ? t('No project matches “{query}”.', { query: q }) : t('No projects yet.')}</p>}
         {!host && at && path && known.length === 0 && <Row value="typed" mark={<Folder />} name={q} note="" onSelect={() => place({ path: q })} />}
         {host && !path && !url && (
           <div className="sticky bottom-0 mt-1.5 border-t bg-popover pt-1.5 max-md:pb-2">
-            <Row value="new" mark={<Plus strokeWidth={2.4} />} fill name={q ? `New project “${q}”` : 'New empty project'} note="" onSelect={() => place({ name: q || undefined })} />
+            <Row value="new" mark={<Plus strokeWidth={2.4} />} fill name={q ? t('New project “{query}”', { query: q }) : t('New empty project')} note="" onSelect={() => place({ name: q || undefined })} />
           </div>
         )}
       </Command.List>
@@ -207,7 +208,7 @@ function Row({ value, mark, tile, fill, name, note, onSelect }: { value: string;
   )
 }
 
-const WHY: Record<string, string> = { secret: 'looks like a secret', large: 'too large for GitHub', repo: 'a repo of its own' }
+const WHY: Record<string, string> = { secret: en('looks like a secret'), large: en('too large for GitHub'), repo: en('a repo of its own') }
 
 /** What the user must see of a place before the start: why it can't be, whose it is, or what its first commit holds. */
 export function PlaceNotes({ ask, checked, onAsk }: { ask: Asked; checked: Checked; onAsk: (a: Asked) => void }) {
@@ -217,12 +218,12 @@ export function PlaceNotes({ ask, checked, onAsk }: { ask: Asked; checked: Check
     <>
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
       {place?.kind === PlaceKind.REMOTE && !place.yours && !problem && (
-        <p className="flex items-start gap-2.5 text-sm"><ShieldAlert aria-hidden className="mt-px size-[18px] shrink-0 text-needtx" /><span>This repo is {place.owner || 'someone else'}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.</span></p>
+        <p className="flex items-start gap-2.5 text-sm"><ShieldAlert aria-hidden className="mt-px size-[18px] shrink-0 text-needtx" /><span>{t('This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.', { owner: place.owner || t('someone else') })}</span></p>
       )}
       {named && (
         <label className="flex items-center gap-3 text-sm font-semibold">
-          Name
-          <Input value={ask.name ?? ''} onChange={(e) => onAsk({ ...ask, name: e.target.value || undefined })} placeholder={place?.name || 'From the task'} maxLength={80} autoCapitalize="none" spellCheck={false} className="h-10 flex-1 rounded-xl text-[15px] font-normal" />
+          {t('Name')}
+          <Input value={ask.name ?? ''} onChange={(e) => onAsk({ ...ask, name: e.target.value || undefined })} placeholder={place?.name || t('From the task')} maxLength={80} autoCapitalize="none" spellCheck={false} className="h-10 flex-1 rounded-xl text-[15px] font-normal" />
         </label>
       )}
       {firstCommit && <FirstCommitOf commit={firstCommit} />}
@@ -235,14 +236,14 @@ function FirstCommitOf({ commit: c }: { commit: FirstCommit }) {
   const [open, setOpen] = useState(false)
   const files = open ? c.files : c.files.slice(0, SHOWN)
   return (
-    <section aria-label="First commit" className="flex max-h-[42dvh] flex-col gap-2 overflow-y-auto rounded-2xl bg-card p-4 text-[13px]">
-      <h2 className="text-[15px] font-bold">First commit: {count(c.count, 'file')}, {bytes(Number(c.size))}</h2>
+    <section aria-label={t('First commit')} className="flex max-h-[42dvh] flex-col gap-2 overflow-y-auto rounded-2xl bg-card p-4 text-[13px]">
+      <h2 className="text-[15px] font-bold">{tn('First commit: {n} file, {size}', 'First commit: {n} files, {size}', c.count, { size: bytes(Number(c.size)) })}</h2>
       <ul className="flex flex-col gap-0.5 text-muted-foreground">{files.map((f) => <li key={f.path} className="truncate" title={f.path}>{f.path}</li>)}</ul>
-      {!open && c.files.length > SHOWN && <button type="button" onClick={() => setOpen(true)} className="cursor-pointer self-start font-semibold hover:underline coarse:min-h-9">Show all {c.files.length < c.count ? c.files.length : c.count}</button>}
+      {!open && c.files.length > SHOWN && <button type="button" onClick={() => setOpen(true)} className="cursor-pointer self-start font-semibold hover:underline coarse:min-h-9">{t('Show all {n}', { n: c.files.length < c.count ? c.files.length : c.count })}</button>}
       {c.leftOut.length > 0 && (
         <>
-          <p className="flex items-start gap-2 pt-1 text-foreground"><FileWarning aria-hidden className="size-4 shrink-0 text-needtx" />Left out. They stay in the folder, and the lead does not see them:</p>
-          <ul className="flex flex-col gap-0.5">{c.leftOut.map((f) => <li key={f.path} className="flex gap-2"><span className="truncate" title={f.path}>{f.path}</span><span className="shrink-0 text-needtx">{WHY[f.why] ?? f.why}</span></li>)}</ul>
+          <p className="flex items-start gap-2 pt-1 text-foreground"><FileWarning aria-hidden className="size-4 shrink-0 text-needtx" />{t('Left out. They stay in the folder, and the lead does not see them:')}</p>
+          <ul className="flex flex-col gap-0.5">{c.leftOut.map((f) => <li key={f.path} className="flex gap-2"><span className="truncate" title={f.path}>{f.path}</span><span className="shrink-0 text-needtx">{tr(WHY[f.why] ?? f.why)}</span></li>)}</ul>
         </>
       )}
     </section>

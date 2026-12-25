@@ -15,6 +15,7 @@ import { everyProject } from '../shell/rail'
 import { useLists, type HostLists } from '../use'
 import { deedLine, doing, roleName } from '../words'
 import { Head, Nothing, Steps } from './parts'
+import { t, tn, tr } from '@/lang'
 
 const LINES = 3
 const PAUSE = 3000
@@ -61,9 +62,9 @@ export function Agents({ at, lead }: { at: HostLists; lead: Lead }) {
   const working = agents.filter((a) => status(a).working).length
   return (
     <>
-      <Head title="Agents" note={working > 0 ? `${working} working` : ''} />
+      <Head title={t('Agents')} note={working > 0 ? tn('{n} working', '{n} working', working) : ''} />
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain">
-        {agents.length === 0 && <Nothing>No agent at work</Nothing>}
+        {agents.length === 0 && <Nothing>{t('No agent at work')}</Nothing>}
         {agents.map((a) => <Card key={a.id} at={at} agent={a} repo={otherRepo(at.lists, a, lead)} projects={projects} read={reads[a.id]} />)}
       </div>
     </>
@@ -77,14 +78,14 @@ function Card({ at, agent: a, repo, projects, read }: { at: HostLists; agent: Ag
   const context = p && contextMeter(p.contextTokens, p.contextWindow)
   const plan = p && planSummary(p.plan)
   return (
-    <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} aria-label={`${v?.name ?? a.name}, ${roleName(a)}, ${doing(s, at.lists, a)}`} style={repo && toneStyle(repo, projects)} className="flex shrink-0 flex-col gap-[11px] rounded-2xl bg-background/50 max-md:bg-card px-4 py-[15px] transition-colors hover:bg-background">
+    <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} aria-label={t('{name}, {role}, {doing}', { name: v?.name ?? a.name, role: tr(roleName(a)), doing: tr(doing(s, at.lists, a)) })} style={repo && toneStyle(repo, projects)} className="flex shrink-0 flex-col gap-[11px] rounded-2xl bg-background/50 max-md:bg-card px-4 py-[15px] transition-colors hover:bg-background">
       <span className="flex items-center gap-3">
         <Disc icon={roleIcon(a)} size={46} status={statusOf(a, v, false)} does={a.role === AgentRole.ROOT ? undefined : glyphOf(doing(s, at.lists, a))} says={doing(s, at.lists, a)} step={stepOf(a)} />
         <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold">{v?.name ?? a.name}</span><span className="mt-0.5 flex min-w-0 items-center gap-2 text-[12.5px]">{repo && <span className="shrink-0 font-semibold text-tone">{repo.name}</span>}<ModelLine agent={a} className="shrink text-[12.5px]" /></span></span>
-        {context && <span title={`Context: ${context.text}`} className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground tabular-nums"><Ring percent={context.pct} size={18} />{context.pct}%</span>}
+        {context && <span title={t('Context: {text}', { text: context.text })} className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground tabular-nums"><Ring percent={context.pct} size={18} />{context.pct}%</span>}
       </span>
-      <span className="line-clamp-3 text-sm"><b>{doing(s, at.lists, a)}</b> {plan?.current}</span>
-      {plan && plan.total > 0 && <span className="flex items-center gap-2.5"><Steps total={plan.total} done={plan.done} now={!!plan.current} /><span className="text-[12.5px] font-semibold text-muted-foreground tabular-nums">{plan.done} of {plan.total}</span></span>}
+      <span className="line-clamp-3 text-sm"><b>{tr(doing(s, at.lists, a))}</b> {plan?.current}</span>
+      {plan && plan.total > 0 && <span className="flex items-center gap-2.5"><Steps total={plan.total} done={plan.done} now={!!plan.current} /><span className="text-[12.5px] font-semibold text-muted-foreground tabular-nums">{t('{done} of {total}', { done: plan.done, total: plan.total })}</span></span>}
       {read && read.lines.length > 0 && <span className="flex flex-col rounded-[10px] bg-term px-3 py-2 font-mono text-xs leading-5 text-muted-foreground">{read.lines.map((l, i) => <span key={i} className="truncate">{l}</span>)}</span>}
     </a>
   )

@@ -8,6 +8,7 @@ import { go } from '../router'
 import type { HostLists } from '../use'
 import { Head, Nothing, Pill } from './parts'
 import { showRight } from './state'
+import { t } from '@/lang'
 
 const TerminalView = lazy(() => import('@/components/terminal-view').then((t) => ({ default: t.TerminalView })))
 
@@ -23,11 +24,11 @@ export function SideTerminal({ at, lead, open, middle }: { at: HostLists; lead?:
   }
   return (
     <>
-      <Head title="Terminal">{agent && <Pill onClick={full}><Maximize2 aria-hidden /> Full size</Pill>}</Head>
-      {agents.length > 1 && <div className="flex shrink-0 flex-wrap gap-2">{agents.map((a) => <Pill key={a.id} on={a === agent} onClick={() => setPicked(a.id)}>{isLead(a) && a === lead?.agent ? 'Lead' : (at.lists.views[a.id]?.name ?? a.name)}</Pill>)}</div>}
+      <Head title={t('Terminal')}>{agent && <Pill onClick={full}><Maximize2 aria-hidden /> {t('Full size')}</Pill>}</Head>
+      {agents.length > 1 && <div className="flex shrink-0 flex-wrap gap-2">{agents.map((a) => <Pill key={a.id} on={a === agent} onClick={() => setPicked(a.id)}>{isLead(a) && a === lead?.agent ? t('Lead') : (at.lists.views[a.id]?.name ?? a.name)}</Pill>)}</div>}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] bg-term p-1.5">
-        {!agent?.terminalId ? <div className="p-3"><Nothing>No terminal to show</Nothing></div>
-          : middle && agent.id === open.id ? <div className="p-3"><Nothing>Its terminal is open in the middle</Nothing></div>
+        {!agent?.terminalId ? <div className="p-3"><Nothing>{t('No terminal to show')}</Nothing></div>
+          : middle && agent.id === open.id ? <div className="p-3"><Nothing>{t('Its terminal is open in the middle')}</Nothing></div>
           : <Suspense fallback={<Skeleton className="m-2 h-40 rounded-xl" />}><TerminalView key={agent.id} host={at.host} agentId={agent.id} active /></Suspense>}
       </div>
     </>

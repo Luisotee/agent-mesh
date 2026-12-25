@@ -5,6 +5,7 @@ import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { exitKind } from '@/derive'
 import { useWorkersBusy } from '@/hooks'
 import { cn } from '@/lib/utils'
+import { t } from '@/lang'
 
 /**
  * An agent's state as an icon whose shape differs by state, so it reads without colour: a dashed circle starting,
@@ -14,7 +15,7 @@ import { cn } from '@/lib/utils'
  * A changed state cross-fades: the new icon comes in as the old one goes, so a row shows the change instead of blinking.
  */
 /** What the icon needs of an agent: the overview rows carry the state only, the store's records the exit too. */
-type StateGlyph = Pick<Agent, 'state'> & Partial<Pick<Agent, 'exitCode' | 'stateDetail'>>
+type StateGlyph = Pick<Agent, 'state'> & Partial<Pick<Agent, 'exitCode' | 'stateDetail'>> // lang:ok: type or switch
 
 export function StateIcon({ agent, workers = 0, className }: { agent: StateGlyph; workers?: number; className?: string }) {
   const waiting = agent.state === AgentState.IDLE && workers > 0
@@ -30,7 +31,7 @@ export function StateIcon({ agent, workers = 0, className }: { agent: StateGlyph
           exit={{ opacity: 0, scale: 0.6 }}
           transition={{ duration: still ? 0 : 0.18 }}
         >
-          {waiting ? <Hourglass aria-label="waiting on workers" className={cn('size-full', 'text-state-working')} /> : <Icon agent={agent} />}
+          {waiting ? <Hourglass aria-label={t('waiting on workers')} className={cn('size-full', 'text-state-working')} /> : <Icon agent={agent} />}
         </m.span>
       </AnimatePresence>
     </span>
@@ -43,30 +44,30 @@ function Icon({ agent }: { agent: StateGlyph }) {
   const shape = 'size-full'
   switch (agent.state) {
     case AgentState.STARTING:
-      return <CircleDashed aria-label="starting" className={cn(shape, 'text-state-idle')} />
-    case AgentState.IDLE:
-      return <Pause aria-label="idle" className={cn(shape, 'text-state-idle')} />
-    case AgentState.WORKING:
+      return <CircleDashed aria-label={t('starting')} className={cn(shape, 'text-state-idle')} />
+    case AgentState.IDLE: // lang:ok: type or switch
+      return <Pause aria-label={t('idle')} className={cn(shape, 'text-state-idle')} />
+    case AgentState.WORKING: // lang:ok: type or switch
       return <Spinner className={cn(shape, 'text-state-working')} />
-    case AgentState.NEEDS_INPUT:
-      return <CircleAlert aria-label="needs you" className={cn(shape, 'text-state-needs')} />
-    case AgentState.EXITED:
+    case AgentState.NEEDS_INPUT: // lang:ok: type or switch
+      return <CircleAlert aria-label={t('needs you')} className={cn(shape, 'text-state-needs')} />
+    case AgentState.EXITED: // lang:ok: type or switch
       switch (exitKindOf(agent)) {
         case 'stopped':
-          return <Square aria-label="stopped" className={cn(shape, 'text-state-idle')} />
+          return <Square aria-label={t('stopped')} className={cn(shape, 'text-state-idle')} />
         case 'finished':
-          return <CircleCheck aria-label="done" className={cn(shape, 'text-state-done')} />
-        default:
-          return <OctagonX aria-label="failed" className={cn(shape, 'text-state-failed')} />
+          return <CircleCheck aria-label={t('done')} className={cn(shape, 'text-state-done')} />
+        default: // lang:ok: type or switch
+          return <OctagonX aria-label={t('failed')} className={cn(shape, 'text-state-failed')} />
       }
     case AgentState.RETIRED:
-      return <Moon aria-label="retired" className={cn(shape, 'text-state-idle')} />
-    case AgentState.LIMITED:
-      return <Gauge aria-label="at its limit" className={cn(shape, 'text-state-needs')} />
-    case AgentState.ERROR:
-      return <OctagonAlert aria-label="error" className={cn(shape, 'text-state-failed')} />
-    default:
-      return <CircleHelp aria-label="unknown" className={cn(shape, 'text-state-unknown')} />
+      return <Moon aria-label={t('retired')} className={cn(shape, 'text-state-idle')} />
+    case AgentState.LIMITED: // lang:ok: type or switch
+      return <Gauge aria-label={t('at its limit')} className={cn(shape, 'text-state-needs')} />
+    case AgentState.ERROR: // lang:ok: type or switch
+      return <OctagonAlert aria-label={t('error')} className={cn(shape, 'text-state-failed')} />
+    default: // lang:ok: type or switch
+      return <CircleHelp aria-label={t('unknown')} className={cn(shape, 'text-state-unknown')} />
   }
 }
 
@@ -93,7 +94,7 @@ function Spinner({ className }: { className?: string }) {
     if (!el || typeof IntersectionObserver === 'undefined') return
     return watch(el, setSeen)
   }, [])
-  return <LoaderCircle ref={ref} aria-label="working" className={cn(className, seen && 'animate-spin motion-reduce:animate-none')} />
+  return <LoaderCircle ref={ref} aria-label={t('working')} className={cn(className, seen && 'animate-spin motion-reduce:animate-none')} />
 }
 
 /** A state icon that knows the host: a lead idle while its workers work shows the hourglass, not the pause. */

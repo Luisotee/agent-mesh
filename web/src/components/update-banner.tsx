@@ -4,6 +4,7 @@ import { updateDaemon } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { useHostState } from '@/context'
 import type { HostRuntime } from '@/model'
+import { t, tr } from '@/lang'
 
 const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
 
@@ -36,9 +37,9 @@ export function UpdateBanner({ host }: { host: HostRuntime }) {
     try {
       const r = await updateDaemon(host.client, { force: true })
       if (r.installing) {
-        setNote(r.message || `${latest} is installing: the host restarts itself and the app reconnects.`)
+        setNote(tr(r.message) || t('{version} is installing: the host restarts itself and the app reconnects.', { version: latest }))
       } else {
-        setError(r.lastError || r.message || 'The host did not start the update.')
+        setError(tr(r.lastError) || tr(r.message) || t('The host did not start the update.'))
       }
     } catch (e) {
       setError(say(e))
@@ -50,13 +51,13 @@ export function UpdateBanner({ host }: { host: HostRuntime }) {
     <div role="status" className="flex items-center gap-3 border-b bg-state-working/10 px-4 py-2 text-xs">
       <Download className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">
-        {error || note || `agent-mesh ${latest} is available (this host runs ${version}).`}
+        {error || note || t('agent-mesh {latest} is available (this host runs {version}).', { latest, version })}
       </span>
       <Button size="sm" variant="outline" disabled={busy || !!note} onClick={() => void go()}>
-        {busy ? 'Starting…' : 'Update now'}
+        {busy ? t('Starting…') : t('Update now')}
       </Button>
       <Button size="sm" variant="ghost" onClick={later}>
-        Later
+        {t('Later')}
       </Button>
     </div>
   )

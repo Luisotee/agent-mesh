@@ -88,6 +88,7 @@ export function hostRefresher(
     } catch (e) {
       // The list stays as it was; the next tick asks again.
       waitingFailed = true
+      // lang:ok: log
       complain('list what waits on you', e)
     } finally {
       waitingLoading = false
@@ -240,6 +241,7 @@ export function hostRefresher(
         schedule()
       }
     } catch (e) {
+      // lang:ok: log
       complain('refresh the agents', e)
     }
   }

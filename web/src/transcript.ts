@@ -1,5 +1,6 @@
 import { TranscriptKind, type PromptQuestion, type ReadTranscriptResponse, type TranscriptEntry } from './gen/agentmesh/v1/chat_pb'
 import type { Message } from './gen/agentmesh/v1/types_pb'
+import { t, tn } from '@/lang'
 
 /**
  * What the chat view holds of an agent's conversation: the entries read so far (a window of its CLI's record) and
@@ -173,7 +174,7 @@ export const isDoorbell = (text: string) => DOORBELL.test(text.trim())
 export function doorbellLine(text: string): string | undefined {
   const m = /^📬 \[mesh\] (?:(\S+) from (\S+)|(\d+) messages) \(ref /.exec(text.trim())
   if (!m) return undefined
-  return m[1] ? `${m[1].charAt(0).toUpperCase()}${m[1].slice(1)} from ${m[2]}` : `${m[3]} messages`
+  return m[1] ? t('{kind} from {who}', { kind: `${m[1].charAt(0).toUpperCase()}${m[1].slice(1)}`, who: m[2] ?? '' }) : tn('{n} messages', '{n} messages', Number(m[3]))
 }
 
 /** What the chat's timeline shows: the conversation's blocks and, where they were sent, the agent's mesh messages. */
