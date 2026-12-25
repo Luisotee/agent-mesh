@@ -198,6 +198,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.en
 import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tn
 
@@ -798,11 +799,11 @@ private fun PromptComposer(
         }
         else {
             val key = when (e.key) {
-                Key.DirectionDown -> "ArrowDown"
-                Key.DirectionUp -> "ArrowUp"
-                Key.Tab -> "Tab"
-                Key.Enter, Key.NumPadEnter -> "Enter"
-                Key.Escape -> "Escape"
+                Key.DirectionDown -> en("ArrowDown")
+                Key.DirectionUp -> en("ArrowUp")
+                Key.Tab -> en("Tab")
+                Key.Enter, Key.NumPadEnter -> en("Enter")
+                Key.Escape -> en("Escape")
                 else -> ""
             }
             val top = items.getOrNull(minOf(active, items.size - 1))

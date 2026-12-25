@@ -47,6 +47,7 @@ import dev.agentmesh.gen.agentmesh.v1.MessageType
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import dev.agentmesh.android.lang.en
 import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.lang.t
 
@@ -213,4 +214,4 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
 }
 
 /** The host's refusal of an Approve that names no execution tier, as the user reads it; any other refusal in its own words. */
-private fun refusal(said: String): String = if ("execution tier" in said && "read its plan first" in said) t("Pick what this plan runs on, then approve.") else said
+private fun refusal(said: String): String = if (en("execution tier") in said && en("read its plan first") in said) t("Pick what this plan runs on, then approve.") else said
