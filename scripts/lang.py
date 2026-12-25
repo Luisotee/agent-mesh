@@ -517,7 +517,8 @@ def grown() -> list[str]:
 
 PLACEHOLDER = re.compile(r"\{\w+\}")
 # A Markdown link's target, a bare address and a `code` span: a translation carries each as the English has it.
-TARGETS = re.compile(r"\]\(([^)]*)\)|(https?://[^\s)`]*[^\s).,`])|`([^`]+)`")
+# ASCII-only URL chars so a CJK/Korean particle or full-width stop right after a URL or `https://` is not eaten into it.
+TARGETS = re.compile(r"\]\(([^)]*)\)|(https?://[A-Za-z0-9._~:/?#\[\]@!$&'*+,;=%-]*[A-Za-z0-9_~/#@&=+%-])|`([^`]+)`")
 ADJACENT = re.compile(r"\{\w+\}\{\w+\}")
 
 
