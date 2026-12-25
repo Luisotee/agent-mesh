@@ -148,10 +148,12 @@ export function comet(box: HTMLElement, legs: Leg[], done: () => void, { tail, g
     Object.assign(clip.style, { left: `${left}px`, top: `${top}px`, width: `${Math.abs(toX - x) + 2 * wide}px`, height: `${Math.abs(toY - y) + 2 * high}px` })
     clip.innerHTML = '<span class="absolute top-0 left-0 h-2 w-[34px] origin-[30px_4px] opacity-0"><span class="absolute top-[2.5px] left-0 h-[3px] w-[30px] rounded-full bg-linear-to-r from-transparent to-(--tail)"></span><span class="absolute top-0 right-0 size-2 rounded-full bg-foreground"></span></span>'
     const light = clip.firstElementChild as HTMLElement
+    // lang:ok a colour
     light.style.setProperty('--tail', tail ?? 'color-mix(in oklab, var(--foreground) 60%, transparent)')
     if (glow) (light.lastElementChild as HTMLElement).style.boxShadow = `0 0 5px 1px ${glow}`
     box.append(clip)
     const turn = Math.atan2(toY - y, toX - x)
+    // lang:ok a place
     const at = ([px, py]: Point) => ({ opacity: 1, transform: `translate(${px - left - 30}px, ${py - top - HEAD}px) rotate(${turn}rad)` })
     const duration = (over * lengthOf(leg)) / whole
     const run = light.animate([at(leg[0]), at(leg[1])], { delay, duration, easing: 'linear' })

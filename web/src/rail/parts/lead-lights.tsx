@@ -12,7 +12,7 @@ import { AT_ONCE, OLD_MS, comet, travel, type Leg, type Point } from './activity
 /**
  * The light that runs from one lead to another as it writes to it, over the rail (or the phone's tabs) and the list beside
  * it, with the trace it leaves for a few seconds (`app/crates/app/src/lead_lights.rs`). It draws into its own box, so a
- * message draws nothing again but the two rows' words. The rows say who they are with `data-agent`, the tiles with
+ * message draws nothing again but the two rows' words. The rows say who they are with `data-lead`, the tiles with
  * `data-project`; nothing listens, moves or is measured while there is no trace.
  */
 
