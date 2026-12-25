@@ -930,7 +930,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				if asked, err = d.collectingRef(t.Reader, self, to); err != nil {
 					return err
 				}
-				if asked == nil && req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE {
+				if asked == nil && (req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE || req.Msg.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
 					reporter = self
 				}
 			}
@@ -1220,7 +1220,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return err
 			}
 		} else if reporter != nil {
-			if err := recordSingleAnswer(t, reporter, to); err != nil {
+			if err := recordSingleReport(t, reporter, to, req.Msg.Type, req.Msg.Body); err != nil {
 				return err
 			}
 		}
