@@ -312,7 +312,8 @@ function KeyBar({ ctrl, setCtrl, send }: { ctrl: boolean; setCtrl: (on: boolean)
   const key = 'h-10 min-w-11 flex-1 px-2'
   return (
     <div role="toolbar" aria-label={t('Terminal keys')} className="flex shrink-0 gap-1">
-      <Button variant={ctrl ? 'default' : 'secondary'} aria-pressed={ctrl} className={cn(key)} onMouseDown={(e) => e.preventDefault()} onClick={() => setCtrl(!ctrl)}>Ctrl</Button> // lang:ok: key name
+      {/* lang:ok: key name */}
+      <Button variant={ctrl ? 'default' : 'secondary'} aria-pressed={ctrl} className={cn(key)} onMouseDown={(e) => e.preventDefault()} onClick={() => setCtrl(!ctrl)}>Ctrl</Button>
       {KEYS.map(([label, data, name]) => (
         // The keys never take the focus from the terminal, so the on-screen keyboard stays up.
         <Button key={name} variant="secondary" aria-label={name} className={key} onMouseDown={(e) => e.preventDefault()} onClick={() => send(data)}>{label}</Button>
