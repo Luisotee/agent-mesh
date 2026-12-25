@@ -69,7 +69,7 @@ const agentName = (from: { agent: Agent; lists: Lists }) => from.lists.views[fro
 
 export function PromptCard({ host, prompt: p, from, readOnly }: { host: HostRuntime; prompt: PendingPermission; from?: { agent: Agent; lists: Lists }; readOnly: boolean }) {
   switch (p.kind) {
-    case PermissionKind.QUESTION: return <QuestionCard host={host} prompt={p} from={from} readOnly={readOnly} />
+    case PermissionKind.QUESTION: return <QuestionCard host={host} prompt={p} from={from} readOnly={readOnly} /> // lang:ok: switch
     case PermissionKind.PLAN: return <PlanCard host={host} prompt={p} from={from} readOnly={readOnly} /> // lang:ok: switch
     case PermissionKind.ELICITATION: if (p.elicitation) return <FormCard host={host} prompt={p} from={from} readOnly={readOnly} /> // lang:ok: switch
   }

@@ -8,6 +8,7 @@ import type { HostRuntime } from '@/model'
 import { useLists } from '../use'
 import { openForm } from './form'
 import { Blank, Btn, Column, Group, Page, Row, RowsSkeleton, Section, Tag, useAct, usePageHost, useReadOnly, useUnreached } from './kit'
+import { t } from '@/lang'
 
 const isOpen = (p: PullRequest) => p.state !== 'merged' && p.state !== 'closed'
 export interface Pull { p: PullRequest; agentId: string; agent: string }
@@ -81,7 +82,7 @@ export function PullRow({ host, p, agentId, agent }: { host: HostRuntime } & Pul
       </>}
       actions={<>
         {!locked && isOpen(p) && <>
-          <Btn icon={MessageSquare} aria-label={`Comment on pull request ${p.number}`} onClick={comment}>Comment</Btn>
+          <Btn icon={MessageSquare} aria-label={`Comment on pull request ${p.number}`} onClick={comment}>{t('Comment')}</Btn>
           <Btn icon={p.held ? Play : Pause} disabled={busy} aria-label={`${p.held ? 'Release' : 'Hold'} pull request ${p.number}`} onClick={() => act(() => holdPullRequest(host.client, p.url, p.held))}>{p.held ? 'Release' : 'Hold'}</Btn>
         </>}
         {/^https:\/\//.test(p.url) && <a href={p.url} target="_blank" rel="noreferrer" aria-label={`Open pull request ${p.number} on GitHub`} className="inline-flex h-[34px] items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><ExternalLink aria-hidden className="size-4" />GitHub</a>}

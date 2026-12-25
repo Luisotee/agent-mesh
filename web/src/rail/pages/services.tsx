@@ -14,6 +14,7 @@ import { SwitchRow } from '../parts/form'
 import { useLists } from '../use'
 import { openForm, type FormField, type Values } from './form'
 import { Btn, Column, Exactly, Group, MenuButton, More, Nothing, Page, Problem, Row, RowsSkeleton, Section, Tag, useAct, usePageHost, useRead, useReadOnly, useUnreached } from './kit'
+import { t } from '@/lang'
 
 const HOW_TO = 'https://github.com/Luisotee/agent-mesh/blob/main/docs/configuration.md#connected-services'
 /** The rule of every project that has none of its own. */
@@ -75,12 +76,12 @@ export function ServicesPage() {
   const providers = [...new Set(value?.connectors.map((c) => c.provider))]
   const signed = providers.filter((p) => value?.accounts.some((a) => a.provider === p))
   return (
-    <Page id="services" hosts actions={!locked && signed.length > 0 && <MenuButton label="Add account" entries={signed.map((p) => ({ label: nameOf(p), onSelect: () => connect({ provider: p, another: true }) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><Plus aria-hidden className="size-4" />Add account</MenuButton>}>
+    <Page id="services" hosts actions={!locked && signed.length > 0 && <MenuButton label={t("Add account")} entries={signed.map((p) => ({ label: nameOf(p), onSelect: () => connect({ provider: p, another: true }) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><Plus aria-hidden className="size-4" />{t('Add account')}</MenuButton>}>
       {unreached ?? (
         <Column>
           {!!waiting.value?.length && <Section name="Waiting for you" count={waiting.value.length}><Group>{waiting.value.map((q) => <Waiting key={q.id} host={host} q={q} title={value?.connectors.find((c) => c.service === q.service)?.title ?? q.service} onDone={after} />)}</Group></Section>}
           {list.error && <Problem why={list.error} onRetry={list.again} />}
-          {!value && list.loading && <RowsSkeleton rows={2} label="Reading the services" />}
+          {!value && list.loading && <RowsSkeleton rows={2} label={t("Reading the services")} />}
           {value && (
             <div className="flex flex-col gap-3">
               {providers.map((p) => {
@@ -91,7 +92,7 @@ export function ServicesPage() {
               })}
             </div>
           )}
-          {!!value?.accounts.length && <SwitchRow label="Use these instead of Claude’s own connectors" note="Claude’s own don’t wait for your approval. Agents change at their next start." on={value.replaceClaude} disabled={locked || busy} onChange={(on) => act(() => setSetting(host.client, 'connectors.replace_claude', on).then(list.again))} />}
+          {!!value?.accounts.length && <SwitchRow label={t("Use these instead of Claude’s own connectors")} note="Claude’s own don’t wait for your approval. Agents change at their next start." on={value.replaceClaude} disabled={locked || busy} onChange={(on) => act(() => setSetting(host.client, 'connectors.replace_claude', on).then(list.again))} />}
         </Column>
       )}
       <Dialog open={!!login} onOpenChange={(o) => !o && (setLogin(undefined), after())}>
@@ -116,11 +117,11 @@ function Waiting({ host, q, title, onDone }: { host: HostRuntime; q: ConnectorRe
           {q.reason && <p className="text-sm text-muted-foreground">Waits: {q.reason}</p>}
         </div>
       </div>
-      <div role="group" tabIndex={0} aria-label="What it would do" className="max-h-72 overflow-y-auto rounded-[10px]"><Exactly>{q.preview}</Exactly></div>
+      <div role="group" tabIndex={0} aria-label={t("What it would do")} className="max-h-72 overflow-y-auto rounded-[10px]"><Exactly>{q.preview}</Exactly></div>
       <div className="flex flex-wrap justify-end gap-1.5">
-        <Btn disabled={busy} aria-label={`Decline ${what}`} onClick={() => decide({ decline: true })}>Decline</Btn>
-        {q.oneFile && <Btn disabled={busy} onClick={() => decide({ forAgent: true })}>Allow edits to this file</Btn>}
-        <Btn main disabled={busy} aria-label={`Approve ${what}`} onClick={() => decide({})}>Approve once</Btn>
+        <Btn disabled={busy} aria-label={`Decline ${what}`} onClick={() => decide({ decline: true })}>{t('Decline')}</Btn>
+        {q.oneFile && <Btn disabled={busy} onClick={() => decide({ forAgent: true })}>{t('Allow edits to this file')}</Btn>}
+        <Btn main disabled={busy} aria-label={`Approve ${what}`} onClick={() => decide({})}>{t('Approve once')}</Btn>
       </div>
     </li>
   )
@@ -134,7 +135,7 @@ function Provider({ host, provider, services, locked, onConnect, onDone }: { hos
   return (
     <Group>
       <Row icon={ICONS[provider] ?? Plug} name={nameOf(provider)} lines={[titles(services)]} wrong={broken && `Not working: ${broken}`}
-        actions={!locked && <>{(!on || broken) && <Btn aria-label={`Connect ${nameOf(provider)}`} onClick={onConnect}>Connect</Btn>}{on && <Btn aria-label={`Disconnect ${nameOf(provider)}`} onClick={leave}>Disconnect</Btn>}</>} />
+        actions={!locked && <>{(!on || broken) && <Btn aria-label={`Connect ${nameOf(provider)}`} onClick={onConnect}>{t('Connect')}</Btn>}{on && <Btn aria-label={`Disconnect ${nameOf(provider)}`} onClick={leave}>{t('Disconnect')}</Btn>}</>} />
     </Group>
   )
 }
@@ -199,17 +200,17 @@ function Account({ host, account: a, list, locked, onConnect, onDone }: { host: 
         lines={[a.address, a.connected && missing.length > 0 && `Not allowed at the sign-in: ${titles(missing)}`]}
         wrong={a.broken ? `Not working: ${a.broken}` : a.connected ? undefined : 'Signed out'}
         actions={!locked && <>
-          {(a.broken || !a.connected) && <Btn onClick={onConnect}>Sign in again</Btn>}
-          <Btn icon={Plus} disabled={busy} aria-label={`Let a project use ${a.name}`} onClick={() => access()}>Add project</Btn>
+          {(a.broken || !a.connected) && <Btn onClick={onConnect}>{t('Sign in again')}</Btn>}
+          <Btn icon={Plus} disabled={busy} aria-label={`Let a project use ${a.name}`} onClick={() => access()}>{t('Add project')}</Btn>
           <More of={a.name} entries={[{ label: 'Rename', onSelect: rename }, { label: 'Sign in again', onSelect: onConnect }, 'separator', { label: a.connected ? 'Sign out' : 'Forget', destructive: true, onSelect: leave }]} />
         </>}
       />
-      {rules.length === 0 && <Nothing>No project uses it yet</Nothing>}
+      {rules.length === 0 && <Nothing>{t('No project uses it yet')}</Nothing>}
       {rules.map((x) => (
         <Row
           key={x.projectId} icon={x.projectId === OTHERS ? Folders : Folder} name={projectName(x)}
           lines={[x.services.length > 0 ? titles(list.connectors.filter((c) => x.services.includes(c.service))) : 'All services']}
-          chips={<>{x.readOnly && <Tag>Only reads</Tag>}{x.sendMail && <Tag tone="need">Sends mail without asking</Tag>}</>}
+          chips={<>{x.readOnly && <Tag>{t('Only reads')}</Tag>}{x.sendMail && <Tag tone="need">{t('Sends mail without asking')}</Tag>}</>}
           actions={!locked && <More of={projectName(x)} entries={[{ label: 'Edit access', onSelect: () => access(x) }, { label: 'Remove', destructive: true, onSelect: () => remove(x) }]} />}
         />
       ))}
@@ -250,10 +251,10 @@ function Finish({ host, login, onDone }: { host: HostRuntime; login: { id: strin
         setError('')
         finishConnector(host.client, login.id, back.trim()).then((r) => onDone(r.note), (err: unknown) => (setError(refusal(err)), setBusy(false)))
       }}>
-        <Btn icon={ExternalLink} className="self-start" onClick={() => app.api.openExternal(login.url)}>Open the page</Btn>
-        <Field label="It ended on a page that does not load?" hint="Paste that page’s whole address."><Input value={back} onChange={(e) => setBack(e.target.value)} placeholder="http://127.0.0.1:…" autoCapitalize="none" spellCheck={false} /></Field>
+        <Btn icon={ExternalLink} className="self-start" onClick={() => app.api.openExternal(login.url)}>{t('Open the page')}</Btn>
+        <Field label={t("It ended on a page that does not load?")} hint="Paste that page’s whole address."><Input value={back} onChange={(e) => setBack(e.target.value)} placeholder="http://127.0.0.1:…" autoCapitalize="none" spellCheck={false} /></Field>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex justify-end"><Btn main type="submit" disabled={busy || !back.trim()}>Finish</Btn></div>
+        <div className="flex justify-end"><Btn main type="submit" disabled={busy || !back.trim()}>{t('Finish')}</Btn></div>
       </form>
     </DialogContent>
   )

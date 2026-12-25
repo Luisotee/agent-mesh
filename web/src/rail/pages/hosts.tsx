@@ -17,6 +17,7 @@ import { href, up } from '../router'
 import { HostedSignIn } from '../sign-in'
 import { openForm, type FormField } from './form'
 import { ago, Beside, Btn, Column, CopyButton, DetailHead, Entries, Entry, Fact, Group, More, Nothing, Page, Problem, Row, RowsSkeleton, Section, Tag, tell, useAct, useRead } from './kit'
+import { t } from '@/lang'
 
 const DOCS = 'https://github.com/Luisotee/agent-mesh/blob/main/docs'
 const HOSTED_RELAY = 'https://relay.agent-mesh.luisotee.com'
@@ -35,12 +36,12 @@ export function HostsPage({ sub }: { sub?: string }) {
   const host = picked ?? hosts[0]!
   // The page a daemon serves is that one computer's.
   const many = !!app.api.browserSignIn
-  const add = many && <Btn icon={Plus} onClick={() => setAdding(true)}>Add host</Btn>
+  const add = many && <Btn icon={Plus} onClick={() => setAdding(true)}>{t('Add host')}</Btn>
   return (
     <Page id="hosts" actions={add} within={many && picked ? { name: picked.info.name, up: () => up({ at: 'page', page: 'hosts' }) } : undefined}>
       {many ? <Beside open={!!picked} list={<Entries>{hosts.map((h) => <HostEntry key={h.info.id} host={h} on={h === host} />)}</Entries>}><Detail key={host.info.id} host={host} titled={!!picked} /></Beside> : <Detail host={host} />}
       <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent title="Add a host">{many && <HostedSignIn onDone={() => setAdding(false)} />}</DialogContent>
+        <DialogContent title={t("Add a host")}>{many && <HostedSignIn onDone={() => setAdding(false)} />}</DialogContent>
       </Dialog>
     </Page>
   )
@@ -91,17 +92,17 @@ function Detail({ host, titled }: { host: HostRuntime; titled?: boolean }) {
   return (
     <Column>
       <DetailHead name={host.info.name} titled={titled}>
-        {own && <Btn main icon={Smartphone} disabled={conn.kind !== 'ready'} onClick={pair}>Pair device</Btn>}
+        {own && <Btn main icon={Smartphone} disabled={conn.kind !== 'ready'} onClick={pair}>{t('Pair device')}</Btn>}
         <More of={host.info.name} entries={[{ label: 'Connection log', onSelect: () => setLog(true) }, { label: 'Reconnect', onSelect: () => host.connection.retryNow() }, 'separator', { label: 'Remove', destructive: true, onSelect: remove }]} />
       </DetailHead>
-      {conn.kind !== 'ready' && (conn.kind === 'connecting' ? <p role="status" className="text-muted-foreground">Connecting</p> : <Problem why={`Can’t be reached: ${conn.kind === 'reconnecting' ? conn.error : conn.message}`} onRetry={() => host.connection.retryNow()} />)}
+      {conn.kind !== 'ready' && (conn.kind === 'connecting' ? <p role="status" className="text-muted-foreground">{t('Connecting')}</p> : <Problem why={`Can’t be reached: ${conn.kind === 'reconnecting' ? conn.error : conn.message}`} onRetry={() => host.connection.retryNow()} />)}
       <Group>
         <Fact name="Address" value={host.info.target} />
         {daemon && <Fact name="Host version" value={daemon.version} />}
         {daemon?.relayUrl && <Fact name="Relay" value={daemon.relayUrl} />}
       </Group>
       {full && (relay || (own && daemon?.capabilities.includes('web'))) && <Browsers host={host} own={own} relay={relay} known={known} onMade={setMade} />}
-      {own ? <><Tailnet host={host} onStatus={setTailnetNow} /><Devices host={host} /></> : <p className="text-sm text-muted-foreground">Devices are paired and revoked on the host itself.</p>}
+      {own ? <><Tailnet host={host} onStatus={setTailnetNow} /><Devices host={host} /></> : <p className="text-sm text-muted-foreground">{t('Devices are paired and revoked on the host itself.')}</p>}
       <Dialog open={!!made} onOpenChange={(o) => !o && setMade(undefined)}>
         {made && <DialogContent title={made.title}><Shown host={host} made={made} /></DialogContent>}
       </Dialog>
@@ -116,7 +117,7 @@ const Log = ({ host }: { host: HostRuntime }) => {
   const log = useHostState(host, (s) => s.log)
   return (
     <ol className="max-h-96 overflow-y-auto rounded-[10px] bg-background px-3 py-2 font-mono text-[12.5px]">
-      {log.length === 0 && <li className="text-muted-foreground">Nothing yet</li>}
+      {log.length === 0 && <li className="text-muted-foreground">{t('Nothing yet')}</li>}
       {log.map((l, i) => <li key={i} className="flex gap-3 py-0.5"><time className="shrink-0 text-muted-foreground">{new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time><span className="min-w-0 break-words">{l.text}</span></li>)}
     </ol>
   )
@@ -157,8 +158,8 @@ function Browsers({ host, own, relay, known, onMade }: { host: HostRuntime; own:
   return (
     <Section name="Browsers">
       <Group>
-        {here && <Row icon={Monitor} name="On this computer" actions={<Btn icon={ExternalLink} disabled={busy} onClick={open}>Open in browser</Btn>} />}
-        {relay && <Row icon={Globe} name="Anywhere" lines={[<>Through the relay, end to end encrypted. <a href={`${DOCS}/relay-privacy.md`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-foreground"><Info aria-hidden className="size-3.5" />What the relay sees</a></>]} actions={<><Btn onClick={approve}>Enter its code</Btn><Btn onClick={show}>Show a code</Btn></>} />}
+        {here && <Row icon={Monitor} name="On this computer" actions={<Btn icon={ExternalLink} disabled={busy} onClick={open}>{t('Open in browser')}</Btn>} />}
+        {relay && <Row icon={Globe} name="Anywhere" lines={[<>Through the relay, end to end encrypted. <a href={`${DOCS}/relay-privacy.md`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-foreground"><Info aria-hidden className="size-3.5" />{t('What the relay sees')}</a></>]} actions={<><Btn onClick={approve}>{t('Enter its code')}</Btn><Btn onClick={show}>{t('Show a code')}</Btn></>} />}
       </Group>
     </Section>
   )
@@ -184,14 +185,14 @@ function Shown({ host, made }: { host: HostRuntime; made: Made }) {
   // By the host's clock, which is the one that ends it.
   const left = made.until ? Math.max(0, Math.floor((made.until - now - skew) / 1000)) : 1
   if (used) return <p role="status" className="flex flex-col items-center gap-3 py-5 font-semibold"><CircleCheck aria-hidden className="size-10 text-state-done" />Paired: {used.name || used.id}</p>
-  if (left === 0) return <p role="status" className="flex flex-col items-center gap-3 py-5"><Clock aria-hidden className="size-10 text-muted-foreground" />Expired: make another one</p>
+  if (left === 0) return <p role="status" className="flex flex-col items-center gap-3 py-5"><Clock aria-hidden className="size-10 text-muted-foreground" />{t('Expired: make another one')}</p>
   const copied = made.link || made.code
   return (
     <div className="flex flex-col items-center gap-4">
       {made.link && <QrCode text={made.link} label={`${made.title} as a QR code`} className="size-[min(260px,70vw)] rounded-xl" />}
       {made.code && <p className="font-mono text-xl select-all">{made.code}</p>}
       <div className="flex w-full min-w-0 items-center gap-2 rounded-[10px] bg-background py-1 pr-1 pl-3.5"><span className="min-w-0 flex-1 truncate font-mono text-[13px]">{copied}</span><CopyButton text={copied} of={made.link ? 'link' : 'code'} /></div>
-      <p className="text-center text-sm text-muted-foreground">Works once, for <span className="tabular-nums">{left >= 3600 ? `${Math.floor(left / 3600)} h ${Math.floor((left / 60) % 60)} min` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}</span>. Whoever has it gets in.</p>
+      <p className="text-center text-sm text-muted-foreground">Works once, for <span className="tabular-nums">{left >= 3600 ? `${Math.floor(left / 3600)} h ${Math.floor((left / 60) % 60)} min` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}</span>{t('. Whoever has it gets in.')}</p>
     </div>
   )
 }
@@ -209,22 +210,22 @@ function Devices({ host }: { host: HostRuntime }) {
   return (
     <Section name="Paired devices" count={devices.length || undefined}>
       {read.error && <Problem why={read.error} onRetry={read.again} />}
-      {read.loading && devices.length === 0 ? <RowsSkeleton rows={2} label="Reading the paired devices" /> : !read.error && (
+      {read.loading && devices.length === 0 ? <RowsSkeleton rows={2} label={t("Reading the paired devices")} /> : !read.error && (
         <Group>
-          {devices.length === 0 && <Nothing>No device yet</Nothing>}
+          {devices.length === 0 && <Nothing>{t('No device yet')}</Nothing>}
           {devices.map((d) => {
             const name = d.name || d.id
             const isHost = d.class === ActorClass.HOST
             return <Row key={d.id} icon={isHost ? Server : Smartphone} name={name} lines={[`Paired ${ago(Number(d.createdAt?.seconds ?? 0n) * 1000)}`]}
-              chips={<>{d.class === ActorClass.READ_ONLY_DEVICE && <Tag>Only looks</Tag>}{isHost && <Tag>Host</Tag>}</>}
+              chips={<>{d.class === ActorClass.READ_ONLY_DEVICE && <Tag>{t('Only looks')}</Tag>}{isHost && <Tag>{t('Host')}</Tag>}</>}
               actions={<>
-                {isHost && <label title="It may use this host’s knowledge and secrets" className="flex cursor-pointer items-center gap-2 px-2 text-sm">My own<Toggle aria-label={`${name} is my own host`} on={d.owned} disabled={busy} onChange={(owned) => act(() => setHostOwned(host.client, d.id, owned).then(() => patch((all) => all.map((x) => (x.id === d.id ? { ...x, owned } : x)))))} /></label>}
-                {d.id !== LOCAL_DEVICE && <Btn aria-label={`Revoke ${name}`} onClick={() => revoke(d, name)}>Revoke</Btn>}
+                {isHost && <label title={t("It may use this host’s knowledge and secrets")} className="flex cursor-pointer items-center gap-2 px-2 text-sm">My own<Toggle aria-label={`${name} is my own host`} on={d.owned} disabled={busy} onChange={(owned) => act(() => setHostOwned(host.client, d.id, owned).then(() => patch((all) => all.map((x) => (x.id === d.id ? { ...x, owned } : x)))))} /></label>}
+                {d.id !== LOCAL_DEVICE && <Btn aria-label={`Revoke ${name}`} onClick={() => revoke(d, name)}>{t('Revoke')}</Btn>}
               </>} />
           })}
         </Group>
       )}
-      {devices.length > 0 && <button type="button" onClick={() => app.api.openExternal(`${DOCS}/relay-privacy.md`)} className="cursor-pointer self-start text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground">What the relay sees</button>}
+      {devices.length > 0 && <button type="button" onClick={() => app.api.openExternal(`${DOCS}/relay-privacy.md`)} className="cursor-pointer self-start text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground">{t('What the relay sees')}</button>}
     </Section>
   )
 }
@@ -277,14 +278,14 @@ function Tailnet({ host, onStatus }: { host: HostRuntime; onStatus: (t: TailnetS
           lines={[!status.enabled && 'Reach this host from your tailnet']}
           wrong={status.problems.join(' ') || error || undefined}
           actions={<>
-            {login && <><Btn icon={QrIcon} aria-label="Show the login as a QR code" onClick={() => setQr(true)}>QR code</Btn><Btn main icon={ExternalLink} onClick={() => app.api.openExternal(login)}>Log in</Btn></>}
+            {login && <><Btn icon={QrIcon} aria-label={t("Show the login as a QR code")} onClick={() => setQr(true)}>{t('QR code')}</Btn><Btn main icon={ExternalLink} onClick={() => app.api.openExternal(login)}>{t('Log in')}</Btn></>}
             <Btn onClick={() => change(!status.enabled)}>{status.enabled ? 'Turn off' : 'Turn on'}</Btn>
           </>}
         />
         {status.enabled && [['Node', status.hostname], ['MagicDNS', status.dnsName.replace(/\.$/, '')], ['Addresses', status.addresses.join(', ')], ['Control server', status.controlUrl]].map(([n, v]) => v && <Fact key={n} name={n!} value={v} />)}
       </Group>
       <Dialog open={qr && !!login} onOpenChange={setQr}>
-        {login && <DialogContent title="Log in to Tailscale" className="w-[min(24rem,calc(100vw-2rem))]"><QrCode text={login} label="Tailscale login as a QR code" className="size-64 self-center rounded-xl" /></DialogContent>}
+        {login && <DialogContent title={t("Log in to Tailscale")} className="w-[min(24rem,calc(100vw-2rem))]"><QrCode text={login} label={t("Tailscale login as a QR code")} className="size-64 self-center rounded-xl" /></DialogContent>}
       </Dialog>
     </Section>
   )

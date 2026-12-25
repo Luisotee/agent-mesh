@@ -6,6 +6,7 @@ import type { HostRuntime } from '@/model'
 import { ask } from '../ask'
 import { InstallRow } from './install'
 import { Btn, Column, Group, Page, Row, Section, Tag, useReadOnly } from './kit'
+import { t } from '@/lang'
 
 /** This page's own version and commit, stamped by the build (`vite.config.ts`). */
 declare const __BUILD__: string
@@ -32,7 +33,7 @@ export function AboutPage() {
       <Column>
         <Section name="This page">
           <Group>
-            <Row icon={Waypoints} name="agent-mesh" chips={__BUILD__ && <Tag>{__BUILD__}</Tag>} lines={[hosted ? 'In your browser, through a relay that can’t read what passes' : `Served by ${hosts[0]?.info.name}`]} actions={hosted && <a href="/?home" className="inline-flex h-[34px] items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><House aria-hidden className="size-4" />Website</a>} />
+            <Row icon={Waypoints} name="agent-mesh" chips={__BUILD__ && <Tag>{__BUILD__}</Tag>} lines={[hosted ? 'In your browser, through a relay that can’t read what passes' : `Served by ${hosts[0]?.info.name}`]} actions={hosted && <a href="/?home" className="inline-flex h-[34px] items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><House aria-hidden className="size-4" />{t('Website')}</a>} />
             <InstallRow />
           </Group>
         </Section>
@@ -55,7 +56,7 @@ function HostRow({ host }: { host: HostRuntime }) {
       icon={Server} name={host.info.name} chips={running && <Tag>{running}</Tag>}
       lines={[at ? `Updating to ${to}` : conn === 'connecting' ? 'Connecting' : conn !== 'ready' ? '' : latest ? `${latest} is out` : 'Up to date']}
       wrong={!at && conn !== 'ready' && conn !== 'connecting' ? 'Can’t be reached' : undefined}
-      actions={!at && latest && conn === 'ready' && !readOnly && <Btn icon={Download} onClick={() => askUpdate(host, latest, () => setTo(latest))}>Update</Btn>}
+      actions={!at && latest && conn === 'ready' && !readOnly && <Btn icon={Download} onClick={() => askUpdate(host, latest, () => setTo(latest))}>{t('Update')}</Btn>}
     />
   )
 }

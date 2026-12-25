@@ -5,6 +5,7 @@ import type { HostRuntime } from '@/model'
 import { ask } from '../ask'
 import { openForm } from './form'
 import { Blank, Btn, Column, Group, More, Page, Problem, Row, RowsSkeleton, Tag, usePageHost, useRead, useReadOnly, useUnreached } from './kit'
+import { t } from '@/lang'
 
 const count = (n: number, one: string) => n > 0 && <Tag>{n} {one}{n === 1 ? '' : 's'}</Tag>
 
@@ -25,15 +26,15 @@ export function PluginsPage() {
       plugins.again()
     },
   })
-  const add = !locked && <Btn main icon={Plus} onClick={install}>Install plugin</Btn>
+  const add = !locked && <Btn main icon={Plus} onClick={install}>{t('Install plugin')}</Btn>
   const list = plugins.value
   const empty = list?.length === 0 && !plugins.error
   return (
     <Page id="plugins" hosts actions={!empty && !unreached && add}>
-      {unreached ?? (empty ? <Blank icon={Puzzle} action={add}>No plugin</Blank> : (
+      {unreached ?? (empty ? <Blank icon={Puzzle} action={add}>{t('No plugin')}</Blank> : (
         <Column>
           {plugins.error && <Problem why={plugins.error} onRetry={plugins.again} />}
-          {list ? <Group>{list.map((p) => <PluginRow key={p.name} host={host} p={p} locked={locked} onDone={plugins.again} />)}</Group> : !plugins.error && <RowsSkeleton label="Reading the plugins" />}
+          {list ? <Group>{list.map((p) => <PluginRow key={p.name} host={host} p={p} locked={locked} onDone={plugins.again} />)}</Group> : !plugins.error && <RowsSkeleton label={t("Reading the plugins")} />}
         </Column>
       ))}
     </Page>
@@ -47,7 +48,7 @@ function PluginRow({ host, p, locked, onDone }: { host: HostRuntime; p: Plugin; 
       icon={Puzzle} name={p.name}
       lines={[p.description, p.source && `${p.source}${p.commit ? ` at ${p.commit.slice(0, 7)}` : ''}`, ...p.warnings]}
       wrong={p.error ? `Not loaded: ${p.error}` : undefined}
-      chips={<>{p.builtin && <Tag>Built in</Tag>}{count(p.skills.length, 'skill')}{count(p.profiles.length, 'profile')}</>}
+      chips={<>{p.builtin && <Tag>{t('Built in')}</Tag>}{count(p.skills.length, 'skill')}{count(p.profiles.length, 'profile')}</>}
       actions={!p.builtin && !locked && <More of={p.name} entries={[{ label: 'Remove', destructive: true, onSelect: remove }]} />}
     />
   )

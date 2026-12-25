@@ -25,6 +25,7 @@ import { openForm } from './form'
 import { Beside, Blank, Btn, Column, Entries, Entry, Group, MenuButton, Page, Pick, Row, RowsSkeleton, Section, tell, usePageHost, useReadOnly, useUnreached } from './kit'
 import { LocalModels } from './local'
 import { PushRow } from './push'
+import { t } from '@/lang'
 
 /** Settings that do nothing in a browser: a window's own, and the second key of the search, which its row shows. */
 const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray'])
@@ -88,7 +89,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
   const at = picked ?? names[0]
   const list = (
     <>
-      <Input type="search" aria-label="Search settings" placeholder="Search settings" value={query} onChange={(e) => setQuery(e.target.value)} className="shrink-0" />
+      <Input type="search" aria-label={t("Search settings")} placeholder={t("Search settings")} value={query} onChange={(e) => setQuery(e.target.value)} className="shrink-0" />
       <Entries>
         {names.map((n) => <Entry key={n} icon={ICONS[n] ?? Cog} name={n} on={!searching && n === at} href={href({ at: 'page', page: 'settings', sub: slug(n) })} />)}
       </Entries>
@@ -98,15 +99,15 @@ export function SettingsPage({ sub }: { sub?: string }) {
   const sections = searching ? found : all.filter((s) => s.group === at)
   const detail = (
     <Column key={searching ? 'search' : at}>
-      {searching && <Input type="search" aria-label="Search settings" value={query} onChange={(e) => setQuery(e.target.value)} className="md:hidden" />}
+      {searching && <Input type="search" aria-label={t("Search settings")} value={query} onChange={(e) => setQuery(e.target.value)} className="md:hidden" />}
       {!searching && at === LOCAL && <LocalModels host={host} />}
       {sections.map((s) => <Part key={s.group} host={host} {...s} searching={searching} />)}
-      {searching && found.length === 0 && <Blank icon={Search}>No setting matches</Blank>}
+      {searching && found.length === 0 && <Blank icon={Search}>{t('No setting matches')}</Blank>}
     </Column>
   )
   return (
     <Page id="settings" hosts within={searching ? { name: 'Settings', up: () => setQuery('') } : picked ? { name: picked, up: () => up({ at: 'page', page: 'settings' }) } : undefined}>
-      {unreached ?? (listed.length === 0 ? <Column><RowsSkeleton rows={6} label="Reading the settings" /></Column> : (
+      {unreached ?? (listed.length === 0 ? <Column><RowsSkeleton rows={6} label={t("Reading the settings")} /></Column> : (
         // A pick in the list ends a search.
         <div className="contents" onClickCapture={(e) => searching && e.target instanceof Element && e.target.closest('a[href^="#/settings/settings"]') && setQuery('')}>
           <Beside list={list} open={searching || !!picked}>{detail}</Beside>
@@ -162,7 +163,7 @@ function ItemRows({ host, item }: { host: HostRuntime; item: Item }) {
   if (clis.length === 0 || (!head && clis.length === 1)) return <SettingRow host={host} setting={head ?? clis[0]![1]} />
   const [cli, one] = clis[0]!
   const name = head ? labelOf(head) : labelOf(one).replace(new RegExp(`[\\s:,(-]*${cliName(cli).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)?`, 'i'), '')
-  const toggle = <Btn icon={open ? ChevronDown : ChevronRight} aria-expanded={open} aria-label={`${name}, for each CLI`} onClick={() => setOpen(!open)}>Per CLI</Btn>
+  const toggle = <Btn icon={open ? ChevronDown : ChevronRight} aria-expanded={open} aria-label={`${name}, for each CLI`} onClick={() => setOpen(!open)}>{t('Per CLI')}</Btn>
   return (
     <>
       {head ? <SettingRow host={host} setting={head} more={toggle} /> : <Line name={name}>{toggle}</Line>}
@@ -213,8 +214,8 @@ function About({ setting: s, name }: { setting: Setting; name: string }) {
         {text && <p>{text.charAt(0).toUpperCase() + text.slice(1)}</p>}
         <p className="font-mono text-xs break-all text-muted-foreground">{s.key}</p>
         {s.isSet && std !== undefined && <p className="line-clamp-4 text-[13px] break-words text-muted-foreground">Default: {typeof std === 'string' ? std || 'none' : JSON.stringify(std)}</p>}
-        {!s.isSet && s.defaultSource?.startsWith('maintainers:') && <p className="text-[13px] text-muted-foreground">Kept current by agent-mesh’s maintainers until you set it.</p>}
-        {s.schema?.restart && <p className="text-[13px] text-needtx">Takes effect after agent-mesh restarts.</p>}
+        {!s.isSet && s.defaultSource?.startsWith('maintainers:') && <p className="text-[13px] text-muted-foreground">{t('Kept current by agent-mesh’s maintainers until you set it.')}</p>}
+        {s.schema?.restart && <p className="text-[13px] text-needtx">{t('Takes effect after agent-mesh restarts.')}</p>}
     </Popover>
   )
 }
@@ -302,7 +303,7 @@ function Themes({ host, setting: s }: { host: HostRuntime; setting: Setting }) {
   const pick = (name: string) => void tell(app, () => (name === RAIL.name ? resetSetting(host.client, s.key) : setSetting(host.client, s.key, name)))
   return (
     <Section name="Theme">
-      <div role="radiogroup" aria-label="Theme" data-setting={s.key} className="flex flex-wrap gap-2.5 max-md:grid max-md:grid-cols-2">
+      <div role="radiogroup" aria-label={t("Theme")} data-setting={s.key} className="flex flex-wrap gap-2.5 max-md:grid max-md:grid-cols-2">
         {[RAIL, ...themes].map((t) => (
           <button key={t.name} type="button" role="radio" aria-checked={t.name === at} disabled={readOnly} onClick={() => pick(t.name)} style={{ background: t.tokens.background, color: t.tokens.foreground }} className={cn('flex min-w-[152px] cursor-pointer flex-col items-start gap-2 rounded-xl border-2 p-2.5 text-[13.5px] max-md:min-w-0', t.name === at ? 'border-foreground' : 'border-border hover:border-input')}>
             <span aria-hidden className="flex gap-[3px]">{[t === RAIL ? t.tokens['hue-1'] : t.tokens.primary, t.tokens['hue-4'], t.tokens['state-needs']].map((c, i) => <span key={i} className="size-3 rounded-full" style={{ background: c }} />)}</span>
@@ -322,7 +323,7 @@ function PerProject({ host }: { host: HostRuntime }) {
       icon={FolderCog}
       name="Merges, plan approval and free models"
       lines={[projects.length > 0 ? 'Set for each project' : 'Set for each project, once there is one']}
-      actions={<MenuButton label="Project settings" disabled={projects.length === 0} entries={projects.map((p) => ({ label: p.name, onSelect: () => go({ at: 'page', page: 'project', sub: p.key }) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:opacity-45 coarse:h-11"><SlidersHorizontal aria-hidden className="size-4" />Project settings</MenuButton>}
+      actions={<MenuButton label={t("Project settings")} disabled={projects.length === 0} entries={projects.map((p) => ({ label: p.name, onSelect: () => go({ at: 'page', page: 'project', sub: p.key }) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:opacity-45 coarse:h-11"><SlidersHorizontal aria-hidden className="size-4" />{t('Project settings')}</MenuButton>}
     />
   )
 }

@@ -7,6 +7,7 @@ import { repoName } from '@/derive'
 import { ask } from '../ask'
 import { Blank, Btn, Segments, useAct, useReadOnly, useUnreached } from './kit'
 import { ProjectPage, type Of } from './of'
+import { t } from '@/lang'
 
 const TerminalView = lazy(() => import('@/components/terminal-view').then((t) => ({ default: t.TerminalView })))
 
@@ -48,21 +49,21 @@ function Body({ at, project: p }: Of) {
     else ask({ title: 'Close this shell?', text: 'What runs in it is stopped.', action: 'Close', danger: true, run })
   }
   if (unreached) return <>{unreached}</>
-  if (locked) return <Blank icon={SquareTerminal}>This browser may only look: it can’t open a shell</Blank>
+  if (locked) return <Blank icon={SquareTerminal}>{t('This browser may only look: it can’t open a shell')}</Blank>
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pb-4 max-md:px-2 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <div className="flex flex-wrap items-center gap-1.5">
-        {mine.length > 1 && <Segments label="Shells" value={open?.id ?? ''} options={mine.map((s, i) => [s.id, `Shell ${i + 1}${s.exited ? ' (ended)' : ''}`] as const)} onPick={setPicked} />}
+        {mine.length > 1 && <Segments label={t("Shells")} value={open?.id ?? ''} options={mine.map((s, i) => [s.id, `Shell ${i + 1}${s.exited ? ' (ended)' : ''}`] as const)} onPick={setPicked} />}
         <span className="flex-1" />
-        {open && <Btn icon={X} onClick={close}>Close</Btn>}
-        <Btn icon={Plus} disabled={busy} onClick={start}>New shell</Btn>
+        {open && <Btn icon={X} onClick={close}>{t('Close')}</Btn>}
+        <Btn icon={Plus} disabled={busy} onClick={start}>{t('New shell')}</Btn>
       </div>
       {why && <p role="alert" className="text-sm text-needtx">{why}</p>}
       {open ? (
         <div className="min-h-0 flex-1 overflow-hidden rounded-[14px] bg-background">
           <Suspense fallback={<Skeleton className="m-2 h-40 rounded-xl" />}><TerminalView key={open.id} host={host} shellId={open.id} active /></Suspense>
         </div>
-      ) : all || why ? <Blank icon={SquareTerminal}>No shell in this project</Blank> : <Skeleton className="h-40 rounded-xl" />}
+      ) : all || why ? <Blank icon={SquareTerminal}>{t('No shell in this project')}</Blank> : <Skeleton className="h-40 rounded-xl" />}
     </div>
   )
 }

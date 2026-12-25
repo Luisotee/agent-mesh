@@ -10,6 +10,7 @@ import { openForm } from './form'
 import { HistoryDialog } from './history'
 import { storeName } from './knowledge'
 import { ago, Beside, Btn, DetailHead, Entries, Entry, Page, Problem, RowsSkeleton, tell, usePageHost, useRead, useReadOnly, useUnreached } from './kit'
+import { t } from '@/lang'
 
 const ALL = 'all'
 /** A scope as the list names it. */
@@ -58,7 +59,7 @@ export function GuidancePage({ sub }: { sub?: string }) {
     ...groups.map((g) => ({ label: `For ${g}`, onSelect: () => open(`group:${g}`) })),
   ]
   return (
-    <Page id="guidance" hosts actions={!locked && !unreached && <ActionMenu align="end" entries={add()} trigger={<Btn icon={Plus}>Add</Btn>} />} within={sub ? { name: nameOf(scope), up: () => up({ at: 'page', page: 'guidance' }) } : undefined}>
+    <Page id="guidance" hosts actions={!locked && !unreached && <ActionMenu align="end" entries={add()} trigger={<Btn icon={Plus}>{t('Add')}</Btn>} />} within={sub ? { name: nameOf(scope), up: () => up({ at: 'page', page: 'guidance' }) } : undefined}>
       {unreached ?? (
         <Beside
           open={!!sub}
@@ -107,19 +108,19 @@ function Editor({ host, scope, locked, titled }: { host: HostRuntime; scope: str
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 px-6 pt-2 pb-6 max-md:px-4 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]">
       <DetailHead name={nameOf(scope)} titled={titled}>
-        <Btn icon={Clock} aria-label="History" onClick={() => setHistory(true)} />
-        {!readOnly && <Btn main disabled={!changed || busy} onClick={save}>Save</Btn>}
+        <Btn icon={Clock} aria-label={t("History")} onClick={() => setHistory(true)} />
+        {!readOnly && <Btn main disabled={!changed || busy} onClick={save}>{t('Save')}</Btn>}
       </DetailHead>
       {saved.error && <Problem why={saved.error} onRetry={saved.again} />}
       {newer && (
         <p role="status" className="flex flex-wrap items-center gap-3 rounded-[14px] bg-needbg px-4 py-2 text-[15px]">
-          <span className="min-w-0 flex-1">Changed elsewhere while you were editing</span>
-          <Btn onClick={() => setDraft(undefined)}>Use the new text</Btn>
+          <span className="min-w-0 flex-1">{t('Changed elsewhere while you were editing')}</span>
+          <Btn onClick={() => setDraft(undefined)}>{t('Use the new text')}</Btn>
         </p>
       )}
-      {body === undefined ? !saved.error && <RowsSkeleton label="Reading the guidance" /> : (
+      {body === undefined ? !saved.error && <RowsSkeleton label={t("Reading the guidance")} /> : (
         <textarea
-          aria-label={`Guidance: ${nameOf(scope)}`} value={draft ?? body} readOnly={readOnly} placeholder="Nothing yet" spellCheck={false}
+          aria-label={`Guidance: ${nameOf(scope)}`} value={draft ?? body} readOnly={readOnly} placeholder={t("Nothing yet")} spellCheck={false}
           onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 's' && (e.preventDefault(), save())}
           className="min-h-0 w-full flex-1 resize-none rounded-[14px] bg-card p-4 font-mono text-[13.5px] leading-[21px] coarse:text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         />

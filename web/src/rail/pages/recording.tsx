@@ -16,6 +16,7 @@ import { Elapsed, stopRecording, useRecorder } from '../recording'
 import { go } from '../router'
 import { openForm } from './form'
 import { ago, Blank, Btn, Column, Group, More, Page, Problem, Row, RowsSkeleton, Section, Tag, useAct, usePageHost, useRead, useReadOnly, useUnreached } from './kit'
+import { t } from '@/lang'
 
 /** A part is sent every ten minutes: one that says nothing for much longer is not being recorded any more. */
 const STILL_MS = 25 * 60_000
@@ -31,7 +32,7 @@ function Body({ host }: { host: HostRuntime }) {
   const snap = useRecorder()
   // A running recording can be stopped from here whatever the picked computer is doing.
   if (unreached && snap.phase === 'idle') return <>{unreached}</>
-  if (locked) return <Blank icon={AudioLines}>This browser may only look at the computer</Blank>
+  if (locked) return <Blank icon={AudioLines}>{t('This browser may only look at the computer')}</Blank>
   return (
     <Column>
       <Recorder host={host} />
@@ -60,7 +61,7 @@ function Recorder({ host }: { host: HostRuntime }) {
           {finishing ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-destructive" />}
           <span role="timer" className="text-[34px] leading-10 font-bold"><Elapsed since={snap.startedAt} /></span>
           <span className="min-w-0 flex-1 text-muted-foreground">{finishing ? 'Sending the rest' : words}</span>
-          {!finishing && <Btn main icon={Square} aria-label="Stop recording" onClick={() => stopRecording(app)}>Stop</Btn>}
+          {!finishing && <Btn main icon={Square} aria-label={t("Stop recording")} onClick={() => stopRecording(app)}>{t('Stop')}</Btn>}
         </div>
         {!finishing && <Level />}
         {snap.error && <p role="alert" className="text-sm text-needtx">{snap.error}</p>}
@@ -77,9 +78,9 @@ function Recorder({ host }: { host: HostRuntime }) {
   }
   return (
     <form className={card} onSubmit={(e) => (e.preventDefault(), void (busy || start()))}>
-      <input aria-label="Title" placeholder="What it is about (optional)" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className="h-11 w-full rounded-[11px] bg-background px-3.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+      <input aria-label={t("Title")} placeholder={t("What it is about (optional)")} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className="h-11 w-full rounded-[11px] bg-background px-3.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring" />
       <div className="flex flex-wrap items-center gap-2.5">
-        <p className="min-w-52 flex-1 text-sm text-muted-foreground">A browser records your microphone only. The desktop app records the computer’s sound too.</p>
+        <p className="min-w-52 flex-1 text-sm text-muted-foreground">{t('A browser records your microphone only. The desktop app records the computer’s sound too.')}</p>
         <input ref={file} type="file" hidden accept="audio/*,.m4a,.mp3,.wav,.flac,.ogg,.opus,.webm,.mp4" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) send(f) }} />
         <Btn icon={Upload} disabled={busy} onClick={() => file.current?.click()}>{sending === undefined ? 'Import a file…' : `Sending ${sending}%`}</Btn>
         <Btn main icon={Mic} type="submit" disabled={busy}>{snap.phase === 'starting' ? 'Starting' : 'Record'}</Btn>
@@ -114,7 +115,7 @@ function Level() {
   return (
     <div className="flex items-center gap-3">
       <Mic aria-hidden className="size-[18px] shrink-0 text-muted-foreground" />
-      <span className="shrink-0 text-[15px]">Microphone</span>
+      <span className="shrink-0 text-[15px]">{t('Microphone')}</span>
       <div aria-hidden className="h-2 flex-1 overflow-hidden rounded bg-track"><div ref={bar} className="h-full origin-left scale-x-0 rounded bg-state-done transition-[scale] duration-100 ease-linear motion-reduce:transition-none" /></div>
     </div>
   )
@@ -149,7 +150,7 @@ function Unfinished({ host, r, onDone }: { host: HostRuntime; r: Recording; onDo
   const { busy, act } = useAct()
   const title = r.title || 'Untitled'
   if (r.state === RecordingState.TRANSCRIBING) {
-    return <Row icon={AudioLines} name={title} lines={[`${r.transcribed} of ${r.segments} parts`]} chips={<Tag>Transcribing</Tag>} actions={<Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />} />
+    return <Row icon={AudioLines} name={title} lines={[`${r.transcribed} of ${r.segments} parts`]} chips={<Tag>{t('Transcribing')}</Tag>} actions={<Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />} />
   }
   const failed = r.state === RecordingState.FAILED
   // What to do about it before why.
@@ -160,7 +161,7 @@ function Unfinished({ host, r, onDone }: { host: HostRuntime; r: Recording; onDo
       icon={AudioLines} name={title}
       lines={failed ? (next ? [next] : []) : [`Stopped after ${r.segments} part${r.segments === 1 ? '' : 's'}`]} wrong={failed ? why || 'Failed' : undefined}
       actions={<>
-        <Btn onClick={discard}>Discard…</Btn>
+        <Btn onClick={discard}>{t('Discard…')}</Btn>
         <Btn disabled={busy} onClick={() => act(() => finishRecording(host.client, r.id).then(onDone))}>{failed ? 'Retry' : 'Finish'}</Btn>
       </>}
     />
@@ -213,8 +214,8 @@ function Opened({ host, r }: { host: HostRuntime; r: Recording }) {
       <Row
         icon={AudioLines} name={r.title || 'Untitled'} lines={[[ago(Number(r.startedAt?.seconds ?? 0n) * 1000), place].filter(Boolean).join(', ')]}
         actions={<>
-          <Btn aria-label={`Transcript of ${r.title}`} onClick={() => read().then((t) => setText(parts(t).text.replaceAll('\n[', '\n\n[')), fail)}>Transcript</Btn>
-          {known && <Btn aria-label={`Open ${r.title}`} onClick={() => toAgent(r.agentId)}>Open</Btn>}
+          <Btn aria-label={`Transcript of ${r.title}`} onClick={() => read().then((t) => setText(parts(t).text.replaceAll('\n[', '\n\n[')), fail)}>{t('Transcript')}</Btn>
+          {known && <Btn aria-label={`Open ${r.title}`} onClick={() => toAgent(r.agentId)}>{t('Open')}</Btn>}
           <More of={r.title} entries={[{ label: 'Open in another project…', onSelect: () => void reopen() }, { label: 'Name the speakers…', onSelect: () => void speakers() }]} />
         </>}
       />

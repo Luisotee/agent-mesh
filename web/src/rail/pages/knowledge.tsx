@@ -11,6 +11,7 @@ import { go, href, up } from '../router'
 import { openForm, type Values } from './form'
 import { HistoryDialog } from './history'
 import { ago, Beside, Blank, Btn, Column, DetailHead, Entries, Entry, Fact, Group, More, Page, Problem, Row, RowsSkeleton, Section, usePageHost, useRead, useReadOnly, useUnreached } from './kit'
+import { t } from '@/lang'
 
 /** The store's own rule for a name. */
 export function storeName(name: string): string {
@@ -106,7 +107,7 @@ export function KnowledgePage({ sub }: { sub?: string }) {
   const shown = server ?? note
   const to = (k: 'server' | 'note') => (n: string) => (go({ at: 'page', page: 'knowledge', sub: `${k}:${n}` }), store.again())
   const addEntries = [{ label: 'Server', onSelect: () => editServer(host, undefined, to('server')) }, { label: 'Note', onSelect: () => editNote(host, undefined, to('note')) }]
-  const add = (main: boolean) => !locked && <ActionMenu align="end" entries={addEntries} trigger={<Btn main={main} icon={Plus}>Add</Btn>} />
+  const add = (main: boolean) => !locked && <ActionMenu align="end" entries={addEntries} trigger={<Btn main={main} icon={Plus}>{t('Add')}</Btn>} />
   return (
     <Page id="knowledge" hosts actions={shown && <span className={picked ? 'max-md:hidden' : undefined}>{add(false)}</span>} within={picked && shown ? { name: shown.name, up: () => up({ at: 'page', page: 'knowledge' }) } : undefined}>
       {unreached ?? (
@@ -114,7 +115,7 @@ export function KnowledgePage({ sub }: { sub?: string }) {
         : !shown ? (
           <>
             <div className="flex flex-col gap-2 px-7 empty:hidden max-md:px-4">{store.error && <Problem why={store.error} onRetry={store.again} />}<HomeLine status={value.status} /></div>
-            <Blank icon={BookOpen} action={add(true)}>What your agents should know of your servers, and your notes</Blank>
+            <Blank icon={BookOpen} action={add(true)}>{t('What your agents should know of your servers, and your notes')}</Blank>
           </>
         ) : (
           <>
@@ -129,9 +130,9 @@ export function KnowledgePage({ sub }: { sub?: string }) {
               <Column>
                 <div className="flex flex-col gap-1">
                   <DetailHead name={shown.name} titled={!!picked}>
-                    <Btn icon={Clock} aria-label="History" onClick={() => setHistory({ entry: server ? 'host' : 'note', name: shown.name })} />
+                    <Btn icon={Clock} aria-label={t("History")} onClick={() => setHistory({ entry: server ? 'host' : 'note', name: shown.name })} />
                     {!locked && <>
-                      <Btn icon={Pencil} onClick={() => (server ? editServer(host, server, to('server')) : editNote(host, note, to('note')))}>Edit</Btn>
+                      <Btn icon={Pencil} onClick={() => (server ? editServer(host, server, to('server')) : editNote(host, note, to('note')))}>{t('Edit')}</Btn>
                       <More of={shown.name} entries={[{ label: 'Delete', destructive: true, onSelect: () => ask({ title: `Delete “${shown.name}”?`, text: 'Agents are no longer told of it.', action: 'Delete', danger: true, run: () => (server ? deleteKnowledgeHost(host.client, shown.name) : deleteKnowledgeNote(host.client, shown.name)).then(() => (up({ at: 'page', page: 'knowledge' }), store.again())) }) }]} />
                     </>}
                   </DetailHead>

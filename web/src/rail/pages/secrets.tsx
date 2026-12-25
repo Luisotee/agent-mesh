@@ -7,6 +7,7 @@ import { ask } from '../ask'
 import { openForm, type FormField, type Values } from './form'
 import { HomeLine, storeName } from './knowledge'
 import { ago, Blank, Btn, Column, Exactly, exact, Group, More, Page, Problem, Row, RowsSkeleton, Section, Tag, useAct, usePageHost, useRead, useReadOnly, useUnreached } from './kit'
+import { t } from '@/lang'
 
 const KINDS: Record<string, string> = { ssh_key: 'SSH key', sudo: 'Sudo password', file: 'File', env: 'Variable' }
 const grantName = (g: SecretGrant) => `${g.repo ? `${g.program} of ${g.repo} (${g.branch})` : g.dir ? `${g.program} in ${g.dir}` : `${g.program} in a scratch folder`}, on ${g.hostName || g.hostDaemonId}`
@@ -79,13 +80,13 @@ export function SecretsPage() {
   }, epoch)
   const value = store.value
   const canAdd = !locked && !!value?.status?.reachable
-  const add = canAdd && <Btn main icon={Plus} onClick={() => editValue(host, undefined, store.again)}>Add secret</Btn>
+  const add = canAdd && <Btn main icon={Plus} onClick={() => editValue(host, undefined, store.again)}>{t('Add secret')}</Btn>
   const empty = !!value?.status?.reachable && value.secrets.length === 0 && value.requests.length === 0 && !store.error
   return (
     <Page id="secrets" hosts actions={!empty && add}>
       {unreached ?? (
         !value ? <Column>{store.error ? <Problem why={store.error} onRetry={store.again} /> : <RowsSkeleton label="Reading the secrets" />}</Column>
-        : empty ? <Blank icon={KeyRound} action={add}>Keys and passwords your agents may use, and never read</Blank>
+        : empty ? <Blank icon={KeyRound} action={add}>{t('Keys and passwords your agents may use, and never read')}</Blank>
         : (
           <Column>
             {store.error && <Problem why={store.error} onRetry={store.again} />}
@@ -118,8 +119,8 @@ function Request({ host, q, locked, onDone }: { host: HostRuntime; q: SecretUseR
       <Exactly>{what}</Exactly>
       {!locked && (
         <div className="flex justify-end gap-1.5">
-          <Btn disabled={busy} aria-label={`Decline ${q.name} for ${q.program}`} onClick={() => decide(true)}>Decline</Btn>
-          <Btn main disabled={busy} aria-label={`Approve ${q.name} for ${q.program}`} onClick={() => decide(false)}>Approve</Btn>
+          <Btn disabled={busy} aria-label={`Decline ${q.name} for ${q.program}`} onClick={() => decide(true)}>{t('Decline')}</Btn>
+          <Btn main disabled={busy} aria-label={`Approve ${q.name} for ${q.program}`} onClick={() => decide(false)}>{t('Approve')}</Btn>
         </div>
       )}
     </li>
@@ -137,9 +138,9 @@ function Secret({ host, s, home, locked, onDone }: { host: HostRuntime; s: Secre
         icon={KeyRound} name={s.name} lines={[s.about, s.allow.join(', '), used]}
         chips={<>
           <Tag>{KINDS[s.kind] ?? s.kind}</Tag>
-          {!s.sshHost && s.allow.length === 0 && s.grants.length === 0 && <Tag tone="need">No access yet</Tag>}
+          {!s.sshHost && s.allow.length === 0 && s.grants.length === 0 && <Tag tone="need">{t('No access yet')}</Tag>}
           {s.sshHost && <Tag>{s.sshHost}</Tag>}
-          {s.sshHost && !s.sshConfirmed && <Tag tone="need">Confirm again</Tag>}
+          {s.sshHost && !s.sshConfirmed && <Tag tone="need">{t('Confirm again')}</Tag>}
           {s.runOnNames.length > 0 && <Tag>Also on {s.runOnNames.join(', ')}</Tag>}
         </>}
         actions={!locked && <More of={s.name} entries={[
@@ -152,7 +153,7 @@ function Secret({ host, s, home, locked, onDone }: { host: HostRuntime; s: Secre
       {s.grants.map((g) => (
         <Row
           key={`${g.repo} ${g.branch} ${g.program} ${g.hostDaemonId} ${g.dir}`} icon={Check} name="May use it" lines={[exact(grantName(g)), g.decidedBy && `Approved by ${g.decidedBy}`]} className="pl-4"
-          actions={!locked && home && <Btn disabled={busy} aria-label={`Revoke ${s.name} for ${g.program} on ${g.hostName || g.hostDaemonId}`} onClick={() => revoke(g)}>Revoke</Btn>}
+          actions={!locked && home && <Btn disabled={busy} aria-label={`Revoke ${s.name} for ${g.program} on ${g.hostName || g.hostDaemonId}`} onClick={() => revoke(g)}>{t('Revoke')}</Btn>}
         />
       ))}
     </>

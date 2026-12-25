@@ -4,6 +4,7 @@ import { useApp, useHostState } from '@/context'
 import type { HostRuntime } from '@/model'
 import { disablePush, enablePush, pushState, sendTestPush, type PushState } from '@/web/push'
 import { Btn, Row, useAct } from './kit'
+import { t } from '@/lang'
 
 const WHY: Partial<Record<PushState, string>> = {
   unsupported: 'This browser has no web push. On an iPhone or iPad, add the page to the Home Screen first.',
@@ -28,8 +29,8 @@ export function PushRow({ host }: { host: HostRuntime }) {
       wrong={state && (WHY[state] ?? (key ? undefined : `${host.info.name} can’t push to a browser: its log says why.`))}
       actions={
         state === 'on'
-          ? <><Btn disabled={busy} onClick={() => run(() => sendTestPush(host.client), 'A test notification was sent')}>Send a test</Btn><Btn disabled={busy} onClick={() => run(() => disablePush(host.client, key, own))}>Turn off</Btn></>
-          : <Btn disabled={busy || state !== 'off' || !key} onClick={() => run(() => enablePush(host.client, key, own))}>Turn on</Btn>
+          ? <><Btn disabled={busy} onClick={() => run(() => sendTestPush(host.client), 'A test notification was sent')}>{t('Send a test')}</Btn><Btn disabled={busy} onClick={() => run(() => disablePush(host.client, key, own))}>{t('Turn off')}</Btn></>
+          : <Btn disabled={busy || state !== 'off' || !key} onClick={() => run(() => enablePush(host.client, key, own))}>{t('Turn on')}</Btn>
       }
     />
   )

@@ -11,6 +11,7 @@ import { refusal } from '@/models'
 import { IconButton } from '../parts/bits'
 import { leave } from '../router'
 import { pageOf } from './list'
+import { t } from '@/lang'
 
 /** What the pages share: the frame, groups of rows, small buttons and chips, and reading from a computer. As in the desktop app (`pages/kit.rs`). */
 
@@ -29,7 +30,7 @@ function HostPick() {
   const at = usePageHost()
   if (hosts.length < 2) return null
   return (
-    <MenuButton label="Computer" entries={hosts.map((h) => ({ label: h.info.name, checked: h === at, onSelect: () => onHost.setState({ id: h.info.id }) }))} className="flex h-[34px] max-w-48 min-w-0 cursor-pointer items-center gap-1.5 rounded-[10px] bg-soft px-3 text-sm font-medium hover:bg-hover coarse:h-11">
+    <MenuButton label={t("Computer")} entries={hosts.map((h) => ({ label: h.info.name, checked: h === at, onSelect: () => onHost.setState({ id: h.info.id }) }))} className="flex h-[34px] max-w-48 min-w-0 cursor-pointer items-center gap-1.5 rounded-[10px] bg-soft px-3 text-sm font-medium hover:bg-hover coarse:h-11">
       <span className="truncate">{at.info.name}</span><ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </MenuButton>
   )
@@ -42,7 +43,7 @@ export function Page({ id, name, note, actions, within, hosts = false, children 
   return (
     <section aria-label={page.name} className="flex min-h-0 flex-1 flex-col">
       <header className="flex min-h-[66px] shrink-0 items-center gap-3 pt-4 pr-5 pb-2 pl-7 max-md:min-h-14 max-md:gap-1 max-md:px-1.5 max-md:py-1">
-        <IconButton icon={ArrowLeft} label="Back" size={24} className="md:hidden" onClick={() => (within ? within.up() : leave())} />
+        <IconButton icon={ArrowLeft} label={t("Back")} size={24} className="md:hidden" onClick={() => (within ? within.up() : leave())} />
         <Icon aria-hidden className="size-6 shrink-0 text-muted-foreground max-md:hidden" />
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="truncate text-[23px] leading-tight font-bold max-md:text-[19px]"><span className={cn(within && 'max-md:hidden')}>{name ?? page.name}</span>{within && <span className="md:hidden">{within.name}</span>}</h1>
@@ -135,7 +136,7 @@ export function Fact({ name, value, copy = true }: { name: string; value: string
   return (
     <li className="flex min-h-11 items-center gap-3 py-1.5 pr-3 pl-4 text-[15px]">
       <span className="w-[130px] shrink-0 text-muted-foreground max-md:w-24">{name}</span>
-      <span className="min-w-0 flex-1 break-words">{value || <span className="text-muted-foreground">Not set</span>}</span>
+      <span className="min-w-0 flex-1 break-words">{value || <span className="text-muted-foreground">{t('Not set')}</span>}</span>
       {copy && value && <CopyButton text={value} of={name.toLowerCase()} />}
     </li>
   )
@@ -201,7 +202,7 @@ export const Problem = ({ why, onRetry }: { why: string; onRetry?: () => void })
   <div role="alert" className="flex items-center gap-3 rounded-[14px] bg-needbg px-4 py-2.5 text-[15px]">
     <TriangleAlert aria-hidden className="size-[18px] shrink-0 text-state-needs" />
     <p className="min-w-0 flex-1 break-words">{why}</p>
-    {onRetry && <Btn onClick={onRetry}>Try again</Btn>}
+    {onRetry && <Btn onClick={onRetry}>{t('Try again')}</Btn>}
   </div>
 )
 /** Nothing to show: an icon and a few words, and what to do about it. */
@@ -217,7 +218,7 @@ export function useUnreached(host: HostRuntime): ReactNode {
   const conn = useHostState(host, (s) => s.conn)
   if (conn.kind === 'ready') return null
   if (conn.kind === 'connecting') return <Column><RowsSkeleton label={`Connecting to ${host.info.name}`} /></Column>
-  return <Blank icon={Unplug} action={<Btn onClick={() => host.connection.retryNow()}>Try again</Btn>}>Can’t reach {host.info.name}: {conn.kind === 'reconnecting' ? conn.error : conn.message}</Blank>
+  return <Blank icon={Unplug} action={<Btn onClick={() => host.connection.retryNow()}>{t('Try again')}</Btn>}>Can’t reach {host.info.name}: {conn.kind === 'reconnecting' ? conn.error : conn.message}</Blank>
 }
 /** This browser may look at the computer and change nothing. */
 export const useReadOnly = (host: HostRuntime): boolean => useHostState(host, (s) => s.daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE)

@@ -12,6 +12,7 @@ import { IconButton } from '../parts/bits'
 import { Toggle } from '../parts/form'
 import { useLists } from '../use'
 import { Btn, Group, MenuButton, Nothing, Row, Section, Tag, useAct, useReadOnly } from './kit'
+import { t } from '@/lang'
 
 const names = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 const STATE: Partial<Record<S, string>> = { [S.UP]: 'running', [S.STARTING]: 'starting', [S.ASLEEP]: 'asleep', [S.STOPPED]: 'off', [S.FOUND]: 'found', [S.DOWN]: 'down' }
@@ -39,7 +40,7 @@ export function LocalModels({ host }: { host: HostRuntime }) {
     <>
       <Section name="Local models">
         <Group>
-          {engines.length === 0 && <Nothing>No engine found on this computer</Nothing>}
+          {engines.length === 0 && <Nothing>{t('No engine found on this computer')}</Nothing>}
           {engines.map((e) => (
             <Row
               key={e.name}
@@ -53,17 +54,17 @@ export function LocalModels({ host }: { host: HostRuntime }) {
                 e.state !== S.DOWN && e.state !== S.UP && e.reason,
               ]}
               wrong={e.state === S.DOWN ? e.reason : undefined}
-              actions={e.state === S.FOUND ? <Btn icon={Plus} aria-label={`Add ${e.name}`} disabled={busy || readOnly} onClick={() => add(e)}>Add</Btn> : <Toggle aria-label={`${e.name} on`} on={!off.includes(e.name)} disabled={busy || readOnly} onChange={(on) => set('local.off', [...off.filter((n) => n !== e.name), ...(on ? [] : [e.name])])} />}
+              actions={e.state === S.FOUND ? <Btn icon={Plus} aria-label={`Add ${e.name}`} disabled={busy || readOnly} onClick={() => add(e)}>{t('Add')}</Btn> : <Toggle aria-label={`${e.name} on`} on={!off.includes(e.name)} disabled={busy || readOnly} onChange={(on) => set('local.off', [...off.filter((n) => n !== e.name), ...(on ? [] : [e.name])])} />}
             />
           ))}
         </Group>
       </Section>
       <Section
         name="First on local models"
-        action={!readOnly && <MenuButton label="Add a project to the order" disabled={busy || free.length === 0} entries={free.map((p) => ({ label: p.name, onSelect: () => set('local.order', [...order, p.group ? p.name : p.repo]) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:opacity-45 coarse:h-11"><Plus aria-hidden className="size-4" />Add</MenuButton>}
+        action={!readOnly && <MenuButton label={t("Add a project to the order")} disabled={busy || free.length === 0} entries={free.map((p) => ({ label: p.name, onSelect: () => set('local.order', [...order, p.group ? p.name : p.repo]) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:opacity-45 coarse:h-11"><Plus aria-hidden className="size-4" />{t('Add')}</MenuButton>}
       >
         <Group>
-          {order.length === 0 && <Nothing>No order: whoever asks first</Nothing>}
+          {order.length === 0 && <Nothing>{t('No order: whoever asks first')}</Nothing>}
           {order.map((at, i) => (
             <Row
               key={at}

@@ -14,6 +14,7 @@ import { ask } from '../ask'
 import { IconButton } from '../parts/bits'
 import { openForm } from './form'
 import { Blank, Btn, Column, Exactly, CopyButton, Group, More, Page, Problem, Row, RowsSkeleton, Section, Tag, tell, usePageHost, useAct, useRead, useReadOnly, useUnreached } from './kit'
+import { t } from '@/lang'
 
 const TerminalView = lazy(() => import('@/components/terminal-view').then((t) => ({ default: t.TerminalView })))
 
@@ -77,8 +78,8 @@ export function AccountsPage() {
   if (login)
     return (
       <Page id="accounts" name={login.title} within={{ name: login.title, up: () => setLogin(undefined) }} actions={<>
-        {/^https:\/\//.test(login.url) && <Btn icon={ExternalLink} onClick={() => app.api.openExternal(login.url)}>Open link</Btn>}
-        <Btn main icon={Check} onClick={() => { setLogin(undefined); void tell(app, () => host.reloadAccounts()) }}>Done</Btn>
+        {/^https:\/\//.test(login.url) && <Btn icon={ExternalLink} onClick={() => app.api.openExternal(login.url)}>{t('Open link')}</Btn>}
+        <Btn main icon={Check} onClick={() => { setLogin(undefined); void tell(app, () => host.reloadAccounts()) }}>{t('Done')}</Btn>
       </>}>
         <div className="flex min-h-0 flex-1 flex-col bg-term p-2"><Suspense fallback={<Skeleton className="m-2 h-40 rounded-xl" />}><TerminalView host={host} loginId={login.terminal} active /></Suspense></div>
       </Page>
@@ -86,15 +87,15 @@ export function AccountsPage() {
   const quota = usage.value ? quotaSections(usage.value).sections : []
   return (
     <Page id="accounts" hosts>
-      {unreached ?? (accounts.length === 0 && !read.loading && !read.error ? <Blank icon={CircleUser}>No CLI here takes accounts</Blank> : (
+      {unreached ?? (accounts.length === 0 && !read.loading && !read.error ? <Blank icon={CircleUser}>{t('No CLI here takes accounts')}</Blank> : (
         <Column>
           {read.error && <Problem why={read.error} onRetry={read.again} />}
-          {accounts.length === 0 && read.loading && <RowsSkeleton rows={4} label="Reading the accounts" />}
+          {accounts.length === 0 && read.loading && <RowsSkeleton rows={4} label={t("Reading the accounts")} />}
           {kinds.map((cli) => {
             const mine = accounts.filter((a) => a.cli === cli)
             const added = mine.filter((a) => a.id)
             return (
-              <Section key={cli} name={cliName(cli)} action={!readOnly && <Btn icon={Plus} aria-label={`Add a ${cliName(cli)} account`} disabled={busy} onClick={() => add(cli)}>Add</Btn>}>
+              <Section key={cli} name={cliName(cli)} action={!readOnly && <Btn icon={Plus} aria-label={`Add a ${cliName(cli)} account`} disabled={busy} onClick={() => add(cli)}>{t('Add')}</Btn>}>
                 <Group>
                   {mine.map((a) => {
                     const place = added.indexOf(a)
@@ -132,7 +133,7 @@ function AccountRow({ account: a, used, place, count, busy, readOnly, onMove, on
       mark={<VendorIcon decorative kind={a.cli} vendor={modelVendor(a.cli)} className="size-[18px]" />}
       name={name}
       chips={<>
-        {a.auth === AccountAuth.IN ? <Tag tone="done">signed in</Tag> : a.auth === AccountAuth.OUT ? <Tag tone="need">not signed in</Tag> : null}
+        {a.auth === AccountAuth.IN ? <Tag tone="done">{t('signed in')}</Tag> : a.auth === AccountAuth.OUT ? <Tag tone="need">{t('not signed in')}</Tag> : null}
         {!own && <Tag>{a.paid ? 'paid' : 'free'}</Tag>}
         {a.inUse > 0 && <Tag>{a.inUse} {a.inUse === 1 ? 'agent' : 'agents'}</Tag>}
       </>}

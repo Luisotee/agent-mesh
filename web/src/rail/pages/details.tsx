@@ -19,6 +19,7 @@ import { useLists, useOlderRuns, type HostLists } from '../use'
 import { roleName } from '../words'
 import { ago, Blank, Btn, Column, Fact, Group, Nothing, Page, Problem, Row, RowsSkeleton, Section, Tag, useAct, useRead, useReadOnly, useUnreached } from './kit'
 import { PullRow } from './pulls'
+import { t } from '@/lang'
 
 const FILES = 30
 /** The newest messages and decisions shown; a run's whole history is its agents' conversations. */
@@ -33,7 +34,7 @@ export function DetailsPage({ sub }: { sub?: string }) {
   return <Of key={sub} at={at} agentId={sub!.slice(at.host.info.id.length + 1)} />
 }
 
-const Gone = () => <Blank icon={Bot} action={<Btn onClick={() => go({ at: 'all' })}>See the projects</Btn>}>This agent isn’t there any more</Blank>
+const Gone = () => <Blank icon={Bot} action={<Btn onClick={() => go({ at: 'all' })}>{t('See the projects')}</Btn>}>{t('This agent isn’t there any more')}</Blank>
 
 function Of({ at, agentId }: { at: HostLists; agentId: string }) {
   const app = useApp()
@@ -49,11 +50,11 @@ function Of({ at, agentId }: { at: HostLists; agentId: string }) {
   const { act } = useAct()
   const [archiving, setArchiving] = useState(false)
   const actions = agent && <>
-    <Btn icon={MessageSquare} onClick={() => go({ at: 'agent', host: host.info.id, agent: agent.id })}>Chat</Btn>
-    {!locked && editor && agent.worktree && <Btn icon={SquarePen} className="max-md:hidden" onClick={() => act(() => openInEditor(host.client, agent.id))}>Open in editor</Btn>}
-    {!locked && agent.archived && <Btn icon={ArchiveRestore} onClick={() => act(() => resumeAgent(host.client, agent.id))}>Restore</Btn>}
-    {!locked && !agent.archived && canArchive(agent) && <Btn icon={Archive} onClick={() => setArchiving(true)}>Archive</Btn>}
-    {!locked && canDelete && <Btn icon={Trash2} aria-label="Delete" className="text-destructive" onClick={() => deleteOne(app, at, agent)} />}
+    <Btn icon={MessageSquare} onClick={() => go({ at: 'agent', host: host.info.id, agent: agent.id })}>{t('Chat')}</Btn>
+    {!locked && editor && agent.worktree && <Btn icon={SquarePen} className="max-md:hidden" onClick={() => act(() => openInEditor(host.client, agent.id))}>{t('Open in editor')}</Btn>}
+    {!locked && agent.archived && <Btn icon={ArchiveRestore} onClick={() => act(() => resumeAgent(host.client, agent.id))}>{t('Restore')}</Btn>}
+    {!locked && !agent.archived && canArchive(agent) && <Btn icon={Archive} onClick={() => setArchiving(true)}>{t('Archive')}</Btn>}
+    {!locked && canDelete && <Btn icon={Trash2} aria-label={t("Delete")} className="text-destructive" onClick={() => deleteOne(app, at, agent)} />}
   </>
   return (
     <Page id="details" note={agent && titled(host.store.getState(), agent)} actions={actions}>
@@ -95,7 +96,7 @@ function Run({ host, runId }: { host: HostRuntime; runId: string }) {
   return (
     <>
       <Group>
-        <Row icon={Crown} name={o.title || 'New run'} lines={[o.headline]} actions={!locked && <Btn onClick={rename}>Rename</Btn>} />
+        <Row icon={Crown} name={o.title || 'New run'} lines={[o.headline]} actions={!locked && <Btn onClick={rename}>{t('Rename')}</Btn>} />
         <Row icon={Bot} name={borrowed && borrowed.runId !== runId ? `Led by ${known(borrowed.id, borrowed.name)}` : 'Led by its own lead'} actions={entries.map((e) => <Btn key={e.label} disabled={e.disabled} onClick={e.onSelect}>{e.label.replace(/ to…$|…$/, '')}</Btn>)} />
         {!!used && <Row icon={Gauge} name="Tokens used" lines={[tokens(used)]} />}
       </Group>
@@ -116,8 +117,8 @@ function Held({ host, h, locked, onDone }: { host: HostRuntime; h: HeldTask; loc
     <Row
       icon={Hourglass} name={h.about || h.body.split('\n')[0]!.slice(0, 120)} lines={[`For ${h.to}, after ${h.after}`]} chips={h.paused && <Tag tone="need">paused</Tag>}
       actions={!locked && <>
-        <Btn disabled={busy} onClick={() => act(() => cancelHeldTask(host.client, h.id).then(onDone))}>Drop</Btn>
-        <Btn disabled={busy} onClick={() => act(() => sendHeldTask(host.client, h.id).then(onDone))}>Send now</Btn>
+        <Btn disabled={busy} onClick={() => act(() => cancelHeldTask(host.client, h.id).then(onDone))}>{t('Drop')}</Btn>
+        <Btn disabled={busy} onClick={() => act(() => sendHeldTask(host.client, h.id).then(onDone))}>{t('Send now')}</Btn>
       </>}
     />
   )
@@ -175,7 +176,7 @@ function Work({ host, agent }: { host: HostRuntime; agent: Agent }) {
             <span className="w-[22px] shrink-0 text-center text-[12.5px] font-bold text-muted-foreground">{f.status}</span>
             <a href={`#/${encodeURIComponent(host.info.id)}/a/${encodeURIComponent(agent.id)}/changes/${f.path.split('/').map(encodeURIComponent).join('/')}`} className="min-w-0 flex-1 break-all hover:underline">{f.path}</a>
             <span className="shrink-0 tabular-nums"><span className="text-state-done">+{f.additions}</span> <span className="text-destructive">-{f.deletions}</span></span>
-            {f.uncommitted && <Tag>not committed</Tag>}
+            {f.uncommitted && <Tag>{t('not committed')}</Tag>}
           </li>
         ))}
         {(more > 0 || c.truncated) && <Nothing>{c.truncated ? 'More files than are listed' : `${more} more files`}</Nothing>}

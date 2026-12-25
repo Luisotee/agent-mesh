@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { refusal } from '@/models'
 import { Btn, Group, Nothing, Problem, RowsSkeleton, Tag } from './kit'
+import { t } from '@/lang'
 
 export interface Version { id: string; by: string; /** How long ago. */ at: string; deleted?: boolean; diff: string; restore?: () => Promise<unknown> }
 
@@ -30,9 +31,9 @@ function Versions({ read, onRestored }: { read: () => Promise<Version[]>; onRest
   return (
     <>
       {error && <Problem why={error} />}
-      {!versions ? !error && <RowsSkeleton label="Reading the versions" /> : (
+      {!versions ? !error && <RowsSkeleton label={t("Reading the versions")} /> : (
         <Group className="shrink-0 bg-background">
-          {versions.length === 0 && <Nothing>No version yet</Nothing>}
+          {versions.length === 0 && <Nothing>{t('No version yet')}</Nothing>}
           {versions.map((v, i) => (
             <li key={v.id} className="flex flex-col">
               <div className="flex min-h-12 items-center gap-2 py-1.5 pr-2 pl-1">
@@ -41,9 +42,9 @@ function Versions({ read, onRestored }: { read: () => Promise<Version[]>; onRest
                   <span className="shrink-0 font-semibold tabular-nums">#{v.id}</span>
                   <span className="min-w-0 truncate text-muted-foreground">{[v.at, v.by].filter(Boolean).join(', ')}</span>
                 </button>
-                {v.deleted && <Tag tone="need">Deleted</Tag>}
-                {i === 0 && <Tag>Current</Tag>}
-                {i > 0 && !v.deleted && v.restore && <Btn disabled={busy} aria-label={`Restore version ${v.id}`} onClick={() => { setBusy(true); setError(''); void v.restore!().then(onRestored, (e: unknown) => (setError(refusal(e)), setBusy(false))) }}>Restore</Btn>}
+                {v.deleted && <Tag tone="need">{t('Deleted')}</Tag>}
+                {i === 0 && <Tag>{t('Current')}</Tag>}
+                {i > 0 && !v.deleted && v.restore && <Btn disabled={busy} aria-label={`Restore version ${v.id}`} onClick={() => { setBusy(true); setError(''); void v.restore!().then(onRestored, (e: unknown) => (setError(refusal(e)), setBusy(false))) }}>{t('Restore')}</Btn>}
               </div>
               {open === v.id && <Diff text={v.diff} />}
             </li>
