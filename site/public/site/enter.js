@@ -29,7 +29,7 @@
       return null // storage is blocked
     }
   }
-  const address = (tag) => `${tag === "en" ? "/" : `/${tag.toLowerCase()}/`}${privacy ? "privacy" : ""}`
+  const address = (tag) => `${tag === "en" ? "/" : `/${encodeURIComponent(tag.toLowerCase())}/`}${privacy ? "privacy" : ""}`
 
   document.addEventListener("change", ({ target }) => {
     if (!target.matches("select[data-language]")) return
