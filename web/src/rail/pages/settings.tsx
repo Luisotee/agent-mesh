@@ -25,7 +25,7 @@ import { openForm } from './form'
 import { Beside, Blank, Btn, Column, Entries, Entry, Group, MenuButton, Page, Pick, Row, RowsSkeleton, Section, tell, usePageHost, useReadOnly, useUnreached } from './kit'
 import { LocalModels } from './local'
 import { PushRow } from './push'
-import { chooseLanguage, chosenLanguage, en, LANGUAGES, t, tr } from '@/lang'
+import { chooseLanguage, chosenLanguage, en, LANGUAGES, t, tr, currentLanguage } from '@/lang'
 
 /** Settings that do nothing in a browser: a window's own, and the second key of the search, which its row shows. */
 const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray'])
@@ -321,6 +321,8 @@ function Themes({ host, setting: s }: { host: HostRuntime; setting: Setting }) {
 }
 
 /** The page's language. It is this browser's own, never a host's: one host serves devices that differ. */
+const REPORT = 'https://github.com/Luisotee/agent-mesh/issues/new?template=translation.md&title=' // lang:ok: a link
+
 function Language() {
   const at = chosenLanguage()
   const name = (tag: string | null) => LANGUAGES.find(([own]) => own === tag)?.[1] ?? t('System language')
@@ -332,6 +334,12 @@ function Language() {
           <Pick label={t('Language')} value={name(at)} entries={entries} />
         </Line>
       </Group>
+      {currentLanguage() !== 'en' && (
+        <p className="px-1 text-sm text-muted-foreground">
+          {t('Translated by models and checked by a second one.')}{' '}
+          <a href={`${REPORT}${encodeURIComponent(`Translation (${currentLanguage()}): `)}`} target="_blank" rel="noreferrer" className="underline hover:text-foreground">{t('Found a wrong text? Tell us.')}</a>
+        </p>
+      )}
     </Section>
   )
 }

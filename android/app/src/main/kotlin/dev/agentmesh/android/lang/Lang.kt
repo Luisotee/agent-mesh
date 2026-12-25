@@ -108,6 +108,9 @@ private fun supported(locale: Locale): String? {
     return CARRIED.firstOrNull { it.substringBefore('-') == language }
 }
 
+/** The catalog's language tag, or null in English. */
+fun translatedTo(): String? = catalog?.locale?.toLanguageTag()
+
 /** The language the app's dates and times are written in: the catalog's, or English before one loads. */
 fun languageLocale(): Locale = catalog?.locale
     ?: Locale.getDefault().takeIf { it.language == "en" }

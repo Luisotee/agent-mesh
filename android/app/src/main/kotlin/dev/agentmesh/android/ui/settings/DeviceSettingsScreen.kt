@@ -62,6 +62,7 @@ fun DeviceSettingsScreen(onBack: () -> Unit, hosts: HostActions) {
                 ThemeRow(ThemeStore.SYSTEM, choice == ThemeStore.SYSTEM) { themes.choose(ThemeStore.SYSTEM) }
                 ThemeCards(themes.available.map { it.name to Themes.resolve(it) }, choice) { themes.choose(it) }
             }
+            SettingsGroup(t("Language")) { LanguageSettings() }
             HiddenProjects()
             SettingsGroup(t("About")) { AboutRow() }
         }

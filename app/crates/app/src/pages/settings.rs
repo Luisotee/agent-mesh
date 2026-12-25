@@ -412,7 +412,14 @@ impl View {
         });
         let note = div().flex_1().min_w(px(180.)).child(t!("Some words change when the app starts again."));
         let row = h_flex().w_full().min_h(px(52.)).flex_wrap().items_center().gap(px(10.)).pl(px(16.)).pr(px(12.)).py(px(8.)).child(note).child(button.into_any_element());
-        kit::section(t!("Language"), None, None, vec![row.into_any_element()], cx)
+        let mut rows = vec![row.into_any_element()];
+        if let Some(tag) = lang::tag() {
+            let url = format!("https://github.com/Luisotee/agent-mesh/issues/new?template=translation.md&title=Translation%20%28{tag}%29%3A%20"); // lang:ok: a link
+            let say = div().flex_1().min_w(px(180.)).child(t!("Translated by models and checked by a second one."));
+            let tell = kit::button("translation", t!("Found a wrong text? Tell us."), None, cx).on_click(move |_, _, cx| cx.open_url(&url));
+            rows.push(h_flex().w_full().min_h(px(52.)).flex_wrap().items_center().gap(px(10.)).pl(px(16.)).pr(px(12.)).py(px(8.)).child(say).child(tell).into_any_element());
+        }
+        kit::section(t!("Language"), None, None, rows, cx)
     }
 
     /// Where the lists kept per project are set.
