@@ -1,5 +1,8 @@
 {
- "texts": {
-  "done": "befejezve"
- }
+  "texts": {
+    "**The language** you pick on this website or in the browser client is remembered in your browser's local storage and sent nowhere. The website otherwise follows your browser's language settings.": "**A nyelvet**, amelyet ezen a webhelyen vagy a böngészős kliensben választasz, a böngésződ helyi tárhelye jegyzi meg, és az sehová sem kerül elküldésre. A webhely egyébként a böngésződ nyelvi beállításait követi.",
+    "Last updated: 2026-12-25": "Utolsó frissítés: 2026-12-25",
+    "done": "befejezve",
+    "summary": "összefoglaló"
+  }
 }

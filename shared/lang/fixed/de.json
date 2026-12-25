@@ -1,5 +1,6 @@
 {
- "texts": {
-  "answer": "Antwort"
- }
+  "texts": {
+    "answer": "Antwort",
+    "summary": "Zusammenfassung"
+  }
 }

@@ -1,5 +1,8 @@
 {
- "texts": {
-  "answer": "отговор"
- }
+  "texts": {
+    "**The language** you pick on this website or in the browser client is remembered in your browser's local storage and sent nowhere. The website otherwise follows your browser's language settings.": "**Езикът**, който изберете на този уебсайт или в браузърния клиент, се запомня в локалното хранилище на браузъра ви и не се изпраща никъде. Иначе уебсайтът следва езиковите настройки на браузъра ви.",
+    "Last updated: 2026-12-25": "Последна актуализация: 2026-12-25",
+    "answer": "отговор",
+    "summary": "резюме"
+  }
 }

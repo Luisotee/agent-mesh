@@ -2,8 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <!-- No script at all: the page is only read. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'" />
+    <!-- The only script picks the language (public/site/enter.js); the page is otherwise only read. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'" />
+    <script src="/site/enter.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>agent-mesh: privacy policy</title>
     <link rel="canonical" href="https://agent-mesh.luisotee.com/privacy" />

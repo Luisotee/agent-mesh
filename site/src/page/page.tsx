@@ -6,13 +6,13 @@ import { CopyCommand } from "@/components/copy-command"
 import { Link } from "@/components/link"
 import { Logo } from "@/components/logo"
 import { Mark } from "@/components/marks"
-import { buttonVariants } from "@/components/ui/button"
-import { COST, INSTALL, NEEDS, PERMISSIONS, PROMPT, RELAY, RELEASES, REPO, SYSTEMS, doc } from "@/content"
+import { COST, INSTALL, NEEDS, PERMISSIONS, PROMPT, RELAY, RELEASES, SYSTEMS, doc } from "@/content"
 import { CLIS, TASKS, ember, sonnet } from "@/facts"
-import { PAGES, currentLanguage, home, privacyOf, t, tr, tx } from "@/lang"
+import { currentLanguage, privacyOf, t, tr, tx } from "@/lang"
 import { cn } from "@/lib/utils"
 import { BackToInstall } from "./back-to-install"
-import { Languages, Offer } from "./languages"
+import { Header } from "./header"
+import { Translated } from "./languages"
 import { Story } from "./story"
 import { SuperProject } from "./super"
 
@@ -72,14 +72,7 @@ export function Page() {
       <a href="#content" className="sr-only z-30 rounded-full bg-foreground px-5 py-3 text-base text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         {t("Skip to content")}
       </a>
-      <header className="absolute inset-x-0 top-0 z-10 mx-auto flex max-w-[84rem] items-center justify-between px-5 py-5 sm:px-8">
-        <Logo className="text-2xl" />
-        <a href={REPO} data-count="github" className={buttonVariants({ variant: "ghost", className: "text-base" })}>
-          {/* lang:ok */}
-          GitHub
-        </a>
-      </header>
-      <Offer />
+      <Header logo={<Logo className="text-lg sm:text-2xl" />} className="absolute inset-x-0 top-0 z-10 mx-auto max-w-[84rem] px-5 sm:px-8" />
       <BackToInstall />
       <main id="content" tabIndex={-1} className="outline-none">
         <Story />
@@ -207,7 +200,7 @@ export function Page() {
               <Link href={doc("compare.md")}>{t("How it compares")}</Link>
               <Link href={privacyOf(currentLanguage())}>{t("Privacy")}</Link>
             </p>
-            <Languages of={PAGES.map(([tag, name]) => ({ tag, name, href: home(tag) }))} />
+            <Translated />
           </div>
         </section>
       </main>
