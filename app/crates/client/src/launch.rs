@@ -13,8 +13,8 @@ use crate::proto::{
     SpawnAgentRequest, StartProjectRequest, StartRunRequest, StopRunRequest,
 };
 use crate::rpc::Call;
-use crate::{en, t};
 use crate::words::repo_name;
+use crate::{en, t};
 
 /// What to start.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -94,9 +94,9 @@ impl View {
         let client = self.ctx.client.clone();
         let check = |cx: &App| kit::button("check", t!("Check for updates"), None, cx).on_click(move |_, _, _| client.check_for_updates());
         row = match &state.newer {
-            Some(release) if state.ready => {
-                row.line(t!("{version} is ready and installs when the app quits", version = release.version)).action(kit::main_button("quit-install", t!("Quit and install"), None, cx).on_click(|_, _, cx| cx.quit()))
-            }
+            Some(release) if state.ready => row
+                .line(t!("{version} is ready and installs when the app quits", version = release.version))
+                .action(kit::main_button("quit-install", t!("Quit and install"), None, cx).on_click(|_, _, cx| cx.quit())),
             Some(release) => {
                 let url = release.url.clone();
                 row.line(t!("{version} is out", version = release.version)).action(kit::main_button("download", t!("Download"), Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| {

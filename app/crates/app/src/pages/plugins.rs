@@ -98,8 +98,9 @@ impl Render for View {
         let problem = (!self.plugins.error.is_empty()).then(|| kit::problem("again", &self.plugins.error, cx.listener(|this, _, _, cx| this.load(cx)), cx));
         let mut install = {
             let (locked, host) = (kit::read_only(&self.ctx), host.clone());
-            (!locked)
-                .then(|| kit::main_button("install", t!("Install plugin…"), Some(IconName::Plus), cx).on_click(cx.listener(move |_, _, window, cx| Self::install(&host, window, cx))).into_any_element())
+            (!locked).then(|| {
+                kit::main_button("install", t!("Install plugin…"), Some(IconName::Plus), cx).on_click(cx.listener(move |_, _, window, cx| Self::install(&host, window, cx))).into_any_element()
+            })
         };
         let body = match &self.plugins.value {
             None => kit::column([problem.unwrap_or_else(|| kit::skeleton(4, cx))]),

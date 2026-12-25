@@ -12,11 +12,11 @@ use tokio::sync::{Notify, mpsc};
 use tokio::time::{MissedTickBehavior, interval_at, timeout};
 
 use crate::error::{Code, Error, Result};
-use crate::t;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{Cursor, HelloRequest, HelloResponse, SubscribeEventsRequest};
 use crate::rpc::{Mesh, random};
 use crate::state::{Connection, Stopped};
+use crate::t;
 
 /// The API's major version this app speaks (the daemon's `ProtocolVersion`).
 const PROTOCOL_VERSION: i32 = 1;

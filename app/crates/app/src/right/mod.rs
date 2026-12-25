@@ -264,7 +264,16 @@ impl Shell {
                     .w(px(74.))
                     .h(px(64.))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_panel(p, cx)))
-                    .child(v_flex().items_center().gap(px(6.)).text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(ink).child(parts::icon(p.icon(), 21.).text_color(ink)).child(lang::tr(p.word()).into_owned()))
+                    .child(
+                        v_flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(ink)
+                            .child(parts::icon(p.icon(), 21.).text_color(ink))
+                            .child(lang::tr(p.word()).into_owned()),
+                    )
             }))
             .into_any_element()
     }

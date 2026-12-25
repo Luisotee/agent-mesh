@@ -95,7 +95,13 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
         (AgentState::Starting, _) => en!("Starting up").to_owned(),
         // About to be brought back.
         (AgentState::Exited | AgentState::Retired, _) if a.pending_reopen.is_some() => en!("Starting up").to_owned(),
-        (AgentState::Idle, _) if workers > 0 => if workers == 1 { en!("Waiting on {n} worker", n = workers) } else { en!("Waiting on {n} workers", n = workers) },
+        (AgentState::Idle, _) if workers > 0 => {
+            if workers == 1 {
+                en!("Waiting on {n} worker", n = workers)
+            } else {
+                en!("Waiting on {n} workers", n = workers)
+            }
+        }
         (AgentState::Idle, Some(w)) => wait_sentence(w),
         (AgentState::Idle, None) => en!("Idle").to_owned(),
         (AgentState::Working, _) => en!("Working").to_owned(),
@@ -106,7 +112,13 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
                 en!("Needs you ({count}): {detail}", count = a.needs_input, detail = a.state_detail)
             }
         }
-        (AgentState::NeedsInput, _) => if a.state_detail.is_empty() { en!("Needs you").to_owned() } else { en!("Needs you: {detail}", detail = a.state_detail) },
+        (AgentState::NeedsInput, _) => {
+            if a.state_detail.is_empty() {
+                en!("Needs you").to_owned()
+            } else {
+                en!("Needs you: {detail}", detail = a.state_detail)
+            }
+        }
         (AgentState::Exited, _) => match exit_of(a) {
             Exit::Stopped => en!("Stopped").to_owned(),
             Exit::Finished => en!("Finished").to_owned(),
@@ -115,11 +127,29 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
             Exit::Failed => en!("Exited with code {code}", code = a.exit_code),
         },
         // A prompt left long enough reads as unknown; it still waits.
-        (AgentState::Unknown, _) if a.needs_input > 0 => if a.state_detail.is_empty() { en!("Needs you").to_owned() } else { en!("Needs you: {detail}", detail = a.state_detail) },
+        (AgentState::Unknown, _) if a.needs_input > 0 => {
+            if a.state_detail.is_empty() {
+                en!("Needs you").to_owned()
+            } else {
+                en!("Needs you: {detail}", detail = a.state_detail)
+            }
+        }
         (AgentState::Unknown, _) => en!("Quiet").to_owned(),
         (AgentState::Retired, _) => en!("Finished").to_owned(),
-        (AgentState::Limited, _) => if a.state_detail.is_empty() { en!("At a limit").to_owned() } else { en!("At a limit: {detail}", detail = a.state_detail) },
-        (AgentState::Error, _) => if a.state_detail.is_empty() { en!("Ended in an error").to_owned() } else { en!("Ended in an error: {detail}", detail = a.state_detail) },
+        (AgentState::Limited, _) => {
+            if a.state_detail.is_empty() {
+                en!("At a limit").to_owned()
+            } else {
+                en!("At a limit: {detail}", detail = a.state_detail)
+            }
+        }
+        (AgentState::Error, _) => {
+            if a.state_detail.is_empty() {
+                en!("Ended in an error").to_owned()
+            } else {
+                en!("Ended in an error: {detail}", detail = a.state_detail)
+            }
+        }
         (AgentState::Unspecified, _) => en!("Unknown").to_owned(),
     }
 }

@@ -102,10 +102,18 @@ impl GetAgentChangesResponse {
             });
         }
         if self.uncommitted > 0 {
-            return ArchiveAdvice::Blocked(tn!("{n} file has uncommitted changes. Commit or discard it first: archiving never deletes uncommitted work.", "{n} files have uncommitted changes. Commit or discard them first: archiving never deletes uncommitted work.", self.uncommitted));
+            return ArchiveAdvice::Blocked(tn!(
+                "{n} file has uncommitted changes. Commit or discard it first: archiving never deletes uncommitted work.",
+                "{n} files have uncommitted changes. Commit or discard them first: archiving never deletes uncommitted work.",
+                self.uncommitted
+            ));
         }
         if self.unpushed > 0 {
-            return ArchiveAdvice::Warn(tn!("{n} commit on its branch is on no remote. The branch is kept, on this machine only: push it first if it matters.", "{n} commits on its branch are on no remote. The branch is kept, on this machine only: push it first if it matters.", self.unpushed));
+            return ArchiveAdvice::Warn(tn!(
+                "{n} commit on its branch is on no remote. The branch is kept, on this machine only: push it first if it matters.",
+                "{n} commits on its branch are on no remote. The branch is kept, on this machine only: push it first if it matters.",
+                self.unpushed
+            ));
         }
         ArchiveAdvice::Clear
     }

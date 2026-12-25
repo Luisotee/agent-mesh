@@ -2,6 +2,8 @@
 
 use std::collections::HashSet;
 
+use agent_mesh_client::lists::Lead;
+use agent_mesh_client::proto::Agent;
 use agent_mesh_client::words::short_name;
 use agent_mesh_client::{Timestamp, t, tn};
 use gpui_kit::assets::IconName;

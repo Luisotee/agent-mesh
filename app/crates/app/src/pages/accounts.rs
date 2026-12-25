@@ -119,7 +119,12 @@ impl View {
 
     fn set_key(host: &Host, a: &Account, window: &mut Window, cx: &mut App) {
         let (host, cli, id) = (host.clone(), a.cli.clone(), a.id.clone());
-        let form = FormSpec { title: t!("Key of \u{201c}{name}\u{201d}", name = a.name), about: t!("Kept on the host and never shown again."), verb: t!("Save"), fields: vec![Field::secret("key", t!("API key"))] };
+        let form = FormSpec {
+            title: t!("Key of \u{201c}{name}\u{201d}", name = a.name),
+            about: t!("Kept on the host and never shown again."),
+            verb: t!("Save"),
+            fields: vec![Field::secret("key", t!("API key"))],
+        };
         let save = move |v: &kit::Values| {
             let key = v.text("key");
             if key.is_empty() {
@@ -199,8 +204,9 @@ impl View {
             (_, true) => (t!("Log in"), IconName::LogIn),
             _ => (t!("Set key"), IconName::KeyRound),
         };
-        let sign = kit::button(SharedString::from(format!("sign-{key}")), verb, Some(icon), cx).accessibility_label(SharedString::from(t!("{verb}: {cli} {name}", verb = verb, cli = cli_name(&a.cli), name = name))).on_click(
-            cx.listener(move |this, _, window, cx| {
+        let sign = kit::button(SharedString::from(format!("sign-{key}")), verb, Some(icon), cx)
+            .accessibility_label(SharedString::from(t!("{verb}: {cli} {name}", verb = verb, cli = cli_name(&a.cli), name = name)))
+            .on_click(cx.listener(move |this, _, window, cx| {
                 if own {
                     how_to_log_in(&account.cli, window, cx);
                 } else if by_login {
@@ -208,8 +214,7 @@ impl View {
                 } else if let Some(host) = &this.ctx.host {
                     Self::set_key(host, &account, window, cx);
                 }
-            }),
-        );
+            }));
         row = row.action(sign);
         if !own && let Some(host) = self.ctx.host.clone() {
             let account = a.clone();

@@ -187,9 +187,9 @@ impl Shell {
                 div().flex_1().h(px(5.)).rounded_full().bg(fill)
             }))
         });
-        let step = t.at.map_or_else(String::new, |at| {
-            format!(", {}", t!("{step}, step {n} of {total}", step = lang::tr(STEPS[at.min(STEPS.len() - 1)]), n = at.min(STEPS.len() - 1) + 1, total = STEPS.len()))
-        });
+        let step = t
+            .at
+            .map_or_else(String::new, |at| format!(", {}", t!("{step}, step {n} of {total}", step = lang::tr(STEPS[at.min(STEPS.len() - 1)]), n = at.min(STEPS.len() - 1) + 1, total = STEPS.len())));
         let (word, doing) = (lang::tr(&t.word).into_owned(), lang::tr(&t.doing).into_owned());
         let (run, id) = (self.nav.run.clone().unwrap_or_default(), t.agent_id.clone());
         parts::plain(SharedString::from(format!("task-{}", t.agent_id)), 10., None, cx)
@@ -422,11 +422,7 @@ fn pr_row(p: &OverviewPr, repo: Option<OtherRepo>, cx: &App) -> AnyElement {
         _ => (t!("open", "state"), rail.muted),
     };
     let title = if p.about.is_empty() { p.agent_name.clone() } else { p.about.clone() };
-    let line = if pr.held {
-        t!("#{number}, {word}, held by you", number = pr.number, word = word)
-    } else {
-        t!("#{number}, {word}", number = pr.number, word = word)
-    };
+    let line = if pr.held { t!("#{number}, {word}, held by you", number = pr.number, word = word) } else { t!("#{number}, {word}", number = pr.number, word = word) };
     let row = h_flex().w_full().gap(px(11.)).items_center().child(parts::icon(if pr.draft { IconName::GitPullRequestDraft } else { IconName::GitPullRequest }, 17.).text_color(color)).child(
         v_flex()
             .flex_1()

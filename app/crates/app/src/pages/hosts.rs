@@ -475,7 +475,8 @@ impl View {
                 .action(kit::main_button("tailnet-login", t!("Log in"), Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| cx.open_url(&url)));
         }
         let (h, on) = (host.clone(), !t.enabled);
-        row = row.action(kit::button("tailnet-switch", if on { t!("Turn on…") } else { t!("Turn off…") }, None, cx).on_click(cx.listener(move |this, _, window, cx| this.set_tailnet(&h, on, window, cx))));
+        row = row
+            .action(kit::button("tailnet-switch", if on { t!("Turn on…") } else { t!("Turn off…") }, None, cx).on_click(cx.listener(move |this, _, window, cx| this.set_tailnet(&h, on, window, cx))));
         let mut rows = vec![row.build(cx)];
         if t.enabled {
             let dns = t.dns_name.trim_end_matches('.').to_owned();
@@ -495,8 +496,9 @@ impl View {
         let mut actions = Vec::new();
         if ready && local {
             let h = host.clone();
-            actions
-                .push(kit::main_button("pair", t!("Pair device…"), Some(IconName::Smartphone), cx).on_click(cx.listener(move |this, _, window, cx| this.pair_device(&h, window, cx))).into_any_element());
+            actions.push(
+                kit::main_button("pair", t!("Pair device…"), Some(IconName::Smartphone), cx).on_click(cx.listener(move |this, _, window, cx| this.pair_device(&h, window, cx))).into_any_element(),
+            );
         }
         let (h, me, fixed) = (host.clone(), cx.weak_entity(), self.ctx.client.is_fixed());
         actions.push(kit::more("more", &info.name, cx, move |menu, _, _| {

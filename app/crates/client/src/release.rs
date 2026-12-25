@@ -132,7 +132,9 @@ fn verify(data: &[u8], signature: &str, key: &str) -> Result<()> {
     let Some((key_id, key)) = key.split_at_checked(8).filter(|(_, k)| k.len() == 32) else { return Err(bad(t!("the release's signature is not good: the app's own key can't be read"))) };
     let mut lines = signature.lines().skip(1);
     let (first, comment, global) = (decode(lines.next()), lines.next(), decode(lines.next()));
-    let (Some(first), Some(comment), Some(global)) = (first, comment.and_then(|c| c.strip_prefix("trusted comment: ")), global) else { return Err(bad(t!("the release's signature is not good: it can't be read"))) };
+    let (Some(first), Some(comment), Some(global)) = (first, comment.and_then(|c| c.strip_prefix("trusted comment: ")), global) else {
+        return Err(bad(t!("the release's signature is not good: it can't be read")));
+    };
     let [b'E', algorithm, rest @ ..] = first.as_slice() else { return Err(bad(t!("the release's signature is not good: it can't be read"))) };
     let Some((id, signed)) = rest.split_at_checked(8) else { return Err(bad(t!("the release's signature is not good: it can't be read"))) };
     if id != key_id {

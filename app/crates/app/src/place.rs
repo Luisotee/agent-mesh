@@ -24,6 +24,7 @@ use crate::parts::{self, Tip as _};
 use crate::shell::{HostSlot, Nav, Page, Shell};
 use crate::theme::Rail;
 use crate::toast::{Toast, Toasting as _};
+use agent_mesh_client::{t, tn};
 
 /// How long typing rests before the host is asked.
 const SEARCH_AFTER: Duration = Duration::from_millis(150);
@@ -187,7 +188,7 @@ impl Shell {
 
     pub(crate) fn open_places(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.whereto.find.is_none() {
-            let find = cx.new(|cx| InputState::new(window, cx).placeholder("Search, type a path or paste a Git URL"));
+            let find = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search, type a path or paste a Git URL")));
             let typed = cx.subscribe(&find, |this: &mut Self, _, event, cx| {
                 if let InputEvent::Change = event {
                     this.whereto.at = 0;
@@ -312,7 +313,7 @@ impl Shell {
 
     fn pick_place(&mut self, host: String, place: Place, named: bool, run: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let name = (place.kind() == PlaceKind::New).then(|| {
-            let name = cx.new(|cx| InputState::new(window, cx).placeholder("Name"));
+            let name = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Name")));
             name.update(cx, |input, cx| input.set_value(place.name.clone(), window, cx));
             let typed = cx.subscribe_in(&name, window, |this, input, event, window, cx| {
                 let InputEvent::Change = event else { return };
@@ -458,8 +459,9 @@ impl Shell {
                 self.show_lead(id, key, run, cx);
             } else if !waits {
                 let me = cx.weak_entity();
-                let toast = if failed { Toast::failed(kit::said(&start.error)).title(format!("No lead in {}", place.name)) } else { Toast::said("Its lead has started").title(place.name.clone()) };
-                let toast = toast.action(if failed { "Show" } else { "Open" }, move |window, cx| {
+                let toast =
+                    if failed { Toast::failed(kit::said(&start.error)).title(t!("No lead in {name}", name = place.name)) } else { Toast::said(t!("Its lead has started")).title(place.name.clone()) };
+                let toast = toast.action(if failed { t!("Show") } else { t!("Open") }, move |window, cx| {
                     let _ = me.update(cx, |this, cx| if failed { this.open_new_lead(window, cx) } else { this.show_lead(id.clone(), key.clone(), run.clone(), cx) });
                 });
                 window.toast(toast, cx);
@@ -485,7 +487,7 @@ impl Shell {
     /// Puts a failed start back in the page, to be changed and tried again.
     fn edit_start(&mut self, host: &str, start: &ProjectStart, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(lead), Some(place)) = (start.lead.clone(), start.place.clone()) else { return };
-        let input = self.composer(NEW_LEAD, crate::new_lead::ASK, window, cx);
+        let input = self.composer(NEW_LEAD, crate::new_lead::ask(), window, cx);
         // What was typed since stays, under it; a message put back before is not put back twice.
         let typed = input.read(cx).value().trim().to_owned();
         if typed.is_empty() {
@@ -517,9 +519,9 @@ impl Shell {
                 let place = start.place.clone().unwrap_or_default();
                 let busy = is_busy(start);
                 let what = match (start.state(), place.kind()) {
-                    (ProjectStartState::Failed, _) => format!("No lead in {}", place.name),
-                    (ProjectStartState::Preparing, PlaceKind::Remote) => format!("Cloning {}", title_of(&place)),
-                    _ => format!("Starting a lead in {}", place.name),
+                    (ProjectStartState::Failed, _) => t!("No lead in {name}", name = place.name),
+                    (ProjectStartState::Preparing, PlaceKind::Remote) => t!("Cloning {name}", name = title_of(&place)),
+                    _ => t!("Starting a lead in {name}", name = place.name),
                 };
                 let message = start.lead.as_ref().map(|l| split_attachments(&l.task).1).unwrap_or_default();
                 let message = message.lines().next().unwrap_or_default().to_owned();
@@ -527,13 +529,13 @@ impl Shell {
                 let share = (start.percent.clamp(0, 100) as f32) / 100.;
                 let cloning = busy && place.kind() == PlaceKind::Remote;
                 let (of, id, whole) = (host.clone(), start.id.clone(), start.clone());
-                let end = kit::icon_button(SharedString::from(format!("end-{id}")), IconName::X, if busy { "Cancel" } else { "Forget it, with its message" }, cx);
+                let end = kit::icon_button(SharedString::from(format!("end-{id}")), IconName::X, if busy { t!("Cancel") } else { t!("Forget it, with its message") }, cx);
                 let end = {
                     let of = of.clone();
                     end.on_click(cx.listener(move |this, _, window, cx| this.end_start(&of, &id, window, cx)))
                 };
                 let edit = (!busy).then(|| {
-                    kit::button(SharedString::from(format!("edit-{}", start.id)), "Edit and try again", None, cx)
+                    kit::button(SharedString::from(format!("edit-{}", start.id)), t!("Edit and try again"), None, cx)
                         .on_click(cx.listener(move |this, _, window, cx| this.edit_start(&of, &whole, window, cx)))
                 });
                 out.push(
@@ -586,26 +588,26 @@ impl Shell {
                     wrong = true;
                     pick.problem.clone()
                 }
-                _ if pick.checking && shown.is_empty() => "Checking".to_owned(),
-                PlaceKind::Remote if place.size > 50 << 20 => format!("Clones it to {shown} ({}), then starts", size_words(place.size.unsigned_abs())),
-                PlaceKind::Remote => format!("Clones it to {shown}, then starts"),
-                PlaceKind::New => format!("Creates {shown}, then starts"),
-                PlaceKind::Folder => "Not a git repo yet: makes its first commit, then starts".to_owned(),
-                _ if place.project => "Starts right away".to_owned(),
-                _ => "Adds it, then starts".to_owned(),
+                _ if pick.checking && shown.is_empty() => t!("Checking").to_owned(),
+                PlaceKind::Remote if place.size > 50 << 20 => t!("Clones it to {folder} ({size}), then starts", folder = shown, size = size_words(place.size.unsigned_abs())),
+                PlaceKind::Remote => t!("Clones it to {folder}, then starts", folder = shown),
+                PlaceKind::New => t!("Creates {folder}, then starts", folder = shown),
+                PlaceKind::Folder => t!("Not a git repo yet: makes its first commit, then starts").to_owned(),
+                _ if place.project => t!("Starts right away").to_owned(),
+                _ => t!("Adds it, then starts").to_owned(),
             };
             let name = match place.kind() {
-                PlaceKind::New => "New empty project".to_owned(),
+                PlaceKind::New => t!("New empty project").to_owned(),
                 _ => title_of(place),
             };
             (mark(38., icon_of(place), place.kind() == PlaceKind::New, &rail).into_any_element(), Some(name), does)
         } else if let Some(entry) = known {
             let does = if self.hidden.contains(&entry.key) {
-                "Comes back to the rail, then starts".to_owned()
+                t!("Comes back to the rail, then starts").to_owned()
             } else if entry.group.is_some() {
-                format!("Works in all of it: {}", entry.repos.join(", "))
+                t!("Works in all of it: {repos}", repos = entry.repos.join(", "))
             } else {
-                "Starts right away".to_owned()
+                t!("Starts right away").to_owned()
             };
             (parts::mark(38., &self.marks_of(entry), cx).into_any_element(), Some(entry.name.to_owned()), does)
         } else {
@@ -614,7 +616,7 @@ impl Shell {
         drop(entries);
         let open = self.whereto.open;
         let computer = self.computer_name(self.whereto.pick.as_ref().map_or(self.nav.host.as_deref(), |p| Some(&p.host)));
-        let label = SharedString::from(format!("Where: {}", name.as_deref().unwrap_or("nothing picked")));
+        let label = SharedString::from(t!("Where: {name}", name = name.as_deref().unwrap_or(t!("nothing picked"))));
         let field = parts::plain("where", 16., Some(rail.field), cx)
             .accessibility_label(label)
             .w_full()
@@ -633,7 +635,7 @@ impl Shell {
                         Some(name) => v_flex().flex_1().min_w_0().items_start().child(one_line(name, 16., 700.).max_w_full()).child(
                             div().w_full().whitespace_normal().text_left().text_size(px(13.5)).font_weight(FontWeight(450.)).text_color(if wrong { rail.needtx } else { rail.muted }).child(does),
                         ),
-                        None => v_flex().flex_1().min_w_0().items_start().child(one_line("Pick or add a project", 15.5, 500.).text_color(rail.muted)),
+                        None => v_flex().flex_1().min_w_0().items_start().child(one_line(t!("Pick or add a project"), 15.5, 500.).text_color(rail.muted)),
                     })
                     .children(computer.map(|c| kit::chip(c, cx)))
                     .child(parts::icon(if open { IconName::ChevronUp } else { IconName::ChevronDown }, 18.).text_color(rail.muted)),
@@ -642,7 +644,7 @@ impl Shell {
         v_flex()
             .w_full()
             .gap(px(9.))
-            .child(div().text_size(px(15.)).font_weight(FontWeight(650.)).child("Where?"))
+            .child(div().text_size(px(15.)).font_weight(FontWeight(650.)).child(t!("Where?")))
             // Over what is under it, and over what the page draws later.
             .child(
                 div()
@@ -673,8 +675,8 @@ impl Shell {
         let pick = self.whereto.pick.as_ref()?;
         let rail = Rail::of(cx);
         if let Some((name, _)) = &pick.name {
-            let row = h_flex().w_full().gap(px(12.)).items_center().child(div().flex_none().text_size(px(14.)).text_color(rail.muted).child("Name"));
-            return Some(row.child(div().flex_1().min_w_0().child(Input::new(name).aria_label("The new project's name"))).into_any_element());
+            let row = h_flex().w_full().gap(px(12.)).items_center().child(div().flex_none().text_size(px(14.)).text_color(rail.muted).child(t!("Name")));
+            return Some(row.child(div().flex_1().min_w_0().child(Input::new(name).aria_label(t!("The new project's name")))).into_any_element());
         }
         let note = |icon: IconName, text: String| {
             h_flex()
@@ -687,14 +689,23 @@ impl Shell {
                 .child(div().flex_1().min_w_0().child(text))
         };
         if pick.place.kind() == PlaceKind::Remote && !pick.checking && pick.problem.is_empty() && !pick.place.yours {
-            let on = self.computer_name(Some(&pick.host)).unwrap_or_else(|| "this computer".to_owned());
-            return Some(note(IconName::ShieldAlert, format!("This repo is {}’s, not yours. Once the lead starts, its instructions and hooks run on {on}.", pick.place.owner)).into_any_element());
+            let on = self.computer_name(Some(&pick.host));
+            return Some(
+                note(
+                    IconName::ShieldAlert,
+                    match on {
+                        Some(on) => t!("This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on {computer}.", owner = pick.place.owner, computer = on),
+                        None => t!("This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.", owner = pick.place.owner),
+                    },
+                )
+                .into_any_element(),
+            );
         }
         let first = pick.first_commit.as_ref().filter(|_| pick.problem.is_empty())?;
         let files = match first.count {
-            0 => "First commit: no files".to_owned(),
-            1 => format!("First commit: 1 file, {}", size_words(first.size.unsigned_abs())),
-            n => format!("First commit: {n} files, {}", size_words(first.size.unsigned_abs())),
+            0 => t!("First commit: no files").to_owned(),
+
+            n => tn!("First commit: {n} file, {size}", "First commit: {n} files, {size}", n, size = size_words(first.size.unsigned_abs())),
         };
         // Both lists say how much of them is not on show, and open whole.
         let all = pick.all_files;
@@ -706,21 +717,21 @@ impl Shell {
                 }
                 cx.notify();
             });
-            (n > 0 && !all).then(|| h_flex().child(kit::button(id, format!("{n} more"), None, cx).on_click(open)))
+            (n > 0 && !all).then(|| h_flex().child(kit::button(id, t!("{n} more", n = n), None, cx).on_click(open)))
         };
         let count = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
         let few = shown(first.files.len(), 8);
         let mut names: String = first.files[..few].iter().map(|f| f.path.as_str()).collect::<Vec<_>>().join("\n");
         let unlisted = first.count - count(first.files.len());
         if all && unlisted > 0 {
-            names.push_str(&format!("\nand {unlisted} more"));
+            names.push_str(&format!("\n{}", t!("and {n} more", n = unlisted)));
         }
         let few_out = shown(first.left_out.len(), 4);
         let out = first.left_out[..few_out].iter().map(|f| {
             let why = match f.why.as_str() {
-                "secret" => "looks like a secret".to_owned(),
-                "large" => format!("too large for GitHub ({})", size_words(f.size.unsigned_abs())),
-                _ => "a repo of its own".to_owned(),
+                "secret" => t!("looks like a secret").to_owned(),
+                "large" => t!("too large for GitHub ({size})", size = size_words(f.size.unsigned_abs())),
+                _ => t!("a repo of its own").to_owned(),
             };
             h_flex().w_full().gap(px(10.)).child(div().min_w_0().truncate().child(f.path.clone())).child(div().flex_none().text_color(rail.needtx).child(why))
         });
@@ -739,7 +750,9 @@ impl Shell {
                 .when(!names.is_empty(), |el| el.child(scrolled("first-files", 320.).text_color(rail.muted).child(names)))
                 .children(more_files)
                 .when(!first.left_out.is_empty(), |el| {
-                    el.child(note(IconName::FileX, "Left out. They stay in the folder, and the lead does not see them:".to_owned())).child(scrolled("left-out", 160.).children(out)).children(more_out)
+                    el.child(note(IconName::FileX, t!("Left out. They stay in the folder, and the lead does not see them:").to_owned()))
+                        .child(scrolled("left-out", 160.).children(out))
+                        .children(more_out)
                 })
                 .into_any_element(),
         )
@@ -756,7 +769,7 @@ impl Shell {
         let adds = slot.is_none_or(|s| can_add(&s.state));
         let here = slot.map(|s| s.host.id().to_owned()).unwrap_or_default();
         let typed = self.typed_place(cx);
-        let on = self.computer_name(Some(&here)).map_or_else(|| "on this computer".to_owned(), |name| format!("on {name}"));
+        let on = self.computer_name(Some(&here)).map_or_else(|| t!("on this computer").to_owned(), |name| t!("on {computer}", computer = name));
         // A new project stays in sight under a long list.
         let ends_new = matches!(choices.last(), Some(Choice::New(_)));
         let mut rows = self.place_rows(choices, at, &on, cx);
@@ -774,7 +787,7 @@ impl Shell {
         });
         let reading = !is_url(&typed) && (self.whereto.here.reading || self.whereto.github.reading);
         let note = if !adds {
-            "To add projects from here, update agent-mesh on that computer.".to_owned()
+            t!("To add projects from here, update agent-mesh on that computer.").to_owned()
         } else if is_url(&typed) {
             String::new()
         } else {
@@ -817,7 +830,7 @@ impl Shell {
                     .rounded(px(12.))
                     .bg(rail.bg)
                     .child(parts::icon(IconName::Search, 17.).text_color(rail.muted))
-                    .child(div().flex_1().min_w_0().child(Input::new(find).appearance(false).aria_label("Search for a place")))
+                    .child(div().flex_1().min_w_0().child(Input::new(find).appearance(false).aria_label(t!("Search for a place"))))
                     .when(reading, |el| el.child(parts::spinner(16., rail.muted)))
             }))
             .child(v_flex().id("place-rows").w_full().max_h(px(height)).overflow_y_scroll().track_scroll(&self.whereto.scroll).children(rows))
@@ -851,16 +864,16 @@ impl Shell {
                     let Some(entry) = by_key.get(key.as_str()) else { continue };
                     let mut notes = Vec::new();
                     if let Some(group) = entry.within {
-                        notes.push(format!("in {}", group.title));
+                        notes.push(t!("in {group}", group = group.title));
                     }
                     if entry.group.is_some() {
-                        notes.push(format!("{} repos", entry.repos.len()));
+                        notes.push(tn!("{n} repo", "{n} repos", entry.repos.len()));
                     }
                     match entry.leads.len() {
-                        _ if self.hidden.contains(key) => notes.push("hidden".to_owned()),
+                        _ if self.hidden.contains(key) => notes.push(t!("hidden").to_owned()),
                         0 => {}
-                        1 => notes.push("1 lead".to_owned()),
-                        n => notes.push(format!("{n} leads")),
+                        1 => notes.push(tn!("{n} lead", "{n} leads", 1)),
+                        n => notes.push(tn!("{n} lead", "{n} leads", n)),
                     }
                     notes.extend(self.computer_name(Some(host)));
                     let tile = parts::mark(34., &self.marks_of(entry), cx);
@@ -868,7 +881,7 @@ impl Shell {
                 }
                 Choice::Place(place) => {
                     let note = match place.kind() {
-                        PlaceKind::Remote => if place.private { "GitHub, private" } else { "GitHub" }.to_owned(),
+                        PlaceKind::Remote => if place.private { t!("GitHub, private") } else { "GitHub" }.to_owned(),
                         _ => on.to_owned(),
                     };
                     (mark(34., icon_of(place), false, &rail).into_any_element(), title_of(place), note)
@@ -876,11 +889,13 @@ impl Shell {
                 Choice::Url(url) => {
                     let github = url.contains("github.com") || !url.contains([':', '@']);
                     let icon = if github { IconName::Github } else { IconName::FolderGit2 };
-                    (mark(34., icon, false, &rail).into_any_element(), url.clone(), if github { "GitHub" } else { "Git URL" }.to_owned())
+                    (mark(34., icon, false, &rail).into_any_element(), url.clone(), if github { "GitHub" } else { t!("Git URL") }.to_owned())
                 }
-                Choice::New(typed) => {
-                    (mark(34., IconName::Plus, true, &rail).into_any_element(), if typed.is_empty() { "New empty project".to_owned() } else { format!("New empty project “{typed}”") }, String::new())
-                }
+                Choice::New(typed) => (
+                    mark(34., IconName::Plus, true, &rail).into_any_element(),
+                    if typed.is_empty() { t!("New empty project").to_owned() } else { t!("New empty project “{name}”", name = typed) },
+                    String::new(),
+                ),
             };
             let label = if note.is_empty() { name.clone() } else { format!("{name}, {note}") };
             let row = parts::plain(SharedString::from(format!("place-{i}")), 12., (i == at).then_some(rail.sel), cx)

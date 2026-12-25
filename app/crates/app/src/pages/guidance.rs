@@ -315,7 +315,8 @@ impl View {
         kit::act(projects, window, cx, move |_, answer, window, cx| {
             let me = cx.weak_entity();
             let options: Vec<_> = answer.projects.into_iter().map(|p| (p.path, p.name)).collect();
-            let form = FormSpec { title: t!("Guidance for a project").into(), about: "", verb: t!("Add"), fields: vec![Field::pick("dir", t!("Project"), options).placeholder(t!("Choose a project"))] };
+            let form =
+                FormSpec { title: t!("Guidance for a project").into(), about: "", verb: t!("Add"), fields: vec![Field::pick("dir", t!("Project"), options).placeholder(t!("Choose a project"))] };
             let save = move |v: &kit::Values| {
                 let dir = v.text("dir");
                 if dir.is_empty() {

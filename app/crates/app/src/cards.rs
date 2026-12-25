@@ -26,6 +26,7 @@ use crate::parts::{self, Badge};
 use crate::picker;
 use crate::shell::Shell;
 use crate::theme::Rail;
+use agent_mesh_client::t;
 
 /// The box for an answer of the user's own.
 pub struct Other {
@@ -79,7 +80,7 @@ impl Shell {
             let _ = this.update_in(cx, |this, window, cx| match answer {
                 Ok(taken) => {
                     // The agent got it between the card and the click.
-                    let Some(taken) = taken else { return window.toast(Toast::said("Already sent, so it can't be taken back."), cx) };
+                    let Some(taken) = taken else { return window.toast(Toast::said(t!("Already sent, so it can't be taken back.")), cx) };
                     let Some(input) = this.composers.get(&agent).map(|c| c.input.clone()) else { return };
                     let typed = input.read(cx).value();
                     let message = if typed.trim().is_empty() { taken.text } else { format!("{}\n\n{typed}", taken.text) };
@@ -114,7 +115,7 @@ impl Shell {
                     .py(px(8.))
                     .text_color(rail.del)
                     .child(error.clone())
-                    .child(action("reload", "Try again", rail.soft, rail.fg, cx).on_click(cx.listener(|this, _, _, _| {
+                    .child(action("reload", t!("Try again"), rail.soft, rail.fg, cx).on_click(cx.listener(|this, _, _, _| {
                         if let Some(c) = &this.open_chat {
                             c.chat.reload();
                         }
@@ -142,13 +143,13 @@ impl Shell {
                             .items_center()
                             .text_size(px(13.))
                             .text_color(rail.muted)
-                            .child(div().max_w_full().child(held.error.clone().unwrap_or_else(|| "Sent when the host is back".to_owned())))
-                            .child(action(SharedString::from(format!("retry-{retry}")), "Retry", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, _, _| {
+                            .child(div().max_w_full().child(held.error.clone().unwrap_or_else(|| t!("Sent when the host is back").to_owned())))
+                            .child(action(SharedString::from(format!("retry-{retry}")), t!("Retry"), rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, _, _| {
                                 if let Some(c) = &this.open_chat {
                                     c.chat.retry_held(&retry);
                                 }
                             })))
-                            .child(action(SharedString::from(format!("drop-{drop}")), "Discard", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, _, _| {
+                            .child(action(SharedString::from(format!("drop-{drop}")), t!("Discard"), rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, _, _| {
                                 if let Some(c) = &this.open_chat {
                                     c.chat.drop_held(&drop);
                                 }
@@ -164,10 +165,10 @@ impl Shell {
             // The host sends over a draft only when it is told which: the one the user was shown.
             let over = (q.held == "draft" && !q.held_text.is_empty()).then(|| {
                 let (to, send, draft) = (agent.id.clone(), q.id.clone(), q.held_text.clone());
-                action(SharedString::from(format!("now-{send}")), "Send anyway", rail.soft, rail.fg, cx).on_click(cx.listener(move |_, _, window, cx| {
+                action(SharedString::from(format!("now-{send}")), t!("Send anyway"), rail.soft, rail.fg, cx).on_click(cx.listener(move |_, _, window, cx| {
                     let (me, to, send, draft) = (cx.weak_entity(), to.clone(), send.clone(), draft.clone());
-                    let what = format!("Its terminal holds this draft, which is cleared:\n\n{}", kit::exact(&draft));
-                    kit::confirm("Send over the draft?".to_owned(), what, "Send anyway", window, cx, move |window, cx| {
+                    let what = t!("Its terminal holds this draft, which is cleared:\n\n{draft}", draft = kit::exact(&draft));
+                    kit::confirm(t!("Send over the draft?").to_owned(), what, t!("Send anyway"), window, cx, move |window, cx| {
                         let _ = me.update(cx, |this, cx| {
                             let Some(slot) = this.slot() else { return };
                             let call = slot.host.send_prompt_anyway(&to, &send, &draft);
@@ -177,7 +178,7 @@ impl Shell {
                 }))
             });
             let look = (there && !self.splits()).then(|| {
-                action(SharedString::from(format!("look-{}", q.id)), "Open terminal", rail.soft, rail.fg, cx).on_click(cx.listener(|this, _, _, cx| {
+                action(SharedString::from(format!("look-{}", q.id)), t!("Open terminal"), rail.soft, rail.fg, cx).on_click(cx.listener(|this, _, _, cx| {
                     this.nav.terminal = true;
                     cx.notify();
                 }))
@@ -201,7 +202,7 @@ impl Shell {
                             .children(look)
                             .children(over)
                             .child(
-                                action(SharedString::from(format!("withdraw-{withdraw}")), "Take back", rail.soft, rail.fg, cx)
+                                action(SharedString::from(format!("withdraw-{withdraw}")), t!("Take back"), rail.soft, rail.fg, cx)
                                     .on_click(cx.listener(move |this, _, window, cx| this.take_back(of.clone(), withdraw.clone(), window, cx))),
                             ),
                     )
@@ -211,11 +212,11 @@ impl Shell {
         // A prompt with a card of its own is answered there.
         let prompted = state.permissions.iter().any(|p| p.for_user && p.agent_id == agent.id);
         if !prompted && state.agent_waits.get(&agent.id).is_some_and(|w| w.kind() == AgentWaitKind::Dialog) {
-            let open = action("open-dialog", "Open its terminal", rail.need, rail.onneed, cx).on_click(cx.listener(|this, _, _, cx| {
+            let open = action("open-dialog", t!("Open its terminal"), rail.need, rail.onneed, cx).on_click(cx.listener(|this, _, _, cx| {
                 this.nav.terminal = true;
                 cx.notify();
             }));
-            rows.push(need_card("Stopped at a dialog in its terminal", &rail).child(h_flex().child(open)).into_any_element());
+            rows.push(need_card(t!("Stopped at a dialog in its terminal"), &rail).child(h_flex().child(open)).into_any_element());
         }
         for p in state.permissions.iter().filter(|p| p.for_user && p.agent_id == agent.id) {
             rows.push(self.permission_card(p, window, cx));
@@ -235,8 +236,8 @@ impl Shell {
             .items_center()
             .py(px(8.))
             .text_color(rail.muted)
-            .child("Only the terminal shows this agent")
-            .child(action("to-terminal", "Open terminal", rail.soft, rail.fg, cx).on_click(cx.listener(|this, _, _, cx| {
+            .child(t!("Only the terminal shows this agent"))
+            .child(action("to-terminal", t!("Open terminal"), rail.soft, rail.fg, cx).on_click(cx.listener(|this, _, _, cx| {
                 this.nav.terminal = true;
                 cx.notify();
             })))
@@ -256,10 +257,10 @@ impl Shell {
         let asked = p.elicitation.clone().unwrap_or_default();
         let link = asked.mode == "url";
         let (title, yes, no) = match kind {
-            PermissionKind::Question => ("Question for you".to_owned(), "Send answer", "Dismiss"),
-            PermissionKind::Plan => ("Plan to approve".to_owned(), "Approve", "Keep planning"),
-            PermissionKind::Elicitation => (format!("{} asks", asked.server), if link { "Done" } else { "Send" }, "Decline"),
-            _ => (format!("Allow {}?", p.tool), "Allow", "Deny"),
+            PermissionKind::Question => (t!("Question for you").to_owned(), t!("Send answer"), t!("Dismiss")),
+            PermissionKind::Plan => (t!("Plan to approve").to_owned(), t!("Approve"), t!("Keep planning")),
+            PermissionKind::Elicitation => (t!("{server} asks", server = asked.server), if link { t!("Done") } else { t!("Send") }, t!("Decline")),
+            _ => (t!("Allow {tool}?", tool = p.tool), t!("Allow"), t!("Deny")),
         };
         let body = match kind {
             PermissionKind::Plan => div().child(parts::markdown(SharedString::from(format!("plan-{id}")), p.plan.clone())).into_any_element(),
@@ -269,7 +270,7 @@ impl Shell {
         };
         // A denied plan or tool call tells the agent what to do instead.
         let why = matches!(kind, PermissionKind::Plan | PermissionKind::Tool).then(|| {
-            let placeholder = if kind == PermissionKind::Plan { "What to change" } else { "What to do instead" };
+            let placeholder = if kind == PermissionKind::Plan { t!("What to change") } else { t!("What to do instead") };
             self.card_input((id.clone(), String::new()), placeholder, "", |_, _| {}, window, cx)
         });
         let (allow, deny) = (id.clone(), id.clone());
@@ -284,7 +285,7 @@ impl Shell {
         let typed = why.clone();
         need_card(title, &rail)
             .child(body)
-            .children(why.map(|input| Input::new(&input).aria_label("Why not")))
+            .children(why.map(|input| Input::new(&input).aria_label(t!("Why not"))))
             .child(
                 h_flex()
                     .gap(px(8.))
@@ -301,6 +302,7 @@ impl Shell {
                     .child(action(SharedString::from(format!("deny-{id}")), no, rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
                         let typed = typed.as_ref().map(|i| i.read(cx).value().trim().to_owned()).filter(|t| !t.is_empty());
                         // The host takes no reason for an elicitation and needs one for the rest.
+                        /* lang:ok read by the agent */
                         let why = if kind == PermissionKind::Elicitation { String::new() } else { typed.unwrap_or_else(|| "The user said no.".to_owned()) };
                         this.decide(DecidePermissionRequest { id: deny.clone(), decision: "deny".to_owned(), why, ..Default::default() }, window, cx);
                     }))),
@@ -316,7 +318,7 @@ impl Shell {
             let url = asked.url.clone();
             let open = is_web_link(&url).then(|| {
                 let url = url.clone();
-                h_flex().child(action("open-asked", "Open link", rail.soft, rail.fg, cx).on_click(move |_, _, cx| cx.open_url(&url)))
+                h_flex().child(action("open-asked", t!("Open link"), rail.soft, rail.fg, cx).on_click(move |_, _, cx| cx.open_url(&url)))
             });
             return body.child(div().font_family(crate::theme::MONO).text_size(px(13.)).child(url)).children(open).into_any_element();
         }
@@ -327,10 +329,10 @@ impl Shell {
 
     fn field(&mut self, prompt: &str, f: &ElicitationField, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
-        let label = if f.required { f.title.clone() } else { format!("{} (optional)", f.title) };
+        let label = if f.required { f.title.clone() } else { t!("{title} (optional)", title = f.title) };
         let chosen = self.forms.get(prompt).and_then(|form| form.0.get(&f.name)).cloned().unwrap_or_default();
         let choices: Vec<(String, String)> = match f.r#type.as_str() {
-            "boolean" => vec![("true".into(), "Yes".into()), ("false".into(), "No".into())],
+            "boolean" => vec![("true".into(), t!("Yes").into()), ("false".into(), t!("No").into())],
             _ => f.options.iter().map(|o| (o.value.clone(), o.label.clone())).collect(),
         };
         let control = if choices.is_empty() {
@@ -400,7 +402,7 @@ impl Shell {
                     .gap(px(6.))
                     .child(div().text_size(px(15.)).child(q.question.clone()))
                     .child(h_flex().flex_wrap().gap(px(6.)).children(options))
-                    .child(Input::new(&other).aria_label(SharedString::from(format!("Other answer to {}", q.question))))
+                    .child(Input::new(&other).aria_label(SharedString::from(t!("Other answer to {question}", question = q.question))))
                     .into_any_element()
             })
             .collect();
@@ -411,7 +413,7 @@ impl Shell {
     fn other(&mut self, prompt: &str, q: &PromptQuestion, window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
         let (of, question) = (prompt.to_owned(), q.clone());
         let write = move |this: &mut Self, text: String| this.answers.entry(of.clone()).or_default().write(&question, &text);
-        self.card_input((prompt.to_owned(), q.question.clone()), "Other", "", write, window, cx)
+        self.card_input((prompt.to_owned(), q.question.clone()), t!("Other"), "", write, window, cx)
     }
 
     /// A text box of a card, kept by its prompt and what it is for.
@@ -439,7 +441,7 @@ impl Shell {
         let picked = self.picker.plans.contains_key(agent);
         let of = agent.to_owned();
         let back = picked.then(|| {
-            kit::icon_button("plan-automatic", IconName::RotateCcw, "Automatic", cx).on_click(cx.listener(move |this, _, _, cx| {
+            kit::icon_button("plan-automatic", IconName::RotateCcw, t!("Automatic"), cx).on_click(cx.listener(move |this, _, _, cx| {
                 this.picker.plans.remove(&of);
                 cx.notify();
             }))
@@ -448,7 +450,7 @@ impl Shell {
             .flex_wrap()
             .items_center()
             .gap(px(4.))
-            .child(div().text_size(px(13.5)).text_color(rail.muted).child("Build with"))
+            .child(div().text_size(px(13.5)).text_color(rail.muted).child(t!("Build with")))
             .child(self.render_model_chip(&target, window, cx))
             .children(self.render_effort_chip(&target, cx))
             .children(back)
@@ -461,10 +463,10 @@ impl Shell {
         let card = match &item.what {
             Ask::Plan(Some(m)) | Ask::Question(Some(m)) => {
                 let plan = matches!(item.what, Ask::Plan(_));
-                let input = self.card_input((m.id.clone(), "reply".into()), if plan { "What should change?" } else { "Your answer" }, "", |_, _| {}, window, cx);
+                let input = self.card_input((m.id.clone(), "reply".into()), if plan { t!("What should change?") } else { t!("Your answer") }, "", |_, _| {}, window, cx);
                 let typed = !input.read(cx).value().trim().is_empty();
                 let (of, agent) = (id.clone(), item.agent.clone());
-                let send = action(SharedString::from(format!("reply-{}", m.id)), if plan { "Request changes" } else { "Send" }, rail.soft, rail.fg, cx).disabled(!typed).on_click({
+                let send = action(SharedString::from(format!("reply-{}", m.id)), if plan { t!("Request changes") } else { t!("Send") }, rail.soft, rail.fg, cx).disabled(!typed).on_click({
                     let input = input.clone();
                     cx.listener(move |this, _, window, cx| {
                         let body = input.read(cx).value().trim().to_owned();
@@ -477,7 +479,7 @@ impl Shell {
                 let build = (plan && item.agent.role() == AgentRole::Worker && item.agent.phase() == AgentPhase::Planning).then(|| self.build_on(id, window, cx));
                 // Typed changes are not an approval.
                 let approve = plan.then(|| {
-                    action(SharedString::from(format!("approve-{}", m.id)), "Approve", rail.need, rail.onneed, cx).disabled(typed).on_click(cx.listener(move |this, _, window, cx| {
+                    action(SharedString::from(format!("approve-{}", m.id)), t!("Approve"), rail.need, rail.onneed, cx).disabled(typed).on_click(cx.listener(move |this, _, window, cx| {
                         let Some(slot) = this.slot() else { return };
                         let state = slot.host.state();
                         let who = agent_mesh_client::words::short_name(&agent);
@@ -487,29 +489,29 @@ impl Shell {
                             let _ = me.update(cx, |this, _| this.picker.plans.remove(&id));
                             if let Some(on) = on {
                                 let with = if on.model.is_empty() { agent_mesh_client::models::cli_name(&on.kind).to_owned() } else { look::model_name(&state, &on.kind, &on.model) };
-                                window.toast(Toast::said(format!("{who} now builds with {}", format!("{with} {}", on.effort).trim_end())).details(on.why), cx);
+                                window.toast(Toast::said(t!("{who} now builds with {model}", who = who, model = format!("{with} {}", on.effort).trim_end())).details(on.why), cx);
                             }
                         });
                     }))
                 });
                 let body = if plan { m.body.clone() } else { agent_mesh_client::words::named(self.state(), &m.body) };
-                need_card(if plan { "Plan to approve" } else { "Question for you" }, &rail)
+                need_card(if plan { t!("Plan to approve") } else { t!("Question for you") }, &rail)
                     .child(div().text_size(px(15.)).child(parts::markdown(SharedString::from(format!("wait-{}", m.id)), body)))
                     .children(agent_mesh_client::words::asked_why(m).map(|why| div().text_size(px(13.5)).text_color(rail.muted).child(why)))
                     .child(Input::new(&input))
                     .children(build)
                     .child(h_flex().gap(px(8.)).children(approve).child(send))
             }
-            Ask::Input(words) => need_card("Waiting in the terminal", &rail).child(div().text_size(px(15.)).child(words.clone())).child(h_flex().child(
-                action(SharedString::from(format!("input-{id}")), "Open terminal", rail.need, rail.onneed, cx).on_click(cx.listener(|this, _, _, cx| {
+            Ask::Input(words) => need_card(t!("Waiting in the terminal"), &rail).child(div().text_size(px(15.)).child(words.clone())).child(h_flex().child(
+                action(SharedString::from(format!("input-{id}")), t!("Open terminal"), rail.need, rail.onneed, cx).on_click(cx.listener(|this, _, _, cx| {
                     this.nav.terminal = true;
                     cx.notify();
                 })),
             )),
             Ask::PullRequest { url, label } if is_web_link(url) => {
                 let url = url.clone();
-                need_card(format!("Pull request {label} is ready"), &rail)
-                    .child(h_flex().child(action(SharedString::from(format!("pr-{id}-{label}")), "Open on GitHub", rail.need, rail.onneed, cx).on_click(move |_, _, cx| cx.open_url(&url))))
+                need_card(t!("Pull request {label} is ready", label = label), &rail)
+                    .child(h_flex().child(action(SharedString::from(format!("pr-{id}-{label}")), t!("Open on GitHub"), rail.need, rail.onneed, cx).on_click(move |_, _, cx| cx.open_url(&url))))
             }
             // A permission has its own card above; a hand-over is answered in the run's menu.
             _ => return None,
@@ -545,7 +547,7 @@ impl Shell {
             return None;
         }
         // The sidebar's word for it.
-        let doing = agent_mesh_client::words::doing(self.state(), agent);
+        let doing = agent_mesh_client::lang::tr(&agent_mesh_client::words::doing(self.state(), agent)).into_owned();
         Some(
             h_flex()
                 .ml(px(45.))

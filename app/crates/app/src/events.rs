@@ -12,6 +12,7 @@ use crate::pages::Screen;
 use crate::pages::kit;
 use crate::shell::{Nav, Page, Shell};
 use crate::terminal_view::TerminalPane;
+use agent_mesh_client::t;
 
 /// What an agent asked the window to show.
 #[derive(Clone)]
@@ -38,20 +39,20 @@ impl Shell {
     pub(crate) fn offer_link(&mut self, link: PairingLink, window: &mut Window, cx: &mut Context<Self>) {
         window.activate_window();
         let client = self.client.clone();
-        let name = if link.host_name.is_empty() { "a host".to_owned() } else { link.host_name.clone() };
+        let name = if link.host_name.is_empty() { t!("a host").to_owned() } else { link.host_name.clone() };
         let trusts = link.trusts();
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (client, link) = (client.clone(), link.clone());
-            let shown = v_flex().gap(px(8.)).child("This link came from outside the app. Pair only if you made it or trust who did.").children(
+            let shown = v_flex().gap(px(8.)).child(t!("This link came from outside the app. Pair only if you made it or trust who did.")).children(
                 trusts.iter().map(|(what, value)| v_flex().child(div().text_size(px(12.)).child(*what)).child(div().font_family(crate::theme::MONO).text_size(px(12.)).child(value.clone()))),
             );
-            dialog.title(format!("Pair with {name}?")).description(shown).confirm().ok_text("Pair").on_ok(move |_, window, cx| {
+            dialog.title(t!("Pair with {name}?", name = name)).description(shown).confirm().ok_text(t!("Pair")).on_ok(move |_, window, cx| {
                 let call = client.pair(link.clone(), "", "");
                 window
                     .spawn(cx, async move |cx| {
                         let answer = call.await;
                         let _ = cx.update(|window, cx| match answer {
-                            Ok(_) => window.toast(Toast::said("Paired"), cx),
+                            Ok(_) => window.toast(Toast::said(t!("Paired")), cx),
                             Err(e) => window.toast(kit::failed(&e.message), cx),
                         });
                     })
@@ -87,9 +88,9 @@ impl Shell {
             self.show(show, window, cx);
             return;
         }
-        let who = if request.from.is_empty() { "An agent" } else { &request.from };
+        let who = if request.from.is_empty() { t!("An agent") } else { &request.from };
         let me = cx.weak_entity();
-        let note = Toast::said("").title(format!("{who} wants to show you {}", self.describe(&show))).action("Show", move |window, cx| {
+        let note = Toast::said("").title(t!("{who} wants to show you {what}", who = who, what = self.describe(&show))).action(t!("Show"), move |window, cx| {
             let _ = me.update(cx, |this, cx| this.show(show.clone(), window, cx));
         });
         window.toast(note, cx);
@@ -103,9 +104,9 @@ impl Shell {
             return false;
         }
         let (word, needs) = match notice.kind.as_str() {
-            "input" | "question" => ("Answer", true),
-            "plan" => ("Review plan", true),
-            _ => ("Open", false),
+            "input" | "question" => (t!("Answer"), true),
+            "plan" => (t!("Review plan"), true),
+            _ => (t!("Open"), false),
         };
         let (me, target) = (cx.weak_entity(), target.clone());
         let note = Toast::said(notice.body.clone()).told().title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |window, cx| {
@@ -126,12 +127,12 @@ impl Shell {
 
     fn describe(&self, show: &Show) -> String {
         match show {
-            Show::Chat(t) if t.terminal => format!("{}'s terminal", self.agent_name(t).unwrap_or_default()),
-            Show::Chat(t) => format!("{}'s chat", self.agent_name(t).unwrap_or_default()),
-            Show::Details(t) => format!("a pull request of {}", self.agent_name(t).unwrap_or_default()),
-            Show::Settings(_, key) if key.is_empty() => "the settings".to_owned(),
-            Show::Settings(_, key) => format!("the settings ({key})"),
-            Show::Login(..) => "a sign-in".to_owned(),
+            Show::Chat(t) if t.terminal => t!("{name}'s terminal", name = self.agent_name(t).unwrap_or_default()),
+            Show::Chat(t) => t!("{name}'s chat", name = self.agent_name(t).unwrap_or_default()),
+            Show::Details(t) => t!("a pull request of {name}", name = self.agent_name(t).unwrap_or_default()),
+            Show::Settings(_, key) if key.is_empty() => t!("the settings").to_owned(),
+            Show::Settings(_, key) => t!("the settings ({key})", key = key),
+            Show::Login(..) => t!("a sign-in").to_owned(),
         }
     }
 
@@ -151,9 +152,9 @@ impl Shell {
                 let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };
                 match TerminalPane::open(&slot.host, TerminalOf::Login(terminal), window, cx) {
                     Ok(pane) => {
-                        window.open_dialog(cx, move |dialog, _, _| dialog.title("Sign in").w(px(760.)).child(div().w_full().h(px(360.)).child(pane.clone())));
+                        window.open_dialog(cx, move |dialog, _, _| dialog.title(t!("Sign in")).w(px(760.)).child(div().w_full().h(px(360.)).child(pane.clone())));
                     }
-                    Err(e) => window.toast(kit::failed(&format!("The terminal couldn't start: {e}")), cx),
+                    Err(e) => window.toast(kit::failed(&t!("The terminal couldn't start: {e}", e = e)), cx),
                 }
             }
         }

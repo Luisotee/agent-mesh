@@ -269,7 +269,9 @@ mod source {
         let ask = Command::new("pactl").arg("get-default-sink").stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true).output();
         match timeout(Duration::from_secs(4), ask).await {
             Ok(Ok(o)) if o.status.success() && !o.stdout.trim_ascii().is_empty() => None,
-            Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => Some(t!("Recording this computer's audio needs PulseAudio or PipeWire: install pulseaudio-utils (it brings parec and pactl).").to_owned()),
+            Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => {
+                Some(t!("Recording this computer's audio needs PulseAudio or PipeWire: install pulseaudio-utils (it brings parec and pactl).").to_owned())
+            }
             _ => Some(t!("This computer has no audio output that can be recorded.").to_owned()),
         }
     }

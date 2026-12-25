@@ -216,7 +216,10 @@ pub(crate) async fn redeem(link: &PairingLink, name: &str, device: &str, key_fil
         return Err(Error::internal(t!("the host answered without a device token")));
     }
     if got.host_id != link.route.host_id {
-        return Err(Error::refused(t!("the host that answered isn't the one the link named, so it was not saved. The link is used up, and that host now lists a device \"{device}\": revoke it there.", device = got.device_name)));
+        return Err(Error::refused(t!(
+            "the host that answered isn't the one the link named, so it was not saved. The link is used up, and that host now lists a device \"{device}\": revoke it there.",
+            device = got.device_name
+        )));
     }
     let name = [name.trim(), &link.host_name, t!("host")].into_iter().find(|n| !n.is_empty()).unwrap_or_default().to_owned();
     Ok(StoredHost { id: uuid(), name, at: At::Paired { device_id: got.device_id, token: got.device_token, route: link.route.clone() } })

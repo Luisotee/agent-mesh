@@ -138,8 +138,8 @@ impl View {
         } else {
             fields.extend([
                 Field::text("allow", t!("Programs"), 2, s.allow.join("\n")).placeholder("/usr/bin/curl").hint(t!("One absolute path per line, on the home host.")), // lang:ok: path example
-                Field::line("inject", t!("Variable"), s.inject_as.clone()).placeholder("API_TOKEN"), // lang:ok: variable name example
-                Field::text("env", t!("Other variables"), 1, s.env.join("\n")).placeholder("NAME=value"), // lang:ok: variable example
+                Field::line("inject", t!("Variable"), s.inject_as.clone()).placeholder("API_TOKEN"),                                                                // lang:ok: variable name example
+                Field::text("env", t!("Other variables"), 1, s.env.join("\n")).placeholder("NAME=value"),                                                           // lang:ok: variable example
                 Field::text("run_on", t!("Also runs on"), 1, s.run_on.join("\n")).placeholder(t!("One of your hosts per line")).hint(t!("Empty: the home host only.")),
                 Field::switch("leads", t!("Leads may approve released code"), s.leads_approve).hint(t!("A repo's script at a commit of its default branch. You are told of each approval.")),
             ]);
@@ -191,7 +191,8 @@ impl View {
         };
         let decline = t!("Decline {name} for {program}", name = request.name, program = request.program);
         let approve = t!("Approve {name} for {program}", name = request.name, program = request.program);
-        let buttons = (!locked).then(|| h_flex().w_full().justify_end().gap(px(6.)).child(decide("decline", t!("Decline"), decline, false, true, cx)).child(decide("approve", t!("Approve"), approve, true, false, cx)));
+        let buttons = (!locked)
+            .then(|| h_flex().w_full().justify_end().gap(px(6.)).child(decide("decline", t!("Decline"), decline, false, true, cx)).child(decide("approve", t!("Approve"), approve, true, false, cx)));
         v_flex()
             .w_full()
             .gap(px(10.))
@@ -253,7 +254,8 @@ impl View {
                 // What may use a secret is set on its home alone.
                 let menu = menu.when(home, |menu| menu.item(PopupMenuItem::new(t!("Edit access…")).on_click(move |_, window, cx| Self::policy(&h, &s, window, cx, d.clone()))));
                 let (h, s, d) = (host.clone(), secret.clone(), done.clone());
-                let menu = menu.when(secret.kind != "ssh_key", |menu| menu.item(PopupMenuItem::new(t!("Replace value…")).on_click(move |_, window, cx| Self::form(&h, Some(&s), window, cx, d.clone()))));
+                let menu =
+                    menu.when(secret.kind != "ssh_key", |menu| menu.item(PopupMenuItem::new(t!("Replace value…")).on_click(move |_, window, cx| Self::form(&h, Some(&s), window, cx, d.clone()))));
                 let (h, s) = (host.clone(), secret.clone());
                 menu.separator().item(PopupMenuItem::new(t!("Delete…")).on_click(move |_, window, cx| {
                     let (h, name, done) = (h.clone(), s.name.clone(), done.clone());

@@ -15,10 +15,10 @@ pub fn effort_label(effort: &str) -> String {
 /// A CLI by the name it is shown with; an unknown kind as it is.
 pub fn cli_name(kind: &str) -> &str {
     match kind {
-        "claude" => "Claude", // lang:ok: a CLI's name
+        "claude" => "Claude",     // lang:ok: a CLI's name
         "opencode" => "OpenCode", // lang:ok: a CLI's name
-        "copilot" => "Copilot", // lang:ok: a CLI's name
-        "codex" => "Codex", // lang:ok: a CLI's name
+        "copilot" => "Copilot",   // lang:ok: a CLI's name
+        "codex" => "Codex",       // lang:ok: a CLI's name
         "cursor" => "Grok Build", // lang:ok: a CLI's name
         _ => kind,
     }
@@ -55,11 +55,11 @@ impl Vendor {
     pub fn name(self) -> &'static str {
         match self {
             Self::Claude => "Anthropic Claude", // lang:ok: a vendor's name
-            Self::Gemini => "Google Gemini", // lang:ok: a vendor's name
+            Self::Gemini => "Google Gemini",    // lang:ok: a vendor's name
             Self::OpenAi => "OpenAI",
             Self::OpenCode => "OpenCode",
             Self::Copilot => "GitHub Copilot", // lang:ok: a vendor's name
-            Self::Cursor => "Grok Build", // lang:ok: a vendor's name
+            Self::Cursor => "Grok Build",      // lang:ok: a vendor's name
             Self::DeepSeek => "DeepSeek",
             Self::Moonshot => "Moonshot AI", // lang:ok: a vendor's name
             Self::Zai => "Z.ai",
@@ -71,7 +71,7 @@ impl Vendor {
             Self::Meituan => "Meituan", // lang:ok: a vendor's name
             Self::Nvidia => "NVIDIA",
             Self::StepFun => "StepFun",
-            Self::Mistral => "Mistral AI", // lang:ok: a vendor's name
+            Self::Mistral => "Mistral AI",       // lang:ok: a vendor's name
             Self::Reflection => "Reflection AI", // lang:ok: a vendor's name
             Self::Local => t!("Local engine"),
             Self::Other => t!("Unknown vendor"),
@@ -364,7 +364,8 @@ fn choice(c: &CliModels, model: &str) -> CliChoice {
 /// One word or so for a refused pick, for a list; the host's sentence says the whole reason.
 pub fn refusal_word(why: &str) -> String {
     let lower = why.to_lowercase();
-    if let Some((_, after)) = why.split_once("held until ") { // lang:ok: matches the host's English message
+    if let Some((_, after)) = why.split_once("held until ") {
+        // lang:ok: matches the host's English message
         // The host writes "15:04", or "2006-01-02 15:04" for another day.
         let clock: String = after.chars().take(5).collect();
         if clock.as_bytes().get(2) == Some(&b':') {

@@ -477,9 +477,13 @@ impl HostState {
         let notice = match &e.payload {
             Some(Payload::UserNotice(p)) => p.clone(),
             // Nothing waits on a refusal, so it is only a line of what happened.
-            Some(Payload::PermissionChanged(p)) if p.state == "refused" => {
-                UserNotice { kind: p.state.clone(), title: en!("{agent} was refused {tool}", agent = p.agent_name, tool = p.tool), body: p.summary.clone(), agent_id: e.agent_id.clone(), ..Default::default() }
-            }
+            Some(Payload::PermissionChanged(p)) if p.state == "refused" => UserNotice {
+                kind: p.state.clone(),
+                title: en!("{agent} was refused {tool}", agent = p.agent_name, tool = p.tool),
+                body: p.summary.clone(),
+                agent_id: e.agent_id.clone(),
+                ..Default::default()
+            },
             _ => return,
         };
         self.push_activity(Activity { seq: e.seq, at: e.time, notice });

@@ -17,8 +17,9 @@ use crate::pages::kit;
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
+use agent_mesh_client::{en, lang, t};
 
-const SPANS: [(Span, &str); 3] = [(Span::Hours, "5 hours"), (Span::Week, "Week"), (Span::Month, "Month")];
+const SPANS: [(Span, &str); 3] = [(Span::Hours, en!("5 hours")), (Span::Week, en!("Week")), (Span::Month, en!("Month"))];
 
 /// Red when used up, the warning colour from 90 % or a line of the host's, else the vendor's own.
 fn color(limit: &Limit, vendor: Vendor, rail: &Rail) -> Hsla {
@@ -118,7 +119,7 @@ impl Shell {
             })
             .trigger(
                 parts::plain("limits-button", 12., None, cx)
-                    .accessibility_label(SharedString::from(format!("Limits: {}", spoken.join(", "))))
+                    .accessibility_label(SharedString::from(t!("Limits: {list}", list = spoken.join(", "))))
                     .child(h_flex().h(px(40.)).items_center().overflow_hidden().children(usage.by_cli().map(|group| summary(group, narrow, !self.limits_open, &rail)))),
             )
             .content(move |_, _, cx| limits_table(&me, cx))
@@ -189,7 +190,7 @@ fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
     let (Some(usage), old) = (state.usage.clone(), state.usage_old) else {
         return div().into_any_element();
     };
-    let head = h_flex().text_size(px(12.)).text_color(rail.muted).child(div().flex_1()).children(SPANS.map(|(_, name)| cell().child(name)));
+    let head = h_flex().text_size(px(12.)).text_color(rail.muted).child(div().flex_1()).children(SPANS.map(|(_, name)| cell().child(lang::tr(name).into_owned())));
     v_flex()
         .id("limits-table")
         .w(px(500.))
@@ -212,7 +213,7 @@ fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
         .when(!usage.holds.is_empty(), |el| el.child(held(me, &usage, &rail, cx)))
         .children(old.map(|at| {
             let minutes = at.elapsed().map_or(0, |d| i64::try_from(d.as_secs() / 60).unwrap_or(0));
-            div().text_size(px(11.5)).text_color(rail.muted).child(format!("Read {}", kit::minutes_ago(minutes)))
+            div().text_size(px(11.5)).text_color(rail.muted).child(t!("Read {when}", when = kit::minutes_ago(minutes)))
         }))
         .into_any_element()
 }
@@ -226,21 +227,21 @@ fn held(me: &Entity<Shell>, usage: &Usage, rail: &Rail, cx: &App) -> Div {
         let account = if line.account.is_empty() || line.account == "default" { String::new() } else { account_name(&state.accounts, &line.kind, &line.account) };
         let who = if account.is_empty() { cli_name(&line.kind).to_owned() } else { format!("{} ({account})", cli_name(&line.kind)) };
         let what = match (line.model.is_empty(), account.is_empty()) {
-            (true, _) => format!("{who}: every model"),
+            (true, _) => t!("{who}: every model", who = who),
             (false, true) => line.model.clone(),
             (false, false) => format!("{} ({account})", line.model),
         };
-        let text = line.until.map_or_else(|| what.clone(), |until| format!("{what}, until {}", short_time(until)));
+        let text = line.until.map_or_else(|| what.clone(), |until| t!("{what}, until {time}", what = what, time = short_time(until)));
         let about = SharedString::from(line.lifts.iter().map(|h| h.about.as_str()).filter(|a| !a.is_empty()).collect::<Vec<_>>().join("\n"));
         let me = me.clone();
         let lifts = line.lifts;
         h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(line.vendor.mark(), 13.)).child(div().flex_1().min_w_0().text_size(px(13.)).child(text)).child(
             parts::plain(SharedString::from(format!("lift-{i}")), 8., Some(rail.soft), cx)
-                .accessibility_label(SharedString::from(format!("Lift {what}")))
+                .accessibility_label(SharedString::from(t!("Lift {what}", what = what)))
                 .when(!about.is_empty(), |el| el.tip(about.clone()))
                 .on_click(move |_, window, cx| me.update(cx, |this, cx| lifts.iter().for_each(|hold| this.lift(hold, window, cx))))
-                .child(div().px(px(12.)).py(px(5.)).text_size(px(13.)).child("Lift")),
+                .child(div().px(px(12.)).py(px(5.)).text_size(px(13.)).child(t!("Lift"))),
         )
     });
-    v_flex().gap(px(8.)).pt(px(8.)).border_t_1().border_color(rail.line).child(div().text_size(px(12.5)).font_weight(FontWeight::BOLD).child("Held at a limit")).children(rows)
+    v_flex().gap(px(8.)).pt(px(8.)).border_t_1().border_color(rail.line).child(div().text_size(px(12.5)).font_weight(FontWeight::BOLD).child(t!("Held at a limit"))).children(rows)
 }

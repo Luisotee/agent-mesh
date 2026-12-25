@@ -15,6 +15,7 @@ use crate::look::{self, Entry};
 use crate::parts::{self, Avatar, LeadAt, Room, Tip as _};
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
+use agent_mesh_client::{lang, t};
 
 pub const WIDTH: f32 = 126.;
 const PAD: f32 = 6.;
@@ -106,16 +107,16 @@ impl Shell {
     /// Each lead and what it is at, one a line, in its sidebar row's word unless anyone of its team needs the user.
     fn said(&self, of: &[&Entry<'_>]) -> Option<SharedString> {
         let lines: Vec<String> =
-            of.iter().flat_map(|e| self.ranked(e, &e.leads).into_iter().map(|l| format!("{}: {}", if l.run.title.is_empty() { "New run" } else { &l.run.title }, self.lead_word(e, l)))).collect();
+            of.iter().flat_map(|e| self.ranked(e, &e.leads).into_iter().map(|l| format!("{}: {}", if l.run.title.is_empty() { t!("New run") } else { &l.run.title }, self.lead_word(e, l)))).collect();
         (!lines.is_empty()).then(|| SharedString::from(format!("{}\n{}", of[0].name, lines.join("\n"))))
     }
 
     fn lead_word(&self, e: &Entry<'_>, l: &Lead) -> String {
         let state = self.hosts.iter().find(|s| s.host.id() == e.host).map(|s| &s.state);
         match (lead_at(e.lists, l), state, &l.agent) {
-            (LeadAt::Asks, ..) => "Needs you".to_owned(),
-            (_, Some(state), Some(agent)) => doing(state, agent),
-            _ => "Idle".to_owned(),
+            (LeadAt::Asks, ..) => t!("Needs you").to_owned(),
+            (_, Some(state), Some(agent)) => lang::tr(&doing(state, agent)).into_owned(),
+            _ => t!("Idle").to_owned(),
         }
     }
 
@@ -144,7 +145,7 @@ impl Shell {
         let (menu, me) = (self.project_menu(e, true), cx.weak_entity());
         let half = fit == Fit::Half;
         let tile = parts::plain(SharedString::from(format!("rail-{}", e.key)), 16., on.then_some(tone.tint), cx)
-            .accessibility_label(if folded { SharedString::from(format!("{name}, super project")) } else { name.clone() })
+            .accessibility_label(if folded { SharedString::from(t!("{name}, super project", name = name)) } else { name.clone() })
             .track_focus(&self.tile_focus(&e.key, cx))
             .w_full()
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -191,7 +192,7 @@ impl Shell {
             None => {
                 let words = h_flex().w_full().gap(px(5.)).items_center().child(div().min_w_0().truncate().text_size(px(13.)).font_weight(FontWeight(750.)).text_color(tone.color).child(name.clone()));
                 let button = parts::plain(SharedString::from(format!("shelf-name-{}", e.key)), 14., None, cx)
-                    .accessibility_label(SharedString::from(format!("{name}, all repos")))
+                    .accessibility_label(SharedString::from(t!("{name}, all repos", name = name)))
                     .track_focus(&self.tile_focus(&e.key, cx))
                     .flex_1()
                     .min_w_0()
@@ -207,7 +208,7 @@ impl Shell {
         let head = h_flex().id(SharedString::from(format!("shelf-head-{}", e.key))).w_full().items_center().rounded(px(16.)).when(on, |el| el.bg(tone.tint)).child(title).when(!naming, |el| {
             el.child(
                 parts::plain(SharedString::from(format!("shelf-fold-{}", e.key)), 10., None, cx)
-                    .accessibility_label(SharedString::from(format!("Fold {name}")))
+                    .accessibility_label(SharedString::from(t!("Fold {name}", name = name)))
                     .flex_none()
                     .w(px(24.))
                     .h(px(34.))
@@ -246,7 +247,7 @@ impl Shell {
 
         let of_operator = state.lists.setup.as_ref().and_then(|l| Some(Target { run: l.run.id.clone(), agent: l.agent.as_ref()?.id.clone(), lead: true }));
         let operator = parts::plain("rail-operator", 18., operator_open.then_some(rail.soft), cx)
-            .accessibility_label("Operator")
+            .accessibility_label(t!("Operator"))
             .on_click(cx.listener(|this, _, window, cx| this.open_operator(window, cx)))
             .child(
                 v_flex()
@@ -257,7 +258,7 @@ impl Shell {
                     .child(
                         Avatar::new(56., IconName::Waypoints, rail.fg, rail.bg).badge(status.as_ref().map_or(parts::Badge::None, |s| s.badge)).says(setup.map(|a| doing(state, a)).unwrap_or_default()),
                     )
-                    .child(caption("Operator", CAPTION, if operator_open { rail.fg } else { rail.muted }, 650.)),
+                    .child(caption(t!("Operator"), CAPTION, if operator_open { rail.fg } else { rail.muted }, 650.)),
             );
         let operator_menu = me.clone();
         let operator = div().id("rail-menu-operator").flex_none().child(operator).context_menu(move |menu, _, cx| match &of_operator {
@@ -267,7 +268,7 @@ impl Shell {
 
         let asking = self.nav.page == Page::NewLead && self.whereto.bare && !self.nav.all_projects;
         let new_lead = parts::plain("rail-new-lead", 18., asking.then_some(rail.soft), cx)
-            .accessibility_label("New lead in any project")
+            .accessibility_label(t!("New lead in any project"))
             .on_click(cx.listener(|this, _, window, cx| this.open_new_lead(window, cx)))
             .child(
                 v_flex()
@@ -283,7 +284,7 @@ impl Shell {
                             .children(self.is_starting().then(|| div().absolute().top(px(-7.)).left(px(-7.)).child(parts::spinner(64., rail.fg))))
                             .child(div().size(px(50.)).rounded(px(14.)).bg(rail.fg).flex().items_center().justify_center().child(parts::icon(IconName::Plus, 25.).text_color(rail.bg))),
                     )
-                    .child(caption("New lead", CAPTION, if asking { rail.fg } else { rail.muted }, if asking { 700. } else { 600. })),
+                    .child(caption(t!("New lead"), CAPTION, if asking { rail.fg } else { rail.muted }, if asking { 700. } else { 600. })),
             );
 
         let open = open.filter(|_| !operator_open && !app_screen && !self.nav.all_projects);
@@ -310,7 +311,7 @@ impl Shell {
             .children(tiles)
             .when(!entries.is_empty(), |el| {
                 // The way to every project: those not on the rail, and the filter over all of them.
-                let label = SharedString::from(if others > 0 { format!("{others} more") } else { "All".to_owned() });
+                let label = SharedString::from(if others > 0 { t!("{n} more", n = others) } else { t!("All").to_owned() });
                 el.child(
                     parts::plain("rail-more", 18., self.nav.all_projects.then_some(rail.soft), cx)
                         .accessibility_label(label.clone())

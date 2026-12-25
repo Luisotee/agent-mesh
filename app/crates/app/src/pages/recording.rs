@@ -324,7 +324,9 @@ impl View {
                         .child(self.clock.clone())
                         .child(div().flex_1().min_w_0().text_color(rail.muted).child(if finishing { t!("Sending the rest").to_owned() } else { words.join(" · ") }))
                         .when(!finishing, |el| {
-                            el.child(kit::main_button("stop", t!("Stop"), Some(IconName::Square), cx).accessibility_label(t!("Stop recording")).on_click(move |_, window, cx| stop(&client, window, cx)))
+                            el.child(
+                                kit::main_button("stop", t!("Stop"), Some(IconName::Square), cx).accessibility_label(t!("Stop recording")).on_click(move |_, window, cx| stop(&client, window, cx)),
+                            )
                         }),
                 )
                 .when(!finishing, |el| el.child(self.meters.clone()))
@@ -478,7 +480,9 @@ impl View {
             .accessibility_label(SharedString::from(t!("Transcript of {title}", title = r.title)))
             .on_click(move |_, window, cx| Self::transcript(&h, &rec, window, cx));
         let (shell, h, agent) = (self.ctx.shell.clone(), host.clone(), r.agent_id.clone());
-        let open = kit::button(("open", i), t!("Open"), None, cx).accessibility_label(SharedString::from(t!("Open {title}", title = r.title))).on_click(move |_, _, cx| Self::open_agent(&shell, &h, &agent, cx));
+        let open = kit::button(("open", i), t!("Open"), None, cx)
+            .accessibility_label(SharedString::from(t!("Open {title}", title = r.title)))
+            .on_click(move |_, _, cx| Self::open_agent(&shell, &h, &agent, cx));
         let (me, on, rec) = (cx.weak_entity(), host.clone(), r.clone());
         let more = kit::more(("more", i), &r.title, cx, move |menu, _, _| {
             let (me, h, r) = (me.clone(), on.clone(), rec.clone());

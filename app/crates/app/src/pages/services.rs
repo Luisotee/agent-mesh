@@ -118,11 +118,8 @@ impl View {
         let rail = Rail::of(cx);
         let service = self.list.value.iter().flat_map(|l| &l.connectors).find(|c| c.service == q.service).map_or(&q.service, |c| &c.title);
         let tool = q.tool.replace(['_', '-'], " ");
-        let what = if q.account.is_empty() {
-            t!("{service}: {tool}", service = service, tool = tool)
-        } else {
-            t!("{service} as {account}: {tool}", service = service, account = q.account, tool = tool)
-        };
+        let what =
+            if q.account.is_empty() { t!("{service}: {tool}", service = service, tool = tool) } else { t!("{service} as {account}: {tool}", service = service, account = q.account, tool = tool) };
         let busy = self.deciding == q.id;
         let decide = |id: &'static str, verb: &'static str, main: bool, decline: bool, for_agent: bool, cx: &mut Context<Self>| {
             let key = SharedString::from(format!("{id}-{}", q.id));
@@ -194,7 +191,11 @@ impl View {
         }
         if google {
             fields.extend([
-                Field::note(if needs_client { t!("Google asks for a client of your own; it is free.") } else { t!("Google asks for a client of your own; it is free. Leave both empty to use the last one.") }),
+                Field::note(if needs_client {
+                    t!("Google asks for a client of your own; it is free.")
+                } else {
+                    t!("Google asks for a client of your own; it is free. Leave both empty to use the last one.")
+                }),
                 Field::link(t!("How to make one"), HOW_TO),
                 Field::line("client", t!("Client ID"), "").placeholder("….apps.googleusercontent.com"), // lang:ok: client id example
                 Field::secret("secret", t!("Client secret")),
@@ -276,7 +277,8 @@ impl View {
                     .hint(t!("These agents read mail from strangers: one could trick them into sending something."))
                     .when(may_send.clone()),
             );
-            let title = rule.as_ref().map_or_else(|| t!("Let a project use “{account}”", account = account.name), |r| t!("{project} on “{account}”", project = project_name(r), account = account.name));
+            let title =
+                rule.as_ref().map_or_else(|| t!("Let a project use “{account}”", account = account.name), |r| t!("{project} on “{account}”", project = project_name(r), account = account.name));
             let (new, account) = (rule.is_none(), account_ref(&account));
             let save = move |v: &kit::Values| {
                 let project = project(v);
@@ -424,17 +426,25 @@ impl View {
             if !on || broken.is_some() {
                 let done = done.clone();
                 row = row.action(
-                    kit::button(SharedString::from(format!("connect-{provider}")), t!("Connect…"), None, cx).on_click(move |_, window, cx| Self::connect(&h, &p, None, false, window, cx, done.clone())),
+                    kit::button(SharedString::from(format!("connect-{provider}")), t!("Connect…"), None, cx)
+                        .on_click(move |_, window, cx| Self::connect(&h, &p, None, false, window, cx, done.clone())),
                 );
             }
             if on {
                 let (h, p) = (host.clone(), provider.to_owned());
                 row = row.action(kit::button(SharedString::from(format!("disconnect-{provider}")), t!("Disconnect…"), None, cx).on_click(move |_, window, cx| {
                     let (h, provider, done) = (h.clone(), p.clone(), done.clone());
-                    kit::confirm(t!("Disconnect {provider}?", provider = provider_name(&p)), t!("Agents can no longer use its services, on any of your hosts."), t!("Disconnect"), window, cx, move |window, cx| {
-                        let call = h.api().disconnect_connector(DisconnectConnectorRequest { provider: provider.clone(), ..Default::default() });
-                        kit::go(async move { Ok(call.await?.note) }, window, cx, done.clone());
-                    });
+                    kit::confirm(
+                        t!("Disconnect {provider}?", provider = provider_name(&p)),
+                        t!("Agents can no longer use its services, on any of your hosts."),
+                        t!("Disconnect"),
+                        window,
+                        cx,
+                        move |window, cx| {
+                            let call = h.api().disconnect_connector(DisconnectConnectorRequest { provider: provider.clone(), ..Default::default() });
+                            kit::go(async move { Ok(call.await?.note) }, window, cx, done.clone());
+                        },
+                    );
                 }));
             }
         }

@@ -205,7 +205,8 @@ impl Client {
         if dir.join("meshd.json").exists() && self.answers(dir).await {
             return found(NATIVE, label, LocalState::Ready, t!("A daemon is running here ({dir}).", dir = dir.display()), &[], &[]);
         }
-        if run("schtasks", &["/Query", "/TN", TASK], "", Duration::from_secs(15)).await.is_ok_and(|o| o.ok) { // lang:ok: a command argument
+        if run("schtasks", &["/Query", "/TN", TASK], "", Duration::from_secs(15)).await.is_ok_and(|o| o.ok) {
+            // lang:ok: a command argument
             let detail = t!("agent-mesh is installed but its daemon isn't running (the logon task {task}).", task = TASK);
             return found(NATIVE, label, LocalState::NotRunning, detail, &[LocalFix::Start], &[]);
         }
@@ -606,7 +607,12 @@ async fn look_into(distro: String) -> LocalDaemon {
         return if p.systemd {
             found(LocalState::NotRunning, t!("agent-mesh is installed in {distro} but its daemon isn't running.", distro = distro), &[LocalFix::Start], &[])
         } else {
-            found(LocalState::NotRunning, t!("agent-mesh is installed in {distro} but its daemon isn't running, and this distro has no systemd to start it: run meshd by hand.", distro = distro), &[], &[])
+            found(
+                LocalState::NotRunning,
+                t!("agent-mesh is installed in {distro} but its daemon isn't running, and this distro has no systemd to start it: run meshd by hand.", distro = distro),
+                &[],
+                &[],
+            )
         };
     };
     let Some(port) = p.port().filter(|_| capabilities.iter().any(|c| c == "tls")) else {
@@ -620,7 +626,11 @@ async fn look_into(distro: String) -> LocalDaemon {
     if reaches(port, p.fingerprint).await {
         return found(LocalState::Ready, t!("The daemon in {distro} is running and reachable at 127.0.0.1:{port}.", distro = distro, port = port), &[], &[]);
     }
-    let detail = t!("The daemon in {distro} listens on port {port}, but Windows can't reach 127.0.0.1:{port} (or the certificate differs). Mirrored networking (\"networkingMode=mirrored\" in .wslconfig) makes WSL's local ports Windows' own.", distro = distro, port = port);
+    let detail = t!(
+        "The daemon in {distro} listens on port {port}, but Windows can't reach 127.0.0.1:{port} (or the certificate differs). Mirrored networking (\"networkingMode=mirrored\" in .wslconfig) makes WSL's local ports Windows' own.",
+        distro = distro,
+        port = port
+    );
     found(LocalState::Unreachable, detail, &[], &[])
 }
 
@@ -639,7 +649,10 @@ async fn reaches(port: u16, fingerprint: String) -> bool {
 async fn scan_wsl() -> Vec<LocalDaemon> {
     let none = |detail: &str, command: &str| vec![found("wsl", "WSL", LocalState::NotInstalled, detail, &[], &[command])];
     let Ok(o) = run("wsl.exe", &["-l", "-q"], "", Duration::from_secs(15)).await else {
-        return none(t!("Windows Subsystem for Linux isn't set up here, and the agent-mesh daemon can run in it. Install it (and a distro), or connect to a daemon on another machine."), "wsl --install");
+        return none(
+            t!("Windows Subsystem for Linux isn't set up here, and the agent-mesh daemon can run in it. Install it (and a distro), or connect to a daemon on another machine."),
+            "wsl --install",
+        );
     };
     let distros = if o.ok { distros(&o.out) } else { Vec::new() };
     if distros.is_empty() {

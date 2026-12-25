@@ -85,8 +85,9 @@ impl View {
                 );
             } else if can_archive(agent) {
                 let of = agent.clone();
-                actions
-                    .push(kit::button("agent-archive", t!("Archive"), Some(IconName::Archive), cx).on_click(cx.listener(move |this, _, window, cx| this.ask_archive(&of, window, cx))).into_any_element());
+                actions.push(
+                    kit::button("agent-archive", t!("Archive"), Some(IconName::Archive), cx).on_click(cx.listener(move |this, _, window, cx| this.ask_archive(&of, window, cx))).into_any_element(),
+                );
             }
         }
         actions.push(back);

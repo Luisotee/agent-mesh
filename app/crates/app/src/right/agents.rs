@@ -194,11 +194,11 @@ impl Shell {
                     div().flex_1().h(px(5.)).rounded_full().bg(fill)
                 }))
             };
-            h_flex()
-                .gap(px(10.))
-                .items_center()
-                .child(segments)
-                .child(div().flex_none().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(rail.muted).child(t!("{done} of {total}", done = p.done, total = p.total)))
+            h_flex().gap(px(10.)).items_center().child(segments).child(div().flex_none().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(rail.muted).child(t!(
+                "{done} of {total}",
+                done = p.done,
+                total = p.total
+            )))
         });
         let lines = card.map(|c| c.lines.clone()).filter(|l| !l.is_empty());
         let label = format!(

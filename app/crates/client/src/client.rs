@@ -13,7 +13,6 @@ use crate::events::Event;
 use crate::host::{Host, RelayMoved};
 use crate::hosts::{At, HostInfo, Hosts, StoredHost, redeem};
 use crate::http::Link;
-use crate::t;
 use crate::instance::{hand_over, listen};
 use crate::link::{PairingLink, host_port};
 use crate::local::{distro_pin, find_distro};
@@ -21,6 +20,7 @@ use crate::menu;
 use crate::recorder::Recorder;
 use crate::rpc::{Call, Mesh, uuid};
 use crate::store::Store;
+use crate::t;
 use crate::updates::{UpdateState, Updates, own_appimage};
 
 /// Where the app keeps its own files, and what the environment fixes.

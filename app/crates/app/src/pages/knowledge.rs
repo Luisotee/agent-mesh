@@ -214,7 +214,8 @@ impl View {
     fn detail_actions(&self, open: &Open, locked: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Some(host) = self.ctx.host.clone() else { return Vec::new() };
         let of = open.clone();
-        let mut actions = vec![kit::icon_button("history", IconName::Clock, t!("History"), cx).on_click(cx.listener(move |this, _, window, cx| this.history(&of, locked, window, cx))).into_any_element()];
+        let mut actions =
+            vec![kit::icon_button("history", IconName::Clock, t!("History"), cx).on_click(cx.listener(move |this, _, window, cx| this.history(&of, locked, window, cx))).into_any_element()];
         if locked {
             return actions;
         }
@@ -378,7 +379,8 @@ impl Render for View {
         };
         let servers: Vec<_> = store.hosts.iter().map(|h| entry(IconName::Server, &h.name, Open::Server(h.name.clone()))).collect();
         let notes: Vec<_> = store.notes.iter().map(|n| entry(IconName::FileText, &n.name, Open::Note(n.name.clone()))).collect();
-        let list = v_flex().gap(px(16.)).when(!servers.is_empty(), |el| el.child(kit::entries(t!("Servers"), servers, cx))).when(!notes.is_empty(), |el| el.child(kit::entries(t!("Notes"), notes, cx)));
+        let list =
+            v_flex().gap(px(16.)).when(!servers.is_empty(), |el| el.child(kit::entries(t!("Servers"), servers, cx))).when(!notes.is_empty(), |el| el.child(kit::entries(t!("Notes"), notes, cx)));
         let detail = self.detail(store, &open, locked, cx);
         let body = v_flex()
             .size_full()

@@ -2,11 +2,11 @@
 //! (`web/src/pipeline.ts`): for each worker that changes code, where it is on the road to a merged pull request, in
 //! five steps, and what it does there. A smooth percentage would be invented; the steps are not.
 
+use crate::en;
 use crate::lists::{Stage, has_stopped, held_for_lead, is_alive};
 use crate::proto::{AgentPhase, AgentRole, AgentStage, AgentState, OverviewAgent, PendingPermission, PullRequest, RunOverview};
 use crate::state::HostState;
 use crate::words::{self, short_name_of};
-use crate::en;
 
 pub const STEPS: [&str; 5] = [en!("Plan"), en!("Build"), en!("Review"), en!("Checks"), en!("Merged")];
 
@@ -150,11 +150,8 @@ fn task(a: &OverviewAgent, said: Option<&str>, rests: bool, repo: &str) -> Task 
             if !a.reviewed {
                 out.doing = en!("{line} · not reviewed", line = std::mem::take(&mut out.doing));
             } else if at == MERGE {
-                out.doing = if word == "Held by you" {
-                    en!("{line} · held by you", line = std::mem::take(&mut out.doing))
-                } else {
-                    en!("{line} · ready to merge", line = std::mem::take(&mut out.doing))
-                };
+                out.doing =
+                    if word == "Held by you" { en!("{line} · held by you", line = std::mem::take(&mut out.doing)) } else { en!("{line} · ready to merge", line = std::mem::take(&mut out.doing)) };
             }
             at
         }
