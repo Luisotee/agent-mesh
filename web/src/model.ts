@@ -18,6 +18,7 @@ import { LAYOUT_KEY, readKept } from './layout'
 import { leaderOf } from './leads'
 import type { Shell, ShellChange, ViewRequest } from './gen/agentmesh/v1/mesh_pb'
 import type { RewindWhat } from '@/gen/agentmesh/v1/chat_pb'
+import { t } from '@/lang'
 
 /** A host the app is connected to (or trying to be): its state, its client, its connection. */
 export interface HostRuntime {
@@ -446,9 +447,9 @@ export function createAppModel(api: PlatformApi): AppModel {
     copyText: async (text, what) => {
       try {
         await navigator.clipboard.writeText(text)
-        model.notify(`Copied ${what}`)
+        model.notify(t('Copied {what}', { what }))
       } catch {
-        model.notify(`Couldn't copy ${what}`, 'error')
+        model.notify(t("Couldn't copy {what}", { what }), 'error')
       }
     },
     dismissNotice: (id) => set((s) => ({ notices: s.notices.some((n) => n.id === id) ? s.notices.filter((n) => n.id !== id) : s.notices })),

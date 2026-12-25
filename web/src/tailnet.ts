@@ -1,16 +1,17 @@
 import type { TailnetStatusResponse } from '@/gen/agentmesh/v1/mesh_pb'
+import { en, t, tr } from '@/lang'
 
 /** Tailscale's backend states (`TailnetStatusResponse.state`) as the panel says them. */
 const STATES: Record<string, string> = {
-  Running: 'Connected',
-  NeedsLogin: 'Needs login',
-  NeedsMachineAuth: "Waiting for the tailnet's admin to approve this node",
-  Starting: 'Starting',
-  Stopped: 'Stopped',
-  NoState: 'Starting',
+  Running: en('Connected'),
+  NeedsLogin: en('Needs login'),
+  NeedsMachineAuth: en("Waiting for the tailnet's admin to approve this node"),
+  Starting: en('Starting'),
+  Stopped: en('Stopped'),
+  NoState: en('Starting'),
 }
 
-export const tailnetStateLabel = (state: string): string => STATES[state] ?? (state || 'Unknown')
+export const tailnetStateLabel = (state: string): string => { const word = STATES[state]; return word ? tr(word) : state || t('Unknown') }
 
 /** True once the node runs: its addresses and the pairing address are usable. */
 export const tailnetRunning = (t: Pick<TailnetStatusResponse, 'enabled' | 'state'>): boolean => t.enabled && t.state === 'Running'

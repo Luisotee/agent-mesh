@@ -2,6 +2,7 @@ import type { OverviewAgent, RunOverview } from './gen/agentmesh/v1/mesh_pb'
 import type { PullRequest } from './gen/agentmesh/v1/pr_pb'
 import { AgentRole, AgentStage, AgentState } from './gen/agentmesh/v1/types_pb'
 import { shortName, STAGE_RANK, STAGE_WORD, type Stage } from './stage'
+import { en, t } from '@/lang'
 
 /**
  * The run's right panel as a pipeline, pure over the host's `RunOverview` (the stage and its phrase are the host's, `stage.go`):
@@ -11,7 +12,7 @@ import { shortName, STAGE_RANK, STAGE_WORD, type Stage } from './stage'
  */
 
 /** The road of a change: a pull request is the finish line, merged to main (the one thing the host sees that ends the job). */
-export const CHANGE_STEPS = ['Plan', 'Build', 'Review', 'Checks', 'Merged'] as const
+export const CHANGE_STEPS = [en('Plan'), en('Build'), en('Review'), en('Checks'), en('Merged')] as const
 /** A worker with no pull request (research, a question) has no road: its row is its word and what it does, with no track. */
 const NO_STEPS: readonly string[] = []
 
@@ -90,9 +91,9 @@ function prOf(a: OverviewAgent, stage: Stage | undefined, rests: boolean): PullR
 
 /** The step a worker with no signal of its own stands at: the checks of an open pull request, else ready to merge. */
 function afterBuild(pr: PullRequest): { at: number; word?: string } {
-  if (pr.checks === 'failing') return { at: CHECKS, word: 'Checks failing' }
-  if (pr.checks === 'pending') return { at: CHECKS, word: 'Checks' }
-  return { at: MERGE, word: pr.held ? 'Held by you' : 'Ready to merge' }
+  if (pr.checks === 'failing') return { at: CHECKS, word: en('Checks failing') }
+  if (pr.checks === 'pending') return { at: CHECKS, word: en('Checks') }
+  return { at: MERGE, word: pr.held ? en('Held by you') : en('Ready to merge') }
 }
 
 /** Words that say more of an agent than the step of the road it is at. */
@@ -107,14 +108,14 @@ function rowOf(a: OverviewAgent, repo: string, said?: string, rests = true): Pip
   const rank = STAGE_RANK[stage ?? 'none']
   const line = (...parts: string[]) => parts.map(firstLine).find(Boolean) ?? ''
   if (pr?.state === 'merged') {
-    return { ...base, kind: 'change', steps: CHANGE_STEPS, at: CHANGE_STEPS.length, tone: 'merged', word: 'Merged', doing: `#${pr.number} merged`, rank: 5 }
+    return { ...base, kind: 'change', steps: CHANGE_STEPS, at: CHANGE_STEPS.length, tone: 'merged', word: en('Merged'), doing: en('#{number} merged', { number: pr.number }), rank: 5 }
   }
   // No pull request: a worker that reported has done its job (the short road); an idle one waits for a task.
   if (!pr && (stage === 'done' || stage === undefined)) {
     if (rests && (stage === 'done' || a.report)) {
-      return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'done', word: 'Finished', doing: line(a.report, a.stageDetail, a.about), rank: STAGE_RANK.done }
+      return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'done', word: en('Finished'), doing: line(a.report, a.stageDetail, a.about), rank: STAGE_RANK.done }
     }
-    const word = said ?? (a.state === AgentState.STARTING ? 'Starting' : 'Idle')
+    const word = said ?? (a.state === AgentState.STARTING ? en('Starting') : en('Idle'))
     const doing = line(withoutRoad(said) ? '' : a.now, a.about)
     // The word already says it: a line that only repeats it is left out.
     return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'rest', word, doing: doing.toLowerCase() === word.toLowerCase() ? '' : doing, rank: STAGE_RANK.none }
@@ -129,7 +130,7 @@ function rowOf(a: OverviewAgent, repo: string, said?: string, rests = true): Pip
     case 'building':
       at = BUILD
       // Review feedback or a failed check sent it back to the branch: the pointer stays where the work is.
-      if (pr) word = 'Fixing'
+      if (pr) word = en('Fixing')
       doing = line(a.now, a.stageDetail, a.about)
       break
     case 'review':
@@ -151,8 +152,8 @@ function rowOf(a: OverviewAgent, repo: string, said?: string, rests = true): Pip
       at = next.at
       word = next.word ?? word
       // The agent's own word stands beside its title, so what its pull request waits for goes in the line.
-      const waits = !a.reviewed ? 'not reviewed' : at !== MERGE ? '' : pr!.held ? 'held by you' : 'ready to merge'
-      doing = [`#${pr!.number}`, pr!.checks && `checks ${pr!.checks}`, waits].filter(Boolean).join(' · ')
+      const waits = !a.reviewed ? t('not reviewed') : at !== MERGE ? '' : pr!.held ? t('held by you') : t('ready to merge')
+      doing = [`#${pr!.number}`, pr!.checks && t('checks {state}', { state: pr!.checks }), waits].filter(Boolean).join(' · ')
     }
   }
   // Review is ticked only once a review round ran: an open pull request nobody reviewed stays at the Review step.

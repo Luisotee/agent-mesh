@@ -1,4 +1,5 @@
 import { jsonOf } from './prefs'
+import { en } from '@/lang'
 import type { Setting } from './gen/agentmesh/v1/types_pb'
 
 /**
@@ -75,10 +76,10 @@ export function withLevel(settings: Record<string, Setting>, repo: string, level
 export type RunLevel = 'inherit' | 'merges' | 'plans' | 'free'
 
 export const RUN_LEVEL_LABEL: Record<RunLevel, string> = {
-  inherit: "The host's settings (per project)",
-  merges: 'I merge its PRs',
-  plans: 'I approve plans and merge',
-  free: 'The lead decides everything',
+  inherit: en("The host's settings (per project)"),
+  merges: en('I merge its PRs'),
+  plans: en('I approve plans and merge'),
+  free: en('The lead decides everything'),
 }
 
 export const ASK_KEY = 'autonomy.ask_before'

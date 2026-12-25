@@ -1,5 +1,6 @@
 import { type Agent } from './gen/agentmesh/v1/types_pb'
 import { repoName } from './derive'
+import { en } from '@/lang'
 
 /**
  * Where an agent is in its work, in one word the cards colour: the same rule as the host's (`AgentStage`,
@@ -8,13 +9,13 @@ import { repoName } from './derive'
 export type Stage = 'planning' | 'building' | 'review' | 'checks' | 'needs' | 'done' | 'failed'
 
 export const STAGE_WORD: Record<Stage, string> = {
-  planning: 'Planning',
-  building: 'Building',
-  review: 'Review',
-  checks: 'Checks',
-  needs: 'Needs you',
-  done: 'Finished',
-  failed: 'Failed',
+  planning: en('Planning'),
+  building: en('Building'),
+  review: en('Review'),
+  checks: en('Checks'),
+  needs: en('Needs you'),
+  done: en('Finished'),
+  failed: en('Failed'),
 }
 
 /** How urgent a stage is for the user, 0 first: what needs them, then what is on its way to them, then what works, then what is over. */

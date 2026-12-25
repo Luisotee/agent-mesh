@@ -1,5 +1,6 @@
 import { jsonOf } from './prefs'
 import type { Setting } from './gen/agentmesh/v1/types_pb'
+import { en, tr } from '@/lang'
 
 /**
  * The languages the composer's chip offers for dictation. A code is an ISO-639-1 code the transcription service takes;
@@ -7,19 +8,19 @@ import type { Setting } from './gen/agentmesh/v1/types_pb'
  * is the default (English); a run or one agent can have its own, which the host keeps (`SetLanguage`).
  */
 export const LANGUAGES: Array<{ code: string; label: string }> = [
-  { code: 'en', label: 'English' },
-  { code: 'pt', label: 'Portuguese' },
-  { code: 'es', label: 'Spanish' },
-  { code: 'fr', label: 'French' },
-  { code: 'de', label: 'German' },
-  { code: 'it', label: 'Italian' },
-  { code: 'ja', label: 'Japanese' },
-  { code: 'zh', label: 'Chinese' },
-  { code: 'auto', label: 'Auto-detect' },
+  { code: 'en', label: en('English') },
+  { code: 'pt', label: en('Portuguese') },
+  { code: 'es', label: en('Spanish') },
+  { code: 'fr', label: en('French') },
+  { code: 'de', label: en('German') },
+  { code: 'it', label: en('Italian') },
+  { code: 'ja', label: en('Japanese') },
+  { code: 'zh', label: en('Chinese') },
+  { code: 'auto', label: en('Auto-detect') },
 ]
 
 /** The language's name, or the code itself for one the list does not have (set with `mesh language`). */
-export const languageName = (code: string): string => LANGUAGES.find((l) => l.code === code)?.label ?? code.toUpperCase()
+export const languageName = (code: string): string => { const l = LANGUAGES.find((x) => x.code === code); return l ? tr(l.label) : code.toUpperCase() }
 
 /** The host's dictation default: `transcribe.dictation_language`, English until the settings arrive. */
 export function dictationDefault(settings: Record<string, Setting>): string {
