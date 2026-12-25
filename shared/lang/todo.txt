@@ -2,12 +2,6 @@
 web/src/rail/app.tsx
 web/src/rail/ask.tsx
 web/src/rail/changed.ts
-web/src/rail/chat/cards.tsx
-web/src/rail/chat/chat.tsx
-web/src/rail/chat/composer.tsx
-web/src/rail/chat/find.tsx
-web/src/rail/chat/items.tsx
-web/src/rail/chat/state.ts
 web/src/rail/entries.ts
 web/src/rail/lists.ts
 web/src/rail/look.ts

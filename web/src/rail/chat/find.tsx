@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { create } from 'zustand'
 import type { Item } from '@/transcript'
 import { IconButton } from '../parts/bits'
+import { t } from '@/lang'
 
 /** The agent whose chat is being searched. */
 export const finding = create<{ agent?: string }>(() => ({}))
@@ -32,15 +33,15 @@ export function Find({ items, scroller, more, onMore, reveal }: { items: Item[];
   const step = (by: number) => found.length > 0 && setN((at + by + found.length) % found.length)
   return (
     <div role="search" className="absolute top-2 right-3 left-3 z-10 flex h-12 items-center gap-1 rounded-[14px] border bg-popover pr-1.5 pl-3.5 shadow-lg shadow-black/25 md:left-auto md:w-[420px]">
-      <input ref={field} autoFocus aria-label="Find in this chat" placeholder="Find in this chat" value={words} onChange={(e) => (setWords(e.target.value), setN(0))} onKeyDown={(e) => {
+      <input ref={field} autoFocus aria-label={t("Find in this chat")} placeholder={t("Find in this chat")} value={words} onChange={(e) => (setWords(e.target.value), setN(0))} onKeyDown={(e) => {
         if (e.key === 'Enter') (e.preventDefault(), step(e.shiftKey ? -1 : 1))
         if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), close())
       }} className="min-w-0 flex-1 bg-transparent text-[14.5px] outline-none placeholder:text-muted-foreground max-md:text-base" />
-      <span role="status" className="shrink-0 text-[13px] text-muted-foreground tabular-nums">{!q ? '' : found.length === 0 ? 'No match' : `${at + 1} of ${found.length}`}</span>
-      {more && q && <button type="button" title="Only the messages loaded are searched" onClick={onMore} className="ml-1 h-8 shrink-0 cursor-pointer rounded-lg bg-soft px-2.5 text-[13px] font-semibold hover:bg-hover coarse:h-11">Load earlier</button>}
-      <IconButton icon={ChevronUp} label="Older match" size={16} disabled={found.length === 0} onClick={() => step(1)} className="size-8" />
-      <IconButton icon={ChevronDown} label="Newer match" size={16} disabled={found.length === 0} onClick={() => step(-1)} className="size-8" />
-      <IconButton icon={X} label="Close" size={16} onClick={close} className="size-8" />
+      <span role="status" className="shrink-0 text-[13px] text-muted-foreground tabular-nums">{!q ? '' : found.length === 0 ? t('No match') : t('{index} of {total}', { index: at + 1, total: found.length })}</span>
+      {more && q && <button type="button" title={t("Only the messages loaded are searched")} onClick={onMore} className="ml-1 h-8 shrink-0 cursor-pointer rounded-lg bg-soft px-2.5 text-[13px] font-semibold hover:bg-hover coarse:h-11">{t('Load earlier')}</button>}
+      <IconButton icon={ChevronUp} label={t("Older match")} size={16} disabled={found.length === 0} onClick={() => step(1)} className="size-8" />
+      <IconButton icon={ChevronDown} label={t("Newer match")} size={16} disabled={found.length === 0} onClick={() => step(-1)} className="size-8" />
+      <IconButton icon={X} label={t("Close")} size={16} onClick={close} className="size-8" />
     </div>
   )
 }
