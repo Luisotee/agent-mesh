@@ -152,6 +152,7 @@ Only large work pays for a plan; the rest goes direct.
 
 User often isn't reading chat: first read is run overview (`mesh overview`; apps show): waits on them, breakages, your **headline**, who works on what (`--about` + current doing), merged, next, recorded decisions. Daemon derives all but two you write:
 - `mesh headline --text "<where the run is; what comes next>"`: 1–3 lines per phase boundary (batch start, after merge, before waiting turn). Overview shows age + events since; `mesh brief` flags stale.
+- `--title "<3–6 words>"` on the same call: the run's name in the user's list of leads, the lasting subject of the whole conversation in their words and language, never a status. Give one when the answer says it has none or it is wrong; a second within 6 h is refused (the user asked for a name: `mesh rename-run --title "…" --for-user`).
 - `mesh decision --text "<what you decided and why>"`: revisitable calls (declined finding, design pick, scope cut), once here not `notes.md`; `mesh brief` replays after reset.
 
 Chat isn't the report: end turns with what you wait for, no overview recap.

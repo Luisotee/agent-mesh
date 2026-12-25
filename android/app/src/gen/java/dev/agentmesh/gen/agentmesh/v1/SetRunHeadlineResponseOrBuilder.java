@@ -20,4 +20,24 @@ public interface SetRunHeadlineResponseOrBuilder extends
    * @return The run.
    */
   dev.agentmesh.gen.agentmesh.v1.Run getRun();
+
+  /**
+   * <pre>
+   * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+   * </pre>
+   *
+   * <code>string title_note = 2 [json_name = "titleNote"];</code>
+   * @return The titleNote.
+   */
+  java.lang.String getTitleNote();
+  /**
+   * <pre>
+   * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+   * </pre>
+   *
+   * <code>string title_note = 2 [json_name = "titleNote"];</code>
+   * @return The bytes for titleNote.
+   */
+  com.google.protobuf.ByteString
+      getTitleNoteBytes();
 }

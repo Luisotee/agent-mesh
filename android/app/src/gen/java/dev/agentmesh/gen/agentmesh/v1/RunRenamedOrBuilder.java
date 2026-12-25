@@ -33,4 +33,45 @@ public interface RunRenamedOrBuilder extends
    */
   com.google.protobuf.ByteString
       getPreviousBytes();
+
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @return A list containing the pastTitles.
+   */
+  java.util.List<java.lang.String>
+      getPastTitlesList();
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @return The count of pastTitles.
+   */
+  int getPastTitlesCount();
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @param index The index of the element to return.
+   * @return The pastTitles at the given index.
+   */
+  java.lang.String getPastTitles(int index);
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @param index The index of the element to return.
+   * @return The pastTitles at the given index.
+   */
+  com.google.protobuf.ByteString
+      getPastTitlesBytes(int index);
 }

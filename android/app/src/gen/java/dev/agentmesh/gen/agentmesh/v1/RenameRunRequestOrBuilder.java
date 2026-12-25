@@ -44,4 +44,15 @@ public interface RenameRunRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTitleBytes();
+
+  /**
+   * <pre>
+   * For a run's root: the user asked for this name, so it is kept as theirs and never replaced. Taken only while a turn
+   * the user began is running.
+   * </pre>
+   *
+   * <code>bool for_user = 4 [json_name = "forUser"];</code>
+   * @return The forUser.
+   */
+  boolean getForUser();
 }
