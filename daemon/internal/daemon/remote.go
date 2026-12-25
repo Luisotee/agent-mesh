@@ -764,8 +764,12 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 			d.log.Debug("mirror agent state", "agent", mirror.Id, "err", err)
 		}
 	}
-	if d.mirrored.due(l.RunID, d.now()) {
-		wctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	idle := false
+	for _, mirror := range byRemote {
+		idle = idle || mirror.State == v1.AgentState_AGENT_STATE_IDLE
+	}
+	if idle && d.mirrored.due(l.RunID, d.now()) {
+		wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		res, err := c.Mesh.ListAgentWaits(wctx, connect.NewRequest(&v1.ListAgentWaitsRequest{RunId: l.RunID}))
 		cancel()
 		if err == nil {

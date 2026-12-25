@@ -96,6 +96,8 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
         // About to be brought back.
         (AgentState::Exited | AgentState::Retired, _) if a.pending_reopen.is_some() => "Starting up".into(),
         (AgentState::Idle, _) if workers > 0 => tn!("Waiting on {n} agent", "Waiting on {n} agents", workers),
+        // Its turn has just ended, and the host was not asked yet.
+        (AgentState::Idle, Some(w)) if w.kind() == AgentWaitKind::Unspecified => "Working".into(),
         (AgentState::Idle, Some(w)) => wait_sentence(w),
         (AgentState::Idle, None) => "Idle".into(),
         (AgentState::Working, _) => "Working".into(),
