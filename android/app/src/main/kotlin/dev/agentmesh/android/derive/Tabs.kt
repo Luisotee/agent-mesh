@@ -256,7 +256,7 @@ private const val FRAME = 5
 
 data class HomeTabs(val tabs: List<ProjectTab>, /** The projects with nothing going on, and the hidden ones. */ val quiet: List<ProjectTab>, /** Each host's Operator (its setup chat), by host id. */ val operators: Map<String, LeadItem>) {
     /** Every live lead with its project, those that need the user on top. */
-    val leads: List<Pair<ProjectTab, LeadItem>> get() = tabs.flatMap { it.inside + it }.flatMap { t -> t.leads.map { t to it } }.distinctBy { it.second.key }.sortedWith { a, b -> LeadOrder.compare(a.second, b.second) }
+    val leads: List<Pair<ProjectTab, LeadItem>> by lazy { tabs.flatMap { it.inside + it }.flatMap { t -> t.leads.map { t to it } }.distinctBy { it.second.key }.sortedWith { a, b -> LeadOrder.compare(a.second, b.second) } }
 
     /** The leads that are over, the last one to end on top. */
     val earlier: List<Pair<ProjectTab, LeadItem>> get() = all.flatMap { t -> t.sections.flatMap { s -> s.earlier.map { t to it } } }.distinctBy { it.second.key }.sortedByDescending { it.second.row.last }

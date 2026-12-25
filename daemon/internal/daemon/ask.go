@@ -897,10 +897,10 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		return nil, err
 	}
 	// A web app's courier takes the slot it ranks first for (placeWebSlot), on a default pick only: a named reviewer list
-	// is the caller's own. The round's other slots, and an extra courier when none is placed, are as before.
+	// is the caller's own, and urgent pace skips web-app couriers in favour of faster CLI reviewers.
 	webSlot := -1
 	_, webTried := d.webTried.Load(askIDFor(actor, m.Meta))
-	if relay == nil && since == "" && (m.Reviewers == "" || m.Reviewers == "auto") && !webTried {
+	if relay == nil && since == "" && (m.Reviewers == "" || m.Reviewers == "auto") && !webTried && lean.pace != routing.PaceUrgent {
 		if i, p, ok := d.placeWebSlot(ctx, r, actor, top, pr, m.Tier, author, picks); ok {
 			notes = append(notes, fmt.Sprintf("%s takes reviewer %d (%s): its courier reviews the diff in the app", p.Kind, i+1, p.Model))
 			webSlot, picks[i] = i, p

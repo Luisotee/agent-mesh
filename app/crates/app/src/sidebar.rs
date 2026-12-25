@@ -24,6 +24,7 @@ use crate::entries::{Target, row_menu};
 use crate::glyphs::Glyph;
 use crate::lights::{Spot, Spots};
 use crate::look::{self, Entry};
+use crate::motion;
 use crate::pages::{Ctx, Screen};
 use crate::parts::{self, Avatar, Badge, Room};
 use crate::shelf;
@@ -78,6 +79,9 @@ fn rooms(title: String, size: f32, now: &str, weight: f32, width: f32) -> Vec<Ro
 
 impl Shell {
     pub(crate) fn render_sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
+        if !self.shows_leads() {
+            self.spots.borrow_mut().rows.clear();
+        }
         let body = if self.nav.all_projects {
             self.render_all_projects(cx)
         } else if matches!(self.nav.page, Page::Screen(s) if !s.of_project()) {
@@ -88,6 +92,11 @@ impl Shell {
             self.render_project(cx)
         };
         v_flex().w(px(WIDTH)).flex_none().min_h_0().pt(px(20.)).pl(px(14.)).pr(px(10.)).pb(px(12.)).child(body).into_any_element()
+    }
+
+    /// The pane has the open project's leads.
+    pub(crate) fn shows_leads(&self) -> bool {
+        !self.nav.all_projects && self.nav.page != Page::Operator && !matches!(self.nav.page, Page::Screen(s) if !s.of_project())
     }
 
     /// The app's screens, while one of them is open.
@@ -216,7 +225,7 @@ impl Shell {
                             .child(t!("New lead")),
                     ),
             )
-            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().children(none).children(members).children(earlier).child(self.render_trees(
+            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.lead_lights.pane).children(none).children(members).children(earlier).child(self.render_trees(
                 leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(),
                 tone,
                 cx,
@@ -295,7 +304,8 @@ impl Shell {
             _ => (rail.muted, 450.),
         };
         let open_run = run.clone();
-        let model = agent.map(|a| self.model_line(a, cx));
+        let told = agent.and_then(|a| self.lead_lights.said(&a.id, motion::now(cx)));
+        let model = agent.map(|a| self.model_line(a, cx).children(told.map(|t| t.chip(cx))));
         let target = Target { run: run.clone(), agent: agent.map_or_else(String::new, |a| a.id.clone()), lead: true };
         let unread = self.unread(lead);
         // News not read yet: a heavier title and a dot at its line's end.
@@ -305,6 +315,8 @@ impl Shell {
             .gap(px(6.))
             .child(title_line(title.clone(), 15., rail.fg).flex_1().min_w_0().font_weight(if unread { FontWeight::EXTRA_BOLD } else { FontWeight::SEMIBOLD }))
             .when(unread, |el| el.child(div().flex_none().mt(px(6.)).size(px(8.)).rounded_full().bg(rail.fg)));
+        let says = if unread { t!("Lead {title}, {now}, new for you", title = title, now = now) } else { t!("Lead {title}, {now}", title = title, now = now) };
+        let says = told.map_or(says.clone(), |t| format!("{says}. {}", t.words()));
         let lit = look::at_work(&self.state().lists, lead);
         let avatar = Avatar::new(LEAD_ICON, self.lead_icon(&run), tone.color, rail.ink)
             .split(self.split_colors())
@@ -316,7 +328,7 @@ impl Shell {
         let avatar = if lit { avatar } else { avatar.unlit(tone.color) };
         let row = parts::tip_if_cut(
             parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then(|| picked(&rail)), cx)
-                .accessibility_label(SharedString::from(if unread { t!("Lead {title}, {now}, new for you", title = title, now = now) } else { t!("Lead {title}, {now}", title = title, now = now) }))
+                .accessibility_label(SharedString::from(says))
                 .w_full()
                 .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
                 .child(

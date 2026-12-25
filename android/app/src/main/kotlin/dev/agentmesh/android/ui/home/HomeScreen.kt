@@ -50,10 +50,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -147,7 +147,12 @@ fun HomeScreen(model: HomeModel, a: HomeActions, modifier: Modifier = Modifier, 
     val pager = rememberPagerState(firstTab) { tabs.size + 1 }
     val scope = rememberCoroutineScope()
     val reduced = LocalReducedMotion.current
-    fun go(i: Int) { scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i) } }
+    val tabScroll = rememberScrollState()
+    val lights = remember { LeadLightsState(tabScroll) }
+    val folds by container.prefs.folds.collectAsStateWithLifecycleCompat()
+    val hosts by container.hosts.hosts.collectAsStateWithLifecycleCompat()
+    val daemons = remember(hosts) { hosts.associate { it.id to it.daemonId } }
+    fun go(i: Int) { lights.clear(); scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i) } }
     BackHandler(enabled = pager.currentPage > 0) { go(0) }
     CompositionLocalProvider(LocalAsk provides { host, action -> asking = host to action }, LocalOpenAgent provides open, LocalProjects provides model.tabs.byKey) {
         Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().testTag("home")) {
@@ -164,11 +169,18 @@ fun HomeScreen(model: HomeModel, a: HomeActions, modifier: Modifier = Modifier, 
                 EmptyHosts(Modifier.weight(1f), container.hosts.recoveredFrom != null, a.addHost, a.pair)
                 return@Column
             }
-            ProjectTabs(model, a, pager.currentPage, ::go)
-            HorizontalPager(pager, Modifier.weight(1f), key = { i -> if (i == 0) "leads" else tabs.getOrNull(i - 1)?.key ?: "gone-$i" }) { i ->
-                val tab = tabs.getOrNull(i - 1)
-                if (i == 0) LeadsPage(model, a, firstOpen = pager.currentPage == 0) { recordOn = it }
-                else if (tab != null) ProjectPage(tab, model, a)
+            CompositionLocalProvider(LocalLeadLights provides lights) {
+                Box(Modifier.weight(1f)) {
+                    Column {
+                        ProjectTabs(model, a, pager.currentPage, lights, ::go)
+                        HorizontalPager(pager, Modifier.weight(1f), key = { i -> if (i == 0) "leads" else tabs.getOrNull(i - 1)?.key ?: "gone-$i" }) { i ->
+                            val tab = tabs.getOrNull(i - 1)
+                            if (i == 0) LeadsPage(model, a, firstOpen = pager.currentPage == 0) { recordOn = it }
+                            else if (tab != null) ProjectPage(tab, model, a)
+                        }
+                    }
+                    LeadLights(lights, model, runtimes, daemons, folds, pager, Modifier.matchParentSize())
+                }
             }
         }
     }
@@ -200,14 +212,14 @@ private val TAB = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
  * its tab scrolls into view, and while it is past an edge that edge says how many wait there.
  */
 @Composable
-private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, onSelect: (Int) -> Unit) {
+private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, lights: LeadLightsState, onSelect: (Int) -> Unit) {
     val tabs = model.tabs.tabs
-    val scroll = rememberScrollState()
+    val scroll = lights.tabScroll
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val reduced = LocalReducedMotion.current
     // Where each project's tab is in the row, to tell which are out of sight.
-    val places = remember { mutableStateMapOf<String, IntRange>() }
+    val places = lights.tabs
     var width by remember { mutableStateOf(0) }
     val waiting = tabs.filter { it.asks > 0 }
     val before = waiting.filter { t -> places[t.key]?.let { it.last - it.first > 0 && (it.first + it.last) / 2 < scroll.value } == true }
@@ -219,7 +231,7 @@ private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, onSelec
     }
     val asked = waiting.joinToString("\n") { it.key }
     LaunchedEffect(asked, width > 0) { after.firstOrNull()?.let { show(it, end = true) } }
-    Box(Modifier.fillMaxWidth().padding(top = 8.dp).onSizeChanged { width = it.width }) {
+    Box(Modifier.fillMaxWidth().onSizeChanged { lights.tabsHeight = it.height }.padding(top = 8.dp).onSizeChanged { width = it.width }) {
         PrimaryScrollableTabRow(
             selected.coerceAtMost(tabs.size), Modifier.fillMaxWidth().testTag("project-tabs"), scrollState = scroll, containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface, edgePadding = 14.dp, indicator = {}, divider = {}, minTabWidth = 88.dp,
@@ -242,8 +254,8 @@ private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, onSelec
                 }
             }
         }
-        if (before.isNotEmpty()) EdgeCount(before.sumOf { it.asks }, true, Modifier.align(Alignment.CenterStart)) { scope.launch { show(before.last(), end = false) } }
-        if (after.isNotEmpty()) EdgeCount(after.sumOf { it.asks }, false, Modifier.align(Alignment.CenterEnd)) { scope.launch { show(after.first(), end = true) } }
+        if (before.isNotEmpty()) EdgeCount(before.sumOf { it.asks }, true, Modifier.align(Alignment.CenterStart)) { lights.clear(); scope.launch { show(before.last(), end = false) } }
+        if (after.isNotEmpty()) EdgeCount(after.sumOf { it.asks }, false, Modifier.align(Alignment.CenterEnd)) { lights.clear(); scope.launch { show(after.first(), end = true) } }
     }
 }
 
@@ -307,9 +319,21 @@ private fun TabTile(
     }
 }
 
+/** The list of a page, which the lights between leads find its rows in. */
+@Composable
+private fun rememberLitList(page: String): LazyListState {
+    val list = rememberLazyListState()
+    val lights = LocalLeadLights.current
+    DisposableEffect(lights, page, list) {
+        lights?.lists?.put(page, list)
+        onDispose { lights?.lists?.remove(page, list) }
+    }
+    return list
+}
+
 /** A tab's page: its ground meets the tab's, and the buttons float at its foot. */
 @Composable
-private fun Page(ground: Color, squareStart: Boolean, foot: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, list: LazyListState = rememberLazyListState(), over: @Composable (Modifier) -> Unit = {}, content: LazyListScope.() -> Unit) {
+private fun Page(ground: Color, squareStart: Boolean, foot: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, list: LazyListState, over: @Composable (Modifier) -> Unit = {}, content: LazyListScope.() -> Unit) {
     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = if (squareStart) 0.dp else 32.dp, topEnd = 32.dp)).background(ground), contentAlignment = Alignment.TopCenter) {
         val place = Modifier.widthIn(max = ReadingWidth).fillMaxSize()
         LazyColumn(place, list, contentPadding = PaddingValues(top = 14.dp, bottom = FOOT), content = content)
@@ -341,6 +365,7 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
     val unreadable = model.hosts.sumOf { it.unreadable }
     OlderRuns(model, open)
     val starts = model.hosts.flatMap { h -> h.starts.map { h to it } }
+    val list = rememberLitList(LeadLightsState.LEADS)
     Page(
         rail.page, squareStart = firstOpen,
         foot = {
@@ -354,6 +379,7 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
                 NewLead(rail.drawn, MaterialTheme.colorScheme.background) { model.writable.singleOrNull()?.let { a.newLead(it.hostId, "", "") } ?: open() }
             }
         },
+        list = list,
     ) {
         if (model.loading) item(key = "loading") { SkeletonRows(t("Loading the leads"), Modifier.padding(horizontal = 18.dp, vertical = 12.dp), rows = 6) }
         // With every host away the line above says so, and what runs there is not known.
@@ -425,7 +451,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
     fun flip(k: String) { opened = if (k in opened) opened - k else opened + k }
     var options by remember { mutableStateOf(false) }
     OlderRuns(model, "earlier" in opened)
-    val list = rememberLazyListState()
+    val list = rememberLitList(tab.key)
     Page(tone.tint, squareStart = false, foot = { Box(Modifier.weight(1f)); if (canAct) NewLead(tone.color, rail.ink) { a.newLead(tab.hostId, tab.repo, tab.group) } }, list, over = { m -> runtimes[tab.hostId]?.let { MessageLights(it.sent, tab.leads, list, m) } }) {
         item(key = "title", contentType = "title") {
             Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {

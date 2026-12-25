@@ -544,7 +544,7 @@ func (d *Daemon) choiceWhyNot(r store.Reader, kind, id, repo, freeOff string) st
 			return errMessage(err)
 		}
 	}
-	if err := d.catalogReserveCheck(r, kind, id, ""); err != nil {
+	if err := d.catalogReserveCheck(r, "", kind, id, ""); err != nil {
 		return errMessage(err)
 	}
 	return ""

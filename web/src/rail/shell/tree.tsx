@@ -9,6 +9,7 @@ import { leadAgents, otherRepo, type Lead, type Project, type Worker } from '../
 import { leadIcon, rank, roleIcon, statusOf, stepOf, teamWorks, toneStyle } from '../look'
 import { Lights, glyphOf } from '../parts/activity'
 import { Disc, NewDot } from '../parts/disc'
+import { LeadSaid } from '../parts/lead-lights'
 import { IconButton, ModelLine } from '../parts/bits'
 import { href, newRoute } from '../router'
 import type { HostLists } from '../use'
@@ -186,7 +187,7 @@ function LeadRow({ at, project, lead, open }: { at: HostLists; project: Project;
           {lead.unread && <NewDot className="mt-1.5" />}
         </span>
         <span className={cn('mt-0.5 block truncate text-[13.5px]', status.badge === 'need' ? 'font-medium text-needtx' : 'text-muted-foreground')}>{a ? leadLine(s, at.lists, lead) : t('No agent yet')}</span>
-        {a && <ModelLine agent={a} className="mt-0.5" />}
+        {a && <span className="mt-0.5 flex min-w-0 items-center gap-1.5"><ModelLine agent={a} /><LeadSaid agent={a.id} /></span>}
       </span>
     </>
   )
@@ -194,7 +195,7 @@ function LeadRow({ at, project, lead, open }: { at: HostLists; project: Project;
   if (!a) return <div className={look}>{body}</div>
   return (
     <RowContextMenu entries={menu}>
-      <a href={href({ at: 'agent', host: lead.hostId, agent: a.id })} data-agent={a.id} aria-current={picked ? 'page' : undefined} className={look}>{body}</a>
+      <a href={href({ at: 'agent', host: lead.hostId, agent: a.id })} data-agent={a.id} data-lead={a.id} aria-current={picked ? 'page' : undefined} className={look}>{body}</a>
     </RowContextMenu>
   )
 }

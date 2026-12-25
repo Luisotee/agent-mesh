@@ -15,6 +15,7 @@ mod files;
 mod find;
 mod first;
 mod glyphs;
+mod lead_lights;
 mod lights;
 mod limits;
 mod look;

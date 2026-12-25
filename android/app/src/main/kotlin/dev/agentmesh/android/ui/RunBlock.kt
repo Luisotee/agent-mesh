@@ -63,6 +63,7 @@ import dev.agentmesh.android.derive.Mode
 import dev.agentmesh.android.derive.PlanLine
 import dev.agentmesh.android.derive.modeOf
 import dev.agentmesh.android.derive.modeSourceText
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.derive.planLines
 import dev.agentmesh.android.derive.Pace
 import dev.agentmesh.android.derive.paceOf
@@ -263,8 +264,11 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
             Text(modeSourceText(r.source, r.mode, repoName(repo)), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (canAct && r.source == "run") TextButton(onClick = { pick("inherit") }, Modifier.testTag("mode-inherit")) { Text(t("Follow the project")) }
         }
-        if (repo.isNotEmpty()) ProjectMode(repoName(repo), projectModeValue(project?.projectMode.orEmpty()), canAct) { pick(it, repoScope = repo) }
         val currentPace = paceOf(r.pace)
+        if (current == Mode.Economy && currentPace == Pace.Urgent) {
+            Text(t("Urgent uses Balanced models and 1 fast review"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (repo.isNotEmpty()) ProjectMode(repoName(repo), projectModeValue(project?.projectMode.orEmpty()), canAct) { pick(it, repoScope = repo) }
         Text(t("Pace of this run"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             Pace.entries.forEachIndexed { i, m ->
