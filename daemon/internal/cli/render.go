@@ -1831,6 +1831,28 @@ func renderDisk(m proto.Message, w io.Writer) {
 			fmt.Fprintf(w, "%7s  %s (last used %s)\n         %s\n         %s\n", humanBytes(k.Bytes), k.Path, k.LastUsed.AsTime().Local().Format("2006-01-02"), k.Reason, k.RemoveCommand)
 		}
 	}
+	if len(d.Freed_7DByHost) > 0 {
+		hosts := make([]string, 0, len(d.Freed_7DByHost))
+		for h := range d.Freed_7DByHost {
+			hosts = append(hosts, h)
+		}
+		sort.Strings(hosts)
+		parts := make([]string, 0, len(hosts))
+		for _, h := range hosts {
+			parts = append(parts, humanBytes(d.Freed_7DByHost[h])+" "+h)
+		}
+		fmt.Fprintf(w, "\nFreed in the last 7 days: %s (`mesh disk --log` for details).\n", strings.Join(parts, ", "))
+	}
+	if len(d.Removed) > 0 {
+		fmt.Fprintln(w, "\nRecent removals (last 30 days, newest first):")
+		for _, r := range d.Removed {
+			at := ""
+			if r.At != nil {
+				at = r.At.AsTime().Local().Format("2006-01-02 15:04")
+			}
+			fmt.Fprintf(w, "%s  %7s  %-10s  [%-12s]  %s (%s)\n", at, humanBytes(r.Bytes), r.Host, r.Rule, r.Path, r.Trigger)
+		}
+	}
 	if len(d.Items) > 0 {
 		fmt.Fprintln(w, "\nHousekeeping would:")
 		renderItems(d.Items, w)

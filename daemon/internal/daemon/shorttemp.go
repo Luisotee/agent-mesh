@@ -70,6 +70,13 @@ func (d *Daemon) anothersShortTemp(dir string) bool {
 	return err == nil && string(owner) != d.paths.Dir && pathExists(string(owner))
 }
 
+// shortTempOwnerGone says whether a short temp folder records another daemon's state dir that no longer exists
+// (e.g. a finished `app/scripts/ui.sh` throwaway daemon), so it does not need to wait 24 hours.
+func (d *Daemon) shortTempOwnerGone(dir string) bool {
+	owner, err := os.ReadFile(filepath.Join(dir, shortTempOwner))
+	return err == nil && len(owner) > 0 && string(owner) != d.paths.Dir && !pathExists(string(owner))
+}
+
 // privateDir says whether a path is a real folder of the daemon's own user, closed to others: /var/tmp is everybody's.
 func privateDir(p string) bool {
 	fi, err := os.Lstat(p)
@@ -128,12 +135,13 @@ func (d *Daemon) endProcessesIn(ctx context.Context, dir string) {
 }
 
 // sweepShortTemps removes the short temp folders of agents that have no process any more, and those no agent of this daemon has (unless
-// they are another daemon's) once nothing in them changed since cutoff.
-func (d *Daemon) sweepShortTemps(ctx context.Context, cutoff time.Time) {
+// they are another daemon's) once nothing in them changed since cutoff (or shortCutoff when their recorded throwaway state dir is gone).
+func (d *Daemon) sweepShortTemps(ctx context.Context, cutoff, shortCutoff time.Time) int64 {
 	if isWindows || hkHome() == "" {
-		return
+		return 0
 	}
 	entries, _ := os.ReadDir(shortTempBase)
+	var freed int64
 	for _, e := range entries {
 		id, ok := strings.CutPrefix(e.Name(), shortTempPrefix)
 		if !ok || id == "" || !e.IsDir() || ctx.Err() != nil {
@@ -142,16 +150,25 @@ func (d *Daemon) sweepShortTemps(ctx context.Context, cutoff time.Time) {
 		mu := d.agentLock(id)
 		mu.Lock()
 		known, idle := d.agentTempIdle(ctx, id)
+		dir := filepath.Join(shortTempBase, e.Name())
 		if idle && !known {
-			dir := filepath.Join(shortTempBase, e.Name())
 			inUse, _ := snapshotLivePaths().inUse(dir)
-			idle = !inUse && !d.anothersShortTemp(dir) && oursAndOld(dir, cutoff, os.Getuid())
+			needCutoff := cutoff
+			if d.shortTempOwnerGone(dir) {
+				needCutoff = shortCutoff
+			}
+			idle = !inUse && !d.anothersShortTemp(dir) && oursAndOld(dir, needCutoff, os.Getuid())
 		}
 		if idle {
+			sz := dirSize(ctx, dir)
 			d.removeShortTemp(ctx, id)
+			if !pathExists(dir) {
+				freed += sz
+			}
 		}
 		mu.Unlock()
 	}
+	return freed
 }
 
 var (

@@ -120,4 +120,84 @@ public interface DiskResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
    */
   int getKeptWorktreesCount();
+
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord> 
+      getRemovedList();
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord getRemoved(int index);
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  int getRemovedCount();
+
+  /**
+   * <pre>
+   * Bytes freed in the last 7 days, by host ("local" or host name).
+   * </pre>
+   *
+   * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+   */
+  int getFreed7DByHostCount();
+  /**
+   * <pre>
+   * Bytes freed in the last 7 days, by host ("local" or host name).
+   * </pre>
+   *
+   * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+   */
+  boolean containsFreed7DByHost(
+      java.lang.String key);
+  /**
+   * Use {@link #getFreed7DByHostMap()} instead.
+   */
+  @java.lang.Deprecated
+  java.util.Map<java.lang.String, java.lang.Long>
+  getFreed7DByHost();
+  /**
+   * <pre>
+   * Bytes freed in the last 7 days, by host ("local" or host name).
+   * </pre>
+   *
+   * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+   */
+  java.util.Map<java.lang.String, java.lang.Long>
+  getFreed7DByHostMap();
+  /**
+   * <pre>
+   * Bytes freed in the last 7 days, by host ("local" or host name).
+   * </pre>
+   *
+   * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+   */
+
+  long getFreed7DByHostOrDefault(
+      java.lang.String key,
+      long defaultValue);
+  /**
+   * <pre>
+   * Bytes freed in the last 7 days, by host ("local" or host name).
+   * </pre>
+   *
+   * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+   */
+
+  long getFreed7DByHostOrThrow(
+      java.lang.String key);
 }

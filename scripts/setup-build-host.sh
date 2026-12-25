@@ -35,6 +35,7 @@ for r in json.load(sys.stdin):
   [[ -n "$sum" ]] || { echo "setup-build-host.sh: go.dev lists no go$gov for linux/$goarch" >&2; exit 1; }
   fetch "https://go.dev/dl/go$gov.linux-$goarch.tar.gz" "$sum" "go$gov.linux-$goarch.tar.gz"
   rm -rf "$HOME/.local/go" && tar -xzf "$opt/dl/go$gov.linux-$goarch.tar.gz" -C "$HOME/.local"
+  rm -f "$opt/dl/go$gov.linux-$goarch.tar.gz"
 fi
 
 # Node 22 LTS (pinned) and pnpm through corepack.
@@ -47,6 +48,7 @@ if [[ "$("$opt/node/bin/node" -v 2>/dev/null || true)" != "v$nodev" ]]; then
   tarball="node-v$nodev-linux-$nodearch.tar.xz"
   fetch "https://nodejs.org/dist/v$nodev/$tarball" "$nodesum" "$tarball"
   rm -rf "$opt/node" && mkdir -p "$opt/node" && tar -xJf "$opt/dl/$tarball" -C "$opt/node" --strip-components=1
+  rm -f "$opt/dl/$tarball"
 fi
 export PATH="$opt/node/bin:$HOME/.local/go/bin:$PATH"
 corepack enable --install-directory "$opt/node/bin" pnpm
@@ -60,6 +62,7 @@ if [[ ! -x "$opt/buf/bin/buf" ]]; then
   esac
   fetch "https://github.com/bufbuild/buf/releases/download/v$buf/buf-Linux-$bufarch.tar.gz" "$bufsum" "buf-$buf-$bufarch.tar.gz"
   rm -rf "$opt/buf" && mkdir -p "$opt/buf" && tar -xzf "$opt/dl/buf-$buf-$bufarch.tar.gz" -C "$opt/buf" --strip-components=1
+  rm -f "$opt/dl/buf-$buf-$bufarch.tar.gz"
 fi
 
 # Rust for the desktop app (app/), through a pinned rustup, and the other tools its packages are built with (a clang for
@@ -75,6 +78,7 @@ if [[ "$("$HOME/.cargo/bin/rustc" -V 2>/dev/null | cut -d' ' -f2)" != "$rust" ]]
     fetch "https://static.rust-lang.org/rustup/archive/$rustup/$rustarch-unknown-linux-gnu/rustup-init" "$rustsum" "rustup-init-$rustup-$rustarch"
     chmod +x "$opt/dl/rustup-init-$rustup-$rustarch"
     "$opt/dl/rustup-init-$rustup-$rustarch" -y --no-modify-path --profile minimal --default-toolchain none
+    rm -f "$opt/dl/rustup-init-$rustup-$rustarch"
   fi
   "$HOME/.cargo/bin/rustup" toolchain install "$rust" --profile minimal --component clippy --component rustfmt
   "$HOME/.cargo/bin/rustup" default "$rust"
@@ -98,6 +102,7 @@ if [[ "$(uname -m)" == aarch64 ]]; then
     [[ -n "$ver" && -n "$sum" ]] || { echo "setup-build-host.sh: no pinned aapt2 in android/gradle/verification-metadata.xml" >&2; exit 1; }
     fetch "https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/$ver/aapt2-$ver-linux.jar" "$sum" "aapt2-$ver-linux.jar"
     rm -rf "$opt/aapt2" && mkdir -p "$opt/aapt2" && unzip -q "$opt/dl/aapt2-$ver-linux.jar" aapt2 -d "$opt/aapt2" && chmod +x "$opt/aapt2/aapt2"
+    rm -f "$opt/dl/aapt2-$ver-linux.jar"
     # AGP wants a file named aapt2
     rm -rf "$opt/aapt2-box64" && mkdir -p "$opt/aapt2-box64"
     printf '#!/usr/bin/env bash\nexec box64 %s/aapt2/aapt2 "$@"\n' "$opt" > "$opt/aapt2-box64/aapt2"
@@ -124,4 +129,5 @@ for f in "$HOME/.profile" "$HOME/.bash_profile" "$HOME/.bash_login"; do
     } >> "$f"
   fi
 done
+rmdir "$opt/dl" 2>/dev/null || true
 echo "setup-build-host.sh: done (go $(go version | cut -d' ' -f3), node $(node -v), pnpm $(pnpm -v), rust $rust)"

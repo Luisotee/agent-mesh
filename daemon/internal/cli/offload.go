@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha1" // #nosec G505 -- a short name for a folder, not a security use
-	_ "embed"     // offload_clean.sh
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -16,7 +15,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -26,6 +24,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/hkclean"
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 )
 
@@ -50,25 +49,9 @@ var (
 	offloadRecordRE = regexp.MustCompile(`^mesh-gates/[a-z]+/[0-9a-f]+\.json$`)
 )
 
-// offloadClean is the cleaning and measuring of the build host.
-//
-//go:embed offload_clean.sh
-var offloadClean string
-
-// cleanup is how long and how much agent-mesh keeps on the build host: the same settings as for this machine.
-type cleanup struct{ goDays, goGB, appDays, line int }
-
-func (c cleanup) vars() string {
-	line := c.line
-	if line <= 0 {
-		line = 80 // no warning is wanted, but a full disk is still cleaned before the run
-	}
-	return fmt.Sprintf("go_days=%d go_gb=%d app_days=%d line=%d\n", c.goDays, c.goGB, c.appDays, line)
-}
-
-// cleanupSettings reads them; a failure leaves the defaults.
-func cleanupSettings(env Env, state string) cleanup {
-	c := cleanup{goDays: 5, goGB: 10, appDays: 3, line: 80}
+// cleanupSettings reads the housekeeping settings for the build host; a failure leaves the defaults.
+func cleanupSettings(env Env, state string) hkclean.Params {
+	c := hkclean.Params{GoDays: 5, GoGB: 10, AppDays: 3, AppMaxGB: 16, GradleDays: 14, TmpHours: 1, Line: 80}
 	conn, err := dialAs(env, state)
 	if err != nil {
 		return c
@@ -80,8 +63,15 @@ func cleanupSettings(env Env, state string) cleanup {
 		return c
 	}
 	for _, s := range resp.Msg.Settings {
-		into := map[string]*int{"housekeeping.go_cache_days": &c.goDays, "housekeeping.go_cache_max_gb": &c.goGB,
-			"housekeeping.build_cache_days": &c.appDays, "housekeeping.disk_alert_percent": &c.line}[s.Key]
+		into := map[string]*int{
+			"housekeeping.go_cache_days":         &c.GoDays,
+			"housekeeping.go_cache_max_gb":       &c.GoGB,
+			"housekeeping.build_cache_days":      &c.AppDays,
+			"housekeeping.build_cache_max_gb":    &c.AppMaxGB,
+			"housekeeping.gradle_cache_days":     &c.GradleDays,
+			"housekeeping.tmp_sweep_short_hours": &c.TmpHours,
+			"housekeeping.disk_alert_percent":    &c.Line,
+		}[s.Key]
 		if n, ok := s.Value.GetKind().(*structpb.Value_NumberValue); ok && into != nil {
 			*into = int(n.NumberValue)
 		}
@@ -89,22 +79,24 @@ func cleanupSettings(env Env, state string) cleanup {
 	return c
 }
 
-var offloadDiskRE = regexp.MustCompile(`(?m)^disk ([0-9]{1,3}) ([0-9]+)$`)
-
-// keepDiskReading leaves what the host said of its disk for meshd, which warns the leads and the user (its disk.go), and says it here
-// too once the disk is over the line.
-func keepDiskReading(env Env, state, host, user, out string, line int) {
-	m := offloadDiskRE.FindStringSubmatch(out)
-	if m == nil {
-		return
+// keepDiskReading leaves what the host said of its disk for meshd, which warns the leads and the user (its disk.go),
+// records any freed bytes in the housekeeping ledger, and warns here too once the disk is over the line.
+func keepDiskReading(env Env, state, host, user, out string, line int, trigger string) {
+	now := time.Now()
+	if used, ownBytes, ok := hkclean.ParseDisk(out); ok {
+		if b, err := json.Marshal(statedir.OffloadDisk{Host: host, User: user, UsedPercent: float64(used), OwnBytes: ownBytes, At: now}); err == nil {
+			_ = fsutil.WriteAtomic(statedir.Paths{Dir: state}.OffloadDisk(), b, 0o600)
+		}
+		if line > 0 && used >= line {
+			fmt.Fprintf(env.Stderr, "mesh offload: the disk of %s is %d%% used, after its cleaning\n", host, used)
+		}
 	}
-	used, _ := strconv.Atoi(m[1])
-	kb, _ := strconv.ParseInt(m[2], 10, 64)
-	if b, err := json.Marshal(statedir.OffloadDisk{Host: host, User: user, UsedPercent: float64(used), OwnBytes: kb << 10, At: time.Now()}); err == nil {
-		_ = fsutil.WriteAtomic(statedir.Paths{Dir: state}.OffloadDisk(), b, 0o600)
-	}
-	if line > 0 && used >= line {
-		fmt.Fprintf(env.Stderr, "mesh offload: the disk of %s is %d%% used, after its cleaning\n", host, used)
+	if freed := hkclean.ParseFreed(out); len(freed) > 0 && state != "" {
+		recs := make([]hkclean.Record, 0, len(freed))
+		for _, f := range freed {
+			recs = append(recs, hkclean.Record{At: now, Host: host, Rule: f.Rule, Path: "~" + user, Bytes: f.Bytes, Trigger: trigger})
+		}
+		_ = hkclean.Append(statedir.Paths{Dir: state}.HousekeepingLog(), now, recs...)
 	}
 }
 
@@ -321,21 +313,31 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		return 0, "not a usable git repo"
 	}
 	sum := sha1.Sum([]byte(common)) // #nosec G401
-	key := filepath.Base(top) + "-" + hex.EncodeToString(sum[:])[:8]
+	// Key by the repository's own folder (not the worktree's), so every worker worktree shares one bare mirror and its slot paths.
+	repoName := filepath.Base(top)
+	if filepath.Base(common) == ".git" {
+		repoName = filepath.Base(filepath.Dir(common))
+	} else if b := strings.TrimSuffix(filepath.Base(common), ".git"); b != "" && b != "." {
+		repoName = b
+	}
+	key := repoName + "-" + hex.EncodeToString(sum[:])[:8]
 	if !regexp.MustCompile(`^[A-Za-z0-9._-]+$`).MatchString(key) {
 		key = "repo-" + hex.EncodeToString(sum[:])[:8]
 	}
 	dir := "$HOME/.cache/agent-mesh-offload/" + key
 
-	// 1. the host's disk, cleaned when it is time (offload_clean.sh), and its refs, so the bundle leaves out what it has.
+	// 1. Pre-run check: clean synchronously only when the disk is already at or over the alert line, and read the mirror's refs.
 	var refs bytes.Buffer
 	keep := cleanupSettings(env, state)
-	// The touch comes first: a copy unused for 30 days would be cleaned away under this run.
-	rc, err := remote("mkdir -p "+dir+"; touch "+dir+"\n"+keep.vars()+offloadClean+"\nset -e; cd "+dir+"; [ -d repo.git ] || git init -q --bare repo.git; git -C repo.git for-each-ref --format='%(objectname)'", nil, &refs)
+	preKeep := keep
+	preKeep.Mode = "pre"
+	// The touch comes first: a copy unused for days would be cleaned away under this run.
+	rc, err := remote("mkdir -p "+dir+"; touch "+dir+"\n"+preKeep.Vars()+hkclean.OffloadClean+
+		"\nset -e; cd "+dir+"; ( exec 7>>.repo.lock && flock 7; [ -d repo.git ] || git init -q --bare repo.git ); git -C repo.git for-each-ref --format='%(objectname)'", nil, &refs)
 	if err != nil || rc != 0 {
 		return 0, "can't use " + host + " (" + exitWhy(rc, err) + ")"
 	}
-	keepDiskReading(env, state, host, user, refs.String(), keep.line)
+	keepDiskReading(env, state, host, user, refs.String(), 0, "offload") // the reading after the run warns
 	have := []string{}
 	for _, s := range strings.Fields(refs.String()) {
 		if len(have) < 100 && regexp.MustCompile(`^[0-9a-f]{40,64}$`).MatchString(s) {
@@ -357,7 +359,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 			setBase = "; git -C repo.git update-ref " + shQuote(baseRef) + " " + shQuote(bsha)
 		}
 	}
-	// 2. send the bundle (when there is one), make the run's worktree, drop the host's old ones.
+	// 2. Send the bundle (when there is one) and update refs under .repo.lock so concurrent workers share repo.git safely.
 	var in io.Reader
 	fetch := "git -C repo.git update-ref " + ref + " " + sha + setBase
 	if needBundle {
@@ -373,20 +375,18 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		in = pr
 		// Unbundled, not fetched by name: git leaves a ref out of the bundle when the host already has its commit.
 		tmp := "bundle." + id + ".tmp"
-		fetch = "trap 'rm -f " + tmp + "' EXIT; cat > " + tmp + "; git -C repo.git bundle unbundle \"$PWD/" + tmp + "\" >/dev/null; " + fetch
+		fetch = "trap 'rm -f " + tmp + "' EXIT; cat > " + tmp + "; ( exec 7>>.repo.lock && flock 7; git -C repo.git bundle unbundle \"$PWD/" + tmp + "\" >/dev/null; " + fetch + " )"
+	} else {
+		fetch = "( exec 7>>.repo.lock && flock 7; " + fetch + " )"
 	}
-	run := "runs/" + id
-	prep := "set -e; cd " + dir + "; " + fetch + "; " +
-		"git -C repo.git worktree prune; for d in $(find runs -mindepth 1 -maxdepth 1 -mmin +1440 2>/dev/null); do git -C repo.git worktree remove --force \"$PWD/$d\" 2>/dev/null || rm -rf \"$d\"; done; " +
-		"git -C repo.git worktree add -q --detach \"$PWD/" + run + "\" " + sha + "; git -C repo.git update-ref -d " + ref
-	rc, err = remote(prep, in, io.Discard)
+	rc, err = remote("set -e; cd "+dir+"; "+fetch, in, io.Discard)
 	if err != nil || rc != 0 {
 		return 0, "can't send the repo to " + host + " (" + exitWhy(rc, err) + ")"
 	}
-	defer remote("cd "+dir+"; git -C repo.git worktree remove --force \"$PWD/"+run+"\" 2>/dev/null || rm -rf "+run, nil, io.Discard) //nolint:errcheck
 
-	// 3. the command, there. Its stdin is a pipe held open until this process ends: when it closes (a Ctrl-C here, a lost
-	// connection) the host stops the command's process group.
+	// 3. Acquire the lowest free numbered worktree slot (runs/0, runs/1, ...) under flock for the entire run, check out
+	// sha at that stable path (so Go/Cargo/Gradle path-keyed caches hit), point TMPDIR at a folder of the run (runs/.tmp-<slot> links to it), run the
+	// command with stdin-close process-group kill, archive gate files if clean, and clean/release the slot on exit.
 	real, rerr := filepath.EvalSymlinks(wd) // Getwd keeps $PWD's links, the repo's top is resolved
 	if rerr != nil {
 		real = wd
@@ -400,8 +400,57 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	for i, w := range command {
 		parts[i] = shQuote(w)
 	}
-	script := "cd \"" + dir + "/" + run + "\" && cd -- " + shQuote("./"+sub) + " || exit 196; command -v " + shQuote(command[0]) + " >/dev/null 2>&1 || exit 197; exec 3<&0; setsid bash -c " + shQuote(strings.Join(parts, " ")) + " & pid=$!; " +
-		"( cat <&3 >/dev/null; kill -TERM -- -$pid 2>/dev/null; sleep 5; kill -KILL -- -$pid 2>/dev/null ) & w=$!; wait $pid; rc=$?; kill $w 2>/dev/null; exit $rc"
+	wantGates := "0"
+	if sha == head {
+		wantGates = "1"
+	}
+	script := "command -v flock >/dev/null 2>&1 || exit 193; set -e; cd " + dir + "; base_dir=\"$PWD\"; mkdir -p runs\n" +
+		"slot=\"\"\n" +
+		"for n in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31; do\n" +
+		"  exec 8>>\"$base_dir/runs/.slot-$n.lock\"\n" +
+		"  if flock -n 8; then slot=\"$n\"; break; fi\n" +
+		"done\n" +
+		"[ -n \"$slot\" ] || { echo 'mesh offload: all 32 slots busy' >&2; exit 195; }\n" +
+		"slot_dir=\"$base_dir/runs/$slot\"; slot_tmp=\"\"; tmp_link=\"$base_dir/runs/.tmp-$slot\"; started=\"$base_dir/runs/.started-" + id + "\"; gates_tar=\"$base_dir/runs/.gates-" + id + ".tar\"\n" +
+		"cleanup_slot() {\n" +
+		"  cd \"$base_dir\" 2>/dev/null || true\n" +
+		"  if [ " + wantGates + " -eq 1 ] && [ -d \"$slot_dir\" ]; then\n" +
+		"    gd=$(git -C \"$slot_dir\" rev-parse --absolute-git-dir 2>/dev/null || true)\n" +
+		"    cdg=$(git -C \"$slot_dir\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)\n" +
+		"    if [ -n \"$gd\" ] && [ -n \"$cdg\" ]; then\n" +
+		"      tar -cf \"$gates_tar\" -C \"$gd\" $(cd \"$gd\" && ls gate-*.done 2>/dev/null) -C \"$cdg\" mesh-gates 2>/dev/null || rm -f \"$gates_tar\"\n" +
+		"    fi\n" +
+		"  fi\n" +
+		"  if [ -n \"$slot_tmp\" ]; then rm -rf \"$slot_tmp\" 2>/dev/null; rm -f \"$tmp_link\"; fi\n" +
+		"  if [ \"$slot\" = \"0\" ]; then\n" +
+		"    chmod -R u+w \"$slot_dir\" 2>/dev/null || true\n" +
+		"    git -C \"$slot_dir\" clean -ffdx -q 2>/dev/null || true\n" +
+		"  else\n" +
+		"    ( exec 7>>\"$base_dir/.repo.lock\" && flock 7; git -C \"$base_dir/repo.git\" worktree remove --force \"$slot_dir\" 2>/dev/null || rm -rf \"$slot_dir\" )\n" +
+		"  fi\n" +
+		"}\n" +
+		"trap cleanup_slot EXIT\n" +
+		// A slot that can't be checked out as it is (a killed git left its index.lock) is made again. No `set -e` in here: it is off
+		// inside a list, so every step that must work says so.
+		"( exec 7>>\"$base_dir/.repo.lock\" && flock 7 || exit 1\n" +
+		"  chmod -R u+w \"$slot_dir\" 2>/dev/null\n" +
+		"  if ! { [ -e \"$slot_dir/.git\" ] && git -C \"$slot_dir\" checkout -q --detach --force " + sha + " && git -C \"$slot_dir\" clean -ffdx -q; } 2>/dev/null; then\n" +
+		"    rm -rf \"$slot_dir\"\n" +
+		"    git -C \"$base_dir/repo.git\" worktree prune\n" +
+		"    git -C \"$base_dir/repo.git\" worktree add -q --force --detach \"$slot_dir\" " + sha + " || exit 1\n" +
+		"  fi\n" +
+		"  git -C \"$base_dir/repo.git\" update-ref -d " + ref + " 2>/dev/null\n" +
+		"  gd=$(git -C \"$slot_dir\" rev-parse --absolute-git-dir) && rm -f \"$gd\"/gate-*.done\n" +
+		") || exit 194\n" +
+		// Under /var/tmp, not in the slot: a unix socket's path holds about 107 bytes. The link tells the cleaner whose it is.
+		"slot_tmp=$(mktemp -d /var/tmp/mo.XXXXXX) && ln -sfn \"$slot_tmp\" \"$tmp_link\" || exit 194\n" +
+		"export TMPDIR=\"$slot_tmp\" GOTMPDIR=\"$slot_tmp\" TEMP=\"$slot_tmp\" TMP=\"$slot_tmp\"\n" +
+		"cd \"$slot_dir\" && cd -- " + shQuote("./"+sub) + " || exit 196\n" +
+		"command -v " + shQuote(command[0]) + " >/dev/null 2>&1 || exit 197\n" +
+		"set +e; : >\"$started\" || exit 194\n" +
+		"exec 3<&0; setsid bash -c " + shQuote(strings.Join(parts, " ")) + " 8>&- & pid=$!;\n" +
+		"( cat <&3 >/dev/null; kill -TERM -- -$pid 2>/dev/null; sleep 5; kill -KILL -- -$pid 2>/dev/null ) 8>&- & w=$!;\n" +
+		"wait $pid; rc=$?; kill $w 2>/dev/null; [ $rc -ne 0 ] || rm -f \"$started\"; exit $rc"
 	hold, release, perr := os.Pipe() // a file, so ssh gets it as its stdin directly and Wait has no copier to wait for
 	if perr != nil {
 		return 0, "can't make a pipe (" + oneLine(perr.Error()) + ")"
@@ -409,23 +458,46 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	code, err := remote(script, hold, env.Stdout)
 	_ = hold.Close()
 	_ = release.Close()
-	switch {
-	case err != nil || code == 255:
+	if err != nil || code == 255 {
 		return 0, "the connection to " + host + " was lost"
+	}
+	began := code == 0
+	if !began { // the command may end with any code, those below too: the mark says whether it began
+		rc, merr := remote("rm "+dir+"/runs/.started-"+id+" 2>/dev/null", nil, io.Discard)
+		if merr != nil || rc == 255 {
+			return 0, "the connection to " + host + " was lost"
+		}
+		began = rc == 0
+	}
+	switch {
+	case began:
+	case code == 193:
+		return 0, "flock is not on " + host
+	case code == 194:
+		return 0, "can't make the run's worktree on " + host
+	case code == 195:
+		return 0, "all offload slots on " + host + " are busy"
 	case code == 196:
 		return 0, "the folder is not on " + host
 	case code == 197:
 		return 0, command[0] + " is not on " + host
+	default:
+		return 0, fmt.Sprintf("can't prepare the run on %s (exit %d)", host, code)
 	}
 
-	// 4. a clean tree's gate markers and records come back, so the next check here sees them.
+	// 4. Bring back a clean tree's gate markers and records, then clean the build host and update disk/ledger readings.
 	if sha == head {
 		var back bytes.Buffer
-		grab := "cd " + dir + "/" + run + " && gd=$(git rev-parse --absolute-git-dir) && cd=$(git rev-parse --path-format=absolute --git-common-dir) && " +
-			"tar -cf - -C \"$gd\" $(cd \"$gd\" && ls gate-*.done 2>/dev/null) -C \"$cd\" mesh-gates 2>/dev/null"
-		if c, err := remote(grab, nil, &back); err == nil && c == 0 {
+		grab := "f=" + dir + "/runs/.gates-" + id + ".tar; if [ -s \"$f\" ]; then cat \"$f\"; rm -f \"$f\"; else exit 1; fi"
+		if c, gerr := remote(grab, nil, &back); gerr == nil && c == 0 {
 			bringBack(env, top, back.Bytes())
 		}
+	}
+	var postOut bytes.Buffer
+	postKeep := keep
+	postKeep.Mode = "post"
+	if _, perr := remote(postKeep.Vars()+hkclean.OffloadClean, nil, &postOut); perr == nil {
+		keepDiskReading(env, state, host, user, postOut.String(), keep.Line, "offload")
 	}
 	return code, ""
 }

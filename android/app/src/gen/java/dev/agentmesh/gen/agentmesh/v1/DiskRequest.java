@@ -54,6 +54,44 @@ public  final class DiskRequest extends
     plan_ = false;
   }
 
+  public static final int LOG_FIELD_NUMBER = 2;
+  private boolean log_;
+  /**
+   * <pre>
+   * Also return the recent removals ledger (`removed`), newest first.
+   * </pre>
+   *
+   * <code>bool log = 2 [json_name = "log"];</code>
+   * @return The log.
+   */
+  @java.lang.Override
+  public boolean getLog() {
+    return log_;
+  }
+  /**
+   * <pre>
+   * Also return the recent removals ledger (`removed`), newest first.
+   * </pre>
+   *
+   * <code>bool log = 2 [json_name = "log"];</code>
+   * @param value The log to set.
+   */
+  private void setLog(boolean value) {
+    
+    log_ = value;
+  }
+  /**
+   * <pre>
+   * Also return the recent removals ledger (`removed`), newest first.
+   * </pre>
+   *
+   * <code>bool log = 2 [json_name = "log"];</code>
+   */
+  private void clearLog() {
+
+    log_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.DiskRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -191,6 +229,46 @@ public  final class DiskRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Also return the recent removals ledger (`removed`), newest first.
+     * </pre>
+     *
+     * <code>bool log = 2 [json_name = "log"];</code>
+     * @return The log.
+     */
+    @java.lang.Override
+    public boolean getLog() {
+      return instance.getLog();
+    }
+    /**
+     * <pre>
+     * Also return the recent removals ledger (`removed`), newest first.
+     * </pre>
+     *
+     * <code>bool log = 2 [json_name = "log"];</code>
+     * @param value The log to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLog(boolean value) {
+      copyOnWrite();
+      instance.setLog(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Also return the recent removals ledger (`removed`), newest first.
+     * </pre>
+     *
+     * <code>bool log = 2 [json_name = "log"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLog() {
+      copyOnWrite();
+      instance.clearLog();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.DiskRequest)
   }
   @java.lang.Override
@@ -208,9 +286,11 @@ public  final class DiskRequest extends
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
             "plan_",
+            "log_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u0007";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0007\u0002\u0007" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
