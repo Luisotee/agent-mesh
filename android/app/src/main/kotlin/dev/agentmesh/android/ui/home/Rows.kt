@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -147,10 +146,12 @@ fun LeadLineRow(l: LeadItem, tab: ProjectTab, many: Boolean, canAct: Boolean, no
                         if (l.asks > 0) NeedCount(l.asks) else if (l.fresh) Box(Modifier.padding(horizontal = 6.dp).size(11.dp).background(r.drawn, CircleShape).semantics { contentDescription = "New" })
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(tab.name + if (many) " on ${tab.hostName}" else "", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = tone.color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val words = busyWords(l)
-                        if (words.isNotEmpty()) Text(words, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        l.row.leader?.let { LeadSaid(it.id, Modifier.weight(1f).wrapContentWidth(Alignment.End)) }
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(tab.name + if (many) " on ${tab.hostName}" else "", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = tone.color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val words = busyWords(l)
+                            if (words.isNotEmpty()) Text(words, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        l.row.leader?.let { LeadSaid(it.id) }
                     }
                 }
             },
