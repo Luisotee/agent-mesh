@@ -128,7 +128,7 @@ bash install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
 
 ```bash
 app/scripts/package.sh                                    # everything; the version is release/VERSION's
-app/scripts/package.sh --version 0.7.0 --out DIR linux-x86_64     # one system: linux-x86_64, linux-aarch64 or windows
+app/scripts/package.sh --version 0.8.0 --out DIR linux-x86_64     # one system: linux-x86_64, linux-aarch64 or windows
 ```
 
 - **Where it is built:** x86-64 or arm64 Linux (WSL too), without sudo; each file can be made on either, so `mesh offload -- app/scripts/package.sh …` works (the files stay on that host, in `~/.cache/agent-mesh-app-release/packages`). Copy them within days: build folders and packages unused for `housekeeping.build_cache_days` (3) are removed, here by the daemon and on the build host by `mesh offload`, so a release build after a longer pause starts from nothing there. A higher number keeps them longer. `app/packaging/tools.sh` fetches the pinned tools once. Windows is cross-compiled (Rust's `windows-gnu` with llvm-mingw's clang), so no Windows, Visual Studio or wine is needed. Without a C compiler the build runs in the `agent-mesh-gpui` docker image.
