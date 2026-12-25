@@ -1,4 +1,4 @@
-import { BookOpen, Clock, Ellipsis, Hammer, Hourglass, ListChecks, MessageCircleMore, MessageCircleQuestionMark, Moon, PencilLine, ScanEye, Wrench, type LucideIcon } from 'lucide-react'
+import { createLucideIcon, BookOpen, Clock, Ellipsis, Hammer, Hourglass, ListChecks, MessageCircleMore, MessageCircleQuestionMark, Moon, PencilLine, ScanEye, Wrench, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { AgentStep } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
@@ -30,7 +30,7 @@ const GLYPHS: Record<string, [LucideIcon, string, string, string?]> = {
   Answering: [MessageCircleMore, 'scale(0.8)', 'scale(1.2)'],
   Quiet: [Ellipsis, 'none', 'none'],
 }
-export const glyphOf = (word: string): string | undefined => (GLYPHS[word] ? word : word.startsWith('Waiting') ? 'Waiting' : undefined)
+export const glyphOf = (word: string): string | undefined => (GLYPHS[word] ? word : word.startsWith('Waiting') || word === 'Continuing' || word === 'No report yet' ? 'Waiting' : undefined)
 
 export function Glyph({ word, fallback: Fallback, acted, size }: { word?: string; /** The role's icon, when the word has none. */ fallback: LucideIcon; acted: number; size: number }) {
   const [Icon, a, b, origin] = (word === 'Waiting' ? [Clock, 'none', 'none'] : word ? GLYPHS[word]! : [Fallback, 'none', 'none']) as [LucideIcon, string, string, string?]
@@ -66,11 +66,14 @@ function Gear() {
   )
 }
 
+/** The hands of a clock: its rim is the badge itself. */
+const ClockHands = createLucideIcon('clock-hands', [['path', { d: 'M12 5v7l4.5 2.5', key: 'hands' }]])
+
 const BADGE: Record<Exclude<LeadAt, 'failed'>, [string, LucideIcon | typeof Gear]> = {
   asks: ['bg-state-needs text-onneed', MessageCircleQuestionMark],
   working: ['bg-tone text-ink', Gear],
   held: ['bg-muted-foreground text-background', Hourglass],
-  waiting: ['bg-foreground text-background', Moon],
+  waiting: ['bg-muted-foreground text-background', ClockHands],
   idle: ['bg-foreground text-background', Moon],
 }
 
@@ -96,7 +99,8 @@ function LeadBadge({ at }: { at: LeadAt }) {
 
 /** How many badges show before the rest are a number. */
 const BADGES = 3
-const ORDER: LeadAt[] = ['asks', 'failed', 'working', 'held', 'waiting', 'idle']
+/** Idle ones before those that go on by themselves, so that one with nothing to do isn't lost in the number. */
+const ORDER: LeadAt[] = ['asks', 'failed', 'working', 'idle', 'held', 'waiting']
 
 /** A badge for each lead of a project, those that need the user first. */
 export function LeadBadges({ at, leads, className }: { at: HostLists; leads: Lead[]; className?: string }) {

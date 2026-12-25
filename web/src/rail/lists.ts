@@ -1,3 +1,4 @@
+import { runsAJob, waitsForMore } from '@/active'
 import { exitKind, heldForLead, isLead, isStandbyPlanner, repoName } from '@/derive'
 import { AgentWaitKind, type AgentWait, type PendingPermission, type Waiting as WaitingRow } from '@/gen/agentmesh/v1/mesh_pb'
 import type { PullRequest } from '@/gen/agentmesh/v1/pr_pb'
@@ -102,17 +103,11 @@ const hasStopped = (a: Agent) => !isAlive(a) && !a.pendingReopen
 export const isHelper = (a: Agent) => a.role === AgentRole.REVIEWER || a.role === AgentRole.ASKER || a.role === AgentRole.RESEARCHER
 const seenAt = (a: Agent) => Math.max(ms(a.lastActivity), ms(a.createdAt))
 
-/** A turn nothing was heard from for a while. A mirror also reads as unknown when its host can't be reached, so none counts. */
-const isQuiet = (a: Agent) => a.state === AgentState.UNKNOWN && a.needsInput === 0 && !a.remoteId
-
 /** When a declared wait ends, if that is still ahead. */
 export function waitUntil(w: AgentWait | undefined): number | undefined {
   const at = w?.kind === AgentWaitKind.DECLARED ? ms(w.until) : 0
   return at > Date.now() ? at : undefined
 }
-
-/** An idle agent on its own background job works on without anyone; one that said it waits for its lead or a person does not. */
-const holdsOnItsOwn = (w: AgentWait | undefined) => w?.kind === AgentWaitKind.BACKGROUND || waitUntil(w) !== undefined
 
 /** Roots first, one that is not retired before the retired ones (of those, the last to lead first); then start order. */
 function order(a: Agent, b: Agent): number {
@@ -146,10 +141,10 @@ function stageOf(a: Agent, f: Facts, rests: boolean): Stage | undefined {
   if (a.state === AgentState.ERROR || f.report?.type === MessageType.FAILED) return 'failed'
   if (rests && f.report?.type === MessageType.DONE) return 'done'
   if (f.helpers > 0) return 'review'
-  const holds = holdsOnItsOwn(f.wait)
-  if (holds && f.openPr) return 'checks'
+  // Only with an open pull request is a command, or a wait it declared, its checks.
+  if (f.openPr && (f.wait?.kind === AgentWaitKind.BACKGROUND || f.wait?.kind === AgentWaitKind.DECLARED)) return 'checks'
   if (a.phase === AgentPhase.PLANNING && isAlive(a)) return 'planning'
-  return holds || a.state === AgentState.WORKING ? 'building' : undefined
+  return runsAJob(f.wait) || a.state === AgentState.WORKING ? 'building' : undefined
 }
 
 function bucketOf(a: Agent, waits: boolean, prs: PullRequest[], goesOn: Bucket | undefined, rests: boolean): Bucket {
@@ -192,7 +187,7 @@ function viewsOf(s: HostState): Record<string, View> {
   const add = (key: string, id: string) => busy.set(key, (busy.get(key) ?? new Set()).add(id))
   for (const a of Object.values(s.agents)) {
     if (isHelper(a) && isAlive(a) && a.state !== AgentState.IDLE) helpers.set(a.parentId, (helpers.get(a.parentId) ?? 0) + 1)
-    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || isQuiet(a) || (a.state === AgentState.IDLE && s.agentWaits[a.id]?.kind === AgentWaitKind.BACKGROUND)) {
+    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && runsAJob(s.agentWaits[a.id]))) {
       // The agents of another run it leads have the lead as their parent.
       add(a.runId, a.id)
       add(a.parentId, a.id)
@@ -207,7 +202,7 @@ function viewsOf(s: HostState): Record<string, View> {
     const mine = isLead(a) && a.state === AgentState.IDLE ? new Set([...(busy.get(a.runId) ?? []), ...(busy.get(a.id) ?? [])]) : new Set<string>()
     mine.delete(a.id)
     const idle = a.state === AgentState.IDLE
-    const goesOn = !idle ? undefined : mine.size > 0 || f.helpers > 0 || wait?.kind === AgentWaitKind.BACKGROUND ? 'working' : wait?.kind === AgentWaitKind.DECLARED || (wait?.kind === AgentWaitKind.ANSWER && wait.from !== 'user') ? 'later' : undefined
+    const goesOn = !idle ? undefined : mine.size > 0 || f.helpers > 0 || runsAJob(wait) ? 'working' : waitsForMore(wait) ? 'later' : undefined
     // The host says "reported" of one that owes nothing; with all its run's messages here, they say it.
     const owes = last?.type === MessageType.TASK || wait?.kind === AgentWaitKind.DIALOG || wait?.kind === AgentWaitKind.ANSWER
       || (wait?.kind === AgentWaitKind.MESSAGE && s.messageLoad[a.runId] !== 'loaded')
@@ -218,7 +213,8 @@ function viewsOf(s: HostState): Record<string, View> {
       stage: stageOf(a, f, rests),
       bucket: bucketOf(a, !!f.ask || !!f.prompt, prs, goesOn, rests),
       rests,
-      workers: mine.size,
+      // The host counts those too that wait for something themselves.
+      workers: Math.max(mine.size, wait?.kind === AgentWaitKind.AGENTS ? wait.count : 0),
       // Without the run's messages nobody knows whether it reported.
       cutShort: a.role === AgentRole.WORKER && stopped && !a.executorId && s.messageLoad[a.runId] === 'loaded' && !f.report && !prs.some((p) => p.state === 'merged'),
     }

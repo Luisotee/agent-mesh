@@ -182,7 +182,10 @@ class HostRefresher(
             throw e
         } catch (e: Exception) {
             // An older host doesn't know the action; said once. The words stay as they were.
-            if (epoch.get() == e0) complain(waitsComplained, "list what the idle agents wait on", e)
+            if (epoch.get() == e0) {
+                complain(waitsComplained, "list what the idle agents wait on", e)
+                update { withoutAgentWaits(it) }
+            }
         } finally {
             synchronized(lock) { if (waitsLoading == e0) waitsLoading = -1 }
             // What changed while the call was out is asked for once it is done (the desktop's `waitsAgain`).

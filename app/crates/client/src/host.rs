@@ -960,6 +960,9 @@ impl Keeper {
         if what == Reading::Waiting {
             self.waiting_failed = failed.is_some();
         }
+        if what == Reading::Waits && failed.is_some() {
+            self.state.agent_waits_failed();
+        }
         match failed {
             Some(e) if self.complained.insert(what) => self.state.note(format!("couldn't read {what:?}: {e}")),
             Some(_) => {}

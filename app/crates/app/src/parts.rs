@@ -249,11 +249,12 @@ pub enum LeadAt {
     Asks,
     Failed,
     Working,
+    /// Nothing to do: before those that go on by themselves, so that it isn't lost in the number after the badges.
+    Idle,
     /// Held at a plan's limit.
     Held,
-    /// Nothing runs, and it goes on by itself at a time: drawn as idle.
+    /// Nothing runs, and something it waits for is still coming.
     Waiting,
-    Idle,
 }
 
 /// How many badges show before the rest are a number.
@@ -280,6 +281,7 @@ pub fn lead_badge(at: LeadAt, color: Hsla, since: Option<Instant>, cx: &App) -> 
         LeadAt::Asks => (rail.need, rail.onneed, glyphs::ASKS, 2.6, 0.),
         LeadAt::Working => (color, rail.ink, glyphs::WORKING, 1., glyphs::WORKING_TURN),
         LeadAt::Held => (rail.muted, rail.bg, glyphs::HELD, 2.6, 0.),
+        LeadAt::Waiting => (rail.muted, rail.bg, glyphs::WAITING, 3., 0.),
         _ => (rail.fg, rail.bg, glyphs::IDLE, 2.6, 0.),
     };
     badge.child(layer().child(glyphs::mark(DISC, BADGE, 0., fill, 0., since, cx))).child(layer().child(glyphs::mark(symbol, 13., stroke, ink, turns, since, cx)))

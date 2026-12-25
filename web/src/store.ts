@@ -3,8 +3,8 @@ import type { Account, Agent, Cursor, Device, Event, Message, Profile, QueuedPro
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { AgentState, RunStatus } from './gen/agentmesh/v1/types_pb'
-import { equals } from '@bufbuild/protobuf'
-import { AgentWaitSchema, type AgentWait, type AgentWaitRow, type HelloResponse, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
+import { create, equals } from '@bufbuild/protobuf'
+import { AgentWaitKind, AgentWaitSchema, type AgentWait, type AgentWaitRow, type HelloResponse, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 import type { PendingPermission } from './gen/agentmesh/v1/mesh_pb'
 import type { AgentPullRequests } from './gen/agentmesh/v1/pr_pb'
 import type { ConnState, Frame } from './connection'
@@ -39,8 +39,10 @@ export interface HostState {
   waiting: WaitingRow[]
   /** Every row the host listed, `for_user` or not: a plan or question the lead decides is still the user's to answer from its author's chat. */
   waitingAll: WaitingRow[]
-  /** What each idle agent waits on (ListAgentWaits), by agent id, kept up to date by `refresh.ts`; empty until the host first answers (an agent with no entry is worded as waiting for a message). */
+  /** What each idle agent waits on (ListAgentWaits), by agent id, kept up to date by `refresh.ts`; empty until the host first answers (an agent with no entry is worded as waiting for a message). One of no kind: its turn has just ended and the host was not asked yet. */
   agentWaits: Record<string, AgentWait>
+  /** The host answered the last time it was asked for them. */
+  waitsRead: boolean
   /** Each change worker's pull requests (ListPullRequests), by agent id: read at connect and every minute by `refresh.ts`, and kept by PullRequestChanged events; empty until the host first answers. */
   pullRequests: Record<string, AgentPullRequests>
   /** Why GitHub can't be read on the host (`no_gh`, `not_logged_in`), from the last ListPullRequests; empty when it can. */
@@ -138,7 +140,6 @@ export type HostStore = StoreApi<HostState>
 /** The state without a run and everything held for it or its agents. */
 export function dropRun(s: HostState, runId: string): HostState {
   const gone = new Set(Object.values(s.agents).filter((a) => a.runId === runId).map((a) => a.id))
-  const without = <T,>(o: Record<string, T>, drop: (k: string, v: T) => boolean) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !drop(k, v)))
   return {
     ...s,
     runs: without(s.runs, (id) => id === runId),
@@ -157,7 +158,6 @@ export function dropRun(s: HostState, runId: string): HostState {
 
 /** The state without some agents and what is held for them (their messages, queues and PR marks). */
 export function dropAgents(s: HostState, gone: Set<string>): HostState {
-  const without = <T,>(o: Record<string, T>, drop: (k: string, v: T) => boolean) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !drop(k, v)))
   return {
     ...s,
     agents: without(s.agents, (id) => gone.has(id)),
@@ -170,8 +170,10 @@ export function dropAgents(s: HostState, gone: Set<string>): HostState {
   }
 }
 
+const without = <T,>(o: Record<string, T>, drop: (k: string, v: T) => boolean) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !drop(k, v)))
+
 export function emptyHost(): HostState {
-  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, modeEpoch: 0, storeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], changes: [], log: [] }
+  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, waitsRead: false, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, modeEpoch: 0, storeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], changes: [], log: [] }
 }
 
 const MAX_LOG = 200
@@ -262,7 +264,7 @@ function applyEvent(s: HostState, e: Event): HostState {
         // Gone quiet is no activity.
         lastActivity: p.value.to === AgentState.UNKNOWN ? a.lastActivity : (e.time ?? a.lastActivity),
       }
-      return { ...next, agents: { ...s.agents, [a.id]: changed } }
+      return { ...next, agents: { ...s.agents, [a.id]: changed }, agentWaits: waitsAfter(s, a, changed.state) }
     }
     case 'agentExited': {
       const a = s.agents[e.agentId]
@@ -509,8 +511,21 @@ export function setWaiting(waiting: WaitingRow[], last?: WaitingRow[]): Partial<
   return { waiting: waiting.filter((w) => w.forUser), waitingAll: waiting }
 }
 
+/**
+ * A wait is of the turn before it. Until the host says the new one, which it is asked at once, the agent is not shown as
+ * idle for a moment: it may be waiting.
+ */
+function waitsAfter(s: HostState, a: Agent, to: AgentState): Record<string, AgentWait> {
+  if (to !== AgentState.IDLE) return a.id in s.agentWaits ? without(s.agentWaits, (id) => id === a.id) : s.agentWaits
+  return s.waitsRead && a.state === AgentState.WORKING ? { ...s.agentWaits, [a.id]: create(AgentWaitSchema) } : s.agentWaits
+}
+
+/** The host could not say them: an agent whose turn ended meanwhile is idle, as far as anyone knows. */
+export const agentWaitsFailed = (s: HostState): Partial<HostState> => ({ waitsRead: false, agentWaits: without(s.agentWaits, (id) => s.agentWaits[id]!.kind === AgentWaitKind.UNSPECIFIED) })
+
 /** The host's answer to ListAgentWaits, which replaces the last one; a wait that did not change keeps its object, so a row that shows it is not redrawn. */
-export function setAgentWaits(rows: AgentWaitRow[], last: Record<string, AgentWait>): Partial<HostState> {
+export function setAgentWaits(rows: AgentWaitRow[], s: HostState): Partial<HostState> {
+  const last = s.agentWaits
   const next: Record<string, AgentWait> = {}
   for (const r of rows) {
     if (!r.wait) continue
@@ -518,8 +533,8 @@ export function setAgentWaits(rows: AgentWaitRow[], last: Record<string, AgentWa
     next[r.agentId] = had && equals(AgentWaitSchema, had, r.wait) ? had : r.wait
   }
   const keys = Object.keys(next)
-  if (keys.length === Object.keys(last).length && keys.every((k) => next[k] === last[k])) return {}
-  return { agentWaits: next }
+  if (keys.length === Object.keys(last).length && keys.every((k) => next[k] === last[k])) return s.waitsRead ? {} : { waitsRead: true }
+  return { waitsRead: true, agentWaits: next }
 }
 
 /** The host's answer to ListPullRequests, which replaces the last one. */

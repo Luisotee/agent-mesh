@@ -58,6 +58,7 @@ impl Glyph {
             "Checks" => Self::Check,
             "Answering" => Self::Answer,
             "Quiet" => Self::Quiet,
+            "Continuing" | "No report yet" => Self::Wait,
             _ if word.starts_with("Waiting") => Self::Wait,
             _ => return None,
         })
@@ -157,6 +158,7 @@ pub const WORKING_TURN: f32 = 90.;
 pub const ASKS: &str = r#"<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>"#;
 pub const HELD: &str =
     r#"<path d="M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>"#;
+pub const WAITING: &str = r#"<path d="M12 5v7l4.5 2.5"/>"#;
 pub const IDLE: &str = r#"<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>"#;
 pub const TRIANGLE: &str = r#"<path fill="black" d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>"#;
 pub const BANG: &str = r#"<path d="M12 9v4M12 17h.01"/>"#;

@@ -1,4 +1,5 @@
-import { holdsOnItsOwn } from './active'
+import { runsAJob } from './active'
+import { t, tn } from './lang'
 import { compareMessages } from './order'
 import { AgentPhase, AgentRole, AgentState, MessageType, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
 import { AgentWaitKind, WaitingKind, type AgentWait, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
@@ -23,9 +24,8 @@ function order(a: Agent, b: Agent): number {
 export const leadOf = (agents: Iterable<Agent>): Agent | undefined => [...agents].filter((a) => a.role === AgentRole.ROOT).sort(order)[0]
 
 /**
- * How many agents of a lead's run it is waiting on: 0 unless the lead itself is idle. An agent counts while it works or
- * starts, or is idle on a background command (a gate) or a wait it declared; one that waits for a message, an answer, or
- * has reported owes nothing. A lead that is idle with this above 0 is not paused: it is waiting on its workers.
+ * How many agents a lead is waiting on: 0 unless the lead itself is idle. An agent counts while it works or starts, or is
+ * idle on a job of its own; the host's own count has those too that wait for something themselves.
  */
 export function workersBusy(lead: Pick<Agent, 'id' | 'runId' | 'role' | 'plain' | 'state'>, agents: Record<string, Agent>, waits: Record<string, AgentWait>): number {
   if (!isLead(lead) || lead.state !== AgentState.IDLE) return 0
@@ -33,11 +33,10 @@ export function workersBusy(lead: Pick<Agent, 'id' | 'runId' | 'role' | 'plain' 
   for (const a of Object.values(agents)) {
     // The agents of another run it leads have it as their parent.
     if (a.id === lead.id || (a.runId !== lead.runId && a.parentId !== lead.id)) continue
-    // A quiet one is still waited on; a mirror also reads as unknown when its host can't be reached, so none counts.
-    const quiet = a.state === AgentState.UNKNOWN && !a.needsInput && !a.remoteId
-    if (a.state === AgentState.WORKING || quiet || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && holdsOnItsOwn(waits[a.id]))) n++
+    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && runsAJob(waits[a.id]))) n++
   }
-  return n
+  const said = waits[lead.id]
+  return Math.max(n, said?.kind === AgentWaitKind.AGENTS ? said.count : 0)
 }
 
 const alive = (a: Pick<Agent, 'state'>) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
@@ -71,11 +70,10 @@ export function exitKind(a: Pick<Agent, 'exitCode' | 'stateDetail'>): ExitKind {
 }
 
 /**
- * What an idle agent waits on, in words (`GetAgentProgress`'s wait): its background job, a wait it declared (with when it
- * ends), a dialog on its screen, the answer to its question or plan, nothing after a report, or a message, from whom when the
- * host says.
+ * What an idle agent waits on, in words (`GetAgentProgress`'s wait), with when a wait it declared ends. `who`: what the
+ * agent it waits on is called, when it is known here.
  */
-export function waitSentence(w: AgentWait): string {
+export function waitSentence(w: AgentWait, who = w.from): string {
   const cut = (s: string) => (s.length > 60 ? `${s.slice(0, 59)}…` : s)
   switch (w.kind) {
     case AgentWaitKind.BACKGROUND:
@@ -89,13 +87,27 @@ export function waitSentence(w: AgentWait): string {
       return `Waiting${w.detail ? `: ${cut(w.detail)}` : ''}${until ? `, until ${until}` : ''}`
     }
     case AgentWaitKind.ANSWER:
-      return `Asked ${w.from || 'its parent'}, waiting for the answer`
+      return `Asked ${who || 'its parent'}, waiting for the answer`
     case AgentWaitKind.REPORTED:
-      return `Reported to ${w.from || 'its parent'}, nothing owed`
+      return `Reported to ${who || 'its parent'}, nothing owed`
     case AgentWaitKind.DIALOG:
       return 'Stopped at a dialog in its terminal'
+    case AgentWaitKind.AGENTS:
+      return w.count <= 1 && who ? t('Waiting on {agent}', { agent: who }) : tn('Waiting on {n} agent', 'Waiting on {n} agents', Math.max(1, w.count))
+    case AgentWaitKind.SUBAGENT:
+      return t('Waiting on a subagent')
+    case AgentWaitKind.ASK:
+      return w.detail ? t('Waiting for an answer: {question}', { question: cut(w.detail) }) : t('Waiting for an answer')
+    case AgentWaitKind.QUEUED:
+      return w.detail ? t('Waiting in a queue: {question}', { question: cut(w.detail) }) : t('Waiting in a queue')
+    case AgentWaitKind.NEXT_TASK:
+      return w.detail ? t('Waiting to start its next task: {task}', { task: cut(w.detail) }) : t('Waiting to start its next task')
+    case AgentWaitKind.CONTINUING:
+      return t('Continuing')
+    case AgentWaitKind.NO_REPORT:
+      return t('No report yet')
     default:
-      return !w.from || w.from === 'user' ? 'Idle, waiting for you' : `Idle, waiting for a task from ${w.from}`
+      return !w.from || w.from === 'user' ? 'Idle, waiting for you' : `Idle, waiting for a task from ${who}`
   }
 }
 

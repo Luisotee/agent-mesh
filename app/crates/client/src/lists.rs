@@ -85,7 +85,7 @@ pub enum Bucket {
     Failed,
     ReadyToReview,
     Working,
-    /// Nothing runs now, and it goes on by itself at the time it named.
+    /// Nothing runs now, and something it waits for is still coming.
     Later,
     /// Nothing goes on until someone gives it a prompt, or retires it.
     Idle,
@@ -105,6 +105,8 @@ pub struct AgentView {
     pub bucket: Bucket,
     /// Works, needs input, is in trouble, or will go on without anyone's message.
     pub active: bool,
+    /// How many agents a lead that is idle waits on.
+    pub waits_on: usize,
     /// The live reviewers, askers and researchers that work for it.
     pub helpers: Vec<String>,
     /// A worker stopped or retired before it reported: its work ended, but it did not finish.
@@ -279,10 +281,10 @@ pub fn exit_of(a: &Agent) -> Exit {
     }
 }
 
-/// Something of an idle agent's runs: a job of its own. A wait it declared, or for an answer, is waiting and no more: what
-/// it waits for may be a person's or its lead's message, and two agents may each wait for the other.
+/// Something of an idle agent's runs: a job or a subagent of its own, or a turn that ended this moment, until the host
+/// says what it waits on. Any other wait is waiting and no more: what it waits for may be a person's or its lead's message.
 fn runs_a_job(wait: Option<&AgentWait>) -> bool {
-    wait.is_some_and(|w| w.kind() == AgentWaitKind::Background)
+    wait.is_some_and(|w| matches!(w.kind(), AgentWaitKind::Background | AgentWaitKind::Subagent | AgentWaitKind::Unspecified))
 }
 
 /// The agent that leads a run now: another run's lead when the run was handed to it, else its own.
@@ -664,6 +666,8 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
             let none = HashSet::new();
             let (in_run, led) = (busy.get(a.run_id.as_str()).unwrap_or(&none), busy.get(id).unwrap_or(&none));
             let workers = if is_lead(a) && a.state() == AgentState::Idle { in_run.union(led).filter(|x| **x != id).count() } else { 0 };
+            // The host counts those too that wait for something themselves.
+            let waits_on = workers.max(wait.filter(|w| w.kind() == AgentWaitKind::Agents).map_or(0, |w| usize::try_from(w.count).unwrap_or(0)));
             let goes_on = goes_on(a, wait, workers > 0 || f.helpers.iter().any(|h| !is_quiet(h)));
             let owes = last.is_some_and(|m| m.r#type() == MessageType::Task)
                 || match wait.map(AgentWait::kind) {
@@ -687,7 +691,8 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
                 short_name: words::short_name(a),
                 stage,
                 note: note(stage, a, &f),
-                status: words::status(a, wait, workers),
+                status: words::status(a, wait, waits_on),
+                waits_on,
                 bucket: bucket(a, waiting.contains(id), prs, goes_on, rests),
                 active: match a.state() {
                     AgentState::Idle => waiting.contains(id) || goes_on.is_some(),
@@ -774,18 +779,20 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
     }
 }
 
-/// Whether an idle agent is at work (its agents or its own job run), or waits for something later. `None`: neither.
+/// Whether an idle agent is at work (its agents or its own job run), or waits for something else than the user. `None`:
+/// neither.
 fn goes_on(a: &Agent, wait: Option<&AgentWait>, has_agents: bool) -> Option<Bucket> {
     if a.state() != AgentState::Idle {
         return None;
     }
-    if has_agents {
+    if has_agents || runs_a_job(wait) {
         return Some(Bucket::Working);
     }
     let w = wait?;
     match w.kind() {
-        AgentWaitKind::Background => Some(Bucket::Working),
-        AgentWaitKind::Declared => Some(Bucket::Later),
+        AgentWaitKind::Declared | AgentWaitKind::Agents | AgentWaitKind::Ask | AgentWaitKind::Queued | AgentWaitKind::NextTask | AgentWaitKind::Continuing | AgentWaitKind::NoReport => {
+            Some(Bucket::Later)
+        }
         AgentWaitKind::Answer if w.from != "user" => Some(Bucket::Later),
         _ => None,
     }

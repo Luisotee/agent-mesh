@@ -6,6 +6,8 @@ import dev.agentmesh.android.store.MessageOrder
 import dev.agentmesh.android.store.createdMillis
 import dev.agentmesh.android.store.isBefore
 import dev.agentmesh.android.store.toMillis
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
@@ -120,9 +122,9 @@ fun endedWords(ended: List<Agent>): String {
 /**
  * What an idle agent waits on, in words (`GetAgentProgress`'s wait, or `ListAgentWaits` for the tree): its background job,
  * a wait it declared (with when it ends), a dialog on its screen, the answer to its question or plan, nothing after a
- * report, or a message, from whom when the host says. The desktop's `waitSentence`.
+ * report, or a message, from whom when the host says. The desktop's `waitSentence`. [who]: what the agent it waits on is called.
  */
-fun waitSentence(w: AgentWait): String {
+fun waitSentence(w: AgentWait, who: String = w.from): String {
     fun cut(s: String) = if (s.length > 60) s.take(59) + "…" else s
     return when (w.kind) {
         AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND ->
@@ -139,19 +141,30 @@ fun waitSentence(w: AgentWait): String {
             } else ""
             "Waiting${if (w.detail.isNotEmpty()) ": ${cut(w.detail)}" else ""}$until"
         }
-        AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> "Asked ${w.from.ifEmpty { "its parent" }}, waiting for the answer"
-        AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> "Reported to ${w.from.ifEmpty { "its parent" }}, nothing owed"
+        AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> "Asked ${who.ifEmpty { "its parent" }}, waiting for the answer"
+        AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> "Reported to ${who.ifEmpty { "its parent" }}, nothing owed"
         AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> "Stopped at a dialog in its terminal"
-        else -> if (w.from.isEmpty() || w.from == "user") "Idle" else "Idle, waiting for a task from ${w.from}"
+        AgentWaitKind.AGENT_WAIT_KIND_AGENTS -> if (w.count <= 1 && who.isNotEmpty()) t("Waiting on {agent}", "agent" to who) else tn("Waiting on {n} agent", "Waiting on {n} agents", maxOf(1, w.count))
+        AgentWaitKind.AGENT_WAIT_KIND_SUBAGENT -> t("Waiting on a subagent")
+        AgentWaitKind.AGENT_WAIT_KIND_ASK -> if (w.detail.isNotEmpty()) t("Waiting for an answer: {question}", "question" to cut(w.detail)) else t("Waiting for an answer")
+        AgentWaitKind.AGENT_WAIT_KIND_QUEUED -> if (w.detail.isNotEmpty()) t("Waiting in a queue: {question}", "question" to cut(w.detail)) else t("Waiting in a queue")
+        AgentWaitKind.AGENT_WAIT_KIND_NEXT_TASK -> if (w.detail.isNotEmpty()) t("Waiting to start its next task: {task}", "task" to cut(w.detail)) else t("Waiting to start its next task")
+        AgentWaitKind.AGENT_WAIT_KIND_CONTINUING -> t("Continuing")
+        AgentWaitKind.AGENT_WAIT_KIND_NO_REPORT -> t("No report yet")
+        // Its turn has just ended, and the host was not asked yet.
+        AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED -> "Working"
+        else -> if (w.from.isEmpty() || w.from == "user") "Idle" else "Idle, waiting for a task from $who"
     }
 }
 
-/** An idle agent on its own background job or a wait it declared is not at rest: it goes on without anyone's message. */
-fun holdsOnItsOwn(w: AgentWait?): Boolean =
-    w != null && (w.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND || w.kind == AgentWaitKind.AGENT_WAIT_KIND_DECLARED)
+/** What an idle agent waits for is still coming, from someone else than the user (the desktop's `Bucket::Later`). */
+fun waitsForMore(w: AgentWait?): Boolean = w != null && (w.kind in COMING || w.kind == AgentWaitKind.AGENT_WAIT_KIND_ANSWER && w.from != "user")
 
-/** Idle in its chat while a command of its own still runs: it is at work, unlike one that waits for somebody. */
-fun worksInBackground(a: Agent, w: AgentWait?): Boolean = a.state == AgentState.AGENT_STATE_IDLE && w?.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND
+/**
+ * Idle in its chat while a job or a subagent of its own still runs: it is at work, unlike one that waits for somebody. So is
+ * one whose turn ended this moment, until the host says what it waits on (a wait of no kind).
+ */
+fun worksInBackground(a: Agent, w: AgentWait?): Boolean = a.state == AgentState.AGENT_STATE_IDLE && w != null && w.kind in RUNNING
 
 /** An ended agent that is about to be brought back: at work already, for every list. */
 fun comesBack(a: Agent): Boolean = !aliveByState(a) && a.hasPendingReopen()
@@ -163,7 +176,7 @@ fun comesBack(a: Agent): Boolean = !aliveByState(a) && a.hasPendingReopen()
 fun rests(s: HostState, a: Agent): Boolean {
     val wait = s.agentWaits[a.id]?.kind
     when {
-        a.state == AgentState.AGENT_STATE_IDLE -> if (wait in GOING_ON || s.agents.values.any { helpsNow(it, a) }) return false
+        a.state == AgentState.AGENT_STATE_IDLE -> if (wait in RUNNING || wait in COMING || wait in OWED || s.agents.values.any { helpsNow(it, a) }) return false
         aliveByState(a) || comesBack(a) -> return false
     }
     val last = s.messages.values.filter { it.runId == a.runId && (if (it.type == MessageType.MESSAGE_TYPE_TASK) it.toId == a.id else it.type in REPORTS && it.from.id == a.id) }.maxWithOrNull(MessageOrder)
@@ -176,7 +189,12 @@ fun rests(s: HostState, a: Agent): Boolean {
 private fun helpsNow(h: Agent, a: Agent) = h.parentId == a.id && h.role in HELPERS && aliveByState(h) && h.state != AgentState.AGENT_STATE_IDLE && h.state != AgentState.AGENT_STATE_UNKNOWN
 
 private val HELPERS = setOf(AgentRole.AGENT_ROLE_REVIEWER, AgentRole.AGENT_ROLE_ASKER, AgentRole.AGENT_ROLE_RESEARCHER)
-private val GOING_ON = setOf(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND, AgentWaitKind.AGENT_WAIT_KIND_DECLARED, AgentWaitKind.AGENT_WAIT_KIND_DIALOG, AgentWaitKind.AGENT_WAIT_KIND_ANSWER)
+private val RUNNING = setOf(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND, AgentWaitKind.AGENT_WAIT_KIND_SUBAGENT, AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED)
+private val COMING = setOf(
+    AgentWaitKind.AGENT_WAIT_KIND_DECLARED, AgentWaitKind.AGENT_WAIT_KIND_AGENTS, AgentWaitKind.AGENT_WAIT_KIND_ASK, AgentWaitKind.AGENT_WAIT_KIND_QUEUED,
+    AgentWaitKind.AGENT_WAIT_KIND_NEXT_TASK, AgentWaitKind.AGENT_WAIT_KIND_CONTINUING, AgentWaitKind.AGENT_WAIT_KIND_NO_REPORT,
+)
+private val OWED = setOf(AgentWaitKind.AGENT_WAIT_KIND_DIALOG, AgentWaitKind.AGENT_WAIT_KIND_ANSWER)
 private val REPORTS = setOf(MessageType.MESSAGE_TYPE_DONE, MessageType.MESSAGE_TYPE_FAILED)
 
 /**
@@ -192,6 +210,10 @@ fun workersBusy(lead: Agent, agents: Collection<Agent>, waits: Map<String, Agent
             (a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING || worksInBackground(a, waits[a.id]))
     }
 }
+
+/** What the agent [w] waits on is called: its title, or its run's when it leads one; the host's name for it when it is not known here. */
+fun whoOf(w: AgentWait?, agents: Map<String, Agent>, runs: Map<String, Run>): String =
+    if (w == null) "" else (agents[w.fromId] ?: agents.values.find { w.from.isNotEmpty() && it.name == w.from })?.let { shownName(it, runs[it.runId]) } ?: w.from
 
 private fun aliveByState(a: Agent) = a.state != AgentState.AGENT_STATE_EXITED && a.state != AgentState.AGENT_STATE_RETIRED
 
@@ -214,16 +236,19 @@ fun isStandbyPlanner(a: Agent, agents: Map<String, Agent>): Boolean {
 fun isActive(a: Agent, waiting: Boolean, wait: AgentWait?, keep: Boolean): Boolean {
     if (keep || a.role == AgentRole.AGENT_ROLE_ROOT) return true
     return when (a.state) {
-        AgentState.AGENT_STATE_IDLE -> waiting || holdsOnItsOwn(wait)
+        AgentState.AGENT_STATE_IDLE -> waiting || waitsForMore(wait) || worksInBackground(a, wait)
         AgentState.AGENT_STATE_EXITED, AgentState.AGENT_STATE_RETIRED -> comesBack(a)
         else -> true
     }
 }
 
 /** A plain sentence for what an agent is doing, for the tree row (the desktop's `statusSentence`); an idle one says what it waits on when known. */
-fun statusSentence(a: Agent, wait: AgentWait? = null, workers: Int = 0): String = when (a.state) {
+fun statusSentence(a: Agent, wait: AgentWait? = null, workers: Int = 0, who: String = wait?.from.orEmpty()): String = when (a.state) {
     AgentState.AGENT_STATE_STARTING -> if (wait?.kind == AgentWaitKind.AGENT_WAIT_KIND_DIALOG) waitSentence(wait) else "Starting up"
-    AgentState.AGENT_STATE_IDLE -> if (workers > 0 && wait?.kind != AgentWaitKind.AGENT_WAIT_KIND_DIALOG) "Waiting on $workers ${if (workers == 1) "worker" else "workers"}" else wait?.let(::waitSentence) ?: "Idle"
+    AgentState.AGENT_STATE_IDLE -> when {
+        workers > 0 && wait?.kind != AgentWaitKind.AGENT_WAIT_KIND_DIALOG && wait?.kind != AgentWaitKind.AGENT_WAIT_KIND_AGENTS -> tn("Waiting on {n} agent", "Waiting on {n} agents", workers)
+        else -> wait?.let { waitSentence(it, who) } ?: "Idle"
+    }
     AgentState.AGENT_STATE_WORKING -> "Working"
     AgentState.AGENT_STATE_NEEDS_INPUT -> {
         val why = if (a.stateDetail.isNotEmpty()) ": ${a.stateDetail}" else ""

@@ -12,8 +12,8 @@ use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
-    Account, ActorClass, Agent, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission, Profile, QueuedPrompt,
-    Run, RunDecision, RunStatus, Setting, SettingChanged, Shell, ShellChange, UserNotice, Waiting,
+    Account, ActorClass, Agent, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission, Profile,
+    QueuedPrompt, Run, RunDecision, RunStatus, Setting, SettingChanged, Shell, ShellChange, UserNotice, Waiting,
 };
 use crate::usage::Usage;
 
@@ -151,8 +151,10 @@ pub struct HostState {
     pub accounts: Arc<Vec<Account>>,
     /// Every row of `ListWaiting`; what waits on the user, joined and counted, is `lists.waiting`.
     pub waiting: Arc<Vec<Waiting>>,
-    /// What each idle agent waits on, by agent id.
+    /// What each idle agent waits on, by agent id. One of no kind: its turn has just ended and the host was not asked yet.
     pub agent_waits: Map<AgentWait>,
+    /// The host answered the last time it was asked for them.
+    waits_read: bool,
     /// Each change worker's pull requests, by agent id.
     pub pull_requests: Map<AgentPullRequests>,
     /// Why GitHub can't be read on the host (`no_gh`, `not_logged_in`); empty when it can.
@@ -328,15 +330,18 @@ impl HostState {
                 }
             }
             Payload::AgentSpawned(p) => self.put_agent(p.agent.as_ref()),
-            Payload::AgentStateChanged(p) => agent(self, &|a| {
-                a.state = p.to;
-                a.state_detail.clone_from(&p.detail);
-                a.needs_input = p.needs_input;
-                // Gone quiet is no activity.
-                if p.to() != AgentState::Unknown {
-                    a.last_activity = e.time.or(a.last_activity);
-                }
-            }),
+            Payload::AgentStateChanged(p) => {
+                self.turn_changed(&e.agent_id, p.to());
+                agent(self, &|a| {
+                    a.state = p.to;
+                    a.state_detail.clone_from(&p.detail);
+                    a.needs_input = p.needs_input;
+                    // Gone quiet is no activity.
+                    if p.to() != AgentState::Unknown {
+                        a.last_activity = e.time.or(a.last_activity);
+                    }
+                });
+            }
             Payload::AgentExited(p) => agent(self, &|a| {
                 a.set_state(AgentState::Exited);
                 a.exit_code = p.exit_code;
@@ -735,7 +740,24 @@ impl HostState {
     }
 
     pub(crate) fn set_agent_waits(&mut self, rows: Vec<AgentWaitRow>) {
+        self.waits_read = true;
         replace_map(&mut self.agent_waits, rows.into_iter().filter_map(|r| Some((r.agent_id, r.wait?))));
+    }
+
+    /// The host could not say them: an agent whose turn ended meanwhile is idle, as far as anyone knows.
+    pub(crate) fn agent_waits_failed(&mut self) {
+        self.waits_read = false;
+        retain(&mut self.agent_waits, |_, w| w.kind() != AgentWaitKind::Unspecified);
+    }
+
+    /// A wait is of the turn before it. Until the host says the new one, which it is asked at once, the agent is not
+    /// shown as idle for a moment: it may be waiting.
+    fn turn_changed(&mut self, agent: &str, to: AgentState) {
+        if to != AgentState::Idle {
+            retain(&mut self.agent_waits, |id, _| id != agent);
+        } else if self.waits_read && self.agents.get(agent).is_some_and(|a| a.state() == AgentState::Working) {
+            put(&mut self.agent_waits, agent, AgentWait::default());
+        }
     }
 
     /// The pull requests as listed. The agents of a run whose listing failed keep what was known of them.
