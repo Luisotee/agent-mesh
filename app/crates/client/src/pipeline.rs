@@ -2,12 +2,13 @@
 //! (`web/src/pipeline.ts`): for each worker that changes code, where it is on the road to a merged pull request, in
 //! five steps, and what it does there. A smooth percentage would be invented; the steps are not.
 
+use crate::en;
 use crate::lists::{Stage, has_stopped, held_for_lead, is_alive};
 use crate::proto::{AgentPhase, AgentRole, AgentStage, AgentState, OverviewAgent, PendingPermission, PullRequest, RunOverview};
 use crate::state::HostState;
 use crate::words::{self, short_name_of};
 
-pub const STEPS: [&str; 5] = ["Plan", "Build", "Review", "Checks", "Merged"];
+pub const STEPS: [&str; 5] = [en!("Plan"), en!("Build"), en!("Review"), en!("Checks"), en!("Merged")];
 
 const PLAN: usize = 0;
 const BUILD: usize = 1;
@@ -74,15 +75,15 @@ fn task(a: &OverviewAgent, said: Option<&str>, rests: bool, repo: &str) -> Task 
         },
     };
     if let Some(p) = pr.filter(|p| p.state == "merged") {
-        (out.at, out.word, out.doing, out.over, out.rank) = (Some(STEPS.len()), "Merged".into(), format!("#{} merged", p.number), true, 5);
+        (out.at, out.word, out.doing, out.over, out.rank) = (Some(STEPS.len()), en!("Merged").into(), en!("#{number} merged", number = p.number), true, 5);
         return out;
     }
     // No pull request: a worker that reported has done its job; an idle one waits for a task.
     if pr.is_none() && matches!(stage, AgentStage::Done | AgentStage::Unspecified) {
         if rests && (stage == AgentStage::Done || !a.report.is_empty()) {
-            (out.word, out.doing, out.over, out.rank) = ("Finished".into(), line(&[&a.report, &a.stage_detail, &a.about]), true, 4);
+            (out.word, out.doing, out.over, out.rank) = (en!("Finished").into(), line(&[&a.report, &a.stage_detail, &a.about]), true, 4);
         } else {
-            out.word = said.map_or_else(|| if a.state() == AgentState::Starting { "Starting".into() } else { "Idle".into() }, str::to_owned);
+            out.word = said.map_or_else(|| if a.state() == AgentState::Starting { en!("Starting").into() } else { en!("Idle").into() }, str::to_owned);
             // The word already says it: a line that only repeats it, or says the same in other words, is left out.
             let now = if said.is_some_and(without_road) { "" } else { a.now.as_str() };
             out.doing = Some(line(&[now, &a.about])).filter(|d| !d.eq_ignore_ascii_case(&out.word)).unwrap_or_default();
@@ -91,12 +92,12 @@ fn task(a: &OverviewAgent, said: Option<&str>, rests: bool, repo: &str) -> Task 
         return out;
     }
     let word = match stage {
-        AgentStage::Planning => "Planning",
-        AgentStage::Building => "Building",
-        AgentStage::Review => "Review",
-        AgentStage::Checks => "Checks",
-        AgentStage::NeedsYou => "Needs you",
-        AgentStage::Failed => "Failed",
+        AgentStage::Planning => en!("Planning"),
+        AgentStage::Building => en!("Building"),
+        AgentStage::Review => en!("Review"),
+        AgentStage::Checks => en!("Checks"),
+        AgentStage::NeedsYou => en!("Needs you"),
+        AgentStage::Failed => en!("Failed"),
         AgentStage::Done | AgentStage::Unspecified => "",
     };
     out.word = word.into();
@@ -107,7 +108,7 @@ fn task(a: &OverviewAgent, said: Option<&str>, rests: bool, repo: &str) -> Task 
         AgentStage::Building => {
             // Review feedback or a failed check sent it back to the branch: the pointer stays where the work is.
             if pr.is_some() {
-                out.word = "Fixing".into();
+                out.word = en!("Fixing").into();
             }
             out.doing = line(&[&a.now, &a.stage_detail, &a.about]);
             BUILD
@@ -138,19 +139,20 @@ fn task(a: &OverviewAgent, said: Option<&str>, rests: bool, repo: &str) -> Task 
         }
         // Done with its pull request open: ready for the lead to merge, unless its checks say otherwise.
         AgentStage::Done | AgentStage::Unspecified => {
-            out.doing = if checks.is_empty() { format!("#{number}") } else { format!("#{number} · checks {checks}") };
             let (at, word) = match checks {
-                "failing" => (CHECKS, "Checks failing"),
-                "pending" => (CHECKS, "Checks"),
-                _ => (MERGE, if pr.is_some_and(|p| p.held) { "Held by you" } else { "Ready to merge" }),
+                "failing" => (CHECKS, en!("Checks failing")),
+                "pending" => (CHECKS, en!("Checks")),
+                _ => (MERGE, if pr.is_some_and(|p| p.held) { en!("Held by you") } else { en!("Ready to merge") }),
             };
             out.word = word.into();
             // The agent's own word stands beside its title, so what its pull request waits for goes in the line.
-            if !a.reviewed {
-                out.doing.push_str(" · not reviewed");
-            } else if at == MERGE {
-                out.doing.push_str(if word == "Held by you" { " · held by you" } else { " · ready to merge" });
-            }
+            let tail = match () {
+                () if !a.reviewed => Tail::NotReviewed,
+                () if at != MERGE => Tail::None,
+                () if word == "Held by you" => Tail::Held,
+                () => Tail::Ready,
+            };
+            out.doing = done_line(number, checks, tail);
             at
         }
     };
@@ -175,6 +177,28 @@ fn asks(p: &PendingPermission) -> String {
         Some(q) => line(&[&q.question]),
         None if p.summary.is_empty() => p.tool.clone(),
         None => line(&[&format!("{}: {}", p.tool, p.summary)]),
+    }
+}
+
+/// What a finished agent's pull request still waits for.
+enum Tail {
+    None,
+    NotReviewed,
+    Held,
+    Ready,
+}
+
+/// The line of a finished agent's pull request, each a whole text so it can be translated.
+fn done_line(number: impl std::fmt::Display, checks: &str, tail: Tail) -> String {
+    match (checks.is_empty(), tail) {
+        (true, Tail::None) => format!("#{number}"),
+        (true, Tail::NotReviewed) => en!("#{number} · not reviewed", number = number),
+        (true, Tail::Held) => en!("#{number} · held by you", number = number),
+        (true, Tail::Ready) => en!("#{number} · ready to merge", number = number),
+        (false, Tail::None) => en!("#{number} · checks {checks}", number = number, checks = checks),
+        (false, Tail::NotReviewed) => en!("#{number} · checks {checks} · not reviewed", number = number, checks = checks),
+        (false, Tail::Held) => en!("#{number} · checks {checks} · held by you", number = number, checks = checks),
+        (false, Tail::Ready) => en!("#{number} · checks {checks} · ready to merge", number = number, checks = checks),
     }
 }
 
@@ -239,8 +263,8 @@ pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
             title: short_name_of("", &p.agent_name, own(&pr.agent_id)),
             about: String::new(),
             at: Some(STEPS.len()),
-            word: "Merged".into(),
-            doing: format!("#{} merged", pr.number),
+            word: en!("Merged").into(),
+            doing: en!("#{number} merged", number = pr.number),
             needs: false,
             failed: false,
             over: true,

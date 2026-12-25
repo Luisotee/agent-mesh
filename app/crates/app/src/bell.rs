@@ -19,6 +19,7 @@ use crate::pages::kit::minutes_ago;
 use crate::parts::{self, Tip as _};
 use crate::shell::Shell;
 use crate::theme::{self, Rail};
+use agent_mesh_client::t;
 
 pub struct BellState {
     /// The panel while it is open.
@@ -197,10 +198,10 @@ impl Shell {
         let count = self.bell_lines(&self.read_marks()).count();
         let on = self.bell.open.is_some();
         let trigger = parts::plain("bell", 10., on.then_some(rail.soft), cx)
-            .accessibility_label(SharedString::from(if count == 0 { "Notifications".to_owned() } else { format!("Notifications, {count} new or waiting") }))
+            .accessibility_label(SharedString::from(if count == 0 { t!("Notifications").to_owned() } else { t!("Notifications, {count} new or waiting", count = count) }))
             .size(px(34.))
             // The tooltip would lie over the open panel.
-            .when(!on, |b| b.tip("Notifications"))
+            .when(!on, |b| b.tip(t!("Notifications")))
             .child(parts::icon(IconName::Bell, 18.).text_color(if on { rail.fg } else { rail.muted }))
             .when(count > 0, |b| {
                 let words = if count > 99 { "99+".to_owned() } else { count.to_string() };
@@ -269,23 +270,23 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
         .collect();
 
     let settings = me.clone();
-    let head = h_flex().items_center().justify_between().pl(px(8.)).child(div().text_size(px(14.5)).font_weight(FontWeight::BOLD).child("Notifications")).child(
+    let head = h_flex().items_center().justify_between().pl(px(8.)).child(div().text_size(px(14.5)).font_weight(FontWeight::BOLD).child(t!("Notifications"))).child(
         parts::plain("bell-settings", 8., None, cx)
-            .accessibility_label("Notification settings")
-            .tip("Notification settings")
+            .accessibility_label(t!("Notification settings"))
+            .tip(t!("Notification settings"))
             .size(px(28.))
             .child(parts::icon(IconName::Settings, 16.).text_color(rail.muted))
             .on_click(move |_, window, cx| {
                 settings.update(cx, |shell, cx| {
                     shell.close_bell(window, cx);
-                    shell.section = Some("Notifications".to_owned());
+                    shell.section = Some("Notifications".to_owned()); // lang:ok a settings group's key
                     shell.open_screen(Screen::Settings, window, cx);
                 });
             }),
     );
 
     let title = |words: &str, color: Hsla| div().px(px(8.)).pt(px(8.)).pb(px(2.)).text_size(px(12.)).font_weight(FontWeight::BOLD).text_color(color).child(words.to_owned()).into_any_element();
-    let parts_of: [(&[Line], &str, Hsla); 2] = [(&bell.waiting, "Waiting for you", rail.needtx), (&bell.new, "New", rail.fg)];
+    let parts_of: [(&[Line], &str, Hsla); 2] = [(&bell.waiting, t!("Waiting for you"), rail.needtx), (&bell.new, t!("New"), rail.fg)];
     let mut children = Vec::new();
     let mut row = 0;
     for (part, (lines, words, color)) in parts_of.into_iter().enumerate() {
@@ -345,7 +346,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
         .max_h(window_height * 0.7)
         .gap(px(4.))
         .child(head)
-        .when(rows(&bell).next().is_none(), |el| el.child(div().px(px(8.)).py(px(10.)).text_size(px(13.)).text_color(rail.muted).child("Nothing new")))
+        .when(rows(&bell).next().is_none(), |el| el.child(div().px(px(8.)).py(px(10.)).text_size(px(13.)).text_color(rail.muted).child(t!("Nothing new"))))
         .child(v_flex().id("bell-rows").flex_1().min_h_0().overflow_y_scroll().track_scroll(&scroll).gap(px(1.)).children(children))
         .into_any_element()
 }

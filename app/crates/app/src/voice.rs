@@ -13,6 +13,7 @@ use crate::pages::kit;
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
+use agent_mesh_client::t;
 
 #[derive(Default)]
 pub enum Dictation {
@@ -49,11 +50,11 @@ impl Shell {
         let recording = here && matches!(self.dictation, Dictation::Recording { .. });
         let busy = !self.dictation.key().is_none_or(|_| recording);
         let name = if recording {
-            "Stop recording"
+            t!("Stop recording")
         } else if here {
-            "Writing it out"
+            t!("Writing it out")
         } else {
-            "Voice message"
+            t!("Voice message")
         };
         let (key, agent, input) = (key.to_owned(), agent.to_owned(), input.clone());
         // While it records, the stop says what it stops: a red pill, not one more square among the round buttons.
@@ -65,7 +66,7 @@ impl Shell {
                 .text_color(rail.onneed)
                 .font_weight(FontWeight::BOLD)
                 .child(parts::icon(IconName::Square, 14.).text_color(rail.onneed))
-                .child("Stop recording")
+                .child(t!("Stop recording"))
         } else {
             h_flex().w(px(34.)).justify_center().child(parts::icon(IconName::Mic, 18.).text_color(rail.muted))
         };

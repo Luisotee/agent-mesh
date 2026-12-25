@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use std::cell::{Cell, RefCell};
 
 use agent_mesh_client::is_web_link;
+use agent_mesh_client::{en, lang, t, tn};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Icon;
@@ -304,7 +305,7 @@ fn arc_svg(size: f32, from: f32, sweep: f32, width: f32) -> Svg {
 }
 
 /// The parts of a worker's task, as its ring says them.
-const STEPS: [&str; 4] = ["plan", "build", "review", "checks"];
+const STEPS: [&str; 4] = [en!("plan"), en!("build"), en!("review"), en!("checks")];
 
 /// A button that draws only what it is given: a row, a tile or a chip of the design, reached by
 /// keyboard and named for screen readers like any button.
@@ -388,12 +389,12 @@ impl Badge {
     pub fn word(self) -> &'static str {
         match self {
             Badge::None => "",
-            Badge::Need => "Needs you",
-            Badge::Done => "Finished",
-            Badge::Pause | Badge::Stopped => "Stopped",
-            Badge::Failed => "Failed",
-            Badge::Later => "Waiting",
-            Badge::Idle => "Idle",
+            Badge::Need => en!("Needs you"),
+            Badge::Done => en!("Finished"),
+            Badge::Pause | Badge::Stopped => en!("Stopped"),
+            Badge::Failed => en!("Failed"),
+            Badge::Later => en!("Waiting"),
+            Badge::Idle => en!("Idle"),
         }
     }
 }
@@ -491,7 +492,8 @@ impl RenderOnce for Avatar {
         let badge = (size * 0.36).round().max(16.);
         let several = (self.questions > 1).then_some(self.questions);
         let state = if several.is_some() { Badge::Need } else { self.badge };
-        let words = several.map_or_else(|| self.said.unwrap_or_else(|| state.word().into()), |n| format!("{n} need you").into());
+        let words: SharedString =
+            several.map_or_else(|| self.said.map_or_else(|| lang::tr(state.word()).into_owned().into(), |said| lang::tr(&said).into_owned().into()), |n| tn!("{n} need you", "{n} need you", n).into());
         let mark = several.map_or_else(|| "!".to_owned(), |n| n.to_string());
         let badge_dot = |fill: Hsla, child: AnyElement| {
             div().id("badge").absolute().right(px(-2.)).bottom(px(-2.)).size(px(badge)).rounded_full().bg(fill).flex().items_center().justify_center().child(child).tip(words.clone())
@@ -518,8 +520,8 @@ impl RenderOnce for Avatar {
         let ring = self.step.map(|(step, color)| {
             let now = if state == Badge::Need { rail.need } else { rail.fg };
             let said = match STEPS.get(usize::from(step.saturating_sub(1))) {
-                Some(word) => format!("Step {step} of 4: {word}"),
-                None => "All four steps done".to_owned(),
+                Some(word) => t!("Step {step} of 4: {word}", step = step, word = lang::tr(word)),
+                None => t!("All four steps done").to_owned(),
             };
             let arcs = (1..=4u8).map(move |part| {
                 let color = match part.cmp(&step) {

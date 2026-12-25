@@ -19,10 +19,11 @@ use crate::parts;
 use crate::picker::Target;
 use crate::shell::Shell;
 use crate::theme::Rail;
+use agent_mesh_client::{en, lang, t, tn};
 
 /// The sources in the order they are listed; one not named here comes after them.
-const ORDER: [&str; 9] = ["Claude", "Antigravity", "OpenCode Go", "OpenCode free", "OpenCode Zen", "Copilot", "Grok", "Local", "Codex"];
-const RECENT: &str = "Recent";
+const ORDER: [&str; 9] = ["Claude", "Antigravity", "OpenCode Go", "OpenCode free", "OpenCode Zen", "Copilot", "Grok", "Local", "Codex"]; // lang:ok names
+const RECENT: &str = en!("Recent");
 
 /// One CLI that can run a model, and the id it knows it by.
 #[derive(Clone)]
@@ -53,12 +54,12 @@ struct Source {
 
 pub fn cli_title(kind: &str) -> &str {
     match kind {
-        "claude" => "Claude",
-        "agy" => "Antigravity",
-        "opencode" => "OpenCode",
-        "copilot" => "Copilot",
-        "codex" => "Codex",
-        "cursor" => "Grok",
+        "claude" => "Claude",     // lang:ok a name
+        "agy" => "Antigravity",   // lang:ok a name
+        "opencode" => "OpenCode", // lang:ok a name
+        "copilot" => "Copilot",   // lang:ok a name
+        "codex" => "Codex",       // lang:ok a name
+        "cursor" => "Grok",       // lang:ok a name
         other => other,
     }
 }
@@ -66,9 +67,9 @@ pub fn cli_title(kind: &str) -> &str {
 /// The source a model draws from, and what to say beside its name.
 fn source_of(kind: &str, pool: &str, id: &str) -> (String, &'static str) {
     match pool {
-        "Local engine" => ("Local".into(), ""),
+        "Local engine" => (en!("Local").into(), ""),
         "OpenCode Go" | "OpenCode free" => (pool.into(), ""),
-        p if p.starts_with("OpenCode Zen") => ("OpenCode Zen".into(), "pay per use"),
+        p if p.starts_with("OpenCode Zen") => ("OpenCode Zen".into(), en!("pay per use")), // lang:ok a name
         // Another provider OpenCode reaches.
         p if kind == "opencode" && id.split_once('/').is_some_and(|(provider, _)| provider == p) => (capitalized(p), ""),
         _ => (cli_title(kind).into(), ""),
@@ -87,7 +88,7 @@ pub fn mark_of(source: &str) -> &'static str {
         "Copilot" => "copilot",
         "Codex" => "codex",
         "Grok" => "xai",
-        "Local" => "local",
+        "Local" => "local", // lang:ok a key
         s if s.starts_with("OpenCode") => "opencode",
         _ => "",
     }
@@ -100,11 +101,11 @@ fn sources(state: &HostState, clis: &[agent_mesh_client::proto::CliModels], kind
     for cli in choices(clis, kind, model) {
         let why = cli.refused.clone().unwrap_or_default();
         if why.contains("not installed") {
-            absent.push((cli.kind.clone(), ("Not installed", "Install")));
+            absent.push((cli.kind.clone(), (en!("Not installed"), en!("Install"))));
             continue;
         }
         if why.contains("not logged in") {
-            absent.push((cli.kind.clone(), ("Not logged in", "Log in")));
+            absent.push((cli.kind.clone(), (en!("Not logged in"), en!("Log in"))));
             continue;
         }
         for pool in cli.pools {
@@ -330,7 +331,7 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
                 let pick = at.map(|a| picks[a].0.clone());
                 let way = model.ways.iter().find(|w| Some(&w.id) == pick.as_ref().map(|p| &p.id)).or(model.ways.first());
                 let refused = pick.is_none().then(|| way.and_then(|w| w.refused.clone())).flatten();
-                let hint = way.map(|w| w.hint.clone()).filter(|h| !h.is_empty() && h != "default").map(|h| if h == "not listed now" { "Not listed".to_owned() } else { h });
+                let hint = way.map(|w| w.hint.clone()).filter(|h| !h.is_empty() && h != "default").map(|h| if h == "not listed now" { t!("Not listed").to_owned() } else { h });
                 // A refused row says so in a word; the host's whole reason is its tooltip.
                 let hint = refused.as_deref().map(refusal_word).or(hint).unwrap_or(tag);
                 let current = model.ways.iter().any(|w| w.current) && !(words.is_empty() && at.is_none());
@@ -380,7 +381,7 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
             }
         })
         .children(drawn)
-        .when(empty, |el| el.child(div().p(px(16.)).text_color(rail.muted).child("No model matches")));
+        .when(empty, |el| el.child(div().p(px(16.)).text_color(rail.muted).child(t!("No model matches"))));
 
     let step = |by: isize| {
         let (me, lines): (Entity<Shell>, Vec<usize>) = (me.clone(), picks.iter().map(|p| p.1).collect());
@@ -430,7 +431,7 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
                 .border_b_1()
                 .border_color(rail.line)
                 .child(parts::icon(IconName::Search, 17.).text_color(rail.muted))
-                .child(div().flex_1().min_w_0().child(Input::new(&search).appearance(false).aria_label(SharedString::from(format!("Search {total} models"))))),
+                .child(div().flex_1().min_w_0().child(Input::new(&search).appearance(false).aria_label(SharedString::from(tn!("Search {n} model", "Search {n} models", total))))),
         )
         .child(h_flex().flex_1().min_h_0().items_stretch().child(index).child(list))
         .into_any_element()
@@ -441,7 +442,7 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
 fn heading(me: &Entity<Shell>, source: Option<&Source>, picked: &HashMap<String, String>, kind: &str, account_of: &impl Fn(&Source) -> String, state: &HostState, rail: &Rail, cx: &App) -> AnyElement {
     let row = h_flex().w_full().flex_none().items_center().gap(px(8.)).px(px(10.)).pt(px(12.)).pb(px(4.)).text_size(px(13.));
     let Some(source) = source else {
-        return row.child(div().font_weight(FontWeight::BOLD).child(RECENT)).into_any_element();
+        return row.child(div().font_weight(FontWeight::BOLD).child(lang::tr(RECENT).into_owned())).into_any_element();
     };
     let chosen = via(source, picked, kind);
     let account = account_of(source);
@@ -449,7 +450,7 @@ fn heading(me: &Entity<Shell>, source: Option<&Source>, picked: &HashMap<String,
         h_flex().gap(px(2.)).children(source.clis.iter().map(|cli| {
             let on = cli == chosen;
             let (me, name, cli) = (me.clone(), source.name.clone(), cli.clone());
-            let tip = SharedString::from(format!("Run in {}", cli_title(&cli)));
+            let tip = SharedString::from(t!("Run in {cli}", cli = cli_title(&cli)));
             parts::plain(SharedString::from(format!("via-{name}-{cli}")), 7., on.then_some(rail.sel), cx)
                 .accessibility_label(tip.clone())
                 .tip(tip)
@@ -474,7 +475,7 @@ fn heading(me: &Entity<Shell>, source: Option<&Source>, picked: &HashMap<String,
             None => name,
         };
         parts::plain(SharedString::from(format!("account-{source_name}-{id}")), 7., on.then_some(rail.sel), cx)
-            .accessibility_label(SharedString::from(format!("Account {text}")))
+            .accessibility_label(SharedString::from(t!("Account {name}", name = text)))
             .child(div().px(px(7.)).py(px(2.)).text_size(px(12.)).text_color(if on { rail.fg } else { rail.muted }).child(text))
             .on_click(move |_, _, cx| {
                 me.update(cx, |this, cx| {
@@ -485,18 +486,21 @@ fn heading(me: &Entity<Shell>, source: Option<&Source>, picked: &HashMap<String,
     });
     let manage = (source.name == "Local").then(|| {
         let me = me.clone();
-        parts::plain("local-models", 7., None, cx).accessibility_label("Local models").tip("Local models").size(px(24.)).child(parts::icon(IconName::Settings, 14.).text_color(rail.muted)).on_click(
-            move |_, window, cx| {
+        parts::plain("local-models", 7., None, cx)
+            .accessibility_label(t!("Local models"))
+            .tip(t!("Local models"))
+            .size(px(24.))
+            .child(parts::icon(IconName::Settings, 14.).text_color(rail.muted))
+            .on_click(move |_, window, cx| {
                 me.update(cx, |this, cx| {
                     this.picker.open = None;
-                    this.section = Some("Local models".to_owned());
+                    this.section = Some(en!("Local models").to_owned());
                     this.open_screen(Screen::Settings, window, cx);
                 });
-            },
-        )
+            })
     });
-    row.child(div().font_weight(FontWeight::BOLD).child(source.name.clone()))
-        .child(div().text_size(px(12.)).text_color(rail.muted).child(source.note))
+    row.child(div().font_weight(FontWeight::BOLD).child(lang::tr(&source.name).into_owned()))
+        .child(div().text_size(px(12.)).text_color(rail.muted).child(lang::tr(source.note).into_owned()))
         .child(div().flex_1())
         .children(ways)
         .children(chips)
@@ -515,18 +519,18 @@ fn off_row(me: &Entity<Shell>, source: &Source, rail: &Rail, cx: &App) -> AnyEle
         .gap(px(10.))
         .px(px(10.))
         .h(px(34.))
-        .child(div().flex_1().text_size(px(13.5)).text_color(rail.muted).child(what))
+        .child(div().flex_1().text_size(px(13.5)).text_color(rail.muted).child(lang::tr(what).into_owned()))
         .child(
             parts::plain(SharedString::from(format!("off-{name}")), 8., Some(rail.soft), cx)
-                .accessibility_label(SharedString::from(format!("{action} {name}")))
+                .accessibility_label(SharedString::from(if action == "Install" { t!("Install {name}", name = name) } else { t!("Log in {name}", name = name) }))
                 .on_click(move |_, window, cx| {
                     me.update(cx, |this, cx| {
                         this.picker.open = None;
                         this.open_operator(window, cx);
-                        this.ask_operator(format!("{action} {name} on this computer."), window, cx);
+                        this.ask_operator(/* lang:ok read by the agent */ format!("{action} {name} on this computer."), window, cx);
                     });
                 })
-                .child(div().px(px(12.)).py(px(4.)).text_size(px(13.)).child(action)),
+                .child(div().px(px(12.)).py(px(4.)).text_size(px(13.)).child(lang::tr(action).into_owned())),
         )
         .into_any_element()
 }

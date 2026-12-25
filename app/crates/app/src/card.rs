@@ -18,6 +18,7 @@ use crate::look;
 use crate::parts::{self, Avatar, Badge};
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
+use agent_mesh_client::t;
 
 impl Shell {
     pub(crate) fn render_card(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -64,13 +65,13 @@ impl Shell {
             return None;
         }
         let button = if self.splits() {
-            kit::button("split-close", "Close split view", None, cx).on_click(cx.listener(|this, _, _, cx| {
+            kit::button("split-close", t!("Close split view"), None, cx).on_click(cx.listener(|this, _, _, cx| {
                 this.nav.split = false;
                 cx.notify();
             }))
         } else {
             let id = has_stopped(agent).then(|| agent.id.clone())?;
-            kit::button("terminal-resume", "Resume", Some(IconName::Play), cx).on_click(cx.listener(move |this, _, window, cx| this.resume(&id, window, cx)))
+            kit::button("terminal-resume", t!("Resume"), Some(IconName::Play), cx).on_click(cx.listener(move |this, _, window, cx| this.resume(&id, window, cx)))
         };
         Some(h_flex().flex_none().justify_end().px(px(12.)).pb(px(12.)).child(button).into_any_element())
     }
@@ -87,7 +88,7 @@ impl Shell {
         let entry = self.entry(&entries);
         let tone = if operator { crate::theme::quiet_tone() } else { self.tone() };
         let title = if operator {
-            "Operator".to_owned()
+            t!("Operator").to_owned()
         } else {
             match (&self.nav.agent, lead) {
                 (None, Some(l)) if !l.run.title.is_empty() => l.run.title.clone(),
@@ -182,8 +183,8 @@ impl Shell {
             )
             .child(
                 parts::plain("terminal", 10., Some(if self.nav.terminal { rail.accent } else { rail.soft }), cx)
-                    .accessibility_label("Terminal")
-                    .tip("Terminal (Ctrl+Shift+J)")
+                    .accessibility_label(t!("Terminal"))
+                    .tip(t!("Terminal (Ctrl+Shift+J)"))
                     .selected(self.nav.terminal)
                     .size(px(38.))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -223,7 +224,7 @@ impl Shell {
             Err(e) => {
                 self.terminal = None;
                 self.nav.terminal = false;
-                window.toast(kit::failed(&format!("The terminal couldn't start: {e}")), cx);
+                window.toast(kit::failed(&t!("The terminal couldn't start: {e}", e = e)), cx);
             }
         }
     }

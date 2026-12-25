@@ -5,6 +5,7 @@ use crate::entries::link_items;
 use crate::toast::Toast;
 use crate::toast::Toasting as _;
 use agent_mesh_client::proto::{HoldPullRequestRequest, MessageType, PullRequest, SendMessageRequest};
+use agent_mesh_client::t;
 use agent_mesh_client::{Host, is_web_link};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -54,11 +55,11 @@ impl Render for View {
         all.sort_by_key(|(p, ..)| std::cmp::Reverse(p.number));
         let problem = match state.github_problem.as_str() {
             "" => None,
-            "no_gh" => Some("The host has no GitHub CLI (gh), so pull requests can't be read"),
-            _ => Some("The host's GitHub CLI is not logged in: run gh auth login there"),
+            "no_gh" => Some(t!("The host has no GitHub CLI (gh), so pull requests can't be read")),
+            _ => Some(t!("The host's GitHub CLI is not logged in: run gh auth login there")),
         };
         if all.is_empty() {
-            let words = problem.unwrap_or("No pull request from the runs here");
+            let words = problem.unwrap_or(t!("No pull request from the runs here"));
             return page(Screen::PullRequests, [], empty(IconName::GitPullRequest, words, cx), cx);
         }
         let mut sections = Vec::new();
@@ -66,7 +67,7 @@ impl Render for View {
             sections.push(kit::group(vec![kit::nothing(words, cx)], cx));
         }
         let (open, done): (Vec<_>, Vec<_>) = all.into_iter().partition(|(p, ..)| p.state != "merged" && p.state != "closed");
-        for (name, list) in [("Open", open), ("Merged and closed", done)] {
+        for (name, list) in [(t!("Open", "state"), open), (t!("Merged and closed"), done)] {
             if !list.is_empty() {
                 let rows: Vec<AnyElement> = list.iter().map(|(p, id, agent)| row(self.ctx.host.as_ref(), p, id, agent, cx)).collect();
                 sections.push(kit::section(name, Some(rows.len()), None, rows, cx));
@@ -100,27 +101,27 @@ pub(super) fn row<V: 'static>(host: Option<&Host>, p: &PullRequest, agent_id: &s
         } else {
             rail.muted
         };
-        row = row.chip(kit::tinted(format!("checks {checks}"), color, cx));
+        row = row.chip(kit::tinted(t!("checks {checks}", checks = checks), color, cx));
     }
     if !p.review_class.is_empty() && p.review_class != "normal" {
         row = row.chip(kit::chip(p.review_class.clone(), cx));
     }
     if p.held {
-        row = row.chip(kit::tinted("held", rail.needtx, cx));
+        row = row.chip(kit::tinted(t!("held"), rail.needtx, cx));
     }
     let open = p.state.as_str() != "merged" && p.state.as_str() != "closed";
     if let Some(host) = host.cloned().filter(|_| open) {
         let (url, held) = (p.url.clone(), p.held);
         let hold_host = host.clone();
-        let hold = kit::button(SharedString::from(format!("hold-{url}")), if held { "Release" } else { "Hold" }, Some(if held { IconName::Play } else { IconName::Pause }), cx)
-            .accessibility_label(SharedString::from(format!("{} pull request {}", if held { "Release" } else { "Hold" }, p.number)))
+        let hold = kit::button(SharedString::from(format!("hold-{url}")), if held { t!("Release") } else { t!("Hold") }, Some(if held { IconName::Play } else { IconName::Pause }), cx)
+            .accessibility_label(SharedString::from(if held { t!("Release pull request {n}", n = p.number) } else { t!("Hold pull request {n}", n = p.number) }))
             .on_click(cx.listener(move |_, _, window, cx| {
                 let call = hold_host.api().hold_pull_request(HoldPullRequestRequest { url: url.clone(), release: held, ..Default::default() });
                 kit::act(call, window, cx, |_, _, _, _| {});
             }));
         let (to, who, url, number) = (agent_id.to_owned(), agent.to_owned(), p.url.clone(), p.number);
-        let comment = kit::button(SharedString::from(format!("comment-{url}")), "Comment", Some(IconName::MessageSquare), cx)
-            .accessibility_label(SharedString::from(format!("Comment on pull request {number}")))
+        let comment = kit::button(SharedString::from(format!("comment-{url}")), t!("Comment"), Some(IconName::MessageSquare), cx)
+            .accessibility_label(SharedString::from(t!("Comment on pull request {number}", number = number)))
             .on_click(move |_, window, cx| {
                 let about = if url.is_empty() { format!("PR #{number}") } else { url.clone() };
                 comment_form(host.clone(), to.clone(), &who, about, window, cx);
@@ -130,8 +131,8 @@ pub(super) fn row<V: 'static>(host: Option<&Host>, p: &PullRequest, agent_id: &s
     if is_web_link(&p.url) {
         let url = p.url.clone();
         row = row.action(
-            kit::button(SharedString::from(format!("open-{url}")), "GitHub", Some(IconName::ExternalLink), cx)
-                .accessibility_label(SharedString::from(format!("Open pull request {} on GitHub", p.number)))
+            kit::button(SharedString::from(format!("open-{url}")), "GitHub" /* lang:ok a name */, Some(IconName::ExternalLink), cx)
+                .accessibility_label(SharedString::from(t!("Open pull request {n} on GitHub", n = p.number)))
                 .on_click(move |_, _, cx| cx.open_url(&url)),
         );
     }
@@ -145,14 +146,15 @@ pub(super) fn row<V: 'static>(host: Option<&Host>, p: &PullRequest, agent_id: &s
 
 /// A comment on a PR goes to the agent that wrote it, as a task: it works in the same conversation, on the same branch.
 fn comment_form(host: Host, to: String, who: &str, about: String, window: &mut Window, cx: &mut App) {
-    let form = FormSpec { title: format!("Comment for {who}"), about: "", verb: "Send", fields: vec![Field::text("body", "What to change", 6, "")] };
+    let form = FormSpec { title: t!("Comment for {who}", who = who), about: "", verb: t!("Send"), fields: vec![Field::text("body", t!("What to change"), 6, "")] };
     let save = move |v: &kit::Values| {
         let body = v.text("body");
         if body.is_empty() {
-            return Err("Write a comment.".into());
+            return Err(t!("Write a comment.").into());
         }
-        let request = SendMessageRequest { to: to.clone(), r#type: MessageType::Task.into(), body: format!("Comment on {about}:\n\n{body}"), ..Default::default() };
+        let request =
+            SendMessageRequest { to: to.clone(), r#type: MessageType::Task.into(), /* lang:ok read by the agent */ body: format!("Comment on {about}:\n\n{body}"), ..Default::default() };
         kit::sent(host.api().send_message(request))
     };
-    kit::open_form(form, window, cx, save, |_, window, cx| window.toast(Toast::said("Comment sent"), cx));
+    kit::open_form(form, window, cx, save, |_, window, cx| window.toast(Toast::said(t!("Comment sent")), cx));
 }

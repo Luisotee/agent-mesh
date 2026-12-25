@@ -8,6 +8,7 @@ use crate::chat::Deed;
 use crate::proto::{Agent, AgentPhase, AgentRole, AgentState, AgentWait, AgentWaitKind, Message, MessageType, PendingPermission, Run, RunStatus, Waiting, WaitingKind};
 use crate::state::{HostState, Load, millis};
 use crate::words;
+use crate::{en, t};
 
 /// What waits on the user, one entry per thing to do: its length is the count every badge shows.
 #[derive(Clone, Debug)]
@@ -231,7 +232,7 @@ impl Lists {
     /// its own line. None for one it doesn't list.
     pub(crate) fn called(&self, agent: &Agent) -> Option<String> {
         if self.setup.as_ref().is_some_and(|l| l.run.id == agent.run_id) {
-            return Some("Operator".into());
+            return Some(t!("Operator").into());
         }
         let projects = || self.projects.iter().chain(self.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)));
         let (project, lead) = projects().flat_map(|p| p.leads.iter().chain(&p.earlier).map(move |l| (p, l))).find(|(_, l)| l.run.id == agent.run_id)?;
@@ -753,24 +754,24 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
     let or = |s: String, other: &str| if s.is_empty() { other.to_owned() } else { s };
     match stage {
         Some(Stage::NeedsYou) => match (f.prompt, f.ask.map(Waiting::kind)) {
-            (Some(p), _) => or(first(p.questions.first().map_or(&p.summary, |q| &q.question)), "Asks you something"),
-            (None, Some(WaitingKind::Plan)) => "plan to approve".into(),
-            (None, Some(WaitingKind::Question)) => or(first(f.ask.and_then(|w| w.message.as_ref()).map_or("", |m| &m.body)), "Asks you something"),
+            (Some(p), _) => or(first(p.questions.first().map_or(&p.summary, |q| &q.question)), en!("Asks you something")),
+            (None, Some(WaitingKind::Plan)) => en!("plan to approve").into(),
+            (None, Some(WaitingKind::Question)) => or(first(f.ask.and_then(|w| w.message.as_ref()).map_or("", |m| &m.body)), en!("Asks you something")),
             // A request the host holds for the user, not a prompt on the agent's screen.
             (None, Some(WaitingKind::Input)) if a.state() != AgentState::NeedsInput => first(f.ask.map_or("", |w| &w.detail)),
-            (None, None) if f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) => "dialog in terminal".into(),
-            _ => or(a.state_detail.clone(), "at a prompt"),
+            (None, None) if f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) => en!("dialog in terminal").into(),
+            _ => or(a.state_detail.clone(), en!("at a prompt")),
         },
-        Some(Stage::Failed) => f.report.map_or_else(|| "ended in an error".into(), |r| first(&r.body)),
-        Some(Stage::Done) => "reported done".into(),
+        Some(Stage::Failed) => f.report.map_or_else(|| en!("ended in an error").into(), |r| first(&r.body)),
+        Some(Stage::Done) => en!("reported done").into(),
         Some(Stage::Review) => match f.helpers.as_slice() {
-            [one] => or(one.about.clone(), "reviewer working"),
-            more => format!("{} helpers working", more.len()),
+            [one] => or(one.about.clone(), en!("reviewer working")),
+            more => en!("{count} helpers working", count = more.len()),
         },
-        Some(Stage::Checks) => or(first(f.wait.map_or("", |w| &w.detail)), "checks pending"),
-        Some(Stage::Planning) => "writing its plan".into(),
+        Some(Stage::Checks) => or(first(f.wait.map_or("", |w| &w.detail)), en!("checks pending")),
+        Some(Stage::Planning) => en!("writing its plan").into(),
         Some(Stage::Building) => match f.wait {
-            Some(w) if w.kind() == AgentWaitKind::Background => "running checks".into(),
+            Some(w) if w.kind() == AgentWaitKind::Background => en!("running checks").into(),
             // The host's detail is the tool it is in.
             _ if a.state_detail.is_empty() => String::new(),
             _ => Deed::of(&a.state_detail).now().to_owned(),

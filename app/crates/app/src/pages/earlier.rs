@@ -2,10 +2,10 @@
 
 use std::collections::HashSet;
 
-use agent_mesh_client::Timestamp;
 use agent_mesh_client::lists::Lead;
 use agent_mesh_client::proto::Agent;
 use agent_mesh_client::words::short_name;
+use agent_mesh_client::{Timestamp, t, tn};
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 
@@ -63,7 +63,7 @@ impl View {
     /// Opens the chat of a run's lead, or of one of its agents.
     fn chat(&self, id: String, of: &str, run: &str, agent: Option<String>, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (shell, run) = (self.ctx.shell.clone(), run.to_owned());
-        kit::button(SharedString::from(id), "Chat", None, cx).accessibility_label(SharedString::from(format!("Chat of {of}"))).on_click(move |_, window, cx| {
+        kit::button(SharedString::from(id), t!("Chat"), None, cx).accessibility_label(SharedString::from(t!("Chat of {name}", name = of))).on_click(move |_, window, cx| {
             let (shell, run, agent) = (shell.clone(), run.clone(), agent.clone());
             window.defer(cx, move |_, cx| {
                 let _ = shell.update(cx, |shell, cx| shell.open_agent(&run, agent.as_deref(), cx));
@@ -78,14 +78,14 @@ impl View {
 
     fn run(&self, lead: &Lead, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let id = lead.run.id.clone();
-        let title = if lead.run.title.is_empty() { "New run".to_owned() } else { lead.run.title.clone() };
+        let title = if lead.run.title.is_empty() { t!("New run").to_owned() } else { lead.run.title.clone() };
         let ms = if lead.last > 0 { lead.last } else { lead.created };
         let ago = kit::ago(Some(Timestamp { seconds: ms / 1000, nanos: 0 }), &self.ctx);
         let agents: Vec<&std::sync::Arc<Agent>> = lead.finished.iter().chain(lead.folded.values().flatten()).collect();
         let open = self.unfolded.contains(&id);
         let mut row = Row::new(IconName::Clock, title.clone(), cx).line(ago);
         if !agents.is_empty() {
-            let words = format!("{} agent{}", agents.len(), if agents.len() == 1 { "" } else { "s" });
+            let words = tn!("{n} agent", "{n} agents", agents.len());
             let of = id.clone();
             row = row.action(kit::button(SharedString::from(format!("agents-{id}")), words, Some(if open { IconName::ChevronDown } else { IconName::ChevronRight }), cx).on_click(cx.listener(
                 move |this, _, _, cx| {
@@ -127,7 +127,7 @@ impl Render for View {
         let (runs, more) = self.runs(cx);
         let state = self.ctx.state();
         let failed = state.closed_error.as_ref().filter(|_| !state.closed_reading).zip(self.ctx.host.clone()).map(|(why, host)| {
-            let why = format!("Some earlier runs couldn't be read: {}", kit::reason(why));
+            let why = t!("Some earlier runs couldn't be read: {why}", why = kit::reason(why));
             kit::problem("closed-again", &why, move |_, _, _| host.load_closed(), cx)
         });
         if runs.is_empty() {
@@ -138,14 +138,14 @@ impl Render for View {
             if more > 0 || self.ctx.state().closed.is_none() || self.ctx.state().closed_reading {
                 return page(Screen::Earlier, [], kit::column([kit::skeleton(3, cx)]), cx);
             }
-            return page(Screen::Earlier, [], empty(IconName::Clock, "No earlier run here", cx), cx);
+            return page(Screen::Earlier, [], empty(IconName::Clock, t!("No earlier run here"), cx), cx);
         }
         let rows = runs.iter().flat_map(|l| self.run(l, cx)).collect();
         let next = (more > 0).then(|| {
             div()
                 .flex()
                 .justify_center()
-                .child(kit::button("more-runs", format!("{more} more"), None, cx).on_click(cx.listener(|this, _, _, cx| {
+                .child(kit::button("more-runs", t!("{more} more", more = more), None, cx).on_click(cx.listener(|this, _, _, cx| {
                     this.shown += STEP;
                     cx.notify();
                 })))

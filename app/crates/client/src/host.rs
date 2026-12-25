@@ -16,6 +16,7 @@ use crate::connection::{Connector, News, backoff};
 use crate::error::{Code, Error, Result};
 use crate::events::{Event, Notice};
 use crate::hosts::HostInfo;
+use crate::lang;
 use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
@@ -636,16 +637,14 @@ impl Keeper {
         match &e.payload {
             // The host decides what notifies, by its own settings, and marks it.
             Some(Payload::UserNotice(n)) if n.notify => {
-                let (mut title, mut body) = (n.title.clone(), n.body.clone());
+                let (mut title, mut body) = (lang::tr(&n.title).into_owned(), lang::tr(&n.body).into_owned());
                 // The host's words begin with the agent's name; the app says what its sidebar says.
                 if let Some(a) = self.state.agents.get(&n.agent_id).filter(|a| !a.name.is_empty())
                     && let Some(called) = self.state.lists.called(a)
                 {
                     // A pull request's notice names its author in the text under the title.
                     for text in [Some(&mut title), (n.kind == "ready").then_some(&mut body)].into_iter().flatten() {
-                        if let Some(rest) = text.strip_prefix(&a.name) {
-                            *text = format!("{called}{rest}");
-                        }
+                        *text = text.replacen(&a.name, &called, 1);
                     }
                 }
                 // Other agents may be named in it too.
@@ -790,7 +789,7 @@ impl Keeper {
             match r {
                 Ok(r) => k.took_closed(r.runs),
                 Err(e) => {
-                    k.state.note(format!("couldn't read the runs that are over: {e}"));
+                    k.state.note(format!("couldn't read the runs that are over: {e}")); // lang:ok: the connection's log stays English
                     k.state.closed_error = Some(e.to_string().into());
                 }
             }
@@ -964,7 +963,7 @@ impl Keeper {
             self.state.agent_waits_failed();
         }
         match failed {
-            Some(e) if self.complained.insert(what) => self.state.note(format!("couldn't read {what:?}: {e}")),
+            Some(e) if self.complained.insert(what) => self.state.note(format!("couldn't read {what:?}: {e}")), // lang:ok: the connection's log stays English
             Some(_) => {}
             None => {
                 self.complained.remove(&what);
@@ -1006,14 +1005,14 @@ impl Keeper {
     fn read_accounts(&mut self) {
         self.then(self.api.list_accounts(ListAccountsRequest::default()), |k, r| match r {
             Ok(r) => k.state.set_accounts(r.accounts),
-            Err(e) => k.state.note(format!("couldn't read the accounts: {e}")),
+            Err(e) => k.state.note(format!("couldn't read the accounts: {e}")), // lang:ok: the connection's log stays English
         });
     }
 
     fn read_profiles(&mut self) {
         self.then(self.api.list_profiles(ListProfilesRequest::default()), |k, r| match r {
             Ok(r) => k.state.set_profiles(r.profiles),
-            Err(e) => k.state.note(format!("couldn't read the profiles: {e}")),
+            Err(e) => k.state.note(format!("couldn't read the profiles: {e}")), // lang:ok: the connection's log stays English
         });
     }
 
@@ -1039,7 +1038,7 @@ impl Keeper {
                 }
                 Err(e) => {
                     k.late_settings.clear();
-                    k.state.note(format!("couldn't read the settings: {e}"));
+                    k.state.note(format!("couldn't read the settings: {e}")); // lang:ok: the connection's log stays English
                 }
             }
         });
@@ -1092,7 +1091,7 @@ impl Keeper {
                     if !complete {
                         k.state.set_message_load(&run, Load::Failed);
                     }
-                    k.state.note(format!("couldn't read a run's messages: {e}"));
+                    k.state.note(format!("couldn't read a run's messages: {e}")); // lang:ok: the connection's log stays English
                     if tries < MESSAGE_RETRIES && e.code != Code::NotFound {
                         k.timers.within(Due::Messages(run), backoff(Duration::from_secs(1), Duration::from_secs(60), tries));
                     }
