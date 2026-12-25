@@ -196,8 +196,8 @@ private fun Header(agent: Agent?, project: ProjectTab?, run: Run?, screen: Agent
                     if (project != null && !lead && agent.repo != screen.row?.leader?.repo) Text(project.name, Modifier.testTag("agent-project"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = LocalTone.current.color, maxLines = 1)
                     ModelMark(agent, Modifier.testTag("agent-model"))
                     // The disc shows that it works or rests; what else there is to say is said in words.
-                    val plain = isWorking(agent) || agent.state == AgentState.AGENT_STATE_IDLE && screen.waits[agent.id]?.let { it.kind == AgentWaitKind.AGENT_WAIT_KIND_MESSAGE } != false && busy == 0
-                    val status = listOfNotNull(if (plain) null else statusSentence(agent, screen.waits[agent.id], busy), agent.hostName.ifEmpty { null }?.let { "on $it" }).joinToString(" ")
+                    val plain = isWorking(agent) || agent.state == AgentState.AGENT_STATE_IDLE && screen.waits[agent.id]?.let { it.kind == AgentWaitKind.AGENT_WAIT_KIND_MESSAGE || it.kind == AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED } != false && busy == 0
+                    val status = listOfNotNull(if (plain) null else statusSentence(agent, screen.waits[agent.id], busy, screen.who), agent.hostName.ifEmpty { null }?.let { "on $it" }).joinToString(" ")
                     if (status.isNotEmpty()) Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (agent.atis.isNotEmpty()) ExperimentIcon("Running in a Claude A/B experiment (atis ${agent.atis})", size = 14.dp)
                 }
