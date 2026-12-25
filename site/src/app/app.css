@@ -11,7 +11,10 @@
   --color-app-soft: rgb(255 255 255 / 0.11);
   --color-app-track: rgb(255 255 255 / 0.17);
   --color-app-mine: #3e3a49;
+  --color-app-field: #26242c;
+  --color-app-fieldline: #4b4855;
   --color-app-ink: #17141c;
+  --color-app-del: #ff9d9d;
   --color-app-need: #ffc93d;
   --color-app-onneed: #2a1f00;
   --color-app-needtx: #ffd76e;

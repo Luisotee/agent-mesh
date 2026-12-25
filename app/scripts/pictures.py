@@ -138,6 +138,8 @@ class Stage:
         """Starts a turn that goes on until the end, so the agent shows as working."""
         agents = self.idle(*names)
         for name in names:
+            # Mail left unread is rung for again, and the line typed for that ends the turn.
+            self.mesh('inbox', by=agents[name]['id'])
             self.mesh('prompt', agents[name]['id'], '--text', '/hold')
 
     def tell(self, name, prompt, turn, until=None):
@@ -294,6 +296,8 @@ class Camera:
                 sys.exit(f'{steps}: {line}')
 
     def press(self, label, wait=1500):
+        if label.endswith(','):  # a row whose end says what it does now, which depends on the moment
+            label = next((found for found in self.labels() if found.startswith(label)), label)
         self.do(f'click "label:{label}"', f'wait {wait}')
 
     def labels(self):
@@ -367,7 +371,7 @@ class Clip:
         print(f'{self.folder}: {len(self.starts)} frames')
 
 
-LEAD, PLANNER, BADGE = 'Lead Back-in-stock badge, Waiting on 1 worker', 'Planner Restocked at, Needs you', 'Builder Badge, Building'
+LEAD, PLANNER, BADGE = 'Lead Back-in-stock badge,', 'Planner Restocked at, Needs you', 'Builder Badge, Building'
 
 
 def pictures(stage, out):

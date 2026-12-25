@@ -125,7 +125,7 @@ There is no emulator run: Compose screens run on the JVM under Robolectric. Maes
 
 ## Pictures for the README
 
-`docs/media/android-{leads,project,chat,super}.png` are taken on a phone in the desktop pictures' run, with one more lead across its super project, scaled to 720 px wide and saved as 256-colour PNGs (`adb exec-out screencap -p` tags them Display P3: convert to sRGB first, or the colours come out paler than in the clip); `docs/media/feature-android.jpg` is the leads and the chat side by side.
+`docs/media/android-{leads,project,chat,super}.png` are taken on a phone in the desktop pictures' run, with one more lead across its super project, scaled to 720 px wide, the status and navigation bars cropped off as in the clip (the status bar shows the phone's own notifications) and saved as 256-colour PNGs (`adb exec-out screencap -p` tags them Display P3: convert to sRGB first, or the colours come out paler than in the clip); `docs/media/feature-android.jpg` is the leads and the chat side by side.
 
 Pictures and the clip need a phone: the `.debug` APK over wireless adb against a throwaway meshd with a made-up run, never the user's own daemon or app (the debug build has its own application id and storage). The same throwaway run the desktop's pictures use:
 

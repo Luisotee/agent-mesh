@@ -8,7 +8,7 @@ import { Logo } from "@/components/logo"
 import { Mark } from "@/components/marks"
 import { COST, INSTALL, NEEDS, PERMISSIONS, PROMPT, RELAY, RELEASES, SYSTEMS, doc } from "@/content"
 import { CLIS, TASKS, ember, sonnet } from "@/facts"
-import { currentLanguage, privacyOf, t, tr, tx } from "@/lang"
+import { currentLanguage, en, privacyOf, t, tr, tx } from "@/lang"
 import { cn } from "@/lib/utils"
 import { BackToInstall } from "./back-to-install"
 import { Header } from "./header"
@@ -17,6 +17,8 @@ import { Story } from "./story"
 import { SuperProject } from "./super"
 
 const WIDTH = "mx-auto max-w-[80rem] px-5 sm:px-10 xl:px-0"
+/** What the app says for a window a plan doesn't have (daemon/internal/daemon/usagegaps.go). */
+const NO_LIMIT = en("No limit")
 
 function Heading({ title, text }: { title: string; text?: ReactNode }) {
   return (
@@ -112,10 +114,10 @@ export function Page() {
               <>
                 <Limits
                   plans={[
-                    { cli: "claude", name: "Claude", windows: [[42, "13:10"], [31, t("29 Dec")], null] }, // lang:ok
-                    { cli: "antigravity", name: "Antigravity", windows: [null, [64, t("28 Dec")], null] }, // lang:ok
+                    { cli: "claude", name: "Claude", windows: [[42, "13:10"], [31, t("29 Dec")], NO_LIMIT] }, // lang:ok
+                    { cli: "antigravity", name: "Antigravity", windows: [[18, "12:30"], [64, t("28 Dec")], NO_LIMIT] }, // lang:ok
                     { cli: "opencode", name: "OpenCode Go", windows: [[100, "13:40"], [58, t("28 Dec")], [38, t("10 Jan")]] }, // lang:ok
-                    { cli: "xai", name: "Grok Build", windows: [null, [22, t("29 Dec")], null] }, // lang:ok
+                    { cli: "xai", name: "Grok Build", windows: [NO_LIMIT, [22, t("29 Dec")], NO_LIMIT] }, // lang:ok
                   ]}
                   held={{ model: ember, until: "13:40" }}
                 />
