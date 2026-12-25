@@ -3481,7 +3481,7 @@ public class MeshServiceClient(
    *  What every idle agent waits on, in one call (`GetAgentProgress.wait` for each, sharing the reads): the apps' sidebar,
    *  dock and tree word an idle agent by it, and count one on its own background job or declared wait as live. Only
    *  agents that are idle now (not archived), and a starting one stopped at a dialog; a root reads its own run's unless it
-   *  names another.
+   *  names another. For an agent on another host it is that host's answer, asked for with the guest run's own link.
    */
   override suspend fun listAgentWaits(request: ListAgentWaitsRequest, headers: Headers): ResponseMessage<ListAgentWaitsResponse> = client.unary(
     request,

@@ -63,4 +63,34 @@ public interface AgentWaitOrBuilder extends
    * @return The until.
    */
   com.google.protobuf.Timestamp getUntil();
+
+  /**
+   * <pre>
+   * How many agents, for `AGENTS`.
+   * </pre>
+   *
+   * <code>int32 count = 5 [json_name = "count"];</code>
+   * @return The count.
+   */
+  int getCount();
+
+  /**
+   * <pre>
+   * The id of the agent `from` names, when it is one of this host: a client shows its title.
+   * </pre>
+   *
+   * <code>string from_id = 6 [json_name = "fromId"];</code>
+   * @return The fromId.
+   */
+  java.lang.String getFromId();
+  /**
+   * <pre>
+   * The id of the agent `from` names, when it is one of this host: a client shows its title.
+   * </pre>
+   *
+   * <code>string from_id = 6 [json_name = "fromId"];</code>
+   * @return The bytes for fromId.
+   */
+  com.google.protobuf.ByteString
+      getFromIdBytes();
 }

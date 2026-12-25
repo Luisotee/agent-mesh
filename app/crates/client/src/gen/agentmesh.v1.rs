@@ -8160,7 +8160,7 @@ pub struct RunOverview {
     /// Agents starting or working.
     #[prost(message, repeated, tag = "10")]
     pub working: ::prost::alloc::vec::Vec<OverviewAgent>,
-    /// The other live agents: idle, waiting for a task, or reported.
+    /// The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
     #[prost(message, repeated, tag = "11")]
     pub idle: ::prost::alloc::vec::Vec<OverviewAgent>,
     /// Pull requests merged or closed, newest first, with the agent that owned each.
@@ -8224,6 +8224,9 @@ pub struct OverviewAgent {
     /// The short name of its card (`Agent.title`); empty: the apps make one from the name.
     #[prost(string, tag = "15")]
     pub title: ::prost::alloc::string::String,
+    /// What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+    #[prost(message, optional, tag = "16")]
+    pub wait: ::core::option::Option<AgentWait>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct OverviewPr {
@@ -8724,6 +8727,12 @@ pub struct AgentWait {
     pub from: ::prost::alloc::string::String,
     #[prost(message, optional, tag = "4")]
     pub until: ::core::option::Option<::prost_types::Timestamp>,
+    /// How many agents, for `AGENTS`.
+    #[prost(int32, tag = "5")]
+    pub count: i32,
+    /// The id of the agent `from` names, when it is one of this host: a client shows its title.
+    #[prost(string, tag = "6")]
+    pub from_id: ::prost::alloc::string::String,
 }
 /// A point of the context meter where the daemon acts: `tokens` is where, `label` says what happens there in words, `setting`
 /// is the host setting that holds it, or the CLI's own (`CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`) when the mesh follows it.
@@ -12095,17 +12104,20 @@ impl LocalEngineState {
         }
     }
 }
-/// What an idle agent waits on, first match wins: a background command it started, a dialog on its screen, a wait it
-/// declared, an answer to its question or plan, nothing (it reported), or a message.
+/// What an idle agent waits on: something it started or asked for that is still coming, a word from someone, or nothing
+/// (`REPORTED`, `MESSAGE`). First match wins, in this order: BACKGROUND, DIALOG, CONTINUING, SUBAGENT, DECLARED or ANSWER
+/// (what it told its parent), ASK, QUEUED, AGENTS, ANSWER (of anyone else), NEXT_TASK, NO_REPORT, REPORTED, MESSAGE. Only
+/// these last two are idle; a kind a client doesn't know is shown as idle too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum AgentWaitKind {
     Unspecified = 0,
-    /// A Claude background command is running; `detail` is its command line.
+    /// A command it started is running (Claude, OpenCode and Antigravity: another CLI's can't be told); `detail` is its command line.
     Background = 1,
     /// A `wait` to its parent that no later task or answer followed; `detail` is its body, `until` its deadline if it gave one.
     Declared = 2,
-    /// Its newest question or plan to its parent has no answer yet; `from` is who must answer, `detail` what it asked.
+    /// A question or plan of its has no answer yet: its newest to its parent, or one to the user, another lead or a sibling;
+    /// `from` is who must answer, `detail` what it asked.
     Answer = 3,
     /// It sent a done or failed for its current task: nothing is owed; `from` is who it reported to.
     Reported = 4,
@@ -12114,6 +12126,21 @@ pub enum AgentWaitKind {
     /// Its terminal shows no input box: a dialog, a picker or a login the chat can't answer (Claude only). Also reported for
     /// an agent still starting.
     Dialog = 6,
+    /// Agents it started are still at their work: `count` of them, `from` the one when it is one. An agent that waits on
+    /// this one, or is stuck where only a person helps, is not counted: two that wait on each other are both idle.
+    Agents = 7,
+    /// A question, a review round or research it asked for is being answered; `detail` is what it asked.
+    Ask = 8,
+    /// An ask of its waits its turn: for a local or free model, a web app's slot or room on the host; `detail` is what it asked.
+    Queued = 9,
+    /// A task held for it is sent once another is done (`mesh send --after`); `detail` is that task's first line.
+    NextTask = 10,
+    /// A message is on its way to it, or it is being reopened: it goes on in a moment. Said for two minutes at most.
+    Continuing = 11,
+    /// Its turn or its wait ended with its task not reported on: it is asked to. Said for five minutes at most.
+    NoReport = 12,
+    /// A subagent in its own conversation still runs (Claude only).
+    Subagent = 13,
 }
 impl AgentWaitKind {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -12129,6 +12156,13 @@ impl AgentWaitKind {
             Self::Reported => "AGENT_WAIT_KIND_REPORTED",
             Self::Message => "AGENT_WAIT_KIND_MESSAGE",
             Self::Dialog => "AGENT_WAIT_KIND_DIALOG",
+            Self::Agents => "AGENT_WAIT_KIND_AGENTS",
+            Self::Ask => "AGENT_WAIT_KIND_ASK",
+            Self::Queued => "AGENT_WAIT_KIND_QUEUED",
+            Self::NextTask => "AGENT_WAIT_KIND_NEXT_TASK",
+            Self::Continuing => "AGENT_WAIT_KIND_CONTINUING",
+            Self::NoReport => "AGENT_WAIT_KIND_NO_REPORT",
+            Self::Subagent => "AGENT_WAIT_KIND_SUBAGENT",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -12141,6 +12175,13 @@ impl AgentWaitKind {
             "AGENT_WAIT_KIND_REPORTED" => Some(Self::Reported),
             "AGENT_WAIT_KIND_MESSAGE" => Some(Self::Message),
             "AGENT_WAIT_KIND_DIALOG" => Some(Self::Dialog),
+            "AGENT_WAIT_KIND_AGENTS" => Some(Self::Agents),
+            "AGENT_WAIT_KIND_ASK" => Some(Self::Ask),
+            "AGENT_WAIT_KIND_QUEUED" => Some(Self::Queued),
+            "AGENT_WAIT_KIND_NEXT_TASK" => Some(Self::NextTask),
+            "AGENT_WAIT_KIND_CONTINUING" => Some(Self::Continuing),
+            "AGENT_WAIT_KIND_NO_REPORT" => Some(Self::NoReport),
+            "AGENT_WAIT_KIND_SUBAGENT" => Some(Self::Subagent),
             _ => None,
         }
     }
@@ -13547,7 +13588,7 @@ impl crate::rpc::Mesh {
     /// What every idle agent waits on, in one call (`GetAgentProgress.wait` for each, sharing the reads): the apps' sidebar,
     /// dock and tree word an idle agent by it, and count one on its own background job or declared wait as live. Only
     /// agents that are idle now (not archived), and a starting one stopped at a dialog; a root reads its own run's unless it
-    /// names another.
+    /// names another. For an agent on another host it is that host's answer, asked for with the guest run's own link.
     pub fn list_agent_waits(&self, request: ListAgentWaitsRequest) -> crate::rpc::Call<ListAgentWaitsResponse> {
         self.unary("ListAgentWaits", &request)
     }
