@@ -21,8 +21,9 @@ use crate::shell::Shell;
 use crate::theme::Rail;
 use crate::toast::Toast;
 use crate::toast::Toasting as _;
+use agent_mesh_client::{en, t};
 
-const NOT_READY: &str = "A file isn't ready: wait for it, try it again or take it off.";
+const NOT_READY: &str = en!("A file isn't ready: wait for it, try it again or take it off.");
 
 /// How many sent pictures are held before they are read again.
 const PICTURES: usize = 100;
@@ -69,7 +70,7 @@ impl Tile {
     /// The window closes: an upload on the way is heard by nobody.
     pub(crate) fn left_behind(&mut self) {
         if matches!(self.kept, Kept::Going) {
-            self.kept = Kept::Failed("The window was closed while it went up".into());
+            self.kept = Kept::Failed(t!("The window was closed while it went up").into());
         }
     }
 }
@@ -143,7 +144,7 @@ fn fitted(image: &Image) -> Size<Pixels> {
 
 fn downloads() -> PathBuf {
     let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-    std::env::var_os(home).map(|h| PathBuf::from(h).join("Downloads")).unwrap_or_default()
+    std::env::var_os(home).map(|h| PathBuf::from(h).join("Downloads")).unwrap_or_default() // lang:ok a folder name
 }
 
 /// The widest line of a sent message's files when they are broken at [`LINE`]. A box that wraps by itself keeps the whole
@@ -181,7 +182,7 @@ impl Shell {
     pub(crate) fn attach_button(&self, into: FileBox, button: Button, cx: &mut Context<Self>) -> Button {
         button.on_click(cx.listener(move |_, _, window, cx| {
             let into = into.clone();
-            let chosen = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: true, prompt: Some("Attach".into()) });
+            let chosen = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: true, prompt: Some(t!("Attach").into()) });
             cx.spawn_in(window, async move |this, cx| {
                 let Ok(Ok(Some(paths))) = chosen.await else { return };
                 let _ = this.update_in(cx, |this, window, cx| this.take_files(&into, paths.into_iter().map(Upload::File).collect(), window, cx));
@@ -204,7 +205,7 @@ impl Shell {
                 Upload::File(path) => std::fs::metadata(path).map_or((0, false), |m| (m.len(), m.is_dir())),
             };
             if folder {
-                window.toast(Toast::said("A folder can't be attached"), cx);
+                window.toast(Toast::said(t!("A folder can't be attached")), cx);
                 continue;
             }
             let name = upload.name();
@@ -217,8 +218,8 @@ impl Shell {
                     .map(|format| ImageSource::Image(Arc::new(Image::from_bytes(format, data.to_vec())))),
             };
             let wrong = match size {
-                0 => Some("That file is empty or can't be read."),
-                s if s > MAX_ATTACHMENT as u64 => Some("A file is at most 10 MB."),
+                0 => Some(t!("That file is empty or can't be read.")),
+                s if s > MAX_ATTACHMENT as u64 => Some(t!("A file is at most 10 MB.")),
                 _ => None,
             };
             self.file_count += 1;
@@ -355,8 +356,8 @@ impl Shell {
                     el.child(
                         h_flex().absolute().inset_0().items_center().justify_center().when(tile.picture.is_none(), |el| el.justify_end().pr(px(10.))).child(
                             parts::plain(("file-again", id), 100., Some(rail.bg), cx)
-                                .accessibility_label(SharedString::from(format!("Try {} again", tile.name)))
-                                .tip("Try again")
+                                .accessibility_label(SharedString::from(t!("Try {name} again", name = tile.name)))
+                                .tip(t!("Try again"))
                                 .size(px(30.))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.failed.remove(&again.key);
@@ -370,8 +371,8 @@ impl Shell {
                 .child(
                     div().absolute().top(px(-7.)).right(px(-7.)).child(
                         parts::plain(("file-off", id), 100., Some(rail.sel), cx)
-                            .accessibility_label(SharedString::from(format!("Take off {}", tile.name)))
-                            .tip("Take off")
+                            .accessibility_label(SharedString::from(t!("Take off {name}", name = tile.name)))
+                            .tip(t!("Take off"))
                             .size(px(20.))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if let Some(files) = this.files.get_mut(&off) {
@@ -404,7 +405,7 @@ impl Shell {
             let read = match call.await {
                 Ok(r) => match ImageFormat::from_mime_type(&r.mime_type) {
                     Some(format) => Picture::Shown(Arc::new(Image::from_bytes(format, r.data.to_vec()))),
-                    None => Picture::Gone("Not a picture".into()),
+                    None => Picture::Gone(t!("Not a picture").into()),
                 },
                 Err(e) => Picture::Gone(kit::reason(&e.message).into()),
             };
@@ -445,11 +446,11 @@ impl Shell {
                 Some(Picture::Shown(image)) => div().child(img(ImageSource::Image(image.clone())).w(fitted(image).width).h(fitted(image).height).rounded(px(10.))),
                 Some(Picture::Reading) => h_flex().w(px(READING)).h(px(100.)).items_center().justify_center().child(Spinner::new()),
                 Some(Picture::Gone(why)) => file_face(name.clone(), why.to_string(), &rail),
-                None => file_face(name.clone(), "Save as…".into(), &rail),
+                None => file_face(name.clone(), t!("Save as…").into(), &rail),
             };
             let (me, of, at, title, large) = (cx.weak_entity(), agent.clone(), path.clone(), name.clone(), image.clone());
             let button = parts::plain(id.clone(), 10., image.is_none().then_some(rail.bg), cx)
-                .accessibility_label(SharedString::from(format!("{} {name}", if image.is_some() { "Open" } else { "Save" })))
+                .accessibility_label(SharedString::from(if image.is_some() { t!("Open {name}", name = name) } else { t!("Save {name}", name = name) }))
                 .h_auto()
                 .p_0()
                 .on_click(cx.listener(move |this, _, window, cx| match &large {
@@ -462,14 +463,14 @@ impl Shell {
                 let menu = match &image {
                     Some(image) => {
                         let (me, image, of, at, title) = (me.clone(), image.clone(), of.clone(), at.clone(), name.clone());
-                        menu.item(PopupMenuItem::new("Open").icon(Icon::new(IconName::Maximize).text_color(rail.accent)).on_click(move |_, window, cx| {
+                        menu.item(PopupMenuItem::new(t!("Open")).icon(Icon::new(IconName::Maximize).text_color(rail.accent)).on_click(move |_, window, cx| {
                             let _ = me.update(cx, |this, cx| this.open_picture(image.clone(), title.clone(), &of, &at, window, cx));
                         }))
                     }
                     None => menu,
                 };
                 let (me, of, at) = (me.clone(), of.clone(), at.clone());
-                menu.item(PopupMenuItem::new("Save as…").icon(Icon::new(IconName::Download).text_color(rail.accent)).on_click(move |_, window, cx| {
+                menu.item(PopupMenuItem::new(t!("Save as…")).icon(Icon::new(IconName::Download).text_color(rail.accent)).on_click(move |_, window, cx| {
                     let _ = me.update(cx, |this, cx| this.save_file(&of, &at, window, cx));
                 }))
             }));
@@ -486,11 +487,11 @@ impl Shell {
             dialog.title(name.clone()).w(size.width * 0.8).child(
                 v_flex().w_full().items_center().gap(px(10.)).child(img(ImageSource::Image(image.clone())).max_w_full().max_h(size.height * 0.65).object_fit(ObjectFit::Contain)).child(
                     parts::plain("save-picture", 10., Some(rail.soft), cx)
-                        .accessibility_label("Save as…")
+                        .accessibility_label(t!("Save as…"))
                         .on_click(move |_, window, cx| {
                             let _ = me.update(cx, |this, cx| this.save_file(&agent, &path, window, cx));
                         })
-                        .child(div().px(px(14.)).py(px(6.)).child("Save as…")),
+                        .child(div().px(px(14.)).py(px(6.)).child(t!("Save as…"))),
                 ),
             )
         });
@@ -504,12 +505,12 @@ impl Shell {
         cx.spawn_in(window, async move |_, cx| {
             let saved = match chosen.await {
                 Ok(Ok(Some(to))) => match api.get_attachment(request).await {
-                    Ok(r) => std::fs::write(&to, &r.data).map(|()| to).map_err(|e| format!("Not saved: {e}")),
+                    Ok(r) => std::fs::write(&to, &r.data).map(|()| to).map_err(|e| t!("Not saved: {e}", e = e)),
                     // A host of before gives back pictures only.
-                    Err(e) if e.code == Code::InvalidArgument && !image => Err("Update the host to save files".to_owned()),
+                    Err(e) if e.code == Code::InvalidArgument && !image => Err(t!("Update the host to save files").to_owned()),
                     Err(e) => Err(kit::reason(&e.message)),
                 },
-                Ok(Err(e)) => Err(format!("No place to save it could be asked for: {e}")),
+                Ok(Err(e)) => Err(t!("No place to save it could be asked for: {e}", e = e)),
                 _ => return,
             };
             let _ = cx.update(|window, cx| match saved {

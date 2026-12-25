@@ -5,10 +5,12 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 use crate::json::from_value;
+use crate::lang;
 use crate::lists::{LOOKS, SHOWN};
 use crate::proto::SettingChanged;
 use crate::settings::label;
 use crate::state::HostState;
+use crate::t;
 use crate::words::{capitalized, cut, repo_name};
 
 /// The longest value a line says; a longer one is in the full text.
@@ -20,11 +22,21 @@ fn is_path(s: &str) -> bool {
     s.starts_with("group:") || s.starts_with('/') || s.starts_with('~') || s.get(1..3) == Some(":\\")
 }
 
+/// A list of values as an English sentence has it: "a and b".
+fn joined(items: Vec<String>) -> String {
+    match items.split_last() {
+        None => String::new(),
+        Some((last, [])) => last.clone(),
+        Some((last, head)) => t!("{head} and {last}", head = joined(head.to_vec()), last = last),
+    }
+}
+
 /// A line that says what `set` made of its setting, and its full before and after. `None` for a change of nothing to
 /// see, or of a setting the host no longer has.
 pub fn said(state: &HostState, set: &SettingChanged) -> Option<(String, String)> {
     let setting = state.settings.get(&set.key)?;
-    let label = label(setting);
+    let raw_label = label(setting);
+    let label = lang::tr(raw_label);
     let read = |v: &Option<prost_types::Value>| v.as_ref().map(from_value).unwrap_or_default();
     let (now, was): (Value, Value) = (read(&set.value), read(&set.previous));
     let choices = setting.schema.as_ref().map_or(&[][..], |s| &s.choices);
@@ -37,19 +49,19 @@ pub fn said(state: &HostState, set: &SettingChanged) -> Option<(String, String)>
     // A value of a few words; `None` for one that needs more.
     let word = |v: &Value| -> Option<String> {
         let text = match v {
-            Value::Bool(on) => (if *on { "on" } else { "off" }).to_owned(),
+            Value::Bool(on) => (if *on { t!("on") } else { t!("off") }).to_owned(),
             Value::Number(n) => n.to_string(),
-            Value::String(s) if s.is_empty() => "none".to_owned(),
+            Value::String(s) if s.is_empty() => t!("none").to_owned(),
             Value::String(s) if choices.contains(s) => capitalized(s),
             Value::String(s) => item(s),
             _ => {
                 let items = list(v)?;
-                if items.is_empty() { "none".to_owned() } else { items.iter().map(|x| item(x)).collect::<Vec<_>>().join(", ") }
+                if items.is_empty() { t!("none").to_owned() } else { items.iter().map(|x| item(x)).collect::<Vec<_>>().join(", ") }
             }
         };
         (text.chars().count() <= SHORT).then_some(text)
     };
-    let added = |from: &[String], to: &[String]| to.iter().filter(|x| !from.contains(x)).map(|x| item(x)).collect::<Vec<_>>().join(" and ");
+    let added = |from: &[String], to: &[String]| to.iter().filter(|x| !from.contains(x)).map(|x| item(x)).collect::<Vec<_>>();
     let none = serde_json::Map::new();
     let changed = || {
         let (was, now) = (was.as_object().unwrap_or(&none), now.as_object().unwrap_or(&none));
@@ -60,54 +72,58 @@ pub fn said(state: &HostState, set: &SettingChanged) -> Option<(String, String)>
     let line = match (set.key.as_str(), list(&was), list(&now)) {
         (SHOWN, Some(was), Some(now)) => match (added(&was, &now), added(&now, &was)) {
             (new, gone) if new.is_empty() && gone.is_empty() => return None,
-            (new, gone) if gone.is_empty() => format!("Added {new}"),
-            (new, gone) if new.is_empty() => format!("Removed {gone}"),
-            (new, gone) => format!("Added {new}, removed {gone}"),
+            (new, gone) if gone.is_empty() => t!("Added {new}", new = joined(new)),
+            (new, gone) if new.is_empty() => t!("Removed {gone}", gone = joined(gone)),
+            (new, gone) => t!("Added {new}, removed {gone}", new = joined(new), gone = joined(gone)),
         },
         ("projects.groups", ..) => match changed().first()? {
-            (name, None, Some(members)) => format!("Grouped {} as {name}", list(members)?.iter().map(|m| item(m)).collect::<Vec<_>>().join(" and ")),
-            (name, _, None) => format!("Ungrouped {name}"),
-            (name, _, Some(members)) => format!("{name}: {}", word(members).unwrap_or_else(|| "changed".into())),
+            (name, None, Some(members)) => t!("Grouped {members} as {name}", members = joined(list(members)?.iter().map(|m| item(m)).collect()), name = name),
+            (name, _, None) => t!("Ungrouped {name}", name = name),
+            (name, _, Some(members)) => t!("{name}: {value}", name = name, value = word(members).unwrap_or_else(|| t!("changed").to_owned())),
         },
         (LOOKS, ..) => {
             let (repo, was, now) = changed().into_iter().next()?;
             let of = |v: Option<&Value>, what: &str| v.and_then(|v| v[what].as_str()).unwrap_or_default().to_owned();
             if of(was, "name") == of(now, "name") {
-                format!("Colour of {}: {}", project(repo), Some(of(now, "colour")).filter(|c| !c.is_empty()).map_or_else(|| "its own".into(), |c| capitalized(&c)))
+                t!("Colour of {project}: {colour}", project = project(repo), colour = Some(of(now, "colour")).filter(|c| !c.is_empty()).map_or_else(|| t!("its own").to_owned(), |c| capitalized(&c)))
             } else {
                 let name = Some(of(now, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| own(repo));
-                format!("{} renamed to {name}", own(repo))
+                t!("{from} renamed to {name}", from = own(repo), name = name)
             }
         }
         _ if set.to_default => match word(&now) {
-            Some(v) => format!("{label}: {v} (default)"),
-            None => format!("{label}: back to default"),
+            Some(v) => t!("{label}: {value} (default)", label = label, value = v),
+            None => t!("{label}: back to default", label = label),
         },
         // One project's or one name's value, out of a setting that keeps many.
         _ if was.is_object() || now.is_object() => match changed().as_slice() {
             [] => return None,
             [(key, _, value)] => {
-                let mut value = value.map_or_else(|| "removed".to_owned(), |v| word(v).unwrap_or_else(|| "changed".into()));
+                let mut value = value.map_or_else(|| t!("removed").to_owned(), |v| word(v).unwrap_or_else(|| t!("changed").to_owned()));
                 // These say their choices on the leaf that sets one for every project, not here.
                 if matches!(set.key.as_str(), "mode.projects" | "pace.projects") {
                     value = capitalized(&value);
                 }
-                if is_path(key) { format!("{} of {}: {value}", label.strip_suffix(" by project").unwrap_or(label), project(key)) } else { format!("{label}, {key}: {value}") }
+                if is_path(key) {
+                    t!("{label} of {project}: {value}", label = lang::tr(raw_label.strip_suffix(" by project").unwrap_or(raw_label)), project = project(key), value = value)
+                } else {
+                    t!("{label}, {key}: {value}", label = label, key = key, value = value)
+                }
             }
-            many => format!("{label}: {} changed", many.len()),
+            many => t!("{label}: {count} changed", label = label, count = many.len()),
         },
         (_, Some(was), Some(now)) => match (added(&was, &now), added(&now, &was)) {
-            (new, gone) if gone.is_empty() && !new.is_empty() && new.chars().count() <= SHORT => format!("{label}: added {new}"),
-            (new, gone) if new.is_empty() && !gone.is_empty() && gone.chars().count() <= SHORT => format!("{label}: removed {gone}"),
-            _ => format!("{label}: changed"),
+            (new, gone) if gone.is_empty() && !new.is_empty() && joined(new.clone()).chars().count() <= SHORT => t!("{label}: added {added}", label = label, added = joined(new)),
+            (new, gone) if new.is_empty() && !gone.is_empty() && joined(gone.clone()).chars().count() <= SHORT => t!("{label}: removed {removed}", label = label, removed = joined(gone)),
+            _ => t!("{label}: changed", label = label),
         },
-        _ => format!("{label}: {}", word(&now).unwrap_or_else(|| "changed".into())),
+        _ => t!("{label}: {value}", label = label, value = word(&now).unwrap_or_else(|| t!("changed").to_owned())),
     };
     let full = |v: &Value| match v {
-        Value::Null => "not set".to_owned(),
-        Value::Bool(on) => (if *on { "on" } else { "off" }).to_owned(),
+        Value::Null => t!("not set").to_owned(),
+        Value::Bool(on) => (if *on { t!("on") } else { t!("off") }).to_owned(),
         Value::String(s) => cut(s, FULL),
         other => cut(&other.to_string(), FULL),
     };
-    Some((line, format!("{label}\nBefore: {}\nAfter: {}", full(&was), full(&now))))
+    Some((line, t!("{label}\nBefore: {before}\nAfter: {after}", label = label, before = full(&was), after = full(&now))))
 }

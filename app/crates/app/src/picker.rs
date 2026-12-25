@@ -8,7 +8,6 @@ use std::sync::Arc;
 use agent_mesh_client::models::{cli_name, effort_label, efforts_of, lead_cli, model_label, route_pick, shown_effort, shown_model};
 use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::{Agent, CliModels, ListModelChoicesRequest, RouteModelRequest, SetModeRequest, SwitchAgentRequest};
-use agent_mesh_client::t;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -22,6 +21,7 @@ use crate::model_list::{model_count, model_list};
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
+use agent_mesh_client::{en, lang, t, tn};
 
 /// What a new agent is to run on; an empty field leaves it to the host.
 #[derive(Clone, Default)]
@@ -77,11 +77,11 @@ pub struct Picker {
 /// and of a resync: a read that failed while the host was away is made again.
 type InForce = (String, Option<String>, String, (String, String), (u64, u64));
 
-const MODES: [(&str, &str, IconName); 3] = [("economy", "Economy", IconName::Leaf), ("balanced", "Balanced", IconName::Scale), ("quality", "Quality", IconName::Gem)];
-const PACES: [(&str, &str, IconName); 3] = [("patient", "Patient", IconName::Hourglass), ("normal", "Normal", IconName::Gauge), ("urgent", "Urgent", IconName::Flame)];
+const MODES: [(&str, &str, IconName); 3] = [("economy", en!("Economy"), IconName::Leaf), ("balanced", en!("Balanced"), IconName::Scale), ("quality", en!("Quality"), IconName::Gem)];
+const PACES: [(&str, &str, IconName); 3] = [("patient", en!("Patient"), IconName::Hourglass), ("normal", en!("Normal"), IconName::Gauge), ("urgent", en!("Urgent"), IconName::Flame)];
 
 /// A chip of the composer: an icon, the value, and a caret.
-fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name: &'static str, cx: &App) -> gpui_kit::component::button::Button {
+fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name: impl std::fmt::Display, cx: &App) -> gpui_kit::component::button::Button {
     let rail = Rail::of(cx);
     let label = label.into();
     parts::plain(id, 9., None, cx).accessibility_label(SharedString::from(format!("{name}: {label}"))).child(
@@ -255,7 +255,7 @@ impl Shell {
     pub(crate) fn render_model_chip(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (kind, model, _) = self.on(target);
         if self.picker.search.is_none() {
-            let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search models"));
+            let search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search models")));
             let typed = cx.subscribe(&search, |this: &mut Self, _, event, cx| {
                 if let InputEvent::Change = event {
                     this.picker.at = 0;
@@ -270,13 +270,13 @@ impl Shell {
         let exact = model_label(look::exact_model(self.state(), &cli, &runs));
         let label = match (model.is_empty(), runs.is_empty(), cli.is_empty()) {
             (false, ..) => exact,
-            (true, false, _) => format!("Automatic: {exact}"),
-            (true, true, false) => format!("Automatic: {}", cli_name(&cli)),
-            (true, true, true) => "Automatic".to_owned(),
+            (true, false, _) => t!("Automatic: {model}", model = exact),
+            (true, true, false) => t!("Automatic: {model}", model = cli_name(&cli)),
+            (true, true, true) => t!("Automatic").to_owned(),
         };
         let mark = parts::vendor_mark(look::vendor(&cli, &runs), 14.);
         // No tooltip over the open list.
-        let trigger = chip("model-chip", mark, label, "Model", cx).when(self.picker.open.is_none(), |c| c.tip("Model"));
+        let trigger = chip("model-chip", mark, label, t!("Model"), cx).when(self.picker.open.is_none(), |c| c.tip(t!("Model")));
         let me = cx.entity();
         let (of, open_for) = (target.clone(), target.clone());
         let shown = self.picker.open.as_ref() == Some(target);
@@ -288,7 +288,7 @@ impl Shell {
                 && let Some((search, _)) = &self.picker.search
             {
                 self.picker.counted = total;
-                search.update(cx, |s, cx| s.set_placeholder(format!("Search {total} models"), window, cx));
+                search.update(cx, |s, cx| s.set_placeholder(tn!("Search {n} model", "Search {n} models", total), window, cx));
             }
         }
         Popover::new(if matches!(target, Target::Plan(_)) { "plan-model-picker" } else { "model-picker" })
@@ -339,7 +339,7 @@ impl Shell {
             kind = self.state().agents.get(agent).map(|a| a.kind.clone()).unwrap_or_default();
         }
         let efforts = efforts_of(&self.clis(target), &kind, &model);
-        let label = if effort.is_empty() { "Automatic".to_owned() } else { effort_label(&effort) };
+        let label = if effort.is_empty() { t!("Automatic").to_owned() } else { effort_label(&effort) };
         if effort.is_empty() && efforts.is_empty() {
             return None;
         }
@@ -347,8 +347,8 @@ impl Shell {
         let me = cx.entity();
         let of = target.clone();
         Some(
-            chip(if matches!(target, Target::Plan(_)) { "plan-effort-chip" } else { "effort-chip" }, icon, label, "Effort", cx)
-                .tip("Effort")
+            chip(if matches!(target, Target::Plan(_)) { "plan-effort-chip" } else { "effort-chip" }, icon, label, t!("Effort"), cx)
+                .tip(t!("Effort"))
                 .dropdown_menu(move |mut menu, _, cx| {
                     let efforts = efforts_of(&me.read(cx).clis(&of), &kind, &model);
                     for e in efforts {
@@ -416,7 +416,7 @@ impl Shell {
             }
         }
         let urgent = pace == "urgent";
-        [("mode-chip", "Mode", &MODES[..], mode, "Balanced"), ("pace-chip", "Pace", &PACES[..], pace, "Normal")]
+        [("mode-chip", en!("Mode"), &MODES[..], mode, en!("Balanced")), ("pace-chip", en!("Pace"), &PACES[..], pace, en!("Normal"))]
             .into_iter()
             .map(|(id, name, options, value, fallback)| {
                 let shown = options.iter().find(|o| o.0 == value).or_else(|| options.iter().find(|o| o.1 == fallback));
@@ -428,14 +428,14 @@ impl Shell {
                 let tip: SharedString = match (is_mode, value.as_str(), urgent) {
                     (true, "economy", true) => t!("Mode: Economy (Urgent uses Balanced models and 1 fast review)").into(),
                     (false, "urgent", _) => t!("Pace: Urgent — fastest reliable models, 1 fast review, no waiting").into(),
-                    _ => name.into(),
+                    _ => lang::tr(name).into_owned().into(),
                 };
-                chip(id, parts::icon(icon, 15.).into_any_element(), label, name, cx)
+                chip(id, parts::icon(icon, 15.).into_any_element(), lang::tr(label).into_owned(), lang::tr(name), cx)
                     .tip(tip)
                     .dropdown_menu(move |mut menu, _, _| {
                         for (key, label, icon) in options.clone() {
                             let (me, run) = (me.clone(), run.clone());
-                            menu = menu.item(PopupMenuItem::new(label).icon(icon).checked(key == value).on_click(move |_, window, cx| {
+                            menu = menu.item(PopupMenuItem::new(lang::tr(label).into_owned()).icon(icon).checked(key == value).on_click(move |_, window, cx| {
                                 let (mode, pace) = if is_mode { (key, "") } else { ("", key) };
                                 me.update(cx, |this, cx| this.set_mode(run.as_deref(), mode, pace, window, cx));
                             }));

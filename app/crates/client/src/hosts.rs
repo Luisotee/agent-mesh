@@ -15,6 +15,7 @@ use crate::local::is_here;
 use crate::proto::{RedeemPairingRequest, RedeemPairingResponse};
 use crate::route::{Dialer, Route};
 use crate::rpc::{decode, random, uuid};
+use crate::t;
 use crate::web::hex;
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -79,10 +80,10 @@ impl StoredHost {
         Ok(match &self.at {
             At::StateDir { path } => Endpoint::StateDir(path.clone()),
             At::Tcp { address, token } => {
-                let a = crate::link::host_port(address).ok_or_else(|| Error::refused("the saved address of this host isn't host:port"))?;
+                let a = crate::link::host_port(address).ok_or_else(|| Error::refused(t!("the saved address of this host isn't host:port")))?;
                 // Nothing encrypts this way in, so the token may not leave the machine.
                 if a.host != "localhost" && !a.host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback()) {
-                    return Err(Error::refused("this host's address isn't on this machine: pair it instead"));
+                    return Err(Error::refused(t!("this host's address isn't on this machine: pair it instead")));
                 }
                 Endpoint::Tcp { host: a.host, port: a.port, token: token.clone() }
             }
@@ -142,7 +143,7 @@ impl Hosts {
             return Ok(());
         }
         // One that can't be read now is tried again at the next start.
-        let old = Self::read(old).map_err(|e| Error::internal(format!("couldn't read the older app's hosts: {e}")))?;
+        let old = Self::read(old).map_err(|e| Error::internal(format!("couldn't read the older app's hosts: {e}")))?; // lang:ok: an internal migration fault
         for host in old.list {
             if !self.list.iter().any(|h| h.id == host.id || h.same_target(&host)) {
                 self.list.push(host);
@@ -154,14 +155,14 @@ impl Hosts {
             }
         }
         self.save(file).await?;
-        write_private(&taken, b"").await.map_err(|e| Error::internal(format!("couldn't note that the older app's hosts were taken over: {e}")))
+        write_private(&taken, b"").await.map_err(|e| Error::internal(format!("couldn't note that the older app's hosts were taken over: {e}"))) // lang:ok: an internal migration fault
     }
 
     pub async fn save(&self, file: &Path) -> Result<()> {
         let own = self.list.iter().filter_map(|h| serde_json::to_value(h).ok());
         let all: Vec<Value> = own.chain(self.foreign.iter().cloned()).collect();
         let text = serde_json::to_vec_pretty(&all).map_err(|e| Error::internal(e.to_string()))?;
-        write_private(file, &text).await.map_err(|e| Error::internal(format!("couldn't save the host list: {e}")))
+        write_private(file, &text).await.map_err(|e| Error::internal(t!("couldn't save the host list: {e}", e = e)))
     }
 }
 
@@ -200,7 +201,7 @@ fn private_options() -> tokio::fs::OpenOptions {
 /// Redeems a pairing link: its one-time token becomes this device's own, from the host the link named. The call goes
 /// over the link's pinned route and has no bearer token: the one-time token is the credential.
 pub(crate) async fn redeem(link: &PairingLink, name: &str, device: &str, key_file: &Path) -> Result<StoredHost> {
-    let device = [device.trim(), &link.device_name, "Desktop"].into_iter().find(|n| !n.is_empty()).unwrap_or_default().to_owned();
+    let device = [device.trim(), &link.device_name, t!("Desktop")].into_iter().find(|n| !n.is_empty()).unwrap_or_default().to_owned();
     // With no key the link is spent by the first call that reaches the host.
     let redeem_id = redeem_key(key_file).await.map(|k| redeem_id(&k, &link.token)).unwrap_or_default();
     let request = RedeemPairingRequest { token: link.token.clone(), device_name: device, redeem_id, ..Default::default() };
@@ -208,25 +209,25 @@ pub(crate) async fn redeem(link: &PairingLink, name: &str, device: &str, key_fil
     let body = prost::Message::encode_to_vec(&request);
     let answer = tokio::time::timeout(std::time::Duration::from_secs(30), http.unary("/agentmesh.v1.PairingService/RedeemPairing", body.into(), false))
         .await
-        .map_err(|_| Error::unreachable("couldn't reach the host to pair: it did not answer"))?
-        .map_err(|e| Error::new(e.code, format!("the pairing failed: {}", e.message)))?;
+        .map_err(|_| Error::unreachable(t!("couldn't reach the host to pair: it did not answer")))?
+        .map_err(|e| Error::new(e.code, t!("the pairing failed: {why}", why = e.message)))?;
     let got: RedeemPairingResponse = decode(&answer)?;
     if got.device_token.is_empty() || got.device_id.is_empty() {
-        return Err(Error::internal("the host answered without a device token"));
+        return Err(Error::internal(t!("the host answered without a device token")));
     }
     if got.host_id != link.route.host_id {
-        return Err(Error::refused(format!(
-            "the host that answered isn't the one the link named, so it was not saved. The link is used up, and that host now lists a device \"{}\": revoke it there.",
-            got.device_name
+        return Err(Error::refused(t!(
+            "the host that answered isn't the one the link named, so it was not saved. The link is used up, and that host now lists a device \"{device}\": revoke it there.",
+            device = got.device_name
         )));
     }
-    let name = [name.trim(), &link.host_name, "host"].into_iter().find(|n| !n.is_empty()).unwrap_or_default().to_owned();
+    let name = [name.trim(), &link.host_name, t!("host")].into_iter().find(|n| !n.is_empty()).unwrap_or_default().to_owned();
     Ok(StoredHost { id: uuid(), name, at: At::Paired { device_id: got.device_id, token: got.device_token, route: link.route.clone() } })
 }
 
 /// This app's key for redeem ids: 32 random bytes in a private file, made once. Never logged or sent.
 async fn redeem_key(file: &Path) -> std::io::Result<[u8; 32]> {
-    let read = |b: Vec<u8>| <[u8; 32]>::try_from(b).map_err(|_| std::io::Error::other("the redeem key isn't 32 bytes"));
+    let read = |b: Vec<u8>| <[u8; 32]>::try_from(b).map_err(|_| std::io::Error::other("the redeem key isn't 32 bytes")); // lang:ok: internal key-file detail, never shown
     match tokio::fs::read(file).await {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         found => return read(found?),

@@ -19,9 +19,12 @@ use crate::picker::{Draft, Target};
 use crate::projects::folder;
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
+use agent_mesh_client::t;
 
-/// What the empty box of a new lead says.
-pub const ASK: &str = "Describe the task";
+/// What an empty box for a new lead asks for.
+pub fn ask() -> &'static str {
+    t!("Describe the task")
+}
 
 /// Puts a message that was not sent back in its box, over what was typed meanwhile.
 fn put_back(input: &Entity<TextareaState>, text: String, window: &mut Window, cx: &mut App) {
@@ -128,7 +131,7 @@ impl Shell {
                 Ok(started) => {
                     if let Some(unsent) = started.unsent {
                         input.update(cx, |input, cx| input.set_value(unsent, window, cx));
-                        window.toast(Toast::said("It started, but refused its first message"), cx);
+                        window.toast(Toast::said(t!("It started, but refused its first message")), cx);
                     }
                     if let Some(args) = &remember {
                         this.remember_args(&host, &repo, &started.agent.kind, args, window, cx);
@@ -155,8 +158,10 @@ impl Shell {
                 Err(e) => {
                     put_back(&input, text, window, cx);
                     this.give_back(&draft_key, tiles);
-                    let what = if worker.is_some() { "The agent" } else { "The lead" };
-                    this.failed.insert(draft_key, format!("{what} didn't start. {}", kit::reason(&e.message)));
+                    this.failed.insert(
+                        draft_key,
+                        if worker.is_some() { t!("The agent didn't start. {why}", why = kit::reason(&e.message)) } else { t!("The lead didn't start. {why}", why = kit::reason(&e.message)) },
+                    );
                     cx.notify();
                 }
             });
@@ -174,7 +179,7 @@ impl Shell {
         let (kind, named) = (pick.place.kind(), pick.named);
         // A new project is named on the way; of any other place the user sees first what the host says.
         if pick.checking && !(kind == PlaceKind::New && !named) {
-            self.failed.insert(NEW_LEAD.to_owned(), "Still checking that place: try again in a moment.".into());
+            self.failed.insert(NEW_LEAD.to_owned(), t!("Still checking that place: try again in a moment.").into());
             cx.notify();
             return;
         }
@@ -215,7 +220,7 @@ impl Shell {
         };
         let call = host.start_project(new, place);
         let pick = self.whereto.pick.take();
-        let place = pick.as_ref().map(|p| p.place.name.clone()).filter(|n| !n.is_empty()).map(|n| format!(" in {n}")).unwrap_or_default();
+        let place = pick.as_ref().map(|p| p.place.name.clone()).filter(|n| !n.is_empty());
         input.update(cx, |input, cx| input.set_value("", window, cx));
         let input = input.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -229,7 +234,13 @@ impl Shell {
                     Err(e) => {
                         put_back(&input, text, window, cx);
                         this.give_back(NEW_LEAD, tiles);
-                        this.failed.insert(NEW_LEAD.to_owned(), format!("The lead{place} didn't start. {}", kit::reason(&e.message)));
+                        this.failed.insert(
+                            NEW_LEAD.to_owned(),
+                            match &place {
+                                Some(place) => t!("The lead in {place} didn't start. {why}", place = place, why = kit::reason(&e.message)),
+                                None => t!("The lead didn't start. {why}", why = kit::reason(&e.message)),
+                            },
+                        );
                         if this.whereto.pick.is_none() && this.nav.project.is_none() {
                             // As it is now: a folder's files may have changed.
                             this.whereto.pick = pick;
@@ -270,13 +281,16 @@ impl Shell {
             None => folder(&key).unwrap_or_default().to_owned(),
         };
         let heading = match &worker {
-            Some(run) => format!("Add an agent to {}", self.state().runs.get(run).map(|r| r.title.as_str()).filter(|t| !t.is_empty()).unwrap_or("this run")),
-            None if self.whereto.bare || name.is_empty() => "New lead".to_owned(),
-            None => format!("New lead in {name}"),
+            Some(run) => match self.state().runs.get(run).map(|r| r.title.as_str()).filter(|title| !title.is_empty()) {
+                Some(title) => t!("Add an agent to {run}", run = title),
+                None => t!("Add an agent to this run").to_owned(),
+            },
+            None if self.whereto.bare || name.is_empty() => t!("New lead").to_owned(),
+            None => t!("New lead in {name}", name = name),
         };
         let where_to = worker.is_none().then(|| self.render_where(window, cx));
         let starts = if worker.is_none() { self.render_starts(cx) } else { Vec::new() };
-        let input = self.composer(&draft_key, if worker.is_some() { "Describe its task" } else { ASK }, window, cx);
+        let input = self.composer(&draft_key, if worker.is_some() { t!("Describe its task") } else { ask() }, window, cx);
         let target = worker.clone().map_or(Target::New, Target::Worker);
         let target_of = target.clone();
         let model = self.render_model_chip(&target, window, cx);
@@ -288,17 +302,20 @@ impl Shell {
         let (go, go_ink) = if !key.is_empty() { (tone.color, rail.ink) } else { (rail.accent, rail.bg) };
         let start = input.clone();
         let files = FileBox { key: draft_key.clone(), agent: None, kind: self.draft_kind(&target_of) };
-        let paperclip =
-            parts::plain("attach-new", 11., None, cx).accessibility_label("Attach a file").tip("Attach a file").size(px(38.)).child(parts::icon(IconName::Paperclip, 18.).text_color(rail.muted));
+        let paperclip = parts::plain("attach-new", 11., None, cx)
+            .accessibility_label(t!("Attach a file"))
+            .tip(t!("Attach a file"))
+            .size(px(38.))
+            .child(parts::icon(IconName::Paperclip, 18.).text_color(rail.muted));
         let paperclip = self.attach_button(files.clone(), paperclip, cx);
         let text = self.file_field(files, &input, 16., cx);
         let mic = self.render_mic(&draft_key, "", &input, cx);
         let row = h_flex().w_full().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(more).child(div().flex_1()).child(mic).child(paperclip).child(
             parts::plain("start", 11., Some(go), cx)
-                .accessibility_label("Start")
-                .tip("Start (Enter)")
+                .accessibility_label(t!("Start"))
+                .tip(t!("Start (Enter)"))
                 .on_click(cx.listener(move |this, _, window, cx| this.start_lead(&start, window, cx)))
-                .child(h_flex().px(px(18.)).h(px(38.)).items_center().font_weight(FontWeight::BOLD).text_color(go_ink).child("Start")),
+                .child(h_flex().px(px(18.)).h(px(38.)).items_center().font_weight(FontWeight::BOLD).text_color(go_ink).child(t!("Start"))),
         );
         // The list of places opens downwards, and what a place needs said moves only what is under it.
         let asks = worker.is_none();

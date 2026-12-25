@@ -1,5 +1,6 @@
 //! The project's shells: terminals of the user's own in its folder, running on the host.
 
+use agent_mesh_client::t;
 use std::sync::Arc;
 
 use agent_mesh_client::TerminalOf;
@@ -73,7 +74,7 @@ impl View {
                 self.listed = self.ctx.state().shells.as_ref().is_some_and(|all| all.iter().any(|s| s.id == id));
                 self.open = Some((id, pane));
             }
-            Err(e) => window.toast(kit::failed(&format!("The terminal couldn't start: {e}")), cx),
+            Err(e) => window.toast(kit::failed(&t!("The terminal couldn't start: {e}", e = e)), cx),
         }
         cx.notify();
     }
@@ -106,7 +107,7 @@ impl View {
         if exited {
             return host.forget_shell(&id);
         }
-        kit::confirm("Close this shell?".into(), "What runs in it is stopped.", "Close", window, cx, move |window, cx| {
+        kit::confirm(t!("Close this shell?").into(), t!("What runs in it is stopped."), t!("Close"), window, cx, move |window, cx| {
             let call = host.api().close_shell(CloseShellRequest { id: id.clone(), ..Default::default() });
             let (host, id) = (host.clone(), id.clone());
             kit::go(call, window, cx, move |_, _, _| host.forget_shell(&id));
@@ -120,7 +121,7 @@ impl Render for View {
             return page(Screen::Shell, [], body, cx);
         }
         if place(&self.ctx).is_none() {
-            return page(Screen::Shell, [], empty(IconName::Folder, "Open a project first", cx), cx);
+            return page(Screen::Shell, [], empty(IconName::Folder, t!("Open a project first"), cx), cx);
         }
         let Some(all) = self.ctx.state().shells.clone() else {
             return page(Screen::Shell, [], loading(), cx);
@@ -130,7 +131,7 @@ impl Render for View {
         let mut actions = Vec::new();
         if mine.len() > 1 {
             let options: Vec<(SharedString, SharedString)> =
-                mine.iter().enumerate().map(|(i, s)| (s.id.clone().into(), format!("Shell {}{}", i + 1, if s.exited { " (ended)" } else { "" }).into())).collect();
+                mine.iter().enumerate().map(|(i, s)| (s.id.clone().into(), if s.exited { t!("Shell {n} (ended)", n = i + 1).into() } else { t!("Shell {n}", n = i + 1).into() })).collect();
             let me = cx.weak_entity();
             actions.push(kit::segments("shells", &options, &open, cx, move |id, window, cx| {
                 let id = id.to_owned();
@@ -140,11 +141,12 @@ impl Render for View {
         let locked = kit::read_only(&self.ctx);
         if let Some(shell) = mine.iter().find(|s| s.id == open).filter(|_| !locked) {
             let (id, exited) = (shell.id.clone(), shell.exited);
-            actions.push(kit::button("close-shell", "Close", Some(IconName::X), cx).on_click(cx.listener(move |this, _, window, cx| this.close(id.clone(), exited, window, cx))).into_any_element());
+            actions
+                .push(kit::button("close-shell", t!("Close"), Some(IconName::X), cx).on_click(cx.listener(move |this, _, window, cx| this.close(id.clone(), exited, window, cx))).into_any_element());
         }
         if !locked {
             actions.push(
-                kit::button("new-shell", "New shell", Some(IconName::Plus), cx)
+                kit::button("new-shell", t!("New shell"), Some(IconName::Plus), cx)
                     .loading(self.starting)
                     .disabled(self.starting)
                     .on_click(cx.listener(|this, _, window, cx| this.start(window, cx)))
@@ -153,7 +155,7 @@ impl Render for View {
         }
         let body = match &self.open {
             Some((_, pane)) => v_flex().flex_1().min_h_0().size_full().child(pane.clone()).into_any_element(),
-            None => empty(IconName::SquareTerminal, "No shell in this project", cx).into_any_element(),
+            None => empty(IconName::SquareTerminal, t!("No shell in this project"), cx).into_any_element(),
         };
         page(Screen::Shell, actions, body, cx)
     }

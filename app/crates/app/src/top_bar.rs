@@ -9,6 +9,7 @@ use crate::pages::Screen;
 use crate::parts;
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
+use agent_mesh_client::t;
 
 /// The screens the bar leads to; the side pane lists the others once one is open.
 const TOOLS: [Screen; 2] = [Screen::Hosts, Screen::Settings];
@@ -35,8 +36,8 @@ impl Shell {
                 .child(in_bar(
                     parts::plain("search", 10., None, cx)
                         .on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx)))
-                        .accessibility_label("Command palette")
-                        .tip("Command palette (Ctrl+K)")
+                        .accessibility_label(t!("Command palette"))
+                        .tip(t!("Command palette (Ctrl+K)"))
                         .size(px(34.))
                         .child(parts::icon(IconName::Search, 18.).text_color(rail.muted)),
                 ))
