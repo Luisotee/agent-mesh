@@ -16,7 +16,8 @@ import (
 
 // The run overview (`GetRunOverview`): one run as the user who comes back to it needs it. Everything in it is read from
 // stored state (agents, messages, pull requests the refresher already keeps, held tasks, decisions, events): no GitHub
-// call, no transcript read, no read of a screen (the process table is, for a background job). The lead writes only what needs judgment (the headline, the decisions).
+// call, no transcript read, no read of a screen (the process table is, for a background job). The lead writes
+// only what needs judgment (the headline, the decisions).
 const (
 	overviewReportChars = 160  // characters of a report's first line
 	overviewDonePRs     = 30   // merged or closed pull requests listed

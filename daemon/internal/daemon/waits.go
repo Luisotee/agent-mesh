@@ -45,6 +45,7 @@ type waitReader struct {
 	msgs     map[string][]*v1.Message // by run
 	children map[string][]*v1.Agent   // by parent
 	loaded   map[string]bool          // the runs whose agents are in `children`
+	led      map[string][]string      // the open runs an agent leads beside its own
 	done     map[string]*v1.AgentWait // by agent; nil while it is being worked out
 	asks     map[string]*v1.AgentWait // by caller: a collected ask still open, or one in the queue
 	auto     string                   // `limits.auto`, once read
@@ -233,13 +234,14 @@ func (w *waitReader) agents(a *v1.Agent) *v1.AgentWait {
 func (w *waitReader) load(a *v1.Agent) {
 	runs := []string{a.RunId}
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-		if open, err := w.r.ListRuns(false); err == nil {
+		if w.led == nil {
+			w.led = map[string][]string{}
+			open, _ := w.r.ListRuns(false)
 			for _, run := range open {
-				if run.LeadId == a.Id {
-					runs = append(runs, run.Id)
-				}
+				w.led[run.LeadId] = append(w.led[run.LeadId], run.Id)
 			}
 		}
+		runs = append(runs, w.led[a.Id]...)
 	}
 	for _, run := range runs {
 		if !w.loaded[run] {
