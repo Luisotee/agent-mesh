@@ -1,4 +1,4 @@
-import { Brain, ChevronDown, Coins, Flame, Gauge, Gem, Hourglass, Leaf, Scale, type LucideIcon } from 'lucide-react'
+import { Brain, ChevronDown, Flame, Gauge, Gem, Hourglass, Leaf, Scale, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { setMode, setPace, switchAgent } from '@/actions'
 import { cliName } from '@/cli'
@@ -27,16 +27,20 @@ export function Chip({ icon, children, label, bare = false, className, ...rest }
 }
 
 export const MODES: [string, string, LucideIcon][] = [['economy', 'Economy', Leaf], ['balanced', 'Balanced', Scale], ['quality', 'Quality', Gem]]
-export const PACES: [string, string, LucideIcon][] = [['patient', 'Patient', Hourglass], ['frugal', 'Frugal', Coins], ['normal', 'Normal', Gauge], ['urgent', 'Urgent', Flame]]
+export const PACES: [string, string, LucideIcon][] = [['patient', 'Patient', Hourglass], ['normal', 'Normal', Gauge], ['urgent', 'Urgent', Flame]]
+
+/** An older host's name for normal. */
+export const normalizePace = (v: string) => (v === 'frugal' ? 'normal' : v)
 
 /** The mode (which models its agents get) or the pace (how it spends the limits) of a lead. */
 export function RuleChip({ of, value, onPick, disabled, bare }: { of: 'mode' | 'pace'; value: string; onPick: (v: string) => void; disabled?: boolean; bare?: boolean }) {
   const list = of === 'mode' ? MODES : PACES
-  const [, name, Icon] = list.find(([v]) => v === value) ?? list[of === 'mode' ? 1 : 2]!
+  const at = of === 'pace' ? normalizePace(value) : value
+  const [, name, Icon] = list.find(([v]) => v === at) ?? list[1]!
   return (
     <ActionMenu
       side="top"
-      entries={[{ heading: of === 'mode' ? 'Mode' : 'Pace' }, ...list.map(([v, label, I]) => ({ label, icon: <I aria-hidden className="size-4" />, checked: v === value, onSelect: () => onPick(v) }))]}
+      entries={[{ heading: of === 'mode' ? 'Mode' : 'Pace' }, ...list.map(([v, label, I]) => ({ label, icon: <I aria-hidden className="size-4" />, checked: v === at, onSelect: () => onPick(v) }))]}
       trigger={<Chip label={`${of === 'mode' ? 'Mode' : 'Pace'}: ${name}`} bare={bare} disabled={disabled} icon={<Icon aria-hidden className="size-4 text-muted-foreground" />}><span className="max-md:sr-only">{name}</span></Chip>}
     />
   )

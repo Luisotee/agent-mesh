@@ -182,7 +182,7 @@ public interface RunOrBuilder extends
 
   /**
    * <pre>
-   * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * The run's pace, `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`), when the user set one for this run (`mesh mode --pace`); empty
    * follows the repo's own pace, else the host's `pace` setting.
    * </pre>
    *
@@ -192,7 +192,7 @@ public interface RunOrBuilder extends
   java.lang.String getPace();
   /**
    * <pre>
-   * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * The run's pace, `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`), when the user set one for this run (`mesh mode --pace`); empty
    * follows the repo's own pace, else the host's `pace` setting.
    * </pre>
    *
