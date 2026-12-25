@@ -322,4 +322,3 @@ android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/ServiceAccountDial
 android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/ServicesSection.kt
 android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/SettingsForm.kt
 android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/ShortcutRecorder.kt
-daemon/internal/daemon/disk.go
