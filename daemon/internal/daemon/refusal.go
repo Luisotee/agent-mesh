@@ -83,7 +83,6 @@ type refusedOne struct {
 	at      time.Time
 	what    string // a person's: what they refused, "" when it isn't known
 	said    string // the message that cut it (refusalMessage)
-	stopped bool   // a person stopped the turn after it
 }
 
 // keptRefusal is a person's refusal as standingRefusal keeps it.
@@ -384,8 +383,8 @@ func (d *Daemon) lastRefusal(ctx context.Context, a *v1.Agent) refusedOne {
 	if m := lastTask(r, a); m != nil && m.CreatedAt.AsTime().After(newest.at) {
 		return refusedOne{}
 	}
-	if cut {
-		return refusedOne{verdict: refusalMessage, id: newest.id, at: newest.at, said: newest.next.Text, stopped: newest.stopped}
+	if cut && !newest.stopped { // one who stopped the turn since may have meant this call too: unknown
+		return refusedOne{verdict: refusalMessage, id: newest.id, at: newest.at, said: newest.next.Text}
 	}
 	out := refusedOne{verdict: refusalUnknown, id: newest.id, at: newest.at}
 	if known && last.Before(out.at) && newest.denied == claude.DeniedCancelled && newest.next != nil && meshTyped(newest.next) && !d.personsMail(ctx, a, out.at) {
@@ -579,9 +578,9 @@ func saysStop(text string) bool {
 }
 
 // mayTell reports whether the agent may be told of a refusal that was none. One cut by a message is left alone when the
-// message says stop, or a person stopped the turn since.
+// message says stop.
 func (ref refusedOne) mayTell() bool {
-	return ref.verdict == refusalNobody || ref.verdict == refusalMessage && !ref.stopped && !saysStop(ref.said)
+	return ref.verdict == refusalNobody || ref.verdict == refusalMessage && !saysStop(ref.said)
 }
 
 // expectRefusal has the agent's next hook replies look for a refusal nobody made (refusalFromHook). Reading the
