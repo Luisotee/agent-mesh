@@ -115,7 +115,7 @@ impl Shell {
             .items
             .iter()
             .filter_map(|i| match &i.kind {
-                ItemKind::User(e) => Some(Prompt { entry: e.id.clone(), at: e.time }),
+                ItemKind::User(e) if !e.mid_turn => Some(Prompt { entry: e.id.clone(), at: e.time }),
                 _ => None,
             })
             .collect()

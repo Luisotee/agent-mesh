@@ -24,13 +24,24 @@ const MAX_DRAWN = 80
 /** The entries held on to while following the end: past `HELD_MAX` they are trimmed to its newest `HELD_KEEP`. */
 const HELD_MAX = 600
 const HELD_KEEP = 400
+/** How often it reads while the agent rests: whatever no event told of shows within this. */
+const REST_MS = 10_000
 /** How long after an event the chat reads on: a burst of events is one read. */
 const SETTLE_MS = 300
+/** When it reads again after a turn's end, whose last lines the CLI may write a moment later. */
+const TURN_END_MS = [1500, 5000]
+/** A read with no answer after this long is given up. */
+const READ_LIMIT_MS = 15_000
+/** How long after a failed read the next one goes, the last for every one after. */
+const RETRY_MS = [2000, 5000, 10_000]
+/** How long a sent prompt shows as on its way once the agent rests. */
+const SENDING_MS = 30_000
 
 /**
  * An agent's conversation as its CLI recorded it, kept up to date: the tail first, earlier entries on request, newer
- * ones as the agent's events (and a slow poll while it works) say there is more. Reads only while `active`, and starts
- * over when the agent's conversation changes (a reopen, `/clear`). While the reader follows the end, old entries are
+ * ones as the agent's events (and a slow poll) say there is more, up to the record's end. Reads only while `active`, and
+ * starts over when the agent's conversation changes (a reopen, `/clear`). A read that failed is tried again, and one that
+ * hangs, or was out when the connection dropped, is given up. While the reader follows the end, old entries are
  * dropped as new ones come in (`follow` is the chat's stick-to-the-end flag), so a long turn doesn't grow without bound;
  * "Load earlier" reads them back from the host.
  */
@@ -40,30 +51,57 @@ function useTranscript(host: HostRuntime, agentId: string, sessionId: string, ac
   const [earlierBusy, setEarlierBusy] = useState(false)
   const cur = useRef(state)
   cur.current = state
-  const busy = useRef(false)
+  // The read that is out; one that was given up is no longer it, and its answer counts for nothing.
+  const reading = useRef<AbortController>(undefined)
   const again = useRef(false)
   const gen = useRef(0)
+  const fails = useRef(0)
+  const retry = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const shown = useRef(active)
+  shown.current = active
+
+  const giveUp = useCallback(() => {
+    const out = reading.current
+    reading.current = undefined
+    again.current = false
+    clearTimeout(retry.current)
+    out?.abort()
+  }, [])
 
   const sync = useCallback(async () => {
-    if (busy.current) {
+    if (reading.current) {
       again.current = true
       return
     }
-    busy.current = true
-    const mine = gen.current
+    // The connection's return reads.
+    if (host.store.getState().conn.kind !== 'ready') return
+    clearTimeout(retry.current)
+    const mine = new AbortController()
+    reading.current = mine
+    const read = async (offset: bigint, backward: boolean) => {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(t('the host did not answer in time'))), READ_LIMIT_MS)
+      })
+      try {
+        return await Promise.race([readTranscript(host.client, agentId, offset, backward, 0, mine.signal), late])
+      } finally {
+        clearTimeout(timer)
+      }
+    }
     try {
       do {
         again.current = false
         const { t, loaded } = cur.current
         const from = t.end
         if (!loaded) {
-          const res = await readTranscript(host.client, agentId, -1n, true)
-          if (mine !== gen.current) return
-          setState({ t: fromTail(res), loaded: true })
+          const res = await read(-1n, true)
+          if (mine !== reading.current) return
           cur.current = { t: fromTail(res), loaded: true }
+          setState(cur.current)
         } else {
-          const res = await readTranscript(host.client, agentId, t.end, false)
-          if (mine !== gen.current) return
+          const res = await read(from, false)
+          if (mine !== reading.current) return
           // What is held now, not what was when the read began: "Load earlier" may have put entries above since.
           const next = withLater(cur.current.t, res, from)
           if (next.kind === 'reload') {
@@ -74,56 +112,89 @@ function useTranscript(host: HostRuntime, agentId: string, sessionId: string, ac
             const kept = follow.current && next.transcript.entries.length > HELD_MAX ? trimmed(next.transcript, HELD_KEEP) : next.transcript
             cur.current = { t: kept, loaded: true }
             setState(cur.current)
+            // One read covers a part of the record: on until nothing is left.
+            if (res.endOffset > from) again.current = true
           } else if (from !== cur.current.t.end) {
             // The read began somewhere else than where the transcript ends now: read again from the right place.
             again.current = true
           }
         }
+        fails.current = 0
         setError('')
       } while (again.current)
     } catch (e) {
-      if (mine === gen.current) setError(say(e))
+      if (mine !== reading.current) return
+      setError(say(e))
+      mine.abort()
+      retry.current = setTimeout(() => shown.current && void syncNow.current(), RETRY_MS[Math.min(fails.current++, RETRY_MS.length - 1)])
     } finally {
-      // A read of an earlier conversation ends without freeing the flag: the reset did, and a newer read may hold it now.
-      if (mine === gen.current) busy.current = false
+      // A read that was given up doesn't free the place: a newer one may have it.
+      if (mine === reading.current) reading.current = undefined
     }
   }, [host, agentId, follow])
+  const syncNow = useRef(sync)
+  syncNow.current = sync
 
   // Another conversation (or another agent): what was held is not it.
   useEffect(() => {
     gen.current++
-    busy.current = false
+    giveUp()
     cur.current = { t: emptyTranscript(), loaded: false }
     setState(cur.current)
     setError('')
-  }, [agentId, sessionId])
+  }, [agentId, sessionId, giveUp])
   // Closing the view ends a read still in flight: its answer (or its error) must not set state of an unmounted view.
-  useEffect(() => () => { gen.current++ }, [])
+  useEffect(() => () => {
+    gen.current++
+    giveUp()
+  }, [giveUp])
 
   useEffect(() => {
     if (active) void sync()
   }, [active, agentId, sessionId, sync])
 
-  // Read on when the agent's events say it did something.
+  // Read on when the agent's events say it did something, when its turn ends, and when the connection is back or the host
+  // sent everything anew.
   useEffect(() => {
     if (!active) return
-    let timer: ReturnType<typeof setTimeout> | undefined
+    let settle: ReturnType<typeof setTimeout> | undefined
+    let after: ReturnType<typeof setTimeout>[] = []
     const off = host.store.subscribe((s, prev) => {
-      if (s.agents[agentId] === prev.agents[agentId]) return
-      clearTimeout(timer)
-      timer = setTimeout(() => void sync(), SETTLE_MS)
+      if (s.conn.kind === 'ready' && prev.conn.kind !== 'ready') {
+        giveUp()
+        void sync()
+      }
+      const [now, was] = [s.agents[agentId], prev.agents[agentId]]
+      if (now === was && s.snapshots === prev.snapshots) return
+      settle ??= setTimeout(() => {
+        settle = undefined
+        void sync()
+      }, SETTLE_MS)
+      if (was?.state === AgentState.WORKING && now?.state !== AgentState.WORKING) {
+        after.forEach(clearTimeout)
+        after = TURN_END_MS.map((ms) => setTimeout(() => void sync(), ms))
+      }
     })
     return () => {
       off()
-      clearTimeout(timer)
+      clearTimeout(settle)
+      after.forEach(clearTimeout)
     }
-  }, [active, host, agentId, sync])
+  }, [active, host, agentId, sync, giveUp])
 
+  // The slow poll, while the page can be seen; coming back to it reads at once.
   const working = useHostState(host, (s) => s.agents[agentId]?.state === AgentState.WORKING)
   useEffect(() => {
-    if (!active || !working) return
-    const t = setInterval(() => void sync(), POLL_MS)
-    return () => clearInterval(t)
+    if (!active) return
+    const seen = () => {
+      if (document.visibilityState === 'visible') void sync()
+    }
+    const poll = setInterval(seen, working ? POLL_MS : REST_MS)
+    document.addEventListener('visibilitychange', seen)
+    return () => {
+      clearInterval(poll)
+      document.removeEventListener('visibilitychange', seen)
+    }
   }, [active, working, sync])
 
   const loadEarlier = useCallback(async () => {
@@ -169,7 +240,7 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
   // Whether the reader is at the end of the conversation: the transcript drops old entries only while they follow it.
   const stick = useRef(true)
   const { transcript, loaded, error, sync, loadEarlier, earlierBusy } = useTranscript(host, agentId, agent?.sessionId ?? '', active, stick)
-  const blocks = useMemo(() => toBlocks(transcript.entries), [transcript.entries])
+  const blocks = useMemo(() => toBlocks([...transcript.entries, ...transcript.pending]), [transcript.entries, transcript.pending])
   // The agent's mesh messages, as cards where they were sent; read with the run's messages once the chat shows.
   const runId = agent?.runId
   const messageLoad = useHostState(host, (s) => (runId ? s.messageLoad[runId] : undefined))
@@ -229,13 +300,19 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
   const hasFiles = (e: React.DragEvent) => e.dataTransfer.types.includes('Files')
 
   // What was just sent shows at once as the user's bubble ("sending…") and goes when the record has it: it is read again
-  // 0.3 s and 1.5 s after a send, and the host takes a moment to write it. `seen` is what the window held then (the user
+  // 0.3 s and 1.5 s after a send, and the host takes a moment to write it. A prompt sent into a turn is in the record only
+  // once the turn takes it, after the tool that runs, so the bubble stays as long as the agent works. `seen` is what the window held then (the user
   // prompts by id, and the last block): a user prompt that is new and comes AFTER that last block is this one, whatever
   // the CLI echoes of its text. Older prompts loaded above it end nothing, and one sent before the first read waits for
   // that read to say what was there.
   type Seen = { users: Set<string>; last?: string }
   const [sending, setSending] = useState<Array<{ id: number; body: string; at: number; seen?: Seen }>>([])
   const sendId = useRef(0)
+  const restedAt = useRef(0)
+  const lost = (x: { at: number }) => !working && Date.now() - Math.max(x.at, restedAt.current) >= SENDING_MS
+  useEffect(() => {
+    if (!working) restedAt.current = Date.now()
+  }, [working])
   const snapshot = (): Seen => ({ users: new Set(blocks.filter((b) => b.kind === 'user').map((b) => b.id)), last: blocks[blocks.length - 1]?.id })
   useEffect(() => {
     if (sending.length === 0) return
@@ -250,13 +327,14 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
       const spent = new Set(fresh)
       next = next.filter((x) => !(x.seen && drop-- > 0)).map((x) => (x.seen && fresh.length > 0 ? { ...x, seen: { ...x.seen, users: new Set([...x.seen.users, ...spent]) } } : x))
     }
-    next = next.filter((x) => Date.now() - x.at < 30_000)
+    next = next.filter((x) => !lost(x))
     if (next.length !== sending.length || next.some((x, i) => x !== sending[i])) setSending(next)
     // A bubble the record never shows (the prompt went nowhere) goes after the cap, even with nothing else changing.
-    const t = setTimeout(() => setSending((cur) => cur.filter((x) => Date.now() - x.at < 30_000)), 30_000)
+    if (working) return
+    const t = setTimeout(() => setSending((cur) => cur.filter((x) => !lost(x))), SENDING_MS + 100)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocks, loaded, sending])
+  }, [blocks, loaded, sending, working])
   const sentNow = (body: string, queuedAtOnce: boolean) => {
     follow()
     if (!queuedAtOnce) setSending((cur) => [...cur, { id: ++sendId.current, body, at: Date.now(), seen: loaded ? snapshot() : undefined }])
@@ -334,7 +412,7 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
       seenLast.current = items[items.length - 1]?.id
       setAway(false)
     }
-  }, [transcript.entries, transcript.start, active, sending.length, queued.length, prompts.length, followTick, items.length, reveals])
+  }, [transcript.entries, transcript.pending, transcript.start, active, sending.length, queued.length, prompts.length, followTick, items.length, reveals])
   const seenAt = seenLast.current ? items.findIndex((i) => i.id === seenLast.current) : -1
   // The entry last seen may be gone (a card answered, a reload): then there is no count to give.
   const unseen = away && seenAt >= 0 ? Math.max(0, items.length - 1 - seenAt) : 0

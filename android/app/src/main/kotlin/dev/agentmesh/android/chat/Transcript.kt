@@ -23,11 +23,13 @@ data class Transcript(
     val start: Long = 0,
     val end: Long = 0,
     val atStart: Boolean = false,
+    /** What follows [entries] and may still change (a reply being written, a tool that runs): each read of the end replaces it. */
+    val pending: List<TranscriptEntry> = emptyList(),
 )
 
 /** The first read: the tail of the record. It replaces whatever was held. A record can hold a line twice (a resumed conversation), and a list needs unique keys. */
 fun fromTail(res: ReadTranscriptResponse) =
-    Transcript(res.supported, res.sessionId, res.entriesList.distinctBy { it.id }, res.startOffset, res.endOffset, res.atStart)
+    Transcript(res.supported, res.sessionId, res.entriesList.distinctBy { it.id }, res.startOffset, res.endOffset, res.atStart, res.pendingList)
 
 /** The entries of a page that aren't held already: an entry shows once (a list needs unique keys), however a record is re-read. */
 private fun fresh(t: Transcript, res: ReadTranscriptResponse): List<TranscriptEntry> {
@@ -59,8 +61,8 @@ sealed interface Followed {
 fun withLater(t: Transcript, res: ReadTranscriptResponse, from: Long = t.end): Followed {
     if (res.sessionId != t.sessionId || res.endOffset < t.end) return Followed.Reload
     if (from != t.end) return Followed.Same
-    if (res.entriesCount == 0 && res.endOffset == t.end) return Followed.Same
-    return Followed.More(t.copy(entries = t.entries + fresh(t, res), end = res.endOffset))
+    if (res.entriesCount == 0 && res.endOffset == t.end && res.pendingList == t.pending) return Followed.Same
+    return Followed.More(t.copy(entries = if (res.entriesCount == 0) t.entries else t.entries + fresh(t, res), end = res.endOffset, pending = res.pendingList))
 }
 
 /** What the chat shows, in order: a prompt, a mesh doorbell, a reply, an event the CLI wrote itself, or a run of tool calls with their answers. */

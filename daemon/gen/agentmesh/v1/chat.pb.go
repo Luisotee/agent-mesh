@@ -226,7 +226,12 @@ type TranscriptEntry struct {
 	Questions []*PromptQuestion `protobuf:"bytes,11,rep,name=questions,proto3" json:"questions,omitempty"`
 	// For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
 	// call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
-	Denied        string `protobuf:"bytes,12,opt,name=denied,proto3" json:"denied,omitempty"`
+	Denied string `protobuf:"bytes,12,opt,name=denied,proto3" json:"denied,omitempty"`
+	// For a reply: a short update the CLI shows as a summary of what the agent is doing, not a full answer.
+	Summary bool `protobuf:"varint,13,opt,name=summary,proto3" json:"summary,omitempty"`
+	// For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
+	// (`RewindAgent`).
+	MidTurn       bool `protobuf:"varint,14,opt,name=mid_turn,json=midTurn,proto3" json:"mid_turn,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -343,6 +348,20 @@ func (x *TranscriptEntry) GetDenied() string {
 		return x.Denied
 	}
 	return ""
+}
+
+func (x *TranscriptEntry) GetSummary() bool {
+	if x != nil {
+		return x.Summary
+	}
+	return false
+}
+
+func (x *TranscriptEntry) GetMidTurn() bool {
+	if x != nil {
+		return x.MidTurn
+	}
+	return false
 }
 
 // One question of an `AskUserQuestion`.
@@ -559,7 +578,11 @@ type ReadTranscriptResponse struct {
 	StartOffset int64 `protobuf:"varint,4,opt,name=start_offset,json=startOffset,proto3" json:"start_offset,omitempty"`
 	EndOffset   int64 `protobuf:"varint,5,opt,name=end_offset,json=endOffset,proto3" json:"end_offset,omitempty"`
 	// Nothing earlier than `start_offset`.
-	AtStart       bool `protobuf:"varint,6,opt,name=at_start,json=atStart,proto3" json:"at_start,omitempty"`
+	AtStart bool `protobuf:"varint,6,opt,name=at_start,json=atStart,proto3" json:"at_start,omitempty"`
+	// What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+	// given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+	// read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+	Pending       []*TranscriptEntry `protobuf:"bytes,7,rep,name=pending,proto3" json:"pending,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -634,6 +657,13 @@ func (x *ReadTranscriptResponse) GetAtStart() bool {
 		return x.AtStart
 	}
 	return false
+}
+
+func (x *ReadTranscriptResponse) GetPending() []*TranscriptEntry {
+	if x != nil {
+		return x.Pending
+	}
+	return nil
 }
 
 type PromptAgentRequest struct {
@@ -2483,7 +2513,7 @@ var File_agentmesh_v1_chat_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\n" +
-	"\x17agentmesh/v1/chat.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8f\x03\n" +
+	"\x17agentmesh/v1/chat.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc4\x03\n" +
 	"\x0fTranscriptEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12.\n" +
 	"\x04time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x120\n" +
@@ -2498,7 +2528,9 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\x06offset\x18\n" +
 	" \x01(\x03R\x06offset\x12:\n" +
 	"\tquestions\x18\v \x03(\v2\x1c.agentmesh.v1.PromptQuestionR\tquestions\x12\x16\n" +
-	"\x06denied\x18\f \x01(\tR\x06denied\"\x9d\x01\n" +
+	"\x06denied\x18\f \x01(\tR\x06denied\x12\x18\n" +
+	"\asummary\x18\r \x01(\bR\asummary\x12\x19\n" +
+	"\bmid_turn\x18\x0e \x01(\bR\amidTurn\"\x9d\x01\n" +
 	"\x0ePromptQuestion\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x16\n" +
 	"\x06header\x18\x02 \x01(\tR\x06header\x12!\n" +
@@ -2512,7 +2544,7 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x16\n" +
 	"\x06offset\x18\x02 \x01(\x03R\x06offset\x12\x1a\n" +
 	"\bbackward\x18\x03 \x01(\bR\bbackward\x12\x1b\n" +
-	"\tmax_bytes\x18\x04 \x01(\x03R\bmaxBytes\"\xeb\x01\n" +
+	"\tmax_bytes\x18\x04 \x01(\x03R\bmaxBytes\"\xa4\x02\n" +
 	"\x16ReadTranscriptResponse\x12\x1c\n" +
 	"\tsupported\x18\x01 \x01(\bR\tsupported\x12\x1d\n" +
 	"\n" +
@@ -2521,7 +2553,8 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\fstart_offset\x18\x04 \x01(\x03R\vstartOffset\x12\x1d\n" +
 	"\n" +
 	"end_offset\x18\x05 \x01(\x03R\tendOffset\x12\x19\n" +
-	"\bat_start\x18\x06 \x01(\bR\aatStart\"\x88\x01\n" +
+	"\bat_start\x18\x06 \x01(\bR\aatStart\x127\n" +
+	"\apending\x18\a \x03(\v2\x1d.agentmesh.v1.TranscriptEntryR\apending\"\x88\x01\n" +
 	"\x12PromptAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -2728,32 +2761,33 @@ var file_agentmesh_v1_chat_proto_depIdxs = []int32{
 	4,  // 2: agentmesh.v1.TranscriptEntry.questions:type_name -> agentmesh.v1.PromptQuestion
 	5,  // 3: agentmesh.v1.PromptQuestion.options:type_name -> agentmesh.v1.PromptOption
 	3,  // 4: agentmesh.v1.ReadTranscriptResponse.entries:type_name -> agentmesh.v1.TranscriptEntry
-	38, // 5: agentmesh.v1.PromptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	39, // 6: agentmesh.v1.PromptAgentResponse.queued:type_name -> agentmesh.v1.QueuedPrompt
-	39, // 7: agentmesh.v1.ListPromptsResponse.prompts:type_name -> agentmesh.v1.QueuedPrompt
-	38, // 8: agentmesh.v1.WithdrawPromptRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	39, // 9: agentmesh.v1.WithdrawPromptResponse.prompt:type_name -> agentmesh.v1.QueuedPrompt
-	38, // 10: agentmesh.v1.SendPromptAnywayRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	38, // 11: agentmesh.v1.InterruptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	1,  // 12: agentmesh.v1.AgentCommand.dialog:type_name -> agentmesh.v1.CommandDialog
-	18, // 13: agentmesh.v1.ListAgentCommandsResponse.commands:type_name -> agentmesh.v1.AgentCommand
-	38, // 14: agentmesh.v1.RewindAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	2,  // 15: agentmesh.v1.RewindAgentRequest.what:type_name -> agentmesh.v1.RewindWhat
-	37, // 16: agentmesh.v1.RewindAgentRequest.at:type_name -> google.protobuf.Timestamp
-	37, // 17: agentmesh.v1.PreviewRewindRequest.at:type_name -> google.protobuf.Timestamp
-	25, // 18: agentmesh.v1.PreviewRewindResponse.files:type_name -> agentmesh.v1.RewindFile
-	25, // 19: agentmesh.v1.PreviewRewindResponse.kept:type_name -> agentmesh.v1.RewindFile
-	37, // 20: agentmesh.v1.Rewind.time:type_name -> google.protobuf.Timestamp
-	2,  // 21: agentmesh.v1.Rewind.what:type_name -> agentmesh.v1.RewindWhat
-	37, // 22: agentmesh.v1.Rewind.at:type_name -> google.protobuf.Timestamp
-	28, // 23: agentmesh.v1.ListRewindsResponse.rewinds:type_name -> agentmesh.v1.Rewind
-	38, // 24: agentmesh.v1.UndoRewindRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	38, // 25: agentmesh.v1.AddAttachmentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	26, // [26:26] is the sub-list for method output_type
-	26, // [26:26] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	3,  // 5: agentmesh.v1.ReadTranscriptResponse.pending:type_name -> agentmesh.v1.TranscriptEntry
+	38, // 6: agentmesh.v1.PromptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	39, // 7: agentmesh.v1.PromptAgentResponse.queued:type_name -> agentmesh.v1.QueuedPrompt
+	39, // 8: agentmesh.v1.ListPromptsResponse.prompts:type_name -> agentmesh.v1.QueuedPrompt
+	38, // 9: agentmesh.v1.WithdrawPromptRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	39, // 10: agentmesh.v1.WithdrawPromptResponse.prompt:type_name -> agentmesh.v1.QueuedPrompt
+	38, // 11: agentmesh.v1.SendPromptAnywayRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	38, // 12: agentmesh.v1.InterruptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	1,  // 13: agentmesh.v1.AgentCommand.dialog:type_name -> agentmesh.v1.CommandDialog
+	18, // 14: agentmesh.v1.ListAgentCommandsResponse.commands:type_name -> agentmesh.v1.AgentCommand
+	38, // 15: agentmesh.v1.RewindAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	2,  // 16: agentmesh.v1.RewindAgentRequest.what:type_name -> agentmesh.v1.RewindWhat
+	37, // 17: agentmesh.v1.RewindAgentRequest.at:type_name -> google.protobuf.Timestamp
+	37, // 18: agentmesh.v1.PreviewRewindRequest.at:type_name -> google.protobuf.Timestamp
+	25, // 19: agentmesh.v1.PreviewRewindResponse.files:type_name -> agentmesh.v1.RewindFile
+	25, // 20: agentmesh.v1.PreviewRewindResponse.kept:type_name -> agentmesh.v1.RewindFile
+	37, // 21: agentmesh.v1.Rewind.time:type_name -> google.protobuf.Timestamp
+	2,  // 22: agentmesh.v1.Rewind.what:type_name -> agentmesh.v1.RewindWhat
+	37, // 23: agentmesh.v1.Rewind.at:type_name -> google.protobuf.Timestamp
+	28, // 24: agentmesh.v1.ListRewindsResponse.rewinds:type_name -> agentmesh.v1.Rewind
+	38, // 25: agentmesh.v1.UndoRewindRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	38, // 26: agentmesh.v1.AddAttachmentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	27, // [27:27] is the sub-list for method output_type
+	27, // [27:27] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_chat_proto_init() }

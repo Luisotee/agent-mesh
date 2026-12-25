@@ -23,14 +23,23 @@ use crate::{t, tn};
 
 /// How often a chat reads on while its agent works: a reply fires no event of its own.
 const POLL: Duration = Duration::from_secs(2);
+/// How often it reads while the agent rests and the app is in front: whatever no event told of shows within this.
+const REST: Duration = Duration::from_secs(10);
 /// How long after an event it reads on: a burst of events is one reading.
 const SETTLE: Duration = Duration::from_millis(300);
+/// When it reads again after a turn's end, whose last lines the CLI may write a moment later.
+const TURN_END: [u64; 2] = [1500, 5000];
+/// A reading with no answer after this long is given up.
+const READ_LIMIT: Duration = Duration::from_secs(15);
+/// How long after a failed reading the next one goes, the last for every one after.
+const RETRY: [u64; 3] = [2, 5, 10];
 /// How often the queue is listed while something waits in it: no event says that what it waits for has changed.
 const QUEUE: Duration = Duration::from_secs(3);
 /// The entries held while the reader follows the end: past the first, the oldest go until the second is left.
 const HELD_MAX: usize = 600;
 const HELD_KEEP: usize = 400;
-/// A prompt the record never shows (it went nowhere) stops showing as on its way.
+/// A prompt the record never shows (it went nowhere) stops showing as on its way once the agent rested this long. One sent
+/// into a turn is in the record only once the turn takes it, after the tool that runs.
 const SENDING_FOR: Duration = Duration::from_secs(30);
 /// What the host types to the setup agent it starts (`daemon/internal/daemon/setup.go`, `setupTask`).
 const SETUP_SEED: &str = "Start the first-run setup with the user: follow SETUP.md."; // lang:ok: the seed text sent to the setup agent
@@ -42,7 +51,7 @@ pub struct ChatState {
     pub loaded: bool,
     /// The host reads no record of this CLI's conversations: only its terminal shows it, and what is sent is typed there.
     pub unsupported: bool,
-    /// Why the last reading failed; it is tried again with the next change, or by [`Chat::reload`].
+    /// Why the last reading failed; it is tried again in a moment, or by [`Chat::reload`].
     pub error: Option<String>,
     /// Oldest first. An item that did not change keeps its `Arc`.
     pub items: Arc<Vec<Arc<Item>>>,
@@ -209,6 +218,7 @@ pub fn tools_summary(calls: &[ToolCall]) -> String {
 
 enum Command {
     Visible(bool),
+    Front(bool),
     Following(bool),
     Earlier,
     Reload,
@@ -241,6 +251,7 @@ impl Host {
             publish,
             shown: ChatState::default(),
             visible: true,
+            front: true,
             following: true,
             session: None,
             transcript: Transcript::default(),
@@ -249,6 +260,9 @@ impl Host {
             earlier: false,
             due: None,
             last_read: Instant::now(),
+            read_since: Instant::now(),
+            fails: 0,
+            prompts: HashSet::new(),
             queue_read: Instant::now(),
             again: VecDeque::new(),
             sending: Vec::new(),
@@ -277,6 +291,11 @@ impl Chat {
     /// A hidden chat keeps what it has and reads nothing.
     pub fn set_visible(&self, visible: bool) {
         self.tell(Command::Visible(visible));
+    }
+
+    /// Whether the app is in front: only then is a resting agent's record looked at now and then.
+    pub fn set_front(&self, front: bool) {
+        self.tell(Command::Front(front));
     }
 
     /// Whether the reader is at the end: only then are the oldest items dropped as a long turn goes on.
@@ -440,6 +459,8 @@ async fn send_outbox(host: &Host, agent: &str, outbox: &Outbox) {
 struct Transcript {
     session: String,
     entries: VecDeque<TranscriptEntry>,
+    /// What follows them and may still change (a reply being written, a tool that runs): each reading of the end replaces it.
+    pending: Vec<TranscriptEntry>,
     start: i64,
     end: i64,
     at_start: bool,
@@ -461,6 +482,7 @@ struct Reader {
     publish: watch::Sender<Arc<ChatState>>,
     shown: ChatState,
     visible: bool,
+    front: bool,
     following: bool,
     /// The conversation the agent is on, as the host's state says: another one starts over.
     session: Option<String>,
@@ -472,6 +494,12 @@ struct Reader {
     /// Read on then.
     due: Option<Instant>,
     last_read: Instant,
+    /// When the reading that is out began.
+    read_since: Instant,
+    /// How many readings failed in a row.
+    fails: usize,
+    /// The user's prompts seen in the record, by id: each ends one that shows as on its way, once.
+    prompts: HashSet<String>,
     queue_read: Instant,
     /// Read on then too: a sent prompt's turn shows within a second or so.
     again: VecDeque<Instant>,
@@ -531,6 +559,8 @@ impl Reader {
                         self.agent_changed(&state);
                     }
                     if state.synced && !before.synced {
+                        // One still out on the connection that is gone would only hold the next.
+                        self.read = None;
                         self.wanted = true;
                     }
                     let messages = !Arc::ptr_eq(&before.messages, &state.messages) || !Arc::ptr_eq(&before.waiting, &state.waiting);
@@ -558,8 +588,13 @@ impl Reader {
                         self.again.pop_front();
                         self.wanted = true;
                     }
-                    if self.is_working(&state) && now >= self.last_read + POLL {
+                    if self.poll(&state).is_some_and(|every| now >= self.last_read + every) {
                         self.wanted = true;
+                    }
+                    if self.read.is_some() && now >= self.read_since + READ_LIMIT {
+                        let earlier = self.read.take().is_some_and(|(part, ..)| part == Part::Earlier);
+                        self.last_read = now;
+                        self.failed(t!("the host did not answer in time").to_owned(), earlier);
                     }
                     self.show(&state, false);
                 }
@@ -568,15 +603,37 @@ impl Reader {
     }
 
     fn is_working(&self, state: &HostState) -> bool {
-        self.visible && state.synced && state.agents.get(&self.agent).is_some_and(|a| a.state() == crate::proto::AgentState::Working)
+        state.agents.get(&self.agent).is_some_and(|a| a.state() == crate::proto::AgentState::Working)
+    }
+
+    /// How often to read with no event asking for it.
+    fn poll(&self, state: &HostState) -> Option<Duration> {
+        if !self.visible || !state.synced {
+            None
+        } else if self.is_working(state) {
+            Some(POLL)
+        } else {
+            self.front.then_some(REST)
+        }
+    }
+
+    /// A reading failed: the next goes in a moment. An earlier page is the reader's to ask for again.
+    fn failed(&mut self, why: String, earlier: bool) {
+        self.shown.error = Some(why);
+        self.shown.loading_earlier = false;
+        if !earlier {
+            let wait = RETRY[self.fails.min(RETRY.len() - 1)];
+            self.fails += 1;
+            self.due = Some(Instant::now() + Duration::from_secs(wait));
+        }
     }
 
     fn next_due(&self, state: &HostState) -> Option<Instant> {
         let reading = if self.visible && self.read.is_none() {
-            let poll = self.is_working(state).then(|| self.last_read + POLL);
+            let poll = self.poll(state).map(|every| self.last_read + every);
             self.due.into_iter().chain(self.again.front().copied()).chain(poll).min()
         } else {
-            None
+            self.read.is_some().then(|| self.read_since + READ_LIMIT)
         };
         let queue = self.has_queue(state).then(|| self.queue_read + QUEUE);
         reading.into_iter().chain(queue).chain(self.sending.iter().map(|(_, at)| *at + SENDING_FOR)).min()
@@ -596,6 +653,12 @@ impl Reader {
                 }
                 self.visible = v;
             }
+            Command::Front(f) => {
+                if f && !self.front {
+                    self.wanted = true;
+                }
+                self.front = f;
+            }
             Command::Following(f) => self.following = f,
             Command::Earlier => self.earlier = !self.transcript.at_start,
             Command::Reload => self.wanted = true,
@@ -614,6 +677,9 @@ impl Reader {
         }
         // What its queued prompts wait for follows its state.
         if self.agent_state != Some(agent.state) {
+            if self.agent_state == Some(crate::proto::AgentState::Working as i32) {
+                self.again = TURN_END.map(|ms| Instant::now() + Duration::from_millis(ms)).into();
+            }
             self.agent_state = Some(agent.state);
             self.host.load_prompts(&self.agent);
         }
@@ -632,6 +698,7 @@ impl Reader {
     fn restart(&mut self) {
         self.transcript = Transcript::default();
         self.read = None;
+        self.prompts.clear();
         self.shown.loaded = false;
         self.earlier = false;
         self.wanted = true;
@@ -652,44 +719,48 @@ impl Reader {
         };
         match part {
             Part::Earlier => self.earlier = false,
-            // A reading that failed waits for the next change.
+            // A reading that failed waits for its next try, or a change.
             Part::Tail if !self.wanted => return,
             _ => self.wanted = false,
         }
         let call = self.host.api().read_transcript(ReadTranscriptRequest { agent: self.agent.clone(), offset, backward: part != Part::Later, ..Default::default() });
         self.shown.loading_earlier = part == Part::Earlier;
         self.read = Some((part, offset, call));
+        self.read_since = Instant::now();
     }
 
     fn answered(&mut self, part: Part, from: i64, answer: Result<ReadTranscriptResponse, Error>) {
         self.shown.loading_earlier = false;
         let r = match answer {
             Ok(r) => r,
-            Err(e) => {
-                self.shown.error = Some(e.message);
-                return;
-            }
+            Err(e) => return self.failed(e.message, part == Part::Earlier),
         };
         self.shown.error = None;
+        self.fails = 0;
         let t = &mut self.transcript;
         match part {
             Part::Tail => {
                 self.shown.loaded = true;
                 self.shown.unsupported = !r.supported;
-                if let Some(last) = r.entries.iter().rev().find(|e| e.kind() == TranscriptKind::User) {
+                let prompts = || r.entries.iter().chain(&r.pending).filter(|e| e.kind() == TranscriptKind::User);
+                if let Some(last) = prompts().next_back() {
                     self.sending.retain(|(s, _)| s.text.trim() != last.text.trim());
                 }
-                *t = Transcript { session: r.session_id, entries: r.entries.into(), start: r.start_offset, end: r.end_offset, at_start: r.at_start };
+                self.prompts.extend(prompts().map(|e| e.id.clone()));
+                *t = Transcript { session: r.session_id, entries: r.entries.into(), pending: r.pending, start: r.start_offset, end: r.end_offset, at_start: r.at_start };
             }
             Part::Later => {
                 if r.session_id != t.session || r.end_offset < t.end {
                     self.restart();
                 } else if from == t.end {
+                    // One reading covers a part of the record: on until nothing is left.
+                    self.wanted |= r.end_offset > from;
                     t.end = r.end_offset;
                     // Each new prompt in the record ends one that shows as on its way, whatever the CLI made of its text.
-                    let prompts = r.entries.iter().filter(|e| e.kind() == TranscriptKind::User).count();
-                    self.sending.drain(..prompts.min(self.sending.len()));
+                    let new = r.entries.iter().chain(&r.pending).filter(|e| e.kind() == TranscriptKind::User && self.prompts.insert(e.id.clone())).count();
+                    self.sending.drain(..new.min(self.sending.len()));
                     t.entries.extend(r.entries);
+                    t.pending = r.pending;
                     if self.following && t.entries.len() > HELD_MAX {
                         t.trim(HELD_KEEP);
                     }
@@ -712,6 +783,10 @@ impl Reader {
 
     /// Publishes what a view shows now, if it is not what it showed. `items`: they may have changed.
     fn show(&mut self, state: &HostState, items: bool) {
+        if self.is_working(state) {
+            // Its time to show runs from when the agent rests.
+            self.sending.iter_mut().for_each(|(_, at)| *at = Instant::now());
+        }
         self.sending.retain(|(_, at)| at.elapsed() < SENDING_FOR);
         self.shown.at_start = self.transcript.at_start;
         self.shown.sending = self.sending.iter().map(|(s, _)| s.clone()).collect();
@@ -743,7 +818,7 @@ impl Reader {
     }
 
     fn items(&self, state: &HostState) -> Vec<Arc<Item>> {
-        let blocks = blocks(self.transcript.entries.iter());
+        let blocks = blocks(self.transcript.entries.iter().chain(&self.transcript.pending));
         let messages_known = self.shown.messages == Load::Loaded;
         let cards = if messages_known { self.cards(state, blocks.first()) } else { Vec::new() };
         let mut out = Vec::with_capacity(blocks.len() + cards.len());

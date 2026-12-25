@@ -158,7 +158,7 @@ export const listMessages = (c: MeshClient, runId: string, afterId: string) => c
  * A page of an agent's conversation as its CLI recorded it: backward from `offset` (-1: the end), or on from it. The
  * host says `supported: false` for a CLI whose record it doesn't read.
  */
-export const readTranscript = (c: MeshClient, agent: string, offset: bigint, backward: boolean, maxBytes = 0) => c.readTranscript({ agent, offset, backward, maxBytes: BigInt(maxBytes) })
+export const readTranscript = (c: MeshClient, agent: string, offset: bigint, backward: boolean, maxBytes = 0, signal?: AbortSignal) => c.readTranscript({ agent, offset, backward, maxBytes: BigInt(maxBytes) }, { signal })
 
 /** The commands the agent's CLI accepts at its prompt, with descriptions and argument hints, for the composer's `/` completion. */
 export const listAgentCommands = (c: MeshClient, agent: string) => c.listAgentCommands({ agent })

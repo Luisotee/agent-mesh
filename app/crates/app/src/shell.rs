@@ -356,6 +356,9 @@ impl Shell {
         cx.observe_window_bounds(window, |this, window, _| this.bounds = Some(window.window_bounds())).detach();
         cx.observe_window_activation(window, |this, window, cx| {
             this.front = window.is_window_active();
+            if let Some(open) = &this.open_chat {
+                open.chat.set_front(this.front);
+            }
             if this.front {
                 this.sync_read(window);
                 this.follow_bell(cx);

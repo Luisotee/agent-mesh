@@ -762,6 +762,85 @@ public  final class TranscriptEntry extends
 
   }
 
+  public static final int SUMMARY_FIELD_NUMBER = 13;
+  private boolean summary_;
+  /**
+   * <pre>
+   * For a reply: a short update the CLI shows as a summary of what the agent is doing, not a full answer.
+   * </pre>
+   *
+   * <code>bool summary = 13 [json_name = "summary"];</code>
+   * @return The summary.
+   */
+  @java.lang.Override
+  public boolean getSummary() {
+    return summary_;
+  }
+  /**
+   * <pre>
+   * For a reply: a short update the CLI shows as a summary of what the agent is doing, not a full answer.
+   * </pre>
+   *
+   * <code>bool summary = 13 [json_name = "summary"];</code>
+   * @param value The summary to set.
+   */
+  private void setSummary(boolean value) {
+    
+    summary_ = value;
+  }
+  /**
+   * <pre>
+   * For a reply: a short update the CLI shows as a summary of what the agent is doing, not a full answer.
+   * </pre>
+   *
+   * <code>bool summary = 13 [json_name = "summary"];</code>
+   */
+  private void clearSummary() {
+
+    summary_ = false;
+  }
+
+  public static final int MID_TURN_FIELD_NUMBER = 14;
+  private boolean midTurn_;
+  /**
+   * <pre>
+   * For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
+   * (`RewindAgent`).
+   * </pre>
+   *
+   * <code>bool mid_turn = 14 [json_name = "midTurn"];</code>
+   * @return The midTurn.
+   */
+  @java.lang.Override
+  public boolean getMidTurn() {
+    return midTurn_;
+  }
+  /**
+   * <pre>
+   * For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
+   * (`RewindAgent`).
+   * </pre>
+   *
+   * <code>bool mid_turn = 14 [json_name = "midTurn"];</code>
+   * @param value The midTurn to set.
+   */
+  private void setMidTurn(boolean value) {
+    
+    midTurn_ = value;
+  }
+  /**
+   * <pre>
+   * For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
+   * (`RewindAgent`).
+   * </pre>
+   *
+   * <code>bool mid_turn = 14 [json_name = "midTurn"];</code>
+   */
+  private void clearMidTurn() {
+
+    midTurn_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.TranscriptEntry parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1632,6 +1711,89 @@ public  final class TranscriptEntry extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For a reply: a short update the CLI shows as a summary of what the agent is doing, not a full answer.
+     * </pre>
+     *
+     * <code>bool summary = 13 [json_name = "summary"];</code>
+     * @return The summary.
+     */
+    @java.lang.Override
+    public boolean getSummary() {
+      return instance.getSummary();
+    }
+    /**
+     * <pre>
+     * For a reply: a short update the CLI shows as a summary of what the agent is doing, not a full answer.
+     * </pre>
+     *
+     * <code>bool summary = 13 [json_name = "summary"];</code>
+     * @param value The summary to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSummary(boolean value) {
+      copyOnWrite();
+      instance.setSummary(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a reply: a short update the CLI shows as a summary of what the agent is doing, not a full answer.
+     * </pre>
+     *
+     * <code>bool summary = 13 [json_name = "summary"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSummary() {
+      copyOnWrite();
+      instance.clearSummary();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
+     * (`RewindAgent`).
+     * </pre>
+     *
+     * <code>bool mid_turn = 14 [json_name = "midTurn"];</code>
+     * @return The midTurn.
+     */
+    @java.lang.Override
+    public boolean getMidTurn() {
+      return instance.getMidTurn();
+    }
+    /**
+     * <pre>
+     * For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
+     * (`RewindAgent`).
+     * </pre>
+     *
+     * <code>bool mid_turn = 14 [json_name = "midTurn"];</code>
+     * @param value The midTurn to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMidTurn(boolean value) {
+      copyOnWrite();
+      instance.setMidTurn(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
+     * (`RewindAgent`).
+     * </pre>
+     *
+     * <code>bool mid_turn = 14 [json_name = "midTurn"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMidTurn() {
+      copyOnWrite();
+      instance.clearMidTurn();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.TranscriptEntry)
   }
   @java.lang.Override
@@ -1662,11 +1824,13 @@ public  final class TranscriptEntry extends
             "questions_",
             dev.agentmesh.gen.agentmesh.v1.PromptQuestion.class,
             "denied_",
+            "summary_",
+            "midTurn_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0001\u0000\u0001\u0208\u0002\u1009\u0000\u0003" +
-              "\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0007\t\u0007\n\u0002\u000b" +
-              "\u001b\f\u0208";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u0208\u0002\u1009" +
+              "\u0000\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0007\t\u0007\n" +
+              "\u0002\u000b\u001b\f\u0208\r\u0007\u000e\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

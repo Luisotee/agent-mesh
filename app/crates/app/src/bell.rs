@@ -125,7 +125,7 @@ impl Shell {
             let call = slot.host.api().read_transcript(ReadTranscriptRequest { agent: line.agent.clone(), backward: true, max_bytes: 65_536, ..Default::default() });
             cx.spawn(async move |this, cx| {
                 let Ok(answer) = call.await else { return };
-                let Some(last) = answer.entries.iter().rev().find(|e| e.kind() == TranscriptKind::Assistant) else { return };
+                let Some(last) = answer.entries.iter().rev().find(|e| e.kind() == TranscriptKind::Assistant && !e.summary) else { return };
                 let said = words::first_line(&last.text);
                 let _ = this.update(cx, |this, cx| {
                     this.bell.answers.insert(key, (seq, said));

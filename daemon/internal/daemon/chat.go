@@ -64,6 +64,7 @@ func (d *Daemon) ReadTranscript(ctx context.Context, req *connect.Request[v1.Rea
 		return nil, err
 	}
 	out.Entries, out.StartOffset, out.EndOffset, out.AtStart = res.Msg.Entries, res.Msg.StartOffset, res.Msg.EndOffset, res.Msg.AtStart
+	out.Pending = res.Msg.Pending
 	return connect.NewResponse(out), nil
 }
 
