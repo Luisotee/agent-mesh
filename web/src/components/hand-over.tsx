@@ -7,6 +7,7 @@ import { leadOf, repoName } from '@/derive'
 import { AgentState, RunStatus, type Agent, type Run } from '@/gen/agentmesh/v1/types_pb'
 import { leadChoices, leaderOf } from '@/leads'
 import type { AppModel, HostRuntime } from '@/model'
+import { t, tr } from '@/lang'
 import { AgentStateIcon } from './state-icon'
 
 const reason = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
@@ -29,7 +30,7 @@ export async function resume(app: AppModel, hostId: string, a: Agent): Promise<v
 export async function giveBack(app: AppModel, h: HostRuntime, run: Run): Promise<void> {
   try {
     const res = await handOverRun(h.client, run.id, { back: true })
-    if (res.notes.length > 0) app.notify(res.notes.join(' '))
+    if (res.notes.length > 0) app.notify(res.notes.map((n) => tr(n)).join(' '))
     if (res.lead) app.selectAgent(h.info.id, res.lead.id)
   } catch (e) {
     app.notify(reason(e), 'error')
@@ -43,8 +44,8 @@ export function leadEntries(app: AppModel, hostId: string, run: Run): Array<{ la
   const s = h.store.getState()
   const own = leadOf(Object.values(s.agents).filter((a) => a.runId === run.id))
   return [
-    ...(run.leadId ? [{ label: `Give back to ${own?.name ?? 'its own lead'}`, onSelect: () => void giveBack(app, h, run) }] : []),
-    { label: 'Hand over to…', onSelect: () => app.openHandOver({ hostId, runId: run.id }), disabled: !leaderOf(run, s.agents) || leadChoices(s, run.id).length === 0 },
+    ...(run.leadId ? [{ label: t('Give back to {name}', { name: own?.name ?? t('its own lead') }), onSelect: () => void giveBack(app, h, run) }] : []),
+    { label: t('Hand over to…'), onSelect: () => app.openHandOver({ hostId, runId: run.id }), disabled: !leaderOf(run, s.agents) || leadChoices(s, run.id).length === 0 },
   ]
 }
 
@@ -81,7 +82,7 @@ function LeadPicker({ host, runId, onDone }: { host: HostRuntime; runId: string;
     setError('')
     try {
       const res = await handOverRun(host.client, runId, { to: a.id })
-      if (res.notes.length > 0) app.notify(res.notes.join(' '))
+      if (res.notes.length > 0) app.notify(res.notes.map((n) => tr(n)).join(' '))
       app.selectAgent(host.info.id, a.id)
       onDone()
     } catch (e) {
@@ -91,23 +92,23 @@ function LeadPicker({ host, runId, onDone }: { host: HostRuntime; runId: string;
     }
   }
   return (
-    <DialogContent title={`Hand over ${runs[runId]?.title || 'this run'}`} description="The lead you pick takes the run's agents and open work, and they keep running. You can give it back from the run's menu.">
+    <DialogContent title={t('Hand over {name}', { name: runs[runId]?.title || t('this run') })} description={t("The lead you pick takes the run's agents and open work, and they keep running. You can give it back from the run's menu.")}>
       <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (shown[0]) void pick(shown[0]) }}>
-        <Input aria-label="Find a lead" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a lead" />
-        <ul aria-label="Leads" className="flex max-h-72 flex-col overflow-y-auto">
+        <Input aria-label={t('Find a lead')} autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Find a lead')} />
+        <ul aria-label={t('Leads')} className="flex max-h-72 flex-col overflow-y-auto">
           {shown.map((a) => (
             <li key={a.id}>
               <button type="button" disabled={busy} onClick={() => void pick(a)} className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-none coarse:py-2.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
                 <span className="mt-0.5"><AgentStateIcon hostId={host.info.id} agent={a} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{runs[a.runId]?.title || a.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{a.name}{a.repo && ` in ${repoName(a.repo)}`}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{a.repo ? t('{name} in {repo}', { name: a.name, repo: repoName(a.repo) }) : a.name}</span>
                 </span>
               </button>
             </li>
           ))}
         </ul>
-        {shown.length === 0 && <p className="text-xs text-muted-foreground">{query ? 'No lead matches.' : 'No other lead is running on this host.'}</p>}
+        {shown.length === 0 && <p className="text-xs text-muted-foreground">{query ? t('No lead matches.') : t('No other lead is running on this host.')}</p>}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       </form>
     </DialogContent>

@@ -1,10 +1,12 @@
 import { CliLogin } from '@/gen/agentmesh/v1/mesh_pb'
+import { t } from '@/lang'
 
 /** The CLIs a host runs agents on, and how the app names them. */
 
 /** The CLI kinds in the usual order, then any other a host defines. */
 const ORDER = ['claude', 'agy', 'opencode', 'copilot', 'codex', 'cursor']
 
+// lang:ok: CLI names
 const NAMES: Record<string, string> = { claude: 'Claude', agy: 'agy', opencode: 'OpenCode', copilot: 'Copilot', codex: 'Codex', cursor: 'Grok Build' }
 
 /** The name a CLI is shown by ("Claude", "agy"); an unknown kind as it is. */
@@ -20,8 +22,8 @@ export interface CliStateInfo {
 
 /** Why a CLI cannot start an agent on this host, in words for a picker; undefined when it can. */
 export function cliUnavailable(state: CliStateInfo): string | undefined {
-  if (!state.installed) return 'not installed on this host'
-  if (state.login === 'out') return 'logged out on this host'
+  if (!state.installed) return t('not installed on this host')
+  if (state.login === 'out') return t('logged out on this host')
   return undefined
 }
 

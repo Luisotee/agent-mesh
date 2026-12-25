@@ -25,29 +25,30 @@ import { openForm } from './form'
 import { Beside, Blank, Btn, Column, Entries, Entry, Group, MenuButton, Page, Pick, Row, RowsSkeleton, Section, tell, usePageHost, useReadOnly, useUnreached } from './kit'
 import { LocalModels } from './local'
 import { PushRow } from './push'
+import { en, t, tr } from '@/lang'
 
 /** Settings that do nothing in a browser: a window's own, and the second key of the search, which its row shows. */
 const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray'])
 const PALETTE_TOO = 'app.keys.search'
-const LOCAL = 'Local models'
+const LOCAL = en('Local models')
 const CLI_IDS = ['claude', 'agy', 'opencode', 'opencode-go', 'copilot', 'codex', 'cursor', 'grok']
 /** The small groups a long section is cut into, by the start of the key; what none of them takes comes first. */
 const TOPICS: [string, string[]][] = [
-  ['Leads and runs', ['leads.', 'mode.', 'pace.', 'titles.', 'idle_retire', 'restart.']],
-  ['CLIs', ['agents.', 'launch.', 'canary.']],
-  ['CLIs by role', ['roles.']],
-  ['Local engines', ['local.']],
-  ['Knowledge', ['knowledge.']],
-  ['Web chat apps', ['webapps.']],
-  ['Quota', ['quota_', 'usage.']],
-  ['At a limit', ['limits.', 'accounts.']],
-  ['This computer', ['min_free_mb', 'caps.', 'housekeeping.', 'memory_', 'worker_']],
+  [en('Leads and runs'), ['leads.', 'mode.', 'pace.', 'titles.', 'idle_retire', 'restart.']],
+  ['CLIs', ['agents.' /* lang:ok: a term */, 'launch.', 'canary.']],
+  [en('CLIs by role'), ['roles.']],
+  [en('Local engines'), ['local.']],
+  [en('Knowledge'), ['knowledge.']],
+  [en('Web chat apps'), ['webapps.']],
+  [en('Quota'), ['quota_', 'usage.']],
+  [en('At a limit'), ['limits.', 'accounts.']],
+  [en('This computer'), ['min_free_mb', 'caps.', 'housekeeping.', 'memory_', 'worker_']],
 ]
 const ICONS: Record<string, LucideIcon> = { Appearance: Palette, Notifications: Bell, Shortcuts: Keyboard, 'Agents and models': Bot, Reviews: GitPullRequest, 'Projects and autonomy': Folder, 'Voice and recordings': Mic, 'Limits and quota': Gauge, Delivery: Send, 'Remote access': Globe, Updates: RefreshCw, [LOCAL]: House }
 
 const slug = (group: string) => group.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 const json = (v: Setting['value']): unknown => (v ? toJson(ValueSchema, v) : undefined)
-const word = (choice: string) => (choice === '' ? 'Default' : CLI_IDS.includes(choice) ? cliName(choice) : choice.charAt(0).toUpperCase() + choice.slice(1).replace(/[_-]/g, ' '))
+const word = (choice: string) => (choice === '' ? t('Default') : CLI_IDS.includes(choice) ? cliName(choice) : choice.charAt(0).toUpperCase() + choice.slice(1).replace(/[_-]/g, ' '))
 const controlOf = (s: Setting): Control => controlFor(s.schema?.type ?? 'json', s.schema?.choices ?? [])
 
 /** One line of a group: a setting, or one and its copies for each CLI. */
@@ -88,9 +89,9 @@ export function SettingsPage({ sub }: { sub?: string }) {
   const at = picked ?? names[0]
   const list = (
     <>
-      <Input type="search" aria-label="Search settings" placeholder="Search settings" value={query} onChange={(e) => setQuery(e.target.value)} className="shrink-0" />
+      <Input type="search" aria-label={t("Search settings")} placeholder={t("Search settings")} value={query} onChange={(e) => setQuery(e.target.value)} className="shrink-0" />
       <Entries>
-        {names.map((n) => <Entry key={n} icon={ICONS[n] ?? Cog} name={n} on={!searching && n === at} href={href({ at: 'page', page: 'settings', sub: slug(n) })} />)}
+        {names.map((n) => <Entry key={n} icon={ICONS[n] ?? Cog} name={tr(n)} on={!searching && n === at} href={href({ at: 'page', page: 'settings', sub: slug(n) })} />)}
       </Entries>
     </>
   )
@@ -98,15 +99,15 @@ export function SettingsPage({ sub }: { sub?: string }) {
   const sections = searching ? found : all.filter((s) => s.group === at)
   const detail = (
     <Column key={searching ? 'search' : at}>
-      {searching && <Input type="search" aria-label="Search settings" value={query} onChange={(e) => setQuery(e.target.value)} className="md:hidden" />}
+      {searching && <Input type="search" aria-label={t("Search settings")} value={query} onChange={(e) => setQuery(e.target.value)} className="md:hidden" />}
       {!searching && at === LOCAL && <LocalModels host={host} />}
       {sections.map((s) => <Part key={s.group} host={host} {...s} searching={searching} />)}
-      {searching && found.length === 0 && <Blank icon={Search}>No setting matches</Blank>}
+      {searching && found.length === 0 && <Blank icon={Search}>{t('No setting matches')}</Blank>}
     </Column>
   )
   return (
-    <Page id="settings" hosts within={searching ? { name: 'Settings', up: () => setQuery('') } : picked ? { name: picked, up: () => up({ at: 'page', page: 'settings' }) } : undefined}>
-      {unreached ?? (listed.length === 0 ? <Column><RowsSkeleton rows={6} label="Reading the settings" /></Column> : (
+    <Page id="settings" hosts within={searching ? { name: t('Settings'), up: () => setQuery('') } : picked ? { name: tr(picked), up: () => up({ at: 'page', page: 'settings' }) } : undefined}>
+      {unreached ?? (listed.length === 0 ? <Column><RowsSkeleton rows={6} label={t("Reading the settings")} /></Column> : (
         // A pick in the list ends a search.
         <div className="contents" onClickCapture={(e) => searching && e.target instanceof Element && e.target.closest('a[href^="#/settings/settings"]') && setQuery('')}>
           <Beside list={list} open={searching || !!picked}>{detail}</Beside>
@@ -116,7 +117,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
   )
 }
 
-function Part({ host, group, shown, advanced, clis, searching }: { host: HostRuntime; searching: boolean } & ReturnType<typeof sectionsOf<Setting>>[number]) {
+function Part({ host, group, shown, advanced, clis, searching }: { host: HostRuntime; searching: boolean } & ReturnType<typeof sectionsOf<Setting>>[number]) { // lang:ok: types
   const theme = [...shown, ...advanced].find((s) => s.key === 'app.theme')
   const perProject = shown.some((s) => PER_PROJECT.has(s.key))
   const items = itemsOf(shown.filter((s) => s.key !== 'app.theme' && s.key !== PALETTE_TOO && !PER_PROJECT.has(s.key)))
@@ -127,17 +128,17 @@ function Part({ host, group, shown, advanced, clis, searching }: { host: HostRun
   return (
     <>
       {theme && <Themes host={host} setting={theme} />}
-      {[...by].sort(([a], [b]) => a - b).map(([t, rows]) => (
-        <Section key={t} name={t < 0 ? group : TOPICS[t]![0]}>
+      {[...by].sort(([a], [b]) => a - b).map(([cut, rows]) => (
+        <Section key={cut} name={cut < 0 ? tr(group) : tr(TOPICS[cut]![0])}>
           <Group>
-            {t < 0 && group === 'Notifications' && <PushRow host={host} />}
+            {cut < 0 && group === 'Notifications' && <PushRow host={host} />}
             {rows.map((i) => <ItemRows key={i.key} host={host} item={i} />)}
-            {t < 0 && perProject && <PerProject host={host} />}
+            {cut < 0 && perProject && <PerProject host={host} />}
           </Group>
         </Section>
       ))}
       {clis.map((c) => <Fold key={c.cli} name={c.name} rows={c.rows} host={host} />)}
-      {advanced.length > 0 && <Fold name="Advanced" rows={advanced.filter((s) => s.key !== 'app.theme')} host={host} open={searching} />}
+      {advanced.length > 0 && <Fold name={t('Advanced')} rows={advanced.filter((s) => s.key !== 'app.theme')} host={host} open={searching} />}
     </>
   )
 }
@@ -161,8 +162,8 @@ function ItemRows({ host, item }: { host: HostRuntime; item: Item }) {
   const { head, clis } = item
   if (clis.length === 0 || (!head && clis.length === 1)) return <SettingRow host={host} setting={head ?? clis[0]![1]} />
   const [cli, one] = clis[0]!
-  const name = head ? labelOf(head) : labelOf(one).replace(new RegExp(`[\\s:,(-]*${cliName(cli).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)?`, 'i'), '')
-  const toggle = <Btn icon={open ? ChevronDown : ChevronRight} aria-expanded={open} aria-label={`${name}, for each CLI`} onClick={() => setOpen(!open)}>Per CLI</Btn>
+  const name = tr(head ? labelOf(head) : labelOf(one).replace(new RegExp(`[\\s:,(-]*${cliName(cli).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)?`, 'i'), ''))
+  const toggle = <Btn icon={open ? ChevronDown : ChevronRight} aria-expanded={open} aria-label={t('{name}, for each CLI', { name })} onClick={() => setOpen(!open)}>{t('Per CLI')}</Btn>
   return (
     <>
       {head ? <SettingRow host={host} setting={head} more={toggle} /> : <Line name={name}>{toggle}</Line>}
@@ -182,7 +183,7 @@ function Line({ name, about, inner, children, setting, below }: { name: string; 
   )
 }
 
-function SettingRow({ host, setting: s, name = labelOf(s), more, inner }: { host: HostRuntime; setting: Setting; name?: string; more?: ReactNode; inner?: boolean }) {
+function SettingRow({ host, setting: s, name = tr(labelOf(s)), more, inner }: { host: HostRuntime; setting: Setting; name?: string; more?: ReactNode; inner?: boolean }) {
   const app = useApp()
   const second = useHostState(host, (st) => (s.key === 'app.keys.palette' ? st.settings[PALETTE_TOO] : undefined))
   const readOnly = useReadOnly(host)
@@ -190,15 +191,15 @@ function SettingRow({ host, setting: s, name = labelOf(s), more, inner }: { host
   const reset = (of: Setting, as: string) => {
     const run = () => resetSetting(host.client, of.key)
     // A list or JSON the user wrote is gone for good once reset.
-    if (['lines', 'json'].includes(controlOf(of).kind)) ask({ title: `Reset ${as}?`, text: 'What you set is discarded.', action: 'Reset', danger: true, run })
+    if (['lines', 'json'].includes(controlOf(of).kind)) ask({ title: t('Reset {name}?', { name: as }), text: t('What you set is discarded.'), action: t('Reset'), danger: true, run })
     else void tell(app, run)
   }
-  const undo = (of: Setting, as: string) => of.isSet && !readOnly && <IconButton icon={Undo2} label={`Reset ${as}`} size={17} onClick={() => reset(of, as)} />
+  const undo = (of: Setting, as: string) => of.isSet && !readOnly && <IconButton icon={Undo2} label={t('Reset {name}', { name: as })} size={17} onClick={() => reset(of, as)} />
   return (
     <Line name={name} inner={inner} setting={s.key} about={<About setting={s} name={name} />} below={note && <p role="alert" className="w-full text-sm text-needtx">{note}</p>}>
       {undo(s, name)}
       {more}
-      {second && <>{undo(second, 'the second shortcut')}<ControlOf host={host} setting={second} name={`${name}, second`} say={setNote} disabled={readOnly} /></>}
+      {second && <>{undo(second, t('the second shortcut'))}<ControlOf host={host} setting={second} name={t('{name}, second', { name })} say={setNote} disabled={readOnly} /></>}
       <ControlOf host={host} setting={s} name={name} say={setNote} disabled={readOnly} />
     </Line>
   )
@@ -206,15 +207,15 @@ function SettingRow({ host, setting: s, name = labelOf(s), more, inner }: { host
 
 /** What a setting does, its key and its default, behind the "i". */
 function About({ setting: s, name }: { setting: Setting; name: string }) {
-  const text = s.schema?.summary ?? ''
+  const text = tr(s.schema?.summary ?? '')
   const std = json(s.default)
   return (
-    <Popover side="bottom" className="flex w-80 flex-col gap-2 p-3.5 text-sm" trigger={<button type="button" aria-label={`About ${name}`} className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-soft hover:text-foreground coarse:-my-2 coarse:size-11"><Info aria-hidden className="size-3.5" /></button>}>
+    <Popover side="bottom" className="flex w-80 flex-col gap-2 p-3.5 text-sm" trigger={<button type="button" aria-label={t('About {name}', { name })} className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-soft hover:text-foreground coarse:-my-2 coarse:size-11"><Info aria-hidden className="size-3.5" /></button>}>
         {text && <p>{text.charAt(0).toUpperCase() + text.slice(1)}</p>}
         <p className="font-mono text-xs break-all text-muted-foreground">{s.key}</p>
-        {s.isSet && std !== undefined && <p className="line-clamp-4 text-[13px] break-words text-muted-foreground">Default: {typeof std === 'string' ? std || 'none' : JSON.stringify(std)}</p>}
-        {!s.isSet && s.defaultSource?.startsWith('maintainers:') && <p className="text-[13px] text-muted-foreground">Kept current by agent-mesh’s maintainers until you set it.</p>}
-        {s.schema?.restart && <p className="text-[13px] text-needtx">Takes effect after agent-mesh restarts.</p>}
+        {s.isSet && std !== undefined && <p className="line-clamp-4 text-[13px] break-words text-muted-foreground">{t('Default: {value}', { value: typeof std === 'string' ? std || t('none') : JSON.stringify(std) })}</p>}
+        {!s.isSet && s.defaultSource?.startsWith('maintainers:') && <p className="text-[13px] text-muted-foreground">{t('Kept current by agent-mesh’s maintainers until you set it.')}</p>}
+        {s.schema?.restart && <p className="text-[13px] text-needtx">{t('Takes effect after agent-mesh restarts.')}</p>}
     </Popover>
   )
 }
@@ -239,25 +240,25 @@ function ControlOf({ host, setting: s, name, say, disabled }: { host: HostRuntim
     }
     case 'shortcut':
       return <Chord host={host} id={s.key} name={name} value={typeof now === 'string' ? now : ''} bare={!!control.bare} save={(v) => void set(v)} say={say} disabled={disabled} />
-    default: {
+    default: { // lang:ok: code
       const text = toText(control, now)
-      const shown = control.kind === 'json' ? 'Edit' : control.kind === 'lines' ? (Array.isArray(now) && now.length > 0 ? (now.length === 1 ? String(now[0]) : `${now.length} set`) : 'None') : text || 'Not set'
+      const shown = control.kind === 'json' ? t('Edit') : control.kind === 'lines' ? (Array.isArray(now) && now.length > 0 ? (now.length === 1 ? String(now[0]) : t('{n} set', { n: now.length })) : t('None')) : text || t('Not set')
       const edit = () => openForm({
-        title: name, about: s.schema?.summary, verb: 'Save',
-        fields: [control.kind === 'lines' ? { key: 'v', label: 'One on each line, the first one first', kind: 'text', rows: 6, value: text } : control.kind === 'json' ? { key: 'v', label: 'JSON', kind: 'text', rows: 8, value: text, mono: true } : { key: 'v', label: 'Value', kind: 'line', value: text, number: control.kind === 'number' && control.min >= 0 }],
+        title: name, about: s.schema?.summary && tr(s.schema.summary), verb: t('Save'),
+        fields: [control.kind === 'lines' ? { key: 'v', label: t('One on each line, the first one first'), kind: 'text', rows: 6, value: text } : control.kind === 'json' ? { key: 'v', label: 'JSON' /* lang:ok: a format name */, kind: 'text', rows: 8, value: text, mono: true } : { key: 'v', label: t('Value'), kind: 'line', value: text, number: control.kind === 'number' && control.min >= 0 }],
         run: async (v) => {
           const p = fromText(s.schema?.type ?? 'json', control, v.raw('v'))
           if (!p.ok) throw new Error(p.error.charAt(0).toUpperCase() + p.error.slice(1))
           await setSetting(host.client, s.key, p.value)
         },
       })
-      return <Btn icon={Pencil} aria-label={`Edit ${name}: ${shown}`} disabled={disabled} onClick={edit} className="max-w-56"><span className="truncate">{shown}</span></Btn>
+      return <Btn icon={Pencil} aria-label={t('Edit {name}: {value}', { name, value: shown })} disabled={disabled} onClick={edit} className="max-w-56"><span className="truncate">{shown}</span></Btn>
     }
   }
 }
 
 /** The keys a chat key may be alone (the daemon's `bareChatKeys`). */
-const BARE = ['Escape', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown']
+const BARE = ['Escape', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'] // lang:ok: key names
 
 /** A shortcut: a click, then the keys. Escape leaves it, Backspace takes it away; one another command has is refused, since the second would be dead. */
 function Chord({ host, id, name, value, bare, save, say, disabled }: { host: HostRuntime; id: string; name: string; value: string; bare: boolean; save: (v: string) => void; say: (why: string) => void; disabled: boolean }) {
@@ -280,16 +281,16 @@ function Chord({ host, id, name, value, bare, save, say, disabled }: { host: Hos
     if (e.key === 'Backspace' && !held) return setRecording(false), save('')
     const chord = chordFromEvent(e.nativeEvent)
     if (!chord) return
-    if (bare && !chord.includes('+') && !BARE.includes(chord) && !/^F\d+$/.test(chord)) return say(`${displayChord(chord)} alone would fire while typing. Add Ctrl or Alt.`)
+    if (bare && !chord.includes('+') && !BARE.includes(chord) && !/^F\d+$/.test(chord)) return say(t('{keys} alone would fire while typing. Add Ctrl or Alt.', { keys: displayChord(chord) }))
     const taken = other(chord)
-    if (taken) return say(`${displayChord(chord)} is already “${taken}”.`)
-    say(takenByBrowser(chord) ? `Most browsers keep ${displayChord(chord)} for themselves, so it may not reach this page.` : '')
+    if (taken) return say(t('{keys} is already “{command}”.', { keys: displayChord(chord), command: tr(taken) }))
+    say(takenByBrowser(chord) ? t('Most browsers keep {keys} for themselves, so it may not reach this page.', { keys: displayChord(chord) }) : '')
     setRecording(false)
     save(chord)
   }
   return (
-    <Btn data-shortcut-recorder="" aria-label={`${name}: ${value ? displayChord(value) : 'none'}. Change shortcut`} disabled={disabled} className={recording ? 'bg-secondary' : undefined} onClick={() => (say(''), setRecording(!recording))} onKeyDown={onKeyDown} onBlur={() => setRecording(false)}>
-      {recording ? 'Press keys…' : value ? displayChord(value) : 'None'}
+    <Btn data-shortcut-recorder="" aria-label={t('{name}: {keys}. Change shortcut', { name, keys: value ? displayChord(value) : t('none') })} disabled={disabled} className={recording ? 'bg-secondary' : undefined} onClick={() => (say(''), setRecording(!recording))} onKeyDown={onKeyDown} onBlur={() => setRecording(false)}>
+      {recording ? t('Press keys…') : value ? displayChord(value) : t('None')}
     </Btn>
   )
 }
@@ -301,8 +302,8 @@ function Themes({ host, setting: s }: { host: HostRuntime; setting: Setting }) {
   const at = s.isSet ? String(json(s.value) ?? '') : RAIL.name
   const pick = (name: string) => void tell(app, () => (name === RAIL.name ? resetSetting(host.client, s.key) : setSetting(host.client, s.key, name)))
   return (
-    <Section name="Theme">
-      <div role="radiogroup" aria-label="Theme" data-setting={s.key} className="flex flex-wrap gap-2.5 max-md:grid max-md:grid-cols-2">
+    <Section name={t('Theme')}>
+      <div role="radiogroup" aria-label={t("Theme")} data-setting={s.key} className="flex flex-wrap gap-2.5 max-md:grid max-md:grid-cols-2">
         {[RAIL, ...themes].map((t) => (
           <button key={t.name} type="button" role="radio" aria-checked={t.name === at} disabled={readOnly} onClick={() => pick(t.name)} style={{ background: t.tokens.background, color: t.tokens.foreground }} className={cn('flex min-w-[152px] cursor-pointer flex-col items-start gap-2 rounded-xl border-2 p-2.5 text-[13.5px] max-md:min-w-0', t.name === at ? 'border-foreground' : 'border-border hover:border-input')}>
             <span aria-hidden className="flex gap-[3px]">{[t === RAIL ? t.tokens['hue-1'] : t.tokens.primary, t.tokens['hue-4'], t.tokens['state-needs']].map((c, i) => <span key={i} className="size-3 rounded-full" style={{ background: c }} />)}</span>
@@ -320,9 +321,9 @@ function PerProject({ host }: { host: HostRuntime }) {
   return (
     <Row
       icon={FolderCog}
-      name="Merges, plan approval and free models"
-      lines={[projects.length > 0 ? 'Set for each project' : 'Set for each project, once there is one']}
-      actions={<MenuButton label="Project settings" disabled={projects.length === 0} entries={projects.map((p) => ({ label: p.name, onSelect: () => go({ at: 'page', page: 'project', sub: p.key }) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:opacity-45 coarse:h-11"><SlidersHorizontal aria-hidden className="size-4" />Project settings</MenuButton>}
+      name={t('Merges, plan approval and free models')}
+      lines={[projects.length > 0 ? t('Set for each project') : t('Set for each project, once there is one')]}
+      actions={<MenuButton label={t("Project settings")} disabled={projects.length === 0} entries={projects.map((p) => ({ label: p.name, onSelect: () => go({ at: 'page', page: 'project', sub: p.key }) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:opacity-45 coarse:h-11"><SlidersHorizontal aria-hidden className="size-4" />{t('Project settings')}</MenuButton>}
     />
   )
 }

@@ -2,6 +2,7 @@ import type { Transport } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
 import type { BridgeErrorCode, PlatformApi, HostInfo, NoticeClick, SocketEvent } from '../../shared/api'
 import { type WebHost, sameOriginHost } from './host'
+import { t } from '@/lang'
 import { pairingToken, signIn } from './pairing'
 import { pushActive } from './push'
 
@@ -53,7 +54,7 @@ export function createWebApi(host: WebHost = sameOriginHost(), relayed?: () => s
     request(_hostId, req, onEvent) {
       const token = host.token()
       if (!token) {
-        queueMicrotask(() => onEvent({ type: 'error', code: 'no-token', message: 'this browser is not signed in' }))
+        queueMicrotask(() => onEvent({ type: 'error', code: 'no-token', message: t('this browser is not signed in') }))
         return () => {}
       }
       const ctl = new AbortController()
@@ -63,6 +64,7 @@ export function createWebApi(host: WebHost = sameOriginHost(), relayed?: () => s
         try {
           const res = await fetch(host.origin + req.path, {
             method: req.method,
+            // lang:ok: HTTP header
             headers: { ...req.headers, authorization: `Bearer ${token}` },
             body: req.body as BodyInit | undefined,
             signal: ctl.signal,
@@ -101,7 +103,7 @@ export function createWebApi(host: WebHost = sameOriginHost(), relayed?: () => s
       ws.onopen = () => emit({ type: 'open' })
       ws.onmessage = (m) => m.data instanceof ArrayBuffer && emit({ type: 'message', data: new Uint8Array(m.data) })
       ws.onclose = (c) => emit({ type: 'close', code: c.code, reason: c.reason })
-      ws.onerror = () => emit({ type: 'error', code: 'unreachable', message: 'the terminal connection failed' })
+      ws.onerror = () => emit({ type: 'error', code: 'unreachable', message: t('the terminal connection failed') })
       return {
         send: (data) => ws.readyState === WebSocket.OPEN && ws.send(data as BufferSource),
         close: () => ws.close(),

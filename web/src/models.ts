@@ -1,10 +1,20 @@
 import type { Agent } from './gen/agentmesh/v1/types_pb'
+import { t } from '@/lang'
 
 /** The effort levels the host takes, lowest first (`daemon/internal/settings/schema.go`, `Efforts`). */
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
 /** An effort level for a menu: sentence case, "xhigh" in words ("Extra high"). */
-export const effortLabel = (effort: string): string => (effort === 'xhigh' ? 'Extra high' : effort.charAt(0).toUpperCase() + effort.slice(1))
+export const effortLabel = (effort: string): string => {
+  switch (effort) {
+    case 'low': return t('Low')
+    case 'medium': return t('Medium')
+    case 'high': return t('High')
+    case 'xhigh': return t('Extra high')
+    case 'max': return t('Max')
+    default: return effort.charAt(0).toUpperCase() + effort.slice(1)
+  }
+}
 
 /** The model an agent runs on: the one it names, else the one its CLI said it runs on (an agent on "the CLI's default"). */
 export const shownModel = (a: Pick<Agent, 'model'> & Partial<Pick<Agent, 'observedModel'>>): string => a.model || a.observedModel || ''
@@ -16,10 +26,12 @@ export function pendingText(a: Pick<Agent, 'pendingReopen' | 'model' | 'effort'>
   const r = a.pendingReopen
   if (!r || (!r.model && !r.effort)) return ''
   const model = r.model && r.model !== a.model ? r.model : ''
-  const effort = r.effort && r.effort !== a.effort ? `${r.effort} effort` : ''
-  const to = [model, effort].filter(Boolean).join(' at ')
+  const effort = r.effort && r.effort !== a.effort ? r.effort : ''
   const why = r.why ? ` (${r.why})` : ''
-  return to ? `Switching to ${to}${why}…` : `Reopening${why}…`
+  if (model && effort) return t('Switching to {model} at {effort} effort{why}…', { model, effort, why })
+  if (model) return t('Switching to {model}{why}…', { model, why })
+  if (effort) return t('Switching to {effort} effort{why}…', { effort, why })
+  return t('Reopening{why}…', { why })
 }
 
 /** A host's refusal as its words, without the code in front of it (`[failed_precondition] x already runs on …`). */
@@ -34,7 +46,7 @@ const BRANDS: Record<string, string> = { deepseek: 'DeepSeek', gpt: 'GPT', glm: 
  */
 export function modelLabel(model: string): string {
   let m = model.trim().toLowerCase()
-  if (!m) return 'CLI default'
+  if (!m) return t('CLI default')
   m = m.slice(m.lastIndexOf('/') + 1).replace(/^claude-/, '').replace(/-\d{8}$/, '').replace(/-free$/, '')
   const words: string[] = []
   for (const w of m.split('-').filter(Boolean)) {

@@ -13,6 +13,7 @@ import { answersFromResult } from '@/prompts'
 import { doorbellLine, sameBlock, type Block, type Item, type ToolCall } from '@/transcript'
 import type { Lists } from '../lists'
 import { saidAt, toolLine, toolNow, toolsLine } from '../words'
+import { t, tr } from '@/lang'
 
 /** The parts of a conversation: what was said, and in one quiet line what was done between. */
 
@@ -49,7 +50,7 @@ export function Bubble({ host, agentId, body, at = 0, faint = false, foot, onBac
   return (
     <div className="ml-auto flex w-fit max-w-[88%] flex-col items-end gap-1.5 md:max-w-[82%]">
       {paths.length > 0 && (
-        <ul aria-label="Attachments" className="flex flex-wrap justify-end gap-1.5">
+        <ul aria-label={t("Attachments")} className="flex flex-wrap justify-end gap-1.5">
           {paths.map((p, n) => {
             const url = thumbs.get(p) || loaded[p]
             return <li key={`${n}-${p}`} title={p}>{url ? <img src={url} alt={shownName(p)} className="max-h-48 max-w-64 rounded-xl object-contain" /> : <span className="flex items-center gap-1.5 rounded-xl bg-soft px-3 py-2 text-[13px]">{isImagePath(p) ? <Paperclip aria-hidden className="size-3.5" /> : <FileText aria-hidden className="size-3.5" />}{shownName(p)}</span>}</li>
@@ -59,7 +60,7 @@ export function Bubble({ host, agentId, body, at = 0, faint = false, foot, onBac
       <div className="flex max-w-full items-end gap-2">
         {onBack && (
           <>
-            <button type="button" aria-label="Go back to before this message" title="Go back to before this" aria-pressed={chosen} onClick={onBack} className="grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-[9px] text-muted-foreground outline-none transition-colors hover:bg-soft hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-tone aria-pressed:text-ink coarse:size-11">
+            <button type="button" aria-label={t("Go back to before this message")} title={t("Go back to before this")} aria-pressed={chosen} onClick={onBack} className="grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-[9px] text-muted-foreground outline-none transition-colors hover:bg-soft hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-tone aria-pressed:text-ink coarse:size-11">
               <Undo2 aria-hidden className="size-4" />
             </button>
             {at > 0 && <time dateTime={new Date(at).toISOString()} className="shrink-0 pb-1.5 text-[11.5px] text-muted-foreground tabular-nums">{saidAt(at)}</time>}
@@ -77,7 +78,7 @@ interface Shared { host: HostRuntime; agentId: string; lists: Lists; /** The mar
 export const ItemView = memo(
   function ItemView({ item, running, waiting, onBack, chosen, ...x }: Shared & { item: ReturnType<typeof group>[number]; /** The agent is in its last tool. */ running: boolean; /** What it asked waits for its answer. */ waiting: boolean; /** Opens going back to before a message the user typed. */ onBack?: (entry: string) => void; /** It is the one gone back to before. */ chosen?: boolean }) {
     const app = useApp()
-    const menu = (text: string, back?: () => void) => [{ label: 'Copy', icon: <Copy aria-hidden className="size-4" />, onSelect: () => void app.copyText(text, 'message') }, ...(back ? [{ label: 'Go back to here', icon: <Undo2 aria-hidden className="size-4" />, onSelect: back }] : [])]
+    const menu = (text: string, back?: () => void) => [{ label: t('Copy'), icon: <Copy aria-hidden className="size-4" />, onSelect: () => void app.copyText(text, t('message')) }, ...(back ? [{ label: t('Go back to here'), icon: <Undo2 aria-hidden className="size-4" />, onSelect: back }] : [])]
     switch (item.kind) {
       case 'user': {
         const back = onBack && (() => onBack(item.entry.id))
@@ -109,24 +110,24 @@ export const ItemView = memo(
   (a, b) => a.host === b.host && a.agentId === b.agentId && a.chosen === b.chosen && !a.onBack === !b.onBack && a.running === b.running && a.waiting === b.waiting && a.lists === b.lists && a.who.name === b.who.name && sameItem(a.item, b.item),
 )
 
-function sameItem(a: ReturnType<typeof group>[number], b: ReturnType<typeof group>[number]): boolean {
+function sameItem(a: ReturnType<typeof group>[number], b: ReturnType<typeof group>[number]): boolean { // lang:ok: generic type
   if (a === b) return true
   if (a.kind === 'quiet' && b.kind === 'quiet') return a.items.length === b.items.length && a.items.every((x, i) => sameItem(x, b.items[i]!))
   if (a.kind === 'message' && b.kind === 'message') return a.message === b.message
   return a.kind !== 'quiet' && a.kind !== 'message' && b.kind !== 'quiet' && b.kind !== 'message' && sameBlock(a, b)
 }
 
-const Cut = () => <p className="text-xs text-muted-foreground">Cut here. The terminal has all of it.</p>
+const Cut = () => <p className="text-xs text-muted-foreground">{t('Cut here. The terminal has all of it.')}</p>
 
 function Asked({ call, waiting }: { call: ToolCall; waiting: boolean }) {
-  const answers = call.result ? answersFromResult(call.result.text, call.questions) : new Map<string, string>()
+  const answers = call.result ? answersFromResult(call.result.text, call.questions) : new Map<string, string>() // lang:ok: generic type
   if (waiting) return null
   return (
     <div className="flex flex-col gap-2 rounded-2xl border px-4 py-3 md:ml-[45px]">
       {call.questions.map((q) => (
         <p key={q.question} className="flex gap-2.5">
           <MessageCircleQuestionMark aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
-          <span><span className="block text-muted-foreground">{q.question}</span><span className="font-semibold">{answers.get(q.question) ?? (call.result ? 'Not answered' : 'No answer yet')}</span></span>
+          <span><span className="block text-muted-foreground">{q.question}</span><span className="font-semibold">{answers.get(q.question) ?? (call.result ? t('Not answered') : t('No answer yet'))}</span></span>
         </p>
       ))}
       {call.result && answers.size === 0 && <p className="text-sm text-muted-foreground">{call.result.text}</p>}
@@ -156,7 +157,7 @@ function QuietLine({ items, running, lists, agentId }: { items: Quiet[]; running
                 <button key={i.id} type="button" aria-expanded={expanded} onClick={() => toggle(i.id)} className={chip}>
                   <Wrench aria-hidden className="size-4 shrink-0" />
                   <span className="min-w-0 truncate">{now ? toolNow(now.tool) : toolsLine(i.calls)}</span>
-                  {failed > 0 && <span className="shrink-0 text-destructive">{failed} failed</span>}
+                  {failed > 0 && <span className="shrink-0 text-destructive">{t('{n} failed', { n: failed })}</span>}
                   {more}
                 </button>
               )
@@ -169,7 +170,7 @@ function QuietLine({ items, running, lists, agentId }: { items: Quiet[]; running
               return (
                 <button key={i.id} type="button" aria-expanded={expanded} onClick={() => toggle(i.id)} className={chip}>
                   <Icon aria-hidden className="size-4 shrink-0" />
-                  <span className="min-w-0 truncate"><span className="font-semibold">{sent ? `To ${name || 'the user'}` : name || 'The mesh'}</span> {MESSAGE_LABEL[i.message.type].toLowerCase()}</span>
+                  <span className="min-w-0 truncate"><span className="font-semibold">{sent ? t('To {name}', { name: name || t('the user') }) : name || t('The mesh')}</span> {tr(MESSAGE_LABEL[i.message.type]).toLowerCase()}</span>
                   {more}
                 </button>
               )
@@ -193,7 +194,7 @@ function Call({ call: c }: { call: ToolCall }) {
     <li className="flex min-w-0 flex-col gap-1.5">
       <p className="text-[13px] text-muted-foreground" title={c.tool}>{toolLine(c)}</p>
       {c.input && <code className="max-h-40 overflow-auto font-mono text-[13px] break-all whitespace-pre-wrap">{c.input}</code>}
-      {c.result?.text && <pre className={cn('max-h-56 overflow-auto rounded-lg bg-term px-3 py-2 font-mono text-[12.5px] whitespace-pre-wrap', c.result.isError && 'text-destructive')}>{c.result.text}{c.result.truncated && <Fragment>{'\n'}(cut here)</Fragment>}</pre>}
+      {c.result?.text && <pre className={cn('max-h-56 overflow-auto rounded-lg bg-term px-3 py-2 font-mono text-[12.5px] whitespace-pre-wrap', c.result.isError && 'text-destructive')}>{c.result.text}{c.result.truncated && <Fragment>{'\n'}{t('(cut here)')}</Fragment>}</pre>}
     </li>
   )
 }

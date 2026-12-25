@@ -1,6 +1,7 @@
 import { toJson } from '@bufbuild/protobuf'
 import { ValueSchema } from '@bufbuild/protobuf/wkt'
 import type { Setting } from './gen/agentmesh/v1/types_pb'
+import { t } from '@/lang'
 
 /**
  * What the host says about how this app should behave (`app.*` settings), with the host's defaults. Which notices notify
@@ -24,6 +25,7 @@ export function jsonOf(s: Setting | undefined): unknown {
  */
 export const DEFAULT_PREFS: AppPrefs = {
   notifySound: true,
+  // lang:ok: theme name
   theme: 'Dracula',
   openViews: false,
 }
@@ -86,6 +88,7 @@ export function appKeys(settings: Record<string, Setting>): Record<KeyedCommand,
 }
 
 /** The chat composer's own keys, with the host's defaults (`app.chat_keys.*`): they act only while the composer has focus. */
+// lang:ok: key names
 export const DEFAULT_CHAT_KEYS = { interrupt: 'Escape', recall: 'ArrowUp' } as const
 
 export type ChatKey = keyof typeof DEFAULT_CHAT_KEYS
@@ -102,11 +105,11 @@ export function sendNowKinds(settings: Record<string, Setting>): string[] {
 export function sendNowEffect(kind: string): string {
   switch (kind) {
     case 'claude':
-      return 'its running commands and subagents go to the background and the reply it was writing stops'
+      return t('its running commands and subagents go to the background and the reply it was writing stops')
     case 'agy':
-      return 'it joins the turn and the agent reads it after its current step'
+      return t('it joins the turn and the agent reads it after its current step')
     default:
-      return 'its turn is stopped first'
+      return t('its turn is stopped first')
   }
 }
 

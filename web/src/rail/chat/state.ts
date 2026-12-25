@@ -11,6 +11,7 @@ import { loadHeld, saveHeld, type Held } from '@/outbox'
 import { promptsFor } from '@/prompts'
 import { addPrompt, setPrompts } from '@/store'
 import { emptyTranscript, fromTail, timeline, toBlocks, trimmed, withEarlier, withLater, type Transcript } from '@/transcript'
+import { t } from '@/lang'
 
 export const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
 
@@ -291,7 +292,7 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
             sentNow(next.body, !!res.queued)
             afterSend()
           } catch (e) {
-            const why = host.store.getState().conn.kind === 'ready' ? say(e) : 'The connection dropped while this was being sent: look in the chat before sending it again.'
+            const why = host.store.getState().conn.kind === 'ready' ? say(e) : t('The connection dropped while this was being sent: look in the chat before sending it again.')
             keepHeld((cur) => [{ ...next, error: why }, ...cur])
           }
         }

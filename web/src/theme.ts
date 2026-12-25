@@ -23,6 +23,7 @@ interface ThemeFile {
   terminal?: Record<string, string>
 }
 
+// lang:ok: theme name
 export const DEFAULT_THEME = 'Dracula'
 
 const files = import.meta.glob<ThemeFile>('../../shared/themes/*.json', { eager: true, import: 'default' })
@@ -65,6 +66,7 @@ export function resolveTerminal(f: ThemeFile): Record<string, string> {
   for (const [name, fallback] of normal) out[name] = tc(name, fallback)
   const bright = (name: string) => name[0]!.toUpperCase() + name.slice(1)
   out.brightBlack = tc('brightBlack', t['state-idle'] ?? t['muted-foreground'] ?? fg)
+  // lang:ok: terminal colour key
   for (const [name] of normal.slice(1)) out[`bright${bright(name)}`] = tc(`bright${bright(name)}`, lighten(out[name]!, 0.2))
   return out
 }
@@ -73,6 +75,7 @@ export function resolveTheme(f: ThemeFile): Theme {
   return {
     name: f.name,
     dark: f.dark,
+    // lang:ok: font names
     font: { sans: f.font?.sans ?? 'Geist', mono: f.font?.mono ?? 'JetBrains Mono' },
     density: f.density === 'comfortable' ? 'comfortable' : 'compact',
     tokens: f.tokens,
@@ -104,6 +107,7 @@ export function onThemeChange(fn: (t: Theme) => void): () => void {
  * src/index.css) under the family name plus " Variable"; that name goes first, then the plain one an installed copy has.
  */
 const stack = (family: string, rest: string) => `'${family} Variable', '${family}', ${rest}`
+// lang:ok: CSS font stack
 export const monoStack = (t: Theme) => stack(t.font.mono, "ui-monospace, 'Cascadia Code', Menlo, monospace")
 
 /**

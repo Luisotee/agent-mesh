@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { usePolled } from '@/polled'
 import { COLUMNS, gapAt, holdModel, holdText, holdsOf, quotaBars, quotaSections, quotaWorst, resetText, type HoldRow, type QuotaGap, type QuotaSection } from '@/usage'
 import type { HostLists } from '../use'
+import { en, t, tr } from '@/lang'
 
 const used = (s: QuotaSection) => Math.round(quotaWorst(s.lines).used)
 const tone = (n: number) => (n >= 100 ? 'text-destructive' : n >= 90 ? 'text-state-needs' : '')
@@ -44,7 +45,7 @@ export function Limits({ all, compact = false }: { all: HostLists[]; compact?: b
       align="center"
       className="w-[min(30rem,calc(100vw-1.5rem))] rounded-2xl p-4"
       trigger={
-        <button type="button" aria-label={`Limits: ${rows.map((s) => `${s.name} ${used(s)}%`).join(', ')}`} className={cn('flex h-11 min-w-0 cursor-pointer items-center rounded-xl', compact ? 'gap-2 px-0.5' : 'gap-5 px-3 hover:bg-soft')}>
+        <button type="button" aria-label={t('Limits: {list}', { list: rows.map((s) => `${s.name} ${used(s)}%`).join(', ') })} className={cn('flex h-11 min-w-0 cursor-pointer items-center rounded-xl', compact ? 'gap-2 px-0.5' : 'gap-5 px-3 hover:bg-soft')}>
           {shown.map((s) => {
             const n = used(s)
             const line = quotaWorst(s.lines)
@@ -66,22 +67,22 @@ export function Limits({ all, compact = false }: { all: HostLists[]; compact?: b
       }
     >
       <LimitsTable rows={rows} holds={holds} />
-      {error && <p role="alert" className="mt-2 text-xs text-destructive">Couldn't read the newest numbers: {error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-destructive">{t("Couldn't read the newest numbers: {error}", { error })}</p>}
     </Popover>
   )
 }
 
-const HEADS = ['5 hours', 'Week', 'Month']
+const HEADS = [en('5 hours'), en('Week'), en('Month')]
 
 function LimitsTable({ rows, holds }: { rows: QuotaSection[]; holds: { host: HostRuntime; hold: HoldRow }[] }) {
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="text-[15px] font-bold">Limits</h2>
+      <h2 className="text-[15px] font-bold">{t('Limits')}</h2>
       <table className="w-full text-[13px]">
         <thead>
           <tr className="text-left text-xs text-muted-foreground">
-            <th className="font-medium"><span className="sr-only">Subscription</span></th>
-            {HEADS.map((name) => <th key={name} className="pb-1 pl-3 font-medium">{name}</th>)}
+            <th className="font-medium"><span className="sr-only">{t('Subscription')}</span></th>
+            {HEADS.map((name) => <th key={name} className="pb-1 pl-3 font-medium">{tr(name)}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -97,7 +98,7 @@ function LimitsTable({ rows, holds }: { rows: QuotaSection[]; holds: { host: Hos
                       <span className="flex flex-col gap-1">
                         <span className={cn('font-semibold tabular-nums', tone(n))}>{n}%</span>
                         <span className="h-1 overflow-hidden rounded-full bg-track"><span className={cn('block h-full rounded-full bg-current', tone(n) || `text-vendor-${s.vendor}`)} style={{ width: `${Math.min(100, n)}%` }} /></span>
-                        <span className="text-xs text-muted-foreground">{bar.line.resetsIn ? `resets in ${bar.line.resetsIn}` : resetText(bar.line.resetsAt)}</span>
+                        <span className="text-xs text-muted-foreground">{bar.line.resetsIn ? t('resets in {time}', { time: bar.line.resetsIn }) : resetText(bar.line.resetsAt)}</span>
                       </span>
                     )}
                   </td>
@@ -108,8 +109,8 @@ function LimitsTable({ rows, holds }: { rows: QuotaSection[]; holds: { host: Hos
         </tbody>
       </table>
       {holds.length > 0 && (
-        <section aria-label="Held at a limit" className="flex flex-col gap-1.5 border-t pt-3">
-          <h3 className="text-[13px] font-bold">Held at a limit</h3>
+        <section aria-label={t("Held at a limit")} className="flex flex-col gap-1.5 border-t pt-3">
+          <h3 className="text-[13px] font-bold">{t('Held at a limit')}</h3>
           {holds.map((h) => <Hold key={`${h.host.info.id} ${h.hold.kind} ${h.hold.model}`} {...h} />)}
         </section>
       )}
@@ -136,7 +137,7 @@ function Hold({ host, hold }: { host: HostRuntime; hold: HoldRow }) {
           clearModelHold(host.client, hold.kind, hold.model, hold.account).then(() => setState('done'), (e: unknown) => setState(e instanceof Error ? e.message : String(e)))
         }}
       >
-        Lift
+        {t('Lift')}
       </button>
     </p>
   )

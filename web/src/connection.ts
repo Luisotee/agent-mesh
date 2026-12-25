@@ -1,6 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import type { Cursor } from './gen/agentmesh/v1/types_pb'
 import type { HelloResponse, SubscribeEventsResponse } from './gen/agentmesh/v1/mesh_pb'
+import { t } from '@/lang'
 
 /** The API's major version this app speaks (the daemon's `ProtocolVersion`). */
 export const PROTOCOL_VERSION = 1
@@ -142,7 +143,7 @@ export class HostConnection {
   }
 
   private async hello(ctl: AbortController): Promise<HelloResponse> {
-    const timeout = this.t.setTimeout(() => ctl.abort(new ConnectError('no answer to hello', Code.DeadlineExceeded)), this.helloTimeoutMs)
+    const timeout = this.t.setTimeout(() => ctl.abort(new ConnectError(t('no answer to hello'), Code.DeadlineExceeded)), this.helloTimeoutMs)
     try {
       return await this.o.client.hello({ client: 'agent-mesh-desktop', protocolVersion: PROTOCOL_VERSION }, { signal: ctl.signal })
     } finally {
@@ -153,7 +154,7 @@ export class HostConnection {
   private async beat(gen: number, ctl: AbortController): Promise<void> {
     // A heartbeat uses its own signal: aborting it must not close the event stream unless it fails.
     const own = new AbortController()
-    const timeout = this.t.setTimeout(() => own.abort(new ConnectError('no answer to the heartbeat', Code.DeadlineExceeded)), this.helloTimeoutMs)
+    const timeout = this.t.setTimeout(() => own.abort(new ConnectError(t('no answer to the heartbeat'), Code.DeadlineExceeded)), this.helloTimeoutMs)
     try {
       // (Not `onHello?.(await …)`: an absent callback would skip evaluating the call.)
       const hello = await this.o.client.hello({ client: 'agent-mesh-desktop', protocolVersion: PROTOCOL_VERSION }, { signal: own.signal })
@@ -180,12 +181,13 @@ export class HostConnection {
         const frame = msg.frame
         if (!frame) continue
         if (frame.case === 'end') {
+          // lang:ok: log
           this.o.log(`the host ended the stream: ${frame.value.reason || 'no reason given'}`)
           break
         }
         this.o.onFrame(frame)
       }
-      if (gen === this.gen) this.failed(gen, new Error('the event stream closed'))
+      if (gen === this.gen) this.failed(gen, new Error(t('the event stream closed')))
     } catch (e) {
       if (gen === this.gen) this.failed(gen, e)
     }
