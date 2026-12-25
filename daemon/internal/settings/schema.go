@@ -221,6 +221,7 @@ func (l Leaf) kinds() []string {
 // leaf's type. The returned value is v in the type's canonical form (a whole number as a float64 that is
 // whole). The error names the rule: "must be a whole number 0 to 100".
 func Check(l Leaf, v any) (any, error) {
+	v = canonicalPace(l, v)
 	bad := func() (any, error) { return nil, fmt.Errorf("%s must be %s", l.Key, l.rule()) }
 	whole := func(x any, max float64) bool {
 		f, ok := x.(float64)
@@ -412,6 +413,34 @@ func NormalPace(s string) string {
 // checkPaceProjects is the `pace.projects` leaf's check: an object from a non-empty repo to a pace.
 func checkPaceProjects(v any) error {
 	return checkAxisProjects(v, "pace.projects", NormalPace, Paces)
+}
+
+// canonicalPace writes the old `frugal` pace as `normal` in the `pace` leaf and in the values of `pace.projects`.
+func canonicalPace(l Leaf, v any) any {
+	switch l.Key {
+	case "pace":
+		if s, ok := v.(string); ok {
+			if n := NormalPace(s); n != "" {
+				return n
+			}
+		}
+	case "pace.projects":
+		m, ok := v.(map[string]any)
+		if !ok {
+			return v
+		}
+		out := make(map[string]any, len(m))
+		for k, x := range m {
+			if s, ok := x.(string); ok {
+				if n := NormalPace(s); n != "" {
+					x = n
+				}
+			}
+			out[k] = x
+		}
+		return out
+	}
+	return v
 }
 
 // claudeLeanListKeys are the `claude.projects` keys, each the leaf of the same name without `claude.`.

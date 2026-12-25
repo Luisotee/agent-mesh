@@ -274,7 +274,7 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if req.Msg.Value == nil {
 		return nil, invalid("%s: no value given (a JSON null is a value; use unset to reset)", l.Key)
 	}
-	v, err := settings.Check(l, normalizePaceSetting(l.Key, req.Msg.Value.AsInterface()))
+	v, err := settings.Check(l, req.Msg.Value.AsInterface())
 	if err != nil {
 		return nil, invalid("%v", err)
 	}
