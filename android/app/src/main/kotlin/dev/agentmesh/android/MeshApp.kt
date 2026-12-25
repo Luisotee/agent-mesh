@@ -2,6 +2,7 @@ package dev.agentmesh.android
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -10,6 +11,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import dev.agentmesh.android.derive.shownTitle
 import dev.agentmesh.android.hosts.HostRepository
 import dev.agentmesh.android.hosts.KeystoreSecretBox
+import dev.agentmesh.android.lang.loadLanguage
 import dev.agentmesh.android.net.ConnectMeshApi
 import dev.agentmesh.android.net.DefaultRouteConnector
 import dev.agentmesh.android.net.RouteConnector
@@ -24,6 +26,8 @@ import dev.agentmesh.android.notify.PushRegistrar
 import dev.agentmesh.android.notify.UnifiedPushChannel
 import dev.agentmesh.android.theme.ThemeStore
 import dev.agentmesh.android.theme.followedTheme
+import dev.agentmesh.gen.agentmesh.v1.ViewRequest
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,12 +35,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import dev.agentmesh.gen.agentmesh.v1.ViewRequest
-import java.io.File
 
 /** An `OpenView` ask and the host it came from: where the UI takes it (a toast, or at once when `app.open_views` is on). */
 data class ViewAsk(val hostId: String, val request: ViewRequest)
@@ -229,7 +231,13 @@ open class MeshApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        loadLanguage(this)
         container = createContainer()
         container.watchProcess(this)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        loadLanguage(this) // the system's language may be what changed
     }
 }

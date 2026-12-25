@@ -27,6 +27,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -597,7 +598,7 @@ func (d *Daemon) breakGlassSign(ctx context.Context, r store.Reader, who kcaller
 		return nil, err
 	}
 	d.log.Warn("break-glass key signed a login", "host", host, "by", who.name)
-	d.breakGlassNotice(ctx, "Break-glass key used for "+host,
-		"The knowledge home can't be reached, so "+who.name+" logged in to "+host+" with this host's break-glass key. Bring the home back.")
+	d.breakGlassNotice(ctx, say.Say("Break-glass key used for {host}", host),
+		say.Say("The knowledge home can't be reached, so {who} logged in to {host} with this host's break-glass key. Bring the home back.", who.name, host))
 	return &v1.SSHSignResponse{Format: sig.Format, Blob: sig.Blob, Rest: sig.Rest}, nil
 }

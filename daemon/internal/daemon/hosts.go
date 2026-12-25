@@ -23,6 +23,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/pairing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"google.golang.org/protobuf/proto"
@@ -492,7 +493,7 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 	if d.push != nil {
 		d.push.announce(context.WithoutCancel(ctx), &v1.Event{RunId: pp.RunId, AgentId: pp.AgentId}, &notice.Notice{Kind: notice.Input,
 			// Only what to do: the request names the user's hosts and routes, which a push payload never carries.
-			Title: a.Name + " asks to pair a host", Body: "Allow or deny it in the app.",
+			Title: say.Say("{agent} asks to pair a host", a.Name), Body: say.Say("Allow or deny it in the app."),
 			AgentID: pp.AgentId, Tab: notice.TabChat, ForUser: true, Tag: "perm:" + pp.Id})
 	}
 	d.log.Info("a root asks to pair a host: held for the user", "agent", a.Name, "permission", pp.Id, "host", p.HostID, "knowledge_home", knowledgeHome)

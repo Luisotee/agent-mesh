@@ -1,5 +1,6 @@
 import './index.css'
 import { boot } from './boot'
+import { loadLanguage } from './lang'
 import { createWebApi } from './web/api'
 import { watchInstall } from './web/install'
 
@@ -9,6 +10,7 @@ watchInstall()
 const fonts = Promise.all(['15px "Onest Variable"', '700 15px "Onest Variable"', '13px "JetBrains Mono Variable"'].map((f) => document.fonts.load(f)))
 void Promise.race([fonts, new Promise((r) => setTimeout(r, 1000))])
   .catch(() => {})
+  .then(loadLanguage)
   .then(() => {
     // The components that reach the platform directly (`window.platform?.openExternal`) find it here.
     window.platform = createWebApi()

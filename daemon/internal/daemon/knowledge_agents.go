@@ -15,6 +15,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -224,6 +225,19 @@ func recordNote(t *store.Tx, n *v1.KnowledgeNote, author *v1.KnowledgeAuthor, de
 	return t.PutKnowledgeVersion(knowledgeEntryNote, n.Name, v, deleted, author.GetAgent(), b)
 }
 
+// knowledgeChangeTitle says each change in a sentence of its own, for its translation.
+func knowledgeChangeTitle(agent, what string) string {
+	switch what {
+	case "changed a host":
+		return say.Say("{agent} changed a host in your knowledge store", agent)
+	case "deleted a host":
+		return say.Say("{agent} deleted a host in your knowledge store", agent)
+	case "replaced a note of yours":
+		return say.Say("{agent} replaced a note of yours in your knowledge store", agent)
+	}
+	return say.Say("{agent} deleted a note in your knowledge store", agent)
+}
+
 // tellKnowledgeChange tells the user that an agent changed a host or deleted an entry of the store (a note edit is not
 // news: audit notes are written all the time). It rides the `guidance` notice class, which is about the user's own
 // words an agent changed.
@@ -236,8 +250,8 @@ func (d *Daemon) tellKnowledgeChange(ctx context.Context, author *v1.KnowledgeAu
 		runID = "" // a change forwarded from another host: its run is not here
 	}
 	d.push.announce(ctx, &v1.Event{RunId: runID, Time: tsOf(d.now())}, &notice.Notice{
-		Kind: notice.Guidance, Title: author.AgentName + " " + what + " in your knowledge store",
-		Body:    entry + " " + name + ": `mesh knowledge log --entry " + entry + " --name " + name + "` shows the change, `mesh knowledge revert` undoes it",
+		Kind: notice.Guidance, Title: knowledgeChangeTitle(author.AgentName, what),
+		Body:    say.Say("{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` shows the change, `mesh knowledge revert` undoes it", entry, name, entry, name),
 		Tab:     notice.TabOverview,
 		ForUser: true, Tag: "knowledge:" + entry + ":" + name})
 }
