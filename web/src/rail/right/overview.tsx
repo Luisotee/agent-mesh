@@ -183,7 +183,7 @@ function useCost(host: HostRuntime, runId: string) {
     }, Math.max(0, wait))
     return () => clearTimeout(timer)
   }, [host, runId, of, epoch])
-  return state.of === of ? state : {}
+  return state.of === of ? state : { of }
 }
 
 function Used({ host, runId }: { host: HostRuntime; runId: string }) {
