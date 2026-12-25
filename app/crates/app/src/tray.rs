@@ -1,6 +1,7 @@
 //! The icon in the system tray: how many agents wait for the user, the way back to the window, and the way to quit.
 //! On Linux the desktop must have a tray (StatusNotifierItem); one that has none leaves the app without the icon.
 
+use agent_mesh_client::{en, t};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::NAME;
@@ -12,15 +13,15 @@ pub enum Ask {
     Quit,
 }
 
-const SHOW: &str = "Show agent-mesh";
-const QUIT: &str = "Quit";
+const SHOW: &str = en!("Show agent-mesh");
+const QUIT: &str = en!("Quit");
 
 fn waiting_line(waiting: usize) -> String {
-    if waiting == 0 { "Nothing waiting on you".into() } else { format!("{waiting} waiting on you") }
+    if waiting == 0 { t!("Nothing waiting on you").into() } else { t!("{waiting} waiting on you", waiting = waiting) }
 }
 
 fn tooltip(waiting: usize) -> String {
-    if waiting == 0 { NAME.into() } else { format!("{NAME}: {waiting} waiting on you") }
+    if waiting == 0 { NAME.into() } else { t!("{name}: {waiting} waiting on you", name = NAME, waiting = waiting) }
 }
 
 const SIZE: usize = 64;
@@ -67,6 +68,7 @@ mod system {
     use ksni::{Icon, MenuItem, OfflineReason, ToolTip};
 
     use super::{Ask, QUIT, SHOW, SIZE, UnboundedSender, icon, tooltip, waiting_line};
+    use agent_mesh_client::lang;
 
     struct Item {
         asks: UnboundedSender<Ask>,
@@ -111,7 +113,12 @@ mod system {
                 };
                 StandardItem { label: label.into(), activate: Box::new(activate), ..StandardItem::default() }.into()
             };
-            vec![item(SHOW, Ask::Show), StandardItem { label: waiting_line(self.waiting()), enabled: false, ..StandardItem::default() }.into(), MenuItem::Separator, item(QUIT, Ask::Quit)]
+            vec![
+                item(&lang::tr(SHOW), Ask::Show),
+                StandardItem { label: waiting_line(self.waiting()), enabled: false, ..StandardItem::default() }.into(),
+                MenuItem::Separator,
+                item(&lang::tr(QUIT), Ask::Quit),
+            ]
         }
 
         fn watcher_online(&self) {
@@ -162,6 +169,7 @@ mod system {
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
     use super::{Ask, QUIT, SHOW, SIZE, UnboundedSender, icon, tooltip, waiting_line};
+    use agent_mesh_client::lang;
 
     pub struct Tray {
         icon: TrayIcon,
@@ -175,7 +183,7 @@ mod system {
     impl Tray {
         /// On the window's thread: its message loop is the icon's too.
         pub fn start(asks: UnboundedSender<Ask>) -> Option<Self> {
-            let (show, line, quit) = (MenuItem::new(SHOW, true, None), MenuItem::new(waiting_line(0), false, None), MenuItem::new(QUIT, true, None));
+            let (show, line, quit) = (MenuItem::new(lang::tr(SHOW), true, None), MenuItem::new(waiting_line(0), false, None), MenuItem::new(lang::tr(QUIT), true, None));
             let menu = Menu::with_items(&[&show, &line, &PredefinedMenuItem::separator(), &quit]).ok()?;
             let (show, quit) = (show.id().clone(), quit.id().clone());
             let clicks = asks.clone();

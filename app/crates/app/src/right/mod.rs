@@ -12,6 +12,7 @@ use std::sync::Arc;
 use agent_mesh_client::lists::is_alive;
 use agent_mesh_client::proto::{Agent, AgentRole, GetAgentChangesResponse};
 use agent_mesh_client::run::RunPage;
+use agent_mesh_client::{en, lang, t};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -38,10 +39,10 @@ impl Panel {
 
     pub fn word(self) -> &'static str {
         match self {
-            Self::Overview => "Overview",
-            Self::Agents => "Agents",
-            Self::Changes => "Changes",
-            Self::Terminal => "Terminal",
+            Self::Overview => en!("Overview"),
+            Self::Agents => en!("Agents"),
+            Self::Changes => en!("Changes"),
+            Self::Terminal => en!("Terminal"),
         }
     }
 
@@ -256,13 +257,23 @@ impl Shell {
             .children(Panel::ALL.into_iter().map(|p| {
                 let on = self.panel == Some(p);
                 let ink = if on { tone.color } else { rail.muted };
+                let label = if on { t!("{panel} panel, open", panel = lang::tr(p.word())) } else { t!("{panel} panel", panel = lang::tr(p.word())) };
                 parts::plain(SharedString::from(format!("panel-{}", p.word())), 16., on.then_some(tone.tint), cx)
-                    .accessibility_label(SharedString::from(format!("{} panel{}", p.word(), if on { ", open" } else { "" })))
+                    .accessibility_label(SharedString::from(label))
                     .flex_none()
                     .w(px(74.))
                     .h(px(64.))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_panel(p, cx)))
-                    .child(v_flex().items_center().gap(px(6.)).text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(ink).child(parts::icon(p.icon(), 21.).text_color(ink)).child(p.word()))
+                    .child(
+                        v_flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(ink)
+                            .child(parts::icon(p.icon(), 21.).text_color(ink))
+                            .child(lang::tr(p.word()).into_owned()),
+                    )
             }))
             .into_any_element()
     }

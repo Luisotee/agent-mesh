@@ -6,6 +6,7 @@ use std::sync::Arc;
 use agent_mesh_client::TerminalOf;
 use agent_mesh_client::lists::is_alive;
 use agent_mesh_client::proto::{Agent, AgentRole};
+use agent_mesh_client::t;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -69,7 +70,7 @@ impl Shell {
             Err(e) => {
                 self.side_terminal = None;
                 self.toggle_panel(Panel::Terminal, cx);
-                window.toast(kit::failed(&format!("The terminal couldn't start: {e}")), cx);
+                window.toast(kit::failed(&t!("The terminal couldn't start: {error}", error = e)), cx);
             }
         }
     }
@@ -80,7 +81,7 @@ impl Shell {
         let picked = self.terminal_picked();
         let full = picked.as_ref().map(|agent| {
             let (run, id, lead) = (agent.run_id.clone(), agent.id.clone(), agent.role() == AgentRole::Root);
-            super::pill("terminal-full", "Full size", Some(IconName::Maximize2), None, cx).on_click(cx.listener(move |this, _, _, cx| {
+            super::pill("terminal-full", t!("Full size"), Some(IconName::Maximize2), None, cx).on_click(cx.listener(move |this, _, _, cx| {
                 this.toggle_panel(Panel::Terminal, cx);
                 this.open_agent(&run, (!lead).then_some(id.as_str()), cx);
                 (this.nav.terminal, this.nav.split) = (true, false);
@@ -88,11 +89,12 @@ impl Shell {
         });
         let chips = h_flex().flex_none().flex_wrap().gap(px(8.)).children(self.terminal_agents().into_iter().map(|a| {
             let root = a.role() == AgentRole::Root;
-            let name = if root { "Lead".to_owned() } else { self.state().lists.agents.get(&a.id).map_or_else(|| a.name.clone(), |v| v.short_name.clone()) };
+            let name = if root { t!("Lead").to_owned() } else { self.state().lists.agents.get(&a.id).map_or_else(|| a.name.clone(), |v| v.short_name.clone()) };
             let on = picked.as_ref().is_some_and(|p| p.id == a.id);
             let id = a.id.clone();
+            let label = if on { t!("Terminal of {name}, picked", name = name) } else { t!("Terminal of {name}", name = name) };
             super::pill(SharedString::from(format!("terminal-{id}")), &name, None, on.then(|| self.repo_of(&a).filter(|_| !root).map_or(tone, |r| r.tone)), cx)
-                .accessibility_label(SharedString::from(format!("Terminal of {name}{}", if on { ", picked" } else { "" })))
+                .accessibility_label(SharedString::from(label))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(side) = &mut this.side {
                         side.picked = Some(id.clone());
@@ -104,12 +106,12 @@ impl Shell {
             .size_full()
             .min_h_0()
             .gap(px(14.))
-            .child(super::head("Terminal", "").children(full))
+            .child(super::head(t!("Terminal"), "").children(full))
             .child(chips)
             .child(v_flex().flex_1().min_h_0().rounded(px(14.)).overflow_hidden().bg(rail.term).map(|el| match &self.side_terminal {
                 Some(terminal) => el.child(terminal.clone()),
-                None if picked.is_none() => el.child(super::nothing("No agent to show", cx).p(px(14.))),
-                None => el.child(super::nothing("Its terminal is open in the middle", cx).p(px(14.))),
+                None if picked.is_none() => el.child(super::nothing(t!("No agent to show"), cx).p(px(14.))),
+                None => el.child(super::nothing(t!("Its terminal is open in the middle"), cx).p(px(14.))),
             }))
             .into_any_element()
     }

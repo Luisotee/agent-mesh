@@ -3,6 +3,7 @@
 
 use crate::proto::{Agent, AgentRole, GetAgentChangesResponse, GetAgentProgressResponse, IgnoredEntry};
 use crate::usage::{Tone, tokens};
+use crate::{t, tn};
 
 /// How far the agent's own list is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,35 +51,35 @@ impl GetAgentProgressResponse {
             s if s >= first => Tone::Ahead,
             _ => Tone::Fine,
         };
-        let text = format!("{} of {} tokens ({:.0}%)", tokens(self.context_tokens), tokens(self.context_window), share * 100.0);
-        let points: String = self.marks.iter().filter(|m| m.tokens > 0 && m.tokens < self.context_window).map(|m| format!("\n{} at {}", m.label, tokens(m.tokens))).collect();
-        let also = if points.is_empty() { "" } else { "also " };
-        let tip = format!("Context: {text}{points}\nThe CLI {also}compacts it on its own when it nears full.");
+        let percent = format!("{:.0}", share * 100.0);
+        let text = t!("{used} of {window} tokens ({percent}%)", used = tokens(self.context_tokens), window = tokens(self.context_window), percent = percent);
+        let points: String = self.marks.iter().filter(|m| m.tokens > 0 && m.tokens < self.context_window).map(|m| t!("\n{label} at {tokens}", label = m.label, tokens = tokens(m.tokens))).collect();
+        let tip = if points.is_empty() {
+            t!("Context: {text}\nThe CLI compacts it on its own when it nears full.", text = text)
+        } else {
+            t!("Context: {text}{points}\nThe CLI also compacts it on its own when it nears full.", text = text, points = points)
+        };
         Some(Context { share, text, tone, marks, tip })
     }
-}
-
-fn count(n: i32, one: &str) -> String {
-    format!("{n} {one}{}", if n == 1 { "" } else { "s" })
 }
 
 impl GetAgentChangesResponse {
     /// One line for what the worktree holds.
     pub fn summary(&self) -> String {
         if !self.available {
-            return if self.reason.is_empty() { "Nothing to read.".into() } else { self.reason.clone() };
+            return if self.reason.is_empty() { t!("Nothing to read.").to_owned() } else { self.reason.clone() };
         }
         let mut parts = Vec::new();
         if self.uncommitted > 0 {
-            parts.push(format!("{} uncommitted", count(self.uncommitted, "file")));
+            parts.push(tn!("{n} file uncommitted", "{n} files uncommitted", self.uncommitted));
         }
         if self.unpushed > 0 {
-            parts.push(format!("{} not pushed", count(self.unpushed, "commit")));
+            parts.push(tn!("{n} commit not pushed", "{n} commits not pushed", self.unpushed));
         }
         match parts.is_empty() {
             false => parts.join(", "),
-            true if self.commits > 0 || !self.files.is_empty() => "everything is committed and pushed".into(),
-            true => "no changes yet".into(),
+            true if self.commits > 0 || !self.files.is_empty() => t!("everything is committed and pushed").to_owned(),
+            true => t!("no changes yet").to_owned(),
         }
     }
 }
@@ -94,16 +95,25 @@ pub enum ArchiveAdvice {
 impl GetAgentChangesResponse {
     pub fn archive_advice(&self) -> ArchiveAdvice {
         if !self.available {
-            let why = if self.reason.is_empty() { "git would not say" } else { &self.reason };
-            return ArchiveAdvice::Blocked(format!("Its work can\u{2019}t be read ({why}), so nothing is archived on a guess."));
+            return ArchiveAdvice::Blocked(if self.reason.is_empty() {
+                t!("Its work can\u{2019}t be read (git would not say), so nothing is archived on a guess.").to_owned()
+            } else {
+                t!("Its work can\u{2019}t be read ({why}), so nothing is archived on a guess.", why = self.reason)
+            });
         }
         if self.uncommitted > 0 {
-            let (has, them) = if self.uncommitted == 1 { ("has", "it") } else { ("have", "them") };
-            return ArchiveAdvice::Blocked(format!("{} {has} uncommitted changes. Commit or discard {them} first: archiving never deletes uncommitted work.", count(self.uncommitted, "file")));
+            return ArchiveAdvice::Blocked(tn!(
+                "{n} file has uncommitted changes. Commit or discard it first: archiving never deletes uncommitted work.",
+                "{n} files have uncommitted changes. Commit or discard them first: archiving never deletes uncommitted work.",
+                self.uncommitted
+            ));
         }
         if self.unpushed > 0 {
-            let is = if self.unpushed == 1 { "is" } else { "are" };
-            return ArchiveAdvice::Warn(format!("{} on its branch {is} on no remote. The branch is kept, on this machine only: push it first if it matters.", count(self.unpushed, "commit")));
+            return ArchiveAdvice::Warn(tn!(
+                "{n} commit on its branch is on no remote. The branch is kept, on this machine only: push it first if it matters.",
+                "{n} commits on its branch are on no remote. The branch is kept, on this machine only: push it first if it matters.",
+                self.unpushed
+            ));
         }
         ArchiveAdvice::Clear
     }
@@ -115,9 +125,9 @@ impl GetAgentChangesResponse {
         }
         let mut lines: Vec<String> = self.ignored.iter().map(|e| format!("{} ({})", e.path, e.size())).collect();
         if self.ignored_more > 0 {
-            lines.push(format!("and {} more", self.ignored_more));
+            lines.push(t!("and {n} more", n = self.ignored_more));
         }
-        format!("Ignored files that go with it, and that git has no copy of:\n{}", lines.join("\n"))
+        t!("Ignored files that go with it, and that git has no copy of:\n{lines}", lines = lines.join("\n"))
     }
 }
 
@@ -137,6 +147,6 @@ impl IgnoredEntry {
             b if b >= 1 << 10 => format!("{:.0} KB", part(1 << 10)),
             b => format!("{b} B"),
         };
-        if self.partial { format!("at least {text}") } else { text }
+        if self.partial { t!("at least {size}", size = text) } else { text }
     }
 }

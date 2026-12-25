@@ -26,6 +26,7 @@ use crate::parts::{self, Avatar, Tip as _};
 use crate::picker::Target;
 use crate::shell::{Page, Shell};
 use crate::theme::{MONO, Rail};
+use agent_mesh_client::{en, lang, t};
 
 /// How often the open conversation's size is asked for.
 const CONTEXT_EVERY: Duration = Duration::from_secs(15);
@@ -253,7 +254,7 @@ impl Shell {
         };
         let found = self.found_item().is_some_and(|item| self.open_chat.as_ref().and_then(|o| o.rows.get(ix)).is_some_and(|row| row.contains(&item)));
         let here = chosen.filter(|(at, ..)| row.contains(at)).map(|(_, talk, _)| {
-            let says = if talk { "You\u{2019}ll be back here" } else { "Files go back to here" };
+            let says = if talk { t!("You\u{2019}ll be back here") } else { t!("Files go back to here") };
             self.chat_line(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(self.tone().color).child(says))
         });
         // What would go is all but gone already.
@@ -286,8 +287,8 @@ impl Shell {
             let entry = entry.to_owned();
             parts::plain(SharedString::from(format!("back-{id}")), 9., chosen.then_some(color), cx)
                 .flex_none()
-                .accessibility_label("Go back to before this message")
-                .tip("Go back to before this")
+                .accessibility_label(t!("Go back to before this message"))
+                .tip(t!("Go back to before this"))
                 .size(px(30.))
                 .child(parts::icon(IconName::Undo2, 16.).text_color(if chosen { rail.ink } else { rail.muted }))
                 .on_click(cx.listener(move |this, _, window, cx| this.go_back(Some(&entry), false, window, cx)))
@@ -331,10 +332,10 @@ impl Shell {
                     None => menu,
                 };
                 let selected = TextSelection::selected_text(window, cx);
-                let menu = menu.item(copy_item("Copy", if selected.is_empty() { text.clone() } else { selected }, cx));
+                let menu = menu.item(copy_item(t!("Copy"), if selected.is_empty() { text.clone() } else { selected }, cx));
                 let Some(entry) = back.clone() else { return menu };
                 let me = me.clone();
-                menu.item(PopupMenuItem::new("Go back to here").icon(Icon::new(IconName::Undo2).text_color(Rail::of(cx).need)).on_click(move |_, window, cx| {
+                menu.item(PopupMenuItem::new(t!("Go back to here")).icon(Icon::new(IconName::Undo2).text_color(Rail::of(cx).need)).on_click(move |_, window, cx| {
                     let _ = me.update(cx, |this, cx| this.go_back(Some(&entry), false, window, cx));
                 }))
             })
@@ -380,8 +381,8 @@ impl Shell {
         let lead = self.nav.page != Page::Operator && self.nav.agent.is_none();
         let agent = self.chat_agent();
         let (who, icon, fill, ink) = match &agent {
-            _ if self.nav.page == Page::Operator => ("Operator".to_owned(), IconName::Waypoints, rail.fg, rail.bg),
-            Some(a) if lead => ("Lead".to_owned(), self.lead_icon(&a.run_id), self.tone().color, rail.ink),
+            _ if self.nav.page == Page::Operator => (t!("Operator").to_owned(), IconName::Waypoints, rail.fg, rail.bg),
+            Some(a) if lead => (t!("Lead").to_owned(), self.lead_icon(&a.run_id), self.tone().color, rail.ink),
             Some(a) => (look::role_name(a).to_string(), look::role_icon(a), rail.agent, self.repo_of(a).map_or_else(|| self.tone(), |r| r.tone).color),
             None => (String::new(), IconName::Bot, rail.agent, rail.fg),
         };
@@ -418,7 +419,7 @@ impl Shell {
         let failed = calls.iter().filter(|c| c.result.as_ref().is_some_and(|r| r.is_error)).count();
         let mut summary = tools_summary(calls);
         if failed > 0 {
-            summary.push_str(&format!(" · {failed} failed"));
+            summary = t!("{summary} · {failed} failed", summary = summary, failed = failed);
         }
         let key = id.to_owned();
         parts::plain(SharedString::from(format!("tools-{id}")), 8., None, cx)
@@ -446,20 +447,20 @@ impl Shell {
         let from = m.from.as_ref();
         let sent = from.is_some_and(|f| Some(f.id.as_str()) == agent);
         let title = |id: &str, name: &str| self.state().lists.agents.get(id).map_or_else(|| name.to_owned(), |v| v.short_name.clone());
-        let name = if sent { format!("To {}", title(&m.to_id, &m.to_name)) } else { from.map_or_else(|| "mesh".to_owned(), |f| title(&f.id, &f.name)) };
+        let name = if sent { t!("To {name}", name = title(&m.to_id, &m.to_name)) } else { from.map_or_else(|| "mesh".to_owned(), |f| title(&f.id, &f.name)) };
         let (icon, verb) = match m.r#type() {
-            MessageType::Task => (IconName::ListTodo, "task"),
-            MessageType::Plan => (IconName::Map, "plan"),
-            MessageType::Question => (IconName::MessageCircleQuestionMark, "question"),
-            MessageType::Answer => (IconName::Reply, "answer"),
-            MessageType::Done => (IconName::Check, "done"),
-            MessageType::Failed => (IconName::TriangleAlert, "failed"),
-            MessageType::Wait => (IconName::Hourglass, "waits"),
-            _ => (IconName::Info, "note"),
+            MessageType::Task => (IconName::ListTodo, en!("task")),
+            MessageType::Plan => (IconName::Map, en!("plan")),
+            MessageType::Question => (IconName::MessageCircleQuestionMark, en!("question")),
+            MessageType::Answer => (IconName::Reply, en!("answer")),
+            MessageType::Done => (IconName::Check, en!("done")),
+            MessageType::Failed => (IconName::TriangleAlert, en!("failed")),
+            MessageType::Wait => (IconName::Hourglass, en!("waits")),
+            _ => (IconName::Info, en!("note")),
         };
         let key = id.to_owned();
         parts::plain(SharedString::from(format!("msg-{id}")), 100., None, cx)
-            .accessibility_label(SharedString::from(format!("{name}: {verb}")))
+            .accessibility_label(SharedString::from(format!("{name}: {}", lang::tr(verb))))
             .max_w_full()
             .border_1()
             .border_color(rail.line)
@@ -473,7 +474,7 @@ impl Shell {
                     .text_size(px(13.))
                     .child(parts::icon(icon, 14.).text_color(if m.r#type() == MessageType::Failed { rail.del } else { rail.muted }))
                     .child(div().font_weight(FontWeight::BOLD).child(name))
-                    .child(div().text_color(rail.muted).child(verb)),
+                    .child(div().text_color(rail.muted).child(lang::tr(verb).into_owned())),
             )
             .into_any_element()
     }

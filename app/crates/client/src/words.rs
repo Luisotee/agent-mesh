@@ -5,6 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::lists::{Exit, Stage, exit_of, is_alive, is_lead, is_standby_planner};
 use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, Message};
 use crate::state::HostState;
+use crate::{en, t, tn};
 
 /// A repo's folder name.
 pub fn repo_name(repo: &str) -> &str {
@@ -40,16 +41,17 @@ pub fn title_of(s: &HostState, a: &Agent) -> String {
 /// Why a lead's question needs the user, and how the run goes on without the answer; none for one that says neither.
 pub fn asked_why(m: &Message) -> Option<String> {
     let only = match m.only.as_str() {
-        "hands" => "Only you can do this.",
-        "brake" => "You asked to decide this.",
-        "outward" => "Public or can't be undone.",
-        "refusal" => "You may have refused this.",
-        "choice" => "Your choice.",
+        "hands" => t!("Only you can do this."),
+        "brake" => t!("You asked to decide this."),
+        "outward" => t!("Public or can't be undone."),
+        "refusal" => t!("You may have refused this."),
+        "choice" => t!("Your choice."),
         _ => "",
     };
-    let said = |label: &str, text: &str| if text.is_empty() { String::new() } else { format!("{label}: {text}") };
-    let parts = [only.to_owned(), said("Without an answer", &m.default), said("Meanwhile", &m.meanwhile)];
-    let why = parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ");
+    let default = (!m.default.is_empty()).then(|| t!("Without an answer: {text}", text = m.default));
+    let meanwhile = (!m.meanwhile.is_empty()).then(|| t!("Meanwhile: {text}", text = m.meanwhile));
+    let parts = [Some(only.to_owned()), default, meanwhile];
+    let why = parts.into_iter().flatten().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ");
     (!why.is_empty()).then_some(why)
 }
 
@@ -87,33 +89,68 @@ pub(crate) fn capitalized(text: &str) -> String {
 
 /// An agent's state in a few words, the detail after them. `workers`: how many agents of its run a lead that is idle waits on.
 pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
-    let with = |text: &str, detail: &str| if detail.is_empty() { text.to_owned() } else { format!("{text}: {detail}") };
     match (a.state(), wait) {
         // Nothing goes on until someone answers a dialog: that says more than "starting up".
         (AgentState::Idle | AgentState::Starting, Some(w)) if w.kind() == AgentWaitKind::Dialog => wait_sentence(w),
-        (AgentState::Starting, _) => "Starting up".into(),
+        (AgentState::Starting, _) => en!("Starting up").to_owned(),
         // About to be brought back.
-        (AgentState::Exited | AgentState::Retired, _) if a.pending_reopen.is_some() => "Starting up".into(),
-        (AgentState::Idle, _) if workers > 0 => format!("Waiting on {workers} {}", if workers == 1 { "worker" } else { "workers" }),
+        (AgentState::Exited | AgentState::Retired, _) if a.pending_reopen.is_some() => en!("Starting up").to_owned(),
+        (AgentState::Idle, _) if workers > 0 => {
+            if workers == 1 {
+                en!("Waiting on {n} worker", n = workers)
+            } else {
+                en!("Waiting on {n} workers", n = workers)
+            }
+        }
         (AgentState::Idle, Some(w)) => wait_sentence(w),
-        (AgentState::Idle, None) => "Idle".into(),
-        (AgentState::Working, _) => "Working".into(),
-        (AgentState::NeedsInput, _) if a.needs_input > 1 => with(&format!("Needs you ({})", a.needs_input), &a.state_detail),
-        (AgentState::NeedsInput, _) => with("Needs you", &a.state_detail),
+        (AgentState::Idle, None) => en!("Idle").to_owned(),
+        (AgentState::Working, _) => en!("Working").to_owned(),
+        (AgentState::NeedsInput, _) if a.needs_input > 1 => {
+            if a.state_detail.is_empty() {
+                en!("Needs you ({count})", count = a.needs_input)
+            } else {
+                en!("Needs you ({count}): {detail}", count = a.needs_input, detail = a.state_detail)
+            }
+        }
+        (AgentState::NeedsInput, _) => {
+            if a.state_detail.is_empty() {
+                en!("Needs you").to_owned()
+            } else {
+                en!("Needs you: {detail}", detail = a.state_detail)
+            }
+        }
         (AgentState::Exited, _) => match exit_of(a) {
-            Exit::Stopped => "Stopped".into(),
-            Exit::Finished => "Finished".into(),
-            Exit::Failed if !matches!(a.state_detail.as_str(), "" | "lost" | "exited") => format!("Exited: {}", a.state_detail),
-            Exit::Failed if a.state_detail == "lost" || a.exit_code < 0 => "Terminal lost".into(),
-            Exit::Failed => format!("Exited with code {}", a.exit_code),
+            Exit::Stopped => en!("Stopped").to_owned(),
+            Exit::Finished => en!("Finished").to_owned(),
+            Exit::Failed if !matches!(a.state_detail.as_str(), "" | "lost" | "exited") => en!("Exited: {detail}", detail = a.state_detail),
+            Exit::Failed if a.state_detail == "lost" || a.exit_code < 0 => en!("Terminal lost").to_owned(),
+            Exit::Failed => en!("Exited with code {code}", code = a.exit_code),
         },
         // A prompt left long enough reads as unknown; it still waits.
-        (AgentState::Unknown, _) if a.needs_input > 0 => with("Needs you", &a.state_detail),
-        (AgentState::Unknown, _) => "Quiet".into(),
-        (AgentState::Retired, _) => "Finished".into(),
-        (AgentState::Limited, _) => with("At a limit", &a.state_detail),
-        (AgentState::Error, _) => with("Ended in an error", &a.state_detail),
-        (AgentState::Unspecified, _) => "Unknown".into(),
+        (AgentState::Unknown, _) if a.needs_input > 0 => {
+            if a.state_detail.is_empty() {
+                en!("Needs you").to_owned()
+            } else {
+                en!("Needs you: {detail}", detail = a.state_detail)
+            }
+        }
+        (AgentState::Unknown, _) => en!("Quiet").to_owned(),
+        (AgentState::Retired, _) => en!("Finished").to_owned(),
+        (AgentState::Limited, _) => {
+            if a.state_detail.is_empty() {
+                en!("At a limit").to_owned()
+            } else {
+                en!("At a limit: {detail}", detail = a.state_detail)
+            }
+        }
+        (AgentState::Error, _) => {
+            if a.state_detail.is_empty() {
+                en!("Ended in an error").to_owned()
+            } else {
+                en!("Ended in an error: {detail}", detail = a.state_detail)
+            }
+        }
+        (AgentState::Unspecified, _) => en!("Unknown").to_owned(),
     }
 }
 
@@ -123,53 +160,53 @@ pub fn doing(s: &HostState, a: &Agent) -> String {
     let wait = s.agent_waits.get(&a.id);
     // Whom it waits on, as the sidebar knows them.
     let on = |who: &str| match s.agents.values().find(|o| o.id == who || o.name == who) {
-        _ if who == "user" => "Waiting on you".to_owned(),
-        Some(o) if is_lead(o) => "Waiting on the lead".to_owned(),
-        Some(o) => format!("Waiting on {}", short_name(o)),
-        None if who.is_empty() => "Waiting".to_owned(),
-        None => format!("Waiting on {who}"),
+        _ if who == "user" => en!("Waiting on you").to_owned(),
+        Some(o) if is_lead(o) => en!("Waiting on the lead").to_owned(),
+        Some(o) => en!("Waiting on {who}", who = short_name(o)),
+        None if who.is_empty() => en!("Waiting").to_owned(),
+        None => en!("Waiting on {who}", who = who),
     };
     let word = match (stage, a.state()) {
-        (Some(Stage::NeedsYou), _) => "Needs you",
+        (Some(Stage::NeedsYou), _) => en!("Needs you"),
         // Its builder carries the plan out; it is there for questions about it.
-        (_, AgentState::Idle) if is_standby_planner(a, s) => "Planned",
+        (_, AgentState::Idle) if is_standby_planner(a, s) => en!("Planned"),
         _ if !is_alive(a) && a.pending_reopen.is_none() => {
             let cut_short = s.lists.agents.get(&a.id).is_some_and(|v| v.cut_short);
             last_word(a, s.pull_requests.get(&a.id).map(|p| &**p), stage == Some(Stage::Failed), cut_short).0
         }
         // It has ended and is about to be brought back.
-        _ if !is_alive(a) => "Starting",
-        (Some(Stage::Failed), _) => "Failed",
-        (_, AgentState::Limited) => "At a limit",
-        (_, AgentState::Starting) => "Starting",
-        (Some(Stage::Done), _) => "Finished",
+        _ if !is_alive(a) => en!("Starting"),
+        (Some(Stage::Failed), _) => en!("Failed"),
+        (_, AgentState::Limited) => en!("At a limit"),
+        (_, AgentState::Starting) => en!("Starting"),
+        (Some(Stage::Done), _) => en!("Finished"),
         // Nothing was heard from it for a while: it may be at work or not.
-        (_, AgentState::Unknown) => "Quiet",
+        (_, AgentState::Unknown) => en!("Quiet"),
         (_, AgentState::Idle) => {
             let status = s.lists.agents.get(&a.id).map_or("", |v| &v.status);
             return match wait.map(|w| (w.kind(), w)) {
                 // A lead's own word for the agents it waits on.
                 _ if status.starts_with("Waiting on ") => status.to_owned(),
-                Some((AgentWaitKind::Dialog, _)) => "Needs you".to_owned(),
-                Some((AgentWaitKind::Background, _)) if stage == Some(Stage::Checks) => "Checks".to_owned(),
-                Some((AgentWaitKind::Background, _)) => "Waiting on a job".to_owned(),
-                Some((AgentWaitKind::Declared, _)) => "Waiting".to_owned(),
+                Some((AgentWaitKind::Dialog, _)) => en!("Needs you").to_owned(),
+                Some((AgentWaitKind::Background, _)) if stage == Some(Stage::Checks) => en!("Checks").to_owned(),
+                Some((AgentWaitKind::Background, _)) => en!("Waiting on a job").to_owned(),
+                Some((AgentWaitKind::Declared, _)) => en!("Waiting").to_owned(),
                 Some((AgentWaitKind::Answer, w)) => on(&w.from),
-                Some((AgentWaitKind::Reported, _)) => "Finished".to_owned(),
-                _ => "Idle".to_owned(),
+                Some((AgentWaitKind::Reported, _)) => en!("Finished").to_owned(),
+                _ => en!("Idle").to_owned(),
             };
         }
         _ => match (a.role(), stage) {
-            (AgentRole::Asker, _) => "Answering",
-            (AgentRole::Researcher, _) => "Researching",
-            (AgentRole::Reviewer, _) => "Reviewing",
-            (_, Some(Stage::Planning)) => "Planning",
-            (AgentRole::Root, _) => "Working",
-            (_, Some(Stage::Review)) => "Reviewing",
-            (_, Some(Stage::Checks)) => "Checks",
+            (AgentRole::Asker, _) => en!("Answering"),
+            (AgentRole::Researcher, _) => en!("Researching"),
+            (AgentRole::Reviewer, _) => en!("Reviewing"),
+            (_, Some(Stage::Planning)) => en!("Planning"),
+            (AgentRole::Root, _) => en!("Working"),
+            (_, Some(Stage::Review)) => en!("Reviewing"),
+            (_, Some(Stage::Checks)) => en!("Checks"),
             // Back at the branch after its pull request was opened.
-            _ if s.pull_requests.get(&a.id).is_some_and(|p| p.pull_requests.iter().any(|p| p.state == "open")) => "Fixing",
-            _ => "Building",
+            _ if s.pull_requests.get(&a.id).is_some_and(|p| p.pull_requests.iter().any(|p| p.state == "open")) => en!("Fixing"),
+            _ => en!("Building"),
         },
     };
     word.to_owned()
@@ -178,15 +215,15 @@ pub fn doing(s: &HostState, a: &Agent) -> String {
 /// What a queued message waits for (`QueuedPrompt.held`), and whether the agent's terminal is where that is dealt with.
 pub fn held(code: &str) -> (&'static str, bool) {
     match code {
-        "working" => ("Queued: sent when it finishes its turn", false),
-        "starting" => ("Queued: sent once it has started", false),
-        "at_prompt" => ("Held until the prompt in its terminal is answered", true),
-        "limited" => ("Queued: sent once it is off its usage limit", false),
-        "stopped" => ("Queued: sent when it runs again", false),
-        "draft" => ("Held: a draft is in its terminal\u{2019}s input box", true),
-        "typing" => ("Held: someone is typing in its terminal", true),
-        "no_box" => ("Held: its terminal shows no input box, a dialog may be open", true),
-        _ => ("Queued", false),
+        "working" => (en!("Queued: sent when it finishes its turn"), false),
+        "starting" => (en!("Queued: sent once it has started"), false),
+        "at_prompt" => (en!("Held until the prompt in its terminal is answered"), true),
+        "limited" => (en!("Queued: sent once it is off its usage limit"), false),
+        "stopped" => (en!("Queued: sent when it runs again"), false),
+        "draft" => (en!("Held: a draft is in its terminal\u{2019}s input box"), true),
+        "typing" => (en!("Held: someone is typing in its terminal"), true),
+        "no_box" => (en!("Held: its terminal shows no input box, a dialog may be open"), true),
+        _ => (en!("Queued"), false),
     }
 }
 
@@ -194,17 +231,23 @@ pub fn held(code: &str) -> (&'static str, bool) {
 /// user's own zone and stay true.
 pub fn wait_sentence(w: &AgentWait) -> String {
     let detail = cut(&w.detail, 200);
-    let from = if w.from.is_empty() { "its parent" } else { &w.from };
+    let from = (!w.from.is_empty()).then_some(w.from.as_str());
     match w.kind() {
-        AgentWaitKind::Background if detail.is_empty() => "Background job".into(),
-        AgentWaitKind::Background => format!("Job: {detail}"),
-        AgentWaitKind::Declared if detail.is_empty() => "Waiting".into(),
-        AgentWaitKind::Declared => format!("Waiting: {detail}"),
-        AgentWaitKind::Answer => format!("Asked {from}"),
-        AgentWaitKind::Reported => format!("Reported to {from}"),
-        AgentWaitKind::Dialog => "Dialog in terminal".into(),
+        AgentWaitKind::Background if detail.is_empty() => en!("Background job").to_owned(),
+        AgentWaitKind::Background => en!("Job: {detail}", detail = detail),
+        AgentWaitKind::Declared if detail.is_empty() => en!("Waiting").to_owned(),
+        AgentWaitKind::Declared => en!("Waiting: {detail}", detail = detail),
+        AgentWaitKind::Answer => match from {
+            Some(from) => en!("Asked {from}", from = from),
+            None => en!("Asked its parent").to_owned(),
+        },
+        AgentWaitKind::Reported => match from {
+            Some(from) => en!("Reported to {from}", from = from),
+            None => en!("Reported to its parent").to_owned(),
+        },
+        AgentWaitKind::Dialog => en!("Dialog in terminal").to_owned(),
         // Nothing is owed: it is there for the next message.
-        _ => "Idle".into(),
+        _ => en!("Idle").to_owned(),
     }
 }
 
@@ -237,24 +280,24 @@ pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bo
     // A retire clears how the process ended: only an agent that exited still says it.
     let exit = (a.state() == AgentState::Exited).then(|| exit_of(a));
     if has("merged") {
-        ("Merged", true)
+        (en!("Merged"), true)
     } else if reported_failed || exit == Some(Exit::Failed) {
-        ("Failed", false)
+        (en!("Failed"), false)
     } else if a.state_detail.starts_with("retired at its usage limit") {
-        ("At a limit", false)
+        (en!("At a limit"), false)
     } else if a.phase() == AgentPhase::Planning && !a.executor_id.is_empty() {
         // Its plan was handed to the agent that builds it.
-        ("Planned", true)
+        (en!("Planned"), true)
     } else if exit == Some(Exit::Stopped) || cut_short {
-        ("Stopped", false)
+        (en!("Stopped"), false)
     } else if has("open") {
-        ("Pull request open", true)
+        (en!("Pull request open"), true)
     } else {
         let word = match a.role() {
-            AgentRole::Asker => "Answered",
-            AgentRole::Reviewer => "Reviewed",
-            AgentRole::Researcher => "Researched",
-            _ => "Finished",
+            AgentRole::Asker => en!("Answered"),
+            AgentRole::Reviewer => en!("Reviewed"),
+            AgentRole::Researcher => en!("Researched"),
+            _ => en!("Finished"),
         };
         (word, true)
     }
@@ -262,8 +305,13 @@ pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bo
 
 /// How many agents ended, those that failed apart: "3 done, 1 failed".
 pub fn ended_words(ended: usize, failed: usize) -> String {
-    let parts = [(ended - failed, "done"), (failed, "failed")];
-    parts.iter().filter(|(n, _)| *n > 0).map(|(n, word)| format!("{n} {word}")).collect::<Vec<_>>().join(", ")
+    let done = ended - failed;
+    match (done, failed) {
+        (0, 0) => String::new(),
+        (done, 0) => tn!("{n} done", "{n} done", done),
+        (0, failed) => tn!("{n} failed", "{n} failed", failed),
+        (done, failed) => t!("{done} done, {failed} failed", done = done, failed = failed),
+    }
 }
 
 /// When a declared wait ends, if that is still ahead.

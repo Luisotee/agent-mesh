@@ -1,6 +1,7 @@
 //! The app without its window: it hears the hosts, shows notifications and the tray's icon, and opens the window. Closing
 //! the window ends the app, unless the user keeps it in the tray (`app.tray.close_to_tray`).
 
+use agent_mesh_client::t;
 use std::collections::HashMap;
 use std::mem::take;
 use std::time::Duration;
@@ -289,9 +290,9 @@ impl Background {
         if self.told == version {
             return;
         }
-        let body = format!("Version {version} is downloaded and installs when you quit.");
+        let body = t!("Version {version} is downloaded and installs when you quit.", version = version);
         self.told = version;
-        cx.show_system_notification(SystemNotification { tag: UPDATE.into(), title: "agent-mesh update ready".into(), body: body.into(), actions: Vec::new() });
+        cx.show_system_notification(SystemNotification { tag: UPDATE.into(), title: t!("agent-mesh update ready").into(), body: body.into(), actions: Vec::new() });
     }
 
     // ── the tray ────────────────────────────────────────────────────────────────────────────────────────────────────

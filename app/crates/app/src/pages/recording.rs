@@ -26,6 +26,7 @@ use super::{Ctx, Screen, page, unavailable};
 use crate::events::Target;
 use crate::parts;
 use crate::theme::Rail;
+use agent_mesh_client::{t, tn};
 
 /// A piece is sent every ten minutes: one that says nothing for much longer is not being recorded any more.
 const STILL: Duration = Duration::from_secs(25 * 60);
@@ -53,8 +54,8 @@ fn stop(client: &Client, window: &mut Window, cx: &mut App) {
     kit::go(client.stop_recording(), window, cx, |ended, window, cx| {
         let Some(ended) = ended else { return };
         let words = match ended.failed {
-            0 => "Recording sent. An agent opens on its transcript shortly.".to_owned(),
-            n => format!("Recording sent, but {n} of its parts could not be: the transcript has a gap there. {}", ended.error),
+            0 => t!("Recording sent. An agent opens on its transcript shortly.").to_owned(),
+            n => t!("Recording sent, but {n} of its parts could not be: the transcript has a gap there. {error}", n = n, error = ended.error),
         };
         window.toast(if ended.failed == 0 { Toast::said(words) } else { Toast::failed(words) }, cx);
     });
@@ -118,12 +119,12 @@ impl Render for Pill {
         let (icon, words) = match self.phase {
             Phase::Idle | Phase::Starting => return div().into_any_element(),
             Phase::Recording => (parts::icon(IconName::CircleStop, 16.).text_color(rail.del).into_any_element(), self.clock.clone().into_any_element()),
-            Phase::Finishing => (Spinner::new().small().into_any_element(), "Sending".into_any_element()),
+            Phase::Finishing => (Spinner::new().small().into_any_element(), t!("Sending").into_any_element()),
         };
         kit::off(parts::plain("stop-recording", 10., Some(rail.soft), cx), self.phase == Phase::Finishing)
             .flex_none()
-            .accessibility_label("Stop recording")
-            .tip("Stop recording")
+            .accessibility_label(t!("Stop recording"))
+            .tip(t!("Stop recording"))
             .on_click(cx.listener(|this, _, window, cx| stop(&this.client, window, cx)))
             .child(h_flex().h(px(34.)).px(px(11.)).gap(px(7.)).items_center().text_size(px(14.)).child(icon).child(words))
             .into_any_element()
@@ -175,7 +176,7 @@ impl Render for Meters {
                 .child(div().w(px(120.)).flex_none().child(name))
                 .child(div().flex_1().h(px(8.)).rounded(px(4.)).bg(rail.track).overflow_hidden().child(div().h_full().rounded(px(4.)).w(relative(share(peak))).bg(rail.done)))
         };
-        v_flex().w_full().gap(px(12.)).child(bar(IconName::Mic, "Microphone", levels.microphone)).when(self.machine, |el| el.child(bar(IconName::Monitor, "This computer", levels.machine)))
+        v_flex().w_full().gap(px(12.)).child(bar(IconName::Mic, t!("Microphone"), levels.microphone)).when(self.machine, |el| el.child(bar(IconName::Monitor, t!("This computer"), levels.machine)))
     }
 }
 
@@ -223,7 +224,7 @@ impl View {
             });
             Meters { levels: Levels::default(), from: Levels::default(), since: Instant::now(), machine: false }
         });
-        let title = cx.new(|cx| InputState::new(window, cx).placeholder("What it is about (optional)"));
+        let title = cx.new(|cx| InputState::new(window, cx).placeholder(t!("What it is about (optional)")));
         let clock = cx.new(|cx| Clock::new(&ctx.client, 34., cx));
         let problem = ctx.client.machine_audio_problem();
         let (unfinished, opened) = (kit::kept(&ctx, "recordings.unfinished", cx), kit::kept(&ctx, "recordings", cx));
@@ -257,7 +258,7 @@ impl View {
 
     fn import(&mut self, host: &Host, window: &mut Window, cx: &mut Context<Self>) {
         let host = host.clone();
-        let paths = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Import".into()) });
+        let paths = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some(t!("Import").into()) });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = paths.await else { return };
             let Some(path) = paths.into_iter().next() else { return };
@@ -284,7 +285,7 @@ impl View {
                 match answer {
                     Ok(()) => {
                         this.title.update(cx, |t, cx| t.set_value("", window, cx));
-                        window.toast(Toast::said("File sent. An agent opens on its transcript shortly."), cx);
+                        window.toast(Toast::said(t!("File sent. An agent opens on its transcript shortly.")), cx);
                     }
                     Err(e) => window.toast(kit::failed(&e.message), cx),
                 }
@@ -304,13 +305,13 @@ impl View {
         let state = &self.recorder;
         if matches!(state.phase, Phase::Recording | Phase::Finishing) {
             let finishing = state.phase == Phase::Finishing;
-            let elsewhere = (state.host != host.id()).then(|| self.ctx.client.host(&state.host)).flatten().map(|h| format!("To {}", h.info().name));
+            let elsewhere = (state.host != host.id()).then(|| self.ctx.client.host(&state.host)).flatten().map(|h| t!("To {host}", host = h.info().name));
             let mut words: Vec<String> = elsewhere.into_iter().collect();
             if state.pending > 0 {
-                words.push(format!("{} to send", if state.pending == 1 { "1 part".into() } else { format!("{} parts", state.pending) }));
+                words.push(tn!("{n} part to send", "{n} parts to send", state.pending));
             }
             if state.failed > 0 {
-                words.push(format!("{} lost", state.failed));
+                words.push(tn!("{n} lost", "{n} lost", state.failed));
             }
             let client = self.ctx.client.clone();
             return card
@@ -321,9 +322,11 @@ impl View {
                         .gap(px(14.))
                         .child(if finishing { Spinner::new().into_any_element() } else { div().size(px(14.)).flex_none().rounded_full().bg(rail.del).into_any_element() })
                         .child(self.clock.clone())
-                        .child(div().flex_1().min_w_0().text_color(rail.muted).child(if finishing { "Sending the rest".to_owned() } else { words.join(" · ") }))
+                        .child(div().flex_1().min_w_0().text_color(rail.muted).child(if finishing { t!("Sending the rest").to_owned() } else { words.join(" · ") }))
                         .when(!finishing, |el| {
-                            el.child(kit::main_button("stop", "Stop", Some(IconName::Square), cx).accessibility_label("Stop recording").on_click(move |_, window, cx| stop(&client, window, cx)))
+                            el.child(
+                                kit::main_button("stop", t!("Stop"), Some(IconName::Square), cx).accessibility_label(t!("Stop recording")).on_click(move |_, window, cx| stop(&client, window, cx)),
+                            )
                         }),
                 )
                 .when(!finishing, |el| el.child(self.meters.clone()))
@@ -335,7 +338,7 @@ impl View {
         let machine = match &self.no_machine.value {
             Some(Some(why)) => div().text_size(px(14.)).text_color(rail.muted).child(why.clone()).into_any_element(),
             Some(None) => Switch::new("machine")
-                .label("Record what this computer plays too")
+                .label(t!("Record what this computer plays too"))
                 .checked(self.machine)
                 .on_change(cx.listener(|this, on: &bool, _, cx| {
                     this.machine = *on;
@@ -345,11 +348,11 @@ impl View {
             None => div().into_any_element(),
         };
         let import = match self.sending {
-            Some((sent, size)) if size > 0 => format!("Sending {}%", sent * 100 / size),
-            Some(_) => "Sending".into(),
-            None => "Import a file…".into(),
+            Some((sent, size)) if size > 0 => t!("Sending {percent}%", percent = sent * 100 / size),
+            Some(_) => t!("Sending").to_owned(),
+            None => t!("Import a file…").to_owned(),
         };
-        card.child(Input::new(&self.title).aria_label("Title"))
+        card.child(Input::new(&self.title).aria_label(t!("Title")))
             .child(
                 h_flex()
                     .w_full()
@@ -359,7 +362,7 @@ impl View {
                     .child(div().flex_1().min_w(px(200.)).child(machine))
                     .child(kit::off(kit::button("import", import, Some(IconName::Upload), cx), busy).on_click(cx.listener(move |this, _, window, cx| this.import(&h, window, cx))))
                     .child(
-                        kit::off(kit::main_button("record", if state.phase == Phase::Starting { "Starting" } else { "Record" }, Some(IconName::Mic), cx), busy)
+                        kit::off(kit::main_button("record", if state.phase == Phase::Starting { t!("Starting") } else { t!("Record") }, Some(IconName::Mic), cx), busy)
                             .on_click(cx.listener(move |this, _, window, cx| this.start(&h2, window, cx))),
                     ),
             )
@@ -368,30 +371,30 @@ impl View {
 
     /// One the host has, but no agent yet.
     fn render_unfinished(&self, i: usize, r: &Recording, host: &Host, cx: &mut Context<Self>) -> AnyElement {
-        let mut row = Row::new(IconName::AudioLines, if r.title.is_empty() { "Untitled" } else { &r.title }.to_owned(), cx);
+        let mut row = Row::new(IconName::AudioLines, if r.title.is_empty() { t!("Untitled").to_owned() } else { r.title.clone() }, cx);
         let failed = r.state() == RecordingState::Failed;
         if r.state() == RecordingState::Transcribing {
-            return row.line(format!("{} of {} parts", r.transcribed, r.segments)).chip(kit::chip("Transcribing", cx)).action(Spinner::new().small()).build(cx);
+            return row.line(t!("{done} of {total} parts", done = r.transcribed, total = r.segments)).chip(kit::chip(t!("Transcribing"), cx)).action(Spinner::new().small()).build(cx);
         }
         row = if failed {
             // What to do about it before why.
             match r.error.split_once("\nnext: ") {
                 Some((why, next)) => row.wrong(next.to_owned()).wrong(why.to_owned()),
-                None if r.error.is_empty() => row.wrong("Failed"),
+                None if r.error.is_empty() => row.wrong(t!("Failed")),
                 None => row.wrong(r.error.clone()),
             }
         } else {
-            row.line(format!("Stopped after {} part{}", r.segments, if r.segments == 1 { "" } else { "s" }))
+            row.line(tn!("Stopped after {n} part", "Stopped after {n} parts", r.segments))
         };
         let (h, id) = (host.clone(), r.id.clone());
-        let finish = kit::button(("finish", i), if failed { "Retry" } else { "Finish" }, None, cx).on_click(cx.listener(move |_, _, window, cx| {
+        let finish = kit::button(("finish", i), if failed { t!("Retry") } else { t!("Finish") }, None, cx).on_click(cx.listener(move |_, _, window, cx| {
             kit::act(h.api().finish_recording(FinishRecordingRequest { id: id.clone(), ..Default::default() }), window, cx, |this, _, _, cx| this.load(cx));
         }));
         let (h, id, me, name) = (host.clone(), r.id.clone(), cx.weak_entity(), r.title.clone());
-        let discard = kit::button(("discard", i), "Discard…", None, cx).on_click(move |_, window, cx| {
+        let discard = kit::button(("discard", i), t!("Discard…"), None, cx).on_click(move |_, window, cx| {
             let (h, id, me) = (h.clone(), id.clone(), me.clone());
-            let title = if name.is_empty() { "Discard the recording?".to_owned() } else { format!("Discard “{name}”?") };
-            kit::confirm(title, "Its audio and what was transcribed of it are deleted.", "Discard", window, cx, move |window, cx| {
+            let title = if name.is_empty() { t!("Discard the recording?").to_owned() } else { t!("Discard “{name}”?", name = name) };
+            kit::confirm(title, t!("Its audio and what was transcribed of it are deleted."), t!("Discard"), window, cx, move |window, cx| {
                 let me = me.clone();
                 kit::go(h.api().discard_recording(DiscardRecordingRequest { id: id.clone(), ..Default::default() }), window, cx, move |_, _, cx| {
                     let _ = me.update(cx, Self::load);
@@ -422,13 +425,13 @@ impl View {
         let (host, run_id, title) = (host.clone(), r.run_id.clone(), r.title.clone());
         let groups: Vec<(String, String)> = self.ctx.state().lists.groups.iter().map(|g| (g.name.clone(), g.title.clone())).collect();
         kit::act(host.api().list_projects(ListProjectsRequest::default()), window, cx, move |this, answer, window, cx| {
-            let groups = groups.into_iter().map(|(g, title)| (format!("group:{g}"), format!("{title} (super project)")));
+            let groups = groups.into_iter().map(|(g, title)| (format!("group:{g}"), t!("{title} (super project)", title = title)));
             let options: Vec<_> = groups.chain(answer.projects.into_iter().map(|p| (p.path, p.name))).collect();
             let form = FormSpec {
-                title: format!("Open “{title}” elsewhere"),
-                about: "A new agent there gets the transcript.",
-                verb: "Open",
-                fields: vec![Field::pick("to", "Project", options).placeholder("Choose a project")],
+                title: t!("Open “{title}” elsewhere", title = title),
+                about: t!("A new agent there gets the transcript."),
+                verb: t!("Open"),
+                fields: vec![Field::pick("to", t!("Project"), options).placeholder(t!("Choose a project"))],
             };
             let (api, shell, at) = (host.api().clone(), this.ctx.shell.clone(), host.clone());
             let save = move |v: &kit::Values| {
@@ -438,7 +441,7 @@ impl View {
                     None => (to.clone(), String::new()),
                 };
                 if to.is_empty() {
-                    return Err("Choose a project.".into());
+                    return Err(t!("Choose a project.").into());
                 }
                 kit::sent(api.reopen_recording(ReopenRecordingRequest { run_id: run_id.clone(), project, group, ..Default::default() }))
             };
@@ -453,39 +456,41 @@ impl View {
         kit::go(call, window, cx, move |answer, window, cx| {
             let labels = answer.recordings.first().map(|r| speakers_of(&r.transcript)).unwrap_or_default();
             if labels.is_empty() {
-                return window.toast(Toast::said("The transcript names no speaker."), cx);
+                return window.toast(Toast::said(t!("The transcript names no speaker.")), cx);
             }
-            let fields = labels.iter().map(|label| Field::line(label.clone(), label.clone(), "").placeholder("Name")).collect();
+            let fields = labels.iter().map(|label| Field::line(label.clone(), label.clone(), "").placeholder(t!("Name"))).collect();
             let save = move |v: &kit::Values| {
                 let names: std::collections::HashMap<String, String> = labels.iter().map(|label| (label.clone(), v.text(label))).filter(|(_, name)| !name.is_empty()).collect();
                 if names.is_empty() {
-                    return Err("Enter a name.".into());
+                    return Err(t!("Enter a name.").into());
                 }
                 kit::sent(host.api().name_recording_speakers(NameRecordingSpeakersRequest { run_id: run_id.clone(), names: names.into_iter().collect(), ..Default::default() }))
             };
-            kit::open_form(FormSpec { title: "Name the speakers".into(), about: "", verb: "Save", fields }, window, cx, save, |_, _, _| {});
+            kit::open_form(FormSpec { title: t!("Name the speakers").to_owned(), about: "", verb: t!("Save"), fields }, window, cx, save, |_, _, _| {});
         });
     }
 
     fn render_opened(&self, i: usize, r: &Recording, host: &Host, cx: &mut Context<Self>) -> AnyElement {
         let place = match r.opened_in.as_str() {
-            "the recordings scratch project" => "No project".to_owned(),
+            "the recordings scratch project" => t!("No project").to_owned(),
             place => place.to_owned(),
         };
         let (h, rec) = (host.clone(), r.clone());
-        let transcript = kit::button(("transcript", i), "Transcript", None, cx)
-            .accessibility_label(SharedString::from(format!("Transcript of {}", r.title)))
+        let transcript = kit::button(("transcript", i), t!("Transcript"), None, cx)
+            .accessibility_label(SharedString::from(t!("Transcript of {title}", title = r.title)))
             .on_click(move |_, window, cx| Self::transcript(&h, &rec, window, cx));
         let (shell, h, agent) = (self.ctx.shell.clone(), host.clone(), r.agent_id.clone());
-        let open = kit::button(("open", i), "Open", None, cx).accessibility_label(SharedString::from(format!("Open {}", r.title))).on_click(move |_, _, cx| Self::open_agent(&shell, &h, &agent, cx));
+        let open = kit::button(("open", i), t!("Open"), None, cx)
+            .accessibility_label(SharedString::from(t!("Open {title}", title = r.title)))
+            .on_click(move |_, _, cx| Self::open_agent(&shell, &h, &agent, cx));
         let (me, on, rec) = (cx.weak_entity(), host.clone(), r.clone());
         let more = kit::more(("more", i), &r.title, cx, move |menu, _, _| {
             let (me, h, r) = (me.clone(), on.clone(), rec.clone());
-            let menu = menu.item(PopupMenuItem::new("Open in another project…").on_click(move |_, window, cx| {
+            let menu = menu.item(PopupMenuItem::new(t!("Open in another project…")).on_click(move |_, window, cx| {
                 let _ = me.update(cx, |this, cx| this.reopen(&h, &r, window, cx));
             }));
             let (h, r) = (on.clone(), rec.clone());
-            menu.item(PopupMenuItem::new("Name the speakers…").on_click(move |_, window, cx| Self::speakers(&h, &r, window, cx)))
+            menu.item(PopupMenuItem::new(t!("Name the speakers…")).on_click(move |_, window, cx| Self::speakers(&h, &r, window, cx)))
         });
         let agent = self.ctx.state().agents.contains_key(&r.agent_id);
         Row::new(IconName::AudioLines, r.title.clone(), cx)
@@ -521,14 +526,14 @@ impl Render for View {
         }
         let Some(host) = self.ctx.host.clone() else { return div().into_any_element() };
         if kit::read_only(&self.ctx) {
-            return page(Screen::Recording, [], super::empty(IconName::AudioLines, "This device may only look at the host", cx), cx);
+            return page(Screen::Recording, [], super::empty(IconName::AudioLines, t!("This device may only look at the host"), cx), cx);
         }
         let mut parts = vec![self.render_recorder(&host, cx)];
         let now = self.ctx.state().host_now();
         let unfinished: Vec<Recording> = self.unfinished.value.iter().flatten().filter(|r| is_unfinished(r, now)).cloned().collect();
         if !unfinished.is_empty() {
             let rows = unfinished.iter().enumerate().map(|(i, r)| self.render_unfinished(i, r, &host, cx)).collect();
-            parts.push(kit::section("In progress", Some(unfinished.len()), None, rows, cx));
+            parts.push(kit::section(t!("In progress"), Some(unfinished.len()), None, rows, cx));
         }
         let error = if self.unfinished.error.is_empty() { &self.opened.error } else { &self.unfinished.error };
         if !error.is_empty() {
@@ -538,7 +543,7 @@ impl Render for View {
             None if self.opened.error.is_empty() => parts.push(kit::skeleton(3, cx)),
             Some(opened) if !opened.is_empty() => {
                 let rows = opened.iter().enumerate().map(|(i, r)| self.render_opened(i, r, &host, cx)).collect();
-                parts.push(kit::section("Recordings", Some(opened.len()), None, rows, cx));
+                parts.push(kit::section(t!("Recordings"), Some(opened.len()), None, rows, cx));
             }
             _ => {}
         }
