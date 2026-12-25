@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::lists::{Exit, Stage, exit_of, is_alive, is_lead, is_standby_planner};
 use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, Message};
 use crate::state::HostState;
-use crate::en;
+use crate::{en, t};
 
 /// A repo's folder name.
 pub fn repo_name(repo: &str) -> &str {
@@ -41,15 +41,15 @@ pub fn title_of(s: &HostState, a: &Agent) -> String {
 /// Why a lead's question needs the user, and how the run goes on without the answer; none for one that says neither.
 pub fn asked_why(m: &Message) -> Option<String> {
     let only = match m.only.as_str() {
-        "hands" => en!("Only you can do this."),
-        "brake" => en!("You asked to decide this."),
-        "outward" => en!("Public or can't be undone."),
-        "refusal" => en!("You may have refused this."),
-        "choice" => en!("Your choice."),
+        "hands" => t!("Only you can do this."),
+        "brake" => t!("You asked to decide this."),
+        "outward" => t!("Public or can't be undone."),
+        "refusal" => t!("You may have refused this."),
+        "choice" => t!("Your choice."),
         _ => "",
     };
-    let default = (!m.default.is_empty()).then(|| en!("Without an answer: {text}", text = m.default));
-    let meanwhile = (!m.meanwhile.is_empty()).then(|| en!("Meanwhile: {text}", text = m.meanwhile));
+    let default = (!m.default.is_empty()).then(|| t!("Without an answer: {text}", text = m.default));
+    let meanwhile = (!m.meanwhile.is_empty()).then(|| t!("Meanwhile: {text}", text = m.meanwhile));
     let parts = [Some(only.to_owned()), default, meanwhile];
     let why = parts.into_iter().flatten().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ");
     (!why.is_empty()).then_some(why)

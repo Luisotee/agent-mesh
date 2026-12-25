@@ -96,7 +96,7 @@ impl GetAgentChangesResponse {
     pub fn archive_advice(&self) -> ArchiveAdvice {
         if !self.available {
             return ArchiveAdvice::Blocked(if self.reason.is_empty() {
-                t!("Its work can\u{2019}t be read (git would not say), so nothing is archived on a guess.")
+                t!("Its work can\u{2019}t be read (git would not say), so nothing is archived on a guess.").to_owned()
             } else {
                 t!("Its work can\u{2019}t be read ({why}), so nothing is archived on a guess.", why = self.reason)
             });

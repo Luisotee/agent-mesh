@@ -13,7 +13,7 @@ use crate::events::Event;
 use crate::host::{Host, RelayMoved};
 use crate::hosts::{At, HostInfo, Hosts, StoredHost, redeem};
 use crate::http::Link;
-use crate::{lang, t};
+use crate::t;
 use crate::instance::{hand_over, listen};
 use crate::link::{PairingLink, host_port};
 use crate::local::{distro_pin, find_distro};

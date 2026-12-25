@@ -113,8 +113,8 @@ pub fn said(state: &HostState, set: &SettingChanged) -> Option<(String, String)>
             many => t!("{label}: {count} changed", label = label, count = many.len()),
         },
         (_, Some(was), Some(now)) => match (added(&was, &now), added(&now, &was)) {
-            (new, gone) if gone.is_empty() && !new.is_empty() && joined(new).chars().count() <= SHORT => t!("{label}: added {added}", label = label, added = joined(new)),
-            (new, gone) if new.is_empty() && !gone.is_empty() && joined(gone).chars().count() <= SHORT => t!("{label}: removed {removed}", label = label, removed = joined(gone)),
+            (new, gone) if gone.is_empty() && !new.is_empty() && joined(new.clone()).chars().count() <= SHORT => t!("{label}: added {added}", label = label, added = joined(new)),
+            (new, gone) if new.is_empty() && !gone.is_empty() && joined(gone.clone()).chars().count() <= SHORT => t!("{label}: removed {removed}", label = label, removed = joined(gone)),
             _ => t!("{label}: changed", label = label),
         },
         _ => t!("{label}: {value}", label = label, value = word(&now).unwrap_or_else(|| t!("changed").to_owned())),

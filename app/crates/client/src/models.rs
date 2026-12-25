@@ -246,7 +246,7 @@ pub fn pending_text(a: &Agent) -> String {
     let effort = if r.effort.is_empty() || r.effort == a.effort { "" } else { r.effort.as_str() };
     let why = r.why.as_str();
     if model.is_empty() && effort.is_empty() {
-        return if why.is_empty() { t!("Reopening…") } else { t!("Reopening ({why})…", why = why) };
+        return if why.is_empty() { t!("Reopening…").to_owned() } else { t!("Reopening ({why})…", why = why) };
     }
     match (model.is_empty(), effort.is_empty(), why.is_empty()) {
         (false, false, true) => t!("Switching to {model} at {effort} effort…", model = model, effort = effort),

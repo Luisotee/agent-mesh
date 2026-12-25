@@ -6,7 +6,7 @@ use crate::lists::{Stage, has_stopped, held_for_lead, is_alive};
 use crate::proto::{AgentPhase, AgentRole, AgentStage, AgentState, OverviewAgent, PendingPermission, PullRequest, RunOverview};
 use crate::state::HostState;
 use crate::words::{self, short_name_of};
-use crate::{en, t};
+use crate::en;
 
 pub const STEPS: [&str; 5] = [en!("Plan"), en!("Build"), en!("Review"), en!("Checks"), en!("Merged")];
 

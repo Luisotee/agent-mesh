@@ -132,7 +132,7 @@ impl Quota {
 
     /// Why there is no window of a span; an older host doesn't say.
     pub fn gap(&self, span: Span) -> Gap {
-        self.gaps.iter().find(|g| g.span == span).cloned().unwrap_or(Gap { span, word: en!("No figure"), about: en!("This computer's agent-mesh is too old to say why") })
+        self.gaps.iter().find(|g| g.span == span).cloned().unwrap_or(Gap { span, word: en!("No figure"), about: en!("This computer's agent-mesh is too old to say why").to_owned() })
     }
 
     fn shown(&self) -> impl Iterator<Item = &Window> {
@@ -184,7 +184,7 @@ pub struct Hold {
 impl Hold {
     fn of(h: &ModelHold) -> Self {
         let model = match h.model.as_str() {
-            "opencode-go/*" => t!("every OpenCode Go model"),
+            "opencode-go/*" => t!("every OpenCode Go model").to_owned(),
             "*" => t!("every model").to_owned(),
             "denied" => t!("every model (access denied)").to_owned(),
             m => m.to_owned(),

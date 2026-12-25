@@ -184,6 +184,7 @@ mod source {
 
     use super::Source;
     use crate::error::{Error, Result};
+    use crate::t;
 
     /// PulseAudio's recorder, which PipeWire answers too, and ALSA's for a machine without either.
     const PAREC: [&str; 6] = ["--raw", "--format=s16le", "--rate=48000", "--channels=1", "--latency-msec=50", "--client-name=agent-mesh"];
