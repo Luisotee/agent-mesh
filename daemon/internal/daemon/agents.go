@@ -1114,6 +1114,14 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	if turnStarted && a.Kind != opencode.Kind && a.Kind != copilot.Kind && turnMayStart(a.State) && d.now().Sub(fired.AsTime()) < 10*time.Second {
 		d.recordTurnStart(ctx, a)
 	}
+	if a.Kind == claude.Kind && a.State == v1.AgentState_AGENT_STATE_WORKING && req.EventName == "Stop" && len(dec.Msg.Events) > 0 {
+		if text := d.refusalAtStop(ctx, a, req.Payload, fired.AsTime()); text != "" {
+			// The hook keeps the turn going, so nothing is recorded: the agent works on. A reply that got lost is sent again by the
+			// hook's spool, finds the record told, and ends the turn as any Stop does.
+			out.State, out.Context = a.State, hookText(text)
+			return out, nil
+		}
+	}
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(actor.Id)
 		if err != nil {

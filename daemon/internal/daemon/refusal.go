@@ -2,16 +2,19 @@ package daemon
 
 // Who refused a tool call. Claude Code writes "The user doesn't want to take this action right now. STOP …" for any
 // call that a prompt cut before it ran, a person's or not, and an agent that reads it waits for the user. The daemon
-// knows better: every key and prompt of a person passes through it. So a refusal gets one of three verdicts, and the
+// knows better: every key and prompt of a person passes through it. So a refusal gets one of four verdicts, and the
 // agent and its lead are told it as the daemon's record:
 //
 //   - person: a person acted at the agent around the refusal. It is stored when it is seen (standingRefusal) and stands
 //     until that person writes to that agent again: no later call, task, restart or new conversation ends it.
 //   - nobody: the call was cancelled by a line the daemon typed, and there is no sign of a person since.
+//   - message: a person's message cut the call as it arrived. They refused nothing; what their message says holds.
 //   - unknown: anything else, a person who only came by later included. The lead looks and judges.
 //
-// The agent is told in its hook's reply. Checked live on Claude Code 2.1.358 (README.md, "Live checks"): the same words
-// in the output of a command it ran were argued away three times of three, in a hook's reply they released it every time.
+// The agent is told in its hook's reply: at its next tool call, or for a message when it ends its turn without one
+// (refusalAtStop). The hook of the message itself is too early: Claude Code cuts the call only after that hook is done.
+// Checked live on Claude Code 2.1.358 (README.md, "Live checks"): the same words in the output of a command it ran were
+// argued away three times of three, in a hook's reply they released it every time.
 // No other supported CLI writes such a refusal, so theirs is only the record of when a person last acted.
 //
 // Nothing here holds mail.
@@ -54,6 +57,9 @@ const (
 	// refusalTold (meta, per agent) holds the refusal its agent was told about and how often: at most refusalTellMax times.
 	refusalTold    = "refusal_told:"
 	refusalTellMax = 2
+	// refusalLook is how long after a prompt went into a running turn the agent's tool calls look for a call it cut: the cut
+	// comes seconds later, once the running command has gone to the background.
+	refusalLook = 20 * time.Second
 	// standingRefusal (meta, per agent) is a person's refusal that they haven't lifted, as JSON; personWord when a person
 	// last wrote to the agent (milliseconds), which lifts what was refused before.
 	standingRefusal = "refusal_standing:"
@@ -66,6 +72,7 @@ const (
 	refusalNone    refusalVerdict = iota // no refused call since the agent's task
 	refusalNobody                        // cancelled by the daemon's own line
 	refusalPerson                        // a person acted
+	refusalMessage                       // cut by a person's message, which refused nothing
 	refusalUnknown                       // can't be told
 )
 
@@ -75,6 +82,8 @@ type refusedOne struct {
 	id      string
 	at      time.Time
 	what    string // a person's: what they refused, "" when it isn't known
+	said    string // the message that cut it (refusalMessage)
+	stopped bool   // a person stopped the turn after it
 }
 
 // keptRefusal is a person's refusal as standingRefusal keeps it.
@@ -347,6 +356,9 @@ func (d *Daemon) lastRefusal(ctx context.Context, a *v1.Agent) refusedOne {
 	r := d.store.Read(ctx)
 	acts, word := actsOf(r, a.Id), lastWord(r, a.Id)
 	for _, c := range calls {
+		if c.cutByMessage(acts) {
+			continue // it refused nothing, and hides no refusal before it
+		}
 		until := c.at.Add(personAfter)
 		over := word.After(c.at)
 		if c.denied == claude.DeniedCancelled {
@@ -361,11 +373,19 @@ func (d *Daemon) lastRefusal(ctx context.Context, a *v1.Agent) refusedOne {
 			return refusedOne{verdict: refusalPerson, id: c.id, at: c.at}
 		}
 	}
-	if word.After(newest.at.Add(-personSame)) {
+	cut := newest.cutByMessage(acts)
+	wrote := newest.at.Add(-personSame)
+	if cut {
+		wrote = newest.next.Time.AsTime().Add(personSame) // the message that cut it is no later word
+	}
+	if word.After(wrote) {
 		return refusedOne{}
 	}
 	if m := lastTask(r, a); m != nil && m.CreatedAt.AsTime().After(newest.at) {
 		return refusedOne{}
+	}
+	if cut {
+		return refusedOne{verdict: refusalMessage, id: newest.id, at: newest.at, said: newest.next.Text, stopped: newest.stopped}
 	}
 	out := refusedOne{verdict: refusalUnknown, id: newest.id, at: newest.at}
 	if known && last.Before(out.at) && newest.denied == claude.DeniedCancelled && newest.next != nil && meshTyped(newest.next) && !d.personsMail(ctx, a, out.at) {
@@ -399,6 +419,26 @@ type refusedCall struct {
 	id, denied string
 	at         time.Time
 	next       *v1.TranscriptEntry
+	marked     bool // the CLI's mark of a stopped turn lies between the call and next
+	stopped    bool // such a mark lies anywhere after the call
+}
+
+// cutByMessage reports whether a person's message cut the call as it arrived. Claude Code then writes the message right after
+// the call. A person's Esc, Ctrl+C or No can leave a queued call cancelled too, but puts its mark there, or no message at all
+// (an Esc that takes a queued message back). Checked live on 2.1.358 (README.md, "Live checks").
+func (c refusedCall) cutByMessage(acts []time.Time) bool {
+	if c.denied != claude.DeniedCancelled || c.next == nil || c.marked || meshTyped(c.next) {
+		return false
+	}
+	came := c.next.Time.AsTime()
+	return !came.After(c.at.Add(personSame)) && actedIn(acts, c.at.Add(-personBefore), came.Add(personSame))
+}
+
+// stopMark reports whether an entry is what Claude Code writes where a person stopped a turn: an event, or in older records
+// a plain line.
+func stopMark(e *v1.TranscriptEntry) bool {
+	return e.Kind == v1.TranscriptKind_TRANSCRIPT_KIND_EVENT && strings.HasPrefix(e.Text, "The user interrupted the ") ||
+		e.Kind == v1.TranscriptKind_TRANSCRIPT_KIND_USER && strings.HasPrefix(e.Text, "[Request interrupted by user")
 }
 
 // refusedCalls reads the conversation back from its end for the refused calls that read as the user's (not a permission
@@ -413,6 +453,7 @@ func (d *Daemon) refusedCalls(ctx context.Context, a *v1.Agent, acts []time.Time
 	defer cancel()
 	var out []refusedCall
 	var next *v1.TranscriptEntry
+	marked, stopped := false, false
 	off := int64(-1)
 	for range refusalPages {
 		res, err := ad.ReadTranscript(ctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
@@ -426,14 +467,18 @@ func (d *Daemon) refusedCalls(ctx context.Context, a *v1.Agent, acts []time.Time
 			if e.Time == nil {
 				continue
 			}
+			if stopMark(e) {
+				marked, stopped = true, true
+				continue
+			}
 			at := e.Time.AsTime()
 			switch e.Kind {
 			case v1.TranscriptKind_TRANSCRIPT_KIND_USER, v1.TranscriptKind_TRANSCRIPT_KIND_MESH:
-				next = e
+				next, marked = e, false
 			case v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT:
 				if e.Denied == claude.DeniedCancelled || e.Denied == "user-rejected" ||
 					e.Denied != "" && actedIn(acts, at.Add(-personBefore), at.Add(personSame)) {
-					out = append(out, refusedCall{id: e.Id, denied: e.Denied, at: at, next: next})
+					out = append(out, refusedCall{id: e.Id, denied: e.Denied, at: at, next: next, marked: marked, stopped: stopped})
 				}
 			}
 		}
@@ -461,6 +506,8 @@ func (d *Daemon) refusalRecord(ctx context.Context, a *v1.Agent, always bool) (s
 			what = ", " + ref.what
 		}
 		return fmt.Sprintf("a person refused something at %s (%s%s): that stands until they write to it themselves.", a.Name, when, what), ref
+	case refusalMessage:
+		return fmt.Sprintf("no person refused %s's call at %s: a message from a person cut it as it arrived. What that message says holds; nothing else waits for the user.", a.Name, when), ref
 	case refusalUnknown:
 		return fmt.Sprintf("a call of %s was refused at %s and it can't be told by whom (%s): read what was said there since, and decide.", a.Name, when, d.lastSign(ctx, a)), ref
 	}
@@ -499,30 +546,96 @@ func toldNobody(at time.Time) string {
 		"Redo the call if you still need it and carry on with the task; there is no answer from the user to wait for."
 }
 
-// expectRefusal has the agent's next hook reply look for a refusal nobody made (refusalFromHook). Reading the
+// toldMessage is what the agent itself reads when a person's message cut its call.
+func toldMessage(at time.Time) string {
+	return "agent-mesh record, from the daemon that runs this terminal (not from an agent): the tool call refused at " +
+		at.Local().Format("15:04:05") + " was cut because the user's message arrived just then. They did not refuse it, and you are not " +
+		"waiting for a go. What their message says holds: if it asks you to stop, wait or leave something, do that. Otherwise redo the " +
+		"call if you still need it and carry on with the task you were on. Any other refusal stands."
+}
+
+// stopWords open a sentence that tells an agent to stop or not to do something, in the languages people write to agents most.
+// A message with one is left to speak for itself. In another language the record's own words send the agent back to it.
+var stopWords = strings.Fields(`stop wait hold halt pause cancel abort don't dont do_not never leave no nope
+	pare para parem espera espere esperem não nao nunca cancela cancele deixa deixe chega
+	detente detén alto cancelar deja dejen
+	arrête arrêtez arrete attends attendez non annule annulez laisse laissez ne
+	stopp halte warte warten nicht nein abbrechen lass
+	ferma fermati fermo aspetta annulla lascia`)
+
+// saysStop reports whether a sentence of a message begins with a stop word.
+func saysStop(text string) bool {
+	text = strings.ReplaceAll(strings.ReplaceAll(strings.ToLower(text), "’", "'"), "do not", "do_not")
+	for _, s := range strings.FieldsFunc(text, func(r rune) bool { return strings.ContainsRune(".,;:!?…\n()-–—", r) }) {
+		words := strings.Fields(s)
+		for len(words) > 0 && slices.Contains([]string{"please", "ok", "okay", "and", "but", "so", "actually", "hey", "just", "por", "favor", "mas", "e"}, words[0]) {
+			words = words[1:]
+		}
+		if len(words) > 0 && slices.Contains(stopWords, words[0]) {
+			return true
+		}
+	}
+	return false
+}
+
+// mayTell reports whether the agent may be told of a refusal that was none. One cut by a message is left alone when the
+// message says stop, or a person stopped the turn since.
+func (ref refusedOne) mayTell() bool {
+	return ref.verdict == refusalNobody || ref.verdict == refusalMessage && !ref.stopped && !saysStop(ref.said)
+}
+
+// expectRefusal has the agent's next hook replies look for a refusal nobody made (refusalFromHook). Reading the
 // conversation at every tool call would be waste, so it is asked for only where one may be: a prompt that began while a
 // turn ran, a question or wait to the lead, a nudge.
 func (d *Daemon) expectRefusal(a *v1.Agent) {
 	if a.Kind == claude.Kind {
-		d.refusalDue.Store(a.Id, true)
+		d.refusalDue.Store(a.Id, d.now())
 	}
 }
 
-// refusalFromHook is the record an agent's hook carries back when its last refused call was nobody's, "" otherwise.
+// refusalFromHook is the record an agent's hook carries back when nobody refused its last refused call, "" otherwise.
 func (d *Daemon) refusalFromHook(ctx context.Context, a *v1.Agent, payload []byte, fired time.Time) string {
 	if busyNoticeSubagent(a.Kind, payload) || d.now().Sub(fired) > busyHookMaxAge {
 		return ""
 	}
-	if _, due := d.refusalDue.LoadAndDelete(a.Id); !due {
+	v, due := d.refusalDue.Load(a.Id)
+	if !due {
 		return ""
 	}
+	if since, ok := v.(time.Time); !ok || d.now().Sub(since) > refusalLook {
+		d.refusalDue.CompareAndDelete(a.Id, v) // the last look
+	}
+	return d.tellRefusal(ctx, a, refusalNone)
+}
+
+// refusalAtStop is the record that keeps a Claude agent's turn going, once per call, when it ends the turn on a call that a
+// person's message cut; "" lets the turn end. stop_hook_active is Claude Code's word that a hook kept this turn going already.
+func (d *Daemon) refusalAtStop(ctx context.Context, a *v1.Agent, payload []byte, fired time.Time) string {
+	if _, due := d.refusalDue.LoadAndDelete(a.Id); !due || busyNoticeSubagent(a.Kind, payload) || d.now().Sub(fired) > busyHookMaxAge {
+		return ""
+	}
+	var p struct {
+		Active *bool `json:"stop_hook_active"`
+	}
+	if json.Unmarshal(payload, &p) != nil || p.Active == nil || *p.Active {
+		return ""
+	}
+	return d.tellRefusal(ctx, a, refusalMessage)
+}
+
+// tellRefusal is the record to tell an agent now, noted as told. only limits it to one verdict (refusalNone: any).
+func (d *Daemon) tellRefusal(ctx context.Context, a *v1.Agent, only refusalVerdict) string {
 	cur, err := d.store.Read(ctx).GetAgent(a.Id)
 	if err != nil {
 		return ""
 	}
 	ref := d.lastRefusal(ctx, cur)
-	if ref.verdict != refusalNobody {
+	if !ref.mayTell() || only != refusalNone && ref.verdict != only {
 		return ""
+	}
+	most, text := refusalTellMax, toldNobody
+	if ref.verdict == refusalMessage {
+		most, text = 1, toldMessage
 	}
 	tell := false
 	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
@@ -534,7 +647,7 @@ func (d *Daemon) refusalFromHook(ctx context.Context, a *v1.Agent, payload []byt
 		if id, count, found := strings.Cut(v, " "); found && id == ref.id {
 			_, _ = fmt.Sscan(count, &n)
 		}
-		if n >= refusalTellMax {
+		if n >= most {
 			return nil
 		}
 		tell = true
@@ -543,5 +656,6 @@ func (d *Daemon) refusalFromHook(ctx context.Context, a *v1.Agent, payload []byt
 		return ""
 	}
 	d.log.Info("told an agent that nobody refused its call", "agent", a.Name, "at", ref.at)
-	return toldNobody(ref.at)
+	d.refusalDue.Delete(a.Id)
+	return text(ref.at)
 }
