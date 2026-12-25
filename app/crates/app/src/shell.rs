@@ -1,6 +1,7 @@
 //! The window: what is open and how its regions fit together. Each region is a `render_*` of
 //! [`Shell`] in its own module.
 
+use agent_mesh_client::t;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet, btree_map};
 use std::sync::Arc;
@@ -262,7 +263,7 @@ pub struct Shell {
 impl Shell {
     /// `left`: what the window before it had open.
     pub fn new(client: Client, left: Left, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter projects"));
+        let filter = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Filter projects")));
         let filtered = cx.subscribe(&filter, |_, _, event, cx| {
             if let InputEvent::Change = event {
                 cx.notify();
