@@ -145,9 +145,9 @@ func (d *Daemon) alertAsMember(tx *store.Tx, member *v1.Agent, kind, text string
 	return ring, true, err
 }
 
-// settleSingleRetired closes a retired asker's or researcher's still-pending member on its non-collected ask
-// record, so the question or research does not stay open with a member that will never answer.
-func settleSingleRetired(tx *store.Tx, a *v1.Agent) error {
+// settleSingleMember closes a non-collected ask's still-pending member when its agent ends without a `done`
+// (retired, failed, exited/lost), so the question, research or single review does not stay pending for ever.
+func settleSingleMember(tx *store.Tx, a *v1.Agent, status v1.AskMemberStatus, typ, line string) error {
 	asks, err := tx.RunAsks(a.RunId)
 	if err != nil {
 		return err
@@ -160,7 +160,7 @@ func settleSingleRetired(tx *store.Tx, a *v1.Agent) error {
 			if m.AgentId != a.Id || m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
 				continue
 			}
-			m.Status, m.Type, m.Line = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "retired", "was retired before it answered"
+			m.Status, m.Type, m.Line = status, typ, line
 			if err := tx.PutAsk(ask); err != nil {
 				return err
 			}
@@ -363,13 +363,14 @@ func (d *Daemon) settleReport(tx *store.Tx, c *collectRef, typ v1.MessageType, b
 	return err
 }
 
-// recordSingleAnswer marks a single reviewer's (or an asker's, for a plain question kept as an ask) member ANSWERED when it sends its `done` to the agent that asked it. A
-// single review is no collected round (its `done` rings the asker as an ordinary report), so nothing else settles its
-// member; `workerRoundsUsed` and `reviewedPR` read the status. The newest still-pending member of the agent wins (a
-// reviewer asked again has one ask per time).
-func recordSingleAnswer(tx *store.Tx, reviewer, caller *v1.Agent) error {
+// recordSingleReport marks a single reviewer's, asker's or researcher's pending member on its non-collected ask
+// when it sends `done` (ANSWERED) or `failed` (SETTLED) to the agent that asked it. A single ask is no collected
+// round (its report rings the asker directly), so nothing else settles its member; `workerRoundsUsed`, `reviewedPR`
+// and `mesh asks` read the status. The newest member of the agent with no answer wins (an agent asked again has one
+// ask per time).
+func recordSingleReport(tx *store.Tx, reporter, caller *v1.Agent, typ v1.MessageType, body string) error {
 	want := v1.AskKind_ASK_KIND_REVIEW
-	switch reviewer.Role {
+	switch reporter.Role {
 	case v1.AgentRole_AGENT_ROLE_REVIEWER:
 	case v1.AgentRole_AGENT_ROLE_ASKER:
 		want = v1.AskKind_ASK_KIND_QUESTION
@@ -378,7 +379,7 @@ func recordSingleAnswer(tx *store.Tx, reviewer, caller *v1.Agent) error {
 	default:
 		return nil
 	}
-	asks, err := tx.RunAsks(reviewer.RunId)
+	asks, err := tx.RunAsks(reporter.RunId)
 	if err != nil {
 		return err
 	}
@@ -388,8 +389,14 @@ func recordSingleAnswer(tx *store.Tx, reviewer, caller *v1.Agent) error {
 			continue
 		}
 		for _, m := range a.Members {
-			if m.AgentId == reviewer.Id && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
-				m.Status, m.Type, m.Line = v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED, "done", "answered: its `done` came to you directly"
+			// One whose process was lost may be resumed and answer after all.
+			lost := m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_LOST || m.Type == "retired"
+			if m.AgentId == reporter.Id && (m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING || lost) {
+				if typ == v1.MessageType_MESSAGE_TYPE_FAILED {
+					m.Status, m.Type, m.Line = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "failed", orDefault(lineOf(body), "failed without an answer")
+				} else {
+					m.Status, m.Type, m.Line = v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED, "done", "answered: its `done` came to you directly"
+				}
 				return tx.PutAsk(a)
 			}
 		}

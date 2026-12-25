@@ -297,10 +297,8 @@ func (d *Daemon) retireStalledHelper(ctx context.Context, a *v1.Agent, loop loop
 		if ring, err = d.alertParentTx(tx, cur, "stuck", text, since, false); err != nil {
 			return err
 		}
-		if retired, err = d.retireTx(tx, cur, cur.Name+" was "+loopWhat(loop)+" on "+orDefaultModel(cur.Model)); err != nil || !retired {
-			return err
-		}
-		return settleSingleRetired(tx, cur)
+		retired, err = d.retireTx(tx, cur, cur.Name+" was "+loopWhat(loop)+" on "+orDefaultModel(cur.Model))
+		return err
 	})
 	mu.Unlock()
 	if err != nil {

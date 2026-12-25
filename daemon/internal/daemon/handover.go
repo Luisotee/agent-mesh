@@ -423,6 +423,9 @@ type successorCtxKey struct{}
 // before it makes or stores anything. What is left to fail is the launch itself.
 type spawnCheckCtxKey struct{}
 
+// seatFromCtxKey carries the id of the running agent a checked successor replaces: its local slot goes to the successor.
+type seatFromCtxKey struct{}
+
 // spawnSuccessor starts the successor worker every hand-over path spawns: a new worker in the predecessor's run
 // and repo, as req says (its base and first task). Which tier, model or effort it runs on is the spawn's own pick
 // when none is named.
@@ -742,7 +745,7 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 	task := d.takeoverTask(r, pred, fmt.Sprintf("Direct task (no plan): you take over from %s (%s/%s), which has been switched "+
 		"mid-conversation to another CLI (%s) and retired. Start from its committed work at %s; its transcript and messages "+
 		"stay readable in this run. Report to your parent as usual.", pred.Name, pred.Kind, orDefaultModel(pred.Model), target, head))
-	exec, err := d.spawnSuccessor(withCapReplacing(ctx), pred, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: target, Tier: m.Tier,
+	exec, err := d.spawnSuccessor(withCapReplacing(ctx, pred.Id), pred, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: target, Tier: m.Tier,
 		Model: m.Model, Effort: m.Effort, Base: head, Task: task, Why: m.Why, Reviews: pred.ReviewBy, Risk: pred.ReviewRisk,
 		Security: pred.Security}, true)
 	if err != nil {
@@ -982,7 +985,7 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 		req.Task += d.inheritedTabsNote(r, pred)
 	}
 	if !wasStopped {
-		spawnCtx = withCapReplacing(spawnCtx) // its predecessor retires as it takes over
+		spawnCtx = withCapReplacing(spawnCtx, pred.Id) // its predecessor retires as it takes over
 	}
 	res, err := d.SpawnAgent(spawnCtx, connect.NewRequest(req))
 	if err != nil {
@@ -1005,9 +1008,9 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 				return gerr
 			}
 			e.LeadEntry = stamp
-			// The successor inherits the predecessor's pinning, not the spawn's: SpawnAgent pins any named
+			// On the same CLI the successor inherits the predecessor's pinning, not the spawn's: SpawnAgent pins any named
 			// non-default account, so a merely picked account would otherwise become a permanent pin.
-			e.AccountPinned = pred.AccountPinned
+			e.AccountPinned = pred.AccountPinned && e.Kind == pred.Kind
 			return tx.PutAgent(e)
 		}); serr != nil {
 			d.log.Warn("lead switch: stamping the successor's chain provenance", "agent", succ.Name, "err", serr)

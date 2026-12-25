@@ -84,7 +84,8 @@ written (December 2026).
    chose; one that does not is a fallback (the next in the task's order) or a failure, said in your `done`, which says
    what the picker showed when you submitted. Never open the "Settings" or "Task" controls.
 Tools. Only when the task names one (its "Tool" section); the menu is the "Upload and tools" button left of the
-prompt box, its items are the menu's checkboxes (checked = on for this chat) and "More uploads" (Import Code is there).
+prompt box, its items are the menu's checkboxes (checked = on for this chat), "More uploads" (Import Code is there) and, on some
+loads, "More tools": a tool the menu does not list (Deep Research, Canvas, music) is in there. Click it, again if nothing opened.
 A follow-up in an existing chat is a chat answer: switch Deep Research **off** and check it is off in that menu
 before you submit — a Deep Research chat still has it switched on in its box, and a follow-up must not start a
 second research run.
@@ -151,11 +152,13 @@ reason to guess.
    - `limit`: the page shows a limit. Hold Deep Research (`mesh webapp-hold --site gemini --tool deep-research --until
      <the time the page names, RFC 3339> --why "<its words>"`) and send `failed`, as COURIER.md says, unless the task
      takes a chat answer instead.
-   - `stalled` (after 30 minutes the page shows no research started, by the script's click or anyone's) or `timeout` (research still running 60 minutes after Start, or 90 minutes in
+   - `stalled` (the research never started: the plan's "Start research" button did not come within 8 minutes, reloads included, or
+     pressing it three times did nothing; the signal says which): send `failed` with the signal and the chat's address. There is no report to extract.
+   - `timeout` (research still running 60 minutes after Start, or 90 minutes in
      all): go to step 7 and send what the page has as `PARTIAL`.
    A relay error ("not an HTTP response", "paired-offline") is not the app failing: `sleep 30`, then run the script again.
    Give the shell call at least five minutes; a call your shell stops sooner is run again. A run takes about 25 to 40
-   minutes in all: the plan can take a couple of minutes or twenty and more, the research 20 to 30.
+   minutes in all: the plan a couple of minutes, the research 20 to 30.
 6. **Chat answer.** A text chat answer is collected by the daemon after step 4's `SUBMITTED:` line, so this step
    is only for collecting it yourself (a file tool). The prompt was submitted in step 4. Wait with the chat-wait
    script in the share folder, in this turn: `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-chat-wait.js" --tab <tab>
@@ -191,6 +194,6 @@ reason to guess.
    (`sed -i "s#<that folder>#<out>#g" <that folder>/report.md`). Then send the report, its header first:
    `{ printf 'Gemini app, %s\n%s\n' "<chat answer or Deep Research>" "<COMPLETE or PARTIAL>"; cat <that folder>/report.md; } | mesh send parent --type done --re <task id from your inbox header> --body @-`
    The header takes the extract's verdict: `COMPLETE` only when the verdict is COMPLETE and the phase was `done`;
-   `PARTIAL` when the verdict is PARTIAL or the phase was `stalled` or `timeout`. A PARTIAL `done` says what is missing. Every chart path goes in the `done`, as
+   `PARTIAL` when the verdict is PARTIAL or the phase was `timeout`. A PARTIAL `done` says what is missing. Every chart path goes in the `done`, as
    COURIER.md says.
 8. **Close** your tab (`browse tabs close --tab <tab>`) before the `done`.

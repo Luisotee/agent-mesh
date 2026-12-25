@@ -263,16 +263,12 @@ func (d *Daemon) switchLead(ctx context.Context, pred *v1.Agent, reason string) 
 		pred.LeadEntry:               true,
 		pred.Kind + "|" + pred.Model: true,
 	}
-	// Only a pinned predecessor pins the walk (as nextOnChain does): a pinned lead is never walked off its
-	// account at a limit, so only entries on that account (resolved per entry's CLI) can take over. A merely
+	// Only a pinned predecessor pins the walk (as nextOnChain does), and only on its own CLI: another CLI's entries
+	// are picked on that CLI's logins. A merely
 	// picked account does not pin: the walk may land on another account or CLI with headroom, and the pick's
 	// account is still carried into the successor (without becoming its pin; switchRootFor restores the
 	// predecessor's pinned status on it).
-	pin := ""
-	if pred.AccountPinned {
-		pin = pred.Account
-	}
-	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", exclude, pin, pred.Kind, d.stayPin(r, pred, pred.Kind))
+	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", exclude, "", pred.Kind, d.leadStay(r, pred))
 	if !pick.OK {
 		d.log.Info("lead chain: no usable entry to move the lead to", "agent", pred.Name, "reason", reason, "note", pick.Note)
 		return nil
@@ -286,6 +282,14 @@ func (d *Daemon) switchLead(ctx context.Context, pred *v1.Agent, reason string) 
 	dest := pick.Kind + "/" + orDefaultModel(pick.Model)
 	d.pushLeadSwitch(context.WithoutCancel(ctx), pred, succ, dest, reason)
 	return nil
+}
+
+// leadStay is the login a moving lead keeps on its own CLI: the one it is pinned to, else stayPin's.
+func (d *Daemon) leadStay(r store.Reader, a *v1.Agent) string {
+	if a.AccountPinned {
+		return a.Account
+	}
+	return d.stayPin(r, a, a.Kind)
 }
 
 // switchRootToChain puts an already-running lead onto `leads.chain` (`mesh switch <root> --chain`): it
@@ -373,11 +377,7 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 		// switch it, is not widened and keeps the usual path.)
 		return nil, failedPrecondition("%s leads the setup run: it cannot be put on the chain by a lead's --chain switch", pred.Name)
 	}
-	pin := ""
-	if pred.AccountPinned {
-		pin = pred.Account
-	}
-	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", nil, pin, pred.Kind, d.stayPin(r, pred, pred.Kind))
+	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", nil, "", pred.Kind, d.leadStay(r, pred))
 	if !pick.OK {
 		note := pick.Note
 		if note == "" {
