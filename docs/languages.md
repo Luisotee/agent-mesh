@@ -53,7 +53,7 @@ One model drafts each text from the English, the code around it and the glossary
 
 ## The website
 
-English is at `/`, every other language under its tag (`/de/`, `/pt-br/`), each with its own `privacy`; a translated privacy page says the English one counts. The English addresses send a visitor on to the browser's language, or to the one picked in the header's selector. `site/README.md` says how they are built.
+English is at `/`, every other language under its tag (`/de/`, `/pt-br/`), each with its own `privacy`; a translated privacy page says the English one counts. The English addresses send a visitor on to the browser's language, or to the one picked in the header's menu. `site/README.md` says how they are built.
 
 ## Choosing a language
 
