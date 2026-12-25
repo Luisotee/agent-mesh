@@ -1,5 +1,7 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.t
+
 /**
  * A draft is a chat that is not started yet: "New lead", "New agent" and a run's "Add an agent" open one as a screen with its
  * composer (the desktop's `drafts.ts`). It lives on this device only; the host hears of it with the first message
@@ -57,7 +59,7 @@ fun draftSlug(text: String): String = slugOf(titleOf(text)).take(24).trim('-').i
 
 /** What a draft screen is called: what it will start. */
 fun DraftSpec.label(): String = when (role) {
-    DraftRole.Worker -> "Add an agent"
-    DraftRole.Lead -> if (group.isNotEmpty()) "New lead on $group" else "New lead"
-    DraftRole.Agent -> "New plain agent"
+    DraftRole.Worker -> t("Add an agent")
+    DraftRole.Lead -> if (group.isNotEmpty()) t("New lead on {group}", "group" to group) else t("New lead")
+    DraftRole.Agent -> t("New plain agent")
 }

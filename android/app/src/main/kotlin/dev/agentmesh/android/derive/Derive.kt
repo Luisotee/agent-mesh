@@ -1,5 +1,9 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.languageLocale
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
+
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.store.HostState
 import dev.agentmesh.android.store.MessageOrder
@@ -86,12 +90,12 @@ fun buildTrees(runs: Map<String, Run>, agents: Map<String, Agent>): List<RunTree
 }
 
 fun roleLabel(role: AgentRole): String = when (role) {
-    AgentRole.AGENT_ROLE_ROOT -> "lead"
-    AgentRole.AGENT_ROLE_WORKER -> "worker"
-    AgentRole.AGENT_ROLE_ASKER -> "asker"
-    AgentRole.AGENT_ROLE_REVIEWER -> "reviewer"
-    AgentRole.AGENT_ROLE_RESEARCHER -> "researcher"
-    else -> "agent"
+    AgentRole.AGENT_ROLE_ROOT -> t("lead")
+    AgentRole.AGENT_ROLE_WORKER -> t("worker")
+    AgentRole.AGENT_ROLE_ASKER -> t("asker")
+    AgentRole.AGENT_ROLE_REVIEWER -> t("reviewer")
+    AgentRole.AGENT_ROLE_RESEARCHER -> t("researcher")
+    else -> t("agent")
 }
 
 enum class ExitKind { Finished, Stopped, Failed }
@@ -114,7 +118,13 @@ fun hasFailed(a: Agent): Boolean = a.state == AgentState.AGENT_STATE_EXITED && e
 /** How many agents ended, those that failed apart: "3 done, 1 failed". */
 fun endedWords(ended: List<Agent>): String {
     val failed = ended.count(::hasFailed)
-    return listOf(ended.size - failed to "done", failed to "failed").filter { it.first > 0 }.joinToString(", ") { "${it.first} ${it.second}" }
+    val done = ended.size - failed
+    return when {
+        done > 0 && failed > 0 -> t("{done} done, {failed} failed", "done" to done, "failed" to failed)
+        done > 0 -> t("{done} done", "done" to done)
+        failed > 0 -> t("{failed} failed", "failed" to failed)
+        else -> ""
+    }
 }
 
 /**
@@ -126,23 +136,30 @@ fun waitSentence(w: AgentWait): String {
     fun cut(s: String) = if (s.length > 60) s.take(59) + "…" else s
     return when (w.kind) {
         AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND ->
-            if (w.detail.isNotEmpty()) "Waiting on its background job: ${cut(w.detail)}" else "Waiting on a background job"
+            if (w.detail.isNotEmpty()) t("Waiting on its background job: {detail}", "detail" to cut(w.detail)) else t("Waiting on a background job")
         AgentWaitKind.AGENT_WAIT_KIND_DECLARED -> {
             val end = if (w.hasUntil()) java.util.Date(w.until.seconds * 1000) else null
-            val time = end?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(it) }
+            val locale = languageLocale()
+            val time = end?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale).format(it) }
             // Another day than today says which, so a deadline tomorrow does not read as one already past.
             val until = if (end != null && time != null && end.time > System.currentTimeMillis()) {
-                val day = java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault()).format(end)
-                val sameDay = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(end) ==
-                    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
-                ", until ${if (sameDay) time else "$day $time"}"
-            } else ""
-            "Waiting${if (w.detail.isNotEmpty()) ": ${cut(w.detail)}" else ""}$until"
+                val day = java.text.SimpleDateFormat("MMM d" /* lang:ok: a date format pattern */, locale).format(end)
+                val sameDay = java.text.SimpleDateFormat("yyyy-MM-dd" /* lang:ok: a date format pattern */, java.util.Locale.ROOT).format(end) ==
+                    java.text.SimpleDateFormat("yyyy-MM-dd" /* lang:ok: a date format pattern */, java.util.Locale.ROOT).format(java.util.Date())
+                if (sameDay) time else "$day $time"
+            } else null
+            val detail = if (w.detail.isNotEmpty()) cut(w.detail) else null
+            when {
+                detail != null && until != null -> t("Waiting: {detail}, until {when}", "detail" to detail, "when" to until)
+                detail != null -> t("Waiting: {detail}", "detail" to detail)
+                until != null -> t("Waiting, until {when}", "when" to until)
+                else -> t("Waiting")
+            }
         }
-        AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> "Asked ${w.from.ifEmpty { "its parent" }}, waiting for the answer"
-        AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> "Reported to ${w.from.ifEmpty { "its parent" }}, nothing owed"
-        AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> "Stopped at a dialog in its terminal"
-        else -> if (w.from.isEmpty() || w.from == "user") "Idle" else "Idle, waiting for a task from ${w.from}"
+        AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> t("Asked {who}, waiting for the answer", "who" to w.from.ifEmpty { t("its parent") })
+        AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> t("Reported to {who}, nothing owed", "who" to w.from.ifEmpty { t("its parent") })
+        AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> t("Stopped at a dialog in its terminal")
+        else -> if (w.from.isEmpty() || w.from == "user") t("Idle") else t("Idle, waiting for a task from {from}", "from" to w.from)
     }
 }
 
@@ -222,29 +239,31 @@ fun isActive(a: Agent, waiting: Boolean, wait: AgentWait?, keep: Boolean): Boole
 
 /** A plain sentence for what an agent is doing, for the tree row (the desktop's `statusSentence`); an idle one says what it waits on when known. */
 fun statusSentence(a: Agent, wait: AgentWait? = null, workers: Int = 0): String = when (a.state) {
-    AgentState.AGENT_STATE_STARTING -> if (wait?.kind == AgentWaitKind.AGENT_WAIT_KIND_DIALOG) waitSentence(wait) else "Starting up"
-    AgentState.AGENT_STATE_IDLE -> if (workers > 0 && wait?.kind != AgentWaitKind.AGENT_WAIT_KIND_DIALOG) "Waiting on $workers ${if (workers == 1) "worker" else "workers"}" else wait?.let(::waitSentence) ?: "Idle"
-    AgentState.AGENT_STATE_WORKING -> "Working"
-    AgentState.AGENT_STATE_NEEDS_INPUT -> {
-        val why = if (a.stateDetail.isNotEmpty()) ": ${a.stateDetail}" else ""
-        if (a.needsInput > 1) "Needs you (${a.needsInput})$why" else "Needs you$why"
+    AgentState.AGENT_STATE_STARTING -> if (wait?.kind == AgentWaitKind.AGENT_WAIT_KIND_DIALOG) waitSentence(wait) else t("Starting up")
+    AgentState.AGENT_STATE_IDLE -> if (workers > 0 && wait?.kind != AgentWaitKind.AGENT_WAIT_KIND_DIALOG) tn("Waiting on {n} worker", "Waiting on {n} workers", workers) else wait?.let(::waitSentence) ?: t("Idle")
+    AgentState.AGENT_STATE_WORKING -> t("Working")
+    AgentState.AGENT_STATE_NEEDS_INPUT -> when {
+        a.needsInput > 1 && a.stateDetail.isNotEmpty() -> t("Needs you ({count}): {detail}", "count" to a.needsInput, "detail" to a.stateDetail)
+        a.needsInput > 1 -> t("Needs you ({count})", "count" to a.needsInput)
+        a.stateDetail.isNotEmpty() -> t("Needs you: {detail}", "detail" to a.stateDetail)
+        else -> t("Needs you")
     }
     AgentState.AGENT_STATE_EXITED -> when (exitKind(a)) {
         // A planner whose plan another agent carries out is stopped by the host: its part is done.
-        ExitKind.Stopped -> if (a.executorId.isEmpty()) "Stopped" else "Planned"
-        ExitKind.Finished -> "Finished"
+        ExitKind.Stopped -> if (a.executorId.isEmpty()) t("Stopped") else t("Planned")
+        ExitKind.Finished -> t("Finished")
         // The host says why when it can (`reopen failed: …`, `launch failed: …`); exit code -1 with nothing said is a lost terminal.
         ExitKind.Failed -> when {
-            a.stateDetail.isNotEmpty() && a.stateDetail != "lost" && a.stateDetail != "exited" -> "Exited: ${a.stateDetail}"
-            a.stateDetail == "lost" || a.exitCode < 0 -> "Lost: its terminal is gone"
-            else -> "Exited with code ${a.exitCode}"
+            a.stateDetail.isNotEmpty() && a.stateDetail != "lost" && a.stateDetail != "exited" -> t("Exited: {detail}", "detail" to a.stateDetail)
+            a.stateDetail == "lost" || a.exitCode < 0 -> t("Lost: its terminal is gone")
+            else -> t("Exited with code {code}", "code" to a.exitCode)
         }
     }
-    AgentState.AGENT_STATE_UNKNOWN -> "Quiet for a while: state unknown"
-    AgentState.AGENT_STATE_RETIRED -> if (a.executorId.isEmpty()) "Retired: stopped on purpose, a message wakes it" else "Planned: another agent carries it out"
-    AgentState.AGENT_STATE_LIMITED -> "Hit a usage limit${if (a.stateDetail.isNotEmpty()) ": ${a.stateDetail}" else ""}; switch it to another model to go on"
-    AgentState.AGENT_STATE_ERROR -> "Its last turn ended in an error${if (a.stateDetail.isNotEmpty()) ": ${a.stateDetail}" else ""}"
-    else -> "Unknown"
+    AgentState.AGENT_STATE_UNKNOWN -> t("Quiet for a while: state unknown")
+    AgentState.AGENT_STATE_RETIRED -> if (a.executorId.isEmpty()) t("Retired: stopped on purpose, a message wakes it") else t("Planned: another agent carries it out")
+    AgentState.AGENT_STATE_LIMITED -> if (a.stateDetail.isNotEmpty()) t("Hit a usage limit: {detail}; switch it to another model to go on", "detail" to a.stateDetail) else t("Hit a usage limit; switch it to another model to go on")
+    AgentState.AGENT_STATE_ERROR -> if (a.stateDetail.isNotEmpty()) t("Its last turn ended in an error: {detail}", "detail" to a.stateDetail) else t("Its last turn ended in an error")
+    else -> t("Unknown")
 }
 
 /** The last folder of a repository path. */
@@ -376,16 +395,16 @@ fun messagesOf(messages: Map<String, Message>, agentId: String): List<Message> =
     messages.values.filter { it.toId == agentId || it.from.id == agentId }.sortedWith(MessageOrder)
 
 fun messageLabel(type: MessageType): String = when (type) {
-    MessageType.MESSAGE_TYPE_TASK -> "Task"
-    MessageType.MESSAGE_TYPE_PLAN -> "Plan"
-    MessageType.MESSAGE_TYPE_QUESTION -> "Question"
-    MessageType.MESSAGE_TYPE_NOTIFY -> "Notification"
-    MessageType.MESSAGE_TYPE_ANSWER -> "Answer"
-    MessageType.MESSAGE_TYPE_DONE -> "Report"
-    MessageType.MESSAGE_TYPE_FAILED -> "Failed"
-    MessageType.MESSAGE_TYPE_INFO -> "Info"
-    MessageType.MESSAGE_TYPE_WAIT -> "Waiting"
-    else -> "Message"
+    MessageType.MESSAGE_TYPE_TASK -> t("Task")
+    MessageType.MESSAGE_TYPE_PLAN -> t("Plan")
+    MessageType.MESSAGE_TYPE_QUESTION -> t("Question")
+    MessageType.MESSAGE_TYPE_NOTIFY -> t("Notification")
+    MessageType.MESSAGE_TYPE_ANSWER -> t("Answer")
+    MessageType.MESSAGE_TYPE_DONE -> t("Report")
+    MessageType.MESSAGE_TYPE_FAILED -> t("Failed")
+    MessageType.MESSAGE_TYPE_INFO -> t("Info")
+    MessageType.MESSAGE_TYPE_WAIT -> t("Waiting")
+    else -> t("Message")
 }
 
 private val DOORBELL = Regex("""^📬\s*\[mesh]\s*(.*)$""", RegexOption.DOT_MATCHES_ALL)
@@ -399,8 +418,8 @@ private val DOORBELL_FROM = Regex("""^([A-Za-z][A-Za-z ]*?) from (.+?)(?: \(ref 
 fun tidyDoorbell(text: String): String {
     val body = DOORBELL.find(text.trim())?.groupValues?.get(1)?.trim() ?: return text
     // Two or more messages ring together: "3 messages (ref t: task from x, plan from y): run `mesh inbox`".
-    DOORBELL_MANY.find(body)?.let { return "${it.groupValues[1]} messages" }
+    DOORBELL_MANY.find(body)?.let { return t("{count} messages", "count" to it.groupValues[1]) }
     val m = DOORBELL_FROM.find(body) ?: return body
     val kind = m.groupValues[1].trim().replaceFirstChar { it.uppercase() }
-    return "$kind from ${m.groupValues[2].trim()}"
+    return t("{kind} from {from}", "kind" to kind, "from" to m.groupValues[2].trim())
 }

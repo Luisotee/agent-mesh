@@ -1,13 +1,15 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.en
+
 /**
  * Which vendor a CLI or a model belongs to, for the icon beside it: the desktop's `vendor.ts`, case for case
  * (`VendorTest`). A CLI is known by its kind; a model by its name, since every CLI can run another vendor's model.
  */
 enum class Vendor(val label: String) {
-    Claude("Anthropic Claude"), Gemini("Google Gemini"), OpenAI("OpenAI"), OpenCode("OpenCode"), Copilot("GitHub Copilot"), Cursor("Grok Build"),
-    DeepSeek("DeepSeek"), Moonshot("Moonshot AI"), Zai("Z.ai"), Qwen("Alibaba Qwen"), MiniMax("MiniMax"), Xiaomi("Xiaomi"),
-    Xai("xAI"), Tencent("Tencent"), Meituan("Meituan"), Nvidia("NVIDIA"), Stepfun("StepFun"), Mistral("Mistral AI"), Reflection("Reflection AI"), Local("Local engine"), Other("Unknown vendor"),
+    Claude(en("Anthropic Claude")), Gemini(en("Google Gemini")), OpenAI(en("OpenAI")), OpenCode(en("OpenCode")), Copilot(en("GitHub Copilot")), Cursor(en("Grok Build")),
+    DeepSeek(en("DeepSeek")), Moonshot(en("Moonshot AI")), Zai(en("Z.ai")), Qwen(en("Alibaba Qwen")), MiniMax(en("MiniMax")), Xiaomi(en("Xiaomi")),
+    Xai(en("xAI")), Tencent(en("Tencent")), Meituan(en("Meituan")), Nvidia(en("NVIDIA")), Stepfun(en("StepFun")), Mistral(en("Mistral AI")), Reflection(en("Reflection AI")), Local(en("Local engine")), Other(en("Unknown vendor")),
 }
 
 private val KIND = mapOf("claude" to Vendor.Claude, "agy" to Vendor.Gemini, "opencode" to Vendor.OpenCode, "copilot" to Vendor.Copilot, "codex" to Vendor.OpenAI, "cursor" to Vendor.Cursor)

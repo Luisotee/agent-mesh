@@ -1,5 +1,8 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.tr
+
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
@@ -60,10 +63,10 @@ fun stepOf(a: Agent): Int? {
 
 /** A lead as its project's tile shows it, the most pressing first. */
 enum class LeadMark(private val one: String, private val many: String = one) {
-    Need("needs you", "need you"), Failed("failed"), Working("working"), Held("at a limit"), Idle("idle");
+    Need(en("needs you"), en("need you")), Failed(en("failed")), Working(en("working")), Held(en("at a limit")), Idle(en("idle"));
 
     /** After "1 lead" or "3 leads". */
-    fun said(n: Int): String = if (n == 1) one else many
+    fun said(n: Int): String = tr(if (n == 1) one else many)
 }
 
 fun leadMark(l: LeadItem): LeadMark {

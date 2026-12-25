@@ -1,5 +1,7 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.t
+
 import dev.agentmesh.gen.agentmesh.v1.CliLogin
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 
@@ -8,11 +10,11 @@ val CLI_KINDS = listOf("claude", "agy", "opencode", "copilot", "codex", "cursor"
 
 /** The name a CLI is shown by ("Claude", "agy"); an unknown kind as it is. The desktop's `cliName`. */
 fun cliName(kind: String): String = when (kind) {
-    "claude" -> "Claude"
-    "opencode" -> "OpenCode"
-    "copilot" -> "Copilot"
-    "codex" -> "Codex"
-    "cursor" -> "Grok Build"
+    "claude" -> "Claude" /* lang:ok: a CLI name */
+    "opencode" -> "OpenCode" /* lang:ok: a CLI name */
+    "copilot" -> "Copilot" /* lang:ok: a CLI name */
+    "codex" -> "Codex" /* lang:ok: a CLI name */
+    "cursor" -> "Grok Build" /* lang:ok: a CLI name */
     else -> kind
 }
 
@@ -62,8 +64,8 @@ fun hostCliStates(daemon: HelloResponse?): List<CliStateInfo>? {
 
 /** Why a CLI cannot start an agent on this host, in words for a picker; null when it can. The desktop's `cliUnavailable`. */
 fun cliUnavailable(state: CliStateInfo): String? = when {
-    !state.installed -> "not installed on this host"
-    state.login == "out" -> "logged out on this host"
+    !state.installed -> t("not installed on this host")
+    state.login == "out" -> t("logged out on this host")
     else -> null
 }
 

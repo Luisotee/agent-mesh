@@ -1,5 +1,6 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.t
 /**
  * What the composer's context meter says of an agent's conversation: how full its window is, where the host acts on it, and
  * the tone. The desktop's `agent-work.ts`, with its rules. Nothing here asks the host for anything.
@@ -17,7 +18,7 @@ class ContextMeter(val pct: Int, val text: String)
 fun contextMeter(tokens: Long, window: Long): ContextMeter? {
     if (tokens <= 0 || window <= 0) return null
     val pct = minOf(100, Math.round(tokens * 100.0 / window).toInt())
-    return ContextMeter(pct, "${sizeText(tokens)} of ${sizeText(window)} tokens ($pct%)")
+    return ContextMeter(pct, t("{used} of {window} tokens ({percent}%)", "used" to sizeText(tokens), "window" to sizeText(window), "percent" to pct))
 }
 
 /** Where on the meter (0 to 100) a mark of the daemon falls: null for one past the window. */

@@ -1,5 +1,9 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
+
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentStage
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -14,10 +18,10 @@ import dev.agentmesh.gen.agentmesh.v1.RunOverview
  */
 
 /** The road of a change: a pull request merged to main is the finish line. */
-val CHANGE_STEPS = listOf("Plan", "Build", "Review", "Checks", "Merged")
+val CHANGE_STEPS = listOf(en("Plan"), en("Build"), en("Review"), en("Checks"), en("Merged"))
 
 /** The shorter road of a worker with no pull request (research, a question): it works, reports, and is done. */
-val WORK_STEPS = listOf("Working", "Report", "Done")
+val WORK_STEPS = listOf(en("Working"), en("Report"), en("Done"))
 
 private const val PLAN = 0
 private const val BUILD = 1
@@ -104,9 +108,9 @@ private fun prOf(a: OverviewAgent, stage: Stage?, rests: Boolean): PullRequest? 
 
 /** The step a worker with no signal of its own stands at: the checks of an open pull request, else ready to merge. */
 private fun afterBuild(pr: PullRequest): Pair<Int, String> = when {
-    pr.checks == "failing" -> CHECKS to "Checks failing"
-    pr.checks == "pending" -> CHECKS to "Checks"
-    else -> MERGE to if (pr.held) "Held by you" else "Ready to merge"
+    pr.checks == "failing" -> CHECKS to en("Checks failing")
+    pr.checks == "pending" -> CHECKS to en("Checks")
+    else -> MERGE to if (pr.held) en("Held by you") else en("Ready to merge")
 }
 
 private fun rowOf(a: OverviewAgent, title: String, said: String?, rests: Boolean): PipelineRow {
@@ -114,11 +118,11 @@ private fun rowOf(a: OverviewAgent, title: String, said: String?, rests: Boolean
     val pr = prOf(a, stage, rests)
     fun row(change: Boolean, steps: List<String>, at: Int, tone: Tone, word: String, doing: String, rank: Int) =
         PipelineRow(a.agentId, title, a.about, change, steps, at, tone, word, if (doing.equals(title, ignoreCase = true)) "" else doing, pr, stage == Stage.Needs, rank)
-    if (pr?.state == "merged") return row(true, CHANGE_STEPS, CHANGE_STEPS.size, Tone.Merged, "Merged", "#${pr.number} merged", 5)
+    if (pr?.state == "merged") return row(true, CHANGE_STEPS, CHANGE_STEPS.size, Tone.Merged, en("Merged"), t("{number} merged", "number" to "#${pr.number}"), 5)
     // No pull request: a worker that reported has done its job (the short road); an idle one waits for a task.
     if (pr == null && (stage == Stage.Done || stage == null)) {
-        if (rests && (stage == Stage.Done || a.report.isNotEmpty())) return row(false, WORK_STEPS, WORK_STEPS.size, Tone.Done, said ?: "Done", line(a.report, a.stageDetail, a.about), Stage.Done.rank)
-        val word = said ?: if (a.state == AgentState.AGENT_STATE_STARTING) "Starting" else "Idle"
+        if (rests && (stage == Stage.Done || a.report.isNotEmpty())) return row(false, WORK_STEPS, WORK_STEPS.size, Tone.Done, said ?: en("Done"), line(a.report, a.stageDetail, a.about), Stage.Done.rank)
+        val word = said ?: if (a.state == AgentState.AGENT_STATE_STARTING) en("Starting") else en("Idle")
         val doing = if (said != null) line(a.about) else line(a.now, a.about)
         // The word already says it: a line that only repeats it is left out.
         return row(false, WORK_STEPS, 0, Tone.Rest, word, if (doing.equals(word, ignoreCase = true)) "" else doing, NO_STAGE_RANK)
@@ -131,7 +135,7 @@ private fun rowOf(a: OverviewAgent, title: String, said: String?, rests: Boolean
         Stage.Building -> {
             at = BUILD
             // Review feedback or a failed check sent it back to the branch: the pointer stays where the work is.
-            if (pr != null) word = "Fixing"
+            if (pr != null) word = en("Fixing")
             doing = line(a.now, a.stageDetail, a.about)
         }
         Stage.Review -> at = REVIEW
@@ -144,21 +148,22 @@ private fun rowOf(a: OverviewAgent, title: String, said: String?, rests: Boolean
             val next = afterBuild(pr!!)
             at = next.first
             word = next.second
-            doing = listOf("#${pr.number}", if (pr.checks.isNotEmpty()) "checks ${pr.checks}" else "").filter { it.isNotEmpty() }.joinToString(", ")
+            val number = "#${pr.number}"
+            doing = if (pr.checks.isNotEmpty()) t("{number}, checks {checks}", "number" to number, "checks" to pr.checks) else number
         }
     }
     // Review is ticked only once a review round ran: an open pull request nobody reviewed stays at the Review step.
     val atMerge = at == MERGE
     if (pr != null && !a.reviewed && at > REVIEW) {
         at = REVIEW
-        if (word == "Ready to merge" || word == "Checks") word = "Not reviewed"
+        if (word == en("Ready to merge") || word == en("Checks")) word = en("Not reviewed")
     }
     val resting = stage == Stage.Done || stage == null
     // At rest, failing checks are a failure for the eye and the order; otherwise the step says it (ready to merge, or at its checks).
     val failing = resting && pr?.checks == "failing"
     val tone = if (failing) Tone.Failed else if (resting) (if (atMerge) Tone.Review else Tone.Checks) else stage!!.tone()
     // The word is the agent's row's; what is to be said of a pull request at rest goes to the line below.
-    if (said != null && resting && word.isNotEmpty() && word != said) doing = listOf(word, doing).filter { it.isNotEmpty() }.joinToString(", ")
+    if (said != null && resting && word.isNotEmpty() && tr(word) != said) doing = listOf(tr(word), doing).filter { it.isNotEmpty() }.joinToString(", ")
     return row(true, CHANGE_STEPS, at, tone, said ?: word, doing, if (failing) Stage.Failed.rank else if (resting) 1 else stage!!.rank)
 }
 
@@ -197,4 +202,4 @@ fun pipelineOf(o: RunOverview, repo: String, named: (agentId: String) -> String?
 }
 
 /** "2 of 6 merged", empty when no change worker is in the run. */
-fun mergedText(p: Pipeline): String = if (p.total > 0) "${p.merged} of ${p.total} merged" else ""
+fun mergedText(p: Pipeline): String = if (p.total > 0) t("{merged} of {total} merged", "merged" to p.merged, "total" to p.total) else ""

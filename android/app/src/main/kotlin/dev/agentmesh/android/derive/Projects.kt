@@ -1,5 +1,7 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.t
+
 import dev.agentmesh.android.store.createdMillis
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
@@ -282,7 +284,7 @@ fun buildProjects(hosts: List<SidebarHost>, pins: Map<String, List<String>>): Li
     }
     fun pinAt(p: Acc) = pins[p.h.hostId].orEmpty().indexOf(p.repo).let { if (it < 0) Int.MAX_VALUE else it }
     fun row(key: String, p: Acc) =
-        ProjectRow(key, p.h.hostId, p.h.hostName, p.h.up, p.repo, repoName(p.repo).ifEmpty { "No project" }, p.runs, p.earlier, p.also, p.needs, p.last, p.newest, p.pinned, p.shells.sortedBy { it.startedMs })
+        ProjectRow(key, p.h.hostId, p.h.hostName, p.h.up, p.repo, repoName(p.repo).ifEmpty { t("No project") }, p.runs, p.earlier, p.also, p.needs, p.last, p.newest, p.pinned, p.shells.sortedBy { it.startedMs })
     return by.entries
         .sortedWith(
             compareByDescending<Map.Entry<String, Acc>> { it.value.pinned }
@@ -315,7 +317,7 @@ fun buildHosts(hosts: List<SidebarHost>, pins: Map<String, List<String>>): List<
     return hosts.map { h ->
         val mine = all.filter { it.hostId == h.hostId }
         val held = HashSet<String>()
-        fun empty(repo: String) = ProjectRow(projectKey(h.hostId, repo), h.hostId, h.hostName, h.up, repo, repoName(repo).ifEmpty { "No project" }, emptyList(), emptyList(), emptyList(), 0, 0, 0, repo in pins[h.hostId].orEmpty())
+        fun empty(repo: String) = ProjectRow(projectKey(h.hostId, repo), h.hostId, h.hostName, h.up, repo, repoName(repo).ifEmpty { t("No project") }, emptyList(), emptyList(), emptyList(), 0, 0, 0, repo in pins[h.hostId].orEmpty())
         // A repo is in one group: the first that lists it keeps it, so no row (or its list key) appears twice.
         val claimed = HashSet<String>()
         val groups = h.groups.filter { it.value.isNotEmpty() }.map { (name, listed) ->
