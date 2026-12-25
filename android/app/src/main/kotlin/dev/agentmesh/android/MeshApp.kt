@@ -239,5 +239,6 @@ open class MeshApp : Application() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         loadLanguage(this) // the system's language may be what changed
+        container.notifier.createChannels()
     }
 }

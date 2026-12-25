@@ -172,7 +172,7 @@ private fun LineText(l: LeadItem, modifier: Modifier) {
     val who = if (l.asks > 0) rail.needText else quiet
     Text(
         buildAnnotatedString {
-            if (l.line.who.isNotEmpty()) withStyle(SpanStyle(color = who, fontWeight = FontWeight.SemiBold)) { append("${tr(l.line.who)}: ") }
+            if (l.line.who.isNotEmpty()) withStyle(SpanStyle(color = who, fontWeight = FontWeight.SemiBold)) { append("${if (l.line.who == "Lead") tr(l.line.who) else l.line.who}: ") }
             append(l.line.text)
         },
         modifier, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp), color = if (loud) strong else quiet, maxLines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1, overflow = TextOverflow.Ellipsis,

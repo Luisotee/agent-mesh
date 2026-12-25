@@ -35,6 +35,11 @@ class Notifier(private val context: Context) {
     private val manager = NotificationManagerCompat.from(context)
 
     init {
+        createChannels()
+    }
+
+    /** Also after a change of language: a channel made again takes its new name, and keeps what the user set on it. */
+    fun createChannels() {
         val sys = context.getSystemService(NotificationManager::class.java)
         sys.createNotificationChannel(NotificationChannel(CH_WAITING, t("Waiting on you"), NotificationManager.IMPORTANCE_HIGH).apply {
             description = t("Plans to approve, questions to answer, agents stopped at a prompt")

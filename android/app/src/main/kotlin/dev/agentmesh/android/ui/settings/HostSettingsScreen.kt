@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.lang.tn
 import dev.agentmesh.android.lang.tr
 import dev.agentmesh.android.ui.Menu
 import dev.agentmesh.android.ui.Lucide
@@ -129,7 +130,7 @@ fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onLoca
                 }
                 if (hidden > 0) item(key = "hidden-keys") {
                     Text(
-                        t("{n} keyboard shortcuts show with a keyboard attached.", "n" to hidden),
+                        tn("{n} keyboard shortcuts show with a keyboard attached.", "{n} keyboard shortcuts show with a keyboard attached.", hidden),
                         Modifier.padding(16.dp).testTag("hidden-shortcuts"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

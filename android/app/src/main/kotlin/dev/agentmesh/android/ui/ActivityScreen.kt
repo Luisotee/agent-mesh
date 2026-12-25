@@ -47,7 +47,7 @@ import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tr
 
 /** One line of the bell's panel: what waits for the user, or what a host told them ([key] by its event). */
-data class BellLine(val key: String, val hostId: String, val hostName: String, val agentId: String, val kind: String, val title: String, val body: String, val atMs: Long, val tab: Tab, val unread: Boolean = false)
+data class BellLine(val key: String, val hostId: String, val hostName: String, val agentId: String, val kind: String, val title: String, val body: String, val atMs: Long, val tab: Tab, val unread: Boolean = false, /** The host's notice, whose texts are drawn through `tr`; a waiting line's are names and messages. */ val notice: Boolean = false)
 
 /** The notices for the user that none of their devices has read, in the panel or in their run's chat; from a host that keeps no marks, those since [seen] here. */
 fun unreadNotices(s: HostState, seen: Long): List<ActivityItem> = s.activity.filter { n ->
@@ -70,7 +70,7 @@ private fun bellOf(hostId: String, name: String, s: HostState, seen: Long): Bell
     // What waits says it already, at the top.
     val told = s.activity.filter { it.notice.forUser && !(it.notice.agentId in asking && it.notice.kind in ASKS) }.map {
         val n = it.notice
-        BellLine("$hostId:${it.seq}", hostId, name, n.agentId, n.kind, s.agents[n.agentId].let { a -> shownTitle(n.title, a, s.runs[a?.runId]) }, n.body, it.atMs, if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat, it.seq in unread)
+        BellLine("$hostId:${it.seq}", hostId, name, n.agentId, n.kind, s.agents[n.agentId].let { a -> shownTitle(n.title, a, s.runs[a?.runId]) }, n.body, it.atMs, if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat, it.seq in unread, notice = true)
     }
     return Bell(hostId, waiting, told, s.activity.maxOfOrNull { it.seq } ?: 0L)
 }
@@ -120,8 +120,8 @@ private fun BellRow(l: BellLine, waits: Boolean, many: Boolean, now: Long, onCli
     Row(Modifier.fillMaxWidth().clickable(enabled = l.agentId.isNotEmpty(), onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp).testTag("activity-row"), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Icon(kindIcon(l.kind), null, Modifier.padding(top = 2.dp).size(20.dp), tint = if (waits) rail.needText else MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(tr(l.title), style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (l.body.isNotEmpty()) Text(tr(l.body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(if (l.notice) tr(l.title) else l.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (l.body.isNotEmpty()) Text(if (l.notice) tr(l.body) else l.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (many) Text(l.hostName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (l.atMs > 0) Text(shortWhen(l.atMs, now), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

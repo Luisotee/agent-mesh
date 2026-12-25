@@ -190,7 +190,7 @@ private fun GroupSheet(runtime: HostRuntime, group: String, name: String, base: 
             Button(
                 ::save, Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 54.dp).testTag("super-save"), enabled = !busy && chosen.size >= 2, shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background),
-            ) { Text(if (chosen.size < 2) (if (base.isEmpty()) t("Tick two or more") else t("Tick one or more")) else if (group.isEmpty()) t("Group {count} projects", "count" to chosen.size) else t("Save"), style = MaterialTheme.typography.titleSmall) }
+            ) { Text(if (chosen.size < 2) (if (base.isEmpty()) t("Tick two or more") else t("Tick one or more")) else if (group.isEmpty()) tn("Group {count} projects", "Group {count} projects", chosen.size, "count" to chosen.size) else t("Save"), style = MaterialTheme.typography.titleSmall) }
         }
     }
 }

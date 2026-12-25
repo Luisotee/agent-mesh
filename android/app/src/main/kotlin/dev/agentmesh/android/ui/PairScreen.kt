@@ -52,7 +52,7 @@ fun pairingSummary(p: PairingPayload): List<String> = buildList {
     add((p.hostName.ifEmpty { t("A host") }) + " (" + p.hostId.take(10) + ")")
     for (r in p.routes()) add(when (r) { is Route.Direct -> if (isTailnetUrl(r.url)) t("Over your tailnet: {url} (needs the Tailscale app on this phone)", "url" to r.url) else t("Direct: {url}", "url" to r.url); is Route.Relay -> t("Through your relay: {relay}", "relay" to r.relayTcp) })
     add(t("Pinned certificate: {fingerprint}…", "fingerprint" to p.pinSha256.take(16).chunked(4).joinToString(" ")))
-    for (s in p.skipped) add(t("Not used: {what}", "what" to s))
+    for (s in p.skipped) add(t("Not used: the direct address {address} (this app needs https:// for a host it pins)", "address" to s))
 }
 
 /**
