@@ -184,11 +184,7 @@ func securityReported(r store.Reader, a *v1.Ask) bool {
 // agent here, so no entry is demoted for being free (the old paid-first partition is gone). Under urgent pace,
 // the strong-rated candidates are ordered by speed without ever lowering the strong level.
 func (d *Daemon) computedSecurityChain(r store.Reader, runID, repo string) []string {
-	var ln lean
-	if p, _ := d.paceFor(r, runID, repo); p == paceUrgent {
-		ln = lean{pace: paceUrgent, run: runID}
-	}
-	return d.catalogReviewChainBand(r, routing.Strong, true, "", repo, ln)
+	return d.catalogReviewChainBand(r, routing.Strong, true, "", repo, d.urgentLean(r, runID, repo))
 }
 
 // securityChain is the one slot of `review.security.chain` (a flat list of entries is read the same way),
@@ -257,10 +253,6 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 	if len(chain) == 0 {
 		return reviewerPick{}, []string{"`review.security.chain` names no reviewer"}, false
 	}
-	secLean := lean{run: runID}
-	if p, _ := d.paceFor(r, runID, top); p == paceUrgent {
-		secLean.pace = paceUrgent
-	}
 	tierBase := explicitTier
 	if tierBase == "" {
 		tierBase = "strong"
@@ -296,7 +288,7 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 		}
 		// A bare kind resolves to a model of a family the round hasn't had when one exists;
 		// a family the round did have is passed over across entries by the walk below.
-		p, ok := d.resolvePickBand(r, k, tier, top, off, "review_risky", taken, author, secLean)
+		p, ok := d.resolvePickBand(r, k, tier, top, off, "review_risky", taken, author, d.urgentLean(r, runID, top))
 		if !ok {
 			return reviewerPick{}, e + " has no model to start on now"
 		}

@@ -464,7 +464,7 @@ func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, fail
 				continue
 			}
 			var ok bool
-			if p, ok = d.resolvePickBand(r, k, tier, top, off, "review_risky", map[string]bool{}, reviewerAuthor{}, d.leanFor(r, runID, top)); !ok {
+			if p, ok = d.resolvePickBand(r, k, tier, top, off, "review_risky", map[string]bool{}, reviewerAuthor{}, d.urgentLean(r, runID, top)); !ok {
 				continue
 			}
 		}

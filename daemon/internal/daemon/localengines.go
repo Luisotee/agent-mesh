@@ -1384,11 +1384,17 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 		return nil // up already (started by hand meanwhile)
 	}
 	from := d.now()
+	startedAt := from // before the start command: some return only once the model is loaded
 	if p.why == localLoadingWhy {
 		d.log.Info("waiting for a local engine to load", "engine", name)
 		if at := noteLoad(p.percent); !at.IsZero() {
 			from = at
 		}
+		lr.mu.Lock()
+		if e := lr.engines[name]; e != nil && !e.loadingSince.IsZero() {
+			startedAt = e.loadingSince
+		}
+		lr.mu.Unlock()
 	} else {
 		d.log.Info("starting a local engine", "engine", name)
 		if err := d.startEngineCommand(ctx, name, spec.Start); err != nil {
@@ -1396,14 +1402,8 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 		}
 		from = d.now()
 	}
-	startedAt := d.now()
 	noteWakeDur := func() {
-		dur := d.now().Sub(startedAt)
-		if dur < 5*time.Second {
-			dur = 5 * time.Second
-		} else if dur > localLoadMax {
-			dur = localLoadMax
-		}
+		dur := min(max(d.now().Sub(startedAt), 5*time.Second), localLoadMax)
 		lr.mu.Lock()
 		if e := lr.engines[name]; e != nil {
 			e.lastWakeDur = dur
@@ -1500,11 +1500,7 @@ func (d *Daemon) localLoadPenalty(model string) time.Duration {
 			pen = defaultLocalLoadPenalty
 		}
 		if (v.loading || v.waking) && !v.startingSince.IsZero() {
-			if rem := pen - now.Sub(v.startingSince); rem > 10*time.Second {
-				pen = rem
-			} else {
-				pen = 10 * time.Second
-			}
+			pen = max(pen-now.Sub(v.startingSince), 10*time.Second)
 		}
 		if best == 0 || pen < best {
 			best = pen

@@ -187,25 +187,26 @@ func (d *Daemon) modeRiskySteps(r store.Reader, runID, repo string) int {
 }
 
 // urgentReviewSkipped lists what urgent pace shortened or skipped relative to the run's mode and settings for a
-// settled PR (empty outside urgent pace or when nothing was reduced).
-func (d *Daemon) urgentReviewSkipped(r store.Reader, runID, repo, size string, risky bool) []string {
+// settled PR (empty outside urgent pace or when nothing was reduced). fixes tells whether the last review left
+// findings its author used: without them no mode reviews again, so no round was skipped.
+func (d *Daemon) urgentReviewSkipped(r store.Reader, runID, repo, size string, risky, fixes bool) []string {
 	if p, _ := d.paceFor(r, runID, repo); p != paceUrgent {
 		return nil
 	}
 	mode, _ := d.modeFor(r, runID, repo)
 	var skipped []string
 	if risky {
-		if n, err := d.settingInt(r, "mode."+mode+".risky_steps"); err == nil && n > 1 {
+		if n, err := d.settingInt(r, "mode."+mode+".risky_steps"); err == nil && n > 1 && fixes {
 			skipped = append(skipped, fmt.Sprintf("extra relay steps (capped at 1 of %d)", min(n, relayStepsMax)))
 		}
 		return skipped
 	}
-	if n, err := d.settingInt(r, "mode."+mode+".review_rounds"); err == nil && n > 1 {
+	if n, err := d.settingInt(r, "mode."+mode+".review_rounds"); err == nil && n > 1 && fixes {
 		if rMin, rerr := d.settingInt(r, "review.rounds."+sizeKey(size)); rerr != nil || rMin < n {
 			skipped = append(skipped, fmt.Sprintf("extra rounds (capped at 1 of %d)", n))
 		}
 	}
-	if d.settingBool(r, "mode."+mode+".fix_check") {
+	if fixes && d.settingBool(r, "mode."+mode+".fix_check") {
 		skipped = append(skipped, "fix-check re-review")
 	}
 	if sizeKey(size) == "large" {
@@ -703,6 +704,16 @@ func (d *Daemon) leanFor(r store.Reader, runID, repo string) lean {
 	mode, _ := d.modeFor(r, runID, repo)
 	pace, _ := d.paceFor(r, runID, repo)
 	return lean{mode: mode, band: d.modeBand(r, mode), pace: pace, run: runID}
+}
+
+// urgentLean is the lean of a security or risky pick: no mode or cost-first pace shapes it, only urgent pace does, and
+// only the order of the models that fit.
+func (d *Daemon) urgentLean(r store.Reader, runID, repo string) lean {
+	ln := lean{run: runID}
+	if p, _ := d.paceFor(r, runID, repo); p == paceUrgent {
+		ln.pace = p
+	}
+	return ln
 }
 
 // leanOr fills a zero lean with the effective one for a run and a repo: helpers that take a lean use it

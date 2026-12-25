@@ -1288,7 +1288,7 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, repo, number, url
 		}
 	}
 	urgentNote := ""
-	if skipped := d.urgentReviewSkipped(r, self.RunId, repo, last.Size, steps > 0); len(skipped) > 0 {
+	if skipped := d.urgentReviewSkipped(r, self.RunId, repo, last.Size, steps > 0, relayHasFindings(last)); len(skipped) > 0 {
 		urgentNote = "; urgent skipped: " + strings.Join(skipped, ", ")
 	}
 	return head + fmt.Sprintf("SETTLED: %s (%s); %d finding(s): %d agreed, %d other, %d disagreed (%d blocking declined); %s%s%s",
