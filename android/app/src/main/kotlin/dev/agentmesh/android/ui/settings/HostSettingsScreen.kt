@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.net.toJson
 import dev.agentmesh.android.net.toValue
+import dev.agentmesh.android.ui.ConfirmDialog
 import dev.agentmesh.android.ui.SectionHeader
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.inScaffold
@@ -172,6 +173,57 @@ private fun SettingRow(s: Setting, modifier: Modifier = Modifier, focused: Boole
     }
 }
 
+private sealed interface SettingConfirm {
+    data object Reset : SettingConfirm
+    data class Clear(val value: JsonElement) : SettingConfirm
+}
+
+private fun resetReason(s: Setting): String {
+    val control = controlFor(s.schema.type, s.schema.choicesList)
+    val current = valuePreview(control, s.value.toJson(), ::displayChord)
+    val fallback = valuePreview(control, s.default.toJson(), ::displayChord)
+    val maintainers = s.defaultSource.startsWith("maintainers:")
+    val secret = isSecretName(s)
+    return when {
+        current.isNotEmpty() && fallback.isNotEmpty() -> if (secret) {
+            t("Replaces “{current}” with the default ({fallback}). The stored secret itself stays.", "current" to current, "fallback" to fallback)
+        } else {
+            t("Replaces “{current}” with the default ({fallback}).", "current" to current, "fallback" to fallback)
+        }
+        current.isNotEmpty() && maintainers -> if (secret) {
+            t("Removes “{current}” and follows the maintainers’ default. The stored secret itself stays.", "current" to current)
+        } else {
+            t("Removes “{current}” and follows the maintainers’ default.", "current" to current)
+        }
+        current.isNotEmpty() -> if (secret) {
+            t("Removes “{current}” and leaves it unset. The stored secret itself stays.", "current" to current)
+        } else {
+            t("Removes “{current}” and leaves it unset.", "current" to current)
+        }
+        fallback.isNotEmpty() -> if (secret) {
+            t("Replaces the empty value you set with the default ({fallback}). The stored secret itself stays.", "fallback" to fallback)
+        } else {
+            t("Replaces the empty value you set with the default ({fallback}).", "fallback" to fallback)
+        }
+        maintainers -> if (secret) {
+            t("Clears what you set and follows the maintainers’ default. The stored secret itself stays.")
+        } else {
+            t("Clears what you set and follows the maintainers’ default.")
+        }
+        else -> if (secret) {
+            t("Clears what you set and falls back to the default. The stored secret itself stays.")
+        } else {
+            t("Clears what you set and falls back to the default.")
+        }
+    }
+}
+
+private fun clearReason(s: Setting, current: String): String = if (isSecretName(s)) {
+    t("Removes “{current}” and leaves it empty. The stored secret itself stays.", "current" to current)
+} else {
+    t("Removes “{current}” and leaves it empty.", "current" to current)
+}
+
 @Composable
 private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Setting>, keyboard: Boolean, onClose: () -> Unit) {
     val control = remember(s.key) { controlFor(s.schema.type, s.schema.choicesList) }
@@ -180,6 +232,7 @@ private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Sett
     var picked by remember(s.key) { mutableStateOf(s.value.toJson().asStrings().toSet()) }
     var error by remember(s.key) { mutableStateOf<String?>(null) }
     var busy by remember(s.key) { mutableStateOf(false) }
+    var confirm by remember(s.key) { mutableStateOf<SettingConfirm?>(null) }
     val scope = rememberCoroutineScope()
 
     fun send(block: suspend () -> Unit) {
@@ -240,16 +293,39 @@ private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Sett
                         is Parsed.Bad -> { error = p.error; return@TextButton }
                     }
                 }
-                send { runtime.setSetting(s.key, value.toValue()) }
+                if (asksOnReset(s) && !isEmptyValue(s.value.toJson()) && isEmptyValue(value)) {
+                    confirm = SettingConfirm.Clear(value)
+                } else {
+                    send { runtime.setSetting(s.key, value.toValue()) }
+                }
             }) { Text(t("Save")) }
         },
         dismissButton = {
             Row {
-                if (s.isSet) TextButton(enabled = !busy, onClick = { send { runtime.resetSetting(s.key) } }) { Text(if (s.defaultSource.startsWith("maintainers:")) t("Follow maintainers") else t("Reset to default")) }
+                if (s.isSet) TextButton(enabled = !busy, onClick = {
+                    if (asksOnReset(s)) confirm = SettingConfirm.Reset else send { runtime.resetSetting(s.key) }
+                }) { Text(if (s.defaultSource.startsWith("maintainers:")) t("Follow maintainers") else t("Reset to default")) }
                 TextButton(onClick = onClose) { Text(t("Cancel")) }
             }
         },
     )
+    when (val c = confirm) {
+        SettingConfirm.Reset -> ConfirmDialog(
+            t("Reset {name}?", "name" to labelOf(s)),
+            resetReason(s),
+            if (s.defaultSource.startsWith("maintainers:")) t("Follow maintainers") else t("Reset"),
+            onConfirm = { confirm = null; send { runtime.resetSetting(s.key) } },
+            onDismiss = { confirm = null },
+        )
+        is SettingConfirm.Clear -> ConfirmDialog(
+            t("Clear {name}?", "name" to labelOf(s)),
+            clearReason(s, valuePreview(control, s.value.toJson(), ::displayChord)),
+            t("Clear"),
+            onConfirm = { confirm = null; send { runtime.setSetting(s.key, c.value.toValue()) } },
+            onDismiss = { confirm = null },
+        )
+        null -> {}
+    }
 }
 
 /** A newer release is out (`Hello.update_available`): offers to install it. meshd verifies the signed release, installs it and restarts itself. */

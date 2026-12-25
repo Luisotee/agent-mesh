@@ -50,6 +50,7 @@ import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.ui.AgentAction
 import dev.agentmesh.android.ui.AgentActionDialog
+import dev.agentmesh.android.ui.ConfirmDialog
 import dev.agentmesh.android.ui.SectionHeader
 import dev.agentmesh.android.ui.SkeletonLines
 import dev.agentmesh.android.ui.chat.isReadOnlyDevice
@@ -139,6 +140,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
     var editing by remember { mutableStateOf<Editing?>(null) }
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<AgentAction.DeleteKnowledge?>(null) }
+    var revoking by remember { mutableStateOf<Triple<String, SecretGrant, String>?>(null) }
     LaunchedEffect(runtime.hostId, again) {
         try {
             val api = runtime.awaitApi()
@@ -277,9 +279,10 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                             if (g.repo.isEmpty() && g.dir.isEmpty()) where = t("{where} in a scratch directory", "where" to where)
                             if (g.decidedBy.isNotEmpty()) where = t("{where}, by {name}", "where" to where, "name" to g.decidedBy)
                             item(key = "s:${s.name}:g:${g.repo}:${g.branch}:${g.program}:${g.hostDaemonId}:${g.dir}") {
+                                val label = t("{grant} on {where}", "grant" to grantLabel(g), "where" to where)
                                 GrantRow(
-                                    "knowledge-grant-${s.name}", t("{grant} on {where}", "grant" to grantLabel(g), "where" to where),
-                                    onRevoke = { scope.launch { try { runtime.awaitApi().revokeSecretGrant(s.name, g); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } } },
+                                    "knowledge-grant-${s.name}", label,
+                                    onRevoke = { revoking = Triple(s.name, g, label) },
                                 )
                             }
                         }
@@ -298,6 +301,18 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
     }
     guidanceScope?.let { sc -> GuidanceDialog(runtime, sc, canAct, onClose = { guidanceScope = null }, onChanged = { again++ }) }
     deleting?.let { a -> AgentActionDialog(runtime, a) { ok -> deleting = null; if (ok) again++ } }
+    revoking?.let { (name, grant, label) ->
+        ConfirmDialog(
+            t("Revoke access to “{name}”?", "name" to name),
+            t("Approved for {grant}. It will have to ask again before using it.", "grant" to label),
+            t("Revoke"),
+            onConfirm = {
+                revoking = null
+                scope.launch { try { runtime.awaitApi().revokeSecretGrant(name, grant); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } }
+            },
+            onDismiss = { revoking = null },
+        )
+    }
 }
 
 @Composable

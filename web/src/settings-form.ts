@@ -53,6 +53,40 @@ export function controlFor(type: string, choices: string[]): Control {
   }
 }
 
+/** Whether a setting names a secret in the knowledge store. */
+export function isSecretName(key: string, summary = ''): boolean {
+  const last = key.split('.').pop() ?? key
+  return last === 'secret' || last.endsWith('_secret') || last === 'secret_name' || summary.toLowerCase().includes('secret in the knowledge store')
+}
+
+/** Whether resetting a setting can lose something the user typed or bound, or a secret's name. */
+export function asksOnReset(s: { key: string; schema?: { type: string; choices: string[]; summary: string } }): boolean {
+  if (isSecretName(s.key, s.schema?.summary ?? '')) return true
+  const kind = controlFor(s.schema?.type ?? 'json', s.schema?.choices ?? []).kind
+  return kind !== 'bool' && kind !== 'select' && kind !== 'multi'
+}
+
+/** Whether `v` holds nothing (undefined, null, empty string, empty array or empty object). */
+export function isEmptyValue(v: unknown): boolean {
+  if (v === undefined || v === null) return true
+  if (typeof v === 'string') return v.trim() === ''
+  if (Array.isArray(v)) return v.length === 0
+  if (typeof v === 'object') return Object.keys(v).length === 0
+  return false
+}
+
+/** Short single-line preview of `v`, or empty when `v` holds nothing. */
+export function valuePreview(c: Control, v: unknown, formatChord = (chord: string) => chord): string {
+  if (isEmptyValue(v)) return ''
+  let raw: string
+  if (c.kind === 'lines' && Array.isArray(v)) raw = v.map(String).join(', ')
+  else if (c.kind === 'json') raw = JSON.stringify(v)
+  else if (c.kind === 'shortcut') raw = formatChord(String(v))
+  else raw = toText(c, v)
+  const oneLine = raw.replace(/\s+/g, ' ').trim()
+  return oneLine.length > 80 ? `${oneLine.slice(0, 79)}…` : oneLine
+}
+
 /** A value as the text of a field. */
 export function toText(c: Control, v: unknown): string {
   switch (c.kind) {
