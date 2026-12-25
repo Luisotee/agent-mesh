@@ -14,7 +14,7 @@ import (
 // userHZ is what /proc/<pid>/stat counts its start time in, 100 on Linux whatever the kernel's own HZ.
 const userHZ = 100
 
-// snapshotLivePaths reads the command line, start time, working directory, executable and open files of every process
+// snapshotLivePaths reads the command line, start time, working directory, executable, open and mapped files of every process
 // of the daemon's user from /proc.
 func snapshotLivePaths() livePaths {
 	entries, err := os.ReadDir("/proc")
@@ -62,6 +62,16 @@ func snapshotLivePaths() livePaths {
 			for _, fd := range fds {
 				if p, err := os.Readlink(filepath.Join(base, "fd", fd.Name())); err == nil && filepath.IsAbs(p) {
 					pp = append(pp, filepath.Clean(p))
+				}
+			}
+		}
+		// A loaded library is mapped, and its file closed.
+		if b, err := os.ReadFile(filepath.Join(base, "maps")); err == nil {
+			last := ""
+			for line := range strings.Lines(string(b)) {
+				if i := strings.IndexByte(line, '/'); i >= 0 && line[i:] != last {
+					last = line[i:]
+					pp = append(pp, strings.TrimSuffix(strings.TrimSpace(last), " (deleted)"))
 				}
 			}
 		}

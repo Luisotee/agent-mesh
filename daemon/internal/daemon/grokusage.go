@@ -32,12 +32,17 @@ func (d *Daemon) fetchGrokRateLimits(ctx context.Context, env map[string]string)
 	if !ok {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "usage", "--json")
 	if env == nil {
 		env = d.cliBaseEnv()
 	}
+	// Nobody signed in to a home without grok's folder, and in such a home (a throwaway daemon's) this command would only
+	// unpack grok's runtime, 387 MB (seen on 2.0.21). The folder and not its auth.json, which some logins don't write.
+	if !pathExists(cursor.GrokHome(env)) {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "usage", "--json")
 	cmd.Env = envSlice(env)
 	group := proc.Isolate(cmd, true) // its own process group: a timeout kills helpers it spawned, not just the child
 	cmd.Cancel = group.Kill

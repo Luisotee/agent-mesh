@@ -7,6 +7,7 @@
 - [Configuration, costs and privacy](configuration.md): the mode and settings, your guidance and knowledge store, what it costs, what bug reports and feature requests send.
 - [Languages](languages.md): which the interfaces carry, how a text is written so it can be translated, and what checks it.
 - [Web chat apps as a pool](webapps.md): using the Gemini app's own quota through a cheap courier in your browser: opt-in, what it can reach, limits and fallbacks.
+- [Give disk space back to Windows](wsl-disk.md): why `C:` stays full under WSL after a cleanup, and how to compact WSL's disk file.
 - [OpenCode 2](opencode-2.md): running 2.x beside 1.x, how to upgrade without breaking your 1.x sessions, and the risks.
 - [Relay](relay.md): reaching a host that has no open port, the hosted relay that works out of the box, and the public open-relay mode.
 - [Privacy and the hosted relay](relay-privacy.md): what the hosted relay carries and cannot read, what it keeps, and what it sees.

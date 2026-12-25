@@ -1065,7 +1065,7 @@ func (d *Daemon) lockedRemoveWorktree(ctx context.Context, agentID, repo, worktr
 }
 
 // removeWorktreePath removes a worktree when it is clean and deletes its branch unless it holds work. Nothing
-// is ever forced: a dirty worktree, or one git refuses to remove, stays. A plain agent's branch also goes once what it
+// is ever forced: a dirty worktree, one with ignored data (ignoredData), or one git refuses to remove, stays. A plain agent's branch also goes once what it
 // holds is in the repo's default branch (it was merged: its run and branch are made at each "New agent", and nothing
 // else would ever clear them).
 func (d *Daemon) removeWorktreePath(ctx context.Context, agentID, repo, worktree, branch, baseCommit string, peer, plain bool) *v1.WorktreeOutcome {
@@ -1105,6 +1105,11 @@ func (d *Daemon) removeWorktreePath(ctx context.Context, agentID, repo, worktree
 		o.Reason = "uncommitted changes: the worktree and its branch stay"
 		return o
 	default:
+		// Deleting a run or an agent goes on without its row, so the answer says what stays, where, and how it goes.
+		if why := ignoredData(ctx, repo, worktree); why != "" {
+			o.Reason = fmt.Sprintf("%s: the worktree and its branch stay (`%s` removes it)", why, removeCommand(repo, worktree))
+			return o
+		}
 		if _, err := git(ctx, repo, "worktree", "remove", worktree); err != nil {
 			o.Reason = "git would not remove it: " + firstLine(err.Error())
 			return o
