@@ -358,7 +358,7 @@ func (d *Daemon) patientPickWait(r store.Reader, ln lean, kind, model string) pe
 			return peakChoice{}
 		}
 		// A GPU hold can end early (its job exits), so the round looks again soon rather than at the hold's TTL.
-		return peakChoice{kind: kind, model: model, releaseAt: now.Add(patientRoundPoll), patient: "waits for its engine (" + why + ")"}
+		return peakChoice{kind: kind, model: model, releaseAt: now.Add(patientRoundPoll), patient: "waits for its engine (" + why + ")", locals: []string{model}}
 	}
 	if !d.costFreeRoute(r, kind, model) {
 		return peakChoice{}

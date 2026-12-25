@@ -1887,6 +1887,10 @@ func (d *Daemon) nextAfterUnavailable(r store.Reader, a *v1.Agent, model, effort
 	if a.AccountPinned {
 		pin = a.Account
 	}
+	chain, _ = d.patientAgentChain(r, a, chain, pin)
+	if len(chain) == 0 {
+		return pickOn{}, nil, nil
+	}
 	if chain = d.orderYieldChain(r, a.Kind, chain, a.RunId); len(chain) == 0 {
 		return pickOn{}, nil, nil
 	}

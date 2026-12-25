@@ -1131,6 +1131,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			d.webTried.Store(ask.Id, true)
 		}
 		d.peakUntil.Store(ask.Id, d.nextLook(waits, false))
+		d.keepRoundSlot(ask.Id, ask.RunId, ask.Repo, waits)
 		queued, qerr := d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
 			return d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, false, false)
 		}, none.Error())

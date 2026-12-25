@@ -46,6 +46,7 @@ func (d *Daemon) roundPeak(r store.Reader, reviewers string, picks []reviewerPic
 		}
 	}
 	var out peakChoice
+	var locals []string
 	for i, p := range picks {
 		if running[i] != "" || named[p.Kind+":"+p.Model] {
 			continue
@@ -57,22 +58,36 @@ func (d *Daemon) roundPeak(r store.Reader, reviewers string, picks []reviewerPic
 		if !pk.ok() && !relay {
 			pk = d.patientPickWait(r, ln, p.Kind, p.Model)
 		}
+		locals = append(locals, pk.locals...)
 		if pk.ok() && pk.releaseAt.After(out.releaseAt) {
 			out = pk
 		}
 	}
+	out.locals = locals
 	return out
 }
 
-// keepRoundSlot keeps a local slot for a patient review round queued for it between its looks (patientPickWait), so a
-// normal pick leaves it alone (localHeldForPatient) until the round runs or the reservation expires. Any other wait
-// clears an earlier reservation.
+// keepRoundSlot keeps the local slots a patient review round is queued for between its looks (patientPickWait), so a
+// normal pick leaves them alone (localHeldForPatient) until the round runs or the reservations expire. Any earlier
+// reservation of the round that is no longer waited for is cleared.
 func (d *Daemon) keepRoundSlot(askID, runID, repo string, peak peakChoice) {
-	if peak.patient != "" && d.isLocal(peak.kind, peak.model) {
-		d.patientWait.Store(queuedSlotKey(askID), patientReminder{local: peak.model, run: runID, repo: repo, at: d.now(), notified: true})
-		return
+	prefix := queuedSlotKey(askID)
+	keep := map[string]bool{}
+	for _, local := range peak.locals {
+		key := prefix + ":" + local
+		if keep[key] {
+			continue
+		}
+		keep[key] = true
+		d.patientWait.Store(key, patientReminder{local: local, run: runID, repo: repo, at: d.now(), notified: true})
 	}
-	d.patientWait.Delete(queuedSlotKey(askID))
+	d.patientWait.Range(func(k, _ any) bool {
+		key, ok := k.(string)
+		if ok && strings.HasPrefix(key, prefix) && !keep[key] {
+			d.patientWait.Delete(key)
+		}
+		return true
+	})
 }
 
 // nextLook is when a queued round is looked at again: at the end of what it waits for, and after patientRoundPoll at
@@ -337,7 +352,7 @@ func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
 	if ctx.Err() != nil || errors.Is(err, errPeakWait) {
 		return // the daemon is stopping (the next one takes it up), or the window is still open
 	}
-	d.patientWait.Delete(queuedSlotKey(a.Id)) // the round started: the slot is an agent's now
+	d.forgetQueuedSlot(a.Id) // the round started: the slots are agents' now
 	if err != nil {
 		var ce *connect.Error
 		why := err.Error()

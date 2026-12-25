@@ -493,16 +493,20 @@ type peakChoice struct {
 	patient string
 	// limit: every model that could review is at a limit, on any pace; patient names this one, the first back.
 	limit bool
+	// locals are the patient local models waited for (patientPickWait): each keeps its slot reserved while a round is queued.
+	locals []string
 }
 
 func (p peakChoice) ok() bool { return p.model != "" }
 
 // sooner is the one of two peak choices whose window ends first; a zero one never wins.
 func (p peakChoice) sooner(q peakChoice) peakChoice {
+	out := p
 	if !p.ok() || q.ok() && q.releaseAt.Before(p.releaseAt) {
-		return q
+		out = q
 	}
-	return p
+	out.locals = append(append([]string(nil), p.locals...), q.locals...)
+	return out
 }
 
 // peakOf is model's open peak window, zero (not ok) outside one.
