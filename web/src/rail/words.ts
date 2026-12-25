@@ -1,5 +1,5 @@
 import { exitKind, isLead, isStandbyPlanner } from '@/derive'
-import { AgentWaitKind } from '@/gen/agentmesh/v1/mesh_pb'
+import { AgentWaitKind, type AgentWait } from '@/gen/agentmesh/v1/mesh_pb'
 import { PermissionKind } from '@/gen/agentmesh/v1/mesh_pb'
 import { AgentPhase, AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { HostState } from '@/store'
@@ -35,14 +35,20 @@ export function roleName(a: Agent): string {
   }
 }
 
+/** The agent an idle one waits on, when it is known here. */
+export const waitedOn = (s: HostState, w: AgentWait): Agent | undefined => s.agents[w.fromId] ?? (w.from ? Object.values(s.agents).find((x) => x.name === w.from) : undefined)
+/** What an agent is called: its title, its run's when it leads one, else its short name. */
+export const titleOf = (s: HostState, a: Agent): string => (!a.title && a.role === AgentRole.ROOT && s.runs[a.runId]?.title) || shortName(a)
+
 /** What an agent does, in a word or a few: never the tool it is in. */
 export function doing(s: HostState, lists: Lists, a: Agent): string {
   const view = lists.views[a.id]
   const wait = s.agentWaits[a.id]
-  const on = (who: string) => {
-    if (who === 'user') return en('Waiting on you')
-    const o = Object.values(s.agents).find((x) => x.id === who || x.name === who)
-    return o ? (isLead(o) ? en('Waiting on the lead') : en('Waiting on {who}', { who: shortName(o) })) : who ? en('Waiting on {who}', { who }) : en('Waiting')
+  const on = (w: AgentWait) => {
+    if (w.from === 'user') return en('Waiting on you')
+    const o = waitedOn(s, w)
+    if (o && isLead(o) && o.id === a.parentId) return en('Waiting on the lead')
+    return o || w.from ? en('Waiting on {who}', { who: o ? titleOf(s, o) : w.from }) : en('Waiting')
   }
   if (view?.stage === 'needs') return en('Needs you')
   // Its builder carries the plan out; it is there for questions about it.
@@ -53,13 +59,22 @@ export function doing(s: HostState, lists: Lists, a: Agent): string {
   if (a.state === AgentState.STARTING) return en('Starting')
   if (view?.stage === 'done' || a.state === AgentState.EXITED || a.state === AgentState.RETIRED) return en('Finished')
   if (a.state === AgentState.UNKNOWN) return en('Quiet')
-  if (a.state === AgentState.IDLE) {
-    if (view && view.workers > 0) return view.workers === 1 ? en('Waiting on {n} agent', { n: view.workers }) : en('Waiting on {n} agents', { n: view.workers })
+  // Of no kind: what it waits on is not known yet, and it keeps the word of its turn.
+  if (a.state === AgentState.IDLE && wait?.kind !== AgentWaitKind.UNSPECIFIED) {
+    const agents = view?.workers ?? 0
+    if (wait?.kind === AgentWaitKind.AGENTS && agents <= 1 && wait.from) return on(wait)
+    if (agents > 0) return agents === 1 ? en('Waiting on 1 agent') : en('Waiting on {n} agents', { n: agents })
     switch (wait?.kind) {
       case AgentWaitKind.DIALOG: return en('Needs you')
       case AgentWaitKind.BACKGROUND: return view?.stage === 'checks' ? en('Checks') : en('Waiting on a job')
-      case AgentWaitKind.DECLARED: return waitUntil(wait) ? en('Continues {time}', { time: shortTime(waitUntil(wait)!) }) : on(wait.from)
-      case AgentWaitKind.ANSWER: return on(wait.from)
+      case AgentWaitKind.DECLARED: return waitUntil(wait) ? en('Continues {time}', { time: shortTime(waitUntil(wait)!) }) : on(wait)
+      case AgentWaitKind.ANSWER: return on(wait)
+      case AgentWaitKind.SUBAGENT: return en('Waiting on a subagent')
+      case AgentWaitKind.ASK: return en('Waiting for an answer')
+      case AgentWaitKind.QUEUED: return en('Waiting in a queue')
+      case AgentWaitKind.NEXT_TASK: return en('Next task queued')
+      case AgentWaitKind.CONTINUING: return en('Continuing')
+      case AgentWaitKind.NO_REPORT: return en('No report yet')
       case AgentWaitKind.REPORTED: return en('Finished')
       default: return en('Idle')
     }

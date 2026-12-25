@@ -174,15 +174,19 @@ class HostRefresher(
         }
         try {
             val api = api() ?: return
+            val asked = state().agentWaits
             val rows = api.listAgentWaits()
             if (stopped || epoch.get() != e0) return
             waitsComplained.set(false)
-            update { withAgentWaits(it, rows) }
+            update { withAgentWaits(it, rows, asked) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // An older host doesn't know the action; said once. The words stay as they were.
-            if (epoch.get() == e0) complain(waitsComplained, "list what the idle agents wait on", e)
+            if (epoch.get() == e0) {
+                complain(waitsComplained, "list what the idle agents wait on", e)
+                update { withoutAgentWaits(it) }
+            }
         } finally {
             synchronized(lock) { if (waitsLoading == e0) waitsLoading = -1 }
             // What changed while the call was out is asked for once it is done (the desktop's `waitsAgain`).

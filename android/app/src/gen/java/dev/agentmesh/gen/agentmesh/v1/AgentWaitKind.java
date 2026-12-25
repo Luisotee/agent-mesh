@@ -7,8 +7,10 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * What an idle agent waits on, first match wins: a background command it started, a dialog on its screen, a wait it
- * declared, an answer to its question or plan, nothing (it reported), or a message.
+ * What an idle agent waits on: something it started or asked for that is still coming, a word from someone, or nothing
+ * (`REPORTED`, `MESSAGE`). First match wins, in this order: BACKGROUND, DIALOG, CONTINUING, SUBAGENT, DECLARED or ANSWER
+ * (what it told its parent), ASK, QUEUED, AGENTS, ANSWER (of anyone else), NEXT_TASK, NO_REPORT, REPORTED, MESSAGE. Only
+ * these last two are idle; a kind a client doesn't know is shown as idle too.
  * </pre>
  *
  * Protobuf enum {@code agentmesh.v1.AgentWaitKind}
@@ -22,7 +24,7 @@ public enum AgentWaitKind
   AGENT_WAIT_KIND_UNSPECIFIED(0),
   /**
    * <pre>
-   * A Claude background command is running; `detail` is its command line.
+   * A command it started is running (Claude, OpenCode and Antigravity: another CLI's can't be told); `detail` is its command line.
    * </pre>
    *
    * <code>AGENT_WAIT_KIND_BACKGROUND = 1;</code>
@@ -38,7 +40,8 @@ public enum AgentWaitKind
   AGENT_WAIT_KIND_DECLARED(2),
   /**
    * <pre>
-   * Its newest question or plan to its parent has no answer yet; `from` is who must answer, `detail` what it asked.
+   * A question or plan of its has no answer yet: its newest to its parent, or one to the user, another lead or a sibling;
+   * `from` is who must answer, `detail` what it asked.
    * </pre>
    *
    * <code>AGENT_WAIT_KIND_ANSWER = 3;</code>
@@ -69,6 +72,63 @@ public enum AgentWaitKind
    * <code>AGENT_WAIT_KIND_DIALOG = 6;</code>
    */
   AGENT_WAIT_KIND_DIALOG(6),
+  /**
+   * <pre>
+   * Agents it started are still at their work: `count` of them, `from` the one when it is one. An agent that waits on
+   * this one, or is stuck where only a person helps, is not counted: two that wait on each other are both idle.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_AGENTS = 7;</code>
+   */
+  AGENT_WAIT_KIND_AGENTS(7),
+  /**
+   * <pre>
+   * A question, a review round or research it asked for is being answered; `detail` is what it asked.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_ASK = 8;</code>
+   */
+  AGENT_WAIT_KIND_ASK(8),
+  /**
+   * <pre>
+   * An ask of its waits its turn: for a local or free model, a web app's slot or room on the host; `detail` is what it asked.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_QUEUED = 9;</code>
+   */
+  AGENT_WAIT_KIND_QUEUED(9),
+  /**
+   * <pre>
+   * A task held for it is sent once another is done (`mesh send --after`); `detail` is that task's first line.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_NEXT_TASK = 10;</code>
+   */
+  AGENT_WAIT_KIND_NEXT_TASK(10),
+  /**
+   * <pre>
+   * A message is on its way to it, or it is being reopened: it goes on in a moment. Said for two minutes at most.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_CONTINUING = 11;</code>
+   */
+  AGENT_WAIT_KIND_CONTINUING(11),
+  /**
+   * <pre>
+   * Its turn or its wait ended with its task not reported on: it is asked to. Said for five minutes at most.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_NO_REPORT = 12;</code>
+   */
+  AGENT_WAIT_KIND_NO_REPORT(12),
+  /**
+   * <pre>
+   * A subagent in its own conversation still runs (Claude only).
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_SUBAGENT = 13;</code>
+   */
+  AGENT_WAIT_KIND_SUBAGENT(13),
   UNRECOGNIZED(-1),
   ;
 
@@ -78,7 +138,7 @@ public enum AgentWaitKind
   public static final int AGENT_WAIT_KIND_UNSPECIFIED_VALUE = 0;
   /**
    * <pre>
-   * A Claude background command is running; `detail` is its command line.
+   * A command it started is running (Claude, OpenCode and Antigravity: another CLI's can't be told); `detail` is its command line.
    * </pre>
    *
    * <code>AGENT_WAIT_KIND_BACKGROUND = 1;</code>
@@ -94,7 +154,8 @@ public enum AgentWaitKind
   public static final int AGENT_WAIT_KIND_DECLARED_VALUE = 2;
   /**
    * <pre>
-   * Its newest question or plan to its parent has no answer yet; `from` is who must answer, `detail` what it asked.
+   * A question or plan of its has no answer yet: its newest to its parent, or one to the user, another lead or a sibling;
+   * `from` is who must answer, `detail` what it asked.
    * </pre>
    *
    * <code>AGENT_WAIT_KIND_ANSWER = 3;</code>
@@ -125,6 +186,63 @@ public enum AgentWaitKind
    * <code>AGENT_WAIT_KIND_DIALOG = 6;</code>
    */
   public static final int AGENT_WAIT_KIND_DIALOG_VALUE = 6;
+  /**
+   * <pre>
+   * Agents it started are still at their work: `count` of them, `from` the one when it is one. An agent that waits on
+   * this one, or is stuck where only a person helps, is not counted: two that wait on each other are both idle.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_AGENTS = 7;</code>
+   */
+  public static final int AGENT_WAIT_KIND_AGENTS_VALUE = 7;
+  /**
+   * <pre>
+   * A question, a review round or research it asked for is being answered; `detail` is what it asked.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_ASK = 8;</code>
+   */
+  public static final int AGENT_WAIT_KIND_ASK_VALUE = 8;
+  /**
+   * <pre>
+   * An ask of its waits its turn: for a local or free model, a web app's slot or room on the host; `detail` is what it asked.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_QUEUED = 9;</code>
+   */
+  public static final int AGENT_WAIT_KIND_QUEUED_VALUE = 9;
+  /**
+   * <pre>
+   * A task held for it is sent once another is done (`mesh send --after`); `detail` is that task's first line.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_NEXT_TASK = 10;</code>
+   */
+  public static final int AGENT_WAIT_KIND_NEXT_TASK_VALUE = 10;
+  /**
+   * <pre>
+   * A message is on its way to it, or it is being reopened: it goes on in a moment. Said for two minutes at most.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_CONTINUING = 11;</code>
+   */
+  public static final int AGENT_WAIT_KIND_CONTINUING_VALUE = 11;
+  /**
+   * <pre>
+   * Its turn or its wait ended with its task not reported on: it is asked to. Said for five minutes at most.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_NO_REPORT = 12;</code>
+   */
+  public static final int AGENT_WAIT_KIND_NO_REPORT_VALUE = 12;
+  /**
+   * <pre>
+   * A subagent in its own conversation still runs (Claude only).
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_SUBAGENT = 13;</code>
+   */
+  public static final int AGENT_WAIT_KIND_SUBAGENT_VALUE = 13;
 
 
   @java.lang.Override
@@ -154,6 +272,13 @@ public enum AgentWaitKind
       case 4: return AGENT_WAIT_KIND_REPORTED;
       case 5: return AGENT_WAIT_KIND_MESSAGE;
       case 6: return AGENT_WAIT_KIND_DIALOG;
+      case 7: return AGENT_WAIT_KIND_AGENTS;
+      case 8: return AGENT_WAIT_KIND_ASK;
+      case 9: return AGENT_WAIT_KIND_QUEUED;
+      case 10: return AGENT_WAIT_KIND_NEXT_TASK;
+      case 11: return AGENT_WAIT_KIND_CONTINUING;
+      case 12: return AGENT_WAIT_KIND_NO_REPORT;
+      case 13: return AGENT_WAIT_KIND_SUBAGENT;
       default: return null;
     }
   }

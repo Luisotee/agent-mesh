@@ -232,4 +232,23 @@ public interface OverviewAgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTitleBytes();
+
+  /**
+   * <pre>
+   * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+   * @return Whether the wait field is set.
+   */
+  boolean hasWait();
+  /**
+   * <pre>
+   * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+   * @return The wait.
+   */
+  dev.agentmesh.gen.agentmesh.v1.AgentWait getWait();
 }

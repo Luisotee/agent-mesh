@@ -925,7 +925,10 @@ impl Keeper {
         }
         match what {
             Reading::Waiting => read!(self.api.list_waiting(ListWaitingRequest::default()), |k: &mut Self, r: crate::proto::ListWaitingResponse| k.state.set_waiting(r.waiting)),
-            Reading::Waits => read!(self.api.list_agent_waits(ListAgentWaitsRequest::default()), |k: &mut Self, r: crate::proto::ListAgentWaitsResponse| k.state.set_agent_waits(r.waits)),
+            Reading::Waits => {
+                let asked = self.state.agent_waits.clone();
+                read!(self.api.list_agent_waits(ListAgentWaitsRequest::default()), move |k: &mut Self, r: crate::proto::ListAgentWaitsResponse| k.state.set_agent_waits(r.waits, &asked));
+            }
             Reading::Permissions => {
                 read!(self.api.list_permissions(ListPermissionsRequest::default()), |k: &mut Self, r: crate::proto::ListPermissionsResponse| k.state.set_permissions(r.permissions));
             }
@@ -958,6 +961,9 @@ impl Keeper {
         self.reading.remove(&what);
         if what == Reading::Waiting {
             self.waiting_failed = failed.is_some();
+        }
+        if what == Reading::Waits && failed.is_some() {
+            self.state.agent_waits_failed();
         }
         match failed {
             Some(e) if self.complained.insert(what) => self.state.note(format!("couldn't read {what:?}: {e}")), // lang:ok: the connection's log stays English
