@@ -51,6 +51,10 @@ import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.Block
 import dev.agentmesh.android.chat.messageTime
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
+import dev.agentmesh.android.lang.tr
 import dev.agentmesh.android.net.ApiException
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.android.ui.LocalTone
@@ -68,8 +72,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
-
 /** What the card may offer, and what the host says of going back there: nothing yet, its answer, or why it has none. */
 data class Preview(val value: PreviewRewindResponse? = null, val error: String = "") {
     private val talkOk = value == null || value.conversationUnavailable.isEmpty()
@@ -81,7 +83,7 @@ data class Preview(val value: PreviewRewindResponse? = null, val error: String =
     }
 }
 
-private val CHOICES = listOf(RewindWhat.REWIND_WHAT_CONVERSATION to "Conversation", RewindWhat.REWIND_WHAT_FILES to "Files", RewindWhat.REWIND_WHAT_BOTH to "Both")
+private val CHOICES = listOf(RewindWhat.REWIND_WHAT_CONVERSATION to en("Conversation"), RewindWhat.REWIND_WHAT_FILES to en("Files"), RewindWhat.REWIND_WHAT_BOTH to en("Both"))
 
 /** A line across the chat in the project's colour. */
 @Composable
@@ -99,13 +101,13 @@ fun MarkedLine(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 fun WentBack(runtime: HostRuntime, rewind: Rewind, skewMs: Long, now: Long, scope: CoroutineScope, note: (String) -> Unit, onDone: () -> Unit) {
     var busy by remember(rewind.id) { mutableStateOf(false) }
     val at = messageTime(rewind.time.toMillis() - skewMs, now)
-    val says = if (rewind.what == RewindWhat.REWIND_WHAT_FILES) "Files went back to before ${messageTime(rewind.at.toMillis() - skewMs, now)}, at $at" else "You went back here at $at"
+    val says = if (rewind.what == RewindWhat.REWIND_WHAT_FILES) t("Files went back to before {before}, at {when}", "before" to messageTime(rewind.at.toMillis() - skewMs, now), "when" to at) else t("You went back here at {when}", "when" to at)
     // What can't come back of it, and whether anything can.
     val stuck = rewind.undoUnavailable.isNotEmpty()
     Column(Modifier.fillMaxWidth().testTag("went-back"), horizontalAlignment = Alignment.CenterHorizontally) {
         MarkedLine {
             Text(
-                says + if (rewind.files > 0) ", ${count(rewind.files, "file", "files")}" else "",
+                says + if (rewind.files > 0) ", " + tn("{n} file", "{n} files", rewind.files) else "",
                 Modifier.widthIn(max = 300.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
             )
@@ -118,7 +120,7 @@ fun WentBack(runtime: HostRuntime, rewind: Rewind, skewMs: Long, now: Long, scop
                 scope.launch {
                     try {
                         val res = runtime.connectedApi().undoRewind(rewind.agentId, rewind.id)
-                        if (res.leftCount > 0) note("Left as they are: ${res.leftList.joinToString()}")
+                        if (res.leftCount > 0) note(t("Left as they are: {files}", "files" to res.leftList.joinToString()))
                         onDone()
                     } catch (e: CancellationException) {
                         throw e
@@ -129,7 +131,7 @@ fun WentBack(runtime: HostRuntime, rewind: Rewind, skewMs: Long, now: Long, scop
                     }
                 }
             },
-        ) { Text(if (stuck) "Put files back" else "Put it back") }
+        ) { Text(if (stuck) t("Put files back") else t("Put it back")) }
     }
 }
 
@@ -175,7 +177,7 @@ fun GoBackCard(
     val files = what != RewindWhat.REWIND_WHAT_CONVERSATION
     val working = agent.terminalId.isNotEmpty() && agent.adoptedPid == 0 &&
         (agent.state == AgentState.AGENT_STATE_WORKING || agent.state == AgentState.AGENT_STATE_UNKNOWN || agent.state == AgentState.AGENT_STATE_NEEDS_INPUT)
-    val role = if (agent.parentId.isEmpty()) "lead" else "agent"
+    val lead = agent.parentId.isEmpty()
     val time = if (chosen.at > 0) messageTime(chosen.at - skewMs, now) else ""
 
     fun confirm() {
@@ -187,7 +189,7 @@ fun GoBackCard(
             fun refusal(e: Exception) = (e as? ApiException)?.code == Code.FAILED_PRECONDITION
             try {
                 val api = runtime.connectedApi()
-                if (working && !api.interruptAgent(agent.id)) error("Esc is sent, but it hasn't stopped yet: see its terminal.")
+                if (working && !api.interruptAgent(agent.id)) error(t("Esc is sent, but it hasn't stopped yet: see its terminal."))
                 sent = true
                 // The host may hear of a turn's end a moment after it stopped.
                 var tries = if (working) 3 else 1
@@ -196,7 +198,7 @@ fun GoBackCard(
                         val kept = if (include && files) p?.keptList?.map { it.path }.orEmpty() else emptyList()
                         val res = api.rewindAgent(agent.id, entry.id, what, at, kept)
                         if (res.text.isNotEmpty()) onText(res.text)
-                        if (res.leftCount > 0) note("Left as they are: ${res.leftList.joinToString()}")
+                        if (res.leftCount > 0) note(t("Left as they are: {files}", "files" to res.leftList.joinToString()))
                         busy = false
                         onClose()
                         onDone()
@@ -239,49 +241,49 @@ fun GoBackCard(
                             selected = w == what, onClick = { onWhat(w) }, enabled = !busy && preview?.allows(w) == true,
                             shape = SegmentedButtonDefaults.itemShape(i, CHOICES.size), modifier = Modifier.testTag("go-back-${label.lowercase()}"), icon = {},
                             colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.onSurface, activeContentColor = MaterialTheme.colorScheme.surface),
-                        ) { Text(label, maxLines = 1) }
+                        ) { Text(tr(label), maxLines = 1) }
                     }
                 }
-                if (time.isNotEmpty()) Text("Back to before your $time message", style = MaterialTheme.typography.labelMedium, color = muted)
-                if (preview == null) SkeletonLines("Looking at what would change", Modifier.fillMaxWidth(), lines = 2)
-                if (preview?.error?.isNotEmpty() == true) Amber("What would change can't be shown: ${preview.error}")
+                if (time.isNotEmpty()) Text(t("Back to before your {time} message", "time" to time), style = MaterialTheme.typography.labelMedium, color = muted)
+                if (preview == null) SkeletonLines(t("Looking at what would change"), Modifier.fillMaxWidth(), lines = 2)
+                if (preview?.error?.isNotEmpty() == true) Amber(t("What would change can't be shown: {why}", "why" to preview.error))
                 if (p != null && p.conversationUnavailable.isNotEmpty()) {
-                    Text("Conversation: ${p.conversationUnavailable}.", style = body, color = muted)
+                    Text(t("Conversation: {why}.", "why" to p.conversationUnavailable), style = body, color = muted)
                     TextButton(onClick = { onClose(); openTerminal() }) {
                         Icon(Lucide.SquareTerminal, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Open its terminal")
+                        Text(t("Open its terminal"))
                     }
                 }
-                if (p != null && p.filesUnavailable.isNotEmpty()) Amber("Files stay as they are: ${p.filesUnavailable}.")
+                if (p != null && p.filesUnavailable.isNotEmpty()) Amber(t("Files stay as they are: {why}.", "why" to p.filesUnavailable))
                 if (p != null && talks) {
                     Said(
-                        if (gone <= 1) "Your message and the replies to it go." else "$gone of your messages and the replies go.",
-                        if (gone <= 1 || time.isEmpty()) "It returns to the box." else "The $time one returns to the box.",
+                        if (gone <= 1) t("Your message and the replies to it go.") else tn("{n} of your messages and the replies go.", "{n} of your messages and the replies go.", gone),
+                        if (gone <= 1 || time.isEmpty()) t("It returns to the box.") else t("The {time} one returns to the box.", "time" to time),
                     )
                 }
                 if (p != null && files && p.filesUnavailable.isEmpty()) {
-                    Files(p, include, { include = it }, listed, { listed = !listed }, role, !busy)
+                    Files(p, include, { include = it }, listed, { listed = !listed }, lead, !busy)
                 }
                 if (p != null && p.approximate && files && p.filesUnavailable.isEmpty()) {
-                    Text("Nothing was recorded as that message was sent: files go back to how the turn before left them.", style = MaterialTheme.typography.labelMedium, color = muted)
+                    Text(t("Nothing was recorded as that message was sent: files go back to how the turn before left them."), style = MaterialTheme.typography.labelMedium, color = muted)
                 }
                 val stays = p?.let { stays(it, files) }.orEmpty()
-                if (stays.isNotEmpty()) Said("Stays:", stays)
-                if (working) Said("This $role is working.", "Going back ends its turn first.")
+                if (stays.isNotEmpty()) Said(t("Stays:"), stays)
+                if (working) Said(if (lead) t("This lead is working.") else t("This agent is working."), t("Going back ends its turn first."))
             }
             if (failed.isNotEmpty()) Amber(failed)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Lucide.History, null, Modifier.size(16.dp), tint = muted)
                 Text(
-                    if (talks && p?.conversationForGood == true) "OpenCode 1 can't bring the conversation back: only /redo in its terminal." else "You can put it back afterwards.",
+                    if (talks && p?.conversationForGood == true) t("OpenCode 1 can't bring the conversation back: only /redo in its terminal.") else t("You can put it back afterwards."),
                     style = MaterialTheme.typography.labelMedium, color = muted,
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onClose, enabled = !busy) { Text("Cancel", color = muted) }
+                TextButton(onClick = onClose, enabled = !busy) { Text(t("Cancel"), color = muted) }
                 Button(onClick = ::confirm, enabled = !busy && allowed && connected, modifier = Modifier.testTag("go-back-confirm")) {
-                    Text(if (busy) "Going back…" else if (working) "Stop and go back" else "Go back")
+                    Text(if (busy) t("Going back…") else if (working) t("Stop and go back") else t("Go back"))
                 }
             }
         }
@@ -318,33 +320,41 @@ private fun Lines(added: Int, removed: Int) {
 
 /** How many files go back, the list of them, and those kept for having changed outside the agent's turns. */
 @Composable
-private fun Files(p: PreviewRewindResponse, include: Boolean, onInclude: (Boolean) -> Unit, listed: Boolean, onListed: () -> Unit, role: String, enabled: Boolean) {
+private fun Files(p: PreviewRewindResponse, include: Boolean, onInclude: (Boolean) -> Unit, listed: Boolean, onListed: () -> Unit, lead: Boolean, enabled: Boolean) {
     val back: List<RewindFile> = if (include) p.filesList + p.keptList else p.filesList
     if (back.isEmpty()) {
-        Text("No file changed since then.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("No file changed since then."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else {
         Column {
             Row(Modifier.clickable(onClick = onListed).heightIn(min = 48.dp).testTag("go-back-files-count"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (back.size == 1) "1 file goes back" else "${back.size} files go back", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                Text(tn("{n} file goes back", "{n} files go back", back.size), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                 Lines(back.sumOf { it.added }, back.sumOf { it.removed })
-                Icon(if (listed) Lucide.ChevronDown else Lucide.ChevronRight, if (listed) "Hide the files" else "Show the files", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(if (listed) Lucide.ChevronDown else Lucide.ChevronRight, if (listed) t("Hide the files") else t("Show the files"), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (listed) back.forEach { f ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(f.path + if (f.created) " (removed)" else if (f.deleted) " (brought back)" else "", Modifier.weight(1f), style = dev.agentmesh.android.ui.MonoSmall)
-                    if (f.binary) Text("binary", style = dev.agentmesh.android.ui.MonoSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) else Lines(f.added, f.removed)
+                    Text(if (f.created) t("{path} (removed)", "path" to f.path) else if (f.deleted) t("{path} (brought back)", "path" to f.path) else f.path, Modifier.weight(1f), style = dev.agentmesh.android.ui.MonoSmall)
+                    if (f.binary) Text(t("binary"), style = dev.agentmesh.android.ui.MonoSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) else Lines(f.added, f.removed)
                 }
             }
         }
     }
     if (p.keptCount > 0) {
-        val then = if (include) "goes back too" else if (p.keptCount == 1) "kept as it is" else "kept as they are"
-        val who = if (p.keptCount == 1) "${p.getKept(0).path} was" else "${p.keptCount} files were"
+        val one = p.keptCount == 1
+        val changed = if (one) {
+            val path = p.getKept(0).path
+            if (lead) t("{path} was also changed outside this lead’s turns.", "path" to path) else t("{path} was also changed outside this agent’s turns.", "path" to path)
+        } else if (lead) {
+            tn("{n} files were also changed outside this lead’s turns.", "{n} files were also changed outside this lead’s turns.", p.keptCount)
+        } else {
+            tn("{n} files were also changed outside this agent’s turns.", "{n} files were also changed outside this agent’s turns.", p.keptCount)
+        }
+        val then = if (include) { if (one) t("It goes back too.") else t("They go back too.") } else if (one) t("It is kept as it is.") else t("They are kept as they are.")
         Surface(shape = RoundedCornerShape(14.dp), color = rail.need.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Amber("$who also changed outside this $role’s turns: $then") }
+                Box(Modifier.weight(1f)) { Amber("$changed $then") }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Include", style = MaterialTheme.typography.labelMedium, color = rail.needText)
+                    Text(t("Include"), style = MaterialTheme.typography.labelMedium, color = rail.needText)
                     Switch(
                         checked = include, onCheckedChange = onInclude, enabled = enabled, modifier = Modifier.testTag("go-back-include"),
                         colors = SwitchDefaults.colors(uncheckedThumbColor = rail.needText, uncheckedBorderColor = rail.needText, uncheckedTrackColor = rail.field),
@@ -357,8 +367,11 @@ private fun Files(p: PreviewRewindResponse, include: Boolean, onInclude: (Boolea
 
 /** What going back leaves as it is. */
 private fun stays(p: PreviewRewindResponse, files: Boolean): String = buildList {
-    if (p.commits > 0) add(count(p.commits, "commit", "commits") + if (p.commitsPushed > 0) " (${p.commitsPushed} pushed)" else "")
-    if (p.sentToCount > 0) add("what it sent to ${p.sentToList.joinToString()}")
-    if (p.workersCount > 0) add("the workers it started (${p.workersList.joinToString()})")
-    if (files) add("ignored files such as .env")
+    if (p.commits > 0) add(
+        if (p.commitsPushed > 0) tn("{n} commit ({pushed} pushed)", "{n} commits ({pushed} pushed)", p.commits, "pushed" to p.commitsPushed)
+        else tn("{n} commit", "{n} commits", p.commits),
+    )
+    if (p.sentToCount > 0) add(t("what it sent to {names}", "names" to p.sentToList.joinToString()))
+    if (p.workersCount > 0) add(t("the workers it started ({names})", "names" to p.workersList.joinToString()))
+    if (files) add(t("ignored files such as .env"))
 }.joinToString().let { if (it.isEmpty()) it else "$it." }

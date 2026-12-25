@@ -9,6 +9,7 @@ use agent_mesh_client::chat::ItemKind;
 use agent_mesh_client::proto::{Agent, InterruptAgentRequest, ListRewindsRequest, PreviewRewindRequest, PreviewRewindResponse, Rewind, RewindAgentRequest, RewindFile, RewindWhat, UndoRewindRequest};
 use agent_mesh_client::state::millis;
 use agent_mesh_client::words::said_at;
+use agent_mesh_client::{en, lang, t, tn};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, h_flex, v_flex};
@@ -17,7 +18,6 @@ use gpui_kit::*;
 
 use crate::chat_view::COLUMN;
 use crate::composer::can_stop;
-use crate::look;
 use crate::pages::kit;
 use crate::parts::{self, Tip as _};
 use crate::shell::Shell;
@@ -104,10 +104,6 @@ impl GoBack {
     }
 }
 
-fn count(n: usize, one: &str, many: &str) -> String {
-    if n == 1 { format!("1 {one}") } else { format!("{n} {many}") }
-}
-
 fn short(at: i64) -> String {
     said_at(at).map_or_else(String::new, |(short, _)| short)
 }
@@ -129,7 +125,7 @@ impl Shell {
     pub(crate) fn go_back(&mut self, entry: Option<&str>, keyboard: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(agent) = self.chat_agent() else { return };
         if agent.adopted_pid != 0 {
-            window.toast(Toast::said("This is your own session: go back in its terminal"), cx);
+            window.toast(Toast::said(t!("This is your own session: go back in its terminal")), cx);
             return;
         }
         let prompts = self.prompts();
@@ -138,7 +134,7 @@ impl Shell {
             None => prompts.last(),
         };
         let Some(prompt) = chosen else {
-            window.toast(Toast::said("There is no message of yours to go back to"), cx);
+            window.toast(Toast::said(t!("There is no message of yours to go back to")), cx);
             return;
         };
         self.nav.terminal = false;
@@ -283,7 +279,7 @@ impl Shell {
                 if working {
                     let stop = InterruptAgentRequest { agent: agent.clone(), ..Default::default() };
                     if !api.interrupt_agent(stop).await.map_err(|e| (true, kit::reason(&e.message)))?.stopped {
-                        return Err((true, "Esc is sent, but it hasn\u{2019}t stopped yet: see its terminal.".to_owned()));
+                        return Err((true, t!("Esc is sent, but it hasn\u{2019}t stopped yet: see its terminal.").to_owned()));
                     }
                 }
                 // The host may hear of a turn's end a moment after it stopped. Only a refusal is asked again: it changed
@@ -343,7 +339,7 @@ impl Shell {
 
     fn after_going_back(&mut self, agent: &str, left: &[String], window: &mut Window, cx: &mut Context<Self>) {
         if !left.is_empty() {
-            window.toast(Toast::said(format!("Left as they are: {}", left.join(", "))), cx);
+            window.toast(Toast::said(t!("Left as they are: {files}", files = left.join(", "))), cx);
         }
         if let Some(open) = self.open_chat.as_ref().filter(|c| c.agent == agent) {
             open.chat.reload();
@@ -413,15 +409,15 @@ impl Shell {
     pub(crate) fn render_went_back(&self, rewind: &Rewind, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let (when, at) = (short(millis(rewind.time)), short(millis(rewind.at)));
-        let mut says = if rewind.what() == RewindWhat::Files { format!("Files went back to before {at}, at {when}") } else { format!("You went back here at {when}") };
+        let mut says = if rewind.what() == RewindWhat::Files { t!("Files went back to before {before}, at {when}", before = at, when = when) } else { t!("You went back here at {when}", when = when) };
         if rewind.files > 0 {
-            says.push_str(&format!(" · {}", count(rewind.files as usize, "file", "files")));
+            says.push_str(&format!(" · {}", tn!("{n} file", "{n} files", rewind.files)));
         }
         // What can't come back of it, and whether anything can.
         let stuck = !rewind.undo_unavailable.is_empty();
         let button = (!stuck || rewind.files > 0).then(|| {
             let id = rewind.id.clone();
-            let label = if stuck { "Put files back" } else { "Put it back" };
+            let label = if stuck { t!("Put files back") } else { t!("Put it back") };
             let button = kit::button("put-back", label, None, cx).on_click(cx.listener(move |this, _, window, cx| this.put_back(id.clone(), window, cx)));
             kit::off(button, self.rewinds.putting)
         });
@@ -439,17 +435,17 @@ impl Shell {
         let chosen = prompts.iter().position(|p| p.entry == card.entry);
         let gone = chosen.map_or(1, |at| prompts.len() - at);
         let time = short(millis(card.at));
-        let role = if agent.parent_id.is_empty() { "lead".to_owned() } else { look::role_name(agent).to_lowercase() };
+        let lead = agent.parent_id.is_empty();
         let busy = card.busy;
         let working = can_stop(agent);
 
         let segment = |what: RewindWhat, id: &'static str, label: &'static str| {
             let on = card.what == what;
             let button = parts::plain(id, 8., on.then_some(rail.fg), cx)
-                .accessibility_label(label)
+                .accessibility_label(lang::tr(label).into_owned())
                 .px(px(18.))
                 .py(px(5.))
-                .child(div().text_size(px(13.5)).font_weight(FontWeight::BOLD).text_color(if on { rail.bg } else { rail.fg }).child(label))
+                .child(div().text_size(px(13.5)).font_weight(FontWeight::BOLD).text_color(if on { rail.bg } else { rail.fg }).child(lang::tr(label).into_owned()))
                 .on_click(cx.listener(move |this, _, _, cx| this.choose(what, cx)));
             kit::off(button, !card.allowed(what))
         };
@@ -459,9 +455,9 @@ impl Shell {
             .gap(px(2.))
             .rounded(px(11.))
             .bg(rail.soft)
-            .child(segment(RewindWhat::Conversation, "go-back-conversation", "Conversation"))
-            .child(segment(RewindWhat::Files, "go-back-files", "Files"))
-            .child(segment(RewindWhat::Both, "go-back-both", "Both"));
+            .child(segment(RewindWhat::Conversation, "go-back-conversation", en!("Conversation")))
+            .child(segment(RewindWhat::Files, "go-back-files", en!("Files")))
+            .child(segment(RewindWhat::Both, "go-back-both", en!("Both")));
         let head = h_flex()
             .w_full()
             .flex_wrap()
@@ -469,13 +465,13 @@ impl Shell {
             .justify_between()
             .gap(px(10.))
             .child(choices)
-            .child(div().text_size(px(12.5)).text_color(rail.muted).child(format!("Back to before your {time} message")));
+            .child(div().text_size(px(12.5)).text_color(rail.muted).child(t!("Back to before your {time} message", time = time)));
 
         let talk = card.talks().then(|| {
             let (lost, then) = if gone <= 1 {
-                ("Your message and the replies to it go.".to_owned(), "It returns to the box.".to_owned())
+                (t!("Your message and the replies to it go.").to_owned(), t!("It returns to the box.").to_owned())
             } else {
-                (format!("{gone} of your messages and the replies go."), format!("The {time} one returns to the box."))
+                (tn!("{n} of your messages and the replies go.", "{n} of your messages and the replies go.", gone), t!("The {time} one returns to the box.", time = time))
             };
             h_flex().flex_wrap().gap_x(px(8.)).child(div().font_weight(FontWeight::BOLD).child(lost)).child(div().text_color(rail.muted).child(then))
         });
@@ -483,25 +479,25 @@ impl Shell {
             |text: String| h_flex().w_full().items_start().gap(px(8.)).text_color(rail.needtx).child(parts::icon(IconName::TriangleAlert, 15.).mt(px(4.))).child(div().flex_1().min_w_0().child(text));
         let mut body: Vec<AnyElement> = Vec::new();
         match &card.preview {
-            None => body.push(h_flex().gap(px(8.)).text_color(rail.muted).child(parts::spinner(14., rail.muted)).child("Looking at what would change\u{2026}").into_any_element()),
-            Some(Err(why)) => body.push(amber(format!("What would change can\u{2019}t be shown: {why}")).into_any_element()),
+            None => body.push(h_flex().gap(px(8.)).text_color(rail.muted).child(parts::spinner(14., rail.muted)).child(t!("Looking at what would change\u{2026}")).into_any_element()),
+            Some(Err(why)) => body.push(amber(t!("What would change can\u{2019}t be shown: {why}", why = why)).into_any_element()),
             Some(Ok(p)) => {
                 if !p.conversation_unavailable.is_empty() {
-                    let open = kit::button("go-back-terminal", "Open its terminal", Some(IconName::SquareTerminal), cx).on_click(cx.listener(|this, _, _, cx| {
+                    let open = kit::button("go-back-terminal", t!("Open its terminal"), Some(IconName::SquareTerminal), cx).on_click(cx.listener(|this, _, _, cx| {
                         this.nav.terminal = true;
                         this.close_go_back(cx);
                     }));
-                    let says = div().flex_1().min_w_0().text_color(rail.muted).child(format!("Conversation: {}.", p.conversation_unavailable));
+                    let says = div().flex_1().min_w_0().text_color(rail.muted).child(t!("Conversation: {why}.", why = p.conversation_unavailable));
                     body.push(h_flex().w_full().flex_wrap().items_center().gap(px(10.)).child(says).child(open).into_any_element());
                 }
                 if !p.files_unavailable.is_empty() {
-                    body.push(amber(format!("Files stay as they are: {}.", p.files_unavailable)).into_any_element());
+                    body.push(amber(t!("Files stay as they are: {why}.", why = p.files_unavailable)).into_any_element());
                 }
                 if let Some(talk) = talk {
                     body.push(talk.into_any_element());
                 }
                 if card.files() {
-                    body.extend(self.go_back_files(card, p, &role, cx));
+                    body.extend(self.go_back_files(card, p, lead, cx));
                 }
                 if let Some(stays) = stays(p, card) {
                     body.push(
@@ -509,7 +505,7 @@ impl Shell {
                             .w_full()
                             .items_start()
                             .gap(px(5.))
-                            .child(div().flex_none().font_weight(FontWeight::BOLD).child("Stays:"))
+                            .child(div().flex_none().font_weight(FontWeight::BOLD).child(t!("Stays:")))
                             .child(div().flex_1().min_w_0().text_color(rail.muted).child(stays))
                             .into_any_element(),
                     );
@@ -521,8 +517,8 @@ impl Shell {
                 h_flex()
                     .flex_wrap()
                     .gap_x(px(8.))
-                    .child(div().font_weight(FontWeight::BOLD).child(format!("This {role} is working.")))
-                    .child(div().text_color(rail.muted).child("Going back ends its turn first."))
+                    .child(div().font_weight(FontWeight::BOLD).child(if lead { t!("This lead is working.") } else { t!("This agent is working.") }))
+                    .child(div().text_color(rail.muted).child(t!("Going back ends its turn first.")))
                     .into_any_element(),
             );
         }
@@ -531,18 +527,18 @@ impl Shell {
         }
 
         let for_good = card.talks() && matches!(&card.preview, Some(Ok(p)) if p.conversation_for_good);
-        let afterwards = if for_good { "OpenCode 1 can\u{2019}t bring the conversation back: only /redo in its terminal." } else { "You can put it back afterwards." };
+        let afterwards = if for_good { t!("OpenCode 1 can\u{2019}t bring the conversation back: only /redo in its terminal.") } else { t!("You can put it back afterwards.") };
         let label = match (busy, working) {
-            (true, _) => "Going back\u{2026}",
-            (false, true) => "Stop and go back",
-            (false, false) => "Go back",
+            (true, _) => t!("Going back\u{2026}"),
+            (false, true) => t!("Stop and go back"),
+            (false, false) => t!("Go back"),
         };
         let cancel = parts::plain("go-back-cancel", 10., None, cx)
-            .accessibility_label("Cancel")
-            .tip("Cancel (Escape)")
+            .accessibility_label(t!("Cancel"))
+            .tip(t!("Cancel (Escape)"))
             .px(px(16.))
             .py(px(7.))
-            .child(div().font_weight(FontWeight::BOLD).text_color(rail.muted).child("Cancel"))
+            .child(div().font_weight(FontWeight::BOLD).text_color(rail.muted).child(t!("Cancel")))
             .on_click(cx.listener(|this, _, _, cx| this.close_go_back(cx)));
         let go = kit::main_button("go-back-confirm", label, None, cx).on_click(cx.listener(|this, _, window, cx| this.confirm_go_back(window, cx)));
         let foot = h_flex()
@@ -577,7 +573,7 @@ impl Shell {
     }
 
     /// How many files go back, the list of them, and those kept for having changed outside the agent's turns.
-    fn go_back_files(&self, card: &GoBack, p: &PreviewRewindResponse, role: &str, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn go_back_files(&self, card: &GoBack, p: &PreviewRewindResponse, lead: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let rail = Rail::of(cx);
         let mut out = Vec::new();
         let back: Vec<&RewindFile> = p.files.iter().chain(if card.include { p.kept.as_slice() } else { &[] }).collect();
@@ -590,9 +586,9 @@ impl Shell {
                 .child(div().text_color(rail.del).child(format!("\u{2212}{removed}")))
         };
         if back.is_empty() {
-            out.push(div().text_color(rail.muted).child("No file changed since then.").into_any_element());
+            out.push(div().text_color(rail.muted).child(t!("No file changed since then.")).into_any_element());
         } else {
-            let says = format!("{} back", if back.len() == 1 { "1 file goes".to_owned() } else { format!("{} files go", back.len()) });
+            let says = tn!("{n} file goes back", "{n} files go back", back.len());
             let (added, removed) = back.iter().fold((0, 0), |(a, r), f| (a + f.added, r + f.removed));
             out.push(
                 parts::plain("go-back-list", 8., None, cx)
@@ -617,29 +613,35 @@ impl Shell {
             );
             if card.listed {
                 let rows = back.iter().map(|f| {
-                    let note = if f.created {
-                        " (removed)"
+                    let name = if f.created {
+                        t!("{path} (removed)", path = f.path)
                     } else if f.deleted {
-                        " (brought back)"
+                        t!("{path} (brought back)", path = f.path)
                     } else {
-                        ""
+                        f.path.clone()
                     };
-                    let row = h_flex().w_full().gap(px(12.)).child(div().flex_1().min_w_0().truncate().child(format!("{}{note}", f.path)));
-                    if f.binary { row.child(div().flex_none().text_color(rail.muted).child("binary")) } else { row.child(lines(f.added, f.removed)) }
+                    let row = h_flex().w_full().gap(px(12.)).child(div().flex_1().min_w_0().truncate().child(name));
+                    if f.binary { row.child(div().flex_none().text_color(rail.muted).child(t!("binary"))) } else { row.child(lines(f.added, f.removed)) }
                 });
                 out.push(v_flex().id("go-back-files-list").w_full().max_h(px(150.)).overflow_y_scroll().font_family(MONO).text_size(px(12.5)).children(rows).into_any_element());
             }
         }
         if let [first, rest @ ..] = p.kept.as_slice() {
-            let what = if rest.is_empty() { format!("{} was", first.path) } else { format!("{} files were", rest.len() + 1) };
+            let changed = match (rest.is_empty(), lead) {
+                (true, true) => t!("{path} was also changed outside this lead\u{2019}s turns.", path = first.path),
+                (true, false) => t!("{path} was also changed outside this agent\u{2019}s turns.", path = first.path),
+                (false, true) => tn!("{n} files were also changed outside this lead\u{2019}s turns.", "{n} files were also changed outside this lead\u{2019}s turns.", p.kept.len()),
+                (false, false) => tn!("{n} files were also changed outside this agent\u{2019}s turns.", "{n} files were also changed outside this agent\u{2019}s turns.", p.kept.len()),
+            };
             let then = match (card.include, rest.is_empty()) {
-                (true, _) => "goes back too",
-                (false, true) => "kept as it is",
-                (false, false) => "kept as they are",
+                (true, true) => t!("It goes back too."),
+                (true, false) => t!("They go back too."),
+                (false, true) => t!("It is kept as it is."),
+                (false, false) => t!("They are kept as they are."),
             };
             let names: Vec<&str> = p.kept.iter().map(|f| f.path.as_str()).collect();
-            let text = div().id("go-back-kept").flex_1().min_w_0().child(format!("{what} also changed outside this {role}\u{2019}s turns: {then}")).tip(names.join("\n"));
-            let include = Switch::new("go-back-include").label("Include").checked(card.include).disabled(card.busy).on_change(cx.listener(|this, on: &bool, _, cx| {
+            let text = div().id("go-back-kept").flex_1().min_w_0().child(format!("{changed} {then}")).tip(names.join("\n"));
+            let include = Switch::new("go-back-include").label(t!("Include")).checked(card.include).disabled(card.busy).on_change(cx.listener(|this, on: &bool, _, cx| {
                 if let Some(card) = &mut this.going_back {
                     card.include = *on;
                     card.scroll.set(true);
@@ -663,7 +665,7 @@ impl Shell {
             );
         }
         if p.approximate {
-            out.push(div().text_size(px(12.5)).text_color(rail.muted).child("Nothing was recorded as that message was sent: files go back to how the turn before left them.").into_any_element());
+            out.push(div().text_size(px(12.5)).text_color(rail.muted).child(t!("Nothing was recorded as that message was sent: files go back to how the turn before left them.")).into_any_element());
         }
         out
     }
@@ -673,17 +675,20 @@ impl Shell {
 fn stays(p: &PreviewRewindResponse, card: &GoBack) -> Option<String> {
     let mut stays = Vec::new();
     if p.commits > 0 {
-        let pushed = if p.commits_pushed > 0 { format!(" ({} pushed)", p.commits_pushed) } else { String::new() };
-        stays.push(format!("{}{pushed}", count(p.commits as usize, "commit", "commits")));
+        stays.push(if p.commits_pushed > 0 {
+            tn!("{n} commit ({pushed} pushed)", "{n} commits ({pushed} pushed)", p.commits, pushed = p.commits_pushed)
+        } else {
+            tn!("{n} commit", "{n} commits", p.commits)
+        });
     }
     if !p.sent_to.is_empty() {
-        stays.push(format!("what it sent to {}", p.sent_to.join(", ")));
+        stays.push(t!("what it sent to {names}", names = p.sent_to.join(", ")));
     }
     if !p.workers.is_empty() {
-        stays.push(format!("the workers it started ({})", p.workers.join(", ")));
+        stays.push(t!("the workers it started ({names})", names = p.workers.join(", ")));
     }
     if card.files() {
-        stays.push("ignored files such as .env".to_owned());
+        stays.push(t!("ignored files such as .env").to_owned());
     }
     (!stays.is_empty()).then(|| format!("{}.", stays.join(", ")))
 }

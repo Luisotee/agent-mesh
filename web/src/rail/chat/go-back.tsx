@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Reac
 import { interruptAgent, listRewinds, previewRewind, rewindAgent, undoRewind } from '@/actions'
 import { splitImages } from '@/attachments'
 import { useApp } from '@/context'
+import { en, t, tn, tr } from '@/lang'
 import { RewindWhat, type PreviewRewindResponse, type Rewind, type RewindFile } from '@/gen/agentmesh/v1/chat_pb'
 import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
@@ -18,7 +19,6 @@ import { say } from './state'
 export type Prompt = Extract<Block, { kind: 'user' }>
 
 const ms = (t?: { seconds: bigint; nanos: number }) => (t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) : 0)
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** A line across the chat in the project's colour. */
 export function ChatLine({ children }: { children: ReactNode }) {
@@ -51,14 +51,14 @@ export function WentBack({ host, rewind, onDone }: { host: HostRuntime; rewind: 
   const app = useApp()
   const [busy, setBusy] = useState(false)
   const when = saidAt(ms(rewind.time))
-  const says = rewind.what === RewindWhat.FILES ? `Files went back to before ${saidAt(ms(rewind.at))}, at ${when}` : `You went back here at ${when}`
+  const says = rewind.what === RewindWhat.FILES ? t('Files went back to before {before}, at {when}', { before: saidAt(ms(rewind.at)), when }) : t('You went back here at {when}', { when })
   // What can't come back of it, and whether anything can.
   const stuck = rewind.undoUnavailable !== ''
   async function putBack() {
     setBusy(true)
     try {
       const res = await undoRewind(host.client, rewind.agentId, rewind.id)
-      if (res.left.length > 0) app.notify(`Left as they are: ${res.left.join(', ')}`)
+      if (res.left.length > 0) app.notify(t('Left as they are: {files}', { files: res.left.join(', ') }))
       onDone()
     } catch (e) {
       app.notify(say(e), 'error')
@@ -71,8 +71,8 @@ export function WentBack({ host, rewind, onDone }: { host: HostRuntime; rewind: 
       <ChatLine>
         <span className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-center font-bold">
           <History aria-hidden className="size-4 shrink-0" />
-          <span>{says}{rewind.files > 0 && ` · ${count(rewind.files, 'file', 'files')}`}</span>
-          {(!stuck || rewind.files > 0) && <Action disabled={busy} onClick={() => void putBack()}>{stuck ? 'Put files back' : 'Put it back'}</Action>}
+          <span>{says}{rewind.files > 0 && ` · ${tn('{n} file', '{n} files', rewind.files)}`}</span>
+          {(!stuck || rewind.files > 0) && <Action disabled={busy} onClick={() => void putBack()}>{stuck ? t('Put files back') : t('Put it back')}</Action>}
         </span>
       </ChatLine>
       {stuck && <p>{rewind.undoUnavailable}</p>}
@@ -91,9 +91,9 @@ const Amber = ({ children }: { children: ReactNode }) => (
 )
 
 const CHOICES = [
-  [RewindWhat.CONVERSATION, 'Conversation'],
-  [RewindWhat.FILES, 'Files'],
-  [RewindWhat.BOTH, 'Both'],
+  [RewindWhat.CONVERSATION, en('Conversation')],
+  [RewindWhat.FILES, en('Files')],
+  [RewindWhat.BOTH, en('Both')],
 ] as const
 
 /**
@@ -176,7 +176,7 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
     // A refusal changed nothing; any other failure of the rewind itself may have stopped partway.
     const refusal = (e: unknown) => ConnectError.from(e).code === Code.FailedPrecondition
     try {
-      if (working && !(await interruptAgent(host.client, agent.id)).stopped) throw new Error('Esc is sent, but it hasn’t stopped yet: see its terminal.')
+      if (working && !(await interruptAgent(host.client, agent.id)).stopped) throw new Error(t('Esc is sent, but it hasn’t stopped yet: see its terminal.'))
       sent = true
       // The host may hear of a turn's end a moment after it stopped.
       for (let tries = working ? 3 : 1; ; tries--) {
@@ -185,7 +185,7 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
           const back = splitImages(res.text)
           // The message comes back into the box, to edit and send again.
           if (res.text) app.store.setState({ composerFill: { agentId: agent.id, text: back.text, images: back.paths } })
-          if (res.left.length > 0) app.notify(`Left as they are: ${res.left.join(', ')}`)
+          if (res.left.length > 0) app.notify(t('Left as they are: {files}', { files: res.left.join(', ') }))
           onClose()
           onDone()
           return
@@ -227,49 +227,49 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
 
   const gone = prompts.length - prompts.findIndex((x) => x.entry.id === entry)
   const time = saidAt(chosen.at)
-  const role = !agent.parentId ? 'lead' : 'agent'
+  const lead = !agent.parentId
   const forGood = talks && p?.conversationForGood
   return (
-    <div ref={card} role="group" aria-label="Go back" tabIndex={-1} onKeyDown={key} className="mx-auto w-full max-w-[836px] shrink-0 px-3 pb-3 outline-none md:px-7 md:pb-5">
+    <div ref={card} role="group" aria-label={t('Go back')} tabIndex={-1} onKeyDown={key} className="mx-auto w-full max-w-[836px] shrink-0 px-3 pb-3 outline-none md:px-7 md:pb-5">
       <div className="flex max-h-[60dvh] flex-col gap-3 overflow-y-auto rounded-[14px] border-[1.5px] border-tone bg-card p-4 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <RadioGroup aria-label="What goes back" value={what} onValueChange={(w) => onWhat(w as RewindWhat)} disabled={busy} className="flex gap-0.5 rounded-[11px] bg-soft p-[3px] max-sm:w-full">
+          <RadioGroup aria-label={t('What goes back')} value={what} onValueChange={(w) => onWhat(w as RewindWhat)} disabled={busy} className="flex gap-0.5 rounded-[11px] bg-soft p-[3px] max-sm:w-full">
             {CHOICES.map(([w, label]) => (
               <BaseRadio.Root key={w} value={w} disabled={!allowed(w)} className="flex h-8 cursor-pointer items-center justify-center rounded-lg px-4 text-[13.5px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-foreground data-checked:text-background data-disabled:cursor-default data-disabled:opacity-45 max-sm:flex-1 coarse:h-11">
-                {label}
+                {tr(label)}
               </BaseRadio.Root>
             ))}
           </RadioGroup>
-          <span className="text-[12.5px] text-muted-foreground">Back to before your {time} message</span>
+          <span className="text-[12.5px] text-muted-foreground">{t('Back to before your {time} message', { time })}</span>
         </div>
-        {!preview && <p role="status" className="text-muted-foreground">Looking at what would change…</p>}
-        {preview?.error && <Amber>What would change can’t be shown: {preview.error}</Amber>}
+        {!preview && <p role="status" className="text-muted-foreground">{t('Looking at what would change…')}</p>}
+        {preview?.error && <Amber>{t('What would change can’t be shown: {why}', { why: preview.error })}</Amber>}
         {p?.conversationUnavailable && (
           <div className="flex flex-wrap items-center gap-2.5">
-            <p className="min-w-0 flex-1 text-muted-foreground">Conversation: {p.conversationUnavailable}.</p>
-            <Action onClick={() => (onClose(), openTerminal())}><SquareTerminal aria-hidden />Open its terminal</Action>
+            <p className="min-w-0 flex-1 text-muted-foreground">{t('Conversation: {why}.', { why: p.conversationUnavailable })}</p>
+            <Action onClick={() => (onClose(), openTerminal())}><SquareTerminal aria-hidden />{t('Open its terminal')}</Action>
           </div>
         )}
-        {p?.filesUnavailable && <Amber>Files stay as they are: {p.filesUnavailable}.</Amber>}
+        {p?.filesUnavailable && <Amber>{t('Files stay as they are: {why}.', { why: p.filesUnavailable })}</Amber>}
         {p && talks && (
           <p>
-            <strong>{gone <= 1 ? 'Your message and the replies to it go.' : `${gone} of your messages and the replies go.`}</strong>{' '}
-            <span className="text-muted-foreground">{gone <= 1 ? 'It returns to the box.' : `The ${time} one returns to the box.`}</span>
+            <strong>{gone <= 1 ? t('Your message and the replies to it go.') : tn('{n} of your messages and the replies go.', '{n} of your messages and the replies go.', gone)}</strong>{' '}
+            <span className="text-muted-foreground">{gone <= 1 ? t('It returns to the box.') : t('The {time} one returns to the box.', { time })}</span>
           </p>
         )}
-        {p && files && <Files p={p} include={include} onInclude={setInclude} listed={listed} onListed={() => setListed(!listed)} role={role} busy={busy} />}
-        {p?.approximate && files && !p.filesUnavailable && <p className="text-[12.5px] text-muted-foreground">Nothing was recorded as that message was sent: files go back to how the turn before left them.</p>}
-        {p && stays(p, files) && <p><strong>Stays:</strong> <span className="text-muted-foreground">{stays(p, files)}</span></p>}
-        {working && <p><strong>This {role} is working.</strong> <span className="text-muted-foreground">Going back ends its turn first.</span></p>}
+        {p && files && <Files p={p} include={include} onInclude={setInclude} listed={listed} onListed={() => setListed(!listed)} lead={lead} busy={busy} />}
+        {p?.approximate && files && !p.filesUnavailable && <p className="text-[12.5px] text-muted-foreground">{t('Nothing was recorded as that message was sent: files go back to how the turn before left them.')}</p>}
+        {p && stays(p, files) && <p><strong>{t('Stays:')}</strong> <span className="text-muted-foreground">{stays(p, files)}</span></p>}
+        {working && <p><strong>{lead ? t('This lead is working.') : t('This agent is working.')}</strong> <span className="text-muted-foreground">{t('Going back ends its turn first.')}</span></p>}
         {failed && <div role="alert"><Amber>{failed}</Amber></div>}
         <div className="flex flex-wrap items-center gap-2">
           <p className="flex min-w-0 flex-1 items-center gap-2 text-[12.5px] text-muted-foreground">
             <History aria-hidden className="size-4 shrink-0" />
-            {forGood ? 'OpenCode 1 can’t bring the conversation back: only /redo in its terminal.' : 'You can put it back afterwards.'}
+            {forGood ? t('OpenCode 1 can’t bring the conversation back: only /redo in its terminal.') : t('You can put it back afterwards.')}
           </p>
           <div className="ml-auto flex gap-2">
-            <button type="button" disabled={busy} onClick={onClose} className="h-9 cursor-pointer rounded-[10px] px-4 font-bold text-muted-foreground hover:text-foreground disabled:opacity-45 coarse:h-11">Cancel</button>
-            <Action fill="accent" disabled={busy || !allowed(what)} onClick={() => void confirm()}>{busy ? 'Going back…' : working ? 'Stop and go back' : 'Go back'}</Action>
+            <button type="button" disabled={busy} onClick={onClose} className="h-9 cursor-pointer rounded-[10px] px-4 font-bold text-muted-foreground hover:text-foreground disabled:opacity-45 coarse:h-11">{t('Cancel')}</button>
+            <Action fill="accent" disabled={busy || !allowed(what)} onClick={() => void confirm()}>{busy ? t('Going back…') : working ? t('Stop and go back') : t('Go back')}</Action>
           </div>
         </div>
       </div>
@@ -278,28 +278,33 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
 }
 
 /** How many files go back, the list of them, and those kept for having changed outside the agent's turns. */
-function Files({ p, include, onInclude, listed, onListed, role, busy }: { p: PreviewRewindResponse; include: boolean; onInclude: (v: boolean) => void; listed: boolean; onListed: () => void; role: string; busy: boolean }) {
+function Files({ p, include, onInclude, listed, onListed, lead, busy }: { p: PreviewRewindResponse; include: boolean; onInclude: (v: boolean) => void; listed: boolean; onListed: () => void; lead: boolean; busy: boolean }) {
   if (p.filesUnavailable) return null
   const back: RewindFile[] = include ? [...p.files, ...p.kept] : p.files
   const [first, ...rest] = p.kept
-  const then = include ? 'goes back too' : rest.length === 0 ? 'kept as it is' : 'kept as they are'
+  const one = rest.length === 0
+  const changed = !first ? '' : one
+    ? lead ? t('{path} was also changed outside this lead’s turns.', { path: first.path }) : t('{path} was also changed outside this agent’s turns.', { path: first.path })
+    : lead ? tn('{n} files were also changed outside this lead’s turns.', '{n} files were also changed outside this lead’s turns.', p.kept.length)
+      : tn('{n} files were also changed outside this agent’s turns.', '{n} files were also changed outside this agent’s turns.', p.kept.length)
+  const then = include ? (one ? t('It goes back too.') : t('They go back too.')) : one ? t('It is kept as it is.') : t('They are kept as they are.')
   return (
     <>
       {back.length === 0 ? (
-        <p className="text-muted-foreground">No file changed since then.</p>
+        <p className="text-muted-foreground">{t('No file changed since then.')}</p>
       ) : (
         <div>
           <button type="button" aria-expanded={listed} onClick={onListed} className="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-lg font-bold coarse:min-h-11">
-            {back.length === 1 ? '1 file goes back' : `${back.length} files go back`}
+            {tn('{n} file goes back', '{n} files go back', back.length)}
             <Lines added={back.reduce((n, f) => n + f.added, 0)} removed={back.reduce((n, f) => n + f.removed, 0)} />
             {listed ? <ChevronDown aria-hidden className="size-4 text-muted-foreground" /> : <ChevronRight aria-hidden className="size-4 text-muted-foreground" />}
           </button>
           {listed && (
-            <ul aria-label="Files that go back" className="mt-1 max-h-40 overflow-y-auto font-mono text-[12.5px]">
+            <ul aria-label={t('Files that go back')} className="mt-1 max-h-40 overflow-y-auto font-mono text-[12.5px]">
               {back.map((f) => (
                 <li key={f.path} className="flex items-baseline gap-3">
-                  <span className="min-w-0 flex-1 truncate" title={f.path}>{f.path}{f.created ? ' (removed)' : f.deleted ? ' (brought back)' : ''}</span>
-                  {f.binary ? <span className="text-muted-foreground">binary</span> : <Lines added={f.added} removed={f.removed} />}
+                  <span className="min-w-0 flex-1 truncate" title={f.path}>{f.created ? t('{path} (removed)', { path: f.path }) : f.deleted ? t('{path} (brought back)', { path: f.path }) : f.path}</span>
+                  {f.binary ? <span className="text-muted-foreground">{t('binary')}</span> : <Lines added={f.added} removed={f.removed} />}
                 </li>
               ))}
             </ul>
@@ -310,9 +315,9 @@ function Files({ p, include, onInclude, listed, onListed, role, busy }: { p: Pre
         <div className="flex items-center gap-2.5 rounded-[10px] bg-needbg px-3 py-2 text-needtx">
           <TriangleAlert aria-hidden className="size-4 shrink-0" />
           <span className="min-w-0 flex-1 break-words" title={p.kept.map((f) => f.path).join('\n')}>
-            {rest.length === 0 ? `${first.path} was` : `${rest.length + 1} files were`} also changed outside this {role}’s turns: {then}
+            {changed} {then}
           </span>
-          <label className="flex shrink-0 cursor-pointer items-center gap-2 text-[13px]">Include<Toggle aria-label="Include" on={include} onChange={onInclude} disabled={busy} /></label>
+          <label className="flex shrink-0 cursor-pointer items-center gap-2 text-[13px]">{t('Include')}<Toggle aria-label={t('Include')} on={include} onChange={onInclude} disabled={busy} /></label>
         </div>
       )}
     </>
@@ -322,9 +327,13 @@ function Files({ p, include, onInclude, listed, onListed, role, busy }: { p: Pre
 /** What going back leaves as it is. */
 function stays(p: PreviewRewindResponse, files: boolean): string {
   const out: string[] = []
-  if (p.commits > 0) out.push(`${count(p.commits, 'commit', 'commits')}${p.commitsPushed > 0 ? ` (${p.commitsPushed} pushed)` : ''}`)
-  if (p.sentTo.length > 0) out.push(`what it sent to ${p.sentTo.join(', ')}`)
-  if (p.workers.length > 0) out.push(`the workers it started (${p.workers.join(', ')})`)
-  if (files) out.push('ignored files such as .env')
+  if (p.commits > 0) {
+    out.push(p.commitsPushed > 0
+      ? tn('{n} commit ({pushed} pushed)', '{n} commits ({pushed} pushed)', p.commits, { pushed: p.commitsPushed })
+      : tn('{n} commit', '{n} commits', p.commits))
+  }
+  if (p.sentTo.length > 0) out.push(t('what it sent to {names}', { names: p.sentTo.join(', ') }))
+  if (p.workers.length > 0) out.push(t('the workers it started ({names})', { names: p.workers.join(', ') }))
+  if (files) out.push(t('ignored files such as .env'))
   return out.length > 0 ? `${out.join(', ')}.` : ''
 }
