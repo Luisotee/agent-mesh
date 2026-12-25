@@ -1,14 +1,77 @@
-// The browser client used to live at this address and is now at /app/. Its old links and the installed web app go on there;
-// everyone else sees this page, also in a browser that is paired.
-// The target is always this site's own /app/, and nothing of the address is kept: its part after "#" can hold a pairing code.
+// Runs before the page is painted, on the front and the privacy page.
+//
+// 1. The browser client used to live at this address and is now at /app/. Its old links and the installed web app go on there;
+//    everyone else sees this page, also in a browser that is paired.
+//    The target is always this site's own /app/, and nothing of the address is kept: its part after "#" can hold a pairing code.
+// 2. An English address goes on to the visitor's language: the one picked here, else the browser's. An address with a
+//    language in it always shows that language.
+// 3. The language selector of the header, which works without the page's own script (the privacy page has none).
 ;(() => {
-  const { search, hash } = location
+  const { pathname, search, hash } = location
   const query = new URLSearchParams(search)
+  const privacy = /\/privacy(\.html)?$/.test(pathname)
   const link = hash.startsWith("#pair=") || hash.startsWith("#/") || query.has("agent")
   // The installed app starts here; its own link back to this page has "?home".
-  const starts = matchMedia("(display-mode: standalone)").matches && !query.has("home")
-  if (!link && !starts) return
-  // The page counts no visit for someone who is only passing through (src/analytics.ts).
+  const standalone = matchMedia("(display-mode: standalone)").matches
+  if (!privacy && (link || (standalone && !query.has("home")))) {
+    // The page counts no visit for someone who is only passing through (src/analytics.ts).
+    document.documentElement.dataset.forwarding = ""
+    location.replace(`/app/${search}${hash}`)
+    return
+  }
+
+  // The browser client keeps its own choice under the same name (web/src/lang.ts): one choice for this browser.
+  const KEY = "agent-mesh.language"
+  const chosen = () => {
+    try {
+      return localStorage.getItem(KEY)
+    } catch {
+      return null // storage is blocked
+    }
+  }
+  const address = (tag) => `${tag === "en" ? "/" : `/${encodeURIComponent(tag.toLowerCase())}/`}${privacy ? "privacy" : ""}`
+
+  document.addEventListener("change", ({ target }) => {
+    if (!target.matches("select[data-language]")) return
+    const tag = target.value
+    try {
+      localStorage.setItem(KEY, tag)
+    } catch {
+      // Nothing is kept: the address says what it can, below.
+    }
+    const to = new URLSearchParams(location.search)
+    to.delete("lang")
+    // Without storage, this alone keeps the English page from going on to the browser's language.
+    if (tag === "en" && chosen() !== "en") to.set("lang", "en")
+    if (standalone && !privacy) to.set("home", "")
+    // In place: "back" would otherwise land on an English address that only sends on again.
+    const kept = to.toString()
+    location.replace(`${address(tag)}${kept && `?${kept}`}${location.hash}`)
+  })
+
+  // Only the English pages carry the list (scripts/prerender.mjs).
+  const carried = document.currentScript.dataset.languages?.split(",")
+  if (!carried || query.get("lang") === "en") return
+  // The same matching as `supported` in web/src/lang.ts.
+  const supported = (asked) => {
+    const [first, ...rest] = asked.split("-")
+    const base = first.toLowerCase()
+    if (base === "zh") {
+      const chinese = rest.some((p) => /^(hant|tw|hk|mo)$/i.test(p)) ? "zh-Hant" : "zh-Hans"
+      return carried.find((c) => c === chinese)
+    }
+    return carried.find((c) => c.split("-")[0] === (base === "in" ? "id" : base))
+  }
+  let wanted = carried.find((c) => c === chosen())
+  for (const asked of navigator.languages) {
+    if (wanted) break
+    wanted = supported(asked)
+  }
+  if (!wanted || wanted === "en") return
   document.documentElement.dataset.forwarding = ""
-  location.replace(`/app/${search}${hash}`)
+  // Nothing of the English page shows while the other one loads.
+  document.documentElement.style.visibility = "hidden"
+  // Where the visitor came from, which the next page cannot see; src/analytics.ts reads it once.
+  window.name = `agent-mesh.referrer ${document.referrer}`
+  location.replace(`${address(wanted)}${search}${hash}`)
 })()
