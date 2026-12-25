@@ -8,8 +8,8 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 )
 
-// helloPartWait is how long Hello waits for a part a device can do without. Hello is the apps' heartbeat: they give up on
-// it after 10 s and show the host as gone.
+// helloPartWait is how long Hello waits for a part a device can do without. Hello is the apps' heartbeat (10 s
+// timeout per beat; two consecutive timeouts drop the host).
 const helloPartWait = 2 * time.Second
 
 // helloPart is a part of Hello's answer that may be slow (a GPU tool, a folder on a slow disk) or stuck: past

@@ -47,14 +47,14 @@ var measuredFiles fsutil.Unchanged[measured]
 
 // transcriptTokens is the last usage figure the lines of a transcript's tail carry.
 func transcriptTokens(path string) (int64, bool) {
-	m := measuredFiles.Get(path, func() measured { return lastUsage(path) })
+	m := measuredFiles.Get(path, func() (measured, bool) { return lastUsage(path) })
 	return m.tokens, m.have
 }
 
-func lastUsage(path string) (m measured) {
+func lastUsage(path string) (m measured, ok bool) {
 	f, err := os.Open(path)
 	if err != nil {
-		return measured{}
+		return measured{}, false
 	}
 	defer f.Close()
 	const tailBytes = 8 << 20
@@ -76,9 +76,9 @@ func lastUsage(path string) (m measured) {
 		return false
 	})
 	if err != nil {
-		return measured{}
+		return measured{}, false
 	}
-	return m
+	return m, true
 }
 
 // MeasureContext reads a conversation's size from usage figures in its transcript, when it carries any.

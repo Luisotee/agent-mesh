@@ -1767,7 +1767,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	}
 
 	wantDeleted := !IsAgent(actor.GetClass()) || actor.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT || runID != ""
-	key := costFlightKey{runID: runID, since: m.Since, until: m.Until, wantDeleted: wantDeleted}
+	key := costFlightKey{runID: runID, since: m.Since, until: m.Until, wantDeleted: wantDeleted, commits: d.store.Commits()}
 	resp, err := d.costFlights.do(d, ctx, key, func(rctx context.Context) (*v1.GetCostResponse, error) {
 		return d.computeCost(rctx, runID, since, until, hasWindow, wantDeleted)
 	})

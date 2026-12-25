@@ -271,6 +271,9 @@ type agentRows struct {
 	rows [][]byte
 }
 
+// Commits counts every committed write transaction: a reader can tell whether the store moved since a flight began.
+func (s *Store) Commits() int64 { return s.commits.Load() }
+
 // EventDeletes counts the commits that removed events: what was built from the event log stands until it moves.
 func (s *Store) EventDeletes() int64 { return s.deletes.Load() }
 

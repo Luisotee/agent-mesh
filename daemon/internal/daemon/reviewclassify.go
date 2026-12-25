@@ -88,7 +88,6 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 				continue
 			}
 		}
-		spent := gctx.Err() != nil // the pass's time was over before this one: that says nothing of it
 		baseAge := time.Duration(0)
 		if useCache {
 			baseAge = prClassBaseAge
@@ -100,7 +99,7 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 				why += ": " + firstLine(err.Error())
 			}
 			out[k] = reviewclass.Result{Failed: true, Why: why}
-			if useCache && !spent {
+			if gctx.Err() == nil { // never memoize a pass cut short by briefGitHubWait or client cancel
 				d.prs.keepClassed(memo, prClassed{diff: out[k]}, d.nowTime())
 			}
 			continue
@@ -109,7 +108,7 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 		res := d.decideClass(r, d.prAuthor(ctx, r, repo, pr.URL, pr.HeadRef), pr.URL, diff)
 		out[prKey(pr.URL)] = res
 		out[k] = res
-		if useCache {
+		if gctx.Err() == nil {
 			d.prs.keepClassed(memo, prClassed{url: pr.URL, headRef: pr.HeadRef, diff: diff}, d.nowTime())
 		}
 		if recorded[k] != nil {
@@ -124,8 +123,8 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 
 // prClassed is what a read path last made of a PR whose class no row holds: one a worker only named or asked a round on,
 // or one GitHub could not resolve. Each brief and `mesh prs` met these again, a `git ls-remote`, a `gh pr view` and a
-// fetch each, however old the PR. A look stands longer each time it says the same, up to prClassMax; a push to a recorded
-// PR and a `done` do not wait for it.
+// fetch each, however old the PR. Failed lookups back off up to prClassMax; successful lookups on unrecorded PRs stay
+// capped at prClassMin so a push is noticed quickly, and fresh reads (`done`) refresh the memo too.
 type prClassed struct {
 	url, headRef string
 	diff         reviewclass.Result
@@ -157,8 +156,12 @@ func (t *prTracker) keepClassed(key string, c prClassed, now time.Time) {
 		t.classed = map[string]prClassed{}
 	}
 	c.at, c.stands = now, prClassMin
-	if was, ok := t.classed[key]; ok && was.diff.Failed == c.diff.Failed && was.diff.Class == c.diff.Class {
-		c.stands = min(was.stands*2, prClassMax)
+	// Only failed lookups back off to prClassMax: a successful lookup on an unrecorded PR has no head in its key,
+	// so keeping it at prClassMin ensures a new push is picked up promptly.
+	if c.diff.Failed {
+		if was, ok := t.classed[key]; ok && was.diff.Failed && was.diff.Class == c.diff.Class {
+			c.stands = min(was.stands*2, prClassMax)
+		}
 	}
 	t.classed[key] = c
 	for k, o := range t.classed {

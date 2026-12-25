@@ -20,15 +20,17 @@ type fileStamp struct {
 	mod  time.Time
 }
 
-// Get is what read last returned for path, read again when the file changed. A missing file is always read.
-func (u *Unchanged[T]) Get(path string, read func() T) T {
+// Get is what read last returned for path, read again when the file changed. Only a successful read (ok == true) is
+// kept, so a transient open/read error is never cached; a missing file is always read.
+func (u *Unchanged[T]) Get(path string, read func() (T, bool)) T {
 	var now [2]fileStamp // taken before the read: a write during it is seen the next time
 	for i, p := range []string{path, path + "-wal"} {
 		if st, err := os.Stat(p); err == nil {
 			now[i] = fileStamp{st.Size(), st.ModTime()}
 		} else if i == 0 {
 			u.kept.Delete(path)
-			return read()
+			v, _ := read()
+			return v
 		}
 	}
 	if e, ok := u.kept.Load(path); ok {
@@ -36,7 +38,9 @@ func (u *Unchanged[T]) Get(path string, read func() T) T {
 			return e.val
 		}
 	}
-	v := read()
-	u.kept.Store(path, unchangedEntry[T]{now, v})
+	v, ok := read()
+	if ok {
+		u.kept.Store(path, unchangedEntry[T]{now, v})
+	}
 	return v
 }

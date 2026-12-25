@@ -12,6 +12,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
 // Call is one model call Copilot recorded in a session's events.jsonl (a `session.usage_record` event).
@@ -39,12 +41,13 @@ type usageRecord struct {
 	Cost             float64 `json:"cost"`
 }
 
-// sessionRead is what was read of one session's events.jsonl. The file only grows, so a reading again takes what was
-// appended alone.
+// sessionRead is what was read of one session's events.jsonl. Only genuine appends reuse the parsed calls; a
+// replaced, shortened or rewritten file is detected by MarkAt and read from the start.
 type sessionRead struct {
 	mu    sync.Mutex
 	stat  os.FileInfo
 	at    int64 // read up to here, at a line's end
+	mark  transcript.Mark
 	calls []Call
 }
 
@@ -69,15 +72,14 @@ func SessionCalls(env map[string]string, sessionID string) []Call {
 	s := kept.(*sessionRead)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	grown := s.stat != nil && os.SameFile(s.stat, stat) &&
-		(stat.Size() > s.stat.Size() || stat.Size() == s.stat.Size() && stat.ModTime().Equal(s.stat.ModTime()))
-	if grown && stat.Size() == s.stat.Size() && stat.ModTime().Equal(s.stat.ModTime()) {
+	same := s.stat != nil && os.SameFile(s.stat, stat)
+	if same && stat.Size() == s.stat.Size() && stat.ModTime().Equal(s.stat.ModTime()) {
 		return slices.Clone(s.calls)
 	}
-	if !grown {
-		s.at, s.calls = 0, nil
+	mark, ok := transcript.MarkAt(f, s.at)
+	if !same || stat.Size() < s.at || !ok || mark != s.mark {
+		s.at, s.calls, s.mark = 0, nil, transcript.Mark{}
 	}
-	s.stat = stat
 	r := bufio.NewReaderSize(io.NewSectionReader(f, s.at, math.MaxInt64-s.at), 64<<10)
 	for {
 		line, err := r.ReadBytes('\n')
@@ -90,6 +92,11 @@ func SessionCalls(env map[string]string, sessionID string) []Call {
 				s.calls = append(s.calls, c)
 			}
 		}
+	}
+	if m, ok := transcript.MarkAt(f, s.at); ok {
+		s.stat, s.mark = stat, m
+	} else {
+		s.stat = nil
 	}
 	return slices.Clone(s.calls)
 }

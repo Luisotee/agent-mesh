@@ -158,7 +158,7 @@ const COST_PAUSE = 15_000
 /** The run's tokens, read again when its events move: the host adds them up at each asking, so not at every event. */
 function useCost(host: HostRuntime, runId: string) {
   const epoch = useHost(host, (s) => s.runEpoch[runId] ?? 0)
-  const [state, setState] = useState<{ cost?: GetCostResponse; error?: string }>({})
+  const [state, setState] = useState<{ of: string; cost?: GetCostResponse; error?: string }>({ of: '' })
   const mounted = useRef(true)
   const last = useRef({ of: '', at: 0 })
   const of = `${host.info.id}/${runId}`
@@ -176,11 +176,14 @@ function useCost(host: HostRuntime, runId: string) {
     const timer = setTimeout(() => {
       last.current = { of, at: Date.now() }
       const mine = () => mounted.current && currentOf.current === of
-      getCost(host.client, { runId }).then((cost) => mine() && setState({ cost }), (e: unknown) => mine() && setState((s) => ({ ...s, error: say(e) })))
+      getCost(host.client, { runId }).then(
+        (cost) => mine() && setState({ of, cost }),
+        (e: unknown) => mine() && setState((s) => (s.of === of ? { ...s, error: say(e) } : { of, error: say(e) })),
+      )
     }, Math.max(0, wait))
     return () => clearTimeout(timer)
   }, [host, runId, of, epoch])
-  return state
+  return state.of === of ? state : {}
 }
 
 function Used({ host, runId }: { host: HostRuntime; runId: string }) {

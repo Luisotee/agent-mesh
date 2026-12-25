@@ -17,11 +17,13 @@ import (
 // the run's hundreds of MB again. Only counts, times, models and the folder are in it, no text of the conversation.
 
 const (
-	costReadStep = 2 << 20             // a transcript is saved again once it grew by this much; a shorter one is just read
-	costReadKeep = 14 * 24 * time.Hour // a file not written for this long is dropped: its transcript is over
+	costReadVersion = 1                   // bump whenever Claude transcript parsing changes, so saved counts are rebuilt
+	costReadStep    = 2 << 20             // a transcript is saved again once it grew by this much; a shorter one is just read
+	costReadKeep    = 14 * 24 * time.Hour // a file not written for this long is dropped: its transcript is over
 )
 
 type savedCostRead struct {
+	Version                int
 	Path                   string
 	At                     int64
 	Mark                   transcript.Mark
@@ -50,7 +52,7 @@ func (r *claudeRead) load(dir, path string, f *os.File) {
 		return
 	}
 	var s savedCostRead
-	if gob.NewDecoder(bytes.NewReader(b)).Decode(&s) != nil || s.Path != path {
+	if gob.NewDecoder(bytes.NewReader(b)).Decode(&s) != nil || s.Version != costReadVersion || s.Path != path {
 		return
 	}
 	if mark, ok := transcript.MarkAt(f, s.At); !ok || mark != s.Mark {
@@ -77,7 +79,7 @@ func (r *claudeRead) save(dir, path string, f *os.File) {
 	if !ok {
 		return
 	}
-	s := savedCostRead{Path: path, At: r.at, Mark: mark, Entrypoint: r.info.entrypoint, Cwd: r.info.cwd,
+	s := savedCostRead{Version: costReadVersion, Path: path, At: r.at, Mark: mark, Entrypoint: r.info.entrypoint, Cwd: r.info.cwd,
 		Doorbell: r.info.doorbell, RootCommands: r.info.rootCommands, Prompted: r.prompted, Calls: make([]savedCostCall, len(r.calls))}
 	for i, c := range r.calls {
 		s.Calls[i] = savedCostCall{ID: c.id, Unix: c.t.UnixNano(), Model: c.model, Input: c.input, W5: c.w5, W1: c.w1, Read: c.read, Output: c.output}

@@ -2,6 +2,8 @@ package daemon
 
 import (
 	"context"
+	"fmt"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -103,12 +105,15 @@ func (c *costEvents) add(ev *v1.Event) {
 	}
 }
 
-// costFlightKey identifies a GetCost computation whose answer concurrent identical callers can share.
+// costFlightKey identifies a GetCost computation whose answer concurrent identical callers can share. commits pins the
+// flight to the store's commit count when the call arrived, so a caller after a write (such as `mesh verdict` followed
+// by `mesh cost`) never joins an earlier flight that read stale store state.
 type costFlightKey struct {
 	runID       string
 	since       string
 	until       string
 	wantDeleted bool
+	commits     int64
 }
 
 type costFlight struct {
@@ -139,6 +144,10 @@ func (f *costFlights) do(d *Daemon, ctx context.Context, key costFlightKey, comp
 
 	run := func(rctx context.Context) {
 		defer func() {
+			if rec := recover(); rec != nil {
+				d.log.Error("cost computation panicked", "panic", rec, "stack", string(debug.Stack()))
+				c.res, c.err = nil, fmt.Errorf("computing cost: panic: %v", rec)
+			}
 			f.mu.Lock()
 			delete(f.active, key)
 			f.mu.Unlock()
