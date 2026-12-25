@@ -297,7 +297,7 @@ private fun ProjectMode(name: String, value: String, canAct: Boolean, pace: Bool
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(if (pace) t("{project} project's pace", "project" to name) else t("{project} project's default", "project" to name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(t("All its runs without their own {what}", "what" to if (pace) t("pace") else t("mode")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (pace) t("All its runs without their own pace") else t("All its runs without their own mode"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box {
             TextButton(onClick = { open = true }, enabled = canAct, modifier = Modifier.testTag("project-$what")) { Text(options.first { it.first == value }.second) }

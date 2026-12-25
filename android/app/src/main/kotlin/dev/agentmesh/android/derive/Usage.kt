@@ -264,6 +264,8 @@ class QuotaLine(
     val elapsed: Double = 0.0,
     /** Words when use runs ahead of the window; empty on pace. */
     val pace: String = "",
+    /** [title] without its provider, for a list under the provider's name. */
+    val short: String = "",
 )
 
 /** A provider's bars, under its mark, for the default login or an added account. */
@@ -359,7 +361,7 @@ private fun sectionsOf(
     val sections = ArrayList<QuotaSection>()
     val claude = claudeWindows
         .filter { !minorWindow(it.key, it.label) || it.atReserve || it.reviewsOnly }
-        .map { QuotaLine(windowLabel(it.key, it.label), t("Claude {label}", "label" to it.label), it.used, it.atReserve, it.reserve, it.reviewsOnly, it.resetsAtMs, elapsed = it.elapsed, pace = it.pace) }
+        .map { QuotaLine(windowLabel(it.key, it.label), t("Claude {label}", "label" to it.label), it.used, it.atReserve, it.reserve, it.reviewsOnly, it.resetsAtMs, elapsed = it.elapsed, pace = it.pace, short = it.label) }
     if (claude.isNotEmpty()) sections.add(QuotaSection("claude", if (suffix.isEmpty()) "Claude" /* lang:ok: a product name */ else t("Claude ({account})", "account" to suffix), claude, account, gaps("claude", account, claude)))
     val byLeft = agyReadings.sortedBy { it.left }
     val inUse = if (tiers.any { it.model.isNotEmpty() }) agyReadings.filter { rowIsUsed(it, tiers) }.map { it.group }.toSet() else emptySet()
@@ -373,11 +375,11 @@ private fun sectionsOf(
         QuotaLine(
             if (clash(it)) "${it.group} ${ofUse(it.label)}".trim() else ofUse(it.label).ifEmpty { it.group },
             "agy ${it.group} ${ofUse(it.label)}".trim(), 100.0 - it.left, it.atReserve, it.reserve, it.reviewsOnly, resetsIn = it.resets,
-            minor = gemini && !it.isGemini(), elapsed = it.elapsed, pace = it.pace,
+            minor = gemini && !it.isGemini(), elapsed = it.elapsed, pace = it.pace, short = "${it.group} ${ofUse(it.label)}".trim(),
         )
     }
     if (agy.isNotEmpty()) sections.add(QuotaSection("agy", if (suffix.isEmpty()) "agy" /* lang:ok: a CLI name */ else t("agy ({account})", "account" to suffix), agy, account, gaps("agy", account, agy)))
-    val go = goReadings.map { w -> QuotaLine(w.label, t("Go {label}", "label" to w.label), w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace) }
+    val go = goReadings.map { w -> QuotaLine(w.label, t("Go {label}", "label" to w.label), w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace, short = w.label) }
     if (go.isNotEmpty()) sections.add(QuotaSection("go", if (suffix.isEmpty()) "OpenCode Go" /* lang:ok: a product name */ else t("OpenCode Go ({account})", "account" to suffix), go, account, gaps("opencode", account, go)))
     // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column of the bar).
     for (cli in cliReadings.map { it.cli }.distinct()) {
@@ -385,7 +387,7 @@ private fun sectionsOf(
         val lines = cliReadings.filter { it.cli == cli }.map {
             QuotaLine(
                 if (it.weekly) t("week") else it.label, "$name ${it.label}".trim(), it.used, it.reserve < 100 && it.used >= it.reserve, it.reserve,
-                resetsAtMs = it.resetsAtMs,
+                resetsAtMs = it.resetsAtMs, short = it.label,
             )
         }
         if (lines.isNotEmpty()) sections.add(QuotaSection(cli, if (suffix.isEmpty()) name else t("{name} ({account})", "name" to name, "account" to suffix), lines, account, gaps(cli, account, lines)))

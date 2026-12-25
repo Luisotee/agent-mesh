@@ -289,7 +289,7 @@ private fun TabTile(
     modifier: Modifier = Modifier, /** A folded super project's repos, as small tiles in one. */ parts: List<Color> = emptyList(), /** An open super project: its tile is only drawn round. */ open: Boolean = false,
     /** The frame it stands in with others of its super project. */ frame: RoundedCornerShape? = null, onHold: (() -> Unit)? = null, onClick: () -> Unit,
 ) {
-    val words = listOfNotNull(name, host.ifEmpty { null }, if (asks > 0) t("{count} waiting for you", "count" to asks) else if (fresh) t("new for you") else null, marks?.groupBy({ it.second }, { it.first })?.entries?.joinToString { (m, l) -> tn("{n} lead {what}", "{n} leads {what}", l.size, "what" to m.said(l.size)) }?.ifEmpty { null }, if (!up) t("offline") else null).joinToString()
+    val words = listOfNotNull(name, host.ifEmpty { null }, if (asks > 0) t("{count} waiting for you", "count" to asks) else if (fresh) t("new for you") else null, marks?.groupBy({ it.second }, { it.first })?.entries?.joinToString { (m, l) -> m.said(l.size) }?.ifEmpty { null }, if (!up) t("offline") else null).joinToString()
     Box(
         modifier.then(if (frame != null) Modifier.background(rail.soft, frame) else Modifier).clip(TAB).background(if (selected) ground else Color.Transparent)
             .combinedClickable(role = Role.Tab, onLongClickLabel = if (onHold != null) t("Group it or change it") else null, onLongClick = onHold, onClick = onClick)

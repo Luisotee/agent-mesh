@@ -443,8 +443,21 @@ private val DOORBELL_FROM = Regex("""^([A-Za-z][A-Za-z ]*?) from (.+?)(?: \(ref 
 fun tidyDoorbell(text: String): String {
     val body = DOORBELL.find(text.trim())?.groupValues?.get(1)?.trim() ?: return text
     // Two or more messages ring together: "3 messages (ref t: task from x, plan from y): run `mesh inbox`".
-    DOORBELL_MANY.find(body)?.let { return t("{count} messages", "count" to it.groupValues[1]) }
+    DOORBELL_MANY.find(body)?.let { return tn("{n} messages", "{n} messages", it.groupValues[1].toInt()) }
     val m = DOORBELL_FROM.find(body) ?: return body
-    val kind = m.groupValues[1].trim().replaceFirstChar { it.uppercase() }
-    return t("{kind} from {from}", "kind" to kind, "from" to m.groupValues[2].trim())
+    return doorbellHeading(m.groupValues[1].trim(), m.groupValues[2].trim())
+}
+
+/** "Plan from restocked-at": a whole sentence for each kind of message, as each language words it its own way. */
+private fun doorbellHeading(kind: String, from: String): String = when (kind.lowercase()) {
+    "task" -> t("Task from {from}", "from" to from)
+    "plan" -> t("Plan from {from}", "from" to from)
+    "question" -> t("Question from {from}", "from" to from)
+    "answer" -> t("Answer from {from}", "from" to from)
+    "done" -> t("Done from {from}", "from" to from)
+    "failed" -> t("Failed from {from}", "from" to from)
+    "info" -> t("Info from {from}", "from" to from)
+    "wait" -> t("Wait from {from}", "from" to from)
+    "notify" -> t("Notify from {from}", "from" to from)
+    else -> "${kind.replaceFirstChar { it.uppercase() }} from $from" // lang:ok: a kind this app doesn't know
 }

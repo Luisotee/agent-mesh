@@ -344,7 +344,7 @@ private fun ToolCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean
     val off = !canAct || d.busy || d.gone
     val deed = Deed.of(p.tool)
     val who = cardName(runtime, p)
-    Card(runtime, p, if (deed == Deed.Other) t("{name} wants to use {tool}", "name" to who, "tool" to p.tool) else t("{name} {wants}", "name" to who, "wants" to tr(deed.wants))) {
+    Card(runtime, p, if (deed == Deed.Other) t("{name} wants to use {tool}", "name" to who, "tool" to p.tool) else deed.wants(who)) {
         Column(Modifier.testTag("tool-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (p.summary.isNotEmpty()) Text(p.summary, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).padding(12.dp), style = MonoSmall)
             if (denying) {

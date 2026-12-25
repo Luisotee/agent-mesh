@@ -1,6 +1,8 @@
 package dev.agentmesh.android.chat
 
 import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
 import dev.agentmesh.android.lang.tr
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.PromptQuestion
@@ -135,22 +137,44 @@ fun toBlocks(entries: List<TranscriptEntry>): List<Block> {
 }
 
 /** What a tool does, whatever a CLI calls it (the desktop's `Deed`): the chat says this, and the tool's own name only where it is opened. */
-enum class Deed(private val nowEn: String, private val one: String, private val many: String, private val wantsEn: String) {
-    Run(en("Running a command"), en("ran a command"), en("ran {n} commands") /* lang:ok: a template, filled and drawn through tr */, en("wants to run a command")),
-    Read(en("Reading files"), en("read a file"), en("read {n} files") /* lang:ok: a template, filled and drawn through tr */, en("wants to read a file")),
-    Edit(en("Editing files"), en("made an edit"), en("made {n} edits") /* lang:ok: a template, filled and drawn through tr */, en("wants to change a file")),
-    Search(en("Searching the code"), en("searched the code"), en("searched the code {n} times") /* lang:ok: a template, filled and drawn through tr */, en("wants to search the code")),
-    Web(en("Looking online"), en("looked online"), en("looked online {n} times") /* lang:ok: a template, filled and drawn through tr */, en("wants to look online")),
-    Ask(en("Working with agents"), en("asked an agent"), en("asked agents {n} times") /* lang:ok: a template, filled and drawn through tr */, en("wants to ask an agent")),
-    Plan(en("Updating the plan"), en("updated the plan"), en("updated the plan {n} times") /* lang:ok: a template, filled and drawn through tr */, en("wants to change the plan")),
-    Question(en("Asking you"), en("asked you a question"), en("asked you {n} questions") /* lang:ok: a template, filled and drawn through tr */, en("asks")),
-    Other(en("Using a tool"), en("used a tool"), en("used {n} tools") /* lang:ok: a template, filled and drawn through tr */, en("wants to use a tool"));
+enum class Deed(private val nowEn: String) {
+    Run(en("Running a command")),
+    Read(en("Reading files")),
+    Edit(en("Editing files")),
+    Search(en("Searching the code")),
+    Web(en("Looking online")),
+    Ask(en("Working with agents")),
+    Plan(en("Updating the plan")),
+    Question(en("Asking you")),
+    Other(en("Using a tool"));
 
     val now: String get() = tr(nowEn)
-    /** What an agent that asks for it wants. */
-    val wants: String get() = tr(wantsEn)
 
-    fun done(n: Int): String = if (n == 1) tr(one) else tr(many.replace("{n}", n.toString()))
+    /** The head of its card: that [who] asks to do it. */
+    fun wants(who: String): String = when (this) {
+        Run -> t("{name} wants to run a command", "name" to who)
+        Read -> t("{name} wants to read a file", "name" to who)
+        Edit -> t("{name} wants to change a file", "name" to who)
+        Search -> t("{name} wants to search the code", "name" to who)
+        Web -> t("{name} wants to look online", "name" to who)
+        Ask -> t("{name} wants to ask an agent", "name" to who)
+        Plan -> t("{name} wants to change the plan", "name" to who)
+        Question -> t("{name} asks", "name" to who)
+        Other -> t("{name} wants to use a tool", "name" to who)
+    }
+
+    /** What [n] finished calls of it did, after "Ran 2 commands, ". */
+    fun done(n: Int): String = when (this) {
+        Run -> tn("ran a command", "ran {n} commands", n)
+        Read -> tn("read a file", "read {n} files", n)
+        Edit -> tn("made an edit", "made {n} edits", n)
+        Search -> tn("searched the code", "searched the code {n} times", n)
+        Web -> tn("looked online", "looked online {n} times", n)
+        Ask -> tn("asked an agent", "asked agents {n} times", n)
+        Plan -> tn("updated the plan", "updated the plan {n} times", n)
+        Question -> tn("asked you a question", "asked you {n} questions", n)
+        Other -> tn("used a tool", "used {n} tools", n)
+    }
 
     companion object {
         private val BY_TOOL = buildMap {
