@@ -74,7 +74,7 @@ function Detail({ host, titled }: { host: HostRuntime; titled?: boolean }) {
         ...(reach ? [] : [{ kind: 'note', text: t('Other machines can’t reach this host yet: turn Tailscale on, or start meshd with --listen or a relay.') } satisfies FormField]),
         { key: 'name', label: t('Name'), kind: 'line', placeholder: t('Its own name when empty') },
         { key: 'ttl', label: t('Link lasts'), kind: 'segments', options: [['600', t('10 min')], ['3600', t('1 hour')], ['86400', t('24 hours')]] },
-        { key: 'way', label: t('Reached through'), kind: 'segments', options: [['', t('Automatic')], ...(addresses.length > 0 ? [['tailnet', 'Tailscale'] as const] : []), ['address', t('Address')]] } // lang:ok: a product name,
+        { key: 'way', label: t('Reached through'), kind: 'segments', options: [['', t('Automatic')], ...(addresses.length > 0 ? [['tailnet', 'Tailscale'] as const] : []), ['address', t('Address')]] }, // lang:ok: a product name
         { key: 'address', label: t('This host’s address'), kind: 'line', placeholder: 'https://192.168.1.5:9443', when: (v) => v.raw('way') === 'address' },
         { key: 'read', label: t('Only look, not act'), kind: 'switch' },
       ],

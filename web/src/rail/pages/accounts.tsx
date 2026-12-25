@@ -143,7 +143,7 @@ function AccountRow({ account: a, used, place, count, busy, readOnly, onMove, on
       lines={[used !== undefined && t('{used}% used', { used })]}
       actions={!readOnly && <>
         {!own && count > 1 && <><IconButton icon={ArrowUp} label={t('Move {name} up', { name })} disabled={busy || place === 0} onClick={() => onMove(place - 1)} /><IconButton icon={ArrowDown} label={t('Move {name} down', { name })} disabled={busy || place === count - 1} onClick={() => onMove(place + 1)} /></>}
-        <Btn icon={icon} aria-label={`${verb}: ${cliName(a.cli)} ${name}`} // lang:ok: translated parts, a name disabled={busy} onClick={onSign}>{verb}</Btn>
+        <Btn icon={icon} aria-label={`${verb}: ${cliName(a.cli)} ${name}` /* lang:ok: translated parts, a name */} disabled={busy} onClick={onSign}>{verb}</Btn>
         {!own && <More of={name} entries={[{ label: t('Rename'), onSelect: onRename }, { label: a.paid ? t('Mark as free') : t('Mark as paid'), onSelect: onPlan }, { label: t('Remove'), destructive: true, onSelect: onRemove }]} />}
       </>}
     />
