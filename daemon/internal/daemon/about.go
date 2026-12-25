@@ -258,6 +258,11 @@ func (d *Daemon) SetRunHeadline(ctx context.Context, req *connect.Request[v1.Set
 		return nil, invalid("write the headline (one to three lines: where the run is, what comes next)")
 	}
 	text = cutLines(text, 3, maxHeadline)
+	title := strings.Join(strings.Fields(req.Msg.Title), " ")
+	if r := []rune(title); len(r) > titleMaxRunes {
+		return nil, invalid("the title is %d characters: at most %d (3 to 6 words)", len(r), titleMaxRunes)
+	}
+	person := !IsAgent(auth.ActorFrom(ctx).Class)
 	out := &v1.SetRunHeadlineResponse{}
 	_, err = d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSetRunHeadlineProcedure, out, func(t *store.Tx) error {
 		run, err := t.GetRun(runID)
@@ -268,6 +273,18 @@ func (d *Daemon) SetRunHeadline(ctx context.Context, req *connect.Request[v1.Set
 			return err
 		}
 		out.Run = run
+		why := ""
+		switch {
+		case title == "":
+		case person:
+			err = applyRunTitle(t, run, title, "user")
+		default:
+			why, err = d.leadTitle(t, run, title)
+		}
+		if err != nil {
+			return err
+		}
+		out.TitleNote = titleNote(run, why)
 		prev := run.Headline
 		run.Headline, run.HeadlineAt = text, tsOf(t.Now())
 		// The event is the run's newest when it is appended: events after it are what came since.
@@ -280,6 +297,22 @@ func (d *Daemon) SetRunHeadline(ctx context.Context, req *connect.Request[v1.Set
 		return t.UpdateRun(run)
 	})
 	return connect.NewResponse(out), err
+}
+
+// titleNote is what a headline's answer says of the run's title, so its lead sees a wrong one.
+func titleNote(run *v1.Run, why string) string {
+	if why != "" {
+		return why
+	}
+	switch run.TitleSource {
+	case "auto":
+		return "this run has no title yet: add `--title \"<what the conversation is about, 3 to 6 words>\"` to `mesh headline`"
+	case "lead":
+		return fmt.Sprintf("title: %q (yours)", run.Title)
+	case "ai":
+		return fmt.Sprintf("title: %q (a small model's; `--title` replaces it if it is wrong)", run.Title)
+	}
+	return fmt.Sprintf("title: %q (the user's)", run.Title)
 }
 
 // cutLines keeps a text's first n lines and cuts it to limit characters.

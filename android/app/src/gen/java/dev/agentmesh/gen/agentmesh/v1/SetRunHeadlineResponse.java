@@ -15,6 +15,7 @@ public  final class SetRunHeadlineResponse extends
     // @@protoc_insertion_point(message_implements:agentmesh.v1.SetRunHeadlineResponse)
     SetRunHeadlineResponseOrBuilder {
   private SetRunHeadlineResponse() {
+    titleNote_ = "";
   }
   private int bitField0_;
   public static final int RUN_FIELD_NUMBER = 1;
@@ -62,6 +63,73 @@ public  final class SetRunHeadlineResponse extends
   private void clearRun() {
     run_ = null;
     bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
+  public static final int TITLE_NOTE_FIELD_NUMBER = 2;
+  private java.lang.String titleNote_;
+  /**
+   * <pre>
+   * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+   * </pre>
+   *
+   * <code>string title_note = 2 [json_name = "titleNote"];</code>
+   * @return The titleNote.
+   */
+  @java.lang.Override
+  public java.lang.String getTitleNote() {
+    return titleNote_;
+  }
+  /**
+   * <pre>
+   * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+   * </pre>
+   *
+   * <code>string title_note = 2 [json_name = "titleNote"];</code>
+   * @return The bytes for titleNote.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTitleNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(titleNote_);
+  }
+  /**
+   * <pre>
+   * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+   * </pre>
+   *
+   * <code>string title_note = 2 [json_name = "titleNote"];</code>
+   * @param value The titleNote to set.
+   */
+  private void setTitleNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    titleNote_ = value;
+  }
+  /**
+   * <pre>
+   * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+   * </pre>
+   *
+   * <code>string title_note = 2 [json_name = "titleNote"];</code>
+   */
+  private void clearTitleNote() {
+
+    titleNote_ = getDefaultInstance().getTitleNote();
+  }
+  /**
+   * <pre>
+   * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+   * </pre>
+   *
+   * <code>string title_note = 2 [json_name = "titleNote"];</code>
+   * @param value The bytes for titleNote to set.
+   */
+  private void setTitleNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    titleNote_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SetRunHeadlineResponse parseFrom(
@@ -208,6 +276,75 @@ public  final class SetRunHeadlineResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+     * </pre>
+     *
+     * <code>string title_note = 2 [json_name = "titleNote"];</code>
+     * @return The titleNote.
+     */
+    @java.lang.Override
+    public java.lang.String getTitleNote() {
+      return instance.getTitleNote();
+    }
+    /**
+     * <pre>
+     * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+     * </pre>
+     *
+     * <code>string title_note = 2 [json_name = "titleNote"];</code>
+     * @return The bytes for titleNote.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTitleNoteBytes() {
+      return instance.getTitleNoteBytes();
+    }
+    /**
+     * <pre>
+     * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+     * </pre>
+     *
+     * <code>string title_note = 2 [json_name = "titleNote"];</code>
+     * @param value The titleNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitleNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTitleNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+     * </pre>
+     *
+     * <code>string title_note = 2 [json_name = "titleNote"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTitleNote() {
+      copyOnWrite();
+      instance.clearTitleNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+     * </pre>
+     *
+     * <code>string title_note = 2 [json_name = "titleNote"];</code>
+     * @param value The bytes for titleNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitleNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTitleNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SetRunHeadlineResponse)
   }
   @java.lang.Override
@@ -226,9 +363,11 @@ public  final class SetRunHeadlineResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "bitField0_",
             "run_",
+            "titleNote_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0001\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u1009\u0000";
+              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -717,7 +717,8 @@ type Run struct {
 	// follows the repo's own pace, else the host's `pace` setting.
 	Pace string `protobuf:"bytes,15,opt,name=pace,proto3" json:"pace,omitempty"`
 	// Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
-	// "ai" (a small model wrote it) or "user" (a rename: never replaced).
+	// "ai" (a small model wrote it), "lead" (the run's lead wrote it, with its headline) or "user" (a person's name: never
+	// replaced).
 	TitleSource string `protobuf:"bytes,13,opt,name=title_source,json=titleSource,proto3" json:"title_source,omitempty"`
 	// The language the user speaks to this run's agents when they dictate (an ISO-639-1 code such as `pt`, or `auto` to
 	// let the service detect it); empty follows the host's `transcribe.dictation_language`. An agent's own `language`
@@ -735,7 +736,9 @@ type Run struct {
 	// `read_seq`.
 	NewsSeq int64 `protobuf:"varint,19,opt,name=news_seq,json=newsSeq,proto3" json:"news_seq,omitempty"`
 	// The newest event of the run the user has read, on any of their devices (`MarkRead`).
-	ReadSeq       int64 `protobuf:"varint,20,opt,name=read_seq,json=readSeq,proto3" json:"read_seq,omitempty"`
+	ReadSeq int64 `protobuf:"varint,20,opt,name=read_seq,json=readSeq,proto3" json:"read_seq,omitempty"`
+	// The titles the run had before (at most 5, oldest first), so a search still finds a run that was renamed.
+	PastTitles    []string `protobuf:"bytes,21,rep,name=past_titles,json=pastTitles,proto3" json:"past_titles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -908,6 +911,13 @@ func (x *Run) GetReadSeq() int64 {
 		return x.ReadSeq
 	}
 	return 0
+}
+
+func (x *Run) GetPastTitles() []string {
+	if x != nil {
+		return x.PastTitles
+	}
+	return nil
 }
 
 // One lead asking to lead another run.
@@ -7129,7 +7139,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\vmutation_id\x18\x01 \x01(\tR\n" +
 	"mutationId\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xd0\x05\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xf1\x05\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12/\n" +
@@ -7154,7 +7164,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\flead_request\x18\x11 \x01(\v2\x19.agentmesh.v1.LeadRequestR\vleadRequest\x12#\n" +
 	"\rlead_projects\x18\x12 \x03(\tR\fleadProjects\x12\x19\n" +
 	"\bnews_seq\x18\x13 \x01(\x03R\anewsSeq\x12\x19\n" +
-	"\bread_seq\x18\x14 \x01(\x03R\areadSeq\"\xb1\x02\n" +
+	"\bread_seq\x18\x14 \x01(\x03R\areadSeq\x12\x1f\n" +
+	"\vpast_titles\x18\x15 \x03(\tR\n" +
+	"pastTitles\"\xb1\x02\n" +
 	"\vLeadRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x1d\n" +
 	"\n" +

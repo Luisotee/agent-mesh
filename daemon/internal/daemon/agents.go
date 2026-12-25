@@ -767,12 +767,12 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					d.goBG(func() { d.claudeCanaryPass(ctx) })
 				})
 			}
-			if now := d.now(); now.Sub(retitled) >= retitleEvery && retitling.CompareAndSwap(false, true) {
+			if now := d.now(); now.Sub(retitled) >= titlePassEvery && retitling.CompareAndSwap(false, true) {
 				retitled = now
-				// Off this loop: it runs a headless model turn per due run (retitle.go).
+				// Off this loop: it runs a headless model turn per due run (titles.go).
 				d.goBG(func() {
 					defer retitling.Store(false)
-					d.retitlePass(ctx)
+					d.titlePass(ctx)
 				})
 			}
 			if now := d.now(); now.Sub(sampled) >= orDuration(d.rt.cfg.CapacityEvery, capacityEvery) && sampling.CompareAndSwap(false, true) {
@@ -1006,6 +1006,10 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 		slices.ContainsFunc(evs, func(ev *adapterv1.AgentEvent) bool { return ev.GetSessionStarted() != nil }) {
 		id, at := a.Id, tx.Now()
 		tx.AfterCommit(func() { d.recordFilesLater(id, at) })
+	}
+	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && (before.State == v1.AgentState_AGENT_STATE_WORKING || before.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT) && turnOver(a.State) {
+		runID := a.RunId
+		tx.AfterCommit(func() { d.titleSoon(runID) }) // a lead's turn is when its run's title is looked at (titles.go)
 	}
 	if turnMayStart(before.State) {
 		for _, ev := range evs {
@@ -2261,9 +2265,6 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	}
 	// Its first hooks may have come before its terminal was recorded: ring for its task now.
 	d.deliverSoon(agent.Id)
-	if role == v1.AgentRole_AGENT_ROLE_ROOT {
-		d.maybeTitleRun(runID, m.Task) // a lead's task names its run, when the run waits for an AI title
-	}
 	resp := &v1.SpawnAgentResponse{Agent: d.view(launched), Capacity: d.capacityLine(ctx), Note: out.Note}
 	resp.Mode, resp.ModeSource = d.modeFor(d.store.Read(ctx), runID, top)
 	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
