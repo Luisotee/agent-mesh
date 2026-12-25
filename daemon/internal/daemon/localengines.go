@@ -688,31 +688,66 @@ func (d *Daemon) localAgentsOn(r store.Reader, v localView, except string, patie
 		if a.Id == except {
 			continue
 		}
-		model := a.Model
-		pending := a.PendingReopen != nil
-		if pending && a.PendingReopen.Model != "" {
-			model = a.PendingReopen.Model
-		}
-		if !d.isLocal(a.Kind, model) {
+		if d.reopensOn(a, v) {
+			on = append(on, a)
 			continue
 		}
-		if !pending && (stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED) {
+		if !d.servedBy(a.Kind, a.Model, v) || stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED {
 			continue
 		}
-		if !pending && d.courierCollecting(r, a) {
+		if d.courierCollecting(r, a) {
 			continue // the daemon collects its answer by script: no model, no slot (webapp_collect.go)
 		}
-		if !pending && patient && a.State == v1.AgentState_AGENT_STATE_IDLE && !d.agentPatient(r, a) {
+		if patient && a.State == v1.AgentState_AGENT_STATE_IDLE && !d.agentPatient(r, a) {
 			continue
 		}
-		if !pending && a.State == v1.AgentState_AGENT_STATE_IDLE && snap.yields(a.RunId) != "" {
+		if a.State == v1.AgentState_AGENT_STATE_IDLE && snap.yields(a.RunId) != "" {
 			continue // an idle agent of a run that gives way (`local.order`) holds no slot against the run that comes first
 		}
-		if _, ok := v.models[localServedID(model)]; ok {
-			on = append(on, a)
-		}
+		on = append(on, a)
 	}
 	return on
+}
+
+// servedBy reports whether a model of a CLI is a local one this engine serves.
+func (d *Daemon) servedBy(kind, model string, v localView) bool {
+	_, ok := v.models[localServedID(model)]
+	return ok && d.isLocal(kind, model)
+}
+
+// reopensOn reports whether an agent's pending reopen lands on this engine.
+func (d *Daemon) reopensOn(a *v1.Agent, v localView) bool {
+	return a.PendingReopen != nil && d.servedBy(a.Kind, orDefault(a.PendingReopen.Model, a.Model), v)
+}
+
+// localSeatTaken reports whether an idle agent's doorbell must wait: it kept no slot of its engine while it sat idle (a
+// patient run or `local.order` took it), and other agents in a turn fill every engine that serves its model. An idle
+// holder never counts, so two agents can't wait for each other. retryDoorbells rings again once a turn ends.
+func (d *Daemon) localSeatTaken(r store.Reader, a *v1.Agent) bool {
+	if a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil || !d.isLocal(a.Kind, a.Model) || isAdopted(a) {
+		return false
+	}
+	agents, err := r.ListAgents("")
+	if err != nil {
+		return false
+	}
+	engines := 0
+	for _, v := range d.localEnginesOf(a.Model) {
+		if v.off {
+			continue
+		}
+		engines++
+		busy := 0
+		for _, o := range agents {
+			if o.Id != a.Id && localTurnInFlight(o) && d.servedBy(o.Kind, o.Model, v) && !d.courierCollecting(r, o) {
+				busy++
+			}
+		}
+		if busy < engineSlots(v) {
+			return false
+		}
+	}
+	return engines > 0
 }
 
 // localUnreachableRE is how a CLI words a call that never reached a server: refused, reset or timed out.
@@ -1970,9 +2005,9 @@ func (d *Daemon) localDownReason(model string) string {
 	return d.localReason(model, nil)
 }
 
-// localSlotCheck enforces the local engine's slot cap (`max_agents`), `local.order`, GPU reservations and `local.skip`
-// on any start, resume, switch or approval onto a local model. waitable reports whether the refusal can clear on its
-// own (a busy slot, `local.order`, a GPU hold) so a single ask may queue for it.
+// localSlotCheck is why an agent may not take a local model now, however it gets there: its engine is off or down, a
+// reservation or `local.order` keeps it for another run, or its slots (`max_agents`) are taken. waitable reports a
+// refusal that clears by itself. `local.skip` only keeps the daemon's own picks off the engine, so a named model passes it.
 func (d *Daemon) localSlotCheck(r store.Reader, runID, repo, model, except string, patient bool) (why string, waitable bool) {
 	if !isLocalModel(model) {
 		return "", false
@@ -1980,14 +2015,14 @@ func (d *Daemon) localSlotCheck(r store.Reader, runID, repo, model, except strin
 	if down := d.localDownReason(model); down != "" {
 		return down, false
 	}
-	if kept := d.localKeptOff(r, runID, repo); kept != "" {
-		// `local.skip` is the project's own opt-out, not a wait; `local.order` and a GPU hold clear when the holder ends.
-		return kept, d.localSkipped(r, runID, repo) == ""
+	why = d.localReservedFor(r, runID, repo)
+	if why == "" {
+		why = d.localKeptFor(r, runID)
 	}
-	if busy := d.localUnavailableBut(r, model, except, patient, false); busy != "" {
-		return busy, true
+	if why == "" {
+		why = d.localUnavailableBut(r, model, except, patient, false)
 	}
-	return "", false
+	return why, why != ""
 }
 
 // localSlotError checks localSlotCheck and returns the error for a spawn (waitable -> CodeResourceExhausted wrapping

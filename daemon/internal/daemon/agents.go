@@ -2050,9 +2050,10 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	if strings.HasPrefix(base, "-") {
 		return nil, invalid("base %q looks like an option", base)
 	}
+	seatFrom, _ := ctx.Value(seatFromCtxKey{}).(string)
 	if d.isLocal(kind, model) {
 		pace, _ := d.paceFor(r, runID, top)
-		if err := d.localSlotError(r, runID, top, kind, model, "", name, pace == routing.PacePatient, false); err != nil {
+		if err := d.localSlotError(r, runID, top, kind, model, seatFrom, name, pace == routing.PacePatient, false); err != nil {
 			return nil, err
 		}
 	}
@@ -2147,7 +2148,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		// Re-checked under SQLite's single writer so two concurrent spawns cannot both take the one local slot.
 		if d.isLocal(kind, model) {
 			pace, _ := d.paceFor(tx.Reader, runID, top)
-			if err := d.localSlotError(tx.Reader, runID, top, kind, model, "", name, pace == routing.PacePatient, false); err != nil {
+			if err := d.localSlotError(tx.Reader, runID, top, kind, model, seatFrom, name, pace == routing.PacePatient, false); err != nil {
 				return err
 			}
 		}

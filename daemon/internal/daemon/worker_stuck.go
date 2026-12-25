@@ -1283,7 +1283,7 @@ func (d *Daemon) stoppedSuccessor(ctx context.Context, a *v1.Agent, pick stuckPi
 		sctx = context.WithValue(sctx, paidOnlyCtxKey{}, true)
 	}
 	if !stopped(a) {
-		sctx = withCapReplacing(sctx)
+		sctx = context.WithValue(withCapReplacing(sctx), seatFromCtxKey{}, a.Id)
 	}
 	return d.spawnSuccessor(sctx, a, req, true)
 }

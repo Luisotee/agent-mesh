@@ -231,6 +231,9 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 	if d.localWakeStep(ctx, a) {
 		return nil // its local engine is starting: a compaction, the reopen and the doorbell wait for it (deliverLocal rings again)
 	}
+	if d.ringOf(agentID) == nil && d.localSeatTaken(r, a) {
+		return nil // another agent's turn has its local engine's slot (retryDoorbells rings again)
+	}
 	if held, err := d.compactStep(ctx, a); held || err != nil {
 		return err // a compaction first: the reopen and the doorbell wait for it
 	}

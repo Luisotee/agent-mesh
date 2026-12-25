@@ -1633,6 +1633,9 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 				}
 				return nil
 			}
+			if busy, _ := d.localSlotCheck(tx.Reader, a.RunId, a.Repo, model, a.Id, d.agentPatient(tx.Reader, a)); busy != "" {
+				return nil // its local engine's slot went to another agent meanwhile: it waits, and the next pass asks again
+			}
 			why = "limit reset"
 			body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. "+
 				"Continue exactly where you stopped.", model)

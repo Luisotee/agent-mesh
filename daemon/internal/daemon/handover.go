@@ -423,6 +423,9 @@ type successorCtxKey struct{}
 // before it makes or stores anything. What is left to fail is the launch itself.
 type spawnCheckCtxKey struct{}
 
+// seatFromCtxKey carries the id of the running agent a checked successor replaces: its local slot goes to the successor.
+type seatFromCtxKey struct{}
+
 // spawnSuccessor starts the successor worker every hand-over path spawns: a new worker in the predecessor's run
 // and repo, as req says (its base and first task). Which tier, model or effort it runs on is the spawn's own pick
 // when none is named.

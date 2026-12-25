@@ -237,6 +237,9 @@ func (d *Daemon) limitWake(r store.Reader, a *v1.Agent, now time.Time, auto stri
 	switch {
 	case !allHeld.IsZero():
 	case held.IsZero():
+		if busy, _ := d.localSlotCheck(r, a.RunId, a.Repo, model, a.Id, d.agentPatient(r, a)); busy != "" {
+			break // its local engine's slot is another agent's: it waits, and the next pass asks again
+		}
 		if w.kept = d.checkKept(r, a, model); w.kept == nil {
 			w.ok, w.why = true, "limit reset"
 			w.body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. "+

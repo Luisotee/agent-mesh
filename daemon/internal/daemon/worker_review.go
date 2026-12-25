@@ -109,9 +109,6 @@ func (d *Daemon) selfWorker(r store.Reader, actor *v1.Actor) *v1.Agent {
 	return a
 }
 
-// reviewTop is the repo a review is of: a worker naming its own worktree, or nothing, means the
-// repo that worktree was made from, so the reviewers are named after it and their worktrees come from it.
-// A super-project worker naming the group's scratch repo (or nothing) gets the member repo the PR URL names.
 // canonicalRepo resolves a linked worktree to its main checkout; any other path is returned as it is.
 func canonicalRepo(ctx context.Context, dir string) string {
 	if main := repoOfWorktree(ctx, dir); main != "" {
@@ -120,6 +117,9 @@ func canonicalRepo(ctx context.Context, dir string) string {
 	return dir
 }
 
+// reviewTop is the repo a review is of: a worker naming its own worktree, or nothing, means the
+// repo that worktree was made from, so the reviewers are named after it and their worktrees come from it.
+// A super-project worker naming the group's scratch repo (or nothing) gets the member repo the PR URL names.
 func (d *Daemon) reviewTop(ctx context.Context, actor *v1.Actor, repo, review string) (string, error) {
 	r := d.store.Read(ctx)
 	self := d.selfWorker(r, actor)
