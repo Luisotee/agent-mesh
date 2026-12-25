@@ -2,7 +2,7 @@ import { ArrowUp, Clock, Paperclip, Square, Zap } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { addAttachment, getAgentProgress, interruptAgent, promptAgent, withdrawPrompt } from '@/actions'
 import { contextMeter, contextTone, markPct, sizeText } from '@/agent-work'
-import { attachName, attachProblem, attachRef, fetchThumb, imagesUnsupported, isImagePath, keepThumb, pastedFiles, rewindUnsupported, shownName, splitImages, thumbnail, thumbs } from '@/attachments'
+import { attachName, attachProblem, attachRef, fetchThumb, imagesUnsupported, isImagePath, keepThumb, pastedFiles, shownName, splitImages, thumbnail, thumbs } from '@/attachments'
 import { invoked, opensDialog } from '@/composer-commands'
 import { useComposerAssist } from '@/components/composer-assist'
 import { giveBack, resume, stopped } from '@/components/hand-over'
@@ -27,6 +27,7 @@ import { Action, IconButton } from '../parts/bits'
 import { Ring } from '../shell/limits'
 import { roleName } from '../words'
 import { say, type Dropper } from './state'
+import { RewindWhat } from '@/gen/agentmesh/v1/chat_pb'
 
 /** How full the agent's context is: a ring with its percentage beside it. */
 function ContextRing({ host, agent, active }: { host: HostRuntime; agent: Agent; active: boolean }) {
@@ -95,7 +96,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
   // The files going with the next prompt: stored on the host as they are added, named in the prompt when it is sent.
   const [images, setImages] = useState<{ key: string; name: string; size?: number; url: string; path?: string }[]>([])
   const fileInput = useRef<HTMLInputElement>(null)
-  // When the interrupt key last went in at an idle agent: a second one soon after opens Rewind (Esc Esc).
+  // When the interrupt key last went in at an idle agent: a second one soon after opens going back (Esc Esc).
   const lastEsc = useRef(0)
   // A queued prompt taken back to edit lands here.
   useEffect(() => {
@@ -337,13 +338,13 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
               if (!e.repeat) void stop() // a held key fires once
               return
             }
-            // At an idle agent with nothing written, the interrupt key twice opens Rewind, as Esc Esc does in Claude Code.
-            if (interrupt && agent.state === AgentState.IDLE && !text && !rewindUnsupported(agent.kind) && !adopted && matches(e.nativeEvent, interrupt) && !e.repeat) {
+            // At an idle agent with nothing written, the interrupt key twice opens going back, as Esc Esc does in Claude Code.
+            if (interrupt && agent.state === AgentState.IDLE && !text && !adopted && matches(e.nativeEvent, interrupt) && !e.repeat) {
               const now = Date.now()
               if (now - lastEsc.current < 600) {
                 e.preventDefault()
                 lastEsc.current = 0
-                app.openRewind({ hostId: host.info.id, agentId })
+                app.setGoBack({ hostId: host.info.id, agentId, entry: '', what: RewindWhat.CONVERSATION, keyboard: true })
               } else lastEsc.current = now
               return
             }

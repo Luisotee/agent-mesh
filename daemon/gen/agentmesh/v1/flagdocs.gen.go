@@ -974,6 +974,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.PreviewRewindRequest.entry_id":                  "The prompt's transcript entry and its `time`, as `ReadTranscript` gave them.",
 	"agentmesh.v1.PreviewRewindResponse.approximate":              "No snapshot was taken as that prompt was sent (its CLI reports a typed prompt late, or it was sent mid-turn): files go back to the last one before it.",
 	"agentmesh.v1.PreviewRewindResponse.commits":                  "Commits made on the branch since, and how many of them a remote has. They stay.",
+	"agentmesh.v1.PreviewRewindResponse.conversation_for_good":    "Once taken back, the conversation can't be put back from here (OpenCode 1).",
 	"agentmesh.v1.PreviewRewindResponse.conversation_unavailable": "Why the conversation can't go back here; empty when it can.",
 	"agentmesh.v1.PreviewRewindResponse.files":                    "The files that would go back: changed during the agent's turns since that point.",
 	"agentmesh.v1.PreviewRewindResponse.files_unavailable":        "Why files can't go back here; empty when they can.",

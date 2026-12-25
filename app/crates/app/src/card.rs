@@ -48,12 +48,12 @@ impl Shell {
             .map(|el| match self.terminal.clone() {
                 Some(terminal) if self.nav.terminal && !self.splits() => el.child(terminal.clone()).children(self.render_closed(&agent, &terminal, cx)),
                 Some(terminal) if self.splits() => {
-                    let chat = v_flex().flex_1().min_w_0().h_full().child(self.render_chat(cx)).child(self.render_composer(window, cx));
+                    let chat = v_flex().flex_1().min_w_0().h_full().child(self.render_chat(window, cx)).child(self.render_composer(window, cx));
                     el.child(
                         h_flex().flex_1().min_h_0().items_stretch().child(chat).child(v_flex().flex_1().min_w_0().h_full().child(terminal.clone()).children(self.render_closed(&agent, &terminal, cx))),
                     )
                 }
-                _ => el.child(self.render_chat(cx)).child(self.render_composer(window, cx)),
+                _ => el.child(self.render_chat(window, cx)).child(self.render_composer(window, cx)),
             })
             .into_any_element()
     }

@@ -1,12 +1,12 @@
 import { ArrowDown, ArrowLeft, ArrowRight, Clock, Ellipsis, SquareTerminal } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { sendPromptAnyway, withdrawPrompt } from '@/actions'
 import { splitImages } from '@/attachments'
-import { RewindDialog } from '@/components/rewind-dialog'
 import { ActionMenu } from '@/components/ui/menu'
 import { Skeleton, SkeletonLines } from '@/components/ui/skeleton'
-import { useApp } from '@/context'
+import { useApp, useAppState } from '@/context'
 import { heldForLead, isLead } from '@/derive'
+import { RewindWhat } from '@/gen/agentmesh/v1/chat_pb'
 import { AgentWaitKind } from '@/gen/agentmesh/v1/mesh_pb'
 import { AgentPhase, AgentRole, AgentState, type Agent, type Message, type QueuedPrompt } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
@@ -25,6 +25,7 @@ import { doing, leadTitle, noteLine, roleName } from '../words'
 import { AskedCard, NeedCard, PromptCard } from './cards'
 import { Composer } from './composer'
 import { Find, finding } from './find'
+import { ChatLine, GoBackCard, useRewinds, WentBack, type Prompt } from './go-back'
 import { Bubble, ItemView, group } from './items'
 import { say, useChat, type Chat } from './state'
 
@@ -134,7 +135,42 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
   }, [asks, c.scroller, c.loaded])
   const who = { name: o.lead?.run.setup && lead ? 'Operator' : roleName(a), mark: <Disc icon={iconOf(o)} size={38} lead={isLead(a)} className="-ml-1.5 self-start" /> }
   const searched = finding((s) => s.agent === a.id)
-  const canRewind = !c.readOnly && a.adoptedPid === 0
+  const canGoBack = !c.readOnly && a.adoptedPid === 0
+  const goBack = useAppState((s) => (s.goBack?.hostId === host.info.id && s.goBack.agentId === a.id ? s.goBack : undefined))
+  const prompts = c.blocks.filter((b): b is Prompt => b.kind === 'user')
+  const chosen = canGoBack && goBack?.entry ? prompts.find((b) => b.entry.id === goBack.entry) : undefined
+  // Opened from the keyboard or the menu it names no message: it takes the user's last, and stays on it.
+  useEffect(() => {
+    if (!goBack || chosen || !c.loaded) return
+    const last = canGoBack && !goBack.entry ? prompts[prompts.length - 1] : undefined
+    if (last) {
+      app.setGoBack({ ...goBack, entry: last.entry.id })
+      return
+    }
+    app.setGoBack(undefined)
+    if (canGoBack && !goBack.entry) app.notify('There is no message of yours to go back to')
+  })
+  const talks = goBack?.what !== RewindWhat.FILES
+  // Where the chat would be taken back to, and what would go: all but gone already.
+  const chosenRow = chosen ? rows.findIndex((r) => r.id === chosen.id) : -1
+  const fading = cn('transition-opacity duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none', goBack?.keyboard && 'duration-0')
+  const { scroller, reveal } = c
+  useEffect(() => {
+    if (!chosen?.id) return
+    reveal()
+    const frame = requestAnimationFrame(() => scroller.current?.querySelector(`[data-row~="${CSS.escape(chosen.id)}"]`)?.scrollIntoView({ block: 'center' }))
+    return () => cancelAnimationFrame(frame)
+  }, [chosen?.id, reveal, scroller])
+  // Left for another chat, it closes: nobody comes back to a card they forgot.
+  useEffect(() => () => {
+    if (app.store.getState().goBack?.agentId === a.id) app.setGoBack(undefined)
+  }, [app, a.id])
+  const { went, load: readRewinds } = useRewinds(host, a.id, a.sessionId, active)
+  // The line stands before what was said after it went back.
+  const wentAt = went?.time ? Number(went.time.seconds) * 1000 : 0
+  const wentRow = went ? rows.findIndex((r) => r.kind !== 'quiet' && 'at' in r && r.at > wentAt) : -1
+  const wentLine = went && <WentBack key={went.id} host={host} rewind={went} onDone={() => (readRewinds(), void c.sync())} />
+  const openBack = (entry: string) => app.setGoBack({ hostId: host.info.id, agentId: a.id, entry, what: app.store.getState().goBack?.what ?? RewindWhat.CONVERSATION, keyboard: false })
   return (
     <section aria-label="Chat" className="relative flex min-h-0 flex-1 flex-col" hidden={!active} {...c.drop}>
       {c.dragging && <div role="status" className="pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-2xl border-2 border-dashed border-tone bg-background/85 text-lg font-bold">Drop files to attach</div>}
@@ -151,15 +187,20 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
             {c.messageLoad === 'failed' && <p role="alert" className="flex items-center gap-3 text-sm text-destructive"><span className="flex-1">Couldn’t read its messages.</span><Action onClick={() => host.loadMessages(a.runId, true)}>Try again</Action></p>}
             {rows.length > 0 && (
               <ol aria-label="Conversation" className="flex flex-col gap-5">
-                {rows.map((i) => (
-                  <li key={i.id} data-row={i.kind === 'quiet' ? i.items.map((x) => x.id).join(' ') : i.id} className="rounded-xl data-found:outline-2 data-found:outline-offset-6 data-found:outline-tone">
-                    <ItemView item={i} host={host} agentId={a.id} lists={lists} who={who} running={c.working && i.kind === 'quiet' && i.items.some((x) => x === c.lastTools)} waiting={i.kind === 'asked' && i.call.toolUseId !== '' && c.prompts.some((p) => p.toolUseId === i.call.toolUseId)} onRewind={canRewind ? () => app.openRewind({ hostId: host.info.id, agentId: a.id }) : undefined} />
-                  </li>
+                {rows.map((i, n) => (
+                  <Fragment key={i.id}>
+                    {n === wentRow && <li>{wentLine}</li>}
+                    {n === chosenRow && <li><ChatLine><span className="text-[13px] font-bold text-tone">{talks ? 'You’ll be back here' : 'Files go back to here'}</span></ChatLine></li>}
+                    <li data-row={i.kind === 'quiet' ? i.items.map((x) => x.id).join(' ') : i.id} className={cn('rounded-xl data-found:outline-2 data-found:outline-offset-6 data-found:outline-tone', fading, talks && chosenRow >= 0 && n > chosenRow && 'opacity-28')}>
+                      <ItemView item={i} host={host} agentId={a.id} lists={lists} who={who} running={c.working && i.kind === 'quiet' && i.items.some((x) => x === c.lastTools)} waiting={i.kind === 'asked' && i.call.toolUseId !== '' && c.prompts.some((p) => p.toolUseId === i.call.toolUseId)} onBack={canGoBack ? openBack : undefined} chosen={n === chosenRow} />
+                    </li>
+                  </Fragment>
                 ))}
               </ol>
             )}
             {c.loaded && c.transcript.supported && rows.length === 0 && c.prompts.length === 0 && c.sending.length === 0 && <p className="my-auto py-10 text-center text-muted-foreground">Nothing said yet.</p>}
-            <Tail open={o} c={c} asked={asked} toTerminal={toTerminal} />
+            {wentRow < 0 && wentLine}
+            <div className={cn('contents', chosen && talks && '*:opacity-28')}><Tail open={o} c={c} asked={asked} toTerminal={toTerminal} /></div>
           </div>
         </div>
         {c.away && (
@@ -168,8 +209,18 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
           </button>
         )}
       </div>
-      <Composer host={host} agentId={a.id} readOnly={c.readOnly} active={active} dropper={c.dropper} onSending={c.sentNow} onHold={c.holdPrompt} onSent={c.afterSend} openTerminal={toTerminal} />
-      {canRewind && <RewindDialog host={host} agentId={a.id} blocks={c.blocks} messages={c.messages} canLoadEarlier={c.transcript.supported && !c.transcript.atStart} loadingEarlier={c.earlierBusy} onLoadEarlier={() => void c.loadEarlier()} />}
+      {chosen && goBack && (
+        <GoBackCard key={a.id} host={host} agent={a} prompts={prompts} chosen={chosen} what={goBack.what} onWhat={(what) => app.setGoBack({ ...goBack, what })}
+          onMove={(p) => app.setGoBack({ ...goBack, entry: p.entry.id, keyboard: true })}
+          onClose={() => {
+            app.setGoBack(undefined)
+            requestAnimationFrame(c.toEnd)
+          }} onDone={() => (readRewinds(), void c.sync())} openTerminal={toTerminal} />
+      )}
+      {/* Kept while the card is there: what is written and attached stays. */}
+      <div className={chosen ? 'hidden' : 'contents'}>
+        <Composer host={host} agentId={a.id} readOnly={c.readOnly} active={active} dropper={c.dropper} onSending={c.sentNow} onHold={c.holdPrompt} onSent={c.afterSend} openTerminal={toTerminal} />
+      </div>
     </section>
   )
 }
