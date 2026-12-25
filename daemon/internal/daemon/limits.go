@@ -32,7 +32,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
-	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -1888,11 +1887,9 @@ func (d *Daemon) nextAfterUnavailable(r store.Reader, a *v1.Agent, model, effort
 	if a.AccountPinned {
 		pin = a.Account
 	}
-	if p, _ := d.paceFor(r, a.RunId, a.Repo); p == routing.PaceNormal {
-		chain = d.normalYieldChain(r, a.Kind, chain, pin, a.RunId, d.now())
-		if len(chain) == 0 {
-			return pickOn{}, nil, nil
-		}
+	chain, _ = d.patientAgentChain(r, a, chain, pin)
+	if len(chain) == 0 {
+		return pickOn{}, nil, nil
 	}
 	if chain = d.orderYieldChain(r, a.Kind, chain, a.RunId); len(chain) == 0 {
 		return pickOn{}, nil, nil

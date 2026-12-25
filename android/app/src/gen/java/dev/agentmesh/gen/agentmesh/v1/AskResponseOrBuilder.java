@@ -243,7 +243,7 @@ public interface AskResponseOrBuilder extends
 
   /**
    * <pre>
-   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
    * </pre>
    *
    * <code>string pace = 12 [json_name = "pace"];</code>
@@ -252,7 +252,7 @@ public interface AskResponseOrBuilder extends
   java.lang.String getPace();
   /**
    * <pre>
-   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
    * </pre>
    *
    * <code>string pace = 12 [json_name = "pace"];</code>

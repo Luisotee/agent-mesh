@@ -867,7 +867,7 @@ public  final class AskResponse extends
   private java.lang.String pace_;
   /**
    * <pre>
-   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
    * </pre>
    *
    * <code>string pace = 12 [json_name = "pace"];</code>
@@ -879,7 +879,7 @@ public  final class AskResponse extends
   }
   /**
    * <pre>
-   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
    * </pre>
    *
    * <code>string pace = 12 [json_name = "pace"];</code>
@@ -892,7 +892,7 @@ public  final class AskResponse extends
   }
   /**
    * <pre>
-   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
    * </pre>
    *
    * <code>string pace = 12 [json_name = "pace"];</code>
@@ -906,7 +906,7 @@ public  final class AskResponse extends
   }
   /**
    * <pre>
-   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
    * </pre>
    *
    * <code>string pace = 12 [json_name = "pace"];</code>
@@ -917,7 +917,7 @@ public  final class AskResponse extends
   }
   /**
    * <pre>
-   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
    * </pre>
    *
    * <code>string pace = 12 [json_name = "pace"];</code>
@@ -1964,7 +1964,7 @@ public  final class AskResponse extends
 
     /**
      * <pre>
-     * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+     * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
      * </pre>
      *
      * <code>string pace = 12 [json_name = "pace"];</code>
@@ -1976,7 +1976,7 @@ public  final class AskResponse extends
     }
     /**
      * <pre>
-     * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+     * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
      * </pre>
      *
      * <code>string pace = 12 [json_name = "pace"];</code>
@@ -1989,7 +1989,7 @@ public  final class AskResponse extends
     }
     /**
      * <pre>
-     * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+     * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
      * </pre>
      *
      * <code>string pace = 12 [json_name = "pace"];</code>
@@ -2004,7 +2004,7 @@ public  final class AskResponse extends
     }
     /**
      * <pre>
-     * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+     * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
      * </pre>
      *
      * <code>string pace = 12 [json_name = "pace"];</code>
@@ -2017,7 +2017,7 @@ public  final class AskResponse extends
     }
     /**
      * <pre>
-     * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+     * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
      * </pre>
      *
      * <code>string pace = 12 [json_name = "pace"];</code>

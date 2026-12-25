@@ -500,7 +500,7 @@ pub struct Run {
     /// user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
     #[prost(string, tag = "12")]
     pub mode: ::prost::alloc::string::String,
-    /// The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+    /// The run's pace, `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`), when the user set one for this run (`mesh mode --pace`); empty
     /// follows the repo's own pace, else the host's `pace` setting.
     #[prost(string, tag = "15")]
     pub pace: ::prost::alloc::string::String,
@@ -2650,7 +2650,7 @@ pub struct AskResponse {
     /// Empty with `mode`.
     #[prost(string, tag = "11")]
     pub mode_source: ::prost::alloc::string::String,
-    /// The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+    /// The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
     #[prost(string, tag = "12")]
     pub pace: ::prost::alloc::string::String,
     /// Where the pace comes from: `run`, `project <repo>` or `host`. Empty with `pace`.
@@ -5904,7 +5904,7 @@ pub struct RouteModelRequest {
     /// The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
     #[prost(string, tag = "8")]
     pub mode: ::prost::alloc::string::String,
-    /// The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
+    /// The pace to resolve under instead of the repo's or the host's: patient, normal or urgent (`frugal` is accepted as normal).
     #[prost(string, tag = "11")]
     pub pace: ::prost::alloc::string::String,
     /// For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or
@@ -8526,7 +8526,7 @@ pub struct SpawnAgentResponse {
     /// work a worker's build was taken as.
     #[prost(string, tag = "10")]
     pub note: ::prost::alloc::string::String,
-    /// The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+    /// The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the run and repo the spawn ran in, at pick time.
     #[prost(string, tag = "11")]
     pub pace: ::prost::alloc::string::String,
     /// Where the pace comes from: `run`, `project <repo>` or `host`. Empty with `pace`.
@@ -11081,7 +11081,7 @@ pub struct SetModeRequest {
     /// Set (or read) this repo's mode instead of a run's, for every run: its top folder, or a bare name in `repos.dir`.
     #[prost(string, tag = "4")]
     pub repo: ::prost::alloc::string::String,
-    /// `patient`, `frugal`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+    /// `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`) sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
     /// it alone (reads, or sets only `mode`).
     #[prost(string, tag = "5")]
     pub pace: ::prost::alloc::string::String,
@@ -11102,7 +11102,7 @@ pub struct SetModeResponse {
     pub project_mode: ::prost::alloc::string::String,
     #[prost(string, tag = "5")]
     pub summary: ::prost::alloc::string::String,
-    /// The effective pace for the run (and repo): `patient`, `frugal`, `normal` or `urgent`.
+    /// The effective pace for the run (and repo): `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`).
     #[prost(string, tag = "6")]
     pub pace: ::prost::alloc::string::String,
     /// Where the pace comes from: `run`, `project <repo>` or `host`.
@@ -11466,7 +11466,7 @@ pub struct Project {
     /// The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
     #[prost(string, tag = "8")]
     pub mode: ::prost::alloc::string::String,
-    /// The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+    /// The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
     #[prost(string, tag = "9")]
     pub pace: ::prost::alloc::string::String,
 }
@@ -11882,7 +11882,7 @@ pub struct CompleteRequest {
     /// The repository whose rules apply (mode, pace, `repos.no_free_models`); an agent's own run comes first.
     #[prost(string, tag = "10")]
     pub repo: ::prost::alloc::string::String,
-    /// The pace for this call only: patient, frugal, normal or urgent.
+    /// The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
     #[prost(string, tag = "11")]
     pub pace: ::prost::alloc::string::String,
     /// At most this many output tokens; 0 is the model's own limit.
@@ -13052,7 +13052,7 @@ impl crate::rpc::Mesh {
     pub fn list_webapps(&self, request: ListWebappsRequest) -> crate::rpc::Call<ListWebappsResponse> {
         self.unary("ListWebapps", &request)
     }
-    /// Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
+    /// Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of a run, or of a repo with `repo`.
     pub fn set_mode(&self, mut request: SetModeRequest) -> crate::rpc::Call<SetModeResponse> {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("SetMode", &request)

@@ -585,7 +585,7 @@ func (d *Daemon) localUnavailableAs(r store.Reader, model, except string, patien
 }
 
 // localUnavailableBut is localUnavailableAs; with calls unset the one-shot calls on an engine take no slot from the
-// pick. An agent's pick on frugal or normal pace asks it so (candidates): a call ends in seconds and the engine serves
+// pick. An agent's pick on normal pace asks it so (candidates): a call ends in seconds and the engine serves
 // the agent after it, and once the agent holds the slot the next call goes behind it (claimLocalCall counts agents).
 func (d *Daemon) localUnavailableBut(r store.Reader, model, except string, patient, calls bool) string {
 	if !isLocalModel(model) {

@@ -14,6 +14,7 @@ import { GROUPS, LOOKS, pinsOf, SHOWN, type Project } from '../lists'
 import { go } from '../router'
 import { COLOURS } from '../theme'
 import { Toggle } from '../parts/form'
+import { normalizePace } from '../parts/chips'
 import { openForm } from './form'
 import { Btn, Column, Group, Problem, Row, RowsSkeleton, Section, Segments, useAct, useRead, useReadOnly, useUnreached } from './kit'
 import { ProjectPage, type Of } from './of'
@@ -103,7 +104,7 @@ function NewRuns({ host, repo, locked }: { host: HostRuntime; repo: string; lock
     <Section name="New runs">
       <Group>
         <Row icon={SlidersHorizontal} name="Mode" actions={<Segments label="Mode" disabled={off} value={v.projectMode || 'inherit'} options={[['inherit', 'Host’s'], ['economy', 'Economy'], ['balanced', 'Balanced'], ['quality', 'Quality']]} onPick={(x) => act(() => setMode(host.client, { repo }, x).then(mode.again))} />} />
-        <Row icon={SlidersHorizontal} name="Pace" actions={<Segments label="Pace" disabled={off} value={v.projectPace || 'inherit'} options={[['inherit', 'Host’s'], ['patient', 'Patient'], ['frugal', 'Frugal'], ['normal', 'Normal'], ['urgent', 'Urgent']]} onPick={(x) => act(() => setPace(host.client, { repo }, x).then(mode.again))} />} />
+        <Row icon={SlidersHorizontal} name="Pace" actions={<Segments label="Pace" disabled={off} value={normalizePace(v.projectPace) || 'inherit'} options={[['inherit', 'Host’s'], ['patient', 'Patient'], ['normal', 'Normal'], ['urgent', 'Urgent']]} onPick={(x) => act(() => setPace(host.client, { repo }, x).then(mode.again))} />} />
       </Group>
     </Section>
   )

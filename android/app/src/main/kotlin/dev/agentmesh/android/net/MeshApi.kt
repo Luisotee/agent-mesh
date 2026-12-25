@@ -503,7 +503,7 @@ interface MeshApi {
 
 
     /**
-     * The mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run or a project, as the host resolves them. [mode] and [pace] are one of those,
+     * The mode (`economy`, `balanced` or `quality`) and pace (`patient`, `normal` or `urgent`) of a run or a project, as the host resolves them. [mode] and [pace] are one of those,
      * `inherit` (a run follows its project again), or empty to read/leave as is; [runId] or [repo] says whose.
      */
     suspend fun setMode(mode: String = "", runId: String = "", repo: String = "", pace: String = ""): SetModeResponse

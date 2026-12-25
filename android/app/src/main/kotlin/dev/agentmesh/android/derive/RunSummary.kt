@@ -1,5 +1,6 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.en
 import dev.agentmesh.gen.agentmesh.v1.OverviewSince
 import dev.agentmesh.gen.agentmesh.v1.PlanCost
 import java.text.DateFormat
@@ -51,12 +52,16 @@ fun modeSourceText(source: String, mode: String = "", project: String = ""): Str
 
 enum class Pace(val id: String, val label: String, val hint: String) {
     Patient("patient", "Patient", "No deadline: a fitting local model first, then free ones, waits for a busy local model or a free quota to reset instead of going paid"),
-    Frugal("frugal", "Frugal", "Cheap first, never waits: a fitting local model first, then free ones, then the rest as they come; a busy local model or a spent free pool is skipped"),
-    Normal("normal", "Normal", "The fitting models as they come, passing over a free model while a patient or frugal run uses it"),
+    Normal("normal", "Normal", en("Cheap first, never waits: a fitting local model first, then free ones, then the rest as they come; a busy local model or a spent free pool is skipped")),
     Urgent("urgent", "Urgent", "Timed work: fast models first at the same band and effort, never a wait"),
 }
 
-fun paceOf(id: String): Pace? = Pace.entries.firstOrNull { it.id == id }
+fun normalizePace(id: String): String = when (id) {
+    "frugal" -> "normal"
+    else -> id
+}
+
+fun paceOf(id: String): Pace? = Pace.entries.firstOrNull { it.id == normalizePace(id) }
 
 /** Where the effective pace comes from, in words (`source` is `run`, `project <repo>` or `host`). */
 fun paceSourceText(source: String, pace: String = "", project: String = ""): String {
@@ -67,7 +72,10 @@ fun paceSourceText(source: String, pace: String = "", project: String = ""): Str
 }
 
 /** A project's own pace as the select's value (`inherit` for none). */
-fun projectPaceValue(p: String): String = if (paceOf(p) != null) p else "inherit"
+fun projectPaceValue(p: String): String {
+    val n = normalizePace(p)
+    return if (Pace.entries.any { it.id == n }) n else "inherit"
+}
 
 /** A project's own mode as the select's value (`inherit` for none). */
 fun projectModeValue(m: String): String = if (isModeValue(m)) normalizeMode(m) else "inherit"
