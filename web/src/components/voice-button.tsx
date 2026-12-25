@@ -35,6 +35,8 @@ export function VoiceButton({ host, disabled, agentId, runId, language, draft, o
   const failed = useRef<{ blob: Blob; name: string }>(undefined)
   // Raised by Cancel: the answer of a call started before it is dropped.
   const sent = useRef(0)
+  // Ends the call under way, so the host stops writing out what nobody waits for.
+  const abort = useRef<AbortController>(undefined)
   // When the services' limit ends (ms since the epoch), and what the composer held when it was hit.
   const [retry, setRetry] = useState<{ at: number; draft: string }>()
   const drafted = useRef(draft)
@@ -55,6 +57,7 @@ export function VoiceButton({ host, disabled, agentId, runId, language, draft, o
     return () => {
       alive.current = false
       take.current?.cancel() // leaving the chat drops a message not yet sent
+      abort.current?.abort()
     }
   }, [])
   useEffect(() => {
@@ -106,8 +109,9 @@ export function VoiceButton({ host, disabled, agentId, runId, language, draft, o
     setPhase('sending')
     const turn = sent.current
     const current = () => alive.current && turn === sent.current
+    const call = (abort.current = new AbortController())
     try {
-      const text = await transcribeVoice(host.client, audio, { agentId, runId, language })
+      const text = await transcribeVoice(host.client, audio, { agentId, runId, language, signal: call.signal })
       if (!current()) return
       if (text) onText(text)
       else app.notify(t('No speech was heard.'), 'info')
@@ -127,6 +131,7 @@ export function VoiceButton({ host, disabled, agentId, runId, language, draft, o
     take.current = undefined
     failed.current = undefined
     sent.current++
+    abort.current?.abort()
     setPhase('idle')
   }
 

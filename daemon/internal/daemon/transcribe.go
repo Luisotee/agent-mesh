@@ -466,6 +466,10 @@ func (d *Daemon) transcribeFallback(ctx context.Context, r store.Reader, main *t
 	if t.configErr == nil && t.provider == "cloudflare" && !cloudflareModelRE.MatchString(t.model) {
 		t.configErr = cloudflareModelError(fmt.Sprintf("transcribe.fallbacks[%d].model", i), t.model)
 	}
+	if t.provider == "local" && model != "" && t.configErr == nil {
+		spec, _, err := d.resolveLocalWhisper(ctx, r, true, model)
+		t.hasLocal, t.localSpec, t.model, t.configErr = err == nil, spec, model, err
+	}
 	return t
 }
 
@@ -761,7 +765,7 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts 
 			// A local engine on this host is the last resort when the home's services all fail or hit a limit, so
 			// the home is not waited on for a minute of limit-sleep before this host hands back to it.
 			spec, hasLocal, _ := d.resolveLocalWhisper(ctx, r, false)
-			if hasLocal && effectiveWaitMax(opts.waitMax) > 10*time.Second {
+			if hasLocal && effectiveWaitMax(opts.waitMax) <= transcribeDictationWait && d.checkLocalMemory(spec) == nil {
 				opts.waitMax = 10 * time.Second
 			}
 			out, ferr := d.forwardTranscribe(ctx, h, name, data, opts) // name is the audio's file name: never the key's name
@@ -1565,6 +1569,8 @@ func (r *transcribeRun) diarizeReason() string {
 // as refusedByService (a tiny refused segment becomes a gap) only when no service was limited or unavailable; a
 // limit whose wait budget was spent is kept as limitedByService so a recording's outer retry does not hammer the
 // service again.
+func (f *transcribeFailure) local() bool { return f.key.t.provider == "local" }
+
 func (r *transcribeRun) finalError(failures []*transcribeFailure) error {
 	var parts []string
 	anyRefused := false
@@ -1575,8 +1581,16 @@ func (r *transcribeRun) finalError(failures []*transcribeFailure) error {
 	anyAuth := false
 	var retryAfter time.Duration
 	code := connect.CodeUnknown
+	// A service that refused the audio or has a fault the user can fix keeps that meaning: this machine failing
+	// as the last resort says nothing about it (a refused recording segment must still become a gap).
+	serviceSaid := slices.ContainsFunc(failures, func(f *transcribeFailure) bool {
+		return !f.local() && (f.refused || f.configErr || f.code == connect.CodeFailedPrecondition)
+	})
 	for i, f := range failures {
 		parts = append(parts, f.label+": "+f.reason)
+		if serviceSaid && f.local() {
+			continue
+		}
 		if i == 0 {
 			code = f.code
 		}
@@ -1615,12 +1629,15 @@ func (r *transcribeRun) finalError(failures []*transcribeFailure) error {
 		body = "Transcription is at its limit — try again in " + formatWait(retryAfter) + "."
 	case anyLimited:
 		body = "Transcription is at its limit — try again in a little while."
-	case anyMemLow:
-		body = "This machine doesn't have enough free memory for local transcription."
 	case anyAuth:
 		body = "Transcription failed: check your API key in Settings."
 	case anyConfig:
 		body = "Transcription isn't set up correctly: check the transcription settings."
+	case anyMemLow:
+		body = "This machine doesn't have enough free memory for local transcription."
+	}
+	if effectiveWaitMax(r.opts.waitMax) > transcribeDictationWait {
+		body += " (" + strings.Join(parts, "; ") + ")" // a recording stores this as the segment's error
 	}
 	if code == 0 || code == connect.CodeUnknown {
 		code = connect.CodeUnavailable

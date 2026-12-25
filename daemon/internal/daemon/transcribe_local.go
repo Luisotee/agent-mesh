@@ -61,7 +61,7 @@ const (
 	// Kept in one place so background pre-fetch and live runs use the exact same environment.
 	fasterWhisperPkg       = "faster-whisper==1.2.1"
 	fasterWhisperCutoff    = "2025-11-05"
-	localTranscribeTimeout = 5 * time.Minute
+	localTranscribeTimeout = 20 * time.Minute // a 10-minute recording segment on a loaded CPU
 	localWhisperLoadMax    = 2 * time.Minute
 	localPrefetchTimeout   = 5 * time.Minute
 )
@@ -348,13 +348,20 @@ func (w *localWhisperWorker) probeRuntime(ctx context.Context) (localRuntimeKind
 	if known {
 		names = nil // probed already: no python here imports faster_whisper
 	}
+	answered := true
 	for _, name := range names {
 		bin, err := exec.LookPath(name)
 		if err != nil {
 			continue
 		}
-		pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		err = exec.CommandContext(pctx, bin, "-c", "import faster_whisper").Run() //nolint:gosec // G204: probes fixed import on PATH python
+		// Not the request's context: a cancelled dictation must not decide what this host has.
+		pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		probe := exec.CommandContext(pctx, bin, "-c", "import faster_whisper") //nolint:gosec // G204: probes fixed import on PATH python
+		probe.Dir = w.d.paths.Dir                                              // `-c` puts the working folder on the import path
+		err = probe.Run()
+		if pctx.Err() != nil {
+			answered = false
+		}
 		cancel()
 		if err == nil {
 			w.mu.Lock()
@@ -366,7 +373,7 @@ func (w *localWhisperWorker) probeRuntime(ctx context.Context) (localRuntimeKind
 	}
 
 	w.mu.Lock()
-	w.pythonKnown = true
+	w.pythonKnown = answered
 	uvBin := w.uvBin
 	uvKnown := w.uvKnown
 	uvReady := w.uvReady
@@ -398,7 +405,7 @@ func uvFasterWhisperArgs(offline bool, extra ...string) []string {
 
 // resolveLocalWhisper inspects settings and host capabilities to decide whether local transcription can run.
 // Under `auto`, it returns (zero, false, nil) silently when no command or cached model+runtime is available.
-func (d *Daemon) resolveLocalWhisper(ctx context.Context, r store.Reader, explicit bool) (localWhisperSpec, bool, error) {
+func (d *Daemon) resolveLocalWhisper(ctx context.Context, r store.Reader, explicit bool, model ...string) (localWhisperSpec, bool, error) {
 	enabled, _ := d.settingString(r, "transcribe.local.enabled")
 	enabled = strings.ToLower(strings.TrimSpace(enabled))
 	if enabled == "" {
@@ -414,6 +421,9 @@ func (d *Daemon) resolveLocalWhisper(ctx context.Context, r store.Reader, explic
 	cmdStr = strings.TrimSpace(cmdStr)
 	modelPref, _ := d.settingString(r, "transcribe.local.model")
 	modelPref = strings.TrimSpace(modelPref)
+	if len(model) > 0 { // a chain entry's own model
+		modelPref = model[0]
+	}
 	idleSecs := 180.0
 	if v, err := d.Setting(r, "transcribe.local.idle_seconds"); err == nil {
 		if f, ok := v.(float64); ok {
@@ -517,7 +527,7 @@ func (d *Daemon) prefetchLocalWhisper(ctx context.Context) {
 	defer cancel()
 	// Check if already cached in ~/.cache/uv without hitting the network.
 	checkArgs := append(uvFasterWhisperArgs(true)[:len(uvFasterWhisperArgs(true))-1], "-c", "import faster_whisper")
-	if err := exec.CommandContext(pctx, uvBin, checkArgs...).Run(); err == nil { //nolint:gosec // G204: pinned uv package args
+	if err := d.uvCommand(pctx, uvBin, checkArgs).Run(); err == nil {
 		w.mu.Lock()
 		w.uvReady = true
 		w.mu.Unlock()
@@ -526,7 +536,7 @@ func (d *Daemon) prefetchLocalWhisper(ctx context.Context) {
 	// Pre-fetch the pinned faster-whisper environment ahead of time.
 	d.log.Info("pre-fetching pinned local speech-to-text runtime", "pkg", fasterWhisperPkg, "cutoff", fasterWhisperCutoff)
 	fetchArgs := append(uvFasterWhisperArgs(false)[:len(uvFasterWhisperArgs(false))-1], "-c", "import faster_whisper")
-	out, err := exec.CommandContext(pctx, uvBin, fetchArgs...).CombinedOutput() //nolint:gosec // G204: pinned uv package args
+	out, err := d.uvCommand(pctx, uvBin, fetchArgs).CombinedOutput()
 	if err != nil {
 		if ctx.Err() == nil {
 			d.log.Warn("local speech-to-text runtime pre-fetch failed", "err", err, "out", lastChars(strings.TrimSpace(string(out)), 240))
@@ -539,11 +549,26 @@ func (d *Daemon) prefetchLocalWhisper(ctx context.Context) {
 	d.log.Info("local speech-to-text runtime ready")
 }
 
+// uvCommand runs uv from the state folder, so no config of the daemon's working folder applies.
+func (d *Daemon) uvCommand(ctx context.Context, bin string, args []string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // G204: pinned uv package args
+	cmd.Dir = d.paths.Dir
+	return cmd
+}
+
+// forgetProbe makes the next use look for python and uv again.
+func (w *localWhisperWorker) forgetProbe() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.pythonKnown, w.pythonBin, w.uvKnown, w.uvBin = false, "", false, ""
+}
+
 func (d *Daemon) pokeLocalTranscribe() {
 	if d.localWhisper == nil {
 		return
 	}
 	d.localWhisper.stop()
+	d.localWhisper.forgetProbe()
 	d.goBG(func() {
 		ctx, cancel := d.stopCtx()
 		defer cancel()
@@ -581,15 +606,14 @@ func (d *Daemon) transcribeLocal(ctx context.Context, spec localWhisperSpec, nam
 }
 
 func (w *localWhisperWorker) transcribe(ctx context.Context, spec localWhisperSpec, data []byte, language, prompt string) (*spoken, *attemptOutcome) {
-	tctx, cancel := context.WithTimeout(ctx, localTranscribeTimeout)
-	defer cancel()
-
 	select {
 	case w.sem <- struct{}{}:
-	case <-tctx.Done():
-		return nil, &attemptOutcome{code: connect.CodeUnavailable, reason: "canceled: " + tctx.Err().Error()}
+	case <-ctx.Done():
+		return nil, &attemptOutcome{code: connect.CodeUnavailable, reason: "canceled: " + ctx.Err().Error()}
 	}
 	defer func() { <-w.sem }()
+	tctx, cancel := context.WithTimeout(ctx, localTranscribeTimeout)
+	defer cancel()
 
 	threads := localTranscribeThreads()
 	modelKey := fmt.Sprintf("%s|%d|%v|%d|%s|%s", spec.modelArg, threads, spec.localFilesOnly, spec.runtime, spec.pythonBin, spec.uvBin)
@@ -720,6 +744,8 @@ func (w *localWhisperWorker) start(ctx context.Context, spec localWhisperSpec, m
 	}
 
 	cmd := exec.Command(bin, args...) //nolint:gosec // G204: fixed embedded script and daemon-chosen args
+	cmd.Dir = w.d.paths.Dir
+	cmd.Env = append(os.Environ(), "PYTHONUTF8=1")
 	group := proc.Isolate(cmd, false)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -884,7 +910,7 @@ func splitCommandArgs(s string) ([]string, error) {
 			cur.WriteRune(r)
 			escaped = false
 			inToken = true
-		case r == '\\' && quote != '\'':
+		case r == '\\' && quote != '\'' && goruntime.GOOS != "windows":
 			escaped = true
 			inToken = true
 		case quote != 0:

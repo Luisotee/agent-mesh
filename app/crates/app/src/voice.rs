@@ -45,7 +45,11 @@ pub struct Unsent {
     run: String,
     /// When the services' limit ends and it is sent again by itself.
     again: Option<std::time::SystemTime>,
+    /// The chat it was recorded in: only there is it sent again by itself.
+    place: Place,
 }
+
+type Place = (Option<String>, Option<String>, Option<String>);
 
 impl Dictation {
     fn key(&self) -> Option<&str> {
@@ -150,8 +154,10 @@ impl Shell {
     fn write_out(&mut self, unsent: Unsent, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
         let call = unsent.host.transcribe(unsent.message.clone(), "", &unsent.agent, &unsent.run);
         let key = unsent.key.clone();
+        let abort = call.abort_on_drop();
         let task = cx.spawn_in(window, async move |this, cx| {
             let text = call.await;
+            drop(abort);
             let _ = this.update_in(cx, |this, window, cx| {
                 match text {
                     Ok(text) => {
@@ -192,8 +198,7 @@ impl Shell {
     /// Sends the failed message again once the limit is over, if the user is still in that chat and has neither
     /// discarded it nor typed something else.
     fn send_again_later(&mut self, wait: Duration, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
-        let place = |this: &Self| (this.nav.host.clone(), this.nav.run.clone(), this.nav.agent.clone());
-        let (was, held) = (place(self), input.read(cx).value());
+        let held = input.read(cx).value();
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(wait).await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -203,7 +208,7 @@ impl Shell {
                 }
                 let Dictation::Failed(mut unsent) = std::mem::take(&mut this.dictation) else { return };
                 unsent.again = None;
-                if place(this) == was && input.read(cx).value() == held {
+                if this.place() == unsent.place && input.read(cx).value() == held {
                     this.write_out(*unsent, input, window, cx);
                 } else {
                     this.dictation = Dictation::Failed(unsent);
@@ -212,6 +217,10 @@ impl Shell {
             });
         })
         .detach();
+    }
+
+    fn place(&self) -> Place {
+        (self.nav.host.clone(), self.nav.run.clone(), self.nav.agent.clone())
     }
 
     fn start_voice(&mut self, key: String, agent: String, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
@@ -248,12 +257,13 @@ impl Shell {
         // Held as `Opening` until the recorder hands the message over, so no second one starts meanwhile.
         self.dictation = Dictation::Opening(key.clone());
         cx.notify();
+        let place = self.place();
         cx.spawn_in(window, async move |this, cx| {
             let message = voice.stop().await;
             // This task also ends the limit's: it is dropped with `_limit` only now.
             drop(_limit);
             let _ = this.update_in(cx, |this, window, cx| match message {
-                Ok(message) => this.write_out(Unsent { key, host, message, agent, run, again: None }, input, window, cx),
+                Ok(message) => this.write_out(Unsent { key, host, message, agent, run, again: None, place }, input, window, cx),
                 Err(e) => {
                     this.dictation = Dictation::Off;
                     window.toast(kit::failed(&e.message), cx);
