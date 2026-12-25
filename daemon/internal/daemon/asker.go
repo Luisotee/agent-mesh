@@ -308,8 +308,7 @@ func roleNoun(role string) string {
 
 // modelsWithQuota are the models of the chain, in order with the first account each has quota on, with no hold on
 // that account and, for agy and Go, under its quota reserve there: unlike firstFree it never lists a model that is
-// held or spent everywhere. A normal pick passes over a free OpenCode model a cost-first run holds on every account
-// it could be tried on (`freeYielded`), and a local model whose slot a patient run waits for is passed over by every pace but patient
+// held or spent everywhere. A local model whose slot a patient run waits for is passed over by every pace but patient
 // (`localHeldForPatient`).
 func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []string, runID, pace string) []pickOn {
 	now := d.now()
@@ -324,9 +323,6 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 			continue // a local slot a patient run waits for goes to it first, and a run before this one in `local.order` keeps the engines
 		}
 		accounts := d.accountTryOrder(r, kind, m, "")
-		if pace == routing.PaceNormal && d.freeYielded(r, kind, m, accounts, runID, now) {
-			continue // a free pool left to a cost-first run active on its OpenCode account
-		}
 		free, on := false, ""
 		for _, account := range accounts {
 			if until, _, err := d.modelHoldFor(r, kind, account, m, now); err != nil || !until.IsZero() {

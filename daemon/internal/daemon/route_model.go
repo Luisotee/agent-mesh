@@ -423,7 +423,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		pace = routing.PaceNormal // the lead chain ranks at normal pace in every run (leadChain): the preview does too
 	}
 	freeFirst := d.kindListed(r, "routing.free_first", kind)
-	if routing.CostFirst(pace) {
+	if routing.CostFirst(pace) && kind != routing.Lead {
 		freeFirst = true
 	}
 	band := ln.band
@@ -485,10 +485,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		if c.Waiting != "" {
 			return "waits: " + c.Waiting // a patient pick waits for its engine; it never starts on it now
 		}
-		if pace == routing.PaceNormal && d.freeYielded(r, c.CLI, c.ID, d.accountTryOrder(r, c.CLI, c.ID, ""), runID, now) {
-			return "left to a cost-first run on this account"
-		}
-		if (pace == routing.PaceFrugal || pace == routing.PaceNormal) && d.isLocal(c.CLI, c.ID) && d.localHeldForPatient(r, c.ID, runID) {
+		if pace == routing.PaceNormal && d.isLocal(c.CLI, c.ID) && d.localHeldForPatient(r, c.ID, runID) {
 			return "left to a patient run waiting for this engine's slot"
 		}
 		if d.isLocal(c.CLI, c.ID) {

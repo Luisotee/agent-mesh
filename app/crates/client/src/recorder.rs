@@ -18,6 +18,7 @@ use crate::error::{Code, Error, Result};
 use crate::host::Host;
 use crate::proto::{AddRecordingFileRequest, AddRecordingSegmentRequest, DiscardRecordingRequest, FinishRecordingRequest, RecordingTrack, StartRecordingRequest, TranscribeAudioRequest};
 use crate::rpc::{Call, Mesh};
+use crate::t;
 
 /// The longest voice message. A piece is ten minutes, so it may have two; they are one message.
 pub const LONGEST_VOICE: Duration = Duration::from_secs(15 * 60);
@@ -44,7 +45,7 @@ impl Voice {
         while let Some(piece) = pieces.recv().await {
             message.push(piece.data.into());
         }
-        if message.is_empty() { Err(Error::invalid("Nothing was recorded.")) } else { Ok(VoiceMessage(message)) }
+        if message.is_empty() { Err(Error::invalid(t!("Nothing was recorded."))) } else { Ok(VoiceMessage(message)) }
     }
 }
 
@@ -167,7 +168,7 @@ impl Client {
                 free
             });
             if !free {
-                return Err(Error::refused("A recording is already running."));
+                return Err(Error::refused(t!("A recording is already running.")));
             }
             let mut idle = Idle { recorder: recorder.clone(), recording: false };
             let since = Instant::now();
@@ -185,7 +186,7 @@ impl Client {
                         captures.push(capture);
                         tracks.push((RecordingTrack::System, pieces));
                     }
-                    Err(e) => warning = Some(format!("This computer's audio could not be captured ({}): only the microphone is recorded.", e.message)),
+                    Err(e) => warning = Some(t!("This computer's audio could not be captured ({why}): only the microphone is recorded.", why = e.message)),
                 }
             }
             let id = begin(&api, title, tracks.iter().map(|(t, _)| *t)).await?;
@@ -238,7 +239,7 @@ impl Client {
 
 async fn begin(api: &Mesh, title: String, tracks: impl Iterator<Item = RecordingTrack>) -> Result<String> {
     let request = StartRecordingRequest { title, tracks: tracks.map(Into::into).collect(), ..Default::default() };
-    api.start_recording(request).await?.recording.map(|r| r.id).filter(|id| !id.is_empty()).ok_or_else(|| Error::internal("The host started no recording."))
+    api.start_recording(request).await?.recording.map(|r| r.id).filter(|id| !id.is_empty()).ok_or_else(|| Error::internal(t!("The host started no recording.")))
 }
 
 /// The host may take it another time.
@@ -329,11 +330,11 @@ impl Host {
         let (api, title) = (self.api().clone(), title.trim().to_owned());
         let (progress, sent) = watch::channel((0, 0));
         let call = Call::spawn(self.runtime(), async move {
-            let unread = |e: std::io::Error| Error::invalid(format!("that file can't be read: {e}"));
+            let unread = |e: std::io::Error| Error::invalid(t!("that file can't be read: {e}", e = e));
             let file = tokio::fs::File::open(&path).await.map_err(unread)?;
             let size = file.metadata().await.map_err(unread)?.len();
             if size == 0 {
-                return Err(Error::invalid("That file is empty."));
+                return Err(Error::invalid(t!("That file is empty.")));
             }
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
             let id = begin(&api, title, [RecordingTrack::Mixed].into_iter()).await?;
@@ -351,9 +352,9 @@ async fn import(api: &Mesh, id: &str, mut file: tokio::io::Take<tokio::fs::File>
     let mut offset = 0;
     while offset < size {
         let mut data = Vec::new();
-        (&mut file).take(CHUNK as u64).read_to_end(&mut data).await.map_err(|e| Error::invalid(format!("that file can't be read: {e}")))?;
+        (&mut file).take(CHUNK as u64).read_to_end(&mut data).await.map_err(|e| Error::invalid(t!("that file can't be read: {e}", e = e)))?;
         if data.is_empty() {
-            return Err(Error::invalid("that file became shorter while it was sent"));
+            return Err(Error::invalid(t!("that file became shorter while it was sent")));
         }
         let end = offset + data.len() as u64;
         let request = AddRecordingFileRequest {

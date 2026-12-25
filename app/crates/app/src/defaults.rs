@@ -4,6 +4,7 @@
 use agent_mesh_client::json::to_value;
 use agent_mesh_client::proto::{SetModeRequest, SetModeResponse, SetSettingRequest};
 use agent_mesh_client::settings::value;
+use agent_mesh_client::t;
 use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
@@ -85,7 +86,7 @@ impl Card {
         h_flex().w_full().gap(px(3.)).p(px(3.)).rounded(px(12.)).bg(rail.soft).children(options.iter().map(|&(value, name)| {
             let on = value == at;
             parts::plain(SharedString::from(format!("{id}-{value}")), 9., on.then_some(tone), cx)
-                .accessibility_label(SharedString::from(format!("{name}{}", if on { ", picked" } else { "" })))
+                .accessibility_label(SharedString::from(if on { t!("{name}, picked", name = name) } else { name.to_owned() }))
                 .flex_1()
                 .h(px(34.))
                 .on_click(cx.listener(move |this, _, window, cx| pick(this, value, window, cx)))
@@ -118,8 +119,13 @@ impl Card {
                     if let Some(to) = to {
                         next.swap(*at, to);
                     }
-                    let button = kit::icon_button(SharedString::from(format!("order-{word}-{}", order[*at])), icon, SharedString::from(format!("Move {name} {word}")), cx)
-                        .on_click(cx.listener(move |this, _, window, cx| this.set_order(&next, window, cx)));
+                    let button = kit::icon_button(
+                        SharedString::from(format!("order-{word}-{}", order[*at])),
+                        icon,
+                        SharedString::from(if word == "up" { t!("Move {name} up", name = name) } else { t!("Move {name} down", name = name) }),
+                        cx,
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| this.set_order(&next, window, cx)));
                     kit::off(button, to.is_none())
                 };
                 let up = arrow("up", IconName::ChevronUp, row.checked_sub(1).map(|r| shown[r].0), cx);
@@ -141,9 +147,9 @@ impl Card {
             .collect();
         let add = (!order.iter().any(|at| mine(at))).then(|| {
             let next: Vec<String> = order.iter().cloned().chain([self.name.clone()]).collect();
-            h_flex().child(kit::button("order-add", "Add this project", Some(IconName::Plus), cx).on_click(cx.listener(move |this, _, window, cx| this.set_order(&next, window, cx))))
+            h_flex().child(kit::button("order-add", t!("Add this project"), Some(IconName::Plus), cx).on_click(cx.listener(move |this, _, window, cx| this.set_order(&next, window, cx))))
         });
-        Some(Self::part("Order on the local model", v_flex().gap(px(3.)).children(rows).children(add), cx))
+        Some(Self::part(t!("Order on the local model"), v_flex().gap(px(3.)).children(rows).children(add), cx))
     }
 }
 
@@ -154,19 +160,26 @@ impl Render for Card {
         let modes = self.repo.is_some().then(|| match &self.mode.value {
             Some(set) => {
                 // What holds now is marked, the project's own or the host's.
-                let (mode, pace) = (set.mode.clone(), set.pace.clone());
+                let (mode, pace) = (set.mode.clone(), if set.pace == "frugal" { "normal".to_owned() } else { set.pace.clone() });
                 v_flex()
                     .gap(px(18.))
                     .child(Self::part(
-                        "Mode",
-                        self.segments("mode", &[("economy", "Economy"), ("balanced", "Balanced"), ("quality", "Quality")], &mode, tone, |this, v, window, cx| this.set_mode(v, "", window, cx), cx),
+                        t!("Mode"),
+                        self.segments(
+                            "mode",
+                            &[("economy", t!("Economy")), ("balanced", t!("Balanced")), ("quality", t!("Quality"))],
+                            &mode,
+                            tone,
+                            |this, v, window, cx| this.set_mode(v, "", window, cx),
+                            cx,
+                        ),
                         cx,
                     ))
                     .child(Self::part(
-                        "Pace",
+                        t!("Pace"),
                         self.segments(
                             "pace",
-                            &[("patient", "Patient"), ("frugal", "Frugal"), ("normal", "Normal"), ("urgent", "Urgent")],
+                            &[("patient", t!("Patient")), ("normal", t!("Normal")), ("urgent", t!("Urgent"))],
                             &pace,
                             tone,
                             |this, v, window, cx| this.set_mode("", v, window, cx),
@@ -185,10 +198,10 @@ impl Render for Card {
         let own = self.mode.value.as_ref().is_some_and(|s| !s.project_mode.is_empty() || !s.project_pace.is_empty());
         let order = self.order(tone, cx);
         let hosts = self.repo.is_some().then(|| {
-            let button = kit::button("defaults-host", "Use the host's", None, cx).on_click(cx.listener(|this, _, window, cx| this.set_mode("inherit", "inherit", window, cx)));
+            let button = kit::button("defaults-host", t!("Use the host's"), None, cx).on_click(cx.listener(|this, _, window, cx| this.set_mode("inherit", "inherit", window, cx)));
             kit::off(button, !own)
         });
-        let all = kit::button("defaults-all", "All project settings", None, cx).on_click(cx.listener(|this, _, window, cx| {
+        let all = kit::button("defaults-all", t!("All project settings"), None, cx).on_click(cx.listener(|this, _, window, cx| {
             let shell = this.ctx.shell.clone();
             window.defer(cx, move |window, cx| {
                 let _ = shell.update(cx, |shell, cx| {
@@ -201,7 +214,7 @@ impl Render for Card {
             .w(px(WIDTH - 24.))
             .p(px(8.))
             .gap(px(18.))
-            .child(div().text_size(px(17.)).font_weight(FontWeight(750.)).child(format!("New leads in {}", self.title)))
+            .child(div().text_size(px(17.)).font_weight(FontWeight(750.)).child(t!("New leads in {project}", project = self.title)))
             .children(modes)
             .children(order)
             .child(h_flex().justify_between().gap(px(8.)).child(div().children(hosts)).child(all))

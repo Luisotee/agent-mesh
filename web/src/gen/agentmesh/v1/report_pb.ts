@@ -1604,7 +1604,7 @@ export type RouteModelRequest = Message<"agentmesh.v1.RouteModelRequest"> & {
   mode: string;
 
   /**
-   * The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
+   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent (`frugal` is accepted as normal).
    *
    * @generated from field: string pace = 11;
    */

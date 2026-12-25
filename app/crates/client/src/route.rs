@@ -22,6 +22,7 @@ use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 
 use crate::error::{Code, Error, Result};
+use crate::t;
 
 const DIRECT_TIMEOUT: Duration = Duration::from_secs(4);
 const RELAY_TIMEOUT: Duration = Duration::from_secs(15);
@@ -145,7 +146,7 @@ impl Drop for Attempt<'_> {
 
 impl Dialer {
     pub fn new(route: Route) -> Result<Self> {
-        let pin = parse_pin(&route.fingerprint).ok_or_else(|| Error::refused("the saved certificate fingerprint of this host can't be read: pair it again"))?;
+        let pin = parse_pin(&route.fingerprint).ok_or_else(|| Error::refused(t!("the saved certificate fingerprint of this host can't be read: pair it again")))?;
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let mut tls = ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()
@@ -169,7 +170,7 @@ impl Dialer {
             let wait = {
                 let mut learned = self.learned();
                 if self.route.relay.is_some() && learned.direct_failed.is_some_and(|t| t.elapsed() < DIRECT_RETRY) {
-                    direct = Verdict::Down(Error::unreachable("the host's direct address can't be reached"));
+                    direct = Verdict::Down(Error::unreachable(t!("the host's direct address can't be reached")));
                     None
                 } else if let Some(running) = &learned.attempt {
                     Some(running.clone())
@@ -212,10 +213,10 @@ impl Dialer {
         let Some(relay) = &self.route.relay else {
             return Err(match direct {
                 Verdict::Down(e) => e,
-                _ => Error::refused("no route to the host"),
+                _ => Error::refused(t!("no route to the host")),
             });
         };
-        let raw = timeout(RELAY_TIMEOUT, self.through_relay(relay)).await.map_err(|_| Error::unreachable("the relay did not answer in time"))??;
+        let raw = timeout(RELAY_TIMEOUT, self.through_relay(relay)).await.map_err(|_| Error::unreachable(t!("the relay did not answer in time")))??;
         let stream = self.pinned(Some(raw), &Address { host: relay.host.clone(), port: relay.port }).await?;
         // Skip direct for a while only now the relay has worked: a relay that is down too must not shut direct out.
         if owner.is_some() {
@@ -229,7 +230,7 @@ impl Dialer {
         let mut tls = self.tls.clone();
         let name = match address.host.parse::<IpAddr>() {
             Ok(ip) => ServerName::IpAddress(ip.into()),
-            Err(_) => ServerName::try_from(address.host.clone()).map_err(|_| Error::refused("the host's saved address isn't a name or an IP address"))?,
+            Err(_) => ServerName::try_from(address.host.clone()).map_err(|_| Error::refused(t!("the host's saved address isn't a name or an IP address")))?,
         };
         if relayed.is_some() {
             // The relay's name means nothing to the host behind it.
@@ -239,21 +240,21 @@ impl Dialer {
             let tcp = match relayed {
                 Some(tcp) => tcp,
                 None => {
-                    let tcp = TcpStream::connect((address.host.as_str(), address.port)).await.map_err(|e| Error::unreachable(format!("the host: {e}")))?;
+                    let tcp = TcpStream::connect((address.host.as_str(), address.port)).await.map_err(|e| Error::unreachable(t!("the host: {e}", e = e)))?;
                     let _ = tcp.set_nodelay(true);
                     tcp
                 }
             };
             TlsConnector::from(tls).connect(name, tcp).await.map_err(tls_error)
         };
-        timeout(limit, dial).await.map_err(|_| Error::unreachable("timed out connecting to the host"))?
+        timeout(limit, dial).await.map_err(|_| Error::unreachable(t!("timed out connecting to the host")))?
     }
 
     /// The relay's MESH2 preamble: `MESH2 <host>`, the relay's `CHAL <nonce>`, our `AUTH <mac>` (an HMAC over the nonce,
     /// so the token never crosses the wire), then `OK`, after which the socket is the host's. There is no fallback to the
     /// old MESH1 line, which sends the token in the clear.
     async fn through_relay(&self, relay: &Relay) -> Result<TcpStream> {
-        let io = |e: std::io::Error| Error::unreachable(format!("the relay: {e}"));
+        let io = |e: std::io::Error| Error::unreachable(t!("the relay: {e}", e = e));
         let mut tcp = TcpStream::connect((relay.host.as_str(), relay.port)).await.map_err(io)?;
         let _ = tcp.set_nodelay(true);
         tcp.write_all(format!("MESH2 {}\n", self.route.host_id).as_bytes()).await.map_err(io)?;
@@ -273,8 +274,8 @@ async fn read_line(tcp: &mut TcpStream) -> Result<String> {
         match tcp.read_u8().await {
             Ok(b'\n') => return Ok(String::from_utf8_lossy(&line).trim().to_owned()),
             Ok(b) if line.len() < MAX_LINE => line.push(b),
-            Ok(_) => return Err(Error::internal("the relay answered with something that is not a line")),
-            Err(e) => return Err(Error::unreachable(format!("the relay: {e}"))),
+            Ok(_) => return Err(Error::internal(t!("the relay answered with something that is not a line"))),
+            Err(e) => return Err(Error::unreachable(t!("the relay: {e}", e = e))),
         }
     }
 }
@@ -285,9 +286,9 @@ fn relay_refusal(line: &str) -> Error {
         None => ("", line),
     };
     if code == "bad_request" && text.contains("expected MESH1") {
-        return Error::internal("the relay is older than this app (it does not speak MESH2): update mesh-relay");
+        return Error::internal(t!("the relay is older than this app (it does not speak MESH2): update mesh-relay"));
     }
-    let message = format!("the relay says: {text}");
+    let message = t!("the relay says: {text}", text = text);
     match code {
         "offline" | "timeout" | "unavailable" | "busy" => Error::unreachable(message),
         "auth" => Error::refused(message),
@@ -306,7 +307,7 @@ pub(crate) fn relay_mac(token: &str, host_id: &str, nonce: &[u8]) -> String {
 fn tls_error(e: std::io::Error) -> Error {
     let pin = e.get_ref().and_then(|e| e.downcast_ref::<rustls::Error>());
     if matches!(pin, Some(rustls::Error::InvalidCertificate(_))) {
-        return Error::refused("the host's certificate isn't the one it was paired with: not connecting");
+        return Error::refused(t!("the host's certificate isn't the one it was paired with: not connecting"));
     }
-    Error::unreachable(format!("TLS to the host: {e}"))
+    Error::unreachable(t!("TLS to the host: {e}", e = e))
 }

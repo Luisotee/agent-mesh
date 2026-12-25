@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState, ChangedFile, GetAgentChangesRequest, GetAgentFileDiffRequest, GetAgentFileDiffResponse};
-use agent_mesh_client::{Result, is_web_link};
+use agent_mesh_client::{Result, is_web_link, t, tn};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::diff::{Diff, DiffFile, DiffParseOptions, DiffState};
 use gpui_kit::component::scroll::ScrollbarMode;
@@ -138,12 +138,12 @@ impl Shell {
         }
         let Some(side) = &mut self.side else { return };
         let (text, mut note) = match answer {
-            Ok(r) if r.binary => (String::new(), "A binary file: no diff to show".to_owned()),
+            Ok(r) if r.binary => (String::new(), t!("A binary file: no diff to show").to_owned()),
             Ok(r) => {
-                let note = if r.truncated { "Cut at 512 KB".to_owned() } else { r.reason };
+                let note = if r.truncated { t!("Cut at 512 KB").to_owned() } else { r.reason };
                 (r.diff, note)
             }
-            Err(e) if e.is_unimplemented() => (String::new(), "The host needs an update to show a file's diff".to_owned()),
+            Err(e) if e.is_unimplemented() => (String::new(), t!("The host needs an update to show a file's diff").to_owned()),
             Err(e) => (String::new(), kit::reason(&e.message)),
         };
         // The same text keeps its view, and where it is scrolled to.
@@ -156,7 +156,7 @@ impl Shell {
             match DiffFile::parse_with(&text, DiffParseOptions::new().truncated_hunks(true)) {
                 Ok(files) => Some(cx.new(|cx| DiffState::new(files, cx))),
                 Err(_) => {
-                    note = "This diff can't be drawn: open it in the editor".to_owned();
+                    note = t!("This diff can't be drawn: open it in the editor").to_owned();
                     None
                 }
             }
@@ -197,32 +197,33 @@ impl Shell {
         let tone = self.tone();
         let Some(Picked { agents, agent, file }) = self.changes_picked() else {
             let words = match self.side.as_ref().and_then(|s| s.read.as_deref()) {
-                None => "Reading the worktrees…".to_owned(),
-                Some("") => "No worker has changes".to_owned(),
+                None => t!("Reading the worktrees…").to_owned(),
+                Some("") => t!("No worker has changes").to_owned(),
                 Some(failed) => failed.to_owned(),
             };
-            return v_flex().gap(px(16.)).child(super::head("Changes", "")).child(super::nothing(words, cx)).into_any_element();
+            return v_flex().gap(px(16.)).child(super::head(t!("Changes"), "")).child(super::nothing(words, cx)).into_any_element();
         };
         let Some(side) = &self.side else { return div().into_any_element() };
         let Some(changes) = side.changes.get(&agent.id) else { return div().into_any_element() };
         let (added, removed) = changes.files.iter().fold((0, 0), |(a, d), f| (a + f.additions, d + f.deletions));
         let count = changes.files.len();
-        let note = format!("{count}{} file{}", if changes.truncated { "+" } else { "" }, if count == 1 { "" } else { "s" });
-        let head = super::head("Changes", note)
+        let note = if changes.truncated { tn!("{n}+ file", "{n}+ files", count) } else { tn!("{n} file", "{n} files", count) };
+        let head = super::head(t!("Changes"), note)
             .child(div().flex_none().text_size(px(14.)).font_weight(FontWeight(650.)).text_color(rail.done).child(format!("+{added}")))
             .child(div().flex_none().text_size(px(14.)).font_weight(FontWeight(650.)).text_color(rail.del).child(format!("−{removed}")));
         let failed = side.read.clone().filter(|why| !why.is_empty()).map(|why| div().flex_none().text_size(px(13.)).text_color(rail.needtx).child(why));
         let chips = h_flex().flex_none().flex_wrap().gap(px(8.)).children(agents.iter().map(|a| {
             let name = self.state().lists.agents.get(&a.id).map_or_else(|| a.name.clone(), |v| v.short_name.clone());
             let id = a.id.clone();
+            let label = if a.id == agent.id { t!("Changes of {name}, picked", name = name) } else { t!("Changes of {name}", name = name) };
             super::pill(SharedString::from(format!("changes-{id}")), &name, None, (a.id == agent.id).then(|| self.repo_of(a).map_or(tone, |r| r.tone)), cx)
-                .accessibility_label(SharedString::from(format!("Changes of {name}{}", if a.id == agent.id { ", picked" } else { "" })))
+                .accessibility_label(SharedString::from(label))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_change(id.clone(), None, cx)))
         }));
         let files = v_flex().id("files").flex_none().max_h(px(ROW * ROWS as f32)).overflow_y_scroll().children(changes.files.iter().map(|f| {
             let on = f.path == file.path;
             let (who, path) = (agent.id.clone(), f.path.clone());
-            let words = format!("{}, {}, {} added, {} removed", f.path, f.status, f.additions, f.deletions);
+            let words = t!("{path}, {status}, {added} added, {removed} removed", path = f.path, status = f.status, added = f.additions, removed = f.deletions);
             let row = parts::plain(SharedString::from(format!("file-{}", f.path)), 9., on.then(|| rail.fg.opacity(0.13)), cx)
                 .accessibility_label(SharedString::from(words))
                 .flex_none()
@@ -255,7 +256,7 @@ impl Shell {
                         .p(px(6.))
                         .child(Diff::new(view).header_visible(false).soft_wrap(false).horizontal_scrollbar_mode(ScrollbarMode::Always).size_full().border_0().bg(rail.term))
                 })),
-            None => el.child(div().px(px(14.)).py(px(9.)).font_family(crate::theme::FONT).text_size(px(13.)).text_color(rail.muted).child("Reading the diff…")),
+            None => el.child(div().px(px(14.)).py(px(9.)).font_family(crate::theme::FONT).text_size(px(13.)).text_color(rail.muted).child(t!("Reading the diff…"))),
         });
         let pr =
             self.state().pull_requests.get(&agent.id).and_then(|p| p.pull_requests.iter().find(|p| p.state == "open").or_else(|| p.pull_requests.first())).filter(|p| is_web_link(&p.url)).cloned();
@@ -270,17 +271,17 @@ impl Shell {
             .children(pr.map(|p| {
                 let url = p.url.clone();
                 super::pill("changes-pr", &format!("#{}", p.number), Some(IconName::GitPullRequest), None, cx)
-                    .accessibility_label(SharedString::from(format!("Open pull request {}", p.number)))
+                    .accessibility_label(SharedString::from(t!("Open pull request {number}", number = p.number)))
                     .on_click(move |_, _, cx| cx.open_url(&url))
             }))
             .when(editor, |el| {
-                el.child(super::pill("changes-editor", "Open in editor", Some(IconName::SquarePen), None, cx).on_click(cx.listener(move |this, _, window, cx| {
+                el.child(super::pill("changes-editor", t!("Open in editor"), Some(IconName::SquarePen), None, cx).on_click(cx.listener(move |this, _, window, cx| {
                     let Some(slot) = this.slot() else { return };
                     let call = slot.host.open_in_editor(&of, at.clone());
                     this.run_call(call, window, cx);
                 })))
             })
-            .child(super::pill("changes-ask", "Ask about this", Some(IconName::MessageSquare), None, cx).on_click(cx.listener(move |this, _, window, cx| this.ask_about(&path, window, cx))));
+            .child(super::pill("changes-ask", t!("Ask about this"), Some(IconName::MessageSquare), None, cx).on_click(cx.listener(move |this, _, window, cx| this.ask_about(&path, window, cx))));
         v_flex().size_full().min_h_0().gap(px(14.)).child(head).children(failed).child(chips).child(files).child(body).child(foot).into_any_element()
     }
 }

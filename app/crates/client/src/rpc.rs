@@ -16,6 +16,7 @@ use tokio::task::JoinHandle;
 use crate::error::{Error, Result};
 use crate::http::Link;
 use crate::proto::RequestMeta;
+use crate::t;
 
 /// A call under way. It runs on the client's own threads from the moment it is made, so it can be awaited from any
 /// executor, and dropping it (a closed view) neither stops nor repeats it.
@@ -35,7 +36,7 @@ impl<T> Future for Call<T> {
     type Output = Result<T>;
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        Pin::new(&mut self.0).poll(cx).map(|r| r.unwrap_or_else(|_| Err(Error::internal("the call was stopped"))))
+        Pin::new(&mut self.0).poll(cx).map(|r| r.unwrap_or_else(|_| Err(Error::internal(t!("the call was stopped")))))
     }
 }
 
@@ -99,7 +100,7 @@ fn path(method: &str) -> String {
 }
 
 pub(crate) fn decode<T: Message + Default>(bytes: &[u8]) -> Result<T> {
-    T::decode(bytes).map_err(|e| Error::internal(format!("the host's answer can't be read: {e}")))
+    T::decode(bytes).map_err(|e| Error::internal(t!("the host's answer can't be read: {e}", e = e)))
 }
 
 /// A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late.

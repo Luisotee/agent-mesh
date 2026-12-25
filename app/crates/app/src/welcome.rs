@@ -27,6 +27,7 @@ use crate::pages::kit;
 use crate::parts::{self, Avatar};
 use crate::shell::Shell;
 use crate::theme::{self, Rail};
+use agent_mesh_client::{t, tn};
 
 /// The hosts this device was welcomed on.
 const DONE: &str = "app.welcomed";
@@ -109,7 +110,7 @@ impl Shell {
     /// Asks which repos to show, then the other questions of a first start.
     fn start_welcome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
-        let find = cx.new(|cx| InputState::new(window, cx).placeholder("Find, or type a path"));
+        let find = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Find, or type a path")));
         let keys = cx.subscribe_in(&find, window, |this, _, event, window, cx| match event {
             InputEvent::PressEnter { .. } => this.add_path(window, cx),
             InputEvent::Change => {
@@ -291,26 +292,32 @@ impl Shell {
             }
         }
         let names: Vec<&str> = w.picked.keys().map(|p| repo_name(p)).collect();
-        let what = if names.len() > 2 { format!("{} projects", names.len()) } else { names.join(" and ") };
+        let what = if names.len() > 2 {
+            tn!("{n} project", "{n} projects", names.len())
+        } else if let [a, b] = names.as_slice() {
+            t!("{first} and {second}", first = a, second = b)
+        } else {
+            names.concat()
+        };
         let call = async move {
             // The colours first: the projects come up in them.
             set(&host, LOOKS, &looks).await?;
             set(&host, SHOWN, &json!(repos)).await
         };
-        self.answer_welcome(call, format!("Add {what}"), "Done. How should agents spend your plans?", Step::Mode, window, cx);
+        self.answer_welcome(call, t!("Add {what}", what = what), t!("Done. How should agents spend your plans?"), Step::Mode, window, cx);
     }
 
     fn set_mode_of_host(&mut self, (code, name): (&str, &str), window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.welcome_host() else { return };
         let asked = host.state().setting(TRAINING).is_none_or(|v| v != "unanswered");
-        let (next, answer) = if asked { (Step::End, "") } else { (Step::Training, "Some models, free ones above all, may train on what they read. May they see your code?") };
+        let (next, answer) = if asked { (Step::End, "") } else { (Step::Training, t!("Some models, free ones above all, may train on what they read. May they see your code?")) };
         self.answer_welcome(set(&host, MODE, &json!(code)), name.to_owned(), answer, next, window, cx);
     }
 
     fn set_training(&mut self, yes: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.welcome_host() else { return };
         let call = set(&host, TRAINING, &json!(if yes { "accept" } else { "avoid" }));
-        self.answer_welcome(call, if yes { "Yes" } else { "No" }.to_owned(), "", Step::End, window, cx);
+        self.answer_welcome(call, if yes { t!("Yes") } else { t!("No") }.to_owned(), "", Step::End, window, cx);
     }
 
     /// The conversation of the first start, while there is one on the open host.
@@ -332,7 +339,7 @@ impl Shell {
             Step::Repos => Some(self.render_repos(w, cx)),
             Step::Mode => {
                 let at = state.setting(MODE).and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
-                let modes = [("economy", "Economy", IconName::Leaf), ("balanced", "Balanced", IconName::Scale), ("quality", "Quality", IconName::Gem)];
+                let modes = [("economy", t!("Economy"), IconName::Leaf), ("balanced", t!("Balanced"), IconName::Scale), ("quality", t!("Quality"), IconName::Gem)];
                 let buttons = modes.map(|(code, name, icon)| {
                     let button = if at == code { kit::main_button(code, name, Some(icon), cx) } else { kit::button(code, name, Some(icon), cx) };
                     kit::off(button, w.busy).on_click(cx.listener(move |this, _, window, cx| this.set_mode_of_host((code, name), window, cx)))
@@ -340,19 +347,20 @@ impl Shell {
                 Some(card(&rail).child(h_flex().flex_wrap().gap(px(8.)).children(buttons)).into_any_element())
             }
             Step::Training => {
-                let yes = kit::button("training-yes", "Yes", Some(IconName::Check), cx).on_click(cx.listener(|this, _, window, cx| this.set_training(true, window, cx)));
-                let no = kit::button("training-no", "No", Some(IconName::ShieldCheck), cx).on_click(cx.listener(|this, _, window, cx| this.set_training(false, window, cx)));
+                let yes = kit::button("training-yes", t!("Yes"), Some(IconName::Check), cx).on_click(cx.listener(|this, _, window, cx| this.set_training(true, window, cx)));
+                let no = kit::button("training-no", t!("No"), Some(IconName::ShieldCheck), cx).on_click(cx.listener(|this, _, window, cx| this.set_training(false, window, cx)));
                 Some(card(&rail).child(h_flex().gap(px(8.)).child(kit::off(yes, w.busy)).child(kit::off(no, w.busy))).into_any_element())
             }
             Step::End => None,
         };
         let opening = self.render_clis(&state, cx);
-        let asks = if w.repos.as_ref().is_some_and(Vec::is_empty) { "I found no git repo in your home folder. Type the path of one, or go on without." } else { "Which repos do you want here?" };
+        let asks =
+            if w.repos.as_ref().is_some_and(Vec::is_empty) { t!("I found no git repo in your home folder. Type the path of one, or go on without.") } else { t!("Which repos do you want here?") };
         let said = w
             .said
             .iter()
             .enumerate()
-            .map(|(i, (mine, text))| if *mine { user_bubble(&format!("welcome-{i}"), text, 0, None, &rail).into_any_element() } else { says(text.clone(), &rail).into_any_element() });
+            .map(|(i, (mine, text))| if *mine { user_bubble(&format!("welcome-{i}"), text, 0, None, None, None, &rail).into_any_element() } else { says(text.clone(), &rail).into_any_element() });
         let thread = v_flex().w_full().max_w(px(COLUMN)).gap(px(16.)).children(opening).child(says(asks, &rail)).children(said).children(question);
         Some(v_flex().id("welcome").flex_1().min_h_0().w_full().overflow_y_scroll().items_center().px(px(28.)).py(px(28.)).child(thread).into_any_element())
     }
@@ -363,7 +371,7 @@ impl Shell {
         let clis: Vec<(String, CliLogin)> = state.daemon.as_ref().map(|d| d.cli_info.iter().filter(|c| c.installed).map(|c| (c.kind.clone(), c.login())).collect()).unwrap_or_default();
         if clis.is_empty() {
             // The host is asked again every few seconds (the client's heartbeat).
-            let none = "Welcome. No coding CLI is installed here yet: install Claude Code, Antigravity, OpenCode, Codex or another one, and it shows up here.";
+            let none = t!("Welcome. No coding CLI is installed here yet: install Claude Code, Antigravity, OpenCode, Codex or another one, and it shows up here.");
             return vec![says(none, &rail).into_any_element()];
         }
         let ready = clis.iter().all(|(_, login)| *login == CliLogin::In);
@@ -380,22 +388,22 @@ impl Shell {
                 .child(parts::vendor_mark(mark_of(&name), 16.))
                 .child(name.clone())
                 .when(login == CliLogin::In, |el| el.child(parts::icon(IconName::Check, 15.).text_color(rail.done)))
-                .when(out, |el| el.child(div().text_color(rail.needtx).child("Sign in")));
+                .when(out, |el| el.child(div().text_color(rail.needtx).child(t!("Sign in"))));
             if out {
                 parts::plain(SharedString::from(format!("cli-{kind}")), 11., Some(rail.soft), cx)
-                    .accessibility_label(SharedString::from(format!("Sign in to {name}")))
+                    .accessibility_label(SharedString::from(t!("Sign in to {name}", name = name)))
                     .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Accounts, window, cx)))
                     .child(chip)
                     .into_any_element()
             } else {
                 chip.id(SharedString::from(format!("cli-{kind}")))
-                    .aria_label(SharedString::from(if login == CliLogin::In { format!("{name}, signed in") } else { name }))
+                    .aria_label(SharedString::from(if login == CliLogin::In { t!("{name}, signed in", name = name) } else { name }))
                     .rounded(px(11.))
                     .bg(rail.soft)
                     .into_any_element()
             }
         });
-        let words = if ready { "Welcome. These are signed in and ready:" } else { "Welcome. I found these here:" };
+        let words = if ready { t!("Welcome. These are signed in and ready:") } else { t!("Welcome. I found these here:") };
         vec![says(words, &rail).into_any_element(), h_flex().ml(px(44.)).flex_wrap().gap(px(8.)).children(chips).into_any_element()]
     }
 
@@ -445,16 +453,16 @@ impl Shell {
         };
         let picked = w.picked.len();
         let label = match picked {
-            0 => "Pick a project".to_owned(),
-            1 => "Add 1 project".to_owned(),
-            n => format!("Add {n} projects"),
+            0 => t!("Pick a project").to_owned(),
+            1 => tn!("Add {n} project", "Add {n} projects", 1),
+            n => tn!("Add {n} project", "Add {n} projects", n),
         };
         let add = kit::off(kit::main_button("add-repos", label, Some(IconName::FolderPlus), cx), picked == 0 || w.busy).on_click(cx.listener(|this, _, window, cx| this.add_repos(window, cx)));
-        let skip = kit::off(kit::button("skip-repos", "Not now", None, cx), w.busy).on_click(cx.listener(|this, _, _, cx| {
-            this.say_next("Not now".into(), "How should agents spend your plans?", Step::Mode, cx);
+        let skip = kit::off(kit::button("skip-repos", t!("Not now"), None, cx), w.busy).on_click(cx.listener(|this, _, _, cx| {
+            this.say_next(t!("Not now").into(), t!("How should agents spend your plans?"), Step::Mode, cx);
         }));
         card(&rail)
-            .child(Input::new(&w.find).aria_label("Find a repo, or type a path"))
+            .child(Input::new(&w.find).aria_label(t!("Find a repo, or type a path")))
             .when(!w.wrong.is_empty(), |el| el.child(div().text_size(px(14.)).text_color(rail.del).child(w.wrong.clone())))
             .child(list)
             .child(h_flex().gap(px(8.)).child(add).child(skip))

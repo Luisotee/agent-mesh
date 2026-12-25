@@ -16,7 +16,7 @@ use crate::theme::Rail;
 
 actions!(composer, [Bold, Italic, Code]);
 
-pub const CONTEXT: &str = "Composer";
+pub const CONTEXT: &str = "Composer"; // lang:ok key context
 const SHOWN: usize = 7;
 
 #[derive(Default)]
@@ -196,10 +196,10 @@ impl Shell {
                     cx.stop_propagation();
                     cx.notify();
                 } else if close.read(cx).value().is_empty() {
-                    // Esc twice on an empty box: rewind.
+                    // Esc twice on an empty box: go back.
                     if this.slash.escaped.is_some_and(|at| at.elapsed() < Duration::from_millis(600)) {
                         this.slash.escaped = None;
-                        this.ask_rewind(window, cx);
+                        this.go_back(None, true, window, cx);
                         cx.stop_propagation();
                     } else {
                         this.slash.escaped = Some(Instant::now());

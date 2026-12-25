@@ -87,7 +87,7 @@ public interface SetModeRequestOrBuilder extends
 
   /**
    * <pre>
-   * `patient`, `frugal`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+   * `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`) sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
    * it alone (reads, or sets only `mode`).
    * </pre>
    *
@@ -97,7 +97,7 @@ public interface SetModeRequestOrBuilder extends
   java.lang.String getPace();
   /**
    * <pre>
-   * `patient`, `frugal`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+   * `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`) sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
    * it alone (reads, or sets only `mode`).
    * </pre>
    *

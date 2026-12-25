@@ -56,6 +56,8 @@ var policyUnused = map[string]string{
 	"opencode.free_compact_trial": "retired: the compaction trials are over",
 	// Retired: agy agents keep their account when they move by default (`accounts.stay`).
 	"accounts.rotate.agy": "retired: agy agents keep their account when they move (`accounts.stay`)",
+	// Retired: a normal web-app ask never waits for a courier slot; a patient one waits up to `pace.patient.max_wait`.
+	"webapps.wait": "retired: normal never waits for a web app courier slot, and a patient ask waits up to `pace.patient.max_wait`",
 }
 
 // copilotModelKey is the old leaf that stood in for every built-in Copilot model: an import writes it onto each

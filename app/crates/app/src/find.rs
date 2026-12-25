@@ -12,6 +12,7 @@ use gpui_kit::*;
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
+use agent_mesh_client::t;
 
 pub struct Find {
     /// The conversation it was opened on.
@@ -39,7 +40,7 @@ impl Shell {
     pub(crate) fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(agent) = self.open_chat.as_ref().map(|c| c.agent.clone()) else { return false };
         if self.find.as_ref().is_none_or(|f| f.agent != agent) {
-            let input = cx.new(|cx| InputState::new(window, cx).placeholder("Find in this chat"));
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Find in this chat")));
             let typed = cx.subscribe(&input, |this: &mut Self, _, event, cx| match event {
                 InputEvent::Change => {
                     if let Some(find) = &mut this.find {
@@ -114,30 +115,30 @@ impl Shell {
         let (words, _, items) = find.found.as_ref()?;
         let count = match (words.is_empty(), items.len()) {
             (true, _) => String::new(),
-            (false, 0) => "No match".to_owned(),
-            (false, n) => format!("{} of {n}", find.at.min(n - 1) + 1),
+            (false, 0) => t!("No match").to_owned(),
+            (false, n) => t!("{at} of {n}", at = find.at.min(n - 1) + 1, n = n),
         };
         let earlier = self.open_chat.as_ref().is_some_and(|c| !c.state.at_start);
         let step = |id: &'static str, icon: IconName, name: &'static str, by: isize, cx: &mut Context<Self>| {
             parts::plain(id, 9., None, cx).accessibility_label(name).tip(name).size(px(30.)).on_click(cx.listener(move |this, _, _, cx| this.find_step(by, cx))).child(parts::icon(icon, 16.))
         };
-        let input = Input::new(&find.input).aria_label("Find in this chat");
-        let older = step("find-older", IconName::ChevronUp, "Older match (Enter)", 1, cx);
-        let newer = step("find-newer", IconName::ChevronDown, "Newer match (Shift+Enter)", -1, cx);
+        let input = Input::new(&find.input).aria_label(t!("Find in this chat"));
+        let older = step("find-older", IconName::ChevronUp, t!("Older match (Enter)"), 1, cx);
+        let newer = step("find-newer", IconName::ChevronDown, t!("Newer match (Shift+Enter)"), -1, cx);
         let load = earlier.then(|| {
             parts::plain("find-earlier", 9., Some(rail.soft), cx)
-                .accessibility_label("Load earlier messages")
-                .tip("Only the messages loaded are searched")
+                .accessibility_label(t!("Load earlier messages"))
+                .tip(t!("Only the messages loaded are searched"))
                 .on_click(cx.listener(|this, _, _, _| {
                     if let Some(open) = &this.open_chat {
                         open.chat.load_earlier();
                     }
                 }))
-                .child(div().px(px(10.)).py(px(4.)).text_size(px(13.)).child("Load earlier"))
+                .child(div().px(px(10.)).py(px(4.)).text_size(px(13.)).child(t!("Load earlier")))
         });
         let close = parts::plain("find-close", 9., None, cx)
-            .accessibility_label("Close find")
-            .tip("Close (Esc)")
+            .accessibility_label(t!("Close find"))
+            .tip(t!("Close (Esc)"))
             .size(px(30.))
             .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx)))
             .child(parts::icon(IconName::X, 16.));

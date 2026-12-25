@@ -835,7 +835,7 @@ export type AskResponse = Message<"agentmesh.v1.AskResponse"> & {
   modeSource: string;
 
   /**
-   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
    *
    * @generated from field: string pace = 12;
    */

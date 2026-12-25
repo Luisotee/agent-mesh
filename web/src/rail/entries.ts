@@ -1,7 +1,6 @@
 import { archiveAgent, deleteAgent, deleteRun, openInEditor, renameRun, retireAgent, ringAgent, sendMessage, startSetup, stopRun, switchToNextModel } from '@/actions'
 import type { MenuEntry } from '@/components/ui/menu'
 import { leadEntries, resume, stopped } from '@/components/hand-over'
-import { rewindUnsupported } from '@/attachments'
 import { isLead, repoName } from '@/derive'
 import { AgentRole, AgentState, MessageType, RunStatus, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { WorktreeOutcome } from '@/gen/agentmesh/v1/mesh_pb'
@@ -15,6 +14,7 @@ import { openForm } from './pages/form'
 import { go, projectRoute, routeNow, type Route } from './router'
 import type { HostLists } from './use'
 import { leadTitle } from './words'
+import { RewindWhat } from '@/gen/agentmesh/v1/chat_pb'
 
 /** What can be done to a lead or an agent, in the desktop app's words (`app/crates/app/src/entries.rs`): the menus of the lists and of the chat read it here. */
 
@@ -146,7 +146,12 @@ export function chatMenu(app: AppModel, at: HostLists, a: Agent, lead: Lead | un
     ...(s.daemon?.capabilities.includes('editor') && a.worktree ? [{ label: 'Open in editor', onSelect: () => void openInEditor(client, a.id).catch(say) }] : []),
     ...(wide && a.terminalId ? [{ label: 'Split view', onSelect: () => showRight('terminal') }] : []),
     'separator',
-    { label: 'Rewind', disabled: a.adoptedPid > 0 || !!rewindUnsupported(a.kind) || !isAlive(a), onSelect: () => app.openRewind({ hostId: info.id, agentId: a.id }) },
+    { label: 'Go back', disabled: a.adoptedPid > 0, onSelect: () => {
+      // The card is in the chat: from the terminal view it goes there first.
+      const r = routeNow()
+      if (r.at === 'agent' && r.view === 'terminal') go({ ...r, view: undefined })
+      app.setGoBack({ hostId: info.id, agentId: a.id, entry: '', what: RewindWhat.CONVERSATION, keyboard: false })
+    } },
     ...(mine && !operator ? [addTo(at, mine), ...leadEntries(app, info.id, mine.run).map((e) => ({ ...e, label: e.label.replace(/ to…$|…$/, '') })), rename(at, mine)] : []),
     ...(stopped(a) && !a.archived ? [{ label: 'Resume', onSelect: () => void resume(app, info.id, a) }, { label: 'Archive', onSelect: () => void archiveAgent(client, a.id).catch(say) }] : []),
     // At a model's limit, the next one of its chain; else its doorbell again, for unread mail it has not picked up.

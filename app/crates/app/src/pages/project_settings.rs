@@ -20,10 +20,11 @@ use crate::parts;
 use crate::shelf::{change_look, rename_form};
 use crate::shell::Shell;
 use crate::theme::{self, Rail};
+use agent_mesh_client::{en, lang, t};
 
 const FREE: &str = "repos.no_free_models";
 const WRITE: &str = "projects.write_dirs";
-const NAMES: [&str; theme::COLOURS] = ["Violet", "Pink", "Sky", "Teal", "Lime", "Indigo"];
+const NAMES: [&str; theme::COLOURS] = [en!("Violet"), en!("Pink"), en!("Sky"), en!("Teal"), en!("Lime"), en!("Indigo")];
 
 /// The open entry of the rail: one repo, or a super project's name.
 enum Open {
@@ -121,39 +122,46 @@ impl View {
             Open::Repo(repo) => repo.clone(),
             Open::Group(name) => format!("group:{name}"),
         };
-        let button = kit::button("project-guidance", "Open", Some(IconName::Compass), cx).accessibility_label("Open the project's guidance").on_click(cx.listener(move |this, _, window, cx| {
-            let (shell, of) = (this.ctx.shell.clone(), of.clone());
-            window.defer(cx, move |window, cx| {
-                let _ = shell.update(cx, |shell, cx| {
-                    shell.section = Some(of);
-                    shell.open_screen(Screen::Guidance, window, cx);
+        let button =
+            kit::button("project-guidance", t!("Open"), Some(IconName::Compass), cx).accessibility_label(t!("Open the project's guidance")).on_click(cx.listener(move |this, _, window, cx| {
+                let (shell, of) = (this.ctx.shell.clone(), of.clone());
+                window.defer(cx, move |window, cx| {
+                    let _ = shell.update(cx, |shell, cx| {
+                        shell.section = Some(of);
+                        shell.open_screen(Screen::Guidance, window, cx);
+                    });
                 });
-            });
-        }));
-        kit::group(vec![Row::new(IconName::Compass, "Guidance", cx).line("What you told agents about this project").action(button).build(cx)], cx)
+            }));
+        kit::group(vec![Row::new(IconName::Compass, t!("Guidance"), cx).line(t!("What you told agents about this project")).action(button).build(cx)], cx)
     }
 
     fn runs(&mut self, repo: &str, cx: &mut Context<Self>) -> AnyElement {
         let body = if let Some(set) = &self.mode.value {
             let (mode, pace) = (set.project_mode.clone(), set.project_pace.clone());
             let mode_at = if mode.is_empty() { "inherit" } else { &mode };
-            let pace_at = if pace.is_empty() { "inherit" } else { &pace };
+            let pace_at = if pace == "frugal" {
+                "normal"
+            } else if pace.is_empty() {
+                "inherit"
+            } else {
+                &pace
+            };
             let (r1, r2) = (repo.to_owned(), repo.to_owned());
             vec![
                 self.choice(
                     "mode",
-                    "Mode",
+                    t!("Mode"),
                     String::new(),
-                    &[("inherit", "Host's"), ("economy", "Economy"), ("balanced", "Balanced"), ("quality", "Quality")],
+                    &[("inherit", t!("Host's")), ("economy", t!("Economy")), ("balanced", t!("Balanced")), ("quality", t!("Quality"))],
                     mode_at,
                     move |this, v, window, cx| this.set_mode(&r1, v, "", window, cx),
                     cx,
                 ),
                 self.choice(
                     "pace",
-                    "Pace",
+                    t!("Pace"),
                     String::new(),
-                    &[("inherit", "Host's"), ("patient", "Patient"), ("frugal", "Frugal"), ("normal", "Normal"), ("urgent", "Urgent")],
+                    &[("inherit", t!("Host's")), ("patient", t!("Patient")), ("normal", t!("Normal")), ("urgent", t!("Urgent"))],
                     pace_at,
                     move |this, v, window, cx| this.set_mode(&r2, "", v, window, cx),
                     cx,
@@ -165,14 +173,14 @@ impl View {
             let error = self.mode.error.clone();
             return kit::problem("mode-retry", &error, cx.listener(|this, _, _, cx| this.load(cx)), cx);
         };
-        kit::section("New runs", None, None, body, cx)
+        kit::section(t!("New runs"), None, None, body, cx)
     }
 
     fn autonomy(&mut self, repo: &str, cx: &mut Context<Self>) -> AnyElement {
         let state = self.ctx.state();
         let at = level_of(&state, repo);
         let by_name = level_by_name(&state, repo);
-        let line = if by_name > Level::Default { format!("Every project named “{}” has this from the host's settings", base(repo)) } else { String::new() };
+        let line = if by_name > Level::Default { t!("Every project named “{name}” has this from the host's settings", name = base(repo)) } else { String::new() };
         let code = |l: Level| match l {
             Level::Default => "default",
             Level::Merges => "merges",
@@ -181,9 +189,9 @@ impl View {
         let r = repo.to_owned();
         let row = self.choice(
             "level",
-            "Autonomy",
+            t!("Autonomy"),
             line,
-            &[("default", "Leads decide"), ("merges", "I merge"), ("plans", "I approve plans and merge")],
+            &[("default", t!("Leads decide")), ("merges", t!("I merge")), ("plans", t!("I approve plans and merge"))],
             code(at),
             move |this, v, window, cx| {
                 let level = match v {
@@ -195,25 +203,26 @@ impl View {
             },
             cx,
         );
-        kit::section("What you keep", None, None, vec![row], cx)
+        kit::section(t!("What you keep"), None, None, vec![row], cx)
     }
 
     fn reach(&mut self, repo: &str, cx: &mut Context<Self>) -> AnyElement {
         let kept = strings(&self.setting(FREE));
         let keeping: Vec<&String> = kept.iter().filter(|e| at_path(e, repo)).collect();
         // An entry written with `~` is the user's own; the switch adds and takes out the full path only.
-        let by_hand = keeping.iter().find(|e| e.starts_with('~')).map(|e| format!("Kept by “{e}” in the host's settings"));
+        let by_hand = keeping.iter().find(|e| e.starts_with('~')).map(|e| t!("Kept by “{e}” in the host's settings", e = e));
         let allowed = keeping.is_empty();
         let r = repo.to_owned();
-        let toggle =
-            Switch::new("free-models").accessibility_label("Models that train on your data").checked(allowed).disabled(by_hand.is_some()).on_click(cx.listener(move |this, on: &bool, window, cx| {
+        let toggle = Switch::new("free-models").accessibility_label(t!("Models that train on your data")).checked(allowed).disabled(by_hand.is_some()).on_click(cx.listener(
+            move |this, on: &bool, window, cx| {
                 let mut next: Vec<String> = kept.iter().filter(|e| !at_path(e, &r)).cloned().collect();
                 if !on {
                     next.push(r.clone());
                 }
                 this.set(FREE, &json!(next), window, cx);
-            }));
-        let mut free = Row::new(IconName::Cpu, "Models that train on your data", cx);
+            },
+        ));
+        let mut free = Row::new(IconName::Cpu, t!("Models that train on your data"), cx);
         if let Some(line) = by_hand {
             free = free.line(line);
         }
@@ -224,23 +233,23 @@ impl View {
         let mut keys: Vec<&String> = all.keys().filter(|k| names(k, repo)).collect();
         keys.sort();
         let dirs = keys.first().and_then(|k| all.get(*k)).map(strings).unwrap_or_default();
-        let edit = kit::button("write-dirs", "Edit", Some(IconName::Pencil), cx).accessibility_label("Edit write folders").on_click(cx.listener({
+        let edit = kit::button("write-dirs", t!("Edit"), Some(IconName::Pencil), cx).accessibility_label(t!("Edit write folders")).on_click(cx.listener({
             let dirs = dirs.clone();
             let repo = repo.to_owned();
             move |this, _, window, cx| this.edit_dirs(all.clone(), repo.clone(), &dirs, window, cx)
         }));
-        let write = Row::new(IconName::FolderPen, "Also writes to", cx).line(if dirs.is_empty() { "Only its own folder".to_owned() } else { dirs.join(", ") }).action(edit).build(cx);
-        kit::section("Reach", None, None, vec![free, write], cx)
+        let write = Row::new(IconName::FolderPen, t!("Also writes to"), cx).line(if dirs.is_empty() { t!("Only its own folder").to_owned() } else { dirs.join(", ") }).action(edit).build(cx);
+        kit::section(t!("Reach"), None, None, vec![free, write], cx)
     }
 
     /// Writes under the repo's full path only: an entry by name is other projects' too.
     fn edit_dirs(&mut self, all: Map<String, Value>, repo: String, dirs: &[String], window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.ctx.host.clone() else { return };
         let form = FormSpec {
-            title: "Also writes to".into(),
-            about: "Folders outside the project its agents may change.",
-            verb: "Save",
-            fields: vec![Field::text("dirs", "One on each line", 4, dirs.join("\n"))],
+            title: t!("Also writes to").into(),
+            about: t!("Folders outside the project its agents may change."),
+            verb: t!("Save"),
+            fields: vec![Field::text("dirs", t!("One on each line"), 4, dirs.join("\n"))],
         };
         let save = move |v: &kit::Values| {
             let mut next = all.clone();
@@ -272,23 +281,23 @@ impl View {
         });
         let row = match (mine, open) {
             (Some(g), Open::Group(_)) => {
-                let add = kit::button("group-add", "Add projects", Some(IconName::FolderPlus), cx).on_click(cx.listener(|this, _, window, cx| this.with_shell(window, cx, Shell::open_grouping)));
-                let split = kit::button("group-split", "Split up", Some(IconName::Ungroup), cx).on_click(cx.listener(|this, _, window, cx| this.with_shell(window, cx, Shell::ask_split)));
-                Row::new(IconName::Boxes, "Its repos", cx).line(g.projects.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")).action(add).action(split)
+                let add = kit::button("group-add", t!("Add projects"), Some(IconName::FolderPlus), cx).on_click(cx.listener(|this, _, window, cx| this.with_shell(window, cx, Shell::open_grouping)));
+                let split = kit::button("group-split", t!("Split up"), Some(IconName::Ungroup), cx).on_click(cx.listener(|this, _, window, cx| this.with_shell(window, cx, Shell::ask_split)));
+                Row::new(IconName::Boxes, t!("Its repos"), cx).line(g.projects.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")).action(add).action(split)
             }
             (Some(g), Open::Repo(_)) => {
-                let out = kit::button("group-out", "Take out", Some(IconName::LogOut), cx)
-                    .accessibility_label(SharedString::from(format!("Take out of {}", g.title)))
+                let out = kit::button("group-out", t!("Take out"), Some(IconName::LogOut), cx)
+                    .accessibility_label(SharedString::from(t!("Take out of {name}", name = g.title)))
                     .on_click(cx.listener(|this, _, window, cx| this.with_shell(window, cx, Shell::take_out)));
                 Row::new(IconName::Boxes, g.title.clone(), cx).line(g.projects.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")).action(out)
             }
             (None, Open::Repo(_)) => {
-                let new = kit::button("group-new", "Group with…", Some(IconName::Group), cx).on_click(cx.listener(|this, _, window, cx| this.with_shell(window, cx, Shell::open_grouping)));
-                Row::new(IconName::Boxes, "On its own", cx).line("A super project's leads work across its repos").action(new)
+                let new = kit::button("group-new", t!("Group with…"), Some(IconName::Group), cx).on_click(cx.listener(|this, _, window, cx| this.with_shell(window, cx, Shell::open_grouping)));
+                Row::new(IconName::Boxes, t!("On its own"), cx).line(t!("A super project's leads work across its repos")).action(new)
             }
             (None, Open::Group(_)) => return div().into_any_element(),
         };
-        kit::section("Super project", None, None, vec![row.build(cx)], cx)
+        kit::section(t!("Super project"), None, None, vec![row.build(cx)], cx)
     }
 }
 
@@ -312,7 +321,7 @@ impl View {
             Open::Group(name) => name.clone(),
         };
         let shown = Some(own("name")).filter(|n| !n.is_empty()).unwrap_or_else(|| default.clone());
-        let edit = kit::button("rename", "Rename", Some(IconName::Pencil), cx).on_click(cx.listener({
+        let edit = kit::button("rename", t!("Rename"), Some(IconName::Pencil), cx).on_click(cx.listener({
             let (key, shown) = (key.clone(), shown.clone());
             move |this, _, window, cx| {
                 if let Some(host) = this.ctx.host.clone() {
@@ -320,7 +329,7 @@ impl View {
                 }
             }
         }));
-        rows.push(Row::new(IconName::Tag, "Name", cx).line(shown).action(edit).build(cx));
+        rows.push(Row::new(IconName::Tag, t!("Name"), cx).line(shown).action(edit).build(cx));
         let at = theme::colour_at(&own("colour"));
         let rail = Rail::of(cx);
         let swatches = h_flex().gap(px(6.)).children((0..theme::COLOURS).map(|i| {
@@ -329,8 +338,8 @@ impl View {
             let next = if on { "" } else { theme::COLOUR_NAMES[i] };
             parts::plain(("colour", i), 9., Some(theme::tone(i).color), cx)
                 .size(px(28.))
-                .accessibility_label(NAMES[i])
-                .tooltip(NAMES[i])
+                .accessibility_label(lang::tr(NAMES[i]).into_owned())
+                .tooltip(lang::tr(NAMES[i]).into_owned())
                 .toggled(on)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     if let Some(host) = this.ctx.host.clone() {
@@ -339,20 +348,20 @@ impl View {
                 }))
                 .children(on.then(|| parts::icon(IconName::Check, 16.).text_color(rail.ink)))
         }));
-        rows.push(Row::new(IconName::Palette, "Colour", cx).action(swatches).build(cx));
+        rows.push(Row::new(IconName::Palette, t!("Colour"), cx).action(swatches).build(cx));
         if let Open::Repo(repo) = open {
             let list = strings(&self.setting(SHOWN));
             let (repo, on) = (repo.clone(), list.contains(repo));
-            let keep = Switch::new("keep-shown").accessibility_label("Keep in the rail").checked(on).on_click(cx.listener(move |this, on: &bool, window, cx| {
+            let keep = Switch::new("keep-shown").accessibility_label(t!("Keep in the rail")).checked(on).on_click(cx.listener(move |this, on: &bool, window, cx| {
                 let mut next: Vec<String> = list.iter().filter(|r| **r != repo).cloned().collect();
                 if *on {
                     next.push(repo.clone());
                 }
                 this.set(SHOWN, &json!(next), window, cx);
             }));
-            rows.push(Row::new(IconName::Pin, "Keep in the rail", cx).line("Also with nothing running").action(keep).build(cx));
+            rows.push(Row::new(IconName::Pin, t!("Keep in the rail"), cx).line(t!("Also with nothing running")).action(keep).build(cx));
         }
-        kit::section("Look", None, None, rows, cx)
+        kit::section(t!("Look"), None, None, rows, cx)
     }
 }
 
@@ -362,7 +371,7 @@ impl Render for View {
             return page(Screen::ProjectSettings, [], body, cx);
         }
         let Some(open) = self.open() else {
-            let body = empty(IconName::Folder, "Open a project first", cx).into_any_element();
+            let body = empty(IconName::Folder, t!("Open a project first"), cx).into_any_element();
             return page(Screen::ProjectSettings, [], body, cx);
         };
         let rail = Rail::of(cx);

@@ -19,6 +19,7 @@ use crate::rpc::{Call, uuid};
 use crate::state::{Connection, HostState, Load, MessageKey, millis};
 use crate::store::Store;
 use crate::words::capitalized;
+use crate::{t, tn};
 
 /// How often a chat reads on while its agent works: a reply fires no event of its own.
 const POLL: Duration = Duration::from_secs(2);
@@ -32,7 +33,7 @@ const HELD_KEEP: usize = 400;
 /// A prompt the record never shows (it went nowhere) stops showing as on its way.
 const SENDING_FOR: Duration = Duration::from_secs(30);
 /// What the host types to the setup agent it starts (`daemon/internal/daemon/setup.go`, `setupTask`).
-const SETUP_SEED: &str = "Start the first-run setup with the user: follow SETUP.md.";
+const SETUP_SEED: &str = "Start the first-run setup with the user: follow SETUP.md."; // lang:ok: the seed text sent to the setup agent
 
 /// What a chat shows now.
 #[derive(Clone, Debug, Default)]
@@ -85,7 +86,7 @@ pub struct Item {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ItemKind {
-    /// What the user typed. `Chat::rewind` goes back to before it by the item's id.
+    /// What the user typed, which the chat can go back to before.
     User(TranscriptEntry),
     /// A line the mesh typed that no message card stands for ("Plan from shop-api", "3 messages", or its first line).
     Mesh {
@@ -152,32 +153,31 @@ impl Deed {
     /// While it runs.
     pub fn now(self) -> &'static str {
         match self {
-            Self::Run => "Running a command",
-            Self::Read => "Reading files",
-            Self::Edit => "Editing files",
-            Self::Search => "Searching the code",
-            Self::Web => "Looking online",
-            Self::Ask => "Working with agents",
-            Self::Plan => "Updating the plan",
-            Self::Question => "Asking you",
-            Self::Other => "Using a tool",
+            Self::Run => t!("Running a command"),
+            Self::Read => t!("Reading files"),
+            Self::Edit => t!("Editing files"),
+            Self::Search => t!("Searching the code"),
+            Self::Web => t!("Looking online"),
+            Self::Ask => t!("Working with agents"),
+            Self::Plan => t!("Updating the plan"),
+            Self::Question => t!("Asking you"),
+            Self::Other => t!("Using a tool"),
         }
     }
 
     /// `n` of them, once they ran.
     fn done(self, n: usize) -> String {
-        let (one, many) = match self {
-            Self::Run => ("ran a command", "ran {} commands"),
-            Self::Read => ("read a file", "read {} files"),
-            Self::Edit => ("made an edit", "made {} edits"),
-            Self::Search => ("searched the code", "searched the code {} times"),
-            Self::Web => ("looked online", "looked online {} times"),
-            Self::Ask => ("asked an agent", "asked agents {} times"),
-            Self::Plan => ("updated the plan", "updated the plan {} times"),
-            Self::Question => ("asked you a question", "asked you {} questions"),
-            Self::Other => ("used a tool", "used {} tools"),
-        };
-        if n == 1 { one.to_owned() } else { many.replace("{}", &n.to_string()) }
+        match self {
+            Self::Run => tn!("ran a command", "ran {n} commands", n),
+            Self::Read => tn!("read a file", "read {n} files", n),
+            Self::Edit => tn!("made an edit", "made {n} edits", n),
+            Self::Search => tn!("searched the code", "searched the code {n} times", n),
+            Self::Web => tn!("looked online", "looked online {n} times", n),
+            Self::Ask => tn!("asked an agent", "asked agents {n} times", n),
+            Self::Plan => tn!("updated the plan", "updated the plan {n} times", n),
+            Self::Question => tn!("asked you a question", "asked you {n} questions", n),
+            Self::Other => tn!("used a tool", "used {n} tools", n),
+        }
     }
 
     /// One of them, as a line of its own.
@@ -429,7 +429,7 @@ async fn send_outbox(host: &Host, agent: &str, outbox: &Outbox) {
         outbox.change(|held| held.retain(|h| h.id != next.id));
         if let Err(e) = prompt(host, agent, &next.text, false).await {
             let refused = host.state().connection == Connection::Ready;
-            let error = if refused { e.message } else { "The connection dropped while this was being sent: look in the chat before sending it again.".into() };
+            let error = if refused { e.message } else { t!("The connection dropped while this was being sent: look in the chat before sending it again.").to_owned() };
             outbox.change(|held| held.insert(0, Held { error: Some(error), ..next }));
         }
     }

@@ -322,12 +322,11 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 	}
 	c.ln = d.leanFor(r, c.runID, c.repo)
 	if p := strings.TrimSpace(m.Pace); p != "" {
-		switch p {
-		case routing.PacePatient, routing.PaceFrugal, routing.PaceNormal, routing.PaceUrgent:
-			c.ln.pace = p
-		default:
-			return nil, invalid("pace %q: patient, frugal, normal or urgent", p)
+		n := settings.NormalPace(strings.ToLower(p))
+		if n == "" {
+			return nil, invalid("pace %q: patient, normal or urgent", p)
 		}
+		c.ln.pace = n
 	}
 	c.pace = d.resolvePace(r, c.ln.pace)
 	if c.model != "" {
@@ -425,7 +424,7 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 		level, namedOnly = routing.Strong, true
 	}
 	strength := kind == routing.Plan || (kind == routing.Review && level == routing.Strong)
-	freeFirst := d.kindListed(r, "routing.free_first", kind) || routing.CostFirst(c.pace)
+	freeFirst := d.kindListed(r, "routing.free_first", kind) || routing.CostFirst(c.pace) && kind != routing.Lead
 	band := c.ln.band
 	if band == "" {
 		band = d.modeBand(r, d.repoMode(r, c.repo))
