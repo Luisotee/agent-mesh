@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -498,7 +499,7 @@ func (d *Daemon) localViews() []localView {
 			held: lr.held[name], heldUntil: lr.heldUntil[name], outside: now.Before(e.outsideUntil), reserved: lr.reserved[name] != "",
 			lastWakeDur: e.lastWakeDur, startedByMesh: e.startedByMesh, vramMiB: e.vramMiB,
 			excludes: slices.Clone(e.excludes), coexists: slices.Clone(e.coexists),
-			loaded: mapsCloneBool(e.loaded), hasLoadedInfo: e.hasLoadedInfo, llamaRouter: e.llamaRouter})
+			loaded: maps.Clone(e.loaded), hasLoadedInfo: e.hasLoadedInfo, llamaRouter: e.llamaRouter})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	for i := range out {
