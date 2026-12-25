@@ -1,7 +1,7 @@
 package cursor
 
 import (
-	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -14,6 +14,8 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
 // Context measurement: grok's agent transcripts carry no token-count field (checked live on 2.0.21: the
@@ -36,50 +38,47 @@ func usageSize(v any) int64 {
 	return 0
 }
 
-// transcriptTokens scans a transcript's tail for the last usage figure its lines carry.
+type measured struct {
+	tokens int64
+	have   bool
+}
+
+var measuredFiles fsutil.Unchanged[measured]
+
+// transcriptTokens is the last usage figure the lines of a transcript's tail carry.
 func transcriptTokens(path string) (int64, bool) {
+	m := measuredFiles.Get(path, func() (measured, bool) { return lastUsage(path) })
+	return m.tokens, m.have
+}
+
+func lastUsage(path string) (m measured, ok bool) {
 	f, err := os.Open(path)
 	if err != nil {
-		return 0, false
+		return measured{}, false
 	}
 	defer f.Close()
 	const tailBytes = 8 << 20
-	if st, err := f.Stat(); err == nil && st.Size() > tailBytes {
-		if _, err := f.Seek(st.Size()-tailBytes, 0); err != nil {
-			return 0, false
-		}
-	}
-	var tokens int64
-	var have bool
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 256<<10), 8<<20)
-	for sc.Scan() {
-		line := sc.Bytes()
-		if len(line) == 0 {
-			continue
+	_, err = transcript.FindLast(f, tailBytes, func(line []byte) bool {
+		if !bytes.Contains(line, []byte(`okens"`)) { // every key usageSize knows ends so; most transcripts have none
+			return false
 		}
 		var obj map[string]any
 		if json.Unmarshal(line, &obj) != nil {
-			continue
+			return false
 		}
-		if n := usageSize(obj); n > 0 {
-			tokens, have = n, true
-			continue
-		}
-		if n := usageSize(obj["usage"]); n > 0 {
-			tokens, have = n, true
-			continue
-		}
-		if msg, ok := obj["message"].(map[string]any); ok {
-			if n := usageSize(msg["usage"]); n > 0 {
-				tokens, have = n, true
+		msg, _ := obj["message"].(map[string]any)
+		for _, v := range []any{obj, obj["usage"], msg["usage"]} {
+			if n := usageSize(v); n > 0 {
+				m = measured{n, true}
+				return true
 			}
 		}
+		return false
+	})
+	if err != nil {
+		return measured{}, false
 	}
-	if sc.Err() != nil {
-		return 0, false // an oversized line ended the scan: unmeasured, never a stale guess
-	}
-	return tokens, have
+	return m, true
 }
 
 // MeasureContext reads a conversation's size from usage figures in its transcript, when it carries any.

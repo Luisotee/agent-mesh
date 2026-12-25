@@ -15,7 +15,7 @@ use crate::usage::PlanUse;
 
 const OVERVIEW_PAUSE: Duration = Duration::from_millis(250);
 /// The host adds the cost up on each call, so it is asked less often.
-const COST_PAUSE: Duration = Duration::from_secs(2);
+const COST_PAUSE: Duration = Duration::from_secs(15);
 const RETRY: Duration = Duration::from_secs(15);
 
 /// What is known of a run now.

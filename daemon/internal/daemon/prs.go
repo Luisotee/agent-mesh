@@ -140,7 +140,13 @@ type prTracker struct {
 	// stateMu guards states, PR state reads (resolvePR) by repo#number@head, reused for prTTL.
 	stateMu sync.Mutex
 	states  map[string]prStateCache
-	gate    ghGate // every `gh` call of the daemon passes it (ghgate.go)
+	// classMu guards classed, what the read paths last resolved of the PRs no row holds a class of (reviewclassify.go).
+	classMu sync.Mutex
+	classed map[string]prClassed
+	// baseMu guards bases, when each base branch was last fetched, by repo, remote and branch (fetchBase).
+	baseMu sync.Mutex
+	bases  map[string]*baseFetch
+	gate   ghGate // every `gh` call of the daemon passes it (ghgate.go)
 }
 
 type prTry struct {

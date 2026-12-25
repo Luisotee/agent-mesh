@@ -340,11 +340,12 @@ type claudeRead struct {
 	info     claudeSessionInfo
 	seen     map[string]bool
 	prompted bool
+	saved    int64 // `at` when it was last put on disk (cost_reads.go)
 }
 
 var claudeReads sync.Map // path -> *claudeRead
 
-func readClaudeCalls(path string) ([]costCall, claudeSessionInfo) {
+func (d *Daemon) readClaudeCalls(path string) ([]costCall, claudeSessionInfo) {
 	kept, _ := claudeReads.LoadOrStore(path, &claudeRead{})
 	r := kept.(*claudeRead)
 	r.mu.Lock()
@@ -362,8 +363,15 @@ func readClaudeCalls(path string) ([]costCall, claudeSessionInfo) {
 	// Another file under the name, a shorter one or one rewritten in place is read from its start.
 	grown := r.stat != nil && os.SameFile(r.stat, stat) &&
 		(stat.Size() > r.stat.Size() || stat.Size() == r.stat.Size() && stat.ModTime().Equal(r.stat.ModTime()))
+	if grown && stat.Size() == r.stat.Size() && stat.ModTime().Equal(r.stat.ModTime()) {
+		return slices.Clone(r.calls), r.info
+	}
 	if !grown {
-		r.at, r.calls, r.info, r.seen, r.prompted = 0, nil, claudeSessionInfo{}, map[string]bool{}, false
+		first := r.stat == nil
+		r.at, r.calls, r.info, r.seen, r.prompted, r.saved = 0, nil, claudeSessionInfo{}, map[string]bool{}, false, 0
+		if first {
+			r.load(d.paths.CostReads(), path, f)
+		}
 	}
 	if _, err := f.Seek(r.at, io.SeekStart); err != nil {
 		return nil, claudeSessionInfo{}
@@ -387,6 +395,9 @@ func readClaudeCalls(path string) ([]costCall, claudeSessionInfo) {
 	r.stat = stat
 	if len(r.calls) > before {
 		sort.SliceStable(r.calls, func(i, j int) bool { return r.calls[i].t.Before(r.calls[j].t) })
+	}
+	if stat != nil {
+		r.save(d.paths.CostReads(), path, f)
 	}
 	return slices.Clone(r.calls), r.info
 }
@@ -471,6 +482,19 @@ func (r *claudeRead) line(line []byte) {
 // claudeFileCwd is the directory a Claude transcript ran in, read from its first line that names one: run scope probes
 // a transcript before parsing it, to decide whether a child session belongs to the run.
 func claudeFileCwd(path string) string {
+	if cwd, ok := claudeCwds.Load(path); ok {
+		return cwd.(string)
+	}
+	cwd := readClaudeCwd(path)
+	if cwd != "" { // a transcript that names none yet is looked at again
+		claudeCwds.Store(path, cwd)
+	}
+	return cwd
+}
+
+var claudeCwds sync.Map // path -> string: the folder a transcript began in never changes
+
+func readClaudeCwd(path string) string {
 	f, err := os.Open(path)
 	if err != nil {
 		return ""
@@ -736,7 +760,7 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 	if err != nil {
 		return nil, nil, err
 	}
-	events, err := r.ListEvents("")
+	events, err := d.costEvents.read(d.store, r)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -767,12 +791,6 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 		return cur
 	}
 
-	eventsByRun := map[string][]*v1.Event{}
-	for _, ev := range events {
-		if ev.RunId != "" {
-			eventsByRun[ev.RunId] = append(eventsByRun[ev.RunId], ev)
-		}
-	}
 	asksByRun := map[string][]*v1.Ask{}
 	for _, ask := range asks {
 		asksByRun[ask.RunId] = append(asksByRun[ask.RunId], ask)
@@ -782,32 +800,14 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 	windows := map[string]*runWindow{}
 
 	for _, run := range runs {
-		runEvents := eventsByRun[run.Id]
+		runEvents := events[run.Id]
 		runAgents := agentsByRun[run.Id]
 		runAsks := asksByRun[run.Id]
 
 		start := run.CreatedAt.AsTime()
 		lastEv := start
-		var stopTime time.Time
-		var resets []time.Time
-		agentEvents := map[string][]*v1.Event{}
-
-		for _, ev := range runEvents {
-			if ev.Time != nil {
-				et := ev.Time.AsTime()
-				if et.After(lastEv) {
-					lastEv = et
-				}
-				if ev.GetRunStopped() != nil && et.After(stopTime) {
-					stopTime = et
-				}
-				if r := ev.GetAgentReopened(); r != nil && r.Reopen != nil && r.Reopen.Why == "reset" {
-					resets = append(resets, et)
-				}
-			}
-			if ev.AgentId != "" {
-				agentEvents[ev.AgentId] = append(agentEvents[ev.AgentId], ev)
-			}
+		if runEvents.last.After(lastEv) {
+			lastEv = runEvents.last
 		}
 
 		var rootAgent *v1.Agent
@@ -829,8 +829,8 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 			}
 		}
 
-		winEnd := stopTime
-		stopped := !stopTime.IsZero()
+		winEnd := runEvents.stop
+		stopped := !winEnd.IsZero()
 		if !stopped {
 			winEnd = lastEv.Add(costCacheTTL)
 		}
@@ -900,29 +900,18 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 			}
 		}
 
-		var outcomes []outcomeRecord
-		for _, ev := range runEvents {
-			if m := ev.GetMessageSent().GetMessage(); m.GetType() == v1.MessageType_MESSAGE_TYPE_DONE {
-				outcomes = append(outcomes, outcomeLines(m, ev.Time.AsTime())...)
-			}
-		}
-
-		for _, ev := range runEvents {
-			ms := ev.GetMessageSent()
-			if ms == nil || ms.Message == nil || ms.Message.Type != v1.MessageType_MESSAGE_TYPE_TASK {
-				continue
-			}
-			to := byID[ms.Message.ToId]
+		for _, m := range runEvents.tasks {
+			to := byID[m.ToId]
 			if to == nil || askReviewByAgent[to.Id] {
 				continue
 			}
-			if pk := reviewTaskPRFromBody(to.Repo, ms.Message.Body); pk != "" {
+			if pk := reviewTaskPRFromBody(to.Repo, m.Body); pk != "" {
 				if agentPRs[to.Id] == nil {
 					agentPRs[to.Id] = map[string]bool{}
 				}
 				agentPRs[to.Id][pk] = true
 				reviews = append(reviews, reviewTaskRecord{
-					at:   ms.Message.CreatedAt.AsTime(),
+					at:   m.CreatedAt.AsTime(),
 					pr:   pk,
 					who:  oneAgent(to.Id),
 					kind: orClaude(to.Kind),
@@ -936,12 +925,12 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 			stopped:       stopped,
 			rootName:      rootName,
 			cwds:          rootCwds,
-			resets:        resets,
+			resets:        runEvents.resets,
 			reviews:       reviews,
 			verdicts:      verdicts,
 			authored:      authored,
 			askerVerdicts: askerVerdicts,
-			outcomes:      outcomes,
+			outcomes:      runEvents.outcomes,
 		}
 		windows[run.Id] = w
 
@@ -951,7 +940,7 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 				continue
 			}
 			isRoot := a.Role == v1.AgentRole_AGENT_ROLE_ROOT
-			evs := agentEvents[a.Id]
+			evs := runEvents.agents[a.Id]
 
 			sessSet := map[string]bool{}
 			var sessions []string
@@ -1134,7 +1123,7 @@ const unattributedKind = "unattributed"
 // costPlace is one directory that says which agent a session belongs to: its worktree, its temp dir, its state folder,
 // or its attachments folder, with the agent's segments (one key, one run).
 type costPlace struct {
-	dir  string
+	dir  string // clean, and ended by a separator: there are thousands, and each unregistered session is held against all
 	segs []*costSegment
 }
 
@@ -1175,12 +1164,12 @@ func (d *Daemon) newCostIndex(segments map[string][]*costSegment, windows map[st
 	for id, segs := range byAgent {
 		first := segs[0]
 		if first.worktree != "" && (first.repo == "" || !sameDir(first.worktree, first.repo)) {
-			ix.places = append(ix.places, costPlace{dir: first.worktree, segs: segs})
+			ix.places = append(ix.places, costPlace{dir: placeDir(first.worktree), segs: segs})
 		}
 		ix.places = append(ix.places,
-			costPlace{dir: d.paths.AgentTemp(id), segs: segs},
-			costPlace{dir: d.paths.Agent(id), segs: segs},
-			costPlace{dir: filepath.Join(d.paths.RunDir(first.run), "attachments", id), segs: segs},
+			costPlace{dir: placeDir(d.paths.AgentTemp(id)), segs: segs},
+			costPlace{dir: placeDir(d.paths.Agent(id)), segs: segs},
+			costPlace{dir: placeDir(filepath.Join(d.paths.RunDir(first.run), "attachments", id)), segs: segs},
 		)
 	}
 	return ix
@@ -1225,6 +1214,14 @@ func segmentForOpaque(segs []*costSegment, t time.Time) *costSegment {
 	return latest
 }
 
+// placeDir is a directory as costPlace holds it, "" for none.
+func placeDir(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	return filepath.Clean(dir) + string(filepath.Separator)
+}
+
 // placeOpaque places a session the daemon never registered. Rule 2 is the OpenCode parent chain; rule 3 an agent's own
 // directory (its worktree, temp or state folder, or its attachments); rule 4 a run's folder, which names the run but
 // no agent: in a run-scoped report the run's worktrees count too, in a window only the run folder does.
@@ -1236,8 +1233,9 @@ func (ix *costIndex) placeOpaque(session string, cwds []string, t time.Time, run
 		if cwd == "" {
 			continue
 		}
+		dir := placeDir(cwd)
 		for _, pl := range ix.places {
-			if pl.dir != "" && within(cwd, pl.dir) {
+			if pl.dir != "" && strings.HasPrefix(dir, pl.dir) {
 				return segmentForOpaque(pl.segs, t), ""
 			}
 		}
@@ -1768,6 +1766,21 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 		}
 	}
 
+	wantDeleted := !IsAgent(actor.GetClass()) || actor.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT || runID != ""
+	key := costFlightKey{runID: runID, since: m.Since, until: m.Until, wantDeleted: wantDeleted, commits: d.store.Commits()}
+	resp, err := d.costFlights.do(d, ctx, key, func(rctx context.Context) (*v1.GetCostResponse, error) {
+		return d.computeCost(rctx, runID, since, until, hasWindow, wantDeleted)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if runID == "" && !m.Agents {
+		resp.Agents = nil
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (d *Daemon) computeCost(ctx context.Context, runID string, since, until time.Time, hasWindow, wantDeleted bool) (*v1.GetCostResponse, error) {
 	r := d.store.Read(ctx)
 	segments, windows, err := d.buildCostSegments(r)
 	if err != nil {
@@ -1923,11 +1936,11 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	var reads []fileRead
 	for p := range claudeFiles {
 		sess := strings.TrimSuffix(filepath.Base(p), ".jsonl")
-		calls, info := readClaudeCalls(p)
+		calls, info := d.readClaudeCalls(p)
 		_, inSegs := segments[sess]
 		reads = append(reads, fileRead{path: p, calls: calls, info: info, sub: false, session: sess, inSegs: inSegs})
 		for _, sp := range subagentFiles(p) {
-			scalls, _ := readClaudeCalls(sp)
+			scalls, _ := d.readClaudeCalls(sp)
 			reads = append(reads, fileRead{path: sp, calls: scalls, info: info, sub: true, session: sess, inSegs: inSegs})
 		}
 	}
@@ -2214,16 +2227,13 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	resp.ReviewOutcomes = outcomeSummary(outcomes)
 	resp.Tasks, resp.Wakes = work.taskRows(), work.wakeRows()
 	resp.AskerVerdicts = verdictRows(askerVerdicts)
-	if !IsAgent(actor.GetClass()) || actor.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT || runID != "" {
+	if wantDeleted {
 		resp.DeletedRuns = d.deletedRunRows(ctx, runID, since, until)
 	}
 	if !hasWindow { // a windowed report is what the size estimate itself reads: no percent there
 		d.fillPlanPercents(ctx, resp.Plans)
 	}
-	if runID == "" && !m.Agents {
-		resp.Agents = nil
-	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
 // tokenTotal is the headline count: input, cache writes and output. Cache reads are shown apart: they dominate a Claude

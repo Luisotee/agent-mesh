@@ -40,7 +40,8 @@ private class StreamClosed : Exception(t("the event stream closed"))
 /**
  * One host's connection (docs/apps.md, "Protocols and lifecycle"):
  *  - ready only when `Hello` answers, not when a socket opens;
- *  - "online" is a heartbeat (`Hello` on a timer) that keeps answering; one that doesn't drops the connection;
+ *  - "online" is a heartbeat (`Hello` on a timer) that keeps answering; two in a row with no answer in time drop the
+ *    connection (a loaded host is slow, not gone), and one that fails otherwise drops it at once;
  *  - the backoff resets only after the first heartbeat of a connection is acknowledged, so a host that accepts
  *    and then drops us keeps backing off;
  *  - every attempt has a generation: a late answer or a stream frame of an older one is ignored;
@@ -147,14 +148,18 @@ class HostConnection(
 
     private suspend fun heartbeat(gen: Int, client: MeshApi, daemon: String) {
         var first = true
+        var late = false
         while (true) {
             withTimeoutOrNull(heartbeatMs) { wake.receive() }
             if (gen != generation.get()) return
             val hello = try {
                 withTimeout(helloTimeoutMs) { client.hello() }
             } catch (e: TimeoutCancellationException) {
-                throw ApiException(Code.DEADLINE_EXCEEDED, t("no answer to the heartbeat"), e)
+                if (late) throw ApiException(Code.DEADLINE_EXCEEDED, t("no answer to the heartbeat"), e)
+                late = true
+                continue
             }
+            late = false
             sink.onHello(hello)
             // Another daemon behind the same address: what this stream carries is about the old one. Start over.
             if (hello.daemonId != daemon) throw ApiException(Code.UNAVAILABLE, t("the daemon at this address changed"), null)

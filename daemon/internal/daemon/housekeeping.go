@@ -618,7 +618,6 @@ func (d *Daemon) hkAgentDirs(ctx context.Context, apply bool) []*v1.Housekeeping
 		return nil
 	}
 	cutoff := d.now().Add(-time.Duration(hours) * time.Hour)
-	times := retiredTimes{}
 	known := map[string]bool{}
 	var items []*v1.HousekeepingItem
 	for _, a := range agents {
@@ -627,7 +626,7 @@ func (d *Daemon) hkAgentDirs(ctx context.Context, apply bool) []*v1.Housekeeping
 			return items
 		}
 		dir := d.paths.Agent(a.Id)
-		if !trimmable(a) || !pathExists(dir) || d.retiredAt(ctx, times, a).After(cutoff) {
+		if !trimmable(a) || !pathExists(dir) || d.retiredAt(ctx, a).After(cutoff) {
 			continue
 		}
 		xdg := filepath.Join(dir, "opencode-xdg")

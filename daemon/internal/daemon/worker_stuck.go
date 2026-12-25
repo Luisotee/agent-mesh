@@ -254,7 +254,7 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 
 // heardSince is when the store last shows an agent with progress or something new to do: its start, a reopen, a
 // task or answer to it, the daemon's last loop or checkpoint line ([mesh stuck]/[mesh checkpoint]), or a message
-// from it. It also returns the run's events it read, for the worked-time spans of workedSpans.
+// from it. It also returns the agent's events it read, for the worked-time spans of workedSpans.
 func heardSince(r store.Reader, a *v1.Agent) (time.Time, []*v1.Event) {
 	since := a.CreatedAt.AsTime()
 	msgs, err := r.RunMessages(a.RunId, "", -1) // -1: no limit
@@ -269,7 +269,7 @@ func heardSince(r store.Reader, a *v1.Agent) (time.Time, []*v1.Event) {
 			since = at
 		}
 	}
-	events, err := r.ListEvents(a.RunId)
+	events, err := r.AgentEvents(a.Id)
 	if err != nil {
 		return time.Now(), nil // unreadable events: fail closed (no worked time this pass), never wall time
 	}

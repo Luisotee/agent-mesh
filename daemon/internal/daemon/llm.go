@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -43,6 +44,8 @@ const (
 	llmMaxTimeout      = 24 * time.Hour
 	llmDefaultAttempts = 3
 	llmWaitPoll        = 10 * time.Second
+	llmMemoryPoll      = 3 * time.Second  // how often a call held back for memory looks again
+	llmMemorySettle    = 15 * time.Second // how long a one-shot CLI process takes to reach its working set in MemAvailable
 	llmShareMax        = 10 * time.Minute // the longest a model is waited for before the next is asked beside it
 )
 
@@ -53,6 +56,8 @@ type llmRuntime struct {
 	local map[string][]string      // engine → who makes each call in flight
 	sem   map[string]chan struct{} // CLI kind → its slots
 	freed chan struct{}            // closed (and replaced) when a call gives a local slot back: waiting calls look again
+	// starts counts the CLI processes calls asked memory for: it names each one's reservation.
+	starts atomic.Int64
 }
 
 // llmFreed is the channel closed when a call next gives a local slot back.
@@ -586,7 +591,8 @@ type llmAttempt struct {
 	cand       llmCandidate
 	b          oneShotBackend
 	since      time.Time
-	unstarted  bool // its engine never came up, or its CLI had no free slot: the model was not asked
+	memWait    *atomic.Bool // non-nil and true while waiting for host memory before starting a CLI process
+	unstarted  bool         // its engine never came up, or its CLI had no free slot: the model was not asked
 	text, json string
 	spent      oneShotOut
 	err        error
@@ -594,8 +600,9 @@ type llmAttempt struct {
 }
 
 // startLLMAttempt asks one model in the background and sends how it ended to done, which has room for it. release
-// gives a local engine's slot back; a CLI's slot is waited for here, so that wait is the attempt's own time.
-func (d *Daemon) startLLMAttempt(ctx context.Context, c *llmCall, a llmAttempt, release func(), done chan<- llmAttempt) {
+// gives a local engine's slot back; a CLI's slot is waited for here, so that wait is the attempt's own time. memReady
+// is signalled once a CLI attempt passes its memory wait.
+func (d *Daemon) startLLMAttempt(ctx context.Context, c *llmCall, a llmAttempt, release func(), memReady chan<- struct{}, done chan<- llmAttempt) {
 	go func() {
 		defer func() { done <- a }()
 		defer func() { a.cut = a.err != nil && ctx.Err() != nil }()
@@ -606,6 +613,29 @@ func (d *Daemon) startLLMAttempt(ctx context.Context, c *llmCall, a llmAttempt, 
 			}
 		}
 		defer release()
+		if a.b.via == "cli" {
+			free, err := d.waitLLMMemory(ctx, a.b.kind)
+			if err != nil {
+				a.err, a.unstarted = err, true
+				return
+			}
+			// Release once the process has started and settled into MemAvailable (or sooner when the call ends),
+			// so running CLI calls do not hold 400 MB reservations on top of their real RSS.
+			var freeOnce sync.Once
+			releaseMem := func() { freeOnce.Do(free) }
+			settle := time.AfterFunc(llmMemorySettle, releaseMem)
+			defer func() {
+				settle.Stop()
+				releaseMem()
+			}()
+			if a.memWait != nil {
+				a.memWait.Store(false)
+				select {
+				case memReady <- struct{}{}:
+				default:
+				}
+			}
+		}
 		if a.b.engine != "" {
 			if a.err = d.wakeLocal(ctx, nil, a.b.model); a.err != nil {
 				a.unstarted = true
@@ -614,6 +644,37 @@ func (d *Daemon) startLLMAttempt(ctx context.Context, c *llmCall, a llmAttempt, 
 		}
 		a.text, a.json, a.spent, a.err = d.tryLLMCandidate(ctx, c, a.b)
 	}()
+}
+
+// waitingMem reports whether any running attempt is still blocked on host memory before starting its CLI process.
+func waitingMem(running map[string]llmAttempt) bool {
+	for _, a := range running {
+		if a.memWait != nil && a.memWait.Load() {
+			return true
+		}
+	}
+	return false
+}
+
+// waitLLMMemory holds a call back while the machine has no room for one more CLI process, by the check an agent's launch
+// passes, until the call's own time is over. Calls come in dozens, each a process of some hundred MB, and a machine that
+// swaps answers nobody.
+func (d *Daemon) waitLLMMemory(ctx context.Context, kind string) (release func(), err error) {
+	id := fmt.Sprintf("llm %d", d.rt.llm.starts.Add(1))
+	var lastErr error
+	for {
+		if err = d.checkMemory(d.store.Read(ctx), "a one-shot "+kind+" call", id, true); err == nil {
+			return func() { d.rt.guard.release(id) }, nil
+		}
+		if ctx.Err() == nil || lastErr == nil {
+			lastErr = err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, lastErr
+		case <-time.After(llmMemoryPoll):
+		}
+	}
 }
 
 // runLLMCall asks the candidates until one answers (checked against the schema when there is one), the attempts run
@@ -646,6 +707,7 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 	actx, stop := context.WithCancel(ctx)
 	running := map[string]llmAttempt{}
 	done := make(chan llmAttempt)
+	memReady := make(chan struct{}, 1)
 	// count takes an attempt that ended off the running ones and adds what it spent.
 	count := func(a llmAttempt) {
 		delete(running, a.cand.label)
@@ -675,11 +737,13 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 		return connect.NewError(connect.CodeDeadlineExceeded, d.llmFailed(c, passed))
 	}
 	asleep := map[string]bool{} // engines that did not come up since the last wait: not asked again before the next one
+	needStart := true
 	for {
 		freed := d.llmFreed() // taken before the look, so a slot freed during it is not missed
 		c.waitOver = !d.now().Before(waitUntil)
 		waitable := len(asleep) > 0
-		if int(out.Attempts) < c.attempts {
+		if needStart && int(out.Attempts) < c.attempts {
+			needStart = false
 			r := d.store.Read(ctx)
 			cands, why, mayWait := d.llmCandidates(ctx, r, c)
 			waitable = waitable || mayWait
@@ -715,8 +779,12 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 				lastKind, lastModel = b.kind, b.model
 				out.Effort, out.Backend = b.effort, b.via
 				a := llmAttempt{cand: cand, b: b, since: d.now()}
+				if b.via == "cli" {
+					a.memWait = new(atomic.Bool)
+					a.memWait.Store(true)
+				}
 				running[cand.label] = a
-				d.startLLMAttempt(actx, c, a, release, done)
+				d.startLLMAttempt(actx, c, a, release, memReady, done)
 				break
 			}
 			if !started {
@@ -739,14 +807,24 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 			case <-time.After(llmWaitPoll):
 			}
 			clear(asleep)
+			needStart = true
 			continue
 		}
 		var share <-chan time.Time
-		if left := c.attempts - int(out.Attempts); left > 0 && !c.named {
+		if left := c.attempts - int(out.Attempts); left > 0 && !c.named && !waitingMem(running) {
 			share = time.After(llmShare(ctx, left+1))
 		}
 		select {
+		case <-memReady:
+			for label, a := range running {
+				if a.memWait != nil && !a.memWait.Load() {
+					a.memWait = nil
+					a.since = d.now()
+					running[label] = a
+				}
+			}
 		case <-share: // the next one is asked beside those still running
+			needStart = true
 		case a := <-done:
 			for {
 				count(a)
@@ -774,6 +852,7 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 				asleep[a.cand.label] = true
 				out.Attempts--
 			}
+			needStart = true
 		}
 	}
 }

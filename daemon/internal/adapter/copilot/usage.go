@@ -4,10 +4,16 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"io"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"sync"
 	"time"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
 // Call is one model call Copilot recorded in a session's events.jsonl (a `session.usage_record` event).
@@ -35,31 +41,64 @@ type usageRecord struct {
 	Cost             float64 `json:"cost"`
 }
 
+// sessionRead is what was read of one session's events.jsonl. Only genuine appends reuse the parsed calls; a
+// replaced, shortened or rewritten file is detected by MarkAt and read from the start.
+type sessionRead struct {
+	mu    sync.Mutex
+	stat  os.FileInfo
+	at    int64 // read up to here, at a line's end
+	mark  transcript.Mark
+	calls []Call
+}
+
+var sessionReads sync.Map // path -> *sessionRead
+
 // SessionCalls reads every model call of a session from its events.jsonl, oldest first (nil when there is no file).
 func SessionCalls(env map[string]string, sessionID string) []Call {
 	if sessionID == "" {
 		return nil
 	}
-	f, err := os.Open(EventsPath(env, sessionID))
+	path := EventsPath(env, sessionID)
+	f, err := os.Open(path)
 	if err != nil {
 		return nil
 	}
 	defer f.Close()
-	var calls []Call
-	r := bufio.NewReaderSize(f, 64<<10)
+	stat, err := f.Stat()
+	if err != nil {
+		return nil
+	}
+	kept, _ := sessionReads.LoadOrStore(path, &sessionRead{})
+	s := kept.(*sessionRead)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	same := s.stat != nil && os.SameFile(s.stat, stat)
+	if same && stat.Size() == s.stat.Size() && stat.ModTime().Equal(s.stat.ModTime()) {
+		return slices.Clone(s.calls)
+	}
+	mark, ok := transcript.MarkAt(f, s.at)
+	if !same || stat.Size() < s.at || !ok || mark != s.mark {
+		s.at, s.calls, s.mark = 0, nil, transcript.Mark{}
+	}
+	r := bufio.NewReaderSize(io.NewSectionReader(f, s.at, math.MaxInt64-s.at), 64<<10)
 	for {
 		line, err := r.ReadBytes('\n')
-		// Only complete lines count: the last one may be half written.
-		if len(line) > 0 && line[len(line)-1] == '\n' && bytes.Contains(line, []byte(`"session.usage_record"`)) {
-			if c, ok := usageCall(line); ok {
-				calls = append(calls, c)
-			}
-		}
-		if err != nil {
+		if err != nil { // only complete lines count: the last one may be half written
 			break
 		}
+		s.at += int64(len(line))
+		if bytes.Contains(line, []byte(`"session.usage_record"`)) {
+			if c, ok := usageCall(line); ok {
+				s.calls = append(s.calls, c)
+			}
+		}
 	}
-	return calls
+	if m, ok := transcript.MarkAt(f, s.at); ok {
+		s.stat, s.mark = stat, m
+	} else {
+		s.stat = nil
+	}
+	return slices.Clone(s.calls)
 }
 
 func usageCall(line []byte) (Call, bool) {

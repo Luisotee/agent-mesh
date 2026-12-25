@@ -26,27 +26,15 @@ import (
 // archiveRetryAfter is how long a read-only agent whose archive was refused waits before the next try.
 const archiveRetryAfter = time.Hour
 
-// retiredTimes holds, per run, when each of its agents was last retired (its newest `AgentRetired` event), read once per run
-// for a pass, not once per agent.
-type retiredTimes map[string]map[string]time.Time
-
 // retiredAt is when an agent was retired: its newest `AgentRetired` event, else its last activity.
-func (d *Daemon) retiredAt(ctx context.Context, cache retiredTimes, a *v1.Agent) time.Time {
-	byAgent, ok := cache[a.RunId]
-	if !ok {
-		byAgent = map[string]time.Time{}
-		cache[a.RunId] = byAgent
-		if evs, err := d.store.Read(ctx).ListEvents(a.RunId); err == nil {
-			for _, ev := range evs {
-				if ev.GetAgentRetired() != nil && ev.Time != nil && ev.Time.AsTime().After(byAgent[ev.AgentId]) {
-					byAgent[ev.AgentId] = ev.Time.AsTime()
-				}
+func (d *Daemon) retiredAt(ctx context.Context, a *v1.Agent) time.Time {
+	t := a.LastActivity.AsTime()
+	if evs, err := d.store.Read(ctx).AgentEvents(a.Id); err == nil {
+		for _, ev := range evs {
+			if ev.GetAgentRetired() != nil && ev.Time != nil && ev.Time.AsTime().After(t) {
+				t = ev.Time.AsTime()
 			}
 		}
-	}
-	t := a.LastActivity.AsTime()
-	if r := byAgent[a.Id]; r.After(t) {
-		t = r
 	}
 	return t
 }
@@ -117,7 +105,6 @@ func (d *Daemon) dueArchives(ctx context.Context, now time.Time) []dueArchive {
 			}
 		}
 	}
-	times := retiredTimes{}
 	var due []dueArchive
 	for _, a := range agents {
 		if ctx.Err() != nil {
@@ -139,7 +126,7 @@ func (d *Daemon) dueArchives(ctx context.Context, now time.Time) []dueArchive {
 			a.LastActivity.AsTime().After(cutoff) || !d.ownWorktree(a) {
 			continue
 		}
-		if d.retiredAt(ctx, times, a).After(cutoff) {
+		if d.retiredAt(ctx, a).After(cutoff) {
 			continue
 		}
 		due = append(due, dueArchive{agent: a, hours: hours})
