@@ -822,7 +822,6 @@ func (d *Daemon) recordEngineVRAMDelta(name string, before, after []gpuMem) {
 }
 
 // syncLocalAliases builds canonical <-> verified alias lookup tables from the merged catalog (applied feed + pins).
-// Caller holds no lock; takes d.rt.local.mu briefly.
 func (d *Daemon) syncLocalAliases(r store.Reader) {
 	cat := d.catalog(r)
 	aliases := map[string][]string{}
@@ -849,16 +848,13 @@ func (d *Daemon) syncLocalAliases(r store.Reader) {
 			break
 		}
 	}
-	lr := &d.rt.local
-	lr.mu.Lock()
-	lr.aliases = aliases
-	lr.aliasToCanon = aliasToCanon
-	lr.mu.Unlock()
+	d.rt.local.aliases.Store(&localAliases{served: aliases, key: aliasToCanon})
 }
 
 // engineServes reports whether engine v serves logical model (`local/<id>` or bare `<id>`), checking exact match first,
 // then verified catalog aliases (case-insensitive for HF org/repo ids and optional `:latest` on single-size models).
-// Returns the actual wire id the engine serves, its metadata, and true when matched.
+// Returns the actual wire id the engine serves, its metadata, and true when matched. It takes no lock, so it may be
+// called under any.
 func (d *Daemon) engineServes(v localView, model string) (servedID string, m settings.LocalModel, ok bool) {
 	id := localServedID(model)
 	if id == "" {
@@ -867,10 +863,10 @@ func (d *Daemon) engineServes(v localView, model string) (servedID string, m set
 	if lm, exact := v.models[id]; exact {
 		return id, lm, true
 	}
-	lr := &d.rt.local
-	lr.mu.Lock()
-	als := slices.Clone(lr.aliases[id])
-	lr.mu.Unlock()
+	var als []string
+	if t := d.rt.local.aliases.Load(); t != nil {
+		als = t.served[id]
+	}
 	// Exact alias match first.
 	for _, al := range als {
 		if lm, hit := v.models[al]; hit {
@@ -902,14 +898,15 @@ func (d *Daemon) engineServes(v localView, model string) (servedID string, m set
 // catalogModelForServed returns the catalog model key matched by an engine's served id ("" when uncatalogued).
 func (d *Daemon) catalogModelForServed(servedID string) string {
 	low := strings.ToLower(strings.TrimSpace(servedID))
-	lr := &d.rt.local
-	lr.mu.Lock()
-	defer lr.mu.Unlock()
-	if key, ok := lr.aliasToCanon[low]; ok {
+	t := d.rt.local.aliases.Load()
+	if t == nil {
+		return ""
+	}
+	if key, ok := t.key[low]; ok {
 		return key
 	}
 	if base, ok := strings.CutSuffix(low, ":latest"); ok {
-		if key, ok := lr.aliasToCanon[base]; ok {
+		if key, ok := t.key[base]; ok {
 			return key
 		}
 	}

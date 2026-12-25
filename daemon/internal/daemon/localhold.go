@@ -347,7 +347,7 @@ func (d *Daemon) engineView(name string) (localView, bool) {
 	return localView{}, false
 }
 
-// engineInfo is one engine's API view (localEnginesInfo's entry).
+// engineInfo is one engine's API view (localEnginesInfoAll's entry).
 func (d *Daemon) engineInfo(ctx context.Context, name string) *v1.LocalEngine {
 	agent := false
 	if a := auth.ActorFrom(ctx); a == nil || IsAgent(a.Class) {

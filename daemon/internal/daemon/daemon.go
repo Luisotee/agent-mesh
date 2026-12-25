@@ -250,9 +250,11 @@ type Daemon struct {
 	limitTried    sync.Map      // agent id -> when a limited reviewer's replacement was last tried
 	localWaits    sync.Map      // queued ask id -> localWait
 	patientWait   sync.Map      // run id -> patientReminder: a patient spawn was refused for a local slot; the root is told once it is free (pace.go)
-	orderMu       sync.Mutex    // guards orderCache
+	orderMu       sync.Mutex    // guards orderCache; taken before rt.local.mu and localHold.mu, never under them
 	orderCache    orderCached   // the last orderSnapshot, kept orderCacheFor (order.go)
 	orderTold     sync.Map      // run id -> holder run id: the run was told it yields the local engines to that run (order.go)
+	helloCLIs     helloPart[helloCLIInfo]
+	helloEngines  helloPart[[]*v1.LocalEngine]
 
 	speed atomic.Pointer[speedSnap] // the urgent pace's measured times (speed.go), rebuilt every ten minutes
 
