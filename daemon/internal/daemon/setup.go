@@ -169,7 +169,7 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 		return nil, err
 	}
 	if note != "" {
-		if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		if err := d.store.Write(context.WithoutCancel(ctx), nil, "", func(tx *store.Tx) error {
 			_, err := d.tellQuietTx(tx, agent, nil, note)
 			return err
 		}); err != nil {
