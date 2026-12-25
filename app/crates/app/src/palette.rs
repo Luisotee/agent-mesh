@@ -328,9 +328,7 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
             let title = if lead.run.title.is_empty() { t!("New run") } else { &lead.run.title };
             let (text, glyph, color) = (format!("{title} · {}", entry.name), this.lead_icon(&lead.run.id), this.tone_of(&entry).color);
             // A renamed run is still found by a title it had, and says which.
-            let was = (!query.is_empty() && !text.to_lowercase().contains(&query))
-                .then(|| lead.run.past_titles.iter().rev().find(|p| p.to_lowercase().contains(&query)))
-                .flatten();
+            let was = (!query.is_empty() && !text.to_lowercase().contains(&query)).then(|| lead.run.past_titles.iter().rev().find(|p| p.to_lowercase().contains(&query))).flatten();
             let shown = was.map_or_else(|| text.clone(), |was| format!("{text} · {}", t!("was: {title}", title = was)));
             let item = CommandItem::new().label(text).keywords(lead.run.past_titles.clone());
             leads = leads.item(item.child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(glyph, 16.).text_color(color)), shown.clone())));
