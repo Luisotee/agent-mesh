@@ -105,6 +105,8 @@ function useTranscript(host: HostRuntime, agentId: string, sessionId: string, ac
           // What is held now, not what was when the read began: "Load earlier" may have put entries above since.
           const next = withLater(cur.current.t, res, from)
           if (next.kind === 'reload') {
+            // A "Load earlier" still out belongs to the record as it was.
+            gen.current++
             cur.current = { t: emptyTranscript(), loaded: false }
             setState(cur.current)
             again.current = true

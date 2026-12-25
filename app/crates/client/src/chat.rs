@@ -588,13 +588,15 @@ impl Reader {
                         self.again.pop_front();
                         self.wanted = true;
                     }
-                    if self.poll(&state).is_some_and(|every| now >= self.last_read + every) {
-                        self.wanted = true;
-                    }
                     if self.read.is_some() && now >= self.read_since + READ_LIMIT {
                         let earlier = self.read.take().is_some_and(|(part, ..)| part == Part::Earlier);
                         self.last_read = now;
+                        // The next try waits its turn; what an earlier page kept waiting goes at once.
+                        self.wanted &= earlier;
                         self.failed(t!("the host did not answer in time").to_owned(), earlier);
+                    }
+                    if self.poll(&state).is_some_and(|every| now >= self.last_read + every) {
+                        self.wanted = true;
                     }
                     self.show(&state, false);
                 }
