@@ -7,7 +7,7 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * One recorded removal by housekeeping, on this host or the build host.
+ * One recorded removal by housekeeping, on this host, the build host or a server an agent used.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.HousekeepingRecord}
@@ -263,7 +263,8 @@ public  final class HousekeepingRecord extends
   private java.lang.String trigger_;
   /**
    * <pre>
-   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+   * "retire" and "ssh" (an agent's folder on a server).
    * </pre>
    *
    * <code>string trigger = 6 [json_name = "trigger"];</code>
@@ -275,7 +276,8 @@ public  final class HousekeepingRecord extends
   }
   /**
    * <pre>
-   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+   * "retire" and "ssh" (an agent's folder on a server).
    * </pre>
    *
    * <code>string trigger = 6 [json_name = "trigger"];</code>
@@ -288,7 +290,8 @@ public  final class HousekeepingRecord extends
   }
   /**
    * <pre>
-   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+   * "retire" and "ssh" (an agent's folder on a server).
    * </pre>
    *
    * <code>string trigger = 6 [json_name = "trigger"];</code>
@@ -302,7 +305,8 @@ public  final class HousekeepingRecord extends
   }
   /**
    * <pre>
-   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+   * "retire" and "ssh" (an agent's folder on a server).
    * </pre>
    *
    * <code>string trigger = 6 [json_name = "trigger"];</code>
@@ -313,7 +317,8 @@ public  final class HousekeepingRecord extends
   }
   /**
    * <pre>
-   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+   * "retire" and "ssh" (an agent's folder on a server).
    * </pre>
    *
    * <code>string trigger = 6 [json_name = "trigger"];</code>
@@ -411,7 +416,7 @@ public  final class HousekeepingRecord extends
 
   /**
    * <pre>
-   * One recorded removal by housekeeping, on this host or the build host.
+   * One recorded removal by housekeeping, on this host, the build host or a server an agent used.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.HousekeepingRecord}
@@ -671,7 +676,8 @@ public  final class HousekeepingRecord extends
 
     /**
      * <pre>
-     * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+     * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+     * "retire" and "ssh" (an agent's folder on a server).
      * </pre>
      *
      * <code>string trigger = 6 [json_name = "trigger"];</code>
@@ -683,7 +689,8 @@ public  final class HousekeepingRecord extends
     }
     /**
      * <pre>
-     * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+     * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+     * "retire" and "ssh" (an agent's folder on a server).
      * </pre>
      *
      * <code>string trigger = 6 [json_name = "trigger"];</code>
@@ -696,7 +703,8 @@ public  final class HousekeepingRecord extends
     }
     /**
      * <pre>
-     * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+     * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+     * "retire" and "ssh" (an agent's folder on a server).
      * </pre>
      *
      * <code>string trigger = 6 [json_name = "trigger"];</code>
@@ -711,7 +719,8 @@ public  final class HousekeepingRecord extends
     }
     /**
      * <pre>
-     * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+     * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+     * "retire" and "ssh" (an agent's folder on a server).
      * </pre>
      *
      * <code>string trigger = 6 [json_name = "trigger"];</code>
@@ -724,7 +733,8 @@ public  final class HousekeepingRecord extends
     }
     /**
      * <pre>
-     * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+     * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+     * "retire" and "ssh" (an agent's folder on a server).
      * </pre>
      *
      * <code>string trigger = 6 [json_name = "trigger"];</code>

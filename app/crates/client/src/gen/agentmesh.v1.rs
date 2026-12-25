@@ -6981,6 +6981,9 @@ pub struct SshSignRequest {
     /// Sign with this host's break-glass key, here, never at the home.
     #[prost(bool, tag = "7")]
     pub break_glass: bool,
+    /// The login is `mesh offload`'s, whose own cleaner removes what it leaves: the host is not noted as one the agent used.
+    #[prost(bool, tag = "8")]
+    pub offload: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SshSignResponse {
@@ -10383,7 +10386,7 @@ pub struct HousekeepingItem {
     #[prost(string, tag = "5")]
     pub reason: ::prost::alloc::string::String,
 }
-/// One recorded removal by housekeeping, on this host or the build host.
+/// One recorded removal by housekeeping, on this host, the build host or a server an agent used.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct HousekeepingRecord {
     #[prost(message, optional, tag = "1")]
@@ -10397,7 +10400,8 @@ pub struct HousekeepingRecord {
     pub path: ::prost::alloc::string::String,
     #[prost(int64, tag = "5")]
     pub bytes: i64,
-    /// What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+    /// What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+    /// "retire" and "ssh" (an agent's folder on a server).
     #[prost(string, tag = "6")]
     pub trigger: ::prost::alloc::string::String,
 }

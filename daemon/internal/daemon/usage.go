@@ -2001,12 +2001,6 @@ func (d *Daemon) claimReserveAlert(runID, key string, now, expiresAt time.Time) 
 	return true
 }
 
-func (d *Daemon) unclaimReserveAlert(runID, key string) {
-	d.rt.usage.mu.Lock()
-	defer d.rt.usage.mu.Unlock()
-	delete(d.rt.usage.alerted[runID], key)
-}
-
 // forgetReserveAlert drops an alert's mark in every run, so the next time its condition starts it is sent again.
 func (d *Daemon) forgetReserveAlert(key string) {
 	d.rt.usage.mu.Lock()
