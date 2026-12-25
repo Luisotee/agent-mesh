@@ -1309,7 +1309,7 @@ type AskResponse struct {
 	// Where the mode comes from: `run`, `project <repo>` or `host` (the same words as `SetModeResponse.source`).
 	// Empty with `mode`.
 	ModeSource string `protobuf:"bytes,11,opt,name=mode_source,json=modeSource,proto3" json:"mode_source,omitempty"`
-	// The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+	// The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
 	Pace string `protobuf:"bytes,12,opt,name=pace,proto3" json:"pace,omitempty"`
 	// Where the pace comes from: `run`, `project <repo>` or `host`. Empty with `pace`.
 	PaceSource    string `protobuf:"bytes,13,opt,name=pace_source,json=paceSource,proto3" json:"pace_source,omitempty"`

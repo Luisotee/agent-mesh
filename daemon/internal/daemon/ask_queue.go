@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -135,10 +136,16 @@ func (d *Daemon) keepQueuedSlot(a *v1.Ask, local string) {
 
 func queuedSlotKey(askID string) string { return "ask:" + askID }
 
-// forgetQueuedSlot drops what keepQueuedSlot recorded.
+// forgetQueuedSlot drops what keepQueuedSlot recorded, and any local slot a queued round reserved.
 func (d *Daemon) forgetQueuedSlot(askID string) {
 	d.localWaits.Delete(askID)
-	d.patientWait.Delete(queuedSlotKey(askID))
+	prefix := queuedSlotKey(askID)
+	d.patientWait.Range(func(k, _ any) bool {
+		if key, ok := k.(string); ok && (key == prefix || strings.HasPrefix(key, prefix+":")) {
+			d.patientWait.Delete(key)
+		}
+		return true
+	})
 }
 
 // startQueuedQuestion starts a queued single ask if something can take it. `taken` holds the engine models an older queued

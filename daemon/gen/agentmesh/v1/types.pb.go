@@ -713,7 +713,7 @@ type Run struct {
 	// The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
 	// user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
 	Mode string `protobuf:"bytes,12,opt,name=mode,proto3" json:"mode,omitempty"`
-	// The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+	// The run's pace, `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`), when the user set one for this run (`mesh mode --pace`); empty
 	// follows the repo's own pace, else the host's `pace` setting.
 	Pace string `protobuf:"bytes,15,opt,name=pace,proto3" json:"pace,omitempty"`
 	// Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),

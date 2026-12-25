@@ -418,7 +418,7 @@ message RouteModelRequest {
   string question = 7;
   // The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
   string mode = 8;
-  // The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
+  // The pace to resolve under instead of the repo's or the host's: patient, normal or urgent (`frugal` is accepted as normal).
   string pace = 11;
   // For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or
   // `<kind>:<model>` from `--author`): a pick of the author's model family is deferred while another entry at
