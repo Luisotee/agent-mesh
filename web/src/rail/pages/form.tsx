@@ -6,6 +6,7 @@ import { Input, Select, Textarea } from '@/components/ui/input'
 import { refusal } from '@/models'
 import { Toggle } from '../parts/form'
 import { Btn, Segments } from './kit'
+import { t } from '@/lang'
 
 /** The values of a form by their fields' keys. */
 export class Values {
@@ -77,7 +78,7 @@ function Fields({ form, onDone }: { form: FormSpec; onDone: () => void }) {
         {shown.map((f, i) => <OneField key={f.kind === 'note' ? `note-${i}` : f.key} field={f} value={f.kind === 'note' ? '' : by[f.key]!} set={(v) => f.kind !== 'note' && set(f.key, v)} first={f === first} />)}
         {error && <p role="alert" className="text-sm break-words text-destructive">{error}</p>}
         <div className="flex justify-end gap-2">
-          <Btn onClick={onDone}>Cancel</Btn>
+          <Btn onClick={onDone}>{t('Cancel')}</Btn>
           <Btn type="submit" main={!form.danger} danger={form.danger} disabled={busy}>{form.verb}</Btn>
         </div>
       </form>

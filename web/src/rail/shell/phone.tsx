@@ -12,13 +12,15 @@ import type { HostLists } from '../use'
 import { doing, leadLine, leadTitle, shortTime } from '../words'
 import { allLeads, everyProject, isNew, useRail } from './rail'
 import { Finished, atWork } from './tree'
+import { currentLanguage, t, tn } from '@/lang'
 
 const DAY = 86_400_000
+const locale = () => (currentLanguage() === 'en' ? 'en-GB' : currentLanguage())
 /** When something last happened in a list: the clock today, then the day. */
 function listTime(ms: number): string {
   const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / DAY)
-  if (days <= 0) return new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  return days === 1 ? 'Yesterday' : days < 7 ? new Date(ms).toLocaleDateString('en-GB', { weekday: 'short' }) : shortTime(ms)
+  if (days <= 0) return new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+  return days === 1 ? t('Yesterday') : days < 7 ? new Date(ms).toLocaleDateString(locale(), { weekday: 'short' }) : shortTime(ms)
 }
 
 /** The projects across the top, all leads first; the open one's tab stands on the page under it. */
@@ -31,10 +33,10 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
   const tab = (picked: boolean) => cn('flex w-[88px] shrink-0 flex-col items-center gap-2.5 rounded-t-[22px] px-1 pt-3.5 pb-3.5', picked && 'bg-(--under)')
   const name = 'max-w-full truncate text-[12.5px] font-semibold'
   return (
-    <nav aria-label="Projects" className="flex shrink-0 overflow-x-auto overscroll-x-contain px-3.5 [scrollbar-width:none]">
+    <nav aria-label={t("Projects")} className="flex shrink-0 overflow-x-auto overscroll-x-contain px-3.5 [scrollbar-width:none]">
       <a href="#/" ref={route.at === 'home' ? here : undefined} aria-current={route.at === 'home' ? 'page' : undefined} className={tab(route.at === 'home')}>
         <span className={cn('relative grid size-[52px] place-items-center rounded-[15px]', route.at === 'home' ? 'bg-foreground text-background' : 'bg-accent')}><Crown aria-hidden className="size-6" /><Count n={needs} className="absolute -top-2 -right-2" /></span>
-        <span className={cn(name, route.at !== 'home' && 'text-muted-foreground')}>Leads</span>
+        <span className={cn(name, route.at !== 'home' && 'text-muted-foreground')}>{t('Leads')}</span>
       </a>
       {tiles.map(({ at, project: p }) => {
         const inside = p.key === open || p.parts.some((x) => x.key === open)
@@ -61,7 +63,7 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
       })}
       <a href={href({ at: 'all' })} aria-current={route.at === 'all' ? 'page' : undefined} className={tab(route.at === 'all')}>
         <span className="grid size-[52px] place-items-center rounded-[15px] bg-soft text-muted-foreground"><LayoutGrid aria-hidden className="size-6" /></span>
-        <span className={cn(name, 'text-muted-foreground')}>{others.length > 0 ? `${others.length} more` : 'All'}</span>
+        <span className={cn(name, 'text-muted-foreground')}>{others.length > 0 ? t('{n} more', { n: others.length }) : t('All')}</span>
       </a>
     </nav>
   )
@@ -72,7 +74,7 @@ export function NewLeadButton({ route }: { route: Route }) {
   const starting = useStarting()
   return (
     <a href={href(route)} className={`absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 flex h-14 items-center gap-2.5 rounded-[20px] px-6 text-[17px] font-bold text-ink ${route.at === 'new' && route.project ? 'bg-tone' : 'bg-foreground'} shadow-lg shadow-black/40 transition-[scale] duration-150 active:scale-[0.97]`}>
-      <span className="relative grid size-5 place-items-center">{starting && <Working size={32} className="stroke-ink" />}<Plus aria-hidden className="size-5" strokeWidth={2.6} /></span> New lead
+      <span className="relative grid size-5 place-items-center">{starting && <Working size={32} className="stroke-ink" />}<Plus aria-hidden className="size-5" strokeWidth={2.6} /></span> {t('New lead')}
     </a>
   )
 }
@@ -90,14 +92,14 @@ export function LeadsList({ all }: { all: HostLists[] }) {
   const earlier = all.flatMap((at) => at.lists.projects.flatMap((project) => project.earlier.map((lead) => ({ at, project, lead })))).sort((a, b) => b.lead.last - a.lead.last)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 pb-28">
-      <ul aria-label="Leads">
+      <ul aria-label={t("Leads")}>
         {rows.map((r) => <Row key={r.lead.run.id} {...r} projects={projects} />)}
       </ul>
       <Finished older={all.reduce((n, at) => n + at.older, 0)} onOpen={() => all.forEach((at) => at.host.readOlderRuns())}>{earlier.map((r) => <Row key={r.lead.run.id} {...r} projects={projects} />)}</Finished>
       {setup && (
         <a href={href({ at: 'page', page: 'operator' })} className="flex items-center gap-4 px-4 py-3">
           <span className="grid size-[50px] place-items-center rounded-full bg-foreground text-background"><Waypoints aria-hidden className="size-6" /></span>
-          <span><span className="block font-semibold">Operator</span><span className="block text-sm text-muted-foreground">Sets up projects, computers and accounts</span></span>
+          <span><span className="block font-semibold">{t('Operator')}</span><span className="block text-sm text-muted-foreground">{t('Sets up projects, computers and accounts')}</span></span>
         </a>
       )}
     </div>
@@ -113,13 +115,13 @@ function Row({ at, project, lead, projects }: { at: HostLists; project?: Project
   // The agent that asks: the lead's own question first, then one of an agent under it.
   const asker = at.lists.asking.has(a.id) ? a : leadAgents(lead).find((x) => at.lists.asking.has(x.id))
   const question = asker && s.permissions.find((p) => p.agentId === asker.id && p.forUser)?.questions[0]?.question
-  const who = asker && asker !== a ? (at.lists.views[asker.id]?.name ?? asker.name) : 'Lead'
-  const line = asker && asker !== a ? question || 'Needs you' : question || leadLine(s, at.lists, lead)
+  const who = asker && asker !== a ? (at.lists.views[asker.id]?.name ?? asker.name) : t('Lead')
+  const line = asker && asker !== a ? question || t('Needs you') : question || leadLine(s, at.lists, lead)
   const { working, waiting } = atWork(at, lead)
   // In a list every lead says where it is; one at work has no badge of its own anywhere else.
   const status = statusOf(a, view, true)
   const badge = need ? undefined : (status.badge ?? (leadAt(lead, at.lists) === 'working' ? 'working' : undefined))
-  const agents = waiting > 0 ? `${waiting} ${waiting === 1 ? 'agent' : 'agents'} waiting` : working > 0 ? `${working} ${working === 1 ? 'agent' : 'agents'} at work` : ''
+  const agents = waiting > 0 ? tn('{n} agent waiting', '{n} agents waiting', waiting) : working > 0 ? tn('{n} agent at work', '{n} agents at work', working) : ''
   return (
     <li style={toneStyle(project, projects)}>
       <a href={href({ at: 'agent', host: lead.hostId, agent: a.id })} className="flex items-center gap-4 px-4 py-2.5 active:bg-soft">

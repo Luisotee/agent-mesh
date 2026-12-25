@@ -1,6 +1,7 @@
 import { createClient, type Transport } from '@connectrpc/connect'
 import { PairingService } from '../gen/agentmesh/v1/pairing_pb'
 import type { WebHost } from './host'
+import { t } from '@/lang'
 
 /**
  * The one-time pairing token (`amp_...`) in what a person pasted: the token itself, the web link `mesh pair --web`
@@ -12,7 +13,9 @@ export function pairingToken(input: string): string | undefined {
 
 /** What a sign-in is called in the host's device list. */
 export function deviceName(ua: string = navigator.userAgent): string {
+  // lang:ok: OS and browser names
   const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : ''
+  // lang:ok: OS and browser names
   const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
   return `${browser}${os ? ` on ${os}` : ''}`
 }
@@ -24,7 +27,7 @@ export function deviceName(ua: string = navigator.userAgent): string {
  */
 export async function signIn(host: WebHost, transport: Transport, input: string, name: string = deviceName()): Promise<void> {
   const token = pairingToken(input)
-  if (!token) throw new Error('That is not a pairing link: it has no pairing token (amp_…). Make one with `mesh pair --web`.')
+  if (!token) throw new Error(t('That is not a pairing link: it has no pairing token (amp_…). Make one with `mesh pair --web`.'))
   const svc = createClient(PairingService, transport)
   const res = await svc.redeemPairing({ token, deviceName: name })
   host.signedIn(res.deviceToken, res.hostName)

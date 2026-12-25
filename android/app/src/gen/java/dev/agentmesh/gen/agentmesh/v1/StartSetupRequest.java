@@ -205,6 +205,47 @@ public  final class StartSetupRequest extends
 
   }
 
+  public static final int FRESH_FIELD_NUMBER = 4;
+  private boolean fresh_;
+  /**
+   * <pre>
+   * Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
+   * nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+   * </pre>
+   *
+   * <code>bool fresh = 4 [json_name = "fresh"];</code>
+   * @return The fresh.
+   */
+  @java.lang.Override
+  public boolean getFresh() {
+    return fresh_;
+  }
+  /**
+   * <pre>
+   * Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
+   * nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+   * </pre>
+   *
+   * <code>bool fresh = 4 [json_name = "fresh"];</code>
+   * @param value The fresh to set.
+   */
+  private void setFresh(boolean value) {
+    
+    fresh_ = value;
+  }
+  /**
+   * <pre>
+   * Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
+   * nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+   * </pre>
+   *
+   * <code>bool fresh = 4 [json_name = "fresh"];</code>
+   */
+  private void clearFresh() {
+
+    fresh_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.StartSetupRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -492,6 +533,49 @@ public  final class StartSetupRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
+     * nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+     * </pre>
+     *
+     * <code>bool fresh = 4 [json_name = "fresh"];</code>
+     * @return The fresh.
+     */
+    @java.lang.Override
+    public boolean getFresh() {
+      return instance.getFresh();
+    }
+    /**
+     * <pre>
+     * Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
+     * nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+     * </pre>
+     *
+     * <code>bool fresh = 4 [json_name = "fresh"];</code>
+     * @param value The fresh to set.
+     * @return This builder for chaining.
+     */
+    public Builder setFresh(boolean value) {
+      copyOnWrite();
+      instance.setFresh(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
+     * nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+     * </pre>
+     *
+     * <code>bool fresh = 4 [json_name = "fresh"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearFresh() {
+      copyOnWrite();
+      instance.clearFresh();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.StartSetupRequest)
   }
   @java.lang.Override
@@ -512,10 +596,11 @@ public  final class StartSetupRequest extends
             "meta_",
             "kind_",
             "tier_",
+            "fresh_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

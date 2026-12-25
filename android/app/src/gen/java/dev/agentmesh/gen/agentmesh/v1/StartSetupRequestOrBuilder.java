@@ -62,4 +62,15 @@ public interface StartSetupRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTierBytes();
+
+  /**
+   * <pre>
+   * Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
+   * nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+   * </pre>
+   *
+   * <code>bool fresh = 4 [json_name = "fresh"];</code>
+   * @return The fresh.
+   */
+  boolean getFresh();
 }

@@ -13,6 +13,7 @@ import type { Project } from '../lists'
 import { hiddenKey } from '../menus'
 import type { Tile } from './box'
 import { followStarts } from './starts'
+import { t } from '@/lang'
 
 /** What a new agent runs on; empty is the host's own pick. */
 export interface Pick { kind: string; model: string; effort: string; account: string }
@@ -76,7 +77,7 @@ export async function startLead(app: AppModel, host: HostRuntime, where: Where, 
   const { client } = host
   const project = 'project' in where ? where.project : undefined
   const { run } = await startRun(client, titleOf(s.text || s.files[0]?.name || ''), s.more.plain ? undefined : runAutonomyOf(s.more.level, s.more.ask), true)
-  if (!run) throw new Error('the host started no run')
+  if (!run) throw new Error(t('the host started no run'))
   let agent: Agent | undefined
   try {
     if (s.mode) await setMode(client, { runId: run.id }, s.mode)
@@ -95,12 +96,12 @@ export async function startLead(app: AppModel, host: HostRuntime, where: Where, 
     }
     const made = await spawnAgent(client, { ...lead, repo: project.group ? '' : project.repo, group: project.group, launch: launchOf(s) })
     agent = made.agent
-    if (!agent) throw new Error('the host started no agent')
+    if (!agent) throw new Error(t('the host started no agent'))
     // A lead in the operator's own folder is the operator, which has a run: the one made here is empty.
     if (agent.runId && agent.runId !== run.id) void stopRun(client, run.id).catch(() => {})
     if (s.more.language) agent = await setLanguage(client, { agent: agent.id }, s.more.language).then((r) => r.agent ?? agent!, () => agent!)
     keep(host, agent, run)
-    if (s.more.plain && task) await promptAgent(client, agent.id, task).catch((e: unknown) => app.notify(`It started, but its first message was not sent: ${refusal(e)}`, 'error'))
+    if (s.more.plain && task) await promptAgent(client, agent.id, task).catch((e: unknown) => app.notify(t('It started, but its first message was not sent: {error}', { error: refusal(e) }), 'error'))
     saveChoice(choiceKey(project), choice)
     app.toggleHidden(project.hostId, hiddenKey(project), false)
     await remember(host, project.repo, s).catch(() => {})
@@ -129,7 +130,7 @@ export async function startWorker(host: HostRuntime, runId: string, repo: string
     // Another computer looks a bare name up among its own repos: this path is ours.
     repo: s.more.host ? repoName(repo) : repo, host: s.more.host || undefined, base: s.more.base || undefined, launch: launchOf(s),
   })
-  if (!agent) throw new Error('the host started no agent')
+  if (!agent) throw new Error(t('the host started no agent'))
   if (s.more.language) await setLanguage(client, { agent: agent.id }, s.more.language).catch(() => {})
   keep(host, agent)
   await remember(host, repo, s).catch(() => {})

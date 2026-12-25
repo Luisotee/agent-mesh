@@ -17,12 +17,13 @@ use crate::parts;
 use crate::picker::Target;
 use crate::shell::Shell;
 use crate::theme::Rail;
+use agent_mesh_client::{en, lang, t};
 
 const LEVELS: [(RunLevel, &str, &str); 4] = [
-    (RunLevel::Inherit, "inherit", "As the host's settings say"),
-    (RunLevel::Merges, "merges", "I merge its PRs"),
-    (RunLevel::Plans, "plans", "I approve plans and merge"),
-    (RunLevel::Free, "free", "The lead decides everything"),
+    (RunLevel::Inherit, "inherit", en!("As the host's settings say")),
+    (RunLevel::Merges, "merges", en!("I merge its PRs")),
+    (RunLevel::Plans, "plans", en!("I approve plans and merge")),
+    (RunLevel::Free, "free", en!("The lead decides everything")),
 ];
 /// The characters of a pull request's title in the list.
 const TITLE: usize = 60;
@@ -87,10 +88,10 @@ impl Shell {
     pub(crate) fn render_more_button(&self, target: Target, repo: String, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let chosen = self.more.chosen(&self.draft_kind(&target));
-        let label = if chosen == 0 { "More".to_owned() } else { format!("More · {chosen}") };
+        let label = if chosen == 0 { t!("More").to_owned() } else { t!("More · {n}", n = chosen) };
         parts::plain("more-options", 9., (chosen > 0).then_some(rail.sel), cx)
             .accessibility_label(SharedString::from(label.clone()))
-            .tip("Start from, launch options and autonomy")
+            .tip(t!("Start from, launch options and autonomy"))
             .on_click(cx.listener(move |this, _, window, cx| this.ask_more(target.clone(), repo.clone(), window, cx)))
             .child(h_flex().gap(px(7.)).items_center().px(px(9.)).h(px(32.)).text_size(px(13.5)).font_weight(FontWeight::MEDIUM).child(parts::icon(IconName::SlidersHorizontal, 15.)).child(label))
             .into_any_element()
@@ -120,39 +121,40 @@ impl Shell {
         let mut fields = Vec::new();
 
         if let Some(project) = project {
-            let mut refs = vec![(String::new(), "The default branch".to_owned())];
+            let mut refs = vec![(String::new(), t!("The default branch").to_owned())];
             for pr in project.pull_requests.iter().filter(|p| !p.head_ref.is_empty()) {
                 let title: String = pr.title.chars().take(TITLE).collect();
                 refs.push((pr.head_ref.clone(), format!("#{} {title}{}", pr.number, if pr.cross_repository { " (fork)" } else { "" })));
             }
             refs.extend(project.branches.iter().map(|b| (b.clone(), b.clone())));
             let listed = refs.iter().any(|(r, _)| *r == more.base);
-            fields.push(Field::pick("pick", "Start from", refs).at(if listed { more.base.clone() } else { String::new() }));
-            fields.push(Field::line("ref", "Or another ref", if listed { String::new() } else { more.base.clone() }).placeholder("origin/feature-x"));
+            fields.push(Field::pick("pick", t!("Start from"), refs).at(if listed { more.base.clone() } else { String::new() }));
+            fields.push(Field::line("ref", t!("Or another ref"), if listed { String::new() } else { more.base.clone() }).placeholder("origin/feature-x"));
         }
-        fields.extend(flags.iter().map(|&(flag, what)| Field::switch(flag, format!("{what} ({flag})"), args.iter().any(|a| a == flag))));
+        fields.extend(flags.iter().map(|&(flag, what)| Field::switch(flag, format!("{} ({flag})", lang::tr(what)), args.iter().any(|a| a == flag))));
         let typed: Vec<String> = args.iter().filter(|a| !flags.iter().any(|f| f.0 == *a)).cloned().collect();
         // Arguments are one CLI's own: none to offer while the pick is not known.
         if !kind.is_empty() {
-            fields.push(Field::line("args", "Other launch arguments", join_args(&typed)).placeholder("--add-dir /path").hint("Quote an argument that has a space."));
+            fields.push(Field::line("args", t!("Other launch arguments"), join_args(&typed)).placeholder("--add-dir /path").hint(t!("Quote an argument that has a space.")));
         }
         if !repo.is_empty() && !kind.is_empty() {
-            fields.push(Field::switch("remember", format!("Use these for every {} agent in {}", cli_name(&kind), repo_name(repo)), more.remember));
+            fields.push(Field::switch("remember", t!("Use these for every {cli} agent in {repo}", cli = cli_name(&kind), repo = repo_name(repo)), more.remember));
         }
         if matches!(target, Target::New) {
             let at = LEVELS.iter().find(|l| l.0 == more.level).map_or("inherit", |l| l.1);
-            fields.push(Field::pick("level", "What the lead may do on its own", LEVELS.map(|(_, key, name)| (key.to_owned(), name.to_owned()))).at(at).hint("For this run only."));
-            fields.push(Field::text("ask", "Ask me before (one on each line)", 2, more.ask.join("\n")).placeholder("deploys"));
+            fields.push(Field::pick("level", t!("What the lead may do on its own"), LEVELS.map(|(_, key, name)| (key.to_owned(), lang::tr(name).into_owned()))).at(at).hint(t!("For this run only.")));
+            fields.push(Field::text("ask", t!("Ask me before (one on each line)"), 2, more.ask.join("\n")).placeholder(t!("deploys")));
         }
         if !hosts.is_empty() {
-            let names = std::iter::once((String::new(), "This host".to_owned())).chain(hosts.into_iter().map(|(name, away)| (name.clone(), if away { format!("{name} (unreachable)") } else { name })));
-            fields.push(Field::pick("host", "Runs on", names).at(more.host.clone()));
+            let names = std::iter::once((String::new(), t!("This host").to_owned()))
+                .chain(hosts.into_iter().map(|(name, away)| (name.clone(), if away { t!("{name} (unreachable)", name = name) } else { name })));
+            fields.push(Field::pick("host", t!("Runs on"), names).at(more.host.clone()));
         }
 
-        let title = if kind.is_empty() { "More options".to_owned() } else { format!("More options for {}", cli_name(&kind)) };
-        let form = FormSpec { title, about: "", verb: "Done", fields };
+        let title = if kind.is_empty() { t!("More options").to_owned() } else { t!("More options for {cli}", cli = cli_name(&kind)) };
+        let form = FormSpec { title, about: "", verb: t!("Done"), fields };
         let save = move |v: &kit::Values| {
-            let Some(mut args) = split_args(&v.text("args")) else { return Err("A quote is not closed.".into()) };
+            let Some(mut args) = split_args(&v.text("args")) else { return Err(t!("A quote is not closed.").into()) };
             args.splice(0..0, flags.iter().filter(|f| v.on(f.0)).map(|f| f.0.to_owned()));
             // The same as what is in force is nothing chosen.
             let same = {

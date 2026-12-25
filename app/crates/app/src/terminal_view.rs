@@ -1,6 +1,7 @@
 //! An agent's terminal: libghostty-vt reads what the program writes and keeps the screen; this draws
 //! the grid and sends what is typed.
 
+use agent_mesh_client::t;
 use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -520,9 +521,9 @@ impl Render for TerminalPane {
         let rail = Rail::of(cx);
         let (bg, muted) = (rail.term, rail.muted);
         let status = match &self.state {
-            TerminalState::Connecting => Some("Connecting"),
-            TerminalState::Replaying => Some("Catching up"),
-            state if state.is_over() => Some("The terminal has closed"),
+            TerminalState::Connecting => Some(t!("Connecting")),
+            TerminalState::Replaying => Some(t!("Catching up")),
+            state if state.is_over() => Some(t!("The terminal has closed")),
             _ => None,
         };
         let pane = cx.entity();
@@ -530,7 +531,7 @@ impl Render for TerminalPane {
         let me = pane.downgrade();
         div()
             .id("terminal-pane")
-            .key_context("Terminal")
+            .key_context("Terminal") // lang:ok key context
             .track_focus(&self.focus)
             .relative()
             .flex_1()
@@ -583,11 +584,11 @@ impl Render for TerminalPane {
             .when_some(status, |el, status| el.child(div().absolute().top(px(8.)).right(px(12.)).text_size(px(12.)).text_color(muted).child(status)))
             .context_menu(move |menu, _, cx| {
                 let menu = match me.upgrade().and_then(|pane| pane.read(cx).selected()) {
-                    Some(text) => menu.item(copy_item("Copy", text, cx)),
+                    Some(text) => menu.item(copy_item(t!("Copy"), text, cx)),
                     None => menu,
                 };
                 let me = me.clone();
-                menu.item(PopupMenuItem::new("Paste").icon(Icon::new(IconName::ClipboardPaste).text_color(Rail::of(cx).accent)).on_click(move |_, _, cx| {
+                menu.item(PopupMenuItem::new(t!("Paste")).icon(Icon::new(IconName::ClipboardPaste).text_color(Rail::of(cx).accent)).on_click(move |_, _, cx| {
                     let _ = me.update(cx, Self::paste);
                 }))
             })

@@ -1,6 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
 import type { BridgeErrorCode, BridgeEvent, PlatformApi } from '../shared/api'
+import { t } from '@/lang'
 
 /**
  * A `fetch` that goes through the host bridge, so the generated ConnectRPC clients run unchanged in a
@@ -57,7 +58,7 @@ export function bridgeFetch(api: Pick<PlatformApi, 'request'>, hostId: string): 
         abort()
         // Keep why it was aborted: a timeout is not a cancel.
         const reason: unknown = signal?.reason
-        const err = reason instanceof ConnectError ? reason : new ConnectError('the request was cancelled', Code.Canceled)
+        const err = reason instanceof ConnectError ? reason : new ConnectError(t('the request was cancelled'), Code.Canceled)
         if (headed) controller.error(err)
         else reject(err)
       }

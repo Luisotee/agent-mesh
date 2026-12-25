@@ -1,5 +1,7 @@
 package dev.agentmesh.android.ui
 
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import dev.agentmesh.android.derive.projectKey
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.tween
@@ -18,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import dev.agentmesh.android.derive.preferredColour
+import dev.agentmesh.android.lang.tr
 import dev.agentmesh.android.ui.home.HomeActions
 import dev.agentmesh.android.ui.home.HomeModel
 import dev.agentmesh.android.ui.home.HomeScreen
@@ -118,6 +121,7 @@ object Routes {
 @Composable
 fun AppNav(nav: NavHostController = rememberNavController()) {
     val container = LocalContainer.current
+    val context = LocalContext.current
     val runtimes by container.runtimes.collectAsStateWithLifecycleCompat()
     fun openAgent(host: String, agent: String, tab: Tab) {
         nav.navigate(Routes.agent(host, agent, tab)) { popUpTo(Routes.HOME) }
@@ -241,8 +245,9 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         startOperator = { h, kind ->
             scope.launch {
                 try {
-                    val agent = runtimes[h]?.startSetup(kind) ?: return@launch
-                    openAgent(h, agent.id, Tab.Chat)
+                    val started = runtimes[h]?.startSetup(kind) ?: return@launch
+                    openAgent(h, started.agent.id, Tab.Chat)
+                    if (started.note.isNotEmpty()) Toast.makeText(context, tr(started.note), Toast.LENGTH_LONG).show()
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -288,6 +293,7 @@ private fun Routed(
     openAgent: (String, String, Tab) -> Unit, beside: Boolean, onProblem: (String) -> Unit,
 ) {
     val container = LocalContainer.current
+    val context = LocalContext.current
     // One short slide (the old page gives way by a quarter of the width), no crossfade: an alpha over the whole window costs
     // a full-window layer on the first frame of every push (happy measured 10-18 ms). Still under reduced motion.
     val reduced = LocalReducedMotion.current
@@ -326,9 +332,10 @@ private fun Routed(
                             nav.popBackStack(Routes.HOME, inclusive = false)
                         } else {
                             try {
-                                val agent = rt.startSetup()
+                                val started = rt.startSetup()
                                 nav.popBackStack(Routes.HOME, inclusive = false)
-                                openAgent(hostId, agent.id, Tab.Chat)
+                                openAgent(hostId, started.agent.id, Tab.Chat)
+                                if (started.note.isNotEmpty()) Toast.makeText(context, tr(started.note), Toast.LENGTH_LONG).show()
                             } catch (e: kotlinx.coroutines.CancellationException) {
                                 throw e
                             } catch (e: Exception) {

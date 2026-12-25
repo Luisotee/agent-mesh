@@ -4,6 +4,7 @@ import { Chip } from '@/components/ui/chip'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CommandDialog, type AgentCommand } from '@/gen/agentmesh/v1/chat_pb'
 import { cn } from '@/lib/utils'
+import { t } from '@/lang'
 
 /** Where the popup goes: above the field it belongs to, as wide as it, whatever box the field sits in (it is not inside it, so nothing clips it). */
 function place(anchor: HTMLElement) {
@@ -44,12 +45,12 @@ export function CommandPopup({ anchor, id, items, loading, active, onActive, onP
       onMouseDown={(e) => e.preventDefault()}
     >
       {loading && items.length === 0 ? (
-        <div role="status" aria-label="Loading commands" className="flex flex-col gap-2 p-2">
+        <div role="status" aria-label={t('Loading commands')} className="flex flex-col gap-2 p-2">
           <Skeleton className="w-2/3" />
           <Skeleton className="w-1/2" />
         </div>
       ) : (
-        <ul ref={list} id={id} role="listbox" aria-label="Commands">
+        <ul ref={list} id={id} role="listbox" aria-label={t('Commands')}>
           {items.map((c, i) => (
             <li
               key={c.name}
@@ -63,8 +64,8 @@ export function CommandPopup({ anchor, id, items, loading, active, onActive, onP
               <span className="shrink-0 font-mono">/{c.name}</span>
               {c.argumentHint && <span className="max-w-[40%] shrink-0 truncate font-mono text-xs text-muted-foreground">{c.argumentHint}</span>}
               <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{c.description}</span>
-              {c.danger && <Chip className="shrink-0 text-destructive">ends the session</Chip>}
-              {!c.danger && c.dialog !== CommandDialog.UNSPECIFIED && <Chip className="shrink-0">terminal</Chip>}
+              {c.danger && <Chip className="shrink-0 text-destructive">{t('ends the session')}</Chip>}
+              {!c.danger && c.dialog !== CommandDialog.UNSPECIFIED && <Chip className="shrink-0">{t('terminal')}</Chip>}
               {c.source && c.source !== 'builtin' && <Chip className="shrink-0">{c.source}</Chip>}
             </li>
           ))}

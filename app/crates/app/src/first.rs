@@ -1,6 +1,7 @@
 //! The first start: find this computer's daemon, or pair with another; and what to do when a host
 //! can't be reached.
 
+use agent_mesh_client::t;
 use std::time::Duration;
 
 use agent_mesh_client::proto::StartSetupRequest;
@@ -39,9 +40,9 @@ pub struct Local {
 
 fn fix_words(fix: LocalFix) -> (&'static str, &'static str) {
     match fix {
-        LocalFix::Start => ("Start it", "Starts the installed service."),
-        LocalFix::Listen => ("Let Windows reach it", "Adds a systemd drop-in so the daemon listens on 127.0.0.1:9443, and restarts it. Running agents keep their terminals."),
-        LocalFix::Install => ("Install", "Downloads the newest release, checks its signature and runs its installer."),
+        LocalFix::Start => (t!("Start it"), t!("Starts the installed service.")),
+        LocalFix::Listen => (t!("Let Windows reach it"), t!("Adds a systemd drop-in so the daemon listens on 127.0.0.1:9443, and restarts it. Running agents keep their terminals.")),
+        LocalFix::Install => (t!("Install"), t!("Downloads the newest release, checks its signature and runs its installer.")),
     }
 }
 
@@ -124,7 +125,10 @@ impl Shell {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.operator_starting = false;
                 match answer {
-                    Ok(started) => this.adopt_setup(started.run.map(|r| r.id)),
+                    Ok(started) => {
+                        this.say_note(&started.note, window, cx);
+                        this.adopt_setup(started);
+                    }
                     Err(e) => window.toast(kit::failed(&e.message), cx),
                 }
                 cx.notify();
@@ -195,7 +199,7 @@ impl Shell {
         }
         if ready {
             let id = daemon.id.clone();
-            let connect = kit::main_button(SharedString::from(format!("connect-{id}")), "Connect", None, cx);
+            let connect = kit::main_button(SharedString::from(format!("connect-{id}")), t!("Connect"), None, cx);
             row = row.action(kit::off(connect, looking).on_click(cx.listener(move |this, _, window, cx| this.connect_local(&id, window, cx))));
         }
         let commands = daemon.commands.iter().enumerate().map(|(i, command)| {
@@ -220,13 +224,13 @@ impl Shell {
         let looking = self.local.looking;
         let mut rows: Vec<AnyElement> = self.local.daemons.iter().map(|daemon| self.render_daemon(daemon, cx)).collect();
         if looking {
-            rows.push(h_flex().px(px(16.)).py(px(14.)).gap(px(14.)).items_center().child(Spinner::new().small()).child("Looking at this computer").into_any_element());
+            rows.push(h_flex().px(px(16.)).py(px(14.)).gap(px(14.)).items_center().child(Spinner::new().small()).child(t!("Looking at this computer")).into_any_element());
         } else if rows.is_empty() {
-            rows.push(kit::nothing("No agent-mesh here", cx));
+            rows.push(kit::nothing(t!("No agent-mesh here"), cx));
         }
-        let again = kit::off(kit::button("look-again", "Look again", Some(IconName::RefreshCw), cx), looking).on_click(cx.listener(|this, _, window, cx| this.look_local(false, window, cx)));
+        let again = kit::off(kit::button("look-again", t!("Look again"), Some(IconName::RefreshCw), cx), looking).on_click(cx.listener(|this, _, window, cx| this.look_local(false, window, cx)));
         let close = self.local.open.then(|| {
-            kit::icon_button("close-check", IconName::X, "Close", cx).on_click(cx.listener(|this, _, _, cx| {
+            kit::icon_button("close-check", IconName::X, t!("Close"), cx).on_click(cx.listener(|this, _, _, cx| {
                 this.local.open = false;
                 cx.notify();
             }))
@@ -234,14 +238,14 @@ impl Shell {
         let head = h_flex()
             .w_full()
             .items_center()
-            .child(div().flex_1().text_size(px(26.)).font_weight(FontWeight(720.)).child(if self.local.open { "This computer" } else { "Connect to agent-mesh" }))
+            .child(div().flex_1().text_size(px(26.)).font_weight(FontWeight(720.)).child(if self.local.open { t!("This computer") } else { t!("Connect to agent-mesh") }))
             .children(close);
         let pair = h_flex()
             .w_full()
             .gap(px(8.))
             .p(px(14.))
-            .child(div().flex_1().child(Input::new(&link).aria_label("Pairing link")))
-            .child(kit::button("pair", "Pair…", None, cx).on_click(cx.listener(|this, _, window, cx| this.pair_typed(window, cx))));
+            .child(div().flex_1().child(Input::new(&link).aria_label(t!("Pairing link"))))
+            .child(kit::button("pair", t!("Pair…"), None, cx).on_click(cx.listener(|this, _, window, cx| this.pair_typed(window, cx))));
         v_flex()
             .id("first")
             .size_full()
@@ -269,8 +273,8 @@ impl Shell {
                                 .child(div().flex_1().min_w_0().child(kit::said(&self.local.error))),
                         )
                     })
-                    .when(!self.client.is_fixed(), |el| el.child(kit::section("On this computer", None, Some(again.into_any_element()), rows, cx)))
-                    .child(kit::section("Another computer", None, None, vec![pair.into_any_element()], cx)),
+                    .when(!self.client.is_fixed(), |el| el.child(kit::section(t!("On this computer"), None, Some(again.into_any_element()), rows, cx)))
+                    .child(kit::section(t!("Another computer"), None, None, vec![pair.into_any_element()], cx)),
             )
             .into_any_element()
     }
@@ -298,9 +302,9 @@ impl Shell {
                 .px(px(16.))
                 .py(px(8.))
                 .bg(rail.need.opacity(0.16))
-                .child(div().flex_1().min_w_0().truncate().child(format!("Can't reach {}: {error}", host.info().name)))
-                .child(Button::new("retry-host").label("Retry").on_click(move |_, _, _| retry.retry()))
-                .when(here, |el| el.child(Button::new("check-here").label("Check this computer").on_click(cx.listener(|this, _, window, cx| this.check_computer(window, cx)))))
+                .child(div().flex_1().min_w_0().truncate().child(t!("Can't reach {host}: {error}", host = host.info().name, error = error)))
+                .child(Button::new("retry-host").label(t!("Retry")).on_click(move |_, _, _| retry.retry()))
+                .when(here, |el| el.child(Button::new("check-here").label(t!("Check this computer")).on_click(cx.listener(|this, _, window, cx| this.check_computer(window, cx)))))
                 .into_any_element(),
         )
     }

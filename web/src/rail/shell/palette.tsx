@@ -17,6 +17,7 @@ import { leadTitle } from '../words'
 import { bellOpen } from './bell'
 import { everyProject } from './rail'
 import { ranked } from './tree'
+import { t, tr } from '@/lang'
 
 export const palette = create<{ open?: 'search' }>(() => ({}))
 const close = () => palette.setState({ open: undefined })
@@ -29,7 +30,7 @@ export function Palette({ route, place }: { route: Route; place: Place }) {
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50" />
         <Dialog.Popup className="fixed z-50 flex flex-col overflow-hidden bg-popover outline-none max-md:inset-0 max-md:pt-[env(safe-area-inset-top)] max-md:pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))] md:top-[12dvh] md:left-1/2 md:max-h-[70dvh] md:w-[620px] md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 md:rounded-2xl md:border md:shadow-2xl md:shadow-black/50">
-          <Dialog.Title className="sr-only">Search</Dialog.Title>
+          <Dialog.Title className="sr-only">{t('Search')}</Dialog.Title>
           <List route={route} place={place} />
         </Dialog.Popup>
       </Dialog.Portal>
@@ -51,41 +52,41 @@ function List({ route, place }: { route: Route; place: Place }) {
   const offer = installOffer()
   const project = place.project
   return (
-    <Command loop label="Search" className="flex min-h-0 flex-1 flex-col">
+    <Command loop label={t("Search")} className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-13 shrink-0 items-center gap-3 border-b px-4 max-md:h-15">
         <Search aria-hidden className="size-[18px] text-muted-foreground" />
-        <Command.Input autoFocus placeholder="Go to or run" className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
-        <button type="button" onClick={close} className="cursor-pointer px-1 text-sm font-semibold md:hidden coarse:min-h-11">Cancel</button>
+        <Command.Input autoFocus placeholder={t("Go to or run")} className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
+        <button type="button" onClick={close} className="cursor-pointer px-1 text-sm font-semibold md:hidden coarse:min-h-11">{t('Cancel')}</button>
       </div>
       <Command.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
-        <Command.Empty className="px-3 py-8 text-center text-sm text-muted-foreground">Nothing matches.</Command.Empty>
+        <Command.Empty className="px-3 py-8 text-center text-sm text-muted-foreground">{t('Nothing matches.')}</Command.Empty>
         {waiting.length > 0 && (
-          <Command.Group heading="Waiting for you" className={GROUP}>
+          <Command.Group heading={t("Waiting for you")} className={GROUP}>
             {waiting.map(({ h, id }) => {
               const a = h.host.store.getState().agents[id]!
-              return <Item key={id} value={`waiting ${h.host.info.id} ${id}`} words={[shortName(a), h.host.store.getState().runs[a.runId]?.title ?? '']} mark={<span className="grid size-5 place-items-center rounded-full bg-state-needs text-xs font-extrabold text-onneed">!</span>} name={(isLead(a) && h.host.store.getState().runs[a.runId]?.title) || shortName(a)} note={repoName(a.repo)} onSelect={to({ at: 'agent', host: h.host.info.id, agent: id })} />
+              return <Item key={id} value={`waiting ${h.host.info.id} ${id}`} /* lang:ok: command id */ words={[shortName(a), h.host.store.getState().runs[a.runId]?.title ?? '']} mark={<span className="grid size-5 place-items-center rounded-full bg-state-needs text-xs font-extrabold text-onneed">!</span>} name={(isLead(a) && h.host.store.getState().runs[a.runId]?.title) || shortName(a)} note={repoName(a.repo)} onSelect={to({ at: 'agent', host: h.host.info.id, agent: id })} />
             })}
           </Command.Group>
         )}
-        <Command.Group heading="Projects" className={GROUP}>
-          {projects.map((p) => <Item key={p.key} value={`project ${p.key}`} words={[p.name]} mark={<span style={toneStyle(p, projects)}>{p.group ? <GroupTile project={p} projects={projects} size={22} /> : <Tile icon={projectIcon(p, projects)} size={22} />}</span>} name={p.name} note={several(all, p.hostId)} onSelect={to(projectRoute(p))} />)}
+        <Command.Group heading={t("Projects")} className={GROUP}>
+          {projects.map((p) => <Item key={p.key} value={`project ${p.key}`} /* lang:ok: command id */ words={[p.name]} mark={<span style={toneStyle(p, projects)}>{p.group ? <GroupTile project={p} projects={projects} size={22} /> : <Tile icon={projectIcon(p, projects)} size={22} />}</span>} name={p.name} note={several(all, p.hostId)} onSelect={to(projectRoute(p))} />)}
         </Command.Group>
-        <Command.Group heading="Leads" className={GROUP}>
+        <Command.Group heading={t("Leads")} className={GROUP}>
           {all.flatMap((h) => h.lists.projects.flatMap((p) => ranked(h, p).filter((l) => l.agent).map((l) => {
             const Icon = leadIcon(l, p)
-            return <Item key={l.run.id} value={`lead ${l.run.id}`} words={[leadTitle(l, h.lists), p.name]} mark={<Icon aria-hidden style={toneStyle(p, projects)} className="size-[17px] text-tone" />} name={leadTitle(l, h.lists)} note={p.name} onSelect={to({ at: 'agent', host: l.hostId, agent: l.agent!.id })} />
+            return <Item key={l.run.id} value={`lead ${l.run.id}`} /* lang:ok: command id */ words={[leadTitle(l, h.lists), p.name]} mark={<Icon aria-hidden style={toneStyle(p, projects)} className="size-[17px] text-tone" />} name={leadTitle(l, h.lists)} note={p.name} onSelect={to({ at: 'agent', host: l.hostId, agent: l.agent!.id })} />
           })))}
         </Command.Group>
-        <Command.Group heading="Actions" className={GROUP}>
-          <Item value="act new lead" words={['New lead']} mark={<Plus />} name="New lead" onSelect={to(newRoute(project))} />
-          <Item value="act operator" words={['Operator']} mark={<Waypoints />} name="Operator" onSelect={to(operatorRoute(all))} />
-          {agent?.terminalId && route.at === 'agent' && <Item value="act terminal" words={['Terminal']} mark={<SquareTerminal />} name={route.view === 'terminal' ? 'Chat' : 'Terminal'} onSelect={to({ ...route, view: route.view === 'terminal' ? undefined : 'terminal' })} />}
-          <Item value="act notifications" words={['Notifications']} mark={<Bell />} name="Notifications" onSelect={run(() => bellOpen.setState({ open: true }))} />
-          {offer && <Item value="act install" words={['Install', 'home screen']} mark={<Download />} name={offer === 'ios' ? 'Add to the Home Screen' : 'Install as an app'} onSelect={run(() => (offer === 'ios' ? app.notify('In Safari, tap Share, then Add to Home Screen. It opens without the browser’s bars.') : void install()))} />}
-          {agent && place.at && !place.lead?.run.setup && place.at.host.store.getState().daemon?.capabilities.includes('delete_run') && <Item value="act delete" words={['Delete']} danger mark={<Trash2 />} name={isLead(agent) ? 'Delete this lead' : 'Delete this agent'} onSelect={run(() => deleteOne(app, place.at!, agent))} />}
+        <Command.Group heading={t("Actions")} className={GROUP}>
+          <Item value="act new lead" /* lang:ok: command id */ words={[t('New lead')]} mark={<Plus />} name={t('New lead')} onSelect={to(newRoute(project))} />
+          <Item value="act operator" /* lang:ok: command id */ words={[t('Operator')]} mark={<Waypoints />} name={t('Operator')} onSelect={to(operatorRoute(all))} />
+          {agent?.terminalId && route.at === 'agent' && <Item value="act terminal" /* lang:ok: command id */ words={[t('Terminal'), t('Chat')]} mark={<SquareTerminal />} name={route.view === 'terminal' ? t('Chat') : t('Terminal')} onSelect={to({ ...route, view: route.view === 'terminal' ? undefined : 'terminal' })} />}
+          <Item value="act notifications" /* lang:ok: command id */ words={[t('Notifications')]} mark={<Bell />} name={t('Notifications')} onSelect={run(() => bellOpen.setState({ open: true }))} />
+          {offer && <Item value="act install" /* lang:ok: command id */ words={[t('Install'), t('home screen')]} mark={<Download />} name={offer === 'ios' ? t('Add to the Home Screen') : t('Install as an app')} onSelect={run(() => (offer === 'ios' ? app.notify(t('In Safari, tap Share, then Add to Home Screen. It opens without the browser’s bars.')) : void install()))} />}
+          {agent && place.at && !place.lead?.run.setup && place.at.host.store.getState().daemon?.capabilities.includes('delete_run') && <Item value="act delete" /* lang:ok: command id */ words={[t('Delete')]} danger mark={<Trash2 />} name={isLead(agent) ? t('Delete this lead') : t('Delete this agent')} onSelect={run(() => deleteOne(app, place.at!, agent))} />}
         </Command.Group>
-        <Command.Group heading="Pages" className={GROUP}>
-          {PAGES.filter((p) => !p.of || (p.of === 'agent' ? agent : project)).map((p) => <Item key={p.id} value={`page ${p.id}`} words={[p.name]} mark={<p.icon />} name={p.name} note={p.of === 'project' ? project!.name : ''} onSelect={to({ at: 'page', page: p.id, sub: p.of === 'agent' ? `${at!.host.info.id}:${agent!.id}` : p.of ? project!.key : undefined })} />)}
+        <Command.Group heading={t("Pages")} className={GROUP}>
+          {PAGES.filter((p) => !p.of || (p.of === 'agent' ? agent : project)).map((p) => <Item key={p.id} value={`page ${p.id}`} /* lang:ok: command id */ words={[tr(p.name)]} mark={<p.icon />} name={tr(p.name)} note={p.of === 'project' ? project!.name : ''} onSelect={to({ at: 'page', page: p.id, sub: p.of === 'agent' ? `${at!.host.info.id}:${agent!.id}` : p.of ? project!.key : undefined })} />)}
         </Command.Group>
         <Agents all={all} to={to} />
       </Command.List>
@@ -107,10 +108,10 @@ function Agents({ all, to }: { all: HostLists[]; to: (r: Route) => () => void })
   })
   if (rows.length === 0) return null
   return (
-    <Command.Group heading="Agents" className={GROUP}>
+    <Command.Group heading={t("Agents")} className={GROUP}>
       {rows.slice(0, 200).map(({ h, a, run }) => {
         const Icon = roleIcon(a)
-        return <Item key={a.id} value={`agent ${a.id}`} words={[shortName(a), a.name, run, repoName(a.repo)]} mark={<Icon aria-hidden />} name={shortName(a)} note={run || repoName(a.repo)} onSelect={to({ at: 'agent', host: h.host.info.id, agent: a.id })} />
+        return <Item key={a.id} value={`agent ${a.id}`} /* lang:ok: command id */ words={[shortName(a), a.name, run, repoName(a.repo)]} mark={<Icon aria-hidden />} name={shortName(a)} note={run || repoName(a.repo)} onSelect={to({ at: 'agent', host: h.host.info.id, agent: a.id })} />
       })}
     </Command.Group>
   )

@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { effortLabel, modelLabel, pendingText, refusal, shownEffort, shownModel } from '@/models'
 import { modelVendor } from '@/vendor'
+import { en, t, tr } from '@/lang'
 import { ask } from '../ask'
 import { go } from '../router'
 
@@ -26,8 +27,8 @@ export function Chip({ icon, children, label, bare = false, className, ...rest }
   )
 }
 
-export const MODES: [string, string, LucideIcon][] = [['economy', 'Economy', Leaf], ['balanced', 'Balanced', Scale], ['quality', 'Quality', Gem]]
-export const PACES: [string, string, LucideIcon][] = [['patient', 'Patient', Hourglass], ['normal', 'Normal', Gauge], ['urgent', 'Urgent', Flame]]
+export const MODES: [string, string, LucideIcon][] = [['economy', en('Economy'), Leaf], ['balanced', en('Balanced'), Scale], ['quality', en('Quality'), Gem]]
+export const PACES: [string, string, LucideIcon][] = [['patient', en('Patient'), Hourglass], ['normal', en('Normal'), Gauge], ['urgent', en('Urgent'), Flame]]
 
 /** An older host's name for normal. */
 export const normalizePace = (v: string) => (v === 'frugal' ? 'normal' : v)
@@ -36,12 +37,13 @@ export const normalizePace = (v: string) => (v === 'frugal' ? 'normal' : v)
 export function RuleChip({ of, value, onPick, disabled, bare }: { of: 'mode' | 'pace'; value: string; onPick: (v: string) => void; disabled?: boolean; bare?: boolean }) {
   const list = of === 'mode' ? MODES : PACES
   const at = of === 'pace' ? normalizePace(value) : value
-  const [, name, Icon] = list.find(([v]) => v === at) ?? list[1]!
+  const [, word, Icon] = list.find(([v]) => v === at) ?? list[1]!
+  const name = tr(word)
   return (
     <ActionMenu
       side="top"
-      entries={[{ heading: of === 'mode' ? 'Mode' : 'Pace' }, ...list.map(([v, label, I]) => ({ label, icon: <I aria-hidden className="size-4" />, checked: v === at, onSelect: () => onPick(v) }))]}
-      trigger={<Chip label={`${of === 'mode' ? 'Mode' : 'Pace'}: ${name}`} bare={bare} disabled={disabled} icon={<Icon aria-hidden className="size-4 text-muted-foreground" />}><span className="max-md:sr-only">{name}</span></Chip>}
+      entries={[{ heading: of === 'mode' ? t('Mode') : t('Pace') }, ...list.map(([v, label, I]) => ({ label: tr(label), icon: <I aria-hidden className="size-4" />, checked: v === at, onSelect: () => onPick(v) }))]}
+      trigger={<Chip label={of === 'mode' ? t('Mode: {name}', { name }) : t('Pace: {name}', { name })} bare={bare} disabled={disabled} icon={<Icon aria-hidden className="size-4 text-muted-foreground" />}><span className="max-md:sr-only">{name}</span></Chip>}
     />
   )
 }
@@ -71,13 +73,13 @@ export function RunRules({ host, runId, disabled }: { host: HostRuntime; runId: 
 
 export function EffortChip({ value, efforts, shown, onPick, onOpen, disabled }: { value: string; /** What the button says when nothing is picked. */ shown?: string; efforts: readonly string[]; onPick: (v: string) => void; onOpen?: () => void; disabled?: boolean }) {
   if (efforts.length === 0) return null
-  const name = value ? effortLabel(value) : shown ? effortLabel(shown) : 'Default'
+  const name = value ? effortLabel(value) : shown ? effortLabel(shown) : t('Default')
   return (
     <ActionMenu
       side="top"
       onOpenChange={(o) => o && onOpen?.()}
-      entries={[{ heading: 'Effort' }, ...efforts.map((e) => ({ label: effortLabel(e), checked: e === (value || shown), onSelect: () => onPick(e) }))]}
-      trigger={<Chip label={`Effort: ${name}`} disabled={disabled} onPointerEnter={onOpen} icon={<Brain aria-hidden className="size-4 text-muted-foreground" />}>{name}</Chip>}
+      entries={[{ heading: t('Effort') }, ...efforts.map((e) => ({ label: effortLabel(e), checked: e === (value || shown), onSelect: () => onPick(e) }))]}
+      trigger={<Chip label={t('Effort: {name}', { name })} disabled={disabled} onPointerEnter={onOpen} icon={<Brain aria-hidden className="size-4 text-muted-foreground" />}>{name}</Chip>}
     />
   )
 }
@@ -95,9 +97,9 @@ export function AgentChips({ host, agent, disabled }: { host: HostRuntime; agent
   const tried = (to: Parameters<typeof pick>[0]) => void pick(to).catch((e: unknown) => app.notify(refusal(e), 'error'))
   const move = (cli: CliModels, model: string) =>
     ask({
-      title: `Move to ${cliName(cli.kind)}?`,
-      text: cli.moveNote,
-      action: cli.busy ? 'Move now' : 'Move',
+      title: t('Move to {cli}?', { cli: cliName(cli.kind) }),
+      text: tr(cli.moveNote),
+      action: cli.busy ? t('Move now') : t('Move'),
       run: () => pick({ kind: cli.kind, model: model || cli.default?.model || '', effort: (model ? keptEffort(cli, model, shownEffort(agent)) : cli.default?.effort) || undefined, now: cli.busy || undefined }),
     })
   const model = shownModel(agent)
@@ -118,10 +120,10 @@ export function AgentChips({ host, agent, disabled }: { host: HostRuntime; agent
           },
           onEffort: (effort) => agent.effort !== effort && tried({ effort }),
           onAccount: (account) => agent.account !== account && tried({ account }),
-          onOther: () => ask({ title: 'Other model', text: `A model id of ${cliName(agent.kind)} that is not in the list.`, action: 'Switch', line: { label: 'Model id', value: '' }, run: (m) => pick({ model: m }) }),
+          onOther: () => ask({ title: t('Other model'), text: t('A model id of {cli} that is not in the list.', { cli: cliName(agent.kind) }), action: t('Switch'), line: { label: t('Model id'), value: '' }, run: (m) => pick({ model: m }) }),
         })}
         trigger={
-          <Chip label={pending || `Model: ${model ? modelLabel(model) : cliName(agent.kind)}`} disabled={disabled} onPointerEnter={load} className={cn(pending && 'text-needtx')} icon={<VendorIcon decorative kind={agent.kind} vendor={modelVendor(agent.kind, next)} className="size-4" />}>
+          <Chip label={pending || t('Model: {name}', { name: model ? modelLabel(model) : cliName(agent.kind) })} disabled={disabled} onPointerEnter={load} className={cn(pending && 'text-needtx')} icon={<VendorIcon decorative kind={agent.kind} vendor={modelVendor(agent.kind, next)} className="size-4" />}>
             {next ? <><span className="max-md:hidden">{modelLabel(next)}</span><span className="md:hidden">{modelLabel(next).split(' ')[0]}</span></> : cliName(agent.kind)}
           </Chip>
         }

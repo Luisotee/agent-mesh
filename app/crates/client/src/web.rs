@@ -21,6 +21,7 @@ use tokio_rustls::TlsConnector;
 use url::Url;
 
 use crate::error::{Error, Result};
+use crate::t;
 
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(30);
 /// Between two pieces of a file: a stalled download ends, a slow one goes on.
@@ -36,7 +37,7 @@ static TLS: LazyLock<Result<Arc<ClientConfig>>> = LazyLock::new(|| {
 
 async fn get(url: &Url) -> Result<Response<Incoming>> {
     let failed = |e: &dyn std::fmt::Display| Error::unreachable(format!("{}: {e}", url.host_str().unwrap_or_default()));
-    let (Some(host), "https") = (url.host_str(), url.scheme()) else { return Err(Error::refused("only https addresses are read")) };
+    let (Some(host), "https") = (url.host_str(), url.scheme()) else { return Err(Error::refused(t!("only https addresses are read"))) };
     let tcp = TcpStream::connect((host, url.port().unwrap_or(443))).await.map_err(|e| failed(&e))?;
     let name = ServerName::try_from(host.to_owned()).map_err(|e| failed(&e))?;
     let tls = TlsConnector::from(TLS.clone()?).connect(name, tcp).await.map_err(|e| failed(&e))?;
@@ -57,9 +58,9 @@ struct Download {
 impl Download {
     /// Opens a URL, following redirects.
     async fn open(url: &str, most: usize) -> Result<Self> {
-        let mut url = Url::parse(url).map_err(|_| Error::invalid("that isn't a web address"))?;
+        let mut url = Url::parse(url).map_err(|_| Error::invalid(t!("that isn't a web address")))?;
         for _ in 0..=MAX_REDIRECTS {
-            let answer = timeout(ANSWER_TIMEOUT, get(&url)).await.map_err(|_| Error::unreachable("the server did not answer in time"))??;
+            let answer = timeout(ANSWER_TIMEOUT, get(&url)).await.map_err(|_| Error::unreachable(t!("the server did not answer in time")))??;
             if answer.status().is_success() {
                 return Ok(Self { body: answer.into_body(), left: most });
             }
@@ -67,17 +68,17 @@ impl Download {
                 return Err(Error::unreachable(format!("{}{}: HTTP {}", url.host_str().unwrap_or_default(), url.path(), answer.status().as_u16())));
             }
             let to = answer.headers().get(LOCATION).and_then(|l| l.to_str().ok()).and_then(|l| url.join(l).ok());
-            url = to.ok_or_else(|| Error::unreachable("the server sent us nowhere"))?;
+            url = to.ok_or_else(|| Error::unreachable(t!("the server sent us nowhere")))?;
         }
-        Err(Error::unreachable("the server sent us in circles"))
+        Err(Error::unreachable(t!("the server sent us in circles")))
     }
 
     /// The next piece; `None` at the end.
     async fn next(&mut self) -> Result<Option<Bytes>> {
-        while let Some(frame) = timeout(STALL, self.body.frame()).await.map_err(|_| Error::unreachable("the download stalled"))? {
-            let frame = frame.map_err(|e| Error::unreachable(format!("the download broke off: {e}")))?;
+        while let Some(frame) = timeout(STALL, self.body.frame()).await.map_err(|_| Error::unreachable(t!("the download stalled")))? {
+            let frame = frame.map_err(|e| Error::unreachable(t!("the download broke off: {e}", e = e)))?;
             if let Ok(data) = frame.into_data() {
-                self.left = self.left.checked_sub(data.len()).ok_or_else(|| Error::refused("the download is larger than it may be"))?;
+                self.left = self.left.checked_sub(data.len()).ok_or_else(|| Error::refused(t!("the download is larger than it may be")))?;
                 return Ok(Some(data));
             }
         }
@@ -96,7 +97,7 @@ pub(crate) async fn fetch(url: &str, most: usize) -> Result<Vec<u8>> {
 
 /// Downloads into a file that must not exist yet; its SHA-256 in hex.
 pub(crate) async fn download(url: &str, file: &Path, most: usize) -> Result<String> {
-    let unwritten = |e: std::io::Error| Error::internal(format!("couldn't write the download: {e}"));
+    let unwritten = |e: std::io::Error| Error::internal(t!("couldn't write the download: {e}", e = e));
     let mut from = Download::open(url, most).await?;
     let mut out = tokio::fs::File::create_new(file).await.map_err(unwritten)?;
     let mut sum = digest::Context::new(&digest::SHA256);

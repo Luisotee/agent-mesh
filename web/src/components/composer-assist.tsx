@@ -1,3 +1,4 @@
+// lang:file-ok: no visible text
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { getPromptSuggestion, listAgentCommands } from '@/actions'
 import type { AgentCommand } from '@/gen/agentmesh/v1/chat_pb'

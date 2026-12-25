@@ -1,13 +1,14 @@
 import { equals } from '@bufbuild/protobuf'
 import { ValueSchema } from '@bufbuild/protobuf/wkt'
 import { toJson } from '@bufbuild/protobuf'
-import { ArrowUp, Check, CircleUser, FolderPlus, Gem, Leaf, Scale, SlidersHorizontal, Undo2, Waypoints, type LucideIcon } from 'lucide-react'
+import { ArrowUp, Check, CircleUser, FolderPlus, SlidersHorizontal, Undo2, Waypoints, type LucideIcon } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { promptAgent, resetSetting, setSetting, startSetup } from '@/actions'
 import { cliName, hostCliStates } from '@/cli'
 import { VendorIcon } from '@/components/vendor-icon'
 import { useApp, useHostState } from '@/context'
 import type { SettingChanged } from '@/gen/agentmesh/v1/types_pb'
+import { t, tr } from '@/lang'
 import { refusal } from '@/models'
 import { jsonOf } from '@/prefs'
 import { said } from './changed'
@@ -15,6 +16,7 @@ import { tell } from './groups'
 import { MessageBox, useBox } from './new/box'
 import { keep, upload, withFiles } from './new/start'
 import { Action } from './parts/bits'
+import { MODES } from './parts/chips'
 import { Disc } from './parts/disc'
 import { go, href } from './router'
 import type { HostLists } from './use'
@@ -35,8 +37,9 @@ export function OperatorStart({ at }: { at: HostLists }) {
     setError('')
     const [text, files] = [box.text.trim(), box.files]
     try {
-      const { agent, run } = await startSetup(host.client)
-      if (!agent) throw new Error('the host started no Operator')
+      const { agent, run, note } = await startSetup(host.client)
+      if (note) app.notify(tr(note))
+      if (!agent) throw new Error(t('the host started no Operator'))
       keep(host, agent, run)
       await promptAgent(host.client, agent.id, withFiles(await upload(host, agent.id, files), text))
       box.setText('')
@@ -50,16 +53,16 @@ export function OperatorStart({ at }: { at: HostLists }) {
     }
   }
   const chips: [string, LucideIcon, () => void][] = [
-    ['Import a project', FolderPlus, () => go({ at: 'new' })],
-    ['Change a setting', SlidersHorizontal, () => (box.setText('Change this setting: '), field.current?.focus())],
-    ['Add an account', CircleUser, () => go({ at: 'page', page: 'accounts' })],
+    [t('Import a project'), FolderPlus, () => go({ at: 'new' })],
+    [t('Change a setting'), SlidersHorizontal, () => (box.setText(t('Change this setting: ')), field.current?.focus())],
+    [t('Add an account'), CircleUser, () => go({ at: 'page', page: 'accounts' })],
   ]
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 md:px-7">
         <div className="m-auto flex w-full max-w-[720px] flex-col items-center gap-6 py-6 text-center">
           <Disc icon={Waypoints} size={90} status={{ working: busy }} className="[&>span:first-child]:bg-foreground [&>span:first-child]:text-background" />
-          <h1 className="text-[30px] leading-tight font-bold tracking-tight">{busy ? 'Starting' : 'Operator'}</h1>
+          <h1 className="text-[30px] leading-tight font-bold tracking-tight">{busy ? t('Starting') : t('Operator')}</h1>
           <div className="flex flex-wrap justify-center gap-2.5">
             {chips.map(([label, Icon, act]) => <button key={label} type="button" onClick={act} className="flex h-10 cursor-pointer items-center gap-2.5 rounded-full bg-soft px-4 text-[14.5px] font-medium hover:bg-hover coarse:h-11"><Icon aria-hidden className="size-4 text-muted-foreground" />{label}</button>)}
           </div>
@@ -68,13 +71,12 @@ export function OperatorStart({ at }: { at: HostLists }) {
       </div>
       <div className="mx-auto flex w-full max-w-[836px] shrink-0 flex-col gap-2 px-3 pb-3 md:px-7 md:pb-4">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <MessageBox box={box} host={host} kind="" field={field} label="Message the operator" placeholder="Message the operator" onSend={() => void send()} send={<Action fill="accent" aria-label="Send" disabled={!written || busy || !at.up} onClick={() => void send()} className="ml-1 size-[38px] rounded-[11px] px-0 max-md:rounded-full"><ArrowUp aria-hidden /></Action>} />
+        <MessageBox box={box} host={host} kind="" field={field} label={t('Message the operator')} placeholder={t('Message the operator')} onSend={() => void send()} send={<Action fill="accent" aria-label={t('Send')} disabled={!written || busy || !at.up} onClick={() => void send()} className="ml-1 size-[38px] rounded-[11px] px-0 max-md:rounded-full"><ArrowUp aria-hidden /></Action>} />
       </div>
     </div>
   )
 }
 
-const MODES: [string, string, LucideIcon][] = [['economy', 'Economy', Leaf], ['balanced', 'Balanced', Scale], ['quality', 'Quality', Gem]]
 
 /** What a computer with no lead yet still lacks: a CLI that is signed in, how to spend its plans, and whether models may train on the code. */
 function FirstSteps({ at }: { at: HostLists }) {
@@ -90,14 +92,14 @@ function FirstSteps({ at }: { at: HostLists }) {
   return (
     <div className="mt-2 flex w-full flex-col items-center gap-6 rounded-2xl bg-card px-5 py-6">
       {clis && (clis.length === 0
-        ? <p className="text-[15px]">No coding CLI is installed on {host.info.name} yet. Install Claude Code, Antigravity, OpenCode, Codex or another one, and it shows up here.</p>
-        : ask(clis.every((c) => c.login === 'in') ? 'Signed in and ready' : 'Found on this computer', clis.map((c) => {
-          const body = <><VendorIcon decorative kind={c.kind} className="size-4" />{cliName(c.kind)}{c.login === 'in' ? <Check aria-label="signed in" className="size-4 text-state-done" /> : c.login === 'out' && <span className="text-state-needs">Sign in</span>}</>
+        ? <p className="text-[15px]">{t('No coding CLI is installed on {name} yet. Install Claude Code, Antigravity, OpenCode, Codex or another one, and it shows up here.', { name: host.info.name })}</p>
+        : ask(clis.every((c) => c.login === 'in') ? t('Signed in and ready') : t('Found on this computer'), clis.map((c) => {
+          const body = <><VendorIcon decorative kind={c.kind} className="size-4" />{cliName(c.kind)}{c.login === 'in' ? <Check aria-label={t('signed in')} className="size-4 text-state-done" /> : c.login === 'out' && <span className="text-state-needs">{t('Sign in')}</span>}</>
           const look = 'flex h-9 items-center gap-2 rounded-[11px] bg-soft px-3 text-sm font-semibold coarse:h-11'
           return c.login === 'out' ? <a key={c.kind} href={href({ at: 'page', page: 'accounts' })} className={`${look} hover:bg-hover`}>{body}</a> : <span key={c.kind} className={look}>{body}</span>
         })))}
-      {mode && !mode.isSet && ask('How should agents spend your plans?', MODES.map(([id, name, Icon]) => <Action key={id} fill={jsonOf(mode) === id ? 'accent' : 'soft'} onClick={() => set('mode', id)}><Icon aria-hidden />{name}</Action>))}
-      {training === 'unanswered' && ask('Some models, free ones above all, may train on what they read. May they see your code?', <><Action onClick={() => set('models.training', 'accept')}>Yes</Action><Action onClick={() => set('models.training', 'avoid')}>No</Action></>)}
+      {mode && !mode.isSet && ask(t('How should agents spend your plans?'), MODES.map(([id, name, Icon]) => <Action key={id} fill={jsonOf(mode) === id ? 'accent' : 'soft'} onClick={() => set('mode', id)}><Icon aria-hidden />{tr(name)}</Action>))}
+      {training === 'unanswered' && ask(t('Some models, free ones above all, may train on what they read. May they see your code?'), <><Action onClick={() => set('models.training', 'accept')}>{t('Yes')}</Action><Action onClick={() => set('models.training', 'avoid')}>{t('No')}</Action></>)}
     </div>
   )
 }
@@ -112,10 +114,10 @@ export function OperatorPane({ at }: { at: HostLists }) {
   const s = useHostState(host, (x) => x)
   const list: Entry[] = [
     ...s.changes.flatMap((c) => {
-      const t = said(s, c.set)
-      return t ? [{ key: `s${c.seq}`, at: c.at - s.clockSkewMs, line: t.line, full: t.full, set: c.set }] : []
+      const told = said(s, c.set)
+      return told ? [{ key: `s${c.seq}`, at: c.at - s.clockSkewMs, line: told.line, full: told.full, set: c.set }] : []
     }),
-    ...s.accounts.filter((a) => a.id !== 'default' && a.createdAt).map((a) => ({ key: `a${a.id}`, at: Number(a.createdAt!.seconds) * 1000 - s.clockSkewMs, line: `Added the account ${a.name}` })),
+    ...s.accounts.filter((a) => a.id !== 'default' && a.createdAt).map((a) => ({ key: `a${a.id}`, at: Number(a.createdAt!.seconds) * 1000 - s.clockSkewMs, line: t('Added the account {name}', { name: a.name }) })),
   ].sort((a, b) => b.at - a.at).slice(0, MAX)
   // Only the latest can be undone, and only while the setting still is what it made it.
   const [first] = list
@@ -127,15 +129,15 @@ export function OperatorPane({ at }: { at: HostLists }) {
     void tell(app, reset ? resetSetting(host.client, set.key) : setSetting(host.client, set.key, toJson(ValueSchema, set.previous!)))
   }
   return (
-    <section aria-label="Operator" className="flex min-h-0 flex-1 flex-col px-3 pt-4 pl-3.5">
-      <h1 className="px-3 text-[26px] leading-tight font-bold tracking-tight">Operator</h1>
-      <h2 className="px-3 pt-4 pb-2 text-[13.5px] font-bold text-muted-foreground">Changes</h2>
-      {list.length === 0 && <p className="px-3 text-[13.5px] text-muted-foreground">What you or the Operator change shows here</p>}
+    <section aria-label={t('Operator')} className="flex min-h-0 flex-1 flex-col px-3 pt-4 pl-3.5">
+      <h1 className="px-3 text-[26px] leading-tight font-bold tracking-tight">{t('Operator')}</h1>
+      <h2 className="px-3 pt-4 pb-2 text-[13.5px] font-bold text-muted-foreground">{t('Changes')}</h2>
+      {list.length === 0 && <p className="px-3 text-[13.5px] text-muted-foreground">{t('What you or the Operator change shows here')}</p>}
       <ol className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-3 pb-4">
         {list.map((e) => (
           <li key={e.key} className="flex items-start gap-2">
-            <span title={e.full} className="min-w-0 flex-1"><span className="block text-sm font-bold break-words">{e.line}</span><span className="text-[12.5px] text-muted-foreground">{Date.now() - e.at < 120_000 ? 'Now' : shortTime(e.at)}</span></span>
-            {e === first && undo && <Action onClick={() => back(undo)} className="h-[30px] px-2.5 text-[13.5px] font-medium"><Undo2 aria-hidden className="size-3.5!" /> Undo</Action>}
+            <span title={e.full} className="min-w-0 flex-1"><span className="block text-sm font-bold break-words">{e.line}</span><span className="text-[12.5px] text-muted-foreground">{Date.now() - e.at < 120_000 ? t('Now') : shortTime(e.at)}</span></span>
+            {e === first && undo && <Action onClick={() => back(undo)} className="h-[30px] px-2.5 text-[13.5px] font-medium"><Undo2 aria-hidden className="size-3.5!" /> {t('Undo')}</Action>}
           </li>
         ))}
       </ol>

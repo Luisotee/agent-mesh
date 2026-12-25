@@ -3,6 +3,7 @@ import { Menu as Base } from '@base-ui/react/menu'
 import { Check, ChevronRight, MoreHorizontal } from 'lucide-react'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { tr } from '@/lang'
 import { SkeletonLines } from './skeleton'
 
 /**
@@ -51,7 +52,7 @@ function Items({ entries }: { entries: MenuEntry[] }) {
       const row = (
         <Base.Item key={i} disabled className={cn(ITEM, 'pointer-events-none')}>
           <SkeletonLines lines={2} className="flex-1 py-0" />
-          <span className="sr-only">{e.loading}</span>
+          <span className="sr-only">{tr(e.loading)}</span>
         </Base.Item>
       )
       if (group) group.push(row)

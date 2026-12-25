@@ -503,6 +503,9 @@ func restartInfo(a *v1.Agent, ask *v1.Ask) string {
 func (d *Daemon) resumeLost(ctx context.Context, id string, quiet bool) (string, error) {
 	var rings []*v1.Message
 	kind := ""
+	if a, err := d.store.Read(ctx).GetAgent(id); err == nil {
+		d.warmKept(ctx, a)
+	}
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(id)
 		if errors.Is(err, store.ErrNotFound) {
@@ -520,8 +523,8 @@ func (d *Daemon) resumeLost(ctx context.Context, id string, quiet bool) (string,
 			return nil // an asker or reviewer whose parent was retired has nobody to answer: nothing to revive
 		}
 		if cur.Role != v1.AgentRole_AGENT_ROLE_ROOT {
-			model, effort, _ := target(cur)
-			if err := d.reserveCheck(tx.Reader, cur.RunId, cur.Kind, cur.Account, model, effort, "resuming "+cur.Name, isReviewer(cur)); err != nil {
+			on := d.comesBackOn(tx.Reader, cur)
+			if err := d.reserveCheck(tx.Reader, cur.RunId, cur.Kind, on.account, on.model, on.effort, "resuming "+cur.Name, isReviewer(cur)); err != nil {
 				return err
 			}
 		}
