@@ -54,6 +54,7 @@ import dev.agentmesh.android.derive.backgroundOfRun
 import dev.agentmesh.android.derive.backgroundSubject
 import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.whoOf
 import dev.agentmesh.android.derive.waitingFor
 import dev.agentmesh.android.derive.holdModel
 import dev.agentmesh.android.derive.holdText
@@ -127,7 +128,7 @@ private fun BackgroundSection(runtime: HostRuntime, runId: String, openAgent: St
                 Modifier.fillMaxWidth().clickable { onOpen(a.id) }.padding(horizontal = 20.dp, vertical = 6.dp).testTag("background-${a.id}"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0), size = 18.dp)
+                StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0, whoOf(state.agentWaits[a.id], state.agents, state.runs)), size = 18.dp)
                 Column(Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(backgroundLabel(a), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -138,7 +139,7 @@ private fun BackgroundSection(runtime: HostRuntime, runId: String, openAgent: St
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         VendorIcon(a.kind, a.model.ifEmpty { a.observedModel }, size = 14.dp)
                         Text(modelLine(a), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${statusSentence(a, state.agentWaits[a.id], 0)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${statusSentence(a, state.agentWaits[a.id], 0, whoOf(state.agentWaits[a.id], state.agents, state.runs))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

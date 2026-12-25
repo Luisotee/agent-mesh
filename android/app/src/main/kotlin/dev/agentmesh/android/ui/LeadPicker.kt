@@ -32,6 +32,7 @@ import dev.agentmesh.android.derive.leadChoices
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.whoOf
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -83,7 +84,7 @@ internal fun LeadPicker(runtime: HostRuntime, runId: String, title: String, onDo
                         Modifier.fillMaxWidth().clickable(enabled = !busy) { pick(a) }.padding(horizontal = 20.dp, vertical = 10.dp).testTag("lead-pick-${a.id}"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0))
+                        StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0, whoOf(state.agentWaits[a.id], state.agents, state.runs)))
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
                             Text(state.runs[a.runId]?.title.orEmpty().ifEmpty { shortName(a) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(repoName(a.repo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

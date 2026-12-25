@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useApp, useHostState } from '@/context'
 import { repoName, waitSentence } from '@/derive'
 import { AgentRole, type Agent } from '@/gen/agentmesh/v1/types_pb'
-import type { HeldTask } from '@/gen/agentmesh/v1/mesh_pb'
+import type { AgentWait, HeldTask } from '@/gen/agentmesh/v1/mesh_pb'
 import type { HostRuntime } from '@/model'
 import { modelLabel } from '@/models'
 import { tokens } from '@/usage'
@@ -16,7 +16,7 @@ import { titled } from '../bell'
 import { deleteOne } from '../entries'
 import { go } from '../router'
 import { useLists, useOlderRuns, type HostLists } from '../use'
-import { roleName } from '../words'
+import { roleName, titleOf, waitedOn } from '../words'
 import { ago, Blank, Btn, Column, Fact, Group, Nothing, Page, Problem, Row, RowsSkeleton, Section, Tag, useAct, useRead, useReadOnly, useUnreached } from './kit'
 import { PullRow } from './pulls'
 import { t, tn, tr } from '@/lang'
@@ -139,6 +139,13 @@ function Facts({ host, agent }: { host: HostRuntime; agent: Agent }) {
   return <Group>{facts.filter(([, v]) => v).map(([n, v]) => <Fact key={n} name={n} value={v} />)}</Group>
 }
 
+/** What the agent it waits on is called. */
+function waitName(host: HostRuntime, w: AgentWait): string | undefined {
+  const s = host.store.getState()
+  const on = waitedOn(s, w)
+  return on && titleOf(s, on)
+}
+
 /** What it is doing: how full its conversation is, what it waits for, and its own list. */
 function Progress({ host, agent }: { host: HostRuntime; agent: Agent }) {
   const read = useRead(host, `progress/${agent.id}`, () => getAgentProgress(host.client, agent.id), agent.state, 10_000)
@@ -149,7 +156,7 @@ function Progress({ host, agent }: { host: HostRuntime; agent: Agent }) {
   return (
     <>
       {(p.wait || ctx) && <Group>
-        {p.wait && <Row icon={Hourglass} name={waitSentence(p.wait)} />}
+        {p.wait && <Row icon={Hourglass} name={waitSentence(p.wait, waitName(host, p.wait))} />}
         {ctx && <Row icon={Gauge} name={t('Conversation')} lines={[ctx.text]} />}
       </Group>}
       {p.plan.length > 0 && (

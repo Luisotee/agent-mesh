@@ -751,6 +751,12 @@ func (r Reader) Waiting(toID string) ([]*v1.Message, error) {
 		ORDER BY w.created_at, w.message_id`, []any{toID}, func() *v1.Message { return &v1.Message{} })
 }
 
+// WaitingFrom returns the plans and questions an agent sent that no answer has followed, oldest first.
+func (r Reader) WaitingFrom(fromID string) ([]*v1.Message, error) {
+	return scanAll(r, `SELECT m.data FROM waiting w JOIN messages m ON m.id = w.message_id WHERE w.from_id = ?
+		ORDER BY w.created_at, w.message_id`, []any{fromID}, func() *v1.Message { return &v1.Message{} })
+}
+
 // waitingBackfillKey marks that the `waiting` table was filled from the messages stored before it existed.
 const waitingBackfillKey = "waiting_backfill"
 

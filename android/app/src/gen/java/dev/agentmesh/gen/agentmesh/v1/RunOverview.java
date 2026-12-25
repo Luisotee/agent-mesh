@@ -778,7 +778,7 @@ public  final class RunOverview extends
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.OverviewAgent> idle_;
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -789,7 +789,7 @@ public  final class RunOverview extends
   }
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -800,7 +800,7 @@ public  final class RunOverview extends
   }
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -811,7 +811,7 @@ public  final class RunOverview extends
   }
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -822,7 +822,7 @@ public  final class RunOverview extends
   }
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -841,7 +841,7 @@ public  final class RunOverview extends
 
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -854,7 +854,7 @@ public  final class RunOverview extends
   }
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -866,7 +866,7 @@ public  final class RunOverview extends
   }
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -879,7 +879,7 @@ public  final class RunOverview extends
   }
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -892,7 +892,7 @@ public  final class RunOverview extends
   }
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -902,7 +902,7 @@ public  final class RunOverview extends
   }
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2700,7 +2700,7 @@ public  final class RunOverview extends
 
     /**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2712,7 +2712,7 @@ public  final class RunOverview extends
     }
     /**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2722,7 +2722,7 @@ public  final class RunOverview extends
       return instance.getIdleCount();
     }/**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2733,7 +2733,7 @@ public  final class RunOverview extends
     }
     /**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2746,7 +2746,7 @@ public  final class RunOverview extends
     }
     /**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2760,7 +2760,7 @@ public  final class RunOverview extends
     }
     /**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2772,7 +2772,7 @@ public  final class RunOverview extends
     }
     /**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2785,7 +2785,7 @@ public  final class RunOverview extends
     }
     /**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2798,7 +2798,7 @@ public  final class RunOverview extends
     }
     /**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2812,7 +2812,7 @@ public  final class RunOverview extends
     }
     /**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2825,7 +2825,7 @@ public  final class RunOverview extends
     }
     /**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -2837,7 +2837,7 @@ public  final class RunOverview extends
     }
     /**
      * <pre>
-     * The other live agents: idle, waiting for a task, or reported.
+     * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
