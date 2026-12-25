@@ -461,7 +461,8 @@ func (d *Daemon) titleRun(ctx context.Context, runID string) (called bool) {
 	r := d.store.Read(ctx)
 	model := d.titleModelName(r)
 	run, err := r.GetRun(runID)
-	if err != nil || model == "" || run.TitleSource != "auto" && run.TitleSource != "ai" && run.TitleSource != "lead" {
+	// The apps call the setup run by its own name.
+	if err != nil || model == "" || run.Setup || run.TitleSource != "auto" && run.TitleSource != "ai" && run.TitleSource != "lead" {
 		return false
 	}
 	agents, err := r.ListAgents(runID)
@@ -481,8 +482,13 @@ func (d *Daemon) titleRun(ctx context.Context, runID string) (called bool) {
 			if now := readTitleState(t.Reader, runID); now.LeadAt != leadAt {
 				st.LeadAt, st.At, st.Seq, st.Msg, st.Workers = now.LeadAt, now.At, now.Seq, now.Msg, now.Workers
 			}
-			if err := putTitleState(t, runID, st); err != nil {
+			// Most looks find nothing new: only a change is written.
+			if b, err := json.Marshal(st); err != nil {
 				return err
+			} else if old, _ := t.Reader.Meta(titleMetaPrefix + runID); old != string(b) {
+				if err := t.PutMeta(titleMetaPrefix+runID, string(b)); err != nil {
+					return err
+				}
 			}
 			// A rename while the model ran wins, and so does a title it only repeated.
 			if title == "" || cur.TitleSource != run.TitleSource || cur.Title != run.Title ||
