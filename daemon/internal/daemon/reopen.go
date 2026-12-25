@@ -1098,7 +1098,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, effort, "approving "+a.Name, isReviewer(a)); err != nil {
 			return err
 		}
-		if reopen && d.isLocal(a.Kind, model) {
+		if reopen {
 			if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
 				return err
 			}
@@ -1473,9 +1473,6 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			if !d.goAllowed(tx.Reader, model) {
 				return d.goRefusal(tx.Reader, model)
 			}
-			if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
-				return err
-			}
 			// A repo set against free models (freemodels.go) is moved onto none, named or by the `free` family.
 			if off := d.freeOffAgent(tx.Reader, a); off != "" {
 				if err := d.checkNotFree(a.Repo, off, model); err != nil {
@@ -1694,10 +1691,8 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		if (account != wasAccount || model != was || effort != wasEffort) && !d.loginOffers(a.Kind, account, model, orDefault(effort, namedEffort)) {
 			return loginLacks(d, tx.Reader, a.Kind, account, model, effort) // the launch would fail once its process is closed
 		}
-		if d.isLocal(a.Kind, model) {
-			if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
-				return err
-			}
+		if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
+			return err
 		}
 		if out.Reopen, err = requestReopen(tx, a, model, effort, deny, why, m.Why); err != nil {
 			return err
@@ -2620,10 +2615,8 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			}
 		}
 	}
-	if d.isLocal(a.Kind, model) {
-		if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
-			return nil, err
-		}
+	if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
+		return nil, err
 	}
 	rv, err := requestReopen(tx, a, model, effort, deny, "resumed", spec.why)
 	if err != nil {

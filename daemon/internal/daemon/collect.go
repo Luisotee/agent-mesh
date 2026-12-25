@@ -170,11 +170,6 @@ func settleSingleMember(tx *store.Tx, a *v1.Agent, status v1.AskMemberStatus, ty
 	return nil
 }
 
-// settleSingleRetired closes a retired agent's still-pending member on its non-collected ask record.
-func settleSingleRetired(tx *store.Tx, a *v1.Agent) error {
-	return settleSingleMember(tx, a, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "retired", "was retired before it answered")
-}
-
 // settleOverdueAsks is the pass over the open collected asks: a pending member whose agent was stopped (retired)
 // without reporting settles as retired, and once the deadline has passed every one still pending settles as not
 // answered, so a round whose member went silent still ends, with what came in. A member that reported without an answer
@@ -371,7 +366,7 @@ func (d *Daemon) settleReport(tx *store.Tx, c *collectRef, typ v1.MessageType, b
 // recordSingleReport marks a single reviewer's, asker's or researcher's pending member on its non-collected ask
 // when it sends `done` (ANSWERED) or `failed` (SETTLED) to the agent that asked it. A single ask is no collected
 // round (its report rings the asker directly), so nothing else settles its member; `workerRoundsUsed`, `reviewedPR`
-// and `mesh asks` read the status. The newest still-pending member of the agent wins (an agent asked again has one
+// and `mesh asks` read the status. The newest member of the agent with no answer wins (an agent asked again has one
 // ask per time).
 func recordSingleReport(tx *store.Tx, reporter, caller *v1.Agent, typ v1.MessageType, body string) error {
 	want := v1.AskKind_ASK_KIND_REVIEW
@@ -394,7 +389,9 @@ func recordSingleReport(tx *store.Tx, reporter, caller *v1.Agent, typ v1.Message
 			continue
 		}
 		for _, m := range a.Members {
-			if m.AgentId == reporter.Id && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+			// One whose process was lost may be resumed and answer after all.
+			lost := m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_LOST || m.Type == "retired"
+			if m.AgentId == reporter.Id && (m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING || lost) {
 				if typ == v1.MessageType_MESSAGE_TYPE_FAILED {
 					m.Status, m.Type, m.Line = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "failed", orDefault(lineOf(body), "failed without an answer")
 				} else {
