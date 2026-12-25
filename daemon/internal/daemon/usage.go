@@ -94,6 +94,7 @@ type usageState struct {
 	codexFailed   map[string]time.Time            // account -> last failed app-server probe (backoff, as Claude's usage failures)
 	grokRates     map[string]*grokRateReading     // account -> last `grok usage --json` reading (Grok Build's weekly pool)
 	grokFailed    map[string]time.Time            // account -> last failed grok usage probe (backoff, as Codex's)
+	loginListings map[string]loginListing         // Codex and Grok Build: (kind, account) -> the models that login lists (login_models.go)
 	agyListFailed map[string]time.Time            // account -> last failed `agy models` probe (a pick's warm-up backs off)
 	refreshed     map[string]time.Time            // kind+account -> when the cost ranking last asked for a stale meter's refresh
 }
@@ -795,9 +796,7 @@ func (d *Daemon) resolveAgyModelDisplay(ctx context.Context, model, effort strin
 // warmUsage pre-fetches vendor usage and resolves model display names outside store.Write so pick()/reserveCheck()
 // never shell out or hit the network under SQLite's writer lock. Skipped when no reserve is set.
 func (d *Daemon) warmUsage(ctx context.Context, r store.Reader, kind, account string, extra ...agyResolveKey) {
-	if kind == agy.Kind {
-		d.warmAgyListings(ctx, r)
-	}
+	d.warmLoginListings(ctx, r, kind)
 	// Go's meter backs the group hold and the stall check, not only the reserve, so it is warmed whatever the plan's
 	// reserve is (its shipped 100 means "may run out" but a lockout still holds every Go model).
 	if kind == opencode.Kind && d.installed(opencode.Kind) {

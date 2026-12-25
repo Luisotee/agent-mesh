@@ -310,8 +310,8 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 				account = acct
 			}
 		}
-		if pickPin != "" && kind == agy.Kind && !d.agyAccountOffers(account, model, eff) {
-			return "", "", "", "", invalid("%s is not listed by agy at %s on the account it is pinned to (`agy models`)", model, eff)
+		if pickPin != "" && !d.loginOffers(kind, account, model, orDefault(eff, namedEffort)) {
+			return "", "", "", "", loginLacks(d, r, kind, account, model, eff)
 		}
 		if until, _, err := d.modelHoldFor(r, kind, account, model, d.now()); err == nil && !until.IsZero() {
 			note = withNote(note, heldPickNote(model, until, d.now()))
@@ -1690,6 +1690,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, d.courierResumeNote(tx.Reader, a)); err != nil {
 				return err
 			}
+		}
+		if (account != wasAccount || model != was || effort != wasEffort) && !d.loginOffers(a.Kind, account, model, orDefault(effort, namedEffort)) {
+			return loginLacks(d, tx.Reader, a.Kind, account, model, effort) // the launch would fail once its process is closed
 		}
 		if d.isLocal(a.Kind, model) {
 			if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
