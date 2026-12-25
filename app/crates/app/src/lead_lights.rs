@@ -60,8 +60,6 @@ struct Flight {
     light: Option<Duration>,
     /// One of too many: its trace is dashed.
     extra: bool,
-    /// The way its light set out on. Where a row has moved since, the light is over and the trace is on the new way.
-    way: Rc<RefCell<Vec<Leg>>>,
 }
 
 /// What a lead's row says of the last message to or from another.
@@ -194,11 +192,6 @@ impl Ground {
     }
 }
 
-fn same(a: &[Leg], b: &[Leg]) -> bool {
-    let near = |p: Point<Pixels>, q: Point<Pixels>| (p.x - q.x).abs() < px(1.) && (p.y - q.y).abs() < px(1.);
-    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| near(a.0, b.0) && near(a.1, b.1))
-}
-
 impl Shell {
     fn ground(&self) -> Ground {
         Ground { rows: self.spots.clone(), tiles: self.tiles.clone(), rail: self.lead_lights.rail.clone(), pane: self.lead_lights.pane.clone() }
@@ -304,11 +297,11 @@ impl LeadLights {
         }
         self.told.insert(to.agent.clone(), told(&from, false));
         let mut redraws = vec![since - now, LASTS];
-        if let Some(way) = way {
+        if way.is_some() {
             // The line is one for both directions.
             self.flights.retain(|f| !pair(f) && !(f.from.agent == to.agent && f.to.agent == from.agent));
             if self.flights.len() < TRACES {
-                self.flights.push(Flight { from, to, at: now, light, extra, way: Rc::new(RefCell::new(way.legs)) });
+                self.flights.push(Flight { from, to, at: now, light, extra });
                 if !still {
                     redraws.extend([COMES, since - now + SETTLES, LASTS - GOES]);
                 }
@@ -324,15 +317,12 @@ impl Flight {
     fn draw(&self, ground: &Ground, origin: Point<Pixels>, cx: &App) -> Vec<AnyElement> {
         let Some(way) = ground.way(&self.from, &self.to) else { return Vec::new() };
         let now = motion::now(cx);
-        let stands = same(&self.way.borrow(), &way.legs);
-        if !stands {
-            // Never again on the old way, should the row come back to it.
-            self.way.borrow_mut().clear();
-        }
         let lands = self.at + self.light.unwrap_or_default();
-        let mut out = self.trace(&way, now >= lands || !stands, origin, cx);
-        if self.light.is_some() && now < lands && stands {
-            out.extend(lights::along(&way.legs, self.at, origin, &[Part::Glow(self.to.color), Part::Tail(self.from.color), Part::Head(Rail::of(cx).fg)], cx));
+        let mut out = self.trace(&way, now >= lands, origin, cx);
+        // Where a row has moved since (a lead that is written to often goes to work, and changes its place), both go on, on
+        // the new way.
+        if let Some(over) = self.light.filter(|_| now < lands) {
+            out.extend(lights::along(&way.legs, self.at, over, origin, &[Part::Glow(self.to.color), Part::Tail(self.from.color), Part::Head(Rail::of(cx).fg)], cx));
         }
         out
     }
@@ -359,8 +349,10 @@ impl Flight {
         let (dot, tail) = (end(last, way.cuts[1], 3.5), end(first, way.cuts[0], 2.2));
         let shade = |from: f32, to: f32| {
             format!(
-                r#"<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" y1="{:.1}" x2="0" y2="{:.1}"><stop offset="0" stop-opacity="{from}"/><stop offset="1" stop-opacity="{to}"/></linearGradient></defs><path d="{line}" fill="none" stroke="url(#s)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"{dash}/>"#,
+                r#"<defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}"><stop offset="0" stop-opacity="{from}"/><stop offset="1" stop-opacity="{to}"/></linearGradient></defs><path d="{line}" fill="none" stroke="url(#s)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"{dash}/>"#,
+                f32::from(first.x - low.x),
                 f32::from(first.y - low.y),
+                f32::from(last.x - low.x),
                 f32::from(last.y - low.y),
             )
         };

@@ -114,11 +114,53 @@ export function LeadBadges({ at, leads, className }: { at: HostLists; leads: Lea
 }
 
 /** At most this many lights run at once, and one from a sender to a receiver: of a burst, the rest are not shown at all. */
-const AT_ONCE = 3
+export const AT_ONCE = 3
 /** A message older than this is one caught up on, not one just sent. */
-const OLD_MS = 10_000
+export const OLD_MS = 10_000
 
-type Point = [number, number]
+export type Point = [number, number]
+
+export type Leg = [Point, Point]
+
+const lengthOf = ([a, b]: Leg) => Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1])
+/** How long a light takes along these stretches, in milliseconds. */
+export const travel = (legs: Leg[]) => Math.min(1500, Math.max(700, (legs.reduce((n, l) => n + lengthOf(l), 0) / 360) * 1000))
+
+/** How far a light reaches to its sides (its glow) and past the ends of a stretch. */
+const SIDE = 8
+const HEAD = 4
+
+/**
+ * A light on its way along straight stretches in `box`. Each has a light of its own that shows nothing past its ends, so
+ * the tail never cuts a corner. `done` is called when it arrives; what is returned ends it before.
+ */
+export function comet(box: HTMLElement, legs: Leg[], done: () => void, { tail, glow, over = travel(legs), gone = 0 }: { tail?: string; glow?: string; over?: number; /** How long it is under way already. */ gone?: number } = {}): () => void {
+  const whole = legs.reduce((n, l) => n + lengthOf(l), 0)
+  let delay = 0
+  const parts = legs.map((leg) => {
+    const [[x, y], [toX, toY]] = leg
+    const [wide, high] = x === toX ? [SIDE, HEAD] : [HEAD, SIDE]
+    const [left, top] = [Math.min(x, toX) - wide, Math.min(y, toY) - high]
+    const clip = document.createElement('span')
+    clip.className = 'absolute overflow-hidden'
+    Object.assign(clip.style, { left: `${left}px`, top: `${top}px`, width: `${Math.abs(toX - x) + 2 * wide}px`, height: `${Math.abs(toY - y) + 2 * high}px` })
+    clip.innerHTML = '<span class="absolute top-0 left-0 h-2 w-[34px] origin-[30px_4px] opacity-0"><span class="absolute top-[2.5px] left-0 h-[3px] w-[30px] rounded-full bg-linear-to-r from-transparent to-(--tail)"></span><span class="absolute top-0 right-0 size-2 rounded-full bg-foreground"></span></span>'
+    const light = clip.firstElementChild as HTMLElement
+    light.style.setProperty('--tail', tail ?? 'color-mix(in oklab, var(--foreground) 60%, transparent)')
+    if (glow) (light.lastElementChild as HTMLElement).style.boxShadow = `0 0 5px 1px ${glow}`
+    box.append(clip)
+    const turn = Math.atan2(toY - y, toX - x)
+    const at = ([px, py]: Point) => ({ opacity: 1, transform: `translate(${px - left - 30}px, ${py - top - HEAD}px) rotate(${turn}rad)` })
+    const duration = (over * lengthOf(leg)) / whole
+    const run = light.animate([at(leg[0]), at(leg[1])], { delay, duration, easing: 'linear' })
+    run.currentTime = gone
+    delay += duration
+    return { clip, run }
+  })
+  const end = () => (parts.forEach((p) => (p.run.cancel(), p.clip.remove())), done())
+  parts.at(-1)!.run.onfinish = end
+  return end
+}
 
 /** The way along the tree from one agent's row to another's: up from each to the first row above both. */
 function way(root: HTMLElement, from: string, to: string): Point[][] | undefined {
@@ -176,18 +218,8 @@ export function Lights({ at }: { at: HostLists }) {
       if (age > OLD_MS || m.from.id === m.toId || flying.has(pair) || s.agents[m.from.id]?.runId !== s.agents[m.toId]?.runId) return
       const legs = way(root, m.from.id, m.toId)?.filter(([a, b]) => a![0] !== b![0] || a![1] !== b![1])
       if (!legs?.length) return
-      const length = legs.reduce((n, [a, b]) => n + Math.abs(b![0] - a![0]) + Math.abs(b![1] - a![1]), 0)
-      const light = document.createElement('span')
-      light.className = 'absolute top-0 left-0 h-2 w-[34px] [offset-anchor:30px_4px] [offset-rotate:auto]'
-      light.innerHTML = '<span class="absolute top-[2.5px] left-0 h-[3px] w-[30px] rounded-full bg-linear-to-r from-transparent to-foreground/60"></span><span class="absolute top-0 right-0 size-2 rounded-full bg-foreground"></span>'
-      light.style.offsetPath = `path('${legs.map(([a, b]) => `M ${a![0]} ${a![1]} L ${b![0]} ${b![1]}`).join(' ')}')`
-      box.current!.append(light)
       flying.add(pair)
-      const run = light.animate([{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: Math.min(1500, Math.max(700, (length / 360) * 1000)), easing: 'linear' })
-      run.onfinish = run.oncancel = () => {
-        light.remove()
-        flying.delete(pair)
-      }
+      comet(box.current!, legs as Leg[], () => flying.delete(pair))
     })
   }, [at.host])
   return <div ref={box} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />

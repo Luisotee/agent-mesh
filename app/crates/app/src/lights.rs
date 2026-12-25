@@ -143,7 +143,7 @@ fn way(from: &str, to: &str, rows: &HashMap<String, Spot>) -> Vec<Leg> {
 
 fn flight(f: &Flight, drawn: &Drawn, color: Hsla, cx: &App) -> Vec<AnyElement> {
     let way = way(&f.from, &f.to, &drawn.rows);
-    along(&way, f.at, drawn.origin, &[Part::Tail(color), Part::Head(color)], cx)
+    along(&way, f.at, travel(&way), drawn.origin, &[Part::Tail(color), Part::Head(color)], cx)
 }
 
 fn length((a, b): &Leg) -> f32 {
@@ -163,10 +163,9 @@ pub enum Part {
     Head(Hsla),
 }
 
-/// A light of `parts` that left at `start` along `way`, in a box that begins at `origin`.
-pub fn along(way: &[Leg], start: Instant, origin: Point<Pixels>, parts: &[Part], cx: &App) -> Vec<AnyElement> {
+/// A light of `parts` that left at `start` along `way` and takes `over`, in a box that begins at `origin`.
+pub fn along(way: &[Leg], start: Instant, over: Duration, origin: Point<Pixels>, parts: &[Part], cx: &App) -> Vec<AnyElement> {
     let whole: f32 = way.iter().map(length).sum();
-    let over = travel(way);
     // The glow is wider than the head; past a stretch's ends the next one draws it.
     let wide = if parts.iter().any(|p| matches!(p, Part::Glow(_))) { GLOW } else { HEAD };
     let mut start = start;
