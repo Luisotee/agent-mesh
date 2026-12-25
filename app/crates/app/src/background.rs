@@ -194,7 +194,7 @@ impl Background {
             this.keep_drafts();
         })
         .detach();
-        let _ = handle.update(cx, |_, window, cx| theme::script_fonts(window, cx));
+        let _ = handle.update(cx, |_, window, cx| theme::speak(window, cx));
         for act in take(&mut self.then) {
             let _ = handle.update(cx, |_, window, cx| shell.update(cx, |shell, cx| act(shell, window, cx)));
         }

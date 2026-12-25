@@ -404,7 +404,7 @@ impl View {
                     if let Err(e) = lang::choose(&dir, tag) {
                         window.toast(kit::failed(&e.to_string()), cx);
                     }
-                    theme::script_fonts(window, cx);
+                    theme::speak(window, cx);
                     cx.refresh_windows();
                 }));
             }

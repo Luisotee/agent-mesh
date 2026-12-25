@@ -57,6 +57,10 @@ Rules:
 """
 
 
+# The tokens of this run, in and out, by the model that answered.
+SPENT: dict[str, list[int]] = {}
+
+
 def llm(pick: str, system: str, prompt: str, schema: dict) -> tuple[dict, str]:
     """One `mesh llm` call: the answer and the family of the model that gave it."""
     cmd = ["mesh", "llm", *shlex.split(pick), "--job", "understand", "--label", "lang:translate", "--format", "json",
@@ -65,7 +69,10 @@ def llm(pick: str, system: str, prompt: str, schema: dict) -> tuple[dict, str]:
     if run.returncode:
         raise SystemExit(f"lang.py: the call failed ({pick}): {run.stderr.strip()[-600:]}")
     reply = json.loads(run.stdout)
-    print(f"  {reply['kind']}/{reply['model']}: {reply.get('inputTokens', 0)} in, {reply.get('outputTokens', 0)} out", flush=True)
+    used = int(reply.get("inputTokens", 0)), int(reply.get("outputTokens", 0))
+    total = SPENT.setdefault(f"{reply['kind']}/{reply['model']}", [0, 0])
+    total[:] = total[0] + used[0], total[1] + used[1]
+    print(f"  {reply['kind']}/{reply['model']}: {used[0]} in, {used[1]} out", flush=True)
     return json.loads(reply["json"]), family(reply["model"])
 
 
@@ -333,6 +340,8 @@ def translate(tags: list[str], texts: list[lang.Text], out: Path, draft: str, ch
             catalog.setdefault("english", []).extend(english)
             save(path, catalog)
         save(path, catalog)
+        for model, (sent, got) in SPENT.items():
+            print(f"{tag}: the run so far: {model} {sent} in, {got} out")
         if left := [i["key"] for i in items if i["key"] not in have(catalog)]:
             print(f"{tag}: {len(left)} got no usable translation; run again")
     return 0
