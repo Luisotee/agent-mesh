@@ -19,8 +19,10 @@ use crate::theme::Rail;
 pub enum Dictation {
     #[default]
     Off,
-    /// The microphone is being opened.
-    Opening(String),
+    /// The microphone is being opened. Dropping `_call` drops the microphone as it comes.
+    Opening { key: String, agent: String, input: Entity<TextareaState>, _call: Task<()> },
+    /// The recording ended and the recorder has not handed the message over yet.
+    Stopping(String),
     Recording {
         key: String,
         voice: Voice,
@@ -59,7 +61,7 @@ impl Dictation {
         match self {
             // A failed message does not hold the microphones: a new one replaces it.
             Self::Off | Self::Failed(_) => None,
-            Self::Opening(key) | Self::Writing { key, .. } | Self::Recording { key, .. } => Some(key),
+            Self::Opening { key, .. } | Self::Stopping(key) | Self::Writing { key, .. } | Self::Recording { key, .. } => Some(key),
         }
     }
 }
@@ -120,7 +122,7 @@ impl Shell {
 
     /// Escape in the box a message records for throws it away. An open list of commands keeps the key: it closes.
     pub(crate) fn cancel_voice_key(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
-        let Dictation::Recording { agent, input, .. } = &self.dictation else { return false };
+        let (Dictation::Opening { agent, input, .. } | Dictation::Recording { agent, input, .. }) = &self.dictation else { return false };
         if !input.read(cx).focus_handle(cx).is_focused(window) {
             return false;
         }
@@ -253,11 +255,10 @@ impl Shell {
     fn start_voice(&mut self, key: String, agent: String, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
         let call = self.client.start_voice();
-        self.dictation = Dictation::Opening(key.clone());
         // The text goes there, and Escape from there throws the message away.
         input.update(cx, |input, cx| input.focus(window, cx));
-        cx.notify();
-        cx.spawn_in(window, async move |this, cx| {
+        let (to, into, of) = (agent.clone(), input.clone(), key.clone());
+        let task = cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 match answer {
@@ -276,16 +277,21 @@ impl Shell {
                 }
                 cx.notify();
             });
-        })
-        .detach();
+        });
+        self.dictation = Dictation::Opening { key: of, agent: to, input: into, _call: task };
+        cx.notify();
     }
 
     fn stop_voice(&mut self, agent: &str, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
+        // A second call (two clicks, or the limit with one) leaves the state as it is.
+        if !matches!(self.dictation, Dictation::Recording { .. }) {
+            return;
+        }
         let Dictation::Recording { key, voice, host, _limit, .. } = std::mem::take(&mut self.dictation) else { return };
         let run = self.nav.run.clone().unwrap_or_default();
         let agent = agent.to_owned();
-        // Held as `Opening` until the recorder hands the message over, so no second one starts meanwhile.
-        self.dictation = Dictation::Opening(key.clone());
+        // Holds the microphones until the recorder hands the message over, so no second one starts meanwhile.
+        self.dictation = Dictation::Stopping(key.clone());
         cx.notify();
         let place = self.place();
         cx.spawn_in(window, async move |this, cx| {
