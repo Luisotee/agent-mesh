@@ -222,7 +222,7 @@ function Step({ stage }: { stage: Stage }) {
 function Opening() {
   return (
     <div className="max-w-[36rem] max-sm:px-1">
-      <h1 className="text-[2.6rem] leading-[1.05] font-bold tracking-[-0.03em] sm:text-6xl xl:text-[4.25rem]">
+      <h1 className="text-[2.6rem] leading-[1.05] font-bold tracking-[-0.03em] sm:text-6xl xl:text-[4.25rem] [&:lang(ja)]:text-4xl sm:[&:lang(ja)]:text-5xl xl:[&:lang(ja)]:text-[3.4rem]">
         <Typed text={t("Some members get charged twice. Find out why and fix it.")} />
       </h1>
       {/* lang:ok */}

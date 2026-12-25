@@ -131,3 +131,12 @@
     @apply font-sans;
     }
 }
+
+/* Korean breaks between words, not inside them; a Japanese heading breaks between phrases where the browser can. */
+:lang(ko) body {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+:lang(ja) :is(h1, h2, h3, .text-balance) {
+  word-break: auto-phrase;
+}
