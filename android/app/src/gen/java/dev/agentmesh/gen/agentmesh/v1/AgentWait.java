@@ -17,6 +17,7 @@ public  final class AgentWait extends
   private AgentWait() {
     detail_ = "";
     from_ = "";
+    fromId_ = "";
   }
   private int bitField0_;
   public static final int KIND_FIELD_NUMBER = 1;
@@ -221,6 +222,149 @@ public  final class AgentWait extends
   private void clearUntil() {
     until_ = null;
     bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
+  public static final int COUNT_FIELD_NUMBER = 5;
+  private int count_;
+  /**
+   * <pre>
+   * How many agents, for `AGENTS`.
+   * </pre>
+   *
+   * <code>int32 count = 5 [json_name = "count"];</code>
+   * @return The count.
+   */
+  @java.lang.Override
+  public int getCount() {
+    return count_;
+  }
+  /**
+   * <pre>
+   * How many agents, for `AGENTS`.
+   * </pre>
+   *
+   * <code>int32 count = 5 [json_name = "count"];</code>
+   * @param value The count to set.
+   */
+  private void setCount(int value) {
+    
+    count_ = value;
+  }
+  /**
+   * <pre>
+   * How many agents, for `AGENTS`.
+   * </pre>
+   *
+   * <code>int32 count = 5 [json_name = "count"];</code>
+   */
+  private void clearCount() {
+
+    count_ = 0;
+  }
+
+  public static final int FROM_ID_FIELD_NUMBER = 6;
+  private java.lang.String fromId_;
+  /**
+   * <pre>
+   * The id of the agent `from` names, when it is one of this host: a client shows its title.
+   * </pre>
+   *
+   * <code>string from_id = 6 [json_name = "fromId"];</code>
+   * @return The fromId.
+   */
+  @java.lang.Override
+  public java.lang.String getFromId() {
+    return fromId_;
+  }
+  /**
+   * <pre>
+   * The id of the agent `from` names, when it is one of this host: a client shows its title.
+   * </pre>
+   *
+   * <code>string from_id = 6 [json_name = "fromId"];</code>
+   * @return The bytes for fromId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getFromIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(fromId_);
+  }
+  /**
+   * <pre>
+   * The id of the agent `from` names, when it is one of this host: a client shows its title.
+   * </pre>
+   *
+   * <code>string from_id = 6 [json_name = "fromId"];</code>
+   * @param value The fromId to set.
+   */
+  private void setFromId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    fromId_ = value;
+  }
+  /**
+   * <pre>
+   * The id of the agent `from` names, when it is one of this host: a client shows its title.
+   * </pre>
+   *
+   * <code>string from_id = 6 [json_name = "fromId"];</code>
+   */
+  private void clearFromId() {
+
+    fromId_ = getDefaultInstance().getFromId();
+  }
+  /**
+   * <pre>
+   * The id of the agent `from` names, when it is one of this host: a client shows its title.
+   * </pre>
+   *
+   * <code>string from_id = 6 [json_name = "fromId"];</code>
+   * @param value The bytes for fromId to set.
+   */
+  private void setFromIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    fromId_ = value.toStringUtf8();
+
+  }
+
+  public static final int REPORTED_FIELD_NUMBER = 7;
+  private boolean reported_;
+  /**
+   * <pre>
+   * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+   * </pre>
+   *
+   * <code>bool reported = 7 [json_name = "reported"];</code>
+   * @return The reported.
+   */
+  @java.lang.Override
+  public boolean getReported() {
+    return reported_;
+  }
+  /**
+   * <pre>
+   * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+   * </pre>
+   *
+   * <code>bool reported = 7 [json_name = "reported"];</code>
+   * @param value The reported to set.
+   */
+  private void setReported(boolean value) {
+    
+    reported_ = value;
+  }
+  /**
+   * <pre>
+   * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+   * </pre>
+   *
+   * <code>bool reported = 7 [json_name = "reported"];</code>
+   */
+  private void clearReported() {
+
+    reported_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.AgentWait parseFrom(
@@ -532,6 +676,155 @@ public  final class AgentWait extends
       return this;
     }
 
+    /**
+     * <pre>
+     * How many agents, for `AGENTS`.
+     * </pre>
+     *
+     * <code>int32 count = 5 [json_name = "count"];</code>
+     * @return The count.
+     */
+    @java.lang.Override
+    public int getCount() {
+      return instance.getCount();
+    }
+    /**
+     * <pre>
+     * How many agents, for `AGENTS`.
+     * </pre>
+     *
+     * <code>int32 count = 5 [json_name = "count"];</code>
+     * @param value The count to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCount(int value) {
+      copyOnWrite();
+      instance.setCount(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * How many agents, for `AGENTS`.
+     * </pre>
+     *
+     * <code>int32 count = 5 [json_name = "count"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCount() {
+      copyOnWrite();
+      instance.clearCount();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The id of the agent `from` names, when it is one of this host: a client shows its title.
+     * </pre>
+     *
+     * <code>string from_id = 6 [json_name = "fromId"];</code>
+     * @return The fromId.
+     */
+    @java.lang.Override
+    public java.lang.String getFromId() {
+      return instance.getFromId();
+    }
+    /**
+     * <pre>
+     * The id of the agent `from` names, when it is one of this host: a client shows its title.
+     * </pre>
+     *
+     * <code>string from_id = 6 [json_name = "fromId"];</code>
+     * @return The bytes for fromId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getFromIdBytes() {
+      return instance.getFromIdBytes();
+    }
+    /**
+     * <pre>
+     * The id of the agent `from` names, when it is one of this host: a client shows its title.
+     * </pre>
+     *
+     * <code>string from_id = 6 [json_name = "fromId"];</code>
+     * @param value The fromId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setFromId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setFromId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The id of the agent `from` names, when it is one of this host: a client shows its title.
+     * </pre>
+     *
+     * <code>string from_id = 6 [json_name = "fromId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearFromId() {
+      copyOnWrite();
+      instance.clearFromId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The id of the agent `from` names, when it is one of this host: a client shows its title.
+     * </pre>
+     *
+     * <code>string from_id = 6 [json_name = "fromId"];</code>
+     * @param value The bytes for fromId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setFromIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setFromIdBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+     * </pre>
+     *
+     * <code>bool reported = 7 [json_name = "reported"];</code>
+     * @return The reported.
+     */
+    @java.lang.Override
+    public boolean getReported() {
+      return instance.getReported();
+    }
+    /**
+     * <pre>
+     * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+     * </pre>
+     *
+     * <code>bool reported = 7 [json_name = "reported"];</code>
+     * @param value The reported to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReported(boolean value) {
+      copyOnWrite();
+      instance.setReported(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+     * </pre>
+     *
+     * <code>bool reported = 7 [json_name = "reported"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReported() {
+      copyOnWrite();
+      instance.clearReported();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AgentWait)
   }
   @java.lang.Override
@@ -553,10 +846,13 @@ public  final class AgentWait extends
             "detail_",
             "from_",
             "until_",
+            "count_",
+            "fromId_",
+            "reported_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\f\u0002\u0208" +
-              "\u0003\u0208\u0004\u1009\u0000";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+              "\u0003\u0208\u0004\u1009\u0000\u0005\u0004\u0006\u0208\u0007\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

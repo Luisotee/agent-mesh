@@ -177,7 +177,7 @@ public interface RunOverviewOrBuilder extends
 
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -186,7 +186,7 @@ public interface RunOverviewOrBuilder extends
       getIdleList();
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>
@@ -194,7 +194,7 @@ public interface RunOverviewOrBuilder extends
   dev.agentmesh.gen.agentmesh.v1.OverviewAgent getIdle(int index);
   /**
    * <pre>
-   * The other live agents: idle, waiting for a task, or reported.
+   * The other live agents, waiting (`OverviewAgent.wait` says on what) or with nothing to do.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.OverviewAgent idle = 11 [json_name = "idle"];</code>

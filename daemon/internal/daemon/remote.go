@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -710,6 +711,7 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 			byRemote[a.RemoteId] = a
 		}
 	}
+	idle := false // one of them is, on its own host
 	for remoteID, mirror := range byRemote {
 		if mirror.State == v1.AgentState_AGENT_STATE_RETIRED {
 			continue // retired here: a late answer from B must not bring the mirror back
@@ -719,6 +721,7 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 			continue
 		}
 		ra := res.Msg.Agent
+		idle = idle || ra.State == v1.AgentState_AGENT_STATE_IDLE
 		if ra.State == mirror.State && ra.StateDetail == mirror.StateDetail &&
 			ra.NeedsInput == mirror.NeedsInput && ra.Phase == mirror.Phase && ra.ExitCode == mirror.ExitCode &&
 			ra.Kind == mirror.Kind && ra.Model == mirror.Model && ra.Effort == mirror.Effort &&
@@ -762,6 +765,33 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 			return err
 		}); err != nil {
 			d.log.Debug("mirror agent state", "agent", mirror.Id, "err", err)
+		} else if ra.State != mirror.State {
+			d.mirrored.change(l.RunID, mirror.Id, d.now())
+		}
+	}
+	// What they wait on is read off this 2 s loop, as their pull requests are below.
+	if idle && d.mirrored.due(l.RunID, d.now()) {
+		mirrors, host, asked := maps.Clone(byRemote), proto.Clone(h).(*v1.Host), d.now()
+		if !d.goBG(func() {
+			defer d.mirrored.end(l.RunID)
+			bg, stop := d.stopCtx()
+			defer stop()
+			wctx, cancel := context.WithTimeout(bg, mirrorWaitsEvery)
+			defer cancel()
+			wc, err := d.dialHost(wctx, host, l.Token)
+			if err != nil {
+				d.log.Debug("mirror agent waits", "host", host.Name, "err", err)
+				return
+			}
+			defer wc.HTTP.CloseIdleConnections()
+			res, err := wc.Mesh.ListAgentWaits(wctx, connect.NewRequest(&v1.ListAgentWaitsRequest{RunId: l.RunID}))
+			if err != nil {
+				d.log.Debug("mirror agent waits", "host", host.Name, "err", err)
+				return
+			}
+			d.mirrored.take(res.Msg.Waits, mirrors, asked, d.now())
+		}) {
+			d.mirrored.end(l.RunID)
 		}
 	}
 	// B's own PR read can be slow (its `gh` calls): it runs off this 2 s loop, on a client of its own, once every
