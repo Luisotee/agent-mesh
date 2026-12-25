@@ -25,6 +25,7 @@ use super::kit::{self, Field, FormSpec, Load, Row};
 use super::{Ctx, Screen, page, unavailable};
 use crate::parts;
 use crate::theme::Rail;
+use agent_mesh_client::t;
 
 const HOW_TO: &str = "https://github.com/Luisotee/agent-mesh/blob/main/docs/configuration.md#connected-services";
 /// The rule of every project that has none of its own.
@@ -255,7 +256,7 @@ impl View {
                 let has_group = |name: &str| taken.iter().any(|x| x.here && x.path.replace('\\', "/").ends_with(&format!("/groups/{name}")));
                 let groups = groups.iter().filter(|(_, name, _)| !has_group(name)).map(|(at, _, title)| (at.clone(), format!("{title} (super project)")));
                 let repos = projects.iter().filter(|p| !has(&p.path)).map(|p| (p.path.clone(), p.name.clone()));
-                fields.push(Field::pick("project", "Project", others.into_iter().chain(groups).chain(repos)).placeholder("Choose a project"));
+                fields.push(Field::pick("project", "Project", others.into_iter().chain(groups).chain(repos)).placeholder(t!("Choose a project")));
             }
             if services.len() > 1 {
                 fields.push(Field::many("services", "Services", services.clone(), on));
@@ -492,12 +493,12 @@ impl Render for View {
                             .gap(px(4.))
                             .child(
                                 Switch::new("replace")
-                                    .label("Use these instead of Claude's own connectors")
+                                    .label(t!("Use these instead of Claude's own connectors"))
                                     .checked(list.replace_claude)
                                     .when(locked, |s| gpui_kit::component::Disableable::disabled(s, true))
                                     .on_change(set),
                             )
-                            .child(div().text_size(px(13.5)).text_color(Rail::of(cx).muted).child("Claude's own don't wait for your approval. Agents change at their next start."))
+                            .child(div().text_size(px(13.5)).text_color(Rail::of(cx).muted).child(t!("Claude's own don't wait for your approval. Agents change at their next start.")))
                             .into_any_element(),
                     );
                 }
@@ -544,7 +545,7 @@ impl SignIn {
             kit::every(window, cx, |this: &Self| Duration::from_secs(if this.waits { 2 } else { 3 }), Self::look);
             Self { host, id: login.id, url: login.url, waits: login.waits, before: None, back, busy: false, typed: false, failed: false, error: String::new(), done: std::rc::Rc::new(done) }
         });
-        window.open_dialog(cx, move |dialog, _, _| dialog.title("Finish in the browser").w(px(480.)).child(view.clone()));
+        window.open_dialog(cx, move |dialog, _, _| dialog.title(t!("Finish in the browser")).w(px(480.)).child(view.clone()));
     }
 
     fn end(&self, note: String, window: &mut Window, cx: &mut Context<Self>) {
@@ -626,7 +627,7 @@ impl Render for SignIn {
             .child(
                 v_flex()
                     .gap(px(6.))
-                    .child(div().text_size(px(14.)).font_weight(FontWeight(620.)).child("Ended on a page that does not load?"))
+                    .child(div().text_size(px(14.)).font_weight(FontWeight(620.)).child(t!("Ended on a page that does not load?")))
                     .child(h_flex().gap(px(8.)).child(div().flex_1().child(Input::new(&self.back).aria_label("Address of the page"))).child(
                         kit::off(kit::button("finish", "Finish", None, cx), self.typed || self.back.read(cx).value().trim().is_empty()).on_click(cx.listener(|this, _, window, cx| {
                             let url = this.back.read(cx).value().trim().to_owned();
@@ -637,7 +638,7 @@ impl Render for SignIn {
                             }
                         })),
                     ))
-                    .child(div().text_size(px(13.)).text_color(rail.muted).child("Paste its whole address.")),
+                    .child(div().text_size(px(13.)).text_color(rail.muted).child(t!("Paste its whole address."))),
             )
             .when(!self.error.is_empty(), |el| el.child(div().text_color(rail.needtx).child(self.error.clone())))
     }

@@ -15,6 +15,7 @@ use gpui_kit::*;
 use super::kit::{self, Field, FormSpec, Load, Row};
 use super::{Ctx, Screen, empty, page, unavailable};
 use crate::theme::Rail;
+use agent_mesh_client::t;
 
 #[derive(Clone)]
 struct Store {
@@ -95,7 +96,7 @@ impl View {
             None => vec![
                 Field::segments("kind", "Kind", &[("env", "Variable"), ("file", "File"), ("sudo", "Sudo password")], "env"),
                 Field::line("name", "Name", "").placeholder("deploy-token"),
-                Field::line("about", "About", "").placeholder("What it is for"),
+                Field::line("about", "About", "").placeholder(t!("What it is for")),
                 Field::secret("value", "Value").when(|v| v.raw("kind") != "file"),
                 Field::text("text", "Value", 6, "").when(|v| v.raw("kind") == "file"),
             ],
@@ -139,11 +140,11 @@ impl View {
                 Field::text("allow", "Programs", 2, s.allow.join("\n")).placeholder("/usr/bin/curl").hint("One absolute path per line, on the home host."),
                 Field::line("inject", "Variable", s.inject_as.clone()).placeholder("API_TOKEN"),
                 Field::text("env", "Other variables", 1, s.env.join("\n")).placeholder("NAME=value"),
-                Field::text("run_on", "Also runs on", 1, s.run_on.join("\n")).placeholder("One of your hosts per line").hint("Empty: the home host only."),
+                Field::text("run_on", "Also runs on", 1, s.run_on.join("\n")).placeholder(t!("One of your hosts per line")).hint("Empty: the home host only."),
                 Field::switch("leads", "Leads may approve released code", s.leads_approve).hint("A repo's script at a commit of its default branch. You are told of each approval."),
             ]);
         }
-        fields.push(Field::line("kinds", "Used by", s.kinds.join(", ")).placeholder("claude, agy, opencode"));
+        fields.push(Field::line("kinds", "Used by", s.kinds.join(", ")).placeholder(t!("claude, agy, opencode")));
         let form = FormSpec { title: format!("Access to “{}”", s.name), about: "", verb: "Save", fields };
         let save = move |v: &kit::Values| {
             let call = host.api().set_secret_policy(SetSecretPolicyRequest {

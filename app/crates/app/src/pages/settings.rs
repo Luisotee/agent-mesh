@@ -25,6 +25,7 @@ use super::{Ctx, Screen, empty, loading, page, unavailable};
 use crate::palette::{Recorder, shortcut_supported};
 use crate::parts;
 use crate::theme::{self, Rail};
+use agent_mesh_client::t;
 
 /// Of parts this app doesn't have (a live dock).
 const NOT_HERE: [&str; 1] = ["app.dock.new_agents"];
@@ -98,7 +99,7 @@ pub struct View {
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         ctx.follow(cx);
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search settings"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search settings")));
         let typed = cx.subscribe(&search, |_, _, event, cx| {
             if let InputEvent::Change = event {
                 cx.notify();

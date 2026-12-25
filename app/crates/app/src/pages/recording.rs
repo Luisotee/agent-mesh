@@ -26,6 +26,7 @@ use super::{Ctx, Screen, page, unavailable};
 use crate::events::Target;
 use crate::parts;
 use crate::theme::Rail;
+use agent_mesh_client::t;
 
 /// A piece is sent every ten minutes: one that says nothing for much longer is not being recorded any more.
 const STILL: Duration = Duration::from_secs(25 * 60);
@@ -122,8 +123,8 @@ impl Render for Pill {
         };
         kit::off(parts::plain("stop-recording", 10., Some(rail.soft), cx), self.phase == Phase::Finishing)
             .flex_none()
-            .accessibility_label("Stop recording")
-            .tip("Stop recording")
+            .accessibility_label(t!("Stop recording"))
+            .tip(t!("Stop recording"))
             .on_click(cx.listener(|this, _, window, cx| stop(&this.client, window, cx)))
             .child(h_flex().h(px(34.)).px(px(11.)).gap(px(7.)).items_center().text_size(px(14.)).child(icon).child(words))
             .into_any_element()
@@ -223,7 +224,7 @@ impl View {
             });
             Meters { levels: Levels::default(), from: Levels::default(), since: Instant::now(), machine: false }
         });
-        let title = cx.new(|cx| InputState::new(window, cx).placeholder("What it is about (optional)"));
+        let title = cx.new(|cx| InputState::new(window, cx).placeholder(t!("What it is about (optional)")));
         let clock = cx.new(|cx| Clock::new(&ctx.client, 34., cx));
         let problem = ctx.client.machine_audio_problem();
         let (unfinished, opened) = (kit::kept(&ctx, "recordings.unfinished", cx), kit::kept(&ctx, "recordings", cx));
@@ -323,7 +324,7 @@ impl View {
                         .child(self.clock.clone())
                         .child(div().flex_1().min_w_0().text_color(rail.muted).child(if finishing { "Sending the rest".to_owned() } else { words.join(" · ") }))
                         .when(!finishing, |el| {
-                            el.child(kit::main_button("stop", "Stop", Some(IconName::Square), cx).accessibility_label("Stop recording").on_click(move |_, window, cx| stop(&client, window, cx)))
+                            el.child(kit::main_button("stop", "Stop", Some(IconName::Square), cx).accessibility_label(t!("Stop recording")).on_click(move |_, window, cx| stop(&client, window, cx)))
                         }),
                 )
                 .when(!finishing, |el| el.child(self.meters.clone()))
@@ -335,7 +336,7 @@ impl View {
         let machine = match &self.no_machine.value {
             Some(Some(why)) => div().text_size(px(14.)).text_color(rail.muted).child(why.clone()).into_any_element(),
             Some(None) => Switch::new("machine")
-                .label("Record what this computer plays too")
+                .label(t!("Record what this computer plays too"))
                 .checked(self.machine)
                 .on_change(cx.listener(|this, on: &bool, _, cx| {
                     this.machine = *on;
@@ -428,7 +429,7 @@ impl View {
                 title: format!("Open “{title}” elsewhere"),
                 about: "A new agent there gets the transcript.",
                 verb: "Open",
-                fields: vec![Field::pick("to", "Project", options).placeholder("Choose a project")],
+                fields: vec![Field::pick("to", "Project", options).placeholder(t!("Choose a project"))],
             };
             let (api, shell, at) = (host.api().clone(), this.ctx.shell.clone(), host.clone());
             let save = move |v: &kit::Values| {
@@ -455,7 +456,7 @@ impl View {
             if labels.is_empty() {
                 return window.toast(Toast::said("The transcript names no speaker."), cx);
             }
-            let fields = labels.iter().map(|label| Field::line(label.clone(), label.clone(), "").placeholder("Name")).collect();
+            let fields = labels.iter().map(|label| Field::line(label.clone(), label.clone(), "").placeholder(t!("Name"))).collect();
             let save = move |v: &kit::Values| {
                 let names: std::collections::HashMap<String, String> = labels.iter().map(|label| (label.clone(), v.text(label))).filter(|(_, name)| !name.is_empty()).collect();
                 if names.is_empty() {

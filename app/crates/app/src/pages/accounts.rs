@@ -18,6 +18,7 @@ use crate::parts;
 use crate::terminal_view::TerminalPane;
 use crate::theme::Rail;
 use crate::toast::Toasting as _;
+use agent_mesh_client::{t, tn};
 
 /// A sign-in under way: whose, its link, and its terminal.
 struct Login {
@@ -32,29 +33,29 @@ pub struct View {
 }
 
 fn name_of(a: &Account) -> String {
-    if a.id.is_empty() { "Your own login".to_owned() } else { a.name.clone() }
+    if a.id.is_empty() { t!("Your own login").to_owned() } else { a.name.clone() }
 }
 
 /// The command that signs the user's own login in, to run where the host runs.
 fn login_command(cli: &str) -> &'static str {
     match cli {
-        "claude" => "claude auth login",
-        "agy" => "agy login",
-        "opencode" => "opencode auth login",
-        "copilot" => "copilot login",
-        "codex" => "codex login",
-        _ => "grok login",
+        "claude" => "claude auth login",     // lang:ok: CLI login command
+        "agy" => "agy login",                // lang:ok: CLI login command
+        "opencode" => "opencode auth login", // lang:ok: CLI login command
+        "copilot" => "copilot login",        // lang:ok: CLI login command
+        "codex" => "codex login",            // lang:ok: CLI login command
+        _ => "grok login",                   // lang:ok: CLI login command
     }
 }
 
 /// The host opens no login for the user's own account: shows the command to copy.
 fn how_to_log_in(cli: &str, window: &mut Window, cx: &mut App) {
-    let (title, command) = (format!("Log in to {}", cli_name(cli)), login_command(cli));
+    let (title, command) = (t!("Log in to {cli}", cli = cli_name(cli)), login_command(cli));
     window.open_dialog(cx, move |dialog, _, cx| {
         dialog.title(title.clone()).w(px(540.)).child(
             v_flex()
                 .gap(px(12.))
-                .child(div().child("Run this in a terminal on the computer agent-mesh runs on:"))
+                .child(div().child(t!("Run this in a terminal on the computer agent-mesh runs on:")))
                 .child(h_flex().items_center().gap(px(8.)).child(kit::exactly(command, cx).flex_1()).child(Clipboard::new("copy-login").value(command))),
         )
     });
@@ -90,16 +91,16 @@ impl View {
     fn add(host: Host, kind: String, count: usize, me: WeakEntity<Self>, window: &mut Window, cx: &mut App) {
         // The host binds OpenCode's accounts by a key, every other CLI's by a login in a home of its own.
         let home = kind != "opencode";
-        let mut fields = vec![Field::line("name", "Name", format!("Account {}", count + 2)), Field::switch("paid", "Paid plan", false)];
+        let mut fields = vec![Field::line("name", t!("Name"), t!("Account {n}", n = count + 2)), Field::switch("paid", t!("Paid plan"), false)];
         if kind == "agy" {
-            fields.push(Field::note("agent-mesh never switches Antigravity accounts by itself: Google suspends accounts that do."));
+            fields.push(Field::note(t!("agent-mesh never switches Antigravity accounts by itself: Google suspends accounts that do.")));
         }
-        let form = FormSpec { title: format!("Add a {} account", cli_name(&kind)), about: "", verb: "Add", fields };
+        let form = FormSpec { title: t!("Add a {cli} account", cli = cli_name(&kind)), about: "", verb: t!("Add"), fields };
         let (save_host, cli) = (host.clone(), kind.clone());
         let save = move |v: &kit::Values| {
             let name = v.text("name");
             if name.is_empty() {
-                return Err("Enter a name.".into());
+                return Err(t!("Enter a name.").into());
             }
             let provider = if cli == "opencode" { "opencode-go" } else { "" };
             let method = if home { "home" } else { "key" };
@@ -118,11 +119,11 @@ impl View {
 
     fn set_key(host: &Host, a: &Account, window: &mut Window, cx: &mut App) {
         let (host, cli, id) = (host.clone(), a.cli.clone(), a.id.clone());
-        let form = FormSpec { title: format!("Key of “{}”", a.name), about: "Kept on the host and never shown again.", verb: "Save", fields: vec![Field::secret("key", "API key")] };
+        let form = FormSpec { title: t!("Key of \u{201c}{name}\u{201d}", name = a.name), about: t!("Kept on the host and never shown again."), verb: t!("Save"), fields: vec![Field::secret("key", t!("API key"))] };
         let save = move |v: &kit::Values| {
             let key = v.text("key");
             if key.is_empty() {
-                return Err("Enter the key.".into());
+                return Err(t!("Enter the key.").into());
             }
             kit::sent(written(&host, host.api().set_account_key(SetAccountKeyRequest { cli: cli.clone(), id: id.clone(), key, ..Default::default() })))
         };
@@ -131,11 +132,11 @@ impl View {
 
     fn rename(host: &Host, a: &Account, window: &mut Window, cx: &mut App) {
         let (host, cli, id) = (host.clone(), a.cli.clone(), a.id.clone());
-        let form = FormSpec { title: format!("Rename “{}”", a.name), about: "", verb: "Rename", fields: vec![Field::line("name", "Name", a.name.clone())] };
+        let form = FormSpec { title: t!("Rename \u{201c}{name}\u{201d}", name = a.name), about: "", verb: t!("Rename"), fields: vec![Field::line("name", t!("Name"), a.name.clone())] };
         let save = move |v: &kit::Values| {
             let name = v.text("name");
             if name.is_empty() {
-                return Err("Enter a name.".into());
+                return Err(t!("Enter a name.").into());
             }
             kit::sent(written(&host, host.api().update_account(UpdateAccountRequest { cli: cli.clone(), id: id.clone(), name, ..Default::default() })))
         };
@@ -151,7 +152,7 @@ impl View {
                 this.login = Some(Login { name, url: answer.url, terminal });
                 cx.notify();
             }
-            Err(e) => window.toast(kit::failed(&format!("No terminal: {e}")), cx),
+            Err(e) => window.toast(kit::failed(&t!("No terminal: {error}", error = e)), cx),
         });
     }
 
@@ -163,24 +164,25 @@ impl View {
         let key = format!("{}-{}", a.cli, a.id);
         let mut row = Row::with(parts::vendor_mark(look::vendor(&a.cli, ""), 18.), name.clone());
         match a.auth() {
-            AccountAuth::In => row = row.chip(kit::tinted("signed in", rail.done, cx)),
-            AccountAuth::Out => row = row.chip(kit::tinted("not signed in", rail.needtx, cx)),
+            AccountAuth::In => row = row.chip(kit::tinted(t!("signed in"), rail.done, cx)),
+            AccountAuth::Out => row = row.chip(kit::tinted(t!("not signed in"), rail.needtx, cx)),
             _ => {}
         }
         if !own {
-            row = row.chip(kit::chip(if a.paid { "paid" } else { "free" }, cx));
+            row = row.chip(kit::chip(if a.paid { t!("paid") } else { t!("free") }, cx));
         }
         if a.in_use > 0 {
-            row = row.chip(kit::chip(format!("{} agent{}", a.in_use, if a.in_use == 1 { "" } else { "s" }), cx));
+            row = row.chip(kit::chip(tn!("{n} agent", "{n} agents", a.in_use), cx));
         }
         let vendor = Vendor::of_cli(&a.cli);
         if let Some(window) = state.usage.as_ref().and_then(|u| u.quotas.iter().find(|q| q.vendor == vendor && q.account == a.id)).and_then(|q| q.worst()) {
-            row = row.line(format!("{:.0}% used", window.used));
+            row = row.line(t!("{percent}% used", percent = format!("{:.0}", window.used)));
         }
         if !own {
             for (word, icon, to, can) in [("up", IconName::ArrowUp, place.saturating_sub(1), place > 0), ("down", IconName::ArrowDown, place + 1, place + 1 < added)] {
                 let (cli, id) = (a.cli.clone(), a.id.clone());
-                let button = kit::icon_button(SharedString::from(format!("{word}-{key}")), icon, format!("Move {name} {word}"), cx).on_click(cx.listener(move |this, _, window, cx| {
+                let tip = if word == "up" { t!("Move {name} up", name = name) } else { t!("Move {name} down", name = name) };
+                let button = kit::icon_button(SharedString::from(format!("{word}-{key}")), icon, tip, cx).on_click(cx.listener(move |this, _, window, cx| {
                     let Some(host) = &this.ctx.host else { return };
                     // Positions count from 1 among the added accounts.
                     let position = i32::try_from(to + 1).unwrap_or(i32::MAX);
@@ -193,11 +195,11 @@ impl View {
         let by_login = a.method != "key";
         let account = a.clone();
         let (verb, icon) = match (own, by_login) {
-            (true, _) => ("How to log in", IconName::Terminal),
-            (_, true) => ("Log in", IconName::LogIn),
-            _ => ("Set key", IconName::KeyRound),
+            (true, _) => (t!("How to log in"), IconName::Terminal),
+            (_, true) => (t!("Log in"), IconName::LogIn),
+            _ => (t!("Set key"), IconName::KeyRound),
         };
-        let sign = kit::button(SharedString::from(format!("sign-{key}")), verb, Some(icon), cx).accessibility_label(SharedString::from(format!("{verb}: {} {name}", cli_name(&a.cli)))).on_click(
+        let sign = kit::button(SharedString::from(format!("sign-{key}")), verb, Some(icon), cx).accessibility_label(SharedString::from(t!("{verb}: {cli} {name}", verb = verb, cli = cli_name(&a.cli), name = name))).on_click(
             cx.listener(move |this, _, window, cx| {
                 if own {
                     how_to_log_in(&account.cli, window, cx);
@@ -214,16 +216,16 @@ impl View {
             row = row.action(kit::more(SharedString::from(format!("more-{key}")), &name, cx, move |menu, _, _| {
                 let (rename_host, plan_host, remove_host) = (host.clone(), host.clone(), host.clone());
                 let (renamed, planned, removed) = (account.clone(), account.clone(), account.clone());
-                menu.item(PopupMenuItem::new("Rename").on_click(move |_, window, cx| Self::rename(&rename_host, &renamed, window, cx)))
-                    .item(PopupMenuItem::new(if planned.paid { "Mark as free" } else { "Mark as paid" }).on_click(move |_, window, cx| {
+                menu.item(PopupMenuItem::new(t!("Rename")).on_click(move |_, window, cx| Self::rename(&rename_host, &renamed, window, cx)))
+                    .item(PopupMenuItem::new(if planned.paid { t!("Mark as free") } else { t!("Mark as paid") }).on_click(move |_, window, cx| {
                         let plan = if planned.paid { AccountPlan::Free } else { AccountPlan::Paid };
                         let update = UpdateAccountRequest { cli: planned.cli.clone(), id: planned.id.clone(), plan: plan as i32, ..Default::default() };
                         let call = written(&plan_host, plan_host.api().update_account(update));
                         kit::go(call, window, cx, |_, _, _| {});
                     }))
-                    .item(PopupMenuItem::new("Remove").on_click(move |_, window, cx| {
+                    .item(PopupMenuItem::new(t!("Remove")).on_click(move |_, window, cx| {
                         let (host, a) = (remove_host.clone(), removed.clone());
-                        kit::confirm(format!("Remove “{}”?", a.name), "Its login or key is deleted from the host.", "Remove", window, cx, move |window, cx| {
+                        kit::confirm(t!("Remove \u{201c}{name}\u{201d}?", name = a.name), t!("Its login or key is deleted from the host."), t!("Remove"), window, cx, move |window, cx| {
                             let call = written(&host, host.api().remove_account(RemoveAccountRequest { cli: a.cli.clone(), id: a.id.clone(), ..Default::default() }));
                             kit::go(call, window, cx, |_, _, _| {});
                         });
@@ -235,8 +237,8 @@ impl View {
 
     fn signing_in(&self, login: &Login, cx: &mut Context<Self>) -> AnyElement {
         let url = login.url.clone();
-        let link = is_web_link(&url).then(|| kit::button("login-link", "Open link", Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| cx.open_url(&url)));
-        let done = kit::main_button("login-done", "Done", Some(IconName::Check), cx).on_click(cx.listener(|this, _, _, cx| {
+        let link = is_web_link(&url).then(|| kit::button("login-link", t!("Open link"), Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| cx.open_url(&url)));
+        let done = kit::main_button("login-done", t!("Done"), Some(IconName::Check), cx).on_click(cx.listener(|this, _, _, cx| {
             this.login = None;
             if let Some(host) = &this.ctx.host {
                 host.load_accounts();
@@ -263,7 +265,7 @@ impl Render for View {
         let state = self.ctx.state();
         let accounts = &state.accounts;
         if accounts.is_empty() {
-            let body = if state.synced { empty(IconName::CircleUser, "No CLI here takes accounts", cx).into_any_element() } else { loading() };
+            let body = if state.synced { empty(IconName::CircleUser, t!("No CLI here takes accounts"), cx).into_any_element() } else { loading() };
             return page(Screen::Accounts, [], body, cx);
         }
         let mut kinds: Vec<&str> = Vec::new();
@@ -281,8 +283,8 @@ impl Render for View {
                 let own = of.len() - added;
                 let rows: Vec<AnyElement> = of.iter().enumerate().map(|(i, a)| self.row(a, i.saturating_sub(own), added, cx)).collect();
                 let owned = kind.to_owned();
-                let add = kit::button(SharedString::from(format!("add-{kind}")), "Add", Some(IconName::Plus), cx)
-                    .accessibility_label(SharedString::from(format!("Add a {} account", cli_name(kind))))
+                let add = kit::button(SharedString::from(format!("add-{kind}")), t!("Add"), Some(IconName::Plus), cx)
+                    .accessibility_label(SharedString::from(t!("Add a {cli} account", cli = cli_name(kind))))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         let Some(host) = this.ctx.host.clone() else { return };
                         Self::add(host, owned.clone(), added, cx.weak_entity(), window, cx);

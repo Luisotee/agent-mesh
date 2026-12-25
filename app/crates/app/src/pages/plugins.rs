@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use super::kit::{self, Field, FormSpec, Load, Row};
 use super::{Ctx, Screen, empty, page, unavailable};
+use agent_mesh_client::t;
 
 pub struct View {
     ctx: Ctx,
@@ -39,8 +40,8 @@ impl View {
             about: "",
             verb: "Install",
             fields: vec![
-                Field::line("source", "Source", "").placeholder("Git URL, or a folder on the host"),
-                Field::line("ref", "Version", "").placeholder("Branch, tag or commit; empty is the default branch"),
+                Field::line("source", "Source", "").placeholder(t!("Git URL, or a folder on the host")),
+                Field::line("ref", "Version", "").placeholder(t!("Branch, tag or commit; empty is the default branch")),
             ],
         };
         let save = move |v: &kit::Values| {
