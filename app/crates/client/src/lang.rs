@@ -152,6 +152,11 @@ fn literal_len(template: &str) -> usize {
     template.split(['{', '}']).step_by(2).map(str::len).sum()
 }
 
+/// The tag of the language spoken; none for English.
+pub fn tag() -> Option<String> {
+    current().map(|c| c.locale.to_string())
+}
+
 fn current() -> Option<&'static Catalog> {
     *CURRENT.read().unwrap_or_else(PoisonError::into_inner)
 }
