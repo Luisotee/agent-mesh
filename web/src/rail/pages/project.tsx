@@ -18,11 +18,11 @@ import { normalizePace } from '../parts/chips'
 import { openForm } from './form'
 import { Btn, Column, Group, Problem, Row, RowsSkeleton, Section, Segments, useAct, useRead, useReadOnly, useUnreached } from './kit'
 import { ProjectPage, type Of } from './of'
-import { t } from '@/lang'
+import { en, t, tr } from '@/lang'
 
 const FREE = 'repos.no_free_models'
 const WRITE = 'projects.write_dirs'
-const NAMES = ['Violet', 'Pink', 'Sky', 'Teal', 'Lime', 'Indigo']
+const NAMES = [en('Violet'), en('Pink'), en('Sky'), en('Teal'), en('Lime'), en('Indigo')]
 const base = (path: string) => repoName(path)
 /** A settings entry names a repo by its folder or by its folder's name. */
 const names = (entry: string, repo: string) => sameRepo(entry, repo) || entry === base(repo)
@@ -49,7 +49,7 @@ function Body({ at, project: p }: Of) {
           {p.repo && <Reach host={host} repo={p.repo} locked={locked} />}
           <Super host={host} p={p} locked={locked} />
           <Group>
-            <Row icon={Compass} name="Guidance" lines={['What you told agents about this project']} actions={<Btn aria-label={t("Open the project’s guidance")} onClick={() => go({ at: 'page', page: 'guidance', sub: p.repo || `group:${p.group}` })}>{t('Open')}</Btn>} />
+            <Row icon={Compass} name={t('Guidance')} lines={[t('What you told agents about this project')]} actions={<Btn aria-label={t("Open the project’s guidance")} onClick={() => go({ at: 'page', page: 'guidance', sub: p.repo || `group:${p.group}` })}>{t('Open')}</Btn>} />
           </Group>
         </>
       )}
@@ -64,30 +64,30 @@ function Look({ host, p, locked }: { host: HostRuntime; p: Project; locked: bool
   const app = useApp()
   const onHost = useHostState(host, (s) => !!p.repo && pinsOf(s).includes(p.repo))
   const shown = useAppState((s) => !!s.pins[p.hostId]?.includes(p.repo)) || onHost
-  const rename = () => ask({ title: `Rename ${p.name}`, action: 'Rename', line: { label: 'Name', value: p.name }, run: (name) => setLook(host, p, { name: name === base(p.repo) ? '' : name }) })
+  const rename = () => ask({ title: t('Rename {name}', { name: p.name }), action: t('Rename'), line: { label: t('Name'), value: p.name }, run: (name) => setLook(host, p, { name: name === base(p.repo) ? '' : name }) })
   const keep = (on: boolean) => act(() => {
     const rest = pinsOf(host.store.getState()).filter((r) => r !== p.repo)
     if (!on) app.unpin(p.hostId, [p.repo])
     return setSetting(host.client, SHOWN, (on ? [...rest, p.repo] : rest) as JsonValue)
   })
   return (
-    <Section name="Look">
+    <Section name={t('Look')}>
       <Group>
-        {p.repo && <Row icon={TagIcon} name="Name" lines={[p.name]} actions={!locked && <Btn icon={Pencil} onClick={rename}>{t('Rename')}</Btn>} />}
-        <Row icon={Palette} name="Colour" actions={
+        {p.repo && <Row icon={TagIcon} name={t('Name')} lines={[p.name]} actions={!locked && <Btn icon={Pencil} onClick={rename}>{t('Rename')}</Btn>} />}
+        <Row icon={Palette} name={t('Colour')} actions={
           <div role="group" aria-label={t("Colour")} className="flex flex-wrap gap-1.5">
             {COLOURS.map((c, i) => {
               const on = p.colour === c
               // The one it has is taken off again: each device then picks.
               return (
-                <button key={c} type="button" aria-label={NAMES[i]} title={NAMES[i]} aria-pressed={on} disabled={off} onClick={() => act(() => setLook(host, p, { colour: on ? '' : c }))} style={{ background: `var(--tone-${i})` }} className="grid size-7 cursor-pointer place-items-center rounded-[9px] text-ink disabled:cursor-default disabled:opacity-45 coarse:size-10">
+                <button key={c} type="button" aria-label={tr(NAMES[i]!)} title={tr(NAMES[i]!)} aria-pressed={on} disabled={off} onClick={() => act(() => setLook(host, p, { colour: on ? '' : c }))} style={{ background: `var(--tone-${i})` }} className="grid size-7 cursor-pointer place-items-center rounded-[9px] text-ink disabled:cursor-default disabled:opacity-45 coarse:size-10">
                   {on && <Check aria-hidden className="size-4" />}
                 </button>
               )
             })}
           </div>
         } />
-        {p.repo && <Row icon={Pin} name="Keep in the rail" lines={['Also with nothing running']} actions={<Toggle aria-label={t("Keep in the rail")} on={shown} disabled={off} onChange={keep} />} />}
+        {p.repo && <Row icon={Pin} name={t('Keep in the rail')} lines={[t('Also with nothing running')]} actions={<Toggle aria-label={t("Keep in the rail")} on={shown} disabled={off} onChange={keep} />} />}
       </Group>
     </Section>
   )
@@ -102,10 +102,10 @@ function NewRuns({ host, repo, locked }: { host: HostRuntime; repo: string; lock
   if (!v) return mode.error ? <Problem why={mode.error} onRetry={mode.again} /> : <RowsSkeleton rows={2} />
   const off = locked || busy
   return (
-    <Section name="New runs">
+    <Section name={t('New runs')}>
       <Group>
-        <Row icon={SlidersHorizontal} name="Mode" actions={<Segments label={t("Mode")} disabled={off} value={v.projectMode || 'inherit'} options={[['inherit', 'Host’s'], ['economy', 'Economy'], ['balanced', 'Balanced'], ['quality', 'Quality']]} onPick={(x) => act(() => setMode(host.client, { repo }, x).then(mode.again))} />} />
-        <Row icon={SlidersHorizontal} name="Pace" actions={<Segments label={t("Pace")} disabled={off} value={normalizePace(v.projectPace) || 'inherit'} options={[['inherit', 'Host’s'], ['patient', 'Patient'], ['normal', 'Normal'], ['urgent', 'Urgent']]} onPick={(x) => act(() => setPace(host.client, { repo }, x).then(mode.again))} />} />
+        <Row icon={SlidersHorizontal} name={t('Mode')} actions={<Segments label={t("Mode")} disabled={off} value={v.projectMode || 'inherit'} options={[['inherit', t('Host’s')], ['economy', t('Economy')], ['balanced', t('Balanced')], ['quality', t('Quality')]]} onPick={(x) => act(() => setMode(host.client, { repo }, x).then(mode.again))} />} />
+        <Row icon={SlidersHorizontal} name={t('Pace')} actions={<Segments label={t("Pace")} disabled={off} value={normalizePace(v.projectPace) || 'inherit'} options={[['inherit', t('Host’s')], ['patient', t('Patient')], ['normal', t('Normal')], ['urgent', t('Urgent')]]} onPick={(x) => act(() => setPace(host.client, { repo }, x).then(mode.again))} />} />
       </Group>
     </Section>
   )
@@ -129,10 +129,10 @@ function Autonomy({ host, repo, locked }: { host: HostRuntime; repo: string; loc
     }
   })
   return (
-    <Section name="What you keep">
+    <Section name={t('What you keep')}>
       <Group>
-        <Row icon={SlidersHorizontal} name="Autonomy" lines={[byName.length > 0 && `${byName.map((e) => `“${e}”`).join(', ')} in the host’s settings names every project of that folder name: edit it there to lower the level.`]}
-          actions={<Segments label={t("Autonomy")} disabled={locked || busy} value={levelOf(settings, repo)} options={[['default', 'Leads decide'], ['merges', 'I merge'], ['plans', 'I approve plans and merge']]} onPick={choose} />} />
+        <Row icon={SlidersHorizontal} name={t('Autonomy')} lines={[byName.length > 0 && t('{names} in the host’s settings names every project of that folder name: edit it there to lower the level.', { names: byName.map((e) => `“${e}”`).join(', ') })]}
+          actions={<Segments label={t("Autonomy")} disabled={locked || busy} value={levelOf(settings, repo)} options={[['default', t('Leads decide')], ['merges', t('I merge')], ['plans', t('I approve plans and merge')]]} onPick={choose} />} />
       </Group>
     </Section>
   )
@@ -153,8 +153,8 @@ function Reach({ host, repo, locked }: { host: HostRuntime; repo: string; locked
   // The first key in order that names the repo is the host's answer; a full path sorts before a name.
   const dirs = all[Object.keys(all).filter((k) => names(k, repo)).sort()[0] ?? ''] ?? []
   const edit = () => openForm({
-    title: 'Also writes to', about: 'Folders outside the project its agents may change.', verb: 'Save',
-    fields: [{ key: 'dirs', label: 'One on each line', kind: 'text', rows: 4, value: dirs.join('\n'), mono: true }],
+    title: t('Also writes to'), about: t('Folders outside the project its agents may change.'), verb: t('Save'),
+    fields: [{ key: 'dirs', label: t('One on each line'), kind: 'text', rows: 4, value: dirs.join('\n'), mono: true }],
     run: async (v) => {
       // Under the repo's full path only: an entry by name is other projects' too.
       const now = (jsonOf(host.store.getState().settings[WRITE]) ?? {}) as Record<string, string[]>
@@ -165,10 +165,10 @@ function Reach({ host, repo, locked }: { host: HostRuntime; repo: string; locked
     },
   })
   return (
-    <Section name="Reach">
+    <Section name={t('Reach')}>
       <Group>
-        {settings[FREE] && <Row icon={Cpu} name="Models that train on your data" lines={[byHand && `Kept by “${byHand}” in the host’s settings`]} actions={<Toggle aria-label={t("Models that train on your data")} on={keeping.length === 0} disabled={locked || busy || !!byHand} onChange={free} />} />}
-        {settings[WRITE] && <Row icon={FolderPen} name="Also writes to" lines={[dirs.length > 0 ? dirs.join(', ') : 'Only its own folder']} actions={!locked && <Btn icon={Pencil} aria-label={t("Edit write folders")} onClick={edit}>{t('Edit')}</Btn>} />}
+        {settings[FREE] && <Row icon={Cpu} name={t('Models that train on your data')} lines={[byHand && t('Kept by “{entry}” in the host’s settings', { entry: byHand })]} actions={<Toggle aria-label={t("Models that train on your data")} on={keeping.length === 0} disabled={locked || busy || !!byHand} onChange={free} />} />}
+        {settings[WRITE] && <Row icon={FolderPen} name={t('Also writes to')} lines={[dirs.length > 0 ? dirs.join(', ') : t('Only its own folder')]} actions={!locked && <Btn icon={Pencil} aria-label={t("Edit write folders")} onClick={edit}>{t('Edit')}</Btn>} />}
       </Group>
     </Section>
   )
@@ -181,13 +181,13 @@ function Super({ host, p, locked }: { host: HostRuntime; p: Project; locked: boo
   const setting = useHostState(host, (s) => s.settings[GROUPS])
   const groups = groupsOf(jsonOf(setting))
   const name = p.group ?? Object.keys(groups).find((n) => groups[n]!.some((m) => names(m, p.repo)))
-  const split = () => ask({ title: 'Split up the super project?', text: 'Its repos are listed on their own again. Nothing in them changes.', action: 'Split up', danger: true, run: () => splitUp(host, name!).then(() => app.notify('Split up')) })
+  const split = () => ask({ title: t('Split up the super project?'), text: t('Its repos are listed on their own again. Nothing in them changes.'), action: t('Split up'), danger: true, run: () => splitUp(host, name!).then(() => app.notify(t('Split up'))) })
   return (
-    <Section name="Super project">
+    <Section name={t('Super project')}>
       <Group>
         {name
           ? <Row icon={Boxes} name={name} lines={[(groups[name] ?? []).map(base).join(', ')]} actions={!locked && <Btn icon={Ungroup} onClick={split}>{t('Split up')}</Btn>} />
-          : <Row icon={Boxes} name="On its own" lines={['A super project’s leads work across its repos']} actions={!locked && <Btn icon={Plus} aria-label={t("Group with other projects")} onClick={() => shelf.setState({ picking: { hostId: host.info.id, project: p } })}>{t('Group')}</Btn>} />}
+          : <Row icon={Boxes} name={t('On its own')} lines={[t('A super project’s leads work across its repos')]} actions={!locked && <Btn icon={Plus} aria-label={t("Group with other projects")} onClick={() => shelf.setState({ picking: { hostId: host.info.id, project: p } })}>{t('Group')}</Btn>} />}
       </Group>
     </Section>
   )

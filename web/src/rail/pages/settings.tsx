@@ -117,7 +117,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
   )
 }
 
-function Part({ host, group, shown, advanced, clis, searching }: { host: HostRuntime; searching: boolean } & ReturnType<typeof sectionsOf<Setting>>[number]) {
+function Part({ host, group, shown, advanced, clis, searching }: { host: HostRuntime; searching: boolean } & ReturnType<typeof sectionsOf<Setting>>[number]) { // lang:ok: types
   const theme = [...shown, ...advanced].find((s) => s.key === 'app.theme')
   const perProject = shown.some((s) => PER_PROJECT.has(s.key))
   const items = itemsOf(shown.filter((s) => s.key !== 'app.theme' && s.key !== PALETTE_TOO && !PER_PROJECT.has(s.key)))
@@ -240,7 +240,7 @@ function ControlOf({ host, setting: s, name, say, disabled }: { host: HostRuntim
     }
     case 'shortcut':
       return <Chord host={host} id={s.key} name={name} value={typeof now === 'string' ? now : ''} bare={!!control.bare} save={(v) => void set(v)} say={say} disabled={disabled} />
-    default: {
+    default: { // lang:ok: code
       const text = toText(control, now)
       const shown = control.kind === 'json' ? t('Edit') : control.kind === 'lines' ? (Array.isArray(now) && now.length > 0 ? (now.length === 1 ? String(now[0]) : t('{n} set', { n: now.length })) : t('None')) : text || t('Not set')
       const edit = () => openForm({
@@ -258,7 +258,7 @@ function ControlOf({ host, setting: s, name, say, disabled }: { host: HostRuntim
 }
 
 /** The keys a chat key may be alone (the daemon's `bareChatKeys`). */
-const BARE = ['Escape', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown']
+const BARE = ['Escape', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'] // lang:ok: key names
 
 /** A shortcut: a click, then the keys. Escape leaves it, Backspace takes it away; one another command has is refused, since the second would be dead. */
 function Chord({ host, id, name, value, bare, save, say, disabled }: { host: HostRuntime; id: string; name: string; value: string; bare: boolean; save: (v: string) => void; say: (why: string) => void; disabled: boolean }) {

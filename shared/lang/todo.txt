@@ -1,20 +1,6 @@
 # Files whose texts are not marked yet (scripts/lang.py). The list only shrinks.
 web/src/rail/entries.ts
 web/src/rail/operator.tsx
-web/src/rail/pages/about.tsx
-web/src/rail/pages/accounts.tsx
-web/src/rail/pages/details.tsx
-web/src/rail/pages/guidance.tsx
-web/src/rail/pages/hosts.tsx
-web/src/rail/pages/knowledge.tsx
-web/src/rail/pages/plugins.tsx
-web/src/rail/pages/project.tsx
-web/src/rail/pages/pulls.tsx
-web/src/rail/pages/recording.tsx
-web/src/rail/pages/secrets.tsx
-web/src/rail/pages/services.tsx
-web/src/rail/pages/settings.tsx
-web/src/rail/parts/chips.tsx
 site/src/analytics.ts
 site/src/app/parts.tsx
 site/src/components/copy-command.tsx
