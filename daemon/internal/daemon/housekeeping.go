@@ -49,6 +49,7 @@ func (d *Daemon) housekeepingRules() []hkRule {
 		{"audit_cache", d.hkAuditCache},
 		{"pnpm", d.hkPnpm},
 		{"gradle", d.hkGradle},
+		{"build_caches", d.hkBuildCaches},
 		{"journal", d.hkJournal},
 		{"legacy", d.hkLegacy},
 		// Last: a clone made again can take minutes, and the rules above should not wait for it. A clone past its TTL is removed
@@ -66,6 +67,7 @@ func (d *Daemon) housekeepingPass(ctx context.Context) {
 	hkMu.Lock()
 	defer hkMu.Unlock()
 	d.runHousekeeping(ctx)
+	d.hkPassed.Store(true)
 }
 
 // runHousekeeping applies every rule, and says what went (and what stayed) with the bytes freed per rule. The caller holds hkMu.
@@ -223,6 +225,10 @@ func (d *Daemon) hkWorktrees(ctx context.Context, apply bool) []*v1.Housekeeping
 			items = append(items, keepItem("worktrees", a.Worktree, size, errMessage(err)))
 			continue
 		}
+		if err := ignoredRefusal(ctx, a); err != nil {
+			items = append(items, keepItem("worktrees", a.Worktree, size, errMessage(err)))
+			continue
+		}
 		if apply && !d.tryArchive(actx, a) {
 			items = append(items, keepItem("worktrees", a.Worktree, size, "the archive refused it"))
 			continue
@@ -235,7 +241,7 @@ func (d *Daemon) hkWorktrees(ctx context.Context, apply bool) []*v1.Housekeeping
 // ── orphan worktrees: a deleted run's leftovers ──
 
 // hkOrphanWorktrees looks at each run folder under the worktrees folder whose run the host does not have (a deleted run keeps
-// a worktree that held work). A git worktree in it with no change and no commit missing from every remote is removed with
+// a worktree that held work). A git worktree in it with no change, no commit missing from every remote and no ignored data (ignoredData) is removed with
 // `git worktree remove` (unforced); anything else stays and is listed. An empty folder of such a run goes.
 func (d *Daemon) hkOrphanWorktrees(ctx context.Context, apply bool) []*v1.HousekeepingItem {
 	if !d.settingBool(d.store.Read(ctx), "housekeeping.orphan_worktrees") {
@@ -309,6 +315,11 @@ func (d *Daemon) orphanWorktree(ctx context.Context, p string, apply bool) *v1.H
 	if !pathExists(filepath.Join(p, ".git")) {
 		return keepItem("orphan_worktrees", p, size, "not a git worktree")
 	}
+	if apply {
+		mu := d.worktreeLock(p)
+		mu.Lock()
+		defer mu.Unlock()
+	}
 	if why := checkoutWork(ctx, p); why != "" {
 		return keepItem("orphan_worktrees", p, size, why)
 	}
@@ -316,10 +327,10 @@ func (d *Daemon) orphanWorktree(ctx context.Context, p string, apply bool) *v1.H
 	if repo == "" {
 		return keepItem("orphan_worktrees", p, size, "its repository can't be found")
 	}
+	if why := ignoredData(ctx, repo, p); why != "" {
+		return keepItem("orphan_worktrees", p, size, why)
+	}
 	if apply {
-		mu := d.worktreeLock(p)
-		mu.Lock()
-		defer mu.Unlock()
 		if _, err := git(ctx, repo, "worktree", "remove", p); err != nil {
 			return keepItem("orphan_worktrees", p, size, "git would not remove it: "+firstLine(err.Error()))
 		}
@@ -370,9 +381,25 @@ func (d *Daemon) hkDeps(ctx context.Context, apply bool) []*v1.HousekeepingItem 
 	if err != nil {
 		return nil
 	}
+	runs, err := r.ListRuns(true)
+	if err != nil {
+		return nil
+	}
+	closed, known := map[string]bool{}, map[string]bool{}
+	for _, run := range runs {
+		known[run.Id] = true
+		closed[run.Id] = run.Status == v1.RunStatus_RUN_STATUS_CLOSED
+	}
+	// A closed run's worktree still here when it should be gone holds work, not a build: its folders go then, not days later.
+	closedCutoff := cutoff
+	if hours, err := d.settingInt(r, "housekeeping.closed_run_worktree_hours"); err == nil && hours > 0 {
+		if t := d.now().Add(-time.Duration(hours) * time.Hour); t.After(cutoff) {
+			closedCutoff = t
+		}
+	}
 	type wt struct {
-		alive bool
-		last  time.Time
+		alive, open, orphan bool
+		last                time.Time
 	}
 	byPath := map[string]*wt{}
 	for _, a := range agents {
@@ -390,30 +417,45 @@ func (d *Daemon) hkDeps(ctx context.Context, apply bool) []*v1.HousekeepingItem 
 		if t := a.LastActivity.AsTime(); t.After(w.last) {
 			w.last = t
 		}
+		w.open = w.open || !closed[a.RunId]
+	}
+	for _, p := range d.orphanFolders(known) {
+		if fi, err := os.Lstat(filepath.Join(p, ".git")); err == nil && byPath[p] == nil {
+			byPath[p] = &wt{last: fi.ModTime(), orphan: true}
+		}
 	}
 	var items []*v1.HousekeepingItem
+	live := snapshotLivePaths()
 	for p, w := range byPath {
 		if ctx.Err() != nil {
 			break
 		}
-		if w.alive || w.last.After(cutoff) || !pathExists(filepath.Join(p, ".git")) {
+		due := cutoff
+		if !w.open {
+			due = closedCutoff
+		}
+		if w.alive || w.last.After(due) || !pathExists(filepath.Join(p, ".git")) {
 			continue
 		}
-		out, err := gitRO(ctx, p, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory")
-		if err != nil {
-			continue
+		folders := depFolders(ctx, p)
+		if w.orphan && len(folders) > 0 {
+			// Its agent's row is gone, and with it when it was last used: the files say it.
+			if readTree(ctx, p, due).fresh {
+				continue
+			}
 		}
-		for _, line := range strings.Split(out, "\n") {
-			rel := strings.TrimSuffix(strings.TrimSpace(line), "/")
-			if rel == "" || !strings.HasSuffix(line, "/") || !depFolder(p, rel) {
-				continue
-			}
-			abs := filepath.Join(p, filepath.FromSlash(rel))
-			fi, err := os.Lstat(abs)
-			if err != nil || !fi.IsDir() || !within(abs, p) {
-				continue
-			}
+		busy, _ := live.inUse(p)
+		for _, abs := range folders {
 			size := dirSize(ctx, abs)
+			// A job outlives the agent that started it: its worktree is idle, and the job still reads its environment.
+			if busy || live.runsFrom(abs) {
+				items = append(items, keepItem("deps", abs, size, "a process still uses it"))
+				continue
+			}
+			if why := clonedWork(ctx, p, abs); why != "" {
+				items = append(items, keepItem("deps", abs, size, why))
+				continue
+			}
 			if apply {
 				mu := d.worktreeLock(p)
 				mu.Lock()
@@ -436,6 +478,55 @@ func (d *Daemon) hkDeps(ctx context.Context, apply bool) []*v1.HousekeepingItem 
 	return items
 }
 
+// orphanFolders are the worktree folders of runs the host does not have.
+func (d *Daemon) orphanFolders(known map[string]bool) []string {
+	var out []string
+	entries, _ := os.ReadDir(d.worktrees())
+	for _, e := range entries {
+		if !e.IsDir() || e.Name() == "peers" || known[e.Name()] {
+			continue
+		}
+		kids, _ := os.ReadDir(filepath.Join(d.worktrees(), e.Name()))
+		for _, k := range kids {
+			if k.IsDir() {
+				out = append(out, filepath.Join(d.worktrees(), e.Name(), k.Name()))
+			}
+		}
+	}
+	return out
+}
+
+// depFolders are the git-ignored dependency and build folders of a worktree and of the repositories cloned inside it, which git
+// itself names only as one folder each.
+func depFolders(ctx context.Context, wt string) []string {
+	checkouts := []string{wt}
+	entries, _ := os.ReadDir(wt)
+	for _, e := range entries {
+		if p := filepath.Join(wt, e.Name()); e.IsDir() && !depFolder(wt, e.Name()) {
+			inner, _ := findCheckouts(ctx, p)
+			checkouts = append(checkouts, inner...)
+		}
+	}
+	var out []string
+	for _, c := range checkouts {
+		raw, _, _, err := gitRORaw(ctx, c, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(raw), "\x00") {
+			rel, isFolder := strings.CutSuffix(line, "/")
+			if !isFolder || !depFolder(c, rel) {
+				continue
+			}
+			abs := filepath.Join(c, filepath.FromSlash(rel))
+			if fi, err := os.Lstat(abs); err == nil && fi.IsDir() && within(abs, wt) {
+				out = append(out, abs)
+			}
+		}
+	}
+	return out
+}
+
 func worktreeAlive(agents []*v1.Agent, wt string) bool {
 	for _, a := range agents {
 		if a.Worktree == wt && (hasProcess(a) || a.Bridge) {
@@ -447,7 +538,8 @@ func worktreeAlive(agents []*v1.Agent, wt string) bool {
 
 // depFolder says whether a git-ignored folder (a path relative to the worktree) is a dependency or build folder a install or
 // build makes again: `node_modules` and `.gradle` anywhere, a Gradle module's `build` (a `build.gradle*` beside it), a
-// Cargo crate's `target` (a `Cargo.toml` beside it).
+// Cargo crate's `target` (a `Cargo.toml` beside it), a Python environment (`pyvenv.cfg` in it) with the list it was installed
+// from beside it, Next.js's `.next` and Dart's `.dart_tool`.
 func depFolder(wt, rel string) bool {
 	parent := filepath.Join(wt, filepath.FromSlash(path.Dir(rel)))
 	switch path.Base(rel) {
@@ -457,6 +549,22 @@ func depFolder(wt, rel string) bool {
 		return pathExists(filepath.Join(parent, "build.gradle")) || pathExists(filepath.Join(parent, "build.gradle.kts"))
 	case "target":
 		return pathExists(filepath.Join(parent, "Cargo.toml"))
+	case ".next":
+		return pathExists(filepath.Join(parent, "package.json"))
+	case ".dart_tool":
+		return pathExists(filepath.Join(parent, "pubspec.yaml"))
+	case ".venv", "venv":
+		if !pathExists(filepath.Join(wt, filepath.FromSlash(rel), "pyvenv.cfg")) {
+			return false
+		}
+		if m, _ := filepath.Glob(filepath.Join(globEscape(parent), "requirements*.txt")); len(m) > 0 {
+			return true
+		}
+		for _, f := range []string{"uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock", "pyproject.toml"} {
+			if pathExists(filepath.Join(parent, f)) {
+				return true
+			}
+		}
 	}
 	return false
 }
@@ -910,16 +1018,20 @@ func notAgentMesh(home string) []*v1.DiskPart {
 		m("OpenCode history", ".local/share/opencode", "the user's own OpenCode conversations: never touched"),
 		m("Claude Code data", ".claude", "Claude Code's own conversations and settings; it keeps them 30 days itself"),
 		m("Claude Code downloads", ".local/share/claude", "Claude Code's own program versions"),
-		m("npm cache", ".npm", "npm's own cache, shared with the user's other projects: `npm cache clean` is theirs to run"),
+		m("npm cache", ".npm", "npm's own cache, shared with the user's other projects: `npm cache clean --force`"),
 		m("Copilot cache", ".cache/copilot", "Copilot is off; its own cache"),
 		m("herdr plugins", ".config/herdr/plugins", "herdr's own configuration, not its state: kept"),
-		m("uv cache", ".local/share/uv", "uv's own, shared with the user's projects"),
+		m("uv cache", ".cache/uv", "uv's own, shared with the user's projects: `uv cache prune`"),
+		m("pip cache", ".cache/pip", "pip's own: `pip cache purge`"),
+		m("Cargo registry", ".cargo/registry", "Cargo's downloaded crates, which it cleans itself"),
 	}
 }
 
 // Disk says what agent-mesh keeps on the disk, by part, and with plan what each rule would remove.
 func (d *Daemon) Disk(ctx context.Context, req *connect.Request[v1.DiskRequest]) (*connect.Response[v1.DiskResponse], error) {
 	out := d.diskParts(ctx)
+	out.KeptWorktrees = d.keptWorktrees(ctx)
+	out.Parts = append(out.Parts, d.hostParts(ctx)...)
 	if req.Msg.Plan {
 		for _, rule := range d.housekeepingRules() {
 			out.Items = append(out.Items, rule.run(ctx, false)...)
@@ -965,6 +1077,11 @@ func (d *Daemon) diskParts(ctx context.Context) *v1.DiskResponse {
 		if dir := goCacheDir(); dir != "" {
 			add("go build cache", dir, "entries unused for `housekeeping.go_cache_days` go, and it is capped at `housekeeping.go_cache_max_gb`", cachedSize(ctx, dir))
 		}
+		var apps int64
+		for _, p := range appCacheDirs(home) {
+			apps += cachedSize(ctx, p)
+		}
+		add("app build folders", filepath.Join(home, ".cache", appCachePrefix+"*"), "what the desktop app's builds share; a part unused for `housekeeping.build_cache_days` goes", apps)
 		audit := filepath.Join(home, ".cache", "agent-mesh", "server-audit")
 		add("server-audit cache", audit, "tool databases; dropped when idle (`housekeeping.audit_cache_days`)", cachedSize(ctx, audit))
 		dist := filepath.Join(home, "agent-mesh-dist")
@@ -1022,11 +1139,14 @@ func (d *Daemon) diskParts(ctx context.Context) *v1.DiskResponse {
 	return out
 }
 
-// diskBudgetMeta holds "1" while the user was told that agent-mesh is over its soft target.
+// diskBudgetMeta holds when the user was last told that agent-mesh is over its soft target ("" while it is under).
 const diskBudgetMeta = "disk_budget_alerted"
 
-// diskBudgetPass tells the user once (an info) when what agent-mesh keeps is over `housekeeping.disk_budget_gb` after a daily pass, and
-// again only after it has been under. It removes nothing: the rules trim by age, whatever the total.
+// diskBudgetEvery is how often the user is told while it stays over.
+const diskBudgetEvery = 7 * 24 * time.Hour
+
+// diskBudgetPass tells the user (an info) when what agent-mesh keeps is over `housekeeping.disk_budget_gb` after a daily pass, with the
+// largest things and what releases each, and again every week while it stays over. It removes nothing: the rules trim by age, whatever the total.
 func (d *Daemon) diskBudgetPass(ctx context.Context) {
 	if !d.hkDue(ctx, "budget", 24*time.Hour) {
 		return
@@ -1039,28 +1159,60 @@ func (d *Daemon) diskBudgetPass(ctx context.Context) {
 	v, _ := r.Meta(diskBudgetMeta)
 	over := disk.OwnedBytes > disk.BudgetBytes
 	if !over {
-		if v == "1" {
+		if v != "" {
 			_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(diskBudgetMeta, "") })
 		}
 		return
 	}
-	if v == "1" {
+	if t, err := time.Parse(time.RFC3339, v); err == nil && d.now().Sub(t) < diskBudgetEvery {
 		return
 	}
-	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(diskBudgetMeta, "1") })
+	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		return tx.PutMeta(diskBudgetMeta, d.now().UTC().Format(time.RFC3339))
+	})
 	runs, _ := r.ListRuns(false)
 	firstRun := ""
 	if len(runs) > 0 {
 		firstRun = runs[0].Id
 	}
 	n := &notice.Notice{Kind: notice.Report, Title: fmt.Sprintf("agent-mesh keeps %s on the disk", humanGB(disk.OwnedBytes)),
-		Body: fmt.Sprintf("That is over the %s target after the daily cleanup (`mesh disk` shows where it is). The cleanup removes things by age, not by size: the open runs' worktrees are the user's to close or delete.", humanGB(disk.BudgetBytes)),
+		Body: fmt.Sprintf("That is over the %s target after the daily cleanup, which removes things by age, not by size. The largest: %s. `mesh disk` shows the rest.", humanGB(disk.BudgetBytes), strings.Join(largestOf(disk, 3), "; ")),
 		Tab:  notice.TabOverview, ForUser: true, Tag: "disk-budget"}
 	if d.push != nil {
 		d.push.announce(ctx, &v1.Event{RunId: firstRun}, n)
 	} else {
 		_, _ = d.record(ctx, firstRun, n)
 	}
+}
+
+// largestOf names the largest things agent-mesh keeps, each run's worktrees on their own, with what releases each.
+func largestOf(disk *v1.DiskResponse, n int) []string {
+	type thing struct {
+		bytes int64
+		text  string
+	}
+	var all []thing
+	for _, p := range disk.Parts {
+		if !p.Shared && p.Name != "worktrees" {
+			all = append(all, thing{p.Bytes, p.Name + ", trimmed by age"})
+		}
+	}
+	for _, r := range disk.Runs {
+		switch r.Status {
+		case "open":
+			all = append(all, thing{r.Bytes, fmt.Sprintf("the worktrees of the open run %q, which go some hours after you close it", r.Title)})
+		case "closed":
+			all = append(all, thing{r.Bytes, fmt.Sprintf("the worktrees of the closed run %q, which go by themselves unless they hold work", r.Title)})
+		default:
+			all = append(all, thing{r.Bytes, "worktrees with work in them of the deleted run " + r.RunId})
+		}
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].bytes > all[j].bytes })
+	var out []string
+	for _, t := range all[:min(n, len(all))] {
+		out = append(out, sizeText(t.bytes)+" "+t.text)
+	}
+	return out
 }
 
 func humanGB(n int64) string { return fmt.Sprintf("%.1f GB", float64(n)/(1<<30)) }

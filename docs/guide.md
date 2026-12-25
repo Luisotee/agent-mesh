@@ -95,7 +95,7 @@ What holds it together:
 
 ## Change who leads a run
 
-A lead that was retired by mistake comes back with **Resume** in its row's menu or its chat; its run stays in the project, marked "No lead". To move the work instead, open the run's menu and choose **Hand over to…**: the lead you pick takes the run's agents and open work, and they keep running. The run then says "Led by …", and **Give back** in the same menu reverses it. In a terminal it is `mesh hand-over --run-id <run> --to <lead>`.
+A lead that was stopped by mistake comes back with **Resume**, in its row's menu or under its message box, or by itself when you write to it; its run stays in the project, marked "No lead". To move the work instead, open the run's menu and choose **Hand over to…**: the lead you pick takes the run's agents and open work, and they keep running. The run then says "Led by …", and **Give back** in the same menu reverses it. In a terminal it is `mesh hand-over --run-id <run> --to <lead>`.
 
 You can also ask a lead for it ("take over the payments run", "bring that lead back"). It does that without asking you again; a lead that is still working gets up to 10 minutes at its prompt, and 30 in all, to write its notes first. When a run's lead crashed, another lead of the same project may pick the run up by itself, and you are told. You are asked, with a card to allow or deny, when a lead wants a run whose lead you stopped yourself, or one of another project. The run's agents work on while a card waits.
 
@@ -169,7 +169,16 @@ The host decides what is worth a ping, once, for every app: an agent **stuck** o
 
 ## The desktop app
 
-Beyond the run's pipeline (the [README](../README.md) shows it): a command palette (Ctrl+Shift+P) across hosts, runs and agents; a project shell on the host; the composer with `/` commands and skills, pasted images and files (Claude Code, agy and OpenCode), a queue for what you send while an agent is busy, and Esc to interrupt; archive a worker and restore it later; Open in editor; a Settings screen generated from the host's own settings table, and **Settings › Accounts**, which adds, renames, orders and removes a CLI's accounts, marks one paid or free, saves an API key and opens the provider's login in an attached terminal (buttons for both apps are cut: they attach a terminal, they type nothing). An account an agent runs on shows beside its model, and a CLI with more than one account adds an **Account** choice to the composer's picker. Six themes (Dracula, Alucard, Catppuccin Mocha and Latte, Tokyo Night, Nord) and rebindable shortcuts. A first-run **setup agent** finds your repos and existing memories, asks only what it cannot find, offers a second account of a CLI when one takes a home login, and connects machines and devices when you say yes (`mesh setup`); it starts on an installed CLI that is not known logged out, and the setup project's picker offers the others greyed with the reason.
+Beyond the run's pipeline (the [README](../README.md) shows it): a command palette (Ctrl+Shift+P, or Ctrl+K) that finds hosts, runs, leads and agents; a project shell on the host; the composer with `/` commands and skills, pasted images and files (Claude Code, agy and OpenCode), and a queue for what you send while an agent is busy; rename a lead or hand it over, and delete a lead or a worker, from its menu; Open in editor; a Settings screen generated from the host's own settings table, and **Settings › Accounts**, which adds, renames, orders and removes a CLI's accounts, marks one paid or free, saves an API key and opens the provider's login in an attached terminal (buttons for both apps are cut: they attach a terminal, they type nothing). An account an agent runs on shows beside its model, and a CLI with more than one account adds an **Account** choice to the composer's picker. Six themes (Dracula, Alucard, Catppuccin Mocha and Latte, Tokyo Night, Nord) and rebindable shortcuts. A first-run **setup agent** finds your repos and existing memories, asks only what it cannot find, offers a second account of a CLI when one takes a home login, and connects machines and devices when you say yes (`mesh setup`); it starts on an installed CLI that is not known logged out, and the setup project's picker offers the others greyed with the reason.
+
+- **Stop and Resume.** While an agent works, its empty message box has Stop in place of Send (or press Esc). A stopped agent says so under its message box, with Resume there, in its menu and in its closed terminal; a message to it brings it back too.
+- **Earlier runs,** in a project's menu, lists the runs that are over with their agents: open a chat, or resume an agent.
+- **Plans.** A plan's card picks the model and effort that build it (**Build with**), or leaves that to the host. **Send a message** in an agent's menu sends a task, an answer or a note, and a task can be planned first.
+- **Held messages.** A message the agent can't take yet says why it waits, with Open terminal where that settles it. If a draft in the terminal is in the way, Send anyway shows you the draft before it clears it.
+- **Held work.** What the lead put off is in the Overview under "Held for later", with Start now and Remove.
+- **At a usage limit,** an agent's menu has Switch to next model.
+- **Archive,** in an agent's Details, removes its worktree and keeps its branch and chat; Restore makes the worktree again. It first says what is not pushed yet.
+- **Small windows.** The window goes down to 940 by 600. Split view shows the chat beside its terminal; when that and a side panel don't both fit, the one you opened last stays.
 
 ## In a browser
 
@@ -187,9 +196,9 @@ The **desktop app** (`app/`, Windows and Linux) and the **Android app** (`androi
 - **Knowledge:** Settings › Knowledge lists your hosts, notes and secrets (a secret's value is typed into a password field and never shown again).
 - **Chat or CLI:** every agent has both, on the same process, and a project shell next to them.
 
-![The desktop app's chat view: a worker's conversation, with the run's pipeline beside it](media/desktop-chat.png)
+![The desktop app's chat view: a worker's conversation, with the files it changed beside it](media/desktop-chat.png)
 
-![Settings, Knowledge: the hosts, notes and secrets agents are told about, on made-up entries](media/desktop-knowledge.png)
+![Knowledge: the servers and notes agents are told about, on made-up entries](media/desktop-knowledge.png)
 
 The Android app opens on your leads, those that need you first, with a tab for each project and its agents under each lead. Prompts (a plan, a question, a permission) are cards you answer in place, an agent's in its lead's chat too, and the plan limits are rings at the top.
 

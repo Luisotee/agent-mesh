@@ -150,6 +150,7 @@ type Daemon struct {
 	heldAgedMu sync.Mutex        // guards heldAged
 	heldAged   map[string]string // held group -> the oldest row it was hinted about by the age pass (backlog.go; this life only)
 
+	hkPassed        atomic.Bool // a housekeeping pass ran since the start (disk.go)
 	crossRun        rateLimiter // an agent's messages to other runs, counted (crossrun.go)
 	webappWhysMu    sync.Mutex  // serialises the web app tool and model hold reasons file (webapps.go)
 	webappUsageMu   sync.Mutex  // guards webappUsage and webappBusy: a site's own meter reading (webapp_usage.go)

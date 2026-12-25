@@ -13,6 +13,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -455,9 +456,9 @@ func (d *Daemon) pushLeadSwitch(ctx context.Context, pred, succ *v1.Agent, dest,
 	if d.push == nil || succ == nil {
 		return
 	}
-	body := fmt.Sprintf("The run's lead moved from %s/%s to %s because %s. The new lead (%s) takes over this run.",
+	body := say.Say("The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.",
 		pred.Kind, orDefaultModel(pred.Model), dest, reason, succ.Name)
 	d.push.announce(ctx, &v1.Event{RunId: pred.RunId, AgentId: succ.Id}, &notice.Notice{
-		Kind: notice.Notify, Title: "Lead switched to " + dest, Body: notice.Brief(body),
+		Kind: notice.Notify, Title: say.Say("Lead switched to {model}", dest), Body: notice.Brief(body),
 		AgentID: succ.Id, Tab: notice.TabChat, ForUser: true, Tag: "lead-switch:" + pred.RunId})
 }

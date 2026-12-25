@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -421,9 +421,9 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 		displayDir = "from any clean checkout of " + repo + " at a commit on " + branch
 		note = "the user was asked; a run's lead may approve it when the secret allows that (`mesh secret approve --id " + id + "`)"
 	}
-	body := fmt.Sprintf("%s asks for %s with %s on %s %s (variable %s), because: %s. Approve or decline it in the app's Knowledge panel on %s.",
+	body := say.Say("{agent} asks for {program} with {secret} on {host} {folder} (variable {variable}), because: {why}. Approve or decline it in the app's Knowledge panel on {home}.",
 		who.name, prog, name, displayHost, displayDir, secretOrDefault(inject, info.InjectAs, "(new)"), q.why, homeName)
-	n := &notice.Notice{Kind: notice.Notify, Title: "Secret use asked: " + name, Body: body,
+	n := &notice.Notice{Kind: notice.Notify, Title: say.Say("Secret use asked: {secret}", name), Body: body,
 		Tab: notice.TabOverview, ForUser: true, Tag: secretReqTagPref + id, Notify: true}
 	if _, rerr := d.record(ctx, "", n); rerr != nil {
 		d.log.Warn("recording a secret request notice", "id", id, "err", rerr)
@@ -624,8 +624,8 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 		if where == "" {
 			where = d.hostName + " (the home itself)"
 		}
-		n := &notice.Notice{Kind: notice.Notify, Title: "A lead approved a secret use: " + q.name,
-			Body: fmt.Sprintf("%s let %s of %s (%s) run with %s on %s, asked by %s because: %s. Revoke it in the Knowledge panel if you did not want that.",
+		n := &notice.Notice{Kind: notice.Notify, Title: say.Say("A lead approved a secret use: {secret}", q.name),
+			Body: say.Say("{who} let {program} of {repo} ({branch}) run with {secret} on {where}, asked by {agent} because: {why}. Revoke it in the Knowledge panel if you did not want that.",
 				decidedBy, q.program, q.repo, q.branch, q.name, where, q.by, q.why),
 			Tab: notice.TabOverview, ForUser: true, Tag: "secret-lead-approved:" + id, Notify: true}
 		if _, rerr := d.record(ctx, "", n); rerr != nil {

@@ -35,6 +35,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/pairing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -979,8 +980,8 @@ func (d *Daemon) leaseSpawned(ctx context.Context, h *v1.Host, c *remote.Client,
 	}
 	line := fmt.Sprintf("knowledge lease %s: %s on %s (a host you do not own) may use the knowledge store and secrets on %s until it is retired, at most until %s (`mesh lease-log --id %s` on %s)",
 		l.Id, remoteAgent.Name, h.Name, res.HomeName, l.CapAt.AsTime().Local().Format("Jan 2 15:04"), l.Id, res.HomeName)
-	n := &notice.Notice{Kind: notice.Notify, Title: "Knowledge lent to " + h.Name,
-		Body: notice.Brief(fmt.Sprintf("%s on %s, a host you do not own, may use your knowledge store and secrets until it is retired (at most 12 h). Lease %s.",
+	n := &notice.Notice{Kind: notice.Notify, Title: say.Say("Knowledge lent to {host}", h.Name),
+		Body: notice.Brief(say.Say("{agent} on {host}, a host you do not own, may use your knowledge store and secrets until it is retired (at most 12 h). Lease {lease}.",
 			remoteAgent.Name, h.Name, l.Id)), AgentID: mirror.Id, Tab: notice.TabOverview, ForUser: true, Notify: true, Tag: "lease:" + l.Id}
 	if d.push != nil {
 		d.push.announce(ctx, &v1.Event{}, n)

@@ -29,3 +29,8 @@
 
 /*.wasm
   Content-Type: application/wasm
+
+# The page a coding agent fetches: plain text, so a person can read it in a browser too, never stale.
+/install.md
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-cache

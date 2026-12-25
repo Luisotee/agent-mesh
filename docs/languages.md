@@ -1,0 +1,36 @@
+# Languages
+
+The interfaces (the desktop app, the browser client, the Android app, the landing page) speak the device's language when they carry it, and English otherwise. **No translation is carried yet**: the mechanism is in, and texts are being marked (`shared/lang/todo.txt` lists the files still to do).
+
+Carried when done: English and Simplified Chinese, Traditional Chinese, Japanese, Korean, Vietnamese, Indonesian, Brazilian Portuguese, Spanish, French, German, Italian, Dutch, Swedish, Russian, Polish, Ukrainian, Czech, Slovak, Hungarian, Romanian, Bulgarian, Greek and Turkish. Right-to-left languages and Thai are not: our layouts do not mirror yet, and the desktop toolkit cannot wrap Thai.
+
+## Writing a text
+
+The English text is the key, so there is no file of ids to keep and no translation to write in a PR. A changed text is a new key: until it is translated it shows in English.
+
+| | translate here | plural | mark only | draw a marked text |
+|---|---|---|---|---|
+| Rust (`agent_mesh_client`) | `t!("Settings")` | `tn!("{n} agent", "{n} agents", n)` | `en!("Quiet")` | `lang::tr(word)` |
+| TypeScript (`@/lang`) | `t('Settings')` | `tn('{n} agent', '{n} agents', n)` | `en('Quiet')` | `tr(word)` |
+| Kotlin (`…android.lang`) | `t("Settings")` | `tn("{n} agent", "{n} agents", n)` | `en("Quiet")` | `tr(word)` |
+| Go (`internal/say`) | | `say.N(one, other, n)` | `say.Say("{agent} failed", name)` | |
+
+- **Placeholders are named**: `t!("Held until {day}", day = day)`, `t('Held until {day}', { day })`, `t("Held until {day}", "day" to day)`.
+- **A word with two meanings says which**, as a second text: `t!("Open", "state")`, `t('Open', 'state')`, `t("Open", "state")`; a marked one is drawn with it (`tr(word, 'state')`, Rust's `tr_in`). The English stays as it is. Short labels are where this matters ("Open", "Review", "Plan", "Stop", "Run").
+- **A sentence is written whole.** Never join translated pieces: another language orders them differently.
+- **A word that code compares stays English** (`en`), and is translated where it is drawn (`tr`).
+- **What the daemon sends** (a notice's title and body, a setting's label and group) is drawn through `tr`. The daemon writes it with `say`, which gives the same English as before.
+- `t` is called where the text is drawn, never stored in a constant made at start-up.
+- Text on purpose in English (a command, a name, a key) takes a comment with `lang:ok` on its line or the line above; a file with no visible text at all, `lang:file-ok`.
+
+**Stays in English:** a notice's body that lists things or is also what an agent is told; what agents read and write, refusals (the app's own sentence before them is translated), the CLI, the protocol, logs, and the daemon's docs. Model and CLI names, commands, settings keys and git's words are not translated in any language.
+
+## What checks it
+
+Each part's `check.sh` runs `scripts/lang.py check <part>`: a visible text outside these calls, a call whose text is not written out, a `t` stored once, or a translation that lost a placeholder or gained markup, fails. Files listed in `shared/lang/todo.txt` are only checked for the second and third; the list may only shrink. The check reads text, not meaning: it misses a short lower-case text such as `'checks failing'`, so whoever converts a file reads all of it.
+
+`scripts/lang.py texts [<part>]` prints every marked text. `scripts/lang.py mark <file>…` wraps the plain cases of a web, app or Android file (JSX text and attributes, a `.child("…")`, a `Text("…")`), about one in five; run the part's check and read the rest of the file by hand.
+
+## Catalogs
+
+`shared/lang/<tag>.json`, one for all four: `texts` (English, or `English|context`, to its translation, or to a plural's forms by category, stored under the English plural, `{n} agents wait`) and `patterns` (the same for `en` and `say` templates, which an app matches back against the text it was given; a template with no placeholder goes in `texts`, and a text the daemon cut short matches nothing and shows in English).

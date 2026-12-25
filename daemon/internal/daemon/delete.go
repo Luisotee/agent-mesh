@@ -161,6 +161,7 @@ func (d *Daemon) removeDeletedAgentFiles(agents []string) {
 		if err := os.RemoveAll(d.paths.Agent(id)); err != nil {
 			d.log.Warn("removing a deleted agent's folder", "agent", id, "err", err)
 		}
+		d.removeShortTemp(context.Background(), id)
 		if err := removeAllWritable(d.paths.AgentTemp(id)); err != nil {
 			d.log.Warn("removing a deleted agent's temp dir", "agent", id, "err", err)
 		}

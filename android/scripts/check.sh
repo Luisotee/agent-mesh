@@ -33,6 +33,9 @@ fi
 step "compile (debug Kotlin, no test sources)"
 ./gradlew --no-daemon compileDebugKotlin
 
+step "texts are marked for translation"
+"$repo/scripts/lang.py" check android
+
 step "shellcheck"
 "$repo/scripts/lint-shell.sh" android
 

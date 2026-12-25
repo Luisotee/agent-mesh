@@ -23,6 +23,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 )
 
 // Recordings: a long capture (a meeting, an interview, a note) the client sends in segments as it goes. Each segment
@@ -584,7 +585,7 @@ func (d *Daemon) recordingTellFailure(ctx context.Context, id string) {
 	_ = d.recSave(m)
 	title := m.Title
 	d.recMu.Unlock()
-	d.tellRecording(ctx, id, "", "", "Recording failed", recordingLabel(title)+": "+v.Error)
+	d.tellRecording(ctx, id, "", "", say.Say("Recording failed"), recordingLabel(title)+": "+v.Error)
 }
 
 func recordingLabel(title string) string {
@@ -915,7 +916,7 @@ func (d *Daemon) recordingComplete(ctx context.Context, id string) {
 			_ = d.recSave(cur)
 		}
 		d.goBG(func() {
-			d.tellRecording(context.WithoutCancel(ctx), id, "", "", "Recording failed", recordingLabel(m.Title)+": "+msg)
+			d.tellRecording(context.WithoutCancel(ctx), id, "", "", say.Say("Recording failed"), recordingLabel(m.Title)+": "+msg)
 		})
 	}
 	if lines == 0 {
@@ -963,7 +964,7 @@ func (d *Daemon) recordingComplete(ctx context.Context, id string) {
 		// It opened in the scratch project because the pick could not be made, not because nothing fit: the user may want
 		// to reopen it where it belongs (`ReopenRecording`), and gets the whole reason in the agent's first message.
 		d.goBG(func() {
-			d.tellRecording(context.WithoutCancel(ctx), id, opened.runID, opened.agentID, "Recording opened in the scratch project", recordingLabel(m.Title)+": "+at.why)
+			d.tellRecording(context.WithoutCancel(ctx), id, opened.runID, opened.agentID, say.Say("Recording opened in the scratch project"), recordingLabel(m.Title)+": "+at.why)
 		})
 	}
 }

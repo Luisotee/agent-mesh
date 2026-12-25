@@ -159,6 +159,18 @@ var RunFolders = []string{"plans", "reports", "tasks"}
 // Agent is an agent's own dir: its token for the hook command.
 func (p Paths) Agent(id string) string { return filepath.Join(p.Dir, "agents", id) }
 
+// OffloadDisk is the last reading `mesh offload` took of the build host's disk.
+func (p Paths) OffloadDisk() string { return filepath.Join(p.Dir, "offload-disk.json") }
+
+// OffloadDisk is what that file holds.
+type OffloadDisk struct {
+	Host        string    `json:"host"`
+	User        string    `json:"user"`
+	UsedPercent float64   `json:"used_percent"`
+	OwnBytes    int64     `json:"own_bytes"` // what the offload user's home holds
+	At          time.Time `json:"at"`
+}
+
 // AgentTemps is where each agent's own temp dir goes: on the disk that holds the state, never /tmp, which is memory on
 // some hosts (tmpsweep.go, the launch's TMPDIR).
 func (p Paths) AgentTemps() string { return filepath.Join(p.Dir, "tmp") }

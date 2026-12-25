@@ -147,6 +147,9 @@ if need_tool golangci-lint "Go lint"; then (cd "$daemon_dir" && golangci-lint ru
 step "govulncheck (vulnerabilities in the code paths the daemon calls)"
 if need_tool govulncheck "Go vulnerabilities"; then (cd "$daemon_dir" && govulncheck ./...); fi
 
+step "texts are marked for translation"
+"$daemon_dir/../scripts/lang.py" check daemon
+
 step "shellcheck"
 "$repo/scripts/lint-shell.sh" daemon
 

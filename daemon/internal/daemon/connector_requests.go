@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/connectors"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -108,8 +108,8 @@ func (d *Daemon) keepHeldCall(ctx context.Context, a *v1.Agent, m *v1.CallConnec
 		return nil, err
 	}
 	if fresh {
-		if _, err := d.record(ctx, a.RunId, &notice.Notice{Kind: notice.Notify, Title: "Approve? " + serviceAs(s.Name, account) + ": " + strings.ReplaceAll(m.Tool, "_", " "),
-			Body: fmt.Sprintf("%s wants to use %s in %s, because: %s. It waits since %s. Read it and answer in the Knowledge panel, or with `mesh connector requests`.",
+		if _, err := d.record(ctx, a.RunId, &notice.Notice{Kind: notice.Notify, Title: say.Say("Approve? {service}: {tool}", serviceAs(s.Name, account), strings.ReplaceAll(m.Tool, "_", " ")),
+			Body: say.Say("{agent} wants to use {tool} in {service}, because: {why}. It waits since {reason}. Read it and answer in the Knowledge panel, or with `mesh connector requests`.",
 				a.Name, m.Tool, serviceAs(s.Name, account), plain(why), hold.Why),
 			AgentID: a.Id, Tab: notice.TabOverview, ForUser: true, Tag: heldTagPref + id, Notify: true}); err != nil {
 			d.log.Warn("recording a held connector call's notice", "id", id, "err", err)
@@ -121,8 +121,8 @@ func (d *Daemon) keepHeldCall(ctx context.Context, a *v1.Agent, m *v1.CallConnec
 
 // tellLeadSend tells the user of an outward call a lead made or approved on the lead switch.
 func (d *Daemon) tellLeadSend(ctx context.Context, a *v1.Agent, service, tool, did, lead, why string) {
-	n := &notice.Notice{Kind: notice.Notify, Title: "A lead used " + serviceTitle(service) + ": " + strings.ReplaceAll(tool, "_", " "),
-		Body: fmt.Sprintf("%s %s this call as you let leads do (`connectors.leads_approve`). Because: %s", lead, did, orDefault(plain(why), "(no reason given)")),
+	n := &notice.Notice{Kind: notice.Notify, Title: say.Say("A lead used {service}: {tool}", serviceTitle(service), strings.ReplaceAll(tool, "_", " ")),
+		Body: say.Say("{lead} {did} this call as you let leads do (`connectors.leads_approve`). Because: {why}", lead, did, orDefault(plain(why), "(no reason given)")),
 		Tab:  notice.TabOverview, ForUser: true, Tag: "connector-lead:" + ids.New("", 6), Notify: true}
 	runID := ""
 	if a != nil {
@@ -357,7 +357,8 @@ func (d *Daemon) dropInterruptedCalls(ctx context.Context) {
 		what := serviceAs(h.Request.Service, h.Request.Account) + " " + h.Request.Tool
 		body := "meshd stopped while it made the approved call " + what + " (" + h.Request.Id + "): it may have run. Look before you ask for it again; it is not retried."
 		d.tellHeld(ctx, h.Request, "interrupted: "+what, body, "")
-		d.tellUserHeld(ctx, h.Request, "Check "+serviceTitle(h.Request.Service), "meshd stopped while it made the call you approved ("+h.Request.Tool+", for "+h.Request.AgentName+"): it may have run, and is not tried again.")
+		d.tellUserHeld(ctx, h.Request, say.Say("Check {service}", serviceTitle(h.Request.Service)),
+			say.Say("meshd stopped while it made the call you approved ({tool}, for {agent}): it may have run, and is not tried again.", h.Request.Tool, h.Request.AgentName))
 	}
 }
 
@@ -402,7 +403,7 @@ func (d *Daemon) expireHeldCalls(ctx context.Context) {
 		}
 		what := serviceAs(q.Service, q.Account) + " " + q.Tool
 		told := d.tellHeld(ctx, q, "expired: "+what, "Your call "+what+" ("+q.Id+") EXPIRED: nobody answered within a day. It did not run. Ask again only if it is still needed.", "")
-		d.tellUserHeld(ctx, q, "Not done: "+what, q.AgentName+" asked for it a day ago and nobody answered, so nothing was sent.")
+		d.tellUserHeld(ctx, q, say.Say("Not done: {what}", what), say.Say("{agent} asked for it a day ago and nobody answered, so nothing was sent.", q.AgentName))
 		if root, err := d.runRoot(d.store.Read(ctx), q.RunId); err == nil && root != nil && root.Id != told && !stopped(root) {
 			if err := d.store.Write(ctx, nil, "", func(t *store.Tx) error {
 				_, err := tellTx(t, inRun(root, q.RunId), q.AgentName+"'s call "+what+" ("+q.Id+") expired: nobody answered within a day, and it did not run.")

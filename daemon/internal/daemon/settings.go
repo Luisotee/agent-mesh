@@ -17,6 +17,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -698,13 +699,15 @@ func (d *Daemon) tellSettingChange(ctx context.Context, key string, reset bool) 
 	if _, err := d.store.Read(ctx).GetRun(runID); err != nil {
 		runID = ""
 	}
-	what := "set"
+	title := say.Say("{agent} set a setting you may want to check", a.Name)
+	body := say.Say("{key} was set by {agent} at your agent's request on this host; open Settings to review it", key, a.Name)
 	if reset {
-		what = "reset to its default"
+		title = say.Say("{agent} reset to its default a setting you may want to check", a.Name)
+		body = say.Say("{key} was reset to its default by {agent} at your agent's request on this host; open Settings to review it", key, a.Name)
 	}
 	d.push.announce(ctx, &v1.Event{RunId: runID, Time: tsOf(d.now())}, &notice.Notice{
-		Kind: notice.Notify, Title: a.Name + " " + what + " a setting you may want to check",
-		Body:    key + " was " + what + " by " + a.Name + " at your agent's request on this host; open Settings to review it",
+		Kind: notice.Notify, Title: title,
+		Body:    body,
 		Tab:     notice.TabOverview,
 		ForUser: true, Tag: "setting:" + key})
 }
