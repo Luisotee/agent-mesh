@@ -25,7 +25,8 @@ use super::{Ctx, Screen, empty, loading, page, unavailable};
 use crate::palette::{Recorder, shortcut_supported};
 use crate::parts;
 use crate::theme::{self, Rail};
-use agent_mesh_client::lang::tr;
+use crate::toast::Toasting as _;
+use agent_mesh_client::lang::{self, tr};
 use agent_mesh_client::{en, t, tn};
 
 /// Of parts this app doesn't have (a live dock).
@@ -390,6 +391,29 @@ impl View {
         v_flex().w_full().gap(px(10.)).child(kit::heading(t!("Theme"), None, cx)).child(h_flex().flex_wrap().gap(px(10.)).children(cards)).into_any_element()
     }
 
+    /// The interface's language. It is this computer's own, never a host's: one host serves computers that differ.
+    fn language(&self, cx: &mut Context<Self>) -> AnyElement {
+        let dir = self.ctx.client.config().data_dir.clone();
+        let at = lang::chosen(&dir);
+        let shown = at.as_deref().map_or_else(|| t!("System language"), language_name);
+        let button = kit::button("language", shown, None, cx).accessibility_label(SharedString::from(t!("Language: {name}", name = shown))).dropdown_menu(move |mut menu, _, _| {
+            let tags = [None, Some("en")].into_iter().chain(lang::LANGUAGES.iter().map(|(tag, _)| Some(*tag)));
+            for tag in tags {
+                let (dir, name) = (dir.clone(), tag.map_or_else(|| t!("System language"), language_name));
+                menu = menu.item(PopupMenuItem::new(name).checked(at.as_deref() == tag).on_click(move |_, window, cx| {
+                    if let Err(e) = lang::choose(&dir, tag) {
+                        window.toast(kit::failed(&e.to_string()), cx);
+                    }
+                    cx.refresh_windows();
+                }));
+            }
+            menu.scrollable(true).max_h(px(420.))
+        });
+        let note = div().flex_1().min_w(px(180.)).child(t!("Some words change when the app starts again."));
+        let row = h_flex().w_full().min_h(px(52.)).flex_wrap().items_center().gap(px(10.)).pl(px(16.)).pr(px(12.)).py(px(8.)).child(note).child(button.into_any_element());
+        kit::section(t!("Language"), None, None, vec![row.into_any_element()], cx)
+    }
+
     /// Where the lists kept per project are set.
     fn per_project(&self, cx: &mut Context<Self>) -> AnyElement {
         let has = self.ctx.project.is_some();
@@ -586,6 +610,7 @@ impl Render for View {
             for section in found.iter().filter(|s| searching || s.name == at) {
                 let theme = section.shown.iter().chain(&section.advanced).find(|s| s.key == "app.theme").cloned();
                 if let Some(theme) = &theme {
+                    body.push(self.language(cx));
                     body.push(self.themes(theme, cx));
                 }
                 let per_project = section.shown.iter().any(|s| PER_PROJECT.contains(&s.key.as_str())).then(|| self.per_project(cx));
@@ -598,6 +623,12 @@ impl Render for View {
                 }
             }
         }
+        // The search finds the language too, though no host lists it.
+        let asked = search.to_lowercase();
+        let asks = searching && ["language" /* lang:ok a search word */, &t!("Language").to_lowercase()].iter().any(|word| word.contains(&asked));
+        if asks && !found.iter().any(|s| s.shown.iter().chain(&s.advanced).any(|s| s.key == "app.theme")) {
+            body.insert(0, self.language(cx));
+        }
         if body.is_empty() {
             body.push(empty(IconName::Search, t!("No setting matches"), cx).h(px(240.)).into_any_element());
         }
@@ -606,6 +637,11 @@ impl Render for View {
         let content = div().size_full().track_focus(&self.focus).capture_key_down(cx.listener(Self::key_down)).bg(transparent_black()).text_color(rail.fg).child(kit::beside(list, detail, cx));
         page(Screen::Settings, [], content, cx)
     }
+}
+
+/// A language by its own name.
+fn language_name(tag: &str) -> &'static str {
+    lang::LANGUAGES.iter().find(|(t, _)| *t == tag).map_or("English" /* lang:ok its own name */, |(_, name)| name)
 }
 
 /// A choice as a word for a person: a CLI by its name, anything else with a capital and spaces.
