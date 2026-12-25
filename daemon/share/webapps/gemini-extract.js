@@ -400,6 +400,20 @@ for (const c of chartBlocks) {
   text = text.replace(`[[CHART ${c.i}]]`, () => block);
 }
 
+// An answer that is short and consists ONLY of Gemini's own error reply (not a real answer quoting one) is not COMPLETE.
+const appErrorReply = (s) => {
+  const t = String(s || '').trim().replace(/\s+/g, ' ');
+  if (!t || t.length >= 200) return '';
+  if (/^(?:i seem to be encountering an error\.?(?: can i try something else for you\??)?|something went wrong\.?(?: please try again(?: later)?\.?)?|an error occurred\.?(?: please try again(?: later)?\.?)?|there was an error\.?(?: please try again(?: later)?\.?)?|there was a problem generating your response\.?(?: please try again(?: later)?\.?)?|unable to process your request\.?(?: please try again(?: later)?\.?)?|sorry, i encountered an error\.?(?: please try again(?: later)?\.?)?)$/i.test(t)) {
+    return t;
+  }
+  return '';
+};
+if (!pick.deep && pick.chartIdx.length === 0) {
+  const errMsg = appErrorReply(text);
+  if (errMsg) return `error: the app returned its own error instead of an answer: ${errMsg}`;
+}
+
 // The verdict: is this the whole report? Judged by the page's own signs that it ended and by what was read, never by the
 // research plan: its steps are tasks, not the report's sections, so a difference there is only a note.
 let note = '';

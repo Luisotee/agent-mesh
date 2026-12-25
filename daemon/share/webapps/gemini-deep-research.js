@@ -12,10 +12,14 @@
 // can press the button. The page is read by textContent: innerText is empty for a turn the browser skips rendering, as it
 // does in a background tab.
 // The phases are read from the page's own elements and text, which the page can change without notice: a plan that
-// never starts is reported as stalled after PLAN_CAP_MIN, whatever its wording, never a silent hang.
+// never starts is reported as stalled within minutes, with what became of its Start research button, never a silent hang.
+// A tab in the background can miss the plan altogether: the page kept an empty answer for half an hour while a fresh load
+// showed the plan and its button (seen twice, 2026-12-24). So a page with no button is reloaded while it waits for one.
 
 const WINDOW_MS = 240000; // one call's wait
-const PLAN_CAP_MIN = 30; // no research started after this long: stalled
+const PLAN_CAP_MIN = 8; // no Start research button after this long, reloads included, and nothing being written: stalled
+const PLAN_BUSY_CAP_MIN = 30; // the same while the page shows it is still writing (its Stop control)
+const PLAN_QUIET_MS = 90000; // no button and the page unchanged this long: reload it, again after each such wait
 const RESEARCH_CAP_MIN = 60; // research still running this long after Start: timeout
 const TOTAL_CAP_MIN = 90; // everything together: timeout
 const QUIET_MIN = 15; // the panel unchanged this long while researching: reload once
@@ -52,6 +56,7 @@ const probe = () =>
       url: location.href,
       stop: !!named(/^Stop response$/),
       startReady: !!start && !start.disabled,
+      startShown: !!start,
       startedOnPage: turnText === 'Start research',
       completed: /completed your research/i.test(lastText),
       reportChars: report && !report.querySelector('[aria-busy="true"]') ? report.textContent.length : 0,
@@ -97,6 +102,15 @@ while (true) {
   if (p.sig !== state.sig) {
     state.sig = p.sig;
     state.changed = t;
+  } else if (state.started === null && state.clicks === 0 && !p.startReady && t - state.changed > PLAN_QUIET_MS) {
+    await page.reload({ waitUntil: 'load' }).catch(() => null);
+    await page.waitForTimeout(6000);
+    state.changed = await clock();
+    state.sig = '';
+    state.reloads = (state.reloads || 0) + 1;
+    p = await probe();
+    t = await clock();
+    signal = 'reloaded a page with no plan';
   } else if (state.started !== null && !state.reloaded && t - state.changed > QUIET_MIN * 60000) {
     state.reloaded = true;
     await page.reload({ waitUntil: 'load' });
@@ -130,10 +144,19 @@ while (true) {
     signal = p.completed ? 'completed your research' : 'report settled';
     break;
   }
-  if (state.started === null && (t - state.planStart) / 60000 >= PLAN_CAP_MIN) {
-    phase = 'stalled';
-    signal = 'the page shows no research started after ' + PLAN_CAP_MIN + ' min';
-    break;
+  if (state.started === null) {
+    const waited = (t - state.planStart) / 60000;
+    const after = ` after ${minutes(t - state.planStart)} min and ${state.reloads || 0} reloads`;
+    if (state.clicks >= CLICKS && t - state.clickAt > CLICK_WAIT_MS) {
+      phase = 'stalled';
+      signal = `the "Start research" button was pressed ${state.clicks} times and the research did not start`;
+      break;
+    }
+    if (state.clicks === 0 && waited >= (p.stop ? PLAN_BUSY_CAP_MIN : PLAN_CAP_MIN)) {
+      phase = 'stalled';
+      signal = (p.startShown ? 'the "Start research" button is there but disabled' : 'no plan and no "Start research" button on the page') + after;
+      break;
+    }
   }
   if (state.started !== null && (t - state.started) / 60000 >= RESEARCH_CAP_MIN) {
     phase = 'timeout';

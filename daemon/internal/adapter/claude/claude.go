@@ -399,6 +399,11 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	if m.Lean != nil {
 		rules = append(rules, m.Lean.DenyTools...)
 	}
+	if m.Env[adapter.LocalSoloEnv] == "1" {
+		// A 1-slot local engine serves one conversation at a time: subagents would share the slot and evict the KV cache.
+		rules = append(rules, "Agent", "Task")
+		delete(env, adapter.LocalSoloEnv)
+	}
 	rules = append(rules, SecretReadRules(m.Env)...)
 	if m.Role == agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
 		rules = append(rules, ProcedureReadRules(m.Env["AGENT_MESH_SHARE"])...)

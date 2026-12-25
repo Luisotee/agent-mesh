@@ -452,7 +452,7 @@ func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, fail
 			k, model = p.Kind, p.Model
 		} else if model != "" {
 			var w string
-			if p, w = d.pinnedPick(r, k, model, top, off, runID, false, false); w != "" {
+			if p, w = d.pinnedPick(r, k, model, top, off, runID, false); w != "" {
 				why = append(why, w)
 				continue
 			}

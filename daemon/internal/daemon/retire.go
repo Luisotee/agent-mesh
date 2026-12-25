@@ -29,8 +29,14 @@ import (
 
 // retireTx marks an agent retired: the state, a pending reopen dropped, the token revoked, and the event. Its
 // process is stopped afterwards (finishRetire), so that anything the dying process says finds a retired agent.
-// It reports whether anything changed.
+// Any still-pending non-collected ask of the agent is settled as retired. It reports whether anything changed.
 func (d *Daemon) retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error) {
+	return d.retireAgentTx(tx, a, reason, false)
+}
+
+// retireAgentTx is retireTx; forWake keeps a non-collected ask pending when the agent is only parked at a usage limit
+// to be resumed at its reset (`retireLimited`).
+func (d *Daemon) retireAgentTx(tx *store.Tx, a *v1.Agent, reason string, forWake bool) (bool, error) {
 	if stopped(a) {
 		// Already stopped, but a resume may be on its way (stored, not launched yet): retiring ends that too, or
 		// it would launch into a retired agent, or a closed run. One the daemon retired at a usage limit is marked to
@@ -45,7 +51,15 @@ func (d *Daemon) retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error
 		if err := cancelReopen(tx, a, "retired"); err != nil {
 			return false, err
 		}
-		return false, tx.PutAgent(a)
+		if err := tx.PutAgent(a); err != nil {
+			return false, err
+		}
+		if !forWake {
+			if err := settleSingleMember(tx, a, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "retired", orDefault(lineOf(reason), "was retired before it answered")); err != nil {
+				return false, err
+			}
+		}
+		return false, nil
 	}
 	if err := cancelReopen(tx, a, "retired"); err != nil {
 		return false, err
@@ -61,6 +75,11 @@ func (d *Daemon) retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error
 	}
 	if err := tx.PutAgent(a); err != nil {
 		return false, err
+	}
+	if !forWake {
+		if err := settleSingleMember(tx, a, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "retired", orDefault(lineOf(reason), "was retired before it answered")); err != nil {
+			return false, err
+		}
 	}
 	return true, nil
 }

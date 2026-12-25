@@ -344,7 +344,7 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off, run string) (r
 	if len(rt.Chain) == 0 || rt.Chain[0] == "" {
 		return reviewerPick{}, key + " names no model"
 	}
-	p, why := d.pinnedPick(r, rt.Kind, rt.Chain[0], top, off, run, false, false)
+	p, why := d.pinnedPick(r, rt.Kind, rt.Chain[0], top, off, run, false)
 	if why != "" {
 		return reviewerPick{}, why
 	}
@@ -361,7 +361,7 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off, run string) (r
 // entry (the cheap paid Go model only where the chain itself reaches it).
 // patient applies a patient round's slot rule to a local model: an idle agent of another pace does not hold it
 // (localBusyAs), as the patient ranking and patientPickWait count it.
-func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run string, patient, asked bool) (reviewerPick, string) {
+func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run string, patient bool) (reviewerPick, string) {
 	if !d.goAllowed(r, model) {
 		return reviewerPick{}, model + " is an OpenCode Go model the host doesn't allow (opencode.go_models)"
 	}
@@ -378,14 +378,11 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run strin
 		// on). The effort it launches at is decided later, so an effort-level miss is caught at launch, not here.
 		return reviewerPick{}, fmt.Sprintf("%s is not listed by agy on any account here", model)
 	}
-	// A local model whose engine can't take a reviewer now (busy, loading, GPU-held, off) is passed over with the
-	// engine's reason; a patient round may wait for it (patientPickWait). One the caller asked for by name (asked) is
-	// refused only for an engine that is off or down, as a spawn naming it is: a full engine is a turn to wait for.
+	// A local model whose engine can't take a reviewer now (busy at `max_agents`, kept for another run by `local.order`,
+	// loading, GPU-held, off) is refused or passed over with the engine's reason — including when named explicitly, so
+	// a review round never silently takes a second seat on a taken engine.
 	if d.isLocal(kind, model) {
-		why := d.localUnavailableAs(r, model, "", patient)
-		if asked {
-			why = d.localDownReason(model)
-		}
+		why, _ := d.localSlotCheck(r, run, top, model, "", patient)
 		if why != "" {
 			return reviewerPick{}, model + " on " + kind + ": " + why
 		}
