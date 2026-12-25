@@ -282,6 +282,7 @@ private fun Routed(
     openAgent: (String, String, Tab) -> Unit, beside: Boolean, onProblem: (String) -> Unit,
 ) {
     val container = LocalContainer.current
+    val context = LocalContext.current
     // One short slide (the old page gives way by a quarter of the width), no crossfade: an alpha over the whole window costs
     // a full-window layer on the first frame of every push (happy measured 10-18 ms). Still under reduced motion.
     val reduced = LocalReducedMotion.current
