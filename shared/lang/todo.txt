@@ -32,15 +32,6 @@ web/src/rail/pages/settings.tsx
 web/src/rail/pages/shell.tsx
 web/src/rail/parts/chips.tsx
 web/src/rail/recording.tsx
-web/src/rail/shell/all.tsx
-web/src/rail/shell/bell.tsx
-web/src/rail/shell/limits.tsx
-web/src/rail/shell/palette.tsx
-web/src/rail/shell/phone.tsx
-web/src/rail/shell/picking.tsx
-web/src/rail/shell/rail.tsx
-web/src/rail/shell/title-bar.tsx
-web/src/rail/shell/tree.tsx
 web/src/rail/sign-in.tsx
 web/src/rail/theme.ts
 web/src/rail/words.ts

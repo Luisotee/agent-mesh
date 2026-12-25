@@ -9,6 +9,7 @@ import { Empty } from '../parts/bits'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
 import { everyProject, allLeads } from './rail'
+import { t } from '@/lang'
 
 /** Every project, with a filter: by computer when there are several. */
 export function AllProjects({ all }: { all: HostLists[] }) {
@@ -19,11 +20,11 @@ export function AllProjects({ all }: { all: HostLists[] }) {
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
   const fits = (p: Project) => words.every((w) => `${p.name} ${p.repo} ${p.parts.map((x) => x.name).join(' ')}`.toLowerCase().includes(w))
   return (
-    <section aria-label="All projects" className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 pt-4">
-      <h1 className="px-2 text-[26px] leading-tight font-bold tracking-tight">All projects</h1>
+    <section aria-label={t("All projects")} className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 pt-4">
+      <h1 className="px-2 text-[26px] leading-tight font-bold tracking-tight">{t('All projects')}</h1>
       <label className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-input bg-card px-3 focus-within:ring-2 focus-within:ring-ring">
         <Search aria-hidden className="size-4 text-muted-foreground" />
-        <input type="search" aria-label="Filter projects" placeholder="Filter projects" value={filter} onChange={(e) => setFilter(e.target.value)} className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />
+        <input type="search" aria-label={t("Filter projects")} placeholder={t("Filter projects")} value={filter} onChange={(e) => setFilter(e.target.value)} className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />
       </label>
       <div className="min-h-0 flex-1 overflow-y-auto pb-28">
         {all.map((at) => {
@@ -39,7 +40,7 @@ export function AllProjects({ all }: { all: HostLists[] }) {
                       {p.group ? <GroupTile project={p} projects={projects} size={38} /> : <Tile icon={projectIcon(p, projects)} size={38} />}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{p.name}</span>
-                        <span className="block truncate text-[13px] text-muted-foreground">{p.parts.length > 0 ? p.parts.map((x) => x.name).join(', ') : p.leads.length > 0 ? `${p.leads.length} ${p.leads.length === 1 ? 'lead' : 'leads'}` : p.earlier.length > 0 ? `${p.earlier.length} finished` : 'No lead yet'}</span>
+                        <span className="block truncate text-[13px] text-muted-foreground">{p.parts.length > 0 ? p.parts.map((x) => x.name).join(', ') : p.leads.length > 0 ? tn('{n} lead', '{n} leads', p.leads.length) : p.earlier.length > 0 ? t('{n} finished', { n: p.earlier.length }) : t('No lead yet')}</span>
                       </span>
                       <LeadBadges at={at} leads={allLeads(p)} />
                     </a>
@@ -49,8 +50,8 @@ export function AllProjects({ all }: { all: HostLists[] }) {
             </section>
           )
         })}
-        {projects.length > 0 && !projects.some(fits) && <p className="px-2 py-6 text-sm text-muted-foreground">No project matches “{filter}”.</p>}
-        {projects.length === 0 && !all.some((h) => h.loading) && <Empty title="No projects yet">A project appears once a lead has worked in it.</Empty>}
+        {projects.length > 0 && !projects.some(fits) && <p className="px-2 py-6 text-sm text-muted-foreground">{t('No project matches “{filter}”.', { filter })}</p>}
+        {projects.length === 0 && !all.some((h) => h.loading) && <Empty title={t("No projects yet")}>{t('A project appears once a lead has worked in it.')}</Empty>}
       </div>
     </section>
   )
