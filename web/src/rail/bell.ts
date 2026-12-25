@@ -1,4 +1,5 @@
 import { isLead } from '@/derive'
+import { tr } from '@/lang'
 import type { Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { HostState } from '@/store'
 import { shortName } from './lists'
@@ -40,7 +41,7 @@ export function bellOf(all: HostLists[], read: Record<string, bigint | undefined
       if (!a) continue
       const at = a.lastActivity ? Number(a.lastActivity.seconds) * 1000 : 0
       const lead = lists.projects.flatMap((p) => p.leads).find((l) => l.agent?.id === agent)
-      const body = (lead ? leadLine(s, lists, lead) : a.state && a.stateDetail ? noteLine(a.stateDetail) : '') || doing(s, lists, a)
+      const body = (lead ? leadLine(s, lists, lead) : a.state && a.stateDetail ? noteLine(a.stateDetail) : '') || tr(doing(s, lists, a))
       waiting.push({ key: `w/${id}/${agent}`, host: id, agent, at, seq: 0n, kind: 'needs', title: titled(s, a), body, count: 1 })
     }
     const since = read[id]
@@ -52,7 +53,7 @@ export function bellOf(all: HostLists[], read: Record<string, bigint | undefined
       const a = s.agents[n.agentId]
       const ofRun = a ? (s.runs[a.runId]?.readSeq ?? 0n) : 0n
       if (i.seq <= since || i.seq <= ofRun) continue
-      told.push({ key: `${id}/${i.seq}`, host: id, agent: a?.id ?? '', at: i.at - s.clockSkewMs, seq: i.seq, kind: n.kind, title: a ? n.title.replace(a.name, titled(s, a)) : n.title, body: firstLine(n.body), count: 1 })
+      told.push({ key: `${id}/${i.seq}`, host: id, agent: a?.id ?? '', at: i.at - s.clockSkewMs, seq: i.seq, kind: n.kind, title: a ? tr(n.title).replace(a.name, titled(s, a)) : tr(n.title), body: firstLine(tr(n.body)), count: 1 })
     }
   }
   waiting.sort((a, b) => b.at - a.at || a.title.localeCompare(b.title))

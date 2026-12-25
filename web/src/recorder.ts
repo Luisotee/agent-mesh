@@ -2,6 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { addRecordingFile, addRecordingSegment, discardRecording, finishRecording, startRecording, transcribeAudio, type MeshClient } from './actions'
 import { RecordingTrack } from './gen/agentmesh/v1/voice_pb'
 import { refusal } from './models'
+import { t } from '@/lang'
 
 /**
  * Audio capture for the voice-message button and the Record button, with the browser's own recorder: the
@@ -27,9 +28,9 @@ const micStream = (): Promise<MediaStream> =>
 /** What a refused microphone or capture says, as a sentence the user can act on. */
 export function captureProblem(e: unknown): string {
   const name = e instanceof DOMException ? e.name : ''
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'The microphone is blocked: allow it for this page in the browser.'
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone was found.'
-  if (name === 'NotReadableError') return 'The microphone is in use by another app.'
+  if (name === 'NotAllowedError' || name === 'SecurityError') return t('The microphone is blocked: allow it for this page in the browser.')
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return t('No microphone was found.')
+  if (name === 'NotReadableError') return t('The microphone is in use by another app.')
   return e instanceof Error ? e.message : String(e)
 }
 
@@ -78,8 +79,8 @@ export async function startVoice(onLimit: () => void): Promise<VoiceTake> {
 
 /** A voice message's text, from the host's transcription service. */
 export async function transcribeVoice(client: MeshClient, take: { blob: Blob; name: string }, opts: { language?: string; agentId?: string; runId?: string } = {}): Promise<string> {
-  if (take.blob.size === 0) throw new Error('Nothing was recorded.')
-  if (take.blob.size > MAX_AUDIO) throw new Error('That message is too long to send: keep it under 15 minutes.')
+  if (take.blob.size === 0) throw new Error(t('Nothing was recorded.'))
+  if (take.blob.size > MAX_AUDIO) throw new Error(t('That message is too long to send: keep it under 15 minutes.'))
   const res = await transcribeAudio(client, take.name, new Uint8Array(await take.blob.arrayBuffer()), opts)
   return res.text.trim()
 }
@@ -212,7 +213,7 @@ export const recordingBusy = (): boolean => snapshot.phase !== 'idle'
 
 /** Starts a recording of the microphone on a host. Throws when the microphone is refused, or the host refuses the recording. */
 export async function startMeeting(opts: { client: MeshClient; hostId: string; title: string }): Promise<void> {
-  if (snapshot.phase !== 'idle') throw new Error('A recording is already running.')
+  if (snapshot.phase !== 'idle') throw new Error(t('A recording is already running.'))
   publish({ ...IDLE, phase: 'starting', hostId: opts.hostId })
   const tracks: Track[] = []
   try {
@@ -220,7 +221,7 @@ export async function startMeeting(opts: { client: MeshClient; hostId: string; t
     tracks.push({ kind: RecordingTrack.MIC, source: mic, audio: mic, index: 0 })
     const started = await startRecording(opts.client, opts.title.trim(), tracks.map((t) => t.kind))
     const id = started.recording?.id
-    if (!id) throw new Error('The host started no recording.')
+    if (!id) throw new Error(t('The host started no recording.'))
     const startedAt = Date.now()
     const l: Live = {
       client: opts.client,
@@ -276,10 +277,10 @@ const IMPORT_CHUNK = 8 << 20
  * `onProgress` gets the bytes sent so far.
  */
 export async function importAudio(client: MeshClient, file: File, title: string, onProgress: (sent: number, total: number) => void): Promise<void> {
-  if (file.size === 0) throw new Error('That file is empty.')
+  if (file.size === 0) throw new Error(t('That file is empty.'))
   const started = await startRecording(client, title.trim(), [RecordingTrack.MIXED])
   const id = started.recording?.id
-  if (!id) throw new Error('The host started no recording.')
+  if (!id) throw new Error(t('The host started no recording.'))
   try {
     let offset = 0
     do {

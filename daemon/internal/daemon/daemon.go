@@ -314,7 +314,7 @@ func New(cfg Config) (*Daemon, error) {
 	d := &Daemon{cfg: cfg, paths: Paths{Dir: dir}, log: cfg.Logger, now: cfg.Now, stopping: make(chan struct{}),
 		outboxWake: make(chan struct{}, 1),
 		instanceID: ids.New("i", 10), mux: http.NewServeMux(),
-		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "hand_over", "schedules", "local_engines", "project_start"},
+		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "hand_over", "schedules", "local_engines", "project_start", "setup_fresh"},
 		streams:      map[string]map[uint64]context.CancelFunc{}}
 	if d.lock, err = fsutil.TryLock(d.paths.Lock()); err != nil {
 		if errors.Is(err, fsutil.ErrLocked) {

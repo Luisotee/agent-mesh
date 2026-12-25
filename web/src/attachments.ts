@@ -7,6 +7,7 @@
  */
 import { Code, ConnectError } from '@connectrpc/connect'
 import { getAttachment, type MeshClient } from './actions'
+import { t } from '@/lang'
 
 /** The images the host knows by their bytes, by type, with the extension it wants. */
 export const IMAGE_TYPES: Record<string, string> = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' }
@@ -19,8 +20,8 @@ export const isImagePath = (path: string): boolean => IMAGE_EXT.test(path)
 
 /** Why a file can't go in a prompt, or '' when it can. */
 export function attachProblem(f: { size: number }): string {
-  if (f.size > MAX_ATTACHMENT) return 'A file is at most 10 MB.'
-  if (f.size === 0) return 'That file is empty.'
+  if (f.size > MAX_ATTACHMENT) return t('A file is at most 10 MB.')
+  if (f.size === 0) return t('That file is empty.')
   return ''
 }
 
@@ -188,7 +189,7 @@ export function fetchThumb(client: MeshClient, agentId: string, path: string): P
  * mention a stored file is typed as (checked live on 1.19.6); Copilot's, Codex's and Cursor's are not checked yet.
  */
 export function imagesUnsupported(kind: string): string {
-  return kind === 'claude' || kind === 'agy' || kind === 'opencode' ? '' : `Attachments aren't available for ${kind} yet: its CLI reading a file isn't checked.`
+  return kind === 'claude' || kind === 'agy' || kind === 'opencode' ? '' : t("Attachments aren't available for {kind} yet: its CLI reading a file isn't checked.", { kind })
 }
 
 /**

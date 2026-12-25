@@ -11,9 +11,9 @@ use crate::motion::{self, Acts};
 use agent_mesh_client::launch::Upload;
 use agent_mesh_client::lists::{LOOKS, Lead};
 use agent_mesh_client::prompts::{Answers, Form};
-use agent_mesh_client::proto::{Agent, CliModels};
+use agent_mesh_client::proto::{Agent, CliModels, StartSetupResponse};
 use agent_mesh_client::words::repo_name;
-use agent_mesh_client::{Client, Host, HostState};
+use agent_mesh_client::{Client, Host, HostState, lang};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::command::CommandState;
@@ -47,7 +47,7 @@ use crate::slash::Slash;
 use crate::suggestion::Suggestion;
 use crate::terminal_view::TerminalPane;
 use crate::theme::{self, Rail, Tone};
-use crate::toast::Toasts;
+use crate::toast::{Toast, Toasting as _, Toasts};
 use crate::voice::Dictation;
 use crate::welcome::Welcome;
 
@@ -528,9 +528,16 @@ impl Shell {
     }
 
     /// The setup run that just started: taken only while the operator is still the page.
-    pub(crate) fn adopt_setup(&mut self, run: Option<String>) {
+    pub(crate) fn adopt_setup(&mut self, started: StartSetupResponse) {
         if self.nav.page == Page::Operator {
-            self.nav.run = run;
+            self.nav.run = started.run.map(|r| r.id);
+        }
+    }
+
+    /// Shows what the host says of a start: the operator is on another model, or in a new chat.
+    pub(crate) fn say_note(&mut self, note: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if !note.is_empty() {
+            window.toast(Toast::said(lang::tr(note).into_owned()), cx);
         }
     }
 

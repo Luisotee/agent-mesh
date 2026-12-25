@@ -5,8 +5,9 @@ import { applyTheme, themes, type Theme } from '@/theme'
  * case of its own. The colours are the desktop app's (`app/crates/app/src/theme.rs`).
  */
 export const RAIL: Theme = {
-  name: 'Rail',
+  name: 'Rail', // lang:ok: theme name
   dark: true,
+  // lang:ok: font names
   font: { sans: 'Onest', mono: 'JetBrains Mono' },
   density: 'compact',
   tokens: {
@@ -37,6 +38,7 @@ const TINTS = ['#2e2650', '#44203a', '#15394d', '#113d3a', '#323d1a', '#252e61']
 function extras(t: Theme): Record<string, string> {
   const own = t.name === RAIL.name
   const k = t.tokens
+  // lang:ok: CSS color-mix
   const over = (colour: string, percent: number) => `color-mix(in srgb, ${colour} ${percent}%, transparent)`
   const out: Record<string, string> = {
     ink: k['primary-foreground']!,

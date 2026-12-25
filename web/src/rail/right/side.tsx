@@ -8,6 +8,7 @@ import { Changes } from './changes'
 import { Overview } from './overview'
 import { PANELS, right, showRight, type Panel } from './state'
 import { SideTerminal } from './terminal'
+import { t, tr } from '@/lang'
 
 type AgentRoute = Extract<Route, { at: 'agent' }>
 /** The open panel: what the address says (a link to changes), else what was open last. */
@@ -26,12 +27,12 @@ export function togglePanel(panel: Panel, now: Panel | undefined, route: Route):
 export function Strip({ route, narrow }: { route: Route; /** Less room: the icons alone. */ narrow: boolean }) {
   const now = usePanel(route)
   return (
-    <nav aria-label="Beside the chat" className={cn('flex shrink-0 flex-col items-center gap-1.5 pt-3', narrow ? 'w-[60px]' : 'w-[88px]')}>
+    <nav aria-label={t('Beside the chat')} className={cn('flex shrink-0 flex-col items-center gap-1.5 pt-3', narrow ? 'w-[60px]' : 'w-[88px]')}>
       {PANELS.map((p) => {
         const on = p.id === now
         return (
-          <button key={p.id} type="button" aria-pressed={on} title={narrow ? p.name : undefined} aria-label={p.name} onClick={() => togglePanel(p.id, now, route)} className={cn('flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl text-xs font-semibold transition-colors', narrow ? 'size-12' : 'h-16 w-[74px]', on ? 'bg-tint text-tone' : 'text-muted-foreground hover:bg-soft hover:text-foreground')}>
-            <p.icon aria-hidden className="size-[21px]" />{!narrow && p.name}
+          <button key={p.id} type="button" aria-pressed={on} title={narrow ? tr(p.name) : undefined} aria-label={tr(p.name)} onClick={() => togglePanel(p.id, now, route)} className={cn('flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl text-xs font-semibold transition-colors', narrow ? 'size-12' : 'h-16 w-[74px]', on ? 'bg-tint text-tone' : 'text-muted-foreground hover:bg-soft hover:text-foreground')}>
+            <p.icon aria-hidden className="size-[21px]" />{!narrow && tr(p.name)}
           </button>
         )
       })}

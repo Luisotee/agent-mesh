@@ -1,13 +1,14 @@
 import { Bot, FileDiff, ListChecks, SquareTerminal, type LucideIcon } from 'lucide-react'
 import { create } from 'zustand'
+import { en } from '@/lang'
 
 /** The right side: a strip of icons at the page's edge, and beside the chat the one panel that is open (`app/crates/app/src/right/mod.rs`). */
 export type Panel = 'overview' | 'agents' | 'changes' | 'terminal'
 export const PANELS: { id: Panel; name: string; icon: LucideIcon; width: number }[] = [
-  { id: 'overview', name: 'Overview', icon: ListChecks, width: 380 },
-  { id: 'agents', name: 'Agents', icon: Bot, width: 430 },
-  { id: 'changes', name: 'Changes', icon: FileDiff, width: 580 },
-  { id: 'terminal', name: 'Terminal', icon: SquareTerminal, width: 580 },
+  { id: 'overview', name: en('Overview'), icon: ListChecks, width: 380 },
+  { id: 'agents', name: en('Agents'), icon: Bot, width: 430 },
+  { id: 'changes', name: en('Changes'), icon: FileDiff, width: 580 },
+  { id: 'terminal', name: en('Terminal'), icon: SquareTerminal, width: 580 },
 ]
 const KEY = 'agent-mesh.rail.panel'
 const kept = (() => {

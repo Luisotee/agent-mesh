@@ -24,6 +24,7 @@ import { MoreButton } from './more'
 import { AUTOMATIC, NO_MORE, startLead, startWorker, type Pick } from './start'
 import { StartCard, starts } from './starts'
 import { PlaceNotes, Where, useChecked, type Picked } from './where'
+import { t, tr } from '@/lang'
 
 /** What the host would start on, and the menus to choose something else. */
 function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pick: Pick, setPick: (p: Pick) => void) {
@@ -50,18 +51,18 @@ function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pi
           onModel: (k, m) => setPick({ ...(k === kind ? pick : AUTOMATIC), kind: k, model: m, effort: keptEffort(clis.find((c) => c.kind === k), m, pick.effort) }),
           onEffort: (effort) => setPick({ ...pick, effort }),
           onAccount: (a) => setPick({ ...pick, kind, account: a }),
-          onOther: () => ask({ title: 'Other model', text: `A model id of ${cliName(kind)} that is not in the list.`, action: 'Use', line: { label: 'Model id', value: pick.model }, run: async (m) => setPick({ ...pick, kind, model: m }) }),
+          onOther: () => ask({ title: t('Other model'), text: t('A model id of {cli} that is not in the list.', { cli: cliName(kind) }), action: t('Use'), line: { label: t('Model id'), value: pick.model }, run: async (m) => setPick({ ...pick, kind, model: m }) }),
         })}
         trigger={
-          <Chip label={`Model: ${pick.model ? choiceLabel(pick.model) : `Automatic${model ? `, ${choiceLabel(model)}` : ''}`}`} onPointerEnter={load} icon={<VendorIcon decorative kind={kind} vendor={modelVendor(kind, model)} className="size-4" />}>
-            {pick.model ? choiceLabel(pick.model) : model ? <><span className="max-md:hidden">Automatic: </span>{choiceLabel(model)}</> : kind ? cliName(kind) : 'Automatic'}{account && `, ${account}`}
+          <Chip label={pick.model ? t('Model: {model}', { model: choiceLabel(pick.model) }) : model ? t('Model: Automatic, {model}', { model: choiceLabel(model) }) : t('Model: Automatic')} onPointerEnter={load} icon={<VendorIcon decorative kind={kind} vendor={modelVendor(kind, model)} className="size-4" />}>
+            {pick.model ? choiceLabel(pick.model) : model ? <><span className="max-md:hidden">{t('Automatic:')} </span>{choiceLabel(model)}</> : kind ? cliName(kind) : t('Automatic')}{account && t(', {account}', { account })}
           </Chip>
         }
       />
       <EffortChip value={pick.effort} shown={cli?.default?.effort} efforts={effortsOf(cli, pick.model)} onOpen={load} onPick={(effort) => setPick({ ...pick, effort })} />
     </>
   )
-  return { kind, chips, problem: !kind ? (up ? 'No agent CLI can start on this computer yet. Install one and log in to it.' : '') : why ? cliUnavailable(why) ?? '' : '' }
+  return { kind, chips, problem: !kind ? (up ? t('No agent CLI can start on this computer yet. Install one and log in to it.') : '') : why ? cliUnavailable(why) ?? '' : '' }
 }
 
 /** The mode and pace a new lead gets: its project's or the host's, unless others are picked. */
@@ -108,7 +109,7 @@ export function NewLead({ all, projects, place, phone }: { all: HostLists[]; pro
     setMore(NO_MORE)
     setError('')
   }, [key])
-  useEffect(() => void (matchMedia('(pointer: fine)').matches && field.current?.focus()), [key, asked])
+  useEffect(() => void (matchMedia('(pointer: fine)').matches && field.current?.focus()), [key, asked]) // lang:ok: CSS media query
   const repo = project?.repo ?? ''
   const on = useStartOn(host, 'lead', repo, pick, setPick)
   const rules = useRules(host, repo)
@@ -118,7 +119,7 @@ export function NewLead({ all, projects, place, phone }: { all: HostLists[]; pro
   const ready = written && !busy && at.up && !on.problem && (project || (asked && checked.place && !checked.problem && !checked.loading))
   async function start() {
     if (!written || busy) return
-    if (!picked) return setError('Pick where it works first.')
+    if (!picked) return setError(t('Pick where it works first.'))
     if (!ready) return
     setBusy(true)
     setError('')
@@ -148,10 +149,10 @@ export function NewLead({ all, projects, place, phone }: { all: HostLists[]; pro
   const message = (
     <MessageBox
       box={box} host={host} kind={on.kind} field={field} language={more.language || undefined}
-      label="Task" placeholder="Describe the task"
+      label={t('Task')} placeholder={t('Describe the task')}
       onSend={() => void start()}
       chips={<>{on.chips}{!more.plain && rules.chips}<MoreButton host={host} more={more} onMore={setMore} kind={on.kind} repo={repo} /></>}
-      send={<Action type="button" fill={project ? 'tone' : 'accent'} disabled={!ready} onClick={() => void start()} title="Enter starts it" className="ml-1 h-[38px] rounded-[11px] px-[18px] text-[15px] max-md:rounded-full">{busy ? 'Starting…' : 'Start'}</Action>}
+      send={<Action type="button" fill={project ? 'tone' : 'accent'} disabled={!ready} onClick={() => void start()} title={t('Enter starts it')} className="ml-1 h-[38px] rounded-[11px] px-[18px] text-[15px] max-md:rounded-full">{busy ? t('Starting…') : t('Start')}</Action>}
     />
   )
   const said = [error || (written ? on.problem : '')].filter(Boolean).map((e) => <p key={e} role="alert" className="text-sm text-destructive">{e}</p>)
@@ -160,10 +161,10 @@ export function NewLead({ all, projects, place, phone }: { all: HostLists[]; pro
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4.5 px-4 pt-5 pb-4 md:min-h-full md:justify-center md:px-7 md:py-10">
-          <h1 className={cn(TITLE, phone && 'sr-only')}>New lead</h1>
+          <h1 className={cn(TITLE, phone && 'sr-only')}>{t('New lead')}</h1>
           {cards}
           <div className="flex flex-col gap-2.5">
-            <h2 className="text-[15px] font-bold">Where?</h2>
+            <h2 className="text-[15px] font-bold">{t('Where?')}</h2>
             <Where all={all} projects={projects} picked={picked} checked={checked} onPick={pickWhere} phone={phone} />
           </div>
           {asked && <PlaceNotes ask={asked} checked={checked} onAsk={(a) => setOther({ at, ask: a })} />}
@@ -179,7 +180,7 @@ export function NewLead({ all, projects, place, phone }: { all: HostLists[]; pro
 /** One more agent for a run that is there. */
 export function AddAgent({ place, phone }: { place: Place; phone: boolean }) {
   const { at, lead } = place
-  if (!at || !lead) return <Empty title="This run is gone" action={<Action onClick={() => go({ at: 'all' })}>All projects</Action>}>It was deleted.</Empty>
+  if (!at || !lead) return <Empty title={t('This run is gone')} action={<Action onClick={() => go({ at: 'all' })}>{t('All projects')}</Action>}>{t('It was deleted.')}</Empty>
   return <Add key={lead.run.id} at={at} lead={lead} project={place.project} phone={phone} />
 }
 
@@ -194,7 +195,7 @@ function Add({ at, lead, project, phone }: { at: HostLists; lead: NonNullable<Pl
   const repos = project?.parts ?? []
   const [repo, setRepo] = useState(repos[0]?.repo ?? lead.agent?.repo ?? '')
   const field = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => void (matchMedia('(pointer: fine)').matches && field.current?.focus()), [])
+  useEffect(() => void (matchMedia('(pointer: fine)').matches && field.current?.focus()), []) // lang:ok: CSS media query
   const on = useStartOn(host, 'worker', repo, pick, setPick)
   const ready = (!!box.text.trim() || box.files.length > 0) && !busy && at.up && !on.problem
   async function start() {
@@ -212,16 +213,16 @@ function Add({ at, lead, project, phone }: { at: HostLists; lead: NonNullable<Pl
     }
   }
   const message = (
-    <MessageBox box={box} host={host} kind={on.kind} field={field} runId={lead.run.id} language={more.language || undefined} label="Task" placeholder="Describe its task" onSend={() => void start()} chips={<>{on.chips}<MoreButton host={host} more={more} onMore={setMore} kind={on.kind} repo={repo} worker /></>} send={<Action fill="tone" disabled={!ready} onClick={() => void start()} className="ml-1 h-[38px] rounded-[11px] px-[18px] text-[15px] max-md:rounded-full">{busy ? 'Starting…' : 'Start'}</Action>} />
+    <MessageBox box={box} host={host} kind={on.kind} field={field} runId={lead.run.id} language={more.language || undefined} label={t('Task')} placeholder={t('Describe its task')} onSend={() => void start()} chips={<>{on.chips}<MoreButton host={host} more={more} onMore={setMore} kind={on.kind} repo={repo} worker /></>} send={<Action fill="tone" disabled={!ready} onClick={() => void start()} className="ml-1 h-[38px] rounded-[11px] px-[18px] text-[15px] max-md:rounded-full">{busy ? t('Starting…') : t('Start')}</Action>} />
   )
   const said = (error || (box.text.trim() && on.problem)) && <p role="alert" className="text-sm text-destructive">{error || on.problem}</p>
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4.5 px-4 pt-5 pb-4 md:min-h-full md:justify-center md:px-7 md:py-10">
-          <h1 className={cn(TITLE, 'text-balance')}>Add an agent to {leadTitle(lead, at.lists)}</h1>
+          <h1 className={cn(TITLE, 'text-balance')}>{t('Add an agent to {title}', { title: leadTitle(lead, at.lists) })}</h1>
           {repos.length > 0 && (
-            <div role="radiogroup" aria-label="Repo" className="flex flex-wrap gap-2">
+            <div role="radiogroup" aria-label={t('Repo')} className="flex flex-wrap gap-2">
               {repos.map((r) => <button key={r.key} type="button" role="radio" aria-checked={r.repo === repo} onClick={() => setRepo(r.repo)} className={cn('h-9 cursor-pointer rounded-full border-[1.5px] px-3.5 text-sm font-semibold coarse:h-11', r.repo === repo ? 'border-tone bg-secondary' : 'border-transparent bg-soft')}>{r.name}</button>)}
             </div>
           )}

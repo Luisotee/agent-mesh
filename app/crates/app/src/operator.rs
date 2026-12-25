@@ -134,20 +134,22 @@ impl Shell {
             let mut there = None;
             let answer = async {
                 let started = start.await?;
-                let agent = started.agent.map(|a| a.id).unwrap_or_default();
+                // Said now: an upload or a send that fails below must not lose it.
+                let _ = this.update_in(cx, |this, window, cx| this.say_note(&started.note, window, cx));
+                let agent = started.agent.as_ref().map(|a| a.id.clone()).unwrap_or_default();
                 there = Some(agent.clone());
                 let mut paths = Vec::new();
                 for file in uploads {
                     paths.push(host.upload(&agent, file).await?);
                 }
                 api.prompt_agent(PromptAgentRequest { agent, text: with_attachments(&paths, &text), ..Default::default() }).await?;
-                Ok::<_, agent_mesh_client::Error>(started.run.map(|r| r.id))
+                Ok::<_, agent_mesh_client::Error>(started)
             }
             .await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.operator_starting = false;
                 match answer {
-                    Ok(run) => this.adopt_setup(run),
+                    Ok(started) => this.adopt_setup(started),
                     Err(e) => {
                         let key = there.clone().unwrap_or_else(|| "operator".to_owned());
                         match this.composers.get(&key).map(|c| c.input.clone()) {

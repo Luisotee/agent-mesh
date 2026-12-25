@@ -7,13 +7,16 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -69,8 +72,10 @@ func (d *Daemon) requireHostOrSetup(ctx context.Context) error {
 	return denied("only the host's own device, or the setup agent, may manage paired devices")
 }
 
-// StartSetup starts the setup agent, or returns the one that runs (a retired or exited one is resumed). The run, the
-// scratch repo and the agent are made once; calling it again, from another app or the CLI, lands on the same agent.
+// StartSetup starts the setup agent, or returns the one that runs (a retired or exited one is resumed). With `fresh` the
+// one there is retired and a new conversation starts instead, always. The run and the scratch repo are made once; calling
+// it again, from another app or the CLI, lands on the same agent. One whose chat can never come back (setupLost) gives way
+// to a new one; any other refusal of the resume is returned, and nobody loses a chat over it.
 func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSetupRequest]) (*connect.Response[v1.StartSetupResponse], error) {
 	if d.rt.cfg.Share == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this daemon has no share folder, so the setup agent has no instructions (meshd --share)"))
@@ -79,26 +84,12 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the share folder has no protocol/%s: reinstall the daemon", setupFile))
 	}
 	requested := strings.TrimSpace(req.Msg.Kind)
-	kind := requested
-	if kind != "" {
-		if reason := d.cliUnavailableReason(kind); reason != "" {
+	if requested != "" {
+		if reason := d.cliUnavailableReason(requested); reason != "" {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(reason+": the setup agent was not started"))
 		}
-		if !d.installed(kind) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s is not installed on this host: the setup agent was not started", kind))
-		}
-	}
-	if kind == "" {
-		// First usable CLI: installed and not known logged out. A missing or logged-out CLI never starts the
-		// setup agent; when nothing can start, the error names the login that unblocks it.
-		for _, k := range setupKinds {
-			if d.usableCLI(k) {
-				kind = k
-				break
-			}
-		}
-		if kind == "" {
-			return nil, d.setupNoCLI()
+		if !d.installed(requested) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s is not installed on this host: the setup agent was not started", requested))
 		}
 	}
 	tier := req.Msg.Tier
@@ -114,59 +105,248 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 		return nil, err
 	}
 	r := d.store.Read(ctx)
+	if mid := req.Msg.Meta.GetMutationId(); mid != "" && req.Msg.Fresh {
+		// The same request again: its new agent is the answer, not one more to replace.
+		if _, resp, err := r.Mutation(auth.ActorFrom(ctx).Id, mid); err == nil {
+			done := &v1.SpawnAgentResponse{}
+			if err := proto.Unmarshal(resp, done); err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(&v1.StartSetupResponse{Agent: done.Agent, Run: run}), nil
+		}
+	}
 	agents, err := r.ListAgents(run.Id)
 	if err != nil {
 		return nil, err
 	}
-	respawn := false
 	// The run's live lead, not the first root a list gives: a setup agent the user switched to another CLI left its
 	// predecessor retired behind it, and that one is not the agent to resume or compare kinds with.
 	root, rootErr := ownRoot(r, run.Id)
 	if rootErr != nil && len(agents) > 0 {
 		return nil, rootErr
 	}
-	if root != nil {
-		if requested != "" && root.Kind != kind {
-			// The user named another CLI for the setup agent (the app asks first): retire this one and start a
-			// fresh setup agent on the named CLI in the same run. The setup path owns this root's retire-and-respawn
-			// (its task is the setup, not the run), so it does not go by switchRoot.
-			if _, err := d.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: root.Id})); err != nil {
-				return nil, err
-			}
-			respawn = true
-		} else if !stopped(root) {
-			return connect.NewResponse(&v1.StartSetupResponse{Agent: root, Run: run, AlreadyRunning: true}), nil
-		} else {
-			res, err := d.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Meta: req.Msg.Meta, Agent: root.Id, RunId: run.Id}))
-			if err != nil {
-				return nil, err
-			}
-			return connect.NewResponse(&v1.StartSetupResponse{Agent: res.Msg.Agent, Run: run}), nil
+	for _, a := range agents {
+		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !stopped(a) {
+			root = a // the one that runs, whatever an exited one before it says
 		}
+	}
+	first, note := requested, ""
+	if root != nil && !req.Msg.Fresh && (requested == "" || root.Kind == requested) {
+		if !stopped(root) {
+			if err := d.retireStoppedSetup(ctx, run.Id); err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(&v1.StartSetupResponse{Agent: root, Run: run, AlreadyRunning: true}), nil
+		}
+		res, err := d.resumeSetup(ctx, req.Msg.Meta, root)
+		if err == nil {
+			note := ""
+			if was, now := root.Model, res.Reopen.GetModel(); now != "" && now != was {
+				note = backOn(was, now)
+			}
+			return connect.NewResponse(&v1.StartSetupResponse{Agent: res.Agent, Run: run, Note: note}), nil
+		}
+		now, gerr := d.store.Read(ctx).GetAgent(root.Id)
+		if gerr != nil {
+			return nil, err
+		}
+		if !stopped(now) { // a message brought it back meanwhile
+			return connect.NewResponse(&v1.StartSetupResponse{Agent: now, Run: run, AlreadyRunning: true}), nil
+		}
+		// Its chat is the user's: only one that can never come back gives way. Anything else (its CLI logged out, its
+		// engine down, a limit, no memory) passes, or is the user's to mend, and a new chat is one `fresh` away.
+		if code := connect.CodeOf(err); ctx.Err() != nil || code == connect.CodeResourceExhausted || !setupLost(ctx, now) {
+			return nil, err
+		}
+		root = now
+		note = say.Say("The earlier chat with the operator could not be brought back ({reason}), so this is a new one.", errMessage(err))
+	}
+	if first == "" && root != nil {
+		first = root.Kind // the CLI the user had it on, while it can run
+	}
+	agent, err := d.newSetupAgent(ctx, req.Msg.Meta, run, root, d.setupOrder(first, requested != ""), tier)
+	if err != nil {
+		return nil, err
+	}
+	if note != "" {
+		if err := d.store.Write(context.WithoutCancel(ctx), nil, "", func(tx *store.Tx) error {
+			_, err := d.tellQuietTx(tx, agent, nil, note)
+			return err
+		}); err != nil {
+			d.log.Warn("telling the new operator why it is new", "err", err)
+		}
+	}
+	return connect.NewResponse(&v1.StartSetupResponse{Agent: agent, Run: run, Note: note}), nil
+}
+
+// resumeSetup resumes the setup agent; a CLI that was removed or logged out is said now, not at a launch after the answer.
+func (d *Daemon) resumeSetup(ctx context.Context, meta *v1.RequestMeta, a *v1.Agent) (*v1.ResumeAgentResponse, error) {
+	if why := d.cliSkipReason(a.Kind); why != "" {
+		return nil, failedPrecondition("the operator can't come back: %s is %s", cliLabel(a.Kind), why)
+	}
+	res, err := d.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Meta: meta, Agent: a.Id, RunId: a.RunId}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+// setupLost reports whether a setup agent's chat can never come back: it has none, or its worktree is gone and so is the
+// branch it would be made from again.
+func setupLost(ctx context.Context, a *v1.Agent) bool {
+	if a.SessionId == "" {
+		return true
+	}
+	if a.Worktree == "" || pathExists(a.Worktree) {
+		return false
+	}
+	if !pathExists(a.Repo) {
+		return true
+	}
+	out, err := git(ctx, a.Repo, "branch", "--list", a.Branch)
+	return err == nil && strings.TrimSpace(out) == ""
+}
+
+// setupLaunchTime bounds the start of a new setup agent, which goes on when the app that asked goes away.
+const setupLaunchTime = 5 * time.Minute
+
+// setupOrder is the CLIs a new setup agent is tried on: `first` when it can run, then the others in setupKinds' order
+// (installed and not known logged out), or `first` alone when the user named it.
+func (d *Daemon) setupOrder(first string, only bool) []string {
+	if only {
+		return []string{first}
+	}
+	var out []string
+	for _, k := range dedupe(append([]string{first}, setupKinds...)) {
+		if k != "" && d.usableCLI(k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// newSetupAgent starts a new setup agent in the run, on the first CLI of kinds that has a model with quota, else on the
+// first that starts at all. The old one, if any, is retired only once there is a CLI to try, and is brought back when
+// nothing started and it was running.
+func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v1.Run, old *v1.Agent, kinds []string, tier string) (*v1.Agent, error) {
+	if len(kinds) == 0 {
+		return nil, d.setupNoCLI()
+	}
+	// From here the old chat is on its way out: an app that disconnects must not leave the user between the two.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), setupLaunchTime)
+	defer cancel()
+	stopping, release := d.stopCtx()
+	defer release()
+	defer context.AfterFunc(stopping, cancel)()
+	if old != nil {
+		cur, err := d.store.Read(ctx).GetAgent(old.Id) // a message may have brought it back meanwhile
+		if err != nil {
+			return nil, err
+		}
+		old = cur
 	}
 	repo, err := d.setupRepo(ctx)
 	if err != nil {
 		return nil, err
 	}
-	slug := setupSlug
-	if respawn {
-		// The retired setup agent keeps its worktree and slug, so the fresh one takes the next free slug.
-		for n := 2; ; n++ {
-			candidate := fmt.Sprintf("%s-%d", setupSlug, n)
-			if _, err := r.GetWorktree(run.Id, candidate); errors.Is(err, store.ErrNotFound) {
-				slug = candidate
-				break
-			} else if err != nil {
-				return nil, err
-			}
-		}
-	}
-	res, err := d.SpawnAgent(withDaemonPick(ctx), connect.NewRequest(&v1.SpawnAgentRequest{Meta: req.Msg.Meta, RunId: run.Id, Repo: repo,
-		Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: kind, Tier: tier, Task: setupTask}))
+	slug, err := setupFreeSlug(d.store.Read(ctx), run.Id)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.StartSetupResponse{Agent: res.Msg.Agent, Run: run}), nil
+	ran := old != nil && !stopped(old)
+	if old != nil && old.State != v1.AgentState_AGENT_STATE_RETIRED {
+		// The setup path owns this root's retire-and-respawn (its task is the setup, not the run), so it does not go by
+		// switchRoot.
+		if _, err := d.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: old.Id})); err != nil {
+			return nil, err
+		}
+	}
+	if err := d.retireStoppedSetup(ctx, run.Id); err != nil {
+		return nil, err
+	}
+	spawn := func(kind string) (*v1.Agent, error) {
+		res, err := d.SpawnAgent(withDaemonPick(ctx), connect.NewRequest(&v1.SpawnAgentRequest{Meta: meta, RunId: run.Id, Repo: repo,
+			Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: kind, Tier: tier, Task: setupTask}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg.Agent, nil
+	}
+	var later []string
+	var failed error
+	for _, k := range kinds {
+		if len(kinds) > 1 && !d.setupHasQuota(ctx, k, tier) {
+			later = append(later, k)
+			continue
+		}
+		agent, err := spawn(k)
+		if err == nil {
+			return agent, nil
+		}
+		if failed == nil {
+			failed = err
+		}
+	}
+	for _, k := range later {
+		agent, err := spawn(k)
+		if err == nil {
+			return agent, nil
+		}
+		if failed == nil {
+			failed = err
+		}
+	}
+	if ran {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute) // its own time: the starts may have used theirs up
+		defer cancel()
+		if _, err := d.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: old.Id, RunId: run.Id})); err != nil {
+			d.log.Warn("bringing the operator back after no new one started", "err", err)
+		}
+	}
+	return nil, failed
+}
+
+// retireStoppedSetup retires the run's exited setup agents: RetireAgent leaves one exited, and it would count as the
+// run's lead before the new one (ownRoot, and the apps).
+func (d *Daemon) retireStoppedSetup(ctx context.Context, runID string) error {
+	return d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		agents, err := tx.ListAgents(runID)
+		if err != nil {
+			return err
+		}
+		for _, a := range agents {
+			if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || a.State != v1.AgentState_AGENT_STATE_EXITED {
+				continue
+			}
+			a.State, a.StateDetail = v1.AgentState_AGENT_STATE_RETIRED, ""
+			if err := tx.PutAgent(a); err != nil {
+				return err
+			}
+			if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_AgentRetired{
+				AgentRetired: &v1.AgentRetired{Reason: "replaced by a new setup agent"}}}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// setupHasQuota reports whether a CLI's tier has a model that may run and is held at no limit now.
+func (d *Daemon) setupHasQuota(ctx context.Context, kind, tier string) bool {
+	d.warmOpenCodeModels(ctx, kind)
+	r := d.store.Read(ctx)
+	model, _, account, err := d.pickInJobOn(r, "", "", kind, tier, "", "", "", "the operator", false, "", "", lean{})
+	if err != nil {
+		return false
+	}
+	until, _ := d.entryHold(r, kind, account, model, d.now())
+	return until.IsZero()
+}
+
+// setupFreeSlug is the slug of a new setup agent: a retired one keeps its name and worktree, so the next free one.
+func setupFreeSlug(r store.Reader, runID string) (string, error) {
+	name, err := uniqueAgentName(r, runID, "setup-"+setupSlug) // the scratch repo's folder, then the slug
+	return strings.TrimPrefix(name, "setup-"), err
 }
 
 // setupNoCLI is the refusal when no CLI can start the setup agent: none installed, or every installed one

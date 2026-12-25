@@ -1,3 +1,4 @@
+// lang:file-ok: no visible text
 import { createContext, useContext } from 'react'
 import { useStore } from 'zustand'
 import type { AppModel, AppState, HostRuntime } from './model'

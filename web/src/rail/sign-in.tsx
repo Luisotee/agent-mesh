@@ -10,6 +10,7 @@ import { takeSignInError } from '@/web/api'
 import { deviceName } from '@/web/pairing'
 import { codeOf } from '@/web/sign-in-link'
 import { Btn, Segments } from './pages/kit'
+import { t } from '@/lang'
 
 /** How long a code works on the host's side (the pairing it seals and the relay's drop of it). */
 const CODE_LIFETIME_MS = 5 * 60 * 1000
@@ -60,14 +61,14 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
 
   return (
     <div className="flex flex-col gap-5">
-      {fromLink && <Beware>This page was opened with a sign-in code for the relay {fromLink.relay}. Sign in only if it came from your own device just now: a code someone sent you signs this browser in to their host.</Beware>}
-      {foreign && !fromLink && <Beware>This is a sign-in {foreign.relay ? `for the relay ${foreign.relay}` : 'link'}. Sign in only if it came from your own device just now: one someone sent you signs this browser in to their host. Press Sign in again to go on.</Beware>}
-      <Segments label="How to sign in" options={[['show', 'Show a code'], ['enter', 'Enter a code']]} value={mode} onPick={setMode} />
+      {fromLink && <Beware>{t('This page was opened with a sign-in code for the relay {relay}. Sign in only if it came from your own device just now: a code someone sent you signs this browser in to their host.', { relay: fromLink.relay })}</Beware>}
+      {foreign && !fromLink && <Beware>{foreign.relay ? t('This is a sign-in for the relay {relay}. Sign in only if it came from your own device just now: one someone sent you signs this browser in to their host. Press Sign in again to go on.', { relay: foreign.relay }) : t('This is a sign-in link. Sign in only if it came from your own device just now: one someone sent you signs this browser in to their host. Press Sign in again to go on.')}</Beware>}
+      <Segments label={t("How to sign in")} options={[['show', t('Show a code')], ['enter', t('Enter a code')]]} value={mode} onPick={setMode} />
       {mode === 'show' ? <ShowCode relay={relay} onLink={add} onError={setError} /> : <EnterCode initial={fromLink?.code} busy={busy} onCode={submit} />}
       <Failed why={error} />
       <details className="text-sm text-muted-foreground">
-        <summary className="cursor-pointer coarse:py-3">Relay</summary>
-        <div className="pt-2"><Field label="Relay address" hint="The one your hosts use (meshd --relay-url)."><Input value={relay} onChange={(e) => setRelay(e.target.value.trim())} autoCapitalize="none" spellCheck={false} /></Field></div>
+        <summary className="cursor-pointer coarse:py-3">{t('Relay')}</summary>
+        <div className="pt-2"><Field label={t("Relay address")} hint={t('The one your hosts use (meshd --relay-url).')}><Input value={relay} onChange={(e) => setRelay(e.target.value.trim())} autoCapitalize="none" spellCheck={false} /></Field></div>
       </details>
     </div>
   )
@@ -77,10 +78,10 @@ function EnterCode({ initial, busy, onCode }: { initial?: string; busy: boolean;
   const [code, setCode] = useState(initial ?? '')
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => (e.preventDefault(), onCode(code))}>
-      <Field label="Code" hint="From a signed-in device: Hosts, Show a code; or mesh pair-browser on the host. A full link works too.">
+      <Field label={t("Code")} hint={t('From a signed-in device: Hosts, Show a code; or mesh pair-browser on the host. A full link works too.')}>
         <Input required autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} className="h-12 font-mono text-lg placeholder:text-base" />
       </Field>
-      <Btn main type="submit" disabled={busy} className="h-11">{busy ? 'Signing in…' : 'Sign in'}</Btn>
+      <Btn main type="submit" disabled={busy} className="h-11">{busy ? t('Signing in…') : t('Sign in')}</Btn>
     </form>
   )
 }
@@ -116,12 +117,12 @@ function ShowCode({ relay, onLink, onError }: { relay: string; onLink: (link: st
     })()
     return () => void (live = false)
   }, [signIn, relay, round])
-  if (over) return <Btn onClick={() => (onError(''), setRound((r) => r + 1))} className="self-start">Show a new code</Btn>
+  if (over) return <Btn onClick={() => (onError(''), setRound((r) => r + 1))} className="self-start">{t('Show a new code')}</Btn>
   return (
     <div className="flex flex-col items-center gap-4">
-      {code ? <QrCode text={code.link} label="This browser’s sign-in code" className="size-[min(260px,70vw)] rounded-xl" /> : <Skeleton className="size-[min(260px,70vw)] rounded-xl" />}
+      {code ? <QrCode text={code.link} label={t("This browser’s sign-in code")} className="size-[min(260px,70vw)] rounded-xl" /> : <Skeleton className="size-[min(260px,70vw)] rounded-xl" />}
       <p className="min-h-7 font-mono text-xl select-all">{code?.code}</p>
-      <p className="text-center text-sm text-muted-foreground">On a signed-in device, open Hosts, then Enter its code, or scan this with the phone app. It works for 5 minutes.</p>
+      <p className="text-center text-sm text-muted-foreground">{t('On a signed-in device, open Hosts, then Enter its code, or scan this with the phone app. It works for 5 minutes.')}</p>
     </div>
   )
 }
@@ -142,10 +143,10 @@ export function ServedSignIn() {
         app.addHost({ link: link.trim(), deviceName: deviceName() }).catch((err: unknown) => setError(refusal(err))).finally(() => setBusy(false))
       }}
     >
-      <p className="text-muted-foreground">Run <Code>mesh pair --web</Code> on the computer agent-mesh runs on, and open the link it prints here, or paste it below. It works once.</p>
-      <Field label="Sign-in link"><Textarea required autoFocus rows={3} value={link} onChange={(e) => setLink(e.target.value)} placeholder={`${location.origin}/#pair=amp_…`} autoCapitalize="none" spellCheck={false} className="font-mono text-[13px]" /></Field>
+      <p className="text-muted-foreground">{t('Run `mesh pair --web` on the computer agent-mesh runs on, and open the link it prints here, or paste it below. It works once.').split('`').map((part, i) => (i % 2 ? <Code key={i}>{part}</Code> : part))}</p>
+      <Field label={t('Sign-in link')}><Textarea required autoFocus rows={3} value={link} onChange={(e) => setLink(e.target.value)} placeholder={`${location.origin}/#pair=amp_…`} autoCapitalize="none" spellCheck={false} className="font-mono text-[13px]" /></Field>
       <Failed why={error} />
-      <Btn main type="submit" disabled={busy} className="h-11">{busy ? 'Signing in…' : 'Sign in'}</Btn>
+      <Btn main type="submit" disabled={busy} className="h-11">{busy ? t('Signing in…') : t('Sign in')}</Btn>
     </form>
   )
 }
