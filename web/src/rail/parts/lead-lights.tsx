@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import { t } from '@/lang'
 import { cn } from '@/lib/utils'
 import { onFold } from '../groups'
@@ -146,9 +147,10 @@ export function LeadLights({ all, projects, view, phone = false }: { all: HostLi
   const box = useRef<HTMLDivElement>(null)
   const now = useRef({ all, projects })
   useEffect(() => void (now.current = { all, projects }))
-  const hosts = all.map((h) => h.host)
+  // The same list while the hosts are the same.
+  const hosts = useShallow((of: HostLists[]) => of.map((h) => h.host))(all)
   // lang:ok code
-  useEffect(() => run(box as RefObject<HTMLDivElement>, now, phone), [...hosts, hosts.length, view, phone])
+  useEffect(() => run(box as RefObject<HTMLDivElement>, now, phone), [hosts, view, phone])
   return <div ref={box} aria-hidden className="pointer-events-none absolute inset-0 z-30 overflow-hidden" />
 }
 

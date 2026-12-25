@@ -83,14 +83,15 @@ pub struct LeadLights {
     /// How many of each host's messages were looked at.
     seen: HashMap<String, u64>,
     flights: Vec<Flight>,
-    told: HashMap<String, Told>,
+    /// The words of each lead's row, the last one last: one waits for its light, and the one before it stays until then.
+    told: HashMap<String, Vec<Told>>,
     stand: Option<Stand>,
 }
 
 impl LeadLights {
     /// The chip of a lead's row now.
     pub fn said(&self, agent: &str, now: Instant) -> Option<&Told> {
-        self.told.get(agent).filter(|t| t.since <= now && now < t.until)
+        self.told.get(agent)?.iter().rev().find(|t| t.since <= now && now < t.until)
     }
 }
 
@@ -276,7 +277,10 @@ impl Shell {
 impl LeadLights {
     fn start(&mut self, from: End, to: End, ground: &Ground, now: Instant, cx: &mut Context<Shell>) {
         self.flights.retain(|f| now < f.at + LASTS);
-        self.told.retain(|_, t| now < t.until);
+        self.told.retain(|_, all| {
+            all.retain(|t| now < t.until);
+            !all.is_empty()
+        });
         let flies = |f: &Flight| f.light.is_some_and(|over| now < f.at + over);
         let pair = |f: &Flight| f.from.agent == from.agent && f.to.agent == to.agent;
         if self.flights.iter().any(|f| flies(f) && pair(f)) {
@@ -293,9 +297,9 @@ impl LeadLights {
         let near = from.tiles == to.tiles;
         let told = |with: &End, out| Told { with: if near { with.title.clone() } else { with.project.clone() }, color: with.color, out, since, until };
         if !near {
-            self.told.insert(from.agent.clone(), told(&to, true));
+            self.told.entry(from.agent.clone()).or_default().push(told(&to, true));
         }
-        self.told.insert(to.agent.clone(), told(&from, false));
+        self.told.entry(to.agent.clone()).or_default().push(told(&from, false));
         let mut redraws = vec![since - now, LASTS];
         if way.is_some() {
             // The line is one for both directions.

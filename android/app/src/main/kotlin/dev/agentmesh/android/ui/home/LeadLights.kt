@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -67,6 +68,7 @@ import dev.agentmesh.android.ui.ReadingWidth
 import dev.agentmesh.android.ui.rail
 import dev.agentmesh.gen.agentmesh.v1.Message
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -142,7 +144,7 @@ class LeadLightsState(val tabScroll: ScrollState) {
     }
 
     /** Takes up a message [host] tells of. One from a lead of another computer is told by the computer it went to; the sender's own copy names a lead that is not there. */
-    internal fun hear(m: Message, host: String, daemons: Map<String, String?>, model: HomeModel, page: String, colors: (ProjectTab) -> Color, reduced: Boolean, density: Density, scope: CoroutineScope) {
+    internal fun hear(m: Message, host: String, daemons: Map<String, String?>, model: HomeModel, page: String, colors: (ProjectTab) -> Color, reduced: Boolean, /** The pages are being swiped: no line would lie right. */ moving: Boolean, density: Density, scope: CoroutineScope) {
         if (m.from.id == m.toId) return
         val sender = if (m.fromHostId.isEmpty()) host else daemons.entries.firstOrNull { it.value == m.fromHostId }?.key
         val from = end(model, sender, m.from.id) ?: return
@@ -151,7 +153,7 @@ class LeadLightsState(val tabScroll: ScrollState) {
         fun Trace.runs(a: End, b: End) = this.from.agent == a.agent && this.to.agent == b.agent
         if (flying.any { it.runs(from, to) }) return
         val extra = !reduced && flying.size >= AT_ONCE
-        val way = density.way(from, to, model, page)
+        val way = if (moving) null else density.way(from, to, model, page)
         val lands = if (way == null || reduced || extra) 0 else (way.length / density.density / 360 * 1000).toInt().coerceIn(700, 1500)
         scope.launch { say(from, to, lands, colors) }
         if (way == null) return
@@ -160,7 +162,8 @@ class LeadLightsState(val tabScroll: ScrollState) {
         if (traces.size >= TRACES) return
         val x = Trace(from, to, lands, extra, still = reduced)
         traces.add(x)
-        x.job = scope.launch {
+        // It runs up to its first wait at once: a job ended before it ran would leave its trace there.
+        x.job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 if (x.still) return@launch delay(LASTS.toLong())
                 // Nothing is drawn again while the trace only stands there.
@@ -215,9 +218,10 @@ class LeadLightsState(val tabScroll: ScrollState) {
         fun top(i: LazyListItemInfo) = tabsHeight + (i.offset - info.viewportStartOffset).toFloat()
         val y = info.visibleItemsInfo.firstOrNull { it.key == key }?.let { top(it) + it.size / 2f + if (page == LEADS) 0f else 2.dp.toPx() }
         if (y != null && y in low..high) return Spot(Offset(x, y), true, Offset.Zero)
-        // Scrolled away: over the top when a lead that comes later, or one of its own agents, is on screen.
+        // Scrolled away: over the top when a lead that comes later, or one of its own agents, is on screen, or only what
+        // comes after the leads.
         val seen = info.visibleItemsInfo.maxOfOrNull { i -> leads.indexOfFirst { (i.key as? String)?.contains(it.key) == true } } ?: return null
-        val above = if (y != null) y < low else mine <= seen
+        val above = if (y != null) y < low else if (seen < 0) list.firstVisibleItemIndex > 0 else mine <= seen
         return Spot(Offset(x, if (above) low else high), true, Offset(0f, if (above) -1f else 1f))
     }
 
@@ -299,15 +303,17 @@ fun LeadLights(state: LeadLightsState, model: HomeModel, runtimes: Map<String, H
     LaunchedEffect(runtimes, daemons, reduced, density) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             coroutineScope {
-                runtimes.forEach { (id, r) -> launch { r.sent.collect { m -> state.hear(m, id, daemons, now, page(now), look, reduced, density, this@coroutineScope) } } }
+                runtimes.forEach { (id, r) -> launch { r.sent.collect { m -> state.hear(m, id, daemons, now, page(now), look, reduced, pager.isScrollInProgress, density, this@coroutineScope) } } }
             }
         }
     }
-    // What the user moves ends the lights: they would lie beside what they run between.
+    // What the user moves ends the lights: they would lie beside what they run between. The tabs also move by themselves (a
+    // tab that asks comes into view, a host changes their order), and the lines go along.
     LaunchedEffect(folds) { state.clear() }
     LaunchedEffect(state) {
-        snapshotFlow { listOf(pager.isScrollInProgress, pager.currentPage, state.tabScroll.value, state.area, state.lists[page(now)]?.isScrollInProgress) }.drop(1).collect { state.clear() }
+        snapshotFlow { listOf(pager.isScrollInProgress, state.area, state.lists[page(now)]?.isScrollInProgress) }.drop(1).collect { state.clear() }
     }
+    LaunchedEffect(state) { state.tabScroll.interactionSource.interactions.collect { if (it is DragInteraction.Start) state.clear() } }
     Canvas(modifier.onSizeChanged { state.area = it.toSize() }.graphicsLayer { clip = true }) { with(state) { draw(now, { page(now) }, colors, head) } }
 }
 

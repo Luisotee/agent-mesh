@@ -149,7 +149,7 @@ fun HomeScreen(model: HomeModel, a: HomeActions, modifier: Modifier = Modifier, 
     val folds by container.prefs.folds.collectAsStateWithLifecycleCompat()
     val hosts by container.hosts.hosts.collectAsStateWithLifecycleCompat()
     val daemons = remember(hosts) { hosts.associate { it.id to it.daemonId } }
-    fun go(i: Int) { scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i) } }
+    fun go(i: Int) { lights.clear(); scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i) } }
     BackHandler(enabled = pager.currentPage > 0) { go(0) }
     CompositionLocalProvider(LocalAsk provides { host, action -> asking = host to action }, LocalOpenAgent provides open, LocalProjects provides model.tabs.byKey) {
         Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().testTag("home")) {
@@ -251,8 +251,8 @@ private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, lights:
                 }
             }
         }
-        if (before.isNotEmpty()) EdgeCount(before.sumOf { it.asks }, true, Modifier.align(Alignment.CenterStart)) { scope.launch { show(before.last(), end = false) } }
-        if (after.isNotEmpty()) EdgeCount(after.sumOf { it.asks }, false, Modifier.align(Alignment.CenterEnd)) { scope.launch { show(after.first(), end = true) } }
+        if (before.isNotEmpty()) EdgeCount(before.sumOf { it.asks }, true, Modifier.align(Alignment.CenterStart)) { lights.clear(); scope.launch { show(before.last(), end = false) } }
+        if (after.isNotEmpty()) EdgeCount(after.sumOf { it.asks }, false, Modifier.align(Alignment.CenterEnd)) { lights.clear(); scope.launch { show(after.first(), end = true) } }
     }
 }
 

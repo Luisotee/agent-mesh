@@ -227,7 +227,7 @@ impl Shell {
         let head = head.child(shelf::note_icon(&self.tiles, e.key.clone(), None));
         let head = head.context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)));
         let fit = if e.members.len() > crate::shelf::FEW { Fit::Half } else { Fit::Framed };
-        let repos: Vec<AnyElement> = e.members.iter().enumerate().map(|(i, m)| self.render_tile(m, fit, fit == Fit::Half && i % 2 == 0, open, cx)).collect();
+        let repos: Vec<AnyElement> = e.members.iter().enumerate().map(|(i, m)| self.render_tile(m, fit, fit == Fit::Half && i % 2 == 0 && i + 1 < e.members.len(), open, cx)).collect();
         // The frame's own edge is the tiles' too.
         let repos = h_flex().w(px(TILE)).ml(px(-2.)).flex_wrap().items_start().children(repos);
         let shelf = Self::frame(format!("shelf-{}", e.key)).w_full().mb(px(5.)).bg(rail.soft.opacity(0.6)).child(head).child(repos);
