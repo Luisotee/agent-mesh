@@ -413,7 +413,14 @@ impl View {
         if e.slots > 0 {
             row = row.chip(kit::chip(tn!("{busy} of {n} agents", "{busy} of {n} agents", e.slots, busy = e.busy), cx));
         }
-        row = row.line(e.models.iter().map(|m| m.id.as_str()).collect::<Vec<_>>().join(", "));
+        if !e.swapping_to.is_empty() {
+            row = row.chip(kit::chip(t!("Swapping to {name}", name = e.swapping_to), cx));
+        }
+        let multi = e.models.len() > 1;
+        row = row.line(e.models.iter().map(|m| if multi && m.loaded { format!("{} ({})", m.id, t!("loaded")) } else { m.id.clone() }).collect::<Vec<_>>().join(", "));
+        if !e.excludes.is_empty() {
+            row = row.line(t!("Shares GPU with {names}", names = e.excludes.join(", ")));
+        }
         for hold in &e.holds {
             row = row.line(if hold.why.is_empty() { t!("In use: {who}", who = hold.holder) } else { t!("In use: {who}, {why}", who = hold.holder, why = hold.why) });
         }
@@ -508,8 +515,43 @@ impl View {
         let state = self.ctx.state();
         let off: Vec<String> =
             state.settings.get("local.off").map(|s| value(s)).and_then(|v| v.as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())).unwrap_or_default();
-        let engines: Vec<AnyElement> = state.daemon.iter().flat_map(|d| &d.local_engines).map(|e| self.engine(e, &off, cx)).collect();
-        let engines = if engines.is_empty() { vec![kit::nothing(t!("No engine found on this host"), cx)] } else { engines };
+        let mut engines: Vec<AnyElement> = state.daemon.iter().flat_map(|d| &d.local_engines).map(|e| self.engine(e, &off, cx)).collect();
+        if engines.is_empty() {
+            engines.push(kit::nothing(t!("No engine found on this host"), cx));
+        }
+        let mut models: Vec<String> = Vec::new();
+        for e in state.daemon.iter().flat_map(|d| &d.local_engines) {
+            if e.state() == LocalEngineState::Found {
+                continue;
+            }
+            for m in &e.models {
+                let id = if m.catalog_model.is_empty() { &m.id } else { &m.catalog_model };
+                if !id.is_empty() && !models.contains(id) {
+                    models.push(id.clone());
+                }
+            }
+        }
+        if models.len() >= 2 {
+            let prefer = state.settings.get("local.prefer").map(|s| value(s)).and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
+            let label = if prefer.is_empty() { t!("Automatic").to_owned() } else { prefer };
+            let me = cx.entity();
+            let pick = kit::button("local-prefer", label, Some(IconName::ChevronDown), cx)
+                .dropdown_menu(move |mut menu, _, _| {
+                    let me_auto = me.clone();
+                    menu = menu.item(PopupMenuItem::new(t!("Automatic")).on_click(move |_, window, cx| {
+                        me_auto.update(cx, |this, cx| this.set("local.prefer", &json!(""), window, cx));
+                    }));
+                    for id in &models {
+                        let (me, id) = (me.clone(), id.clone());
+                        menu = menu.item(PopupMenuItem::new(id.clone()).on_click(move |_, window, cx| {
+                            me.update(cx, |this, cx| this.set("local.prefer", &json!(id), window, cx));
+                        }));
+                    }
+                    menu
+                })
+                .into_any_element();
+            engines.push(Row::new(IconName::House, t!("Default local model"), cx).action(pick).build(cx));
+        }
         vec![kit::section(tr(LOCAL).into_owned(), None, None, engines, cx), self.order(cx)]
     }
 
@@ -556,6 +598,7 @@ impl Render for View {
                 && (first || s.key != FIRST_HOST_ONLY)
                 && s.key != "local.order"
                 && s.key != "local.off"
+                && s.key != "local.prefer"
                 && (!s.key.starts_with("app.keys.") && !s.key.starts_with("app.chat_keys.") || shortcut_supported(&s.key))
         });
         let found = sections(listed, &search, false);

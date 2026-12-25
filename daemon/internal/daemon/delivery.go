@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -984,11 +985,33 @@ func (d *Daemon) retryDoorbells(ctx context.Context) {
 		ids = append(ids, id)
 	}
 	d.rt.mu.Unlock()
+	var todo []string
 	for _, id := range ids {
 		if !seen[id] {
 			seen[id] = true
-			d.deliverSoon(id)
+			todo = append(todo, id)
 		}
+	}
+	// When 2+ local engines exist, ring agents on a currently-loaded local model before idle agents whose model
+	// would trigger a GPU swap, so same-model work drains before swapping.
+	if len(todo) > 1 && len(d.localViews()) > 1 {
+		r := d.store.Read(ctx)
+		rank := make(map[string]int, len(todo))
+		for _, id := range todo {
+			if a, err := r.GetAgent(id); err == nil && d.isLocal(a.Kind, a.Model) {
+				if d.isModelHot(a.Model) {
+					rank[id] = 0
+				} else {
+					rank[id] = 2
+				}
+			} else {
+				rank[id] = 1
+			}
+		}
+		sort.SliceStable(todo, func(i, j int) bool { return rank[todo[i]] < rank[todo[j]] })
+	}
+	for _, id := range todo {
+		d.deliverSoon(id)
 	}
 }
 

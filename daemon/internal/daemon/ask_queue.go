@@ -160,7 +160,7 @@ func (d *Daemon) startQueuedQuestion(ctx context.Context, a *v1.Ask, caller *v1.
 				return // refused a moment ago
 			}
 		} else if pace, _ := d.paceFor(r, a.RunId, a.Repo); recent && (taken[w.local] ||
-			d.localUnavailableBut(r, w.local, "", pace == routing.PacePatient, false) != "" || d.localKeptOff(r, a.RunId, a.Repo) != "") {
+			d.localUnavailableFor(r, a.RunId, w.local, "", pace == routing.PacePatient, false, false) != "" || d.localKeptOff(r, a.RunId, a.Repo) != "") {
 			taken[w.local] = true
 			d.patientWait.Store(queuedSlotKey(a.Id), patientReminder{local: w.local, run: a.RunId, repo: a.Repo, at: d.now(), notified: true})
 			return

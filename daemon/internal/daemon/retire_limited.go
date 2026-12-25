@@ -248,7 +248,7 @@ func (d *Daemon) limitWake(r store.Reader, a *v1.Agent, now time.Time, auto stri
 		if w.kept = err; err != nil {
 			break
 		}
-		if busy, _ := d.localSlotCheck(r, a.RunId, a.Repo, on.model, a.Id, d.agentPatient(r, a)); busy != "" {
+		if busy, _ := d.localSlotCheck(r, a.RunId, a.Repo, on.model, a.Id, d.agentPatient(r, a), false); busy != "" {
 			w.noSlot = true
 			break
 		}

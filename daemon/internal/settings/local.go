@@ -34,6 +34,7 @@ type LocalEngine struct {
 	Start     []string              `json:"start,omitempty"`
 	Stop      []string              `json:"stop,omitempty"`
 	MaxAgents int                   `json:"max_agents,omitempty"`
+	GPU       string                `json:"gpu,omitempty"`
 	Models    map[string]LocalModel `json:"models,omitempty"`
 }
 
@@ -91,7 +92,7 @@ func checkLocalEngines(v any) error {
 	dec := json.NewDecoder(strings.NewReader(string(b)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&engines); err != nil {
-		return fmt.Errorf("local.engines must be a JSON object from an engine name to {url, health, start, stop, max_agents, models}: %v", err)
+		return fmt.Errorf("local.engines must be a JSON object from an engine name to {url, health, start, stop, max_agents, gpu, models}: %v", err)
 	}
 	for name, e := range engines {
 		if !engineNameRE.MatchString(name) {
@@ -113,6 +114,9 @@ func checkLocalEngines(v any) error {
 		}
 		if e.MaxAgents < 0 || e.MaxAgents > 16 {
 			return fmt.Errorf("local.engines[%q].max_agents: 1 to 16", name)
+		}
+		if e.GPU != "" && e.GPU != "none" && e.GPU != "independent" && !engineNameRE.MatchString(e.GPU) {
+			return fmt.Errorf("local.engines[%q].gpu: %q is not a GPU pool name (lower-case letters, digits, - and _, or \"none\"/\"independent\")", name, e.GPU)
 		}
 		for id, m := range e.Models {
 			if strings.TrimSpace(id) == "" || strings.ContainsAny(id, " \t\n") {
@@ -141,6 +145,10 @@ func localLeaves() []Leaf {
 			Summary: "run ids, projects (a repo's folder name or absolute path, as the run's lead is rooted) or super project names (`projects.groups`) that never take a local model: every pick skips them (spawns, moves off a limit, asks, `mesh llm`) with the reason, and a project entry covers all of its runs. Empty: nothing is kept off"},
 		{Key: "local.idle_stop", Label: "Stop a local engine after idle minutes", Group: GroupAgents, Type: Int, Default: 10.0,
 			Summary: "minutes with no request after which the daemon stops a local engine that has a `stop` command, so it gives back the GPU and memory; the next pick or message that needs it starts it again with its `start` command and waits for it to load. 0 never stops one for idleness"},
+		{Key: "local.prefer", Label: "Default local model", Group: GroupAgents, Type: String, Default: "", Validate: checkLocalPrefer,
+			Summary: "preferred local model id (without `local/`, for example `muse-glimmer-1.5` or `qwen4-35b-a3b`) when this host has two or more local models; empty (the default) picks by catalog fit, `routing.order` and whichever model is already loaded"},
+		{Key: "local.swap_cooldown", Label: "Seconds between automatic local model swaps", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 120.0,
+			Summary: "minimum seconds before an automatic pick of equal priority swaps a shared GPU to another local engine or model (anti-flapping); 0 disables the cooldown. Higher-ranked runs in `local.order` and explicit user switches bypass it once in-flight turns end"},
 		{Key: "local.order", Label: "Order of runs on the local engines", Group: GroupAgents, Type: Strings, Default: []any{},
 			Summary: "which run comes first on the local engines and the GPU, first entry first: each entry is a run id, a project (a repo's folder name or absolute path, as the run's lead is rooted) or a super project's name (`projects.groups`). While a run that comes earlier is using a local engine (an agent of it on a local model in a turn or active within `local.order_release` minutes, a pick of it waiting for a slot, or a GPU lease), the runs after it, and runs it does not name, take no local model: their new picks skip it, and their idle agents on a local model are moved to the next model of their chain (never mid-turn, under `limits.auto` `switch`). When it is done the engine goes back down the order on its own. Empty: no order, only the pace rules apply"},
 		{Key: "local.order_release", Label: "Minutes before a run gives the local engines back", Group: GroupAgents, Advanced: true, Type: Int, Default: 10.0,
@@ -158,3 +166,15 @@ func localLeaves() []Leaf {
 
 // ValidEngineName reports whether name may name an engine in `local.engines`.
 func ValidEngineName(name string) bool { return engineNameRE.MatchString(name) }
+
+func checkLocalPrefer(v any) error {
+	s, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("local.prefer must be a model id string (or empty for automatic)")
+	}
+	s = strings.TrimSpace(s)
+	if strings.ContainsAny(s, " \t\n") {
+		return fmt.Errorf("local.prefer %q must not contain spaces", s)
+	}
+	return nil
+}

@@ -2,6 +2,7 @@ package dev.agentmesh.android.ui.settings
 
 import dev.agentmesh.android.ui.PageBar
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -62,6 +65,16 @@ fun LocalEnginesScreen(runtime: HostRuntime, onBack: () -> Unit) {
     val added = engines.filter { it.state != LocalEngineState.LOCAL_ENGINE_STATE_FOUND }
     val found = engines.filter { it.state == LocalEngineState.LOCAL_ENGINE_STATE_FOUND }
     val off = (state.settings["local.off"]?.value?.toJson() as? JsonArray).orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }
+    val prefer = (state.settings["local.prefer"]?.value?.toJson() as? JsonPrimitive)?.contentOrNull.orEmpty()
+    val localModels = buildList {
+        added.forEach { e ->
+            e.modelsList.forEach { m ->
+                val id = m.catalogModel.ifEmpty { m.id }
+                if (id.isNotEmpty() && id !in this) add(id)
+            }
+        }
+    }
+    var preferOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf("") }
     var error by remember(runtime.hostId) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -109,13 +122,38 @@ fun LocalEnginesScreen(runtime: HostRuntime, onBack: () -> Unit) {
                             engineStateLabel(e), style = MaterialTheme.typography.bodyMedium,
                             color = if (e.state == LocalEngineState.LOCAL_ENGINE_STATE_DOWN) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (e.swappingTo.isNotEmpty()) Text(t("Swapping to {name}", "name" to e.swappingTo), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (e.excludesList.isNotEmpty()) Text(t("Shares GPU with {names}", "names" to e.excludesList.joinToString(", ")), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (e.reason.isNotEmpty() && e.state != LocalEngineState.LOCAL_ENGINE_STATE_UP) Text(e.reason, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (e.keptFor.isNotEmpty()) Text(t("Kept for {run}: other runs use local engines after that run (local.order).", "run" to e.keptFor), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val bits = e.modelsList.map { m -> listOfNotNull(m.id, m.context.takeIf { it > 0 }?.let(::contextWords), t("images").takeIf { m.images }).joinToString(", ") } +
+                        val bits = e.modelsList.map { m -> listOfNotNull(m.id, t("loaded").takeIf { m.loaded && e.modelsList.size > 1 }, m.context.takeIf { it > 0 }?.let(::contextWords), t("images").takeIf { m.images }).joinToString(", ") } +
                             listOfNotNull(if (e.slots > 0) t("{busy} of {slots} agents", "busy" to e.busy, "slots" to e.slots) else null, e.url)
                         Text(bits.joinToString("\n"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(e.name !in off, { setOn(e.name, it) }, Modifier.testTag("engine-on-${e.name}"), enabled = canAct && busy.isEmpty())
+                }
+            }
+            if (localModels.size >= 2) item(key = "prefer") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("local-prefer"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    VendorIcon(vendor = Vendor.Local, size = 18.dp)
+                    Text(t("Default local model"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Box {
+                        OutlinedButton(onClick = { preferOpen = true }, enabled = canAct && busy.isEmpty(), modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(prefer.ifEmpty { t("Automatic") })
+                        }
+                        DropdownMenu(expanded = preferOpen, onDismissRequest = { preferOpen = false }) {
+                            DropdownMenuItem(text = { Text(t("Automatic")) }, onClick = {
+                                preferOpen = false
+                                write("prefer", "local.prefer", JsonPrimitive(""))
+                            })
+                            localModels.forEach { id ->
+                                DropdownMenuItem(text = { Text(id) }, onClick = {
+                                    preferOpen = false
+                                    write("prefer", "local.prefer", JsonPrimitive(id))
+                                })
+                            }
+                        }
+                    }
                 }
             }
             if (found.isNotEmpty()) item(key = "found") { SectionHeader(t("Found on this host")) }

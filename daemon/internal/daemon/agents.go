@@ -2059,9 +2059,10 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		base = strings.TrimSpace(base)
 	}
 	seatFrom, _ := ctx.Value(seatFromCtxKey{}).(string)
+	namedModel := m.Model != "" && ctx.Value(daemonPickCtxKey{}) == nil // the caller's own choice waits for no swap cooldown
 	if d.isLocal(kind, model) {
 		pace, _ := d.paceFor(r, runID, top)
-		if err := d.localSlotError(r, runID, top, kind, model, seatFrom, name, pace == routing.PacePatient, false); err != nil {
+		if err := d.localSlotError(r, runID, top, kind, model, seatFrom, name, pace == routing.PacePatient, namedModel, false); err != nil {
 			return nil, err
 		}
 	}
@@ -2156,7 +2157,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		// Re-checked under SQLite's single writer so two concurrent spawns cannot both take the one local slot.
 		if d.isLocal(kind, model) {
 			pace, _ := d.paceFor(tx.Reader, runID, top)
-			if err := d.localSlotError(tx.Reader, runID, top, kind, model, seatFrom, name, pace == routing.PacePatient, false); err != nil {
+			if err := d.localSlotError(tx.Reader, runID, top, kind, model, seatFrom, name, pace == routing.PacePatient, namedModel, false); err != nil {
 				return err
 			}
 		}
@@ -2401,7 +2402,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		}
 	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{ExtraArgs: extraArgs, AddedMcpServers: addedMCP, AgentId: a.Id, AgentName: a.Name,
-		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
+		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: d.claudeGoModel(ctx, a, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
 		HookArgv: []string{mesh, "hook", a.Kind, "--state", d.paths.Dir, "--agent", a.Id},
 		Env:      env, SkipPermissions: d.skipPermissions(d.store.Read(ctx)),
 		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a)}))

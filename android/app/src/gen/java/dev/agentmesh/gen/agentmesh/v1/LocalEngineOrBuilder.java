@@ -203,4 +203,95 @@ public interface LocalEngineOrBuilder extends
    */
   com.google.protobuf.ByteString
       getKeptForBytes();
+
+  /**
+   * <pre>
+   * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+   * </pre>
+   *
+   * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+   * @return The gpuPool.
+   */
+  java.lang.String getGpuPool();
+  /**
+   * <pre>
+   * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+   * </pre>
+   *
+   * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+   * @return The bytes for gpuPool.
+   */
+  com.google.protobuf.ByteString
+      getGpuPoolBytes();
+
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @return A list containing the excludes.
+   */
+  java.util.List<java.lang.String>
+      getExcludesList();
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @return The count of excludes.
+   */
+  int getExcludesCount();
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @param index The index of the element to return.
+   * @return The excludes at the given index.
+   */
+  java.lang.String getExcludes(int index);
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @param index The index of the element to return.
+   * @return The excludes at the given index.
+   */
+  com.google.protobuf.ByteString
+      getExcludesBytes(int index);
+
+  /**
+   * <pre>
+   * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+   * </pre>
+   *
+   * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+   * @return The swappingTo.
+   */
+  java.lang.String getSwappingTo();
+  /**
+   * <pre>
+   * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+   * </pre>
+   *
+   * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+   * @return The bytes for swappingTo.
+   */
+  com.google.protobuf.ByteString
+      getSwappingToBytes();
+
+  /**
+   * <pre>
+   * Observed VRAM footprint in MiB (0 when unknown).
+   * </pre>
+   *
+   * <code>int64 vram_mib = 18 [json_name = "vramMib"];</code>
+   * @return The vramMib.
+   */
+  long getVramMib();
 }

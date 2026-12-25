@@ -28,7 +28,7 @@ import { PushRow } from './push'
 import { en, t, tr } from '@/lang'
 
 /** Settings that do nothing in a browser: a window's own, and the second key of the search, which its row shows. */
-const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray'])
+const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray', 'local.prefer'])
 const PALETTE_TOO = 'app.keys.search'
 const LOCAL = en('Local models')
 const CLI_IDS = ['claude', 'agy', 'opencode', 'opencode-go', 'copilot', 'codex', 'cursor', 'grok']

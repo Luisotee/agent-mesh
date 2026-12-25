@@ -19,6 +19,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/say"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/version"
 )
@@ -85,11 +86,24 @@ type sharePayload struct {
 	Cells   []sharedCell `json:"cells"`
 }
 
-// sharedCells keeps the cells of models the signed catalog names, on a CLI route it names (never `local`), at a
+// sharedCells keeps the cells of models the signed catalog names, on a CLI route it names (including signed-catalog
+// local models expanded onto their real CLIs, never the synthetic `local` key or host-pinned local models), at a
 // known level, with the signed catalog's rating (never this host's pin: the evidence is against the rating everyone
 // gets), and drops everything a cell holds beyond the counts.
 func (d *Daemon) sharedCells(cells []*v1.RatingCell) []sharedCell {
-	signed := d.appliedModels()
+	base := d.appliedModels()
+	signed := make(map[string]settings.CatalogModel, len(base))
+	for k, m := range base {
+		cp := m
+		if m.Routes != nil {
+			cp.Routes = make(map[string]settings.CatalogRoute, len(m.Routes))
+			for cli, rt := range m.Routes {
+				cp.Routes[cli] = rt
+			}
+		}
+		signed[k] = cp
+	}
+	signed = expandLocalRoutes(signed)
 	levels := map[string]bool{"light": true, "mid": true, "strong": true}
 	var out []sharedCell
 	for _, c := range cells {

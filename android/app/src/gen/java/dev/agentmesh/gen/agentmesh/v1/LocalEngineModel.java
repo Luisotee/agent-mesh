@@ -20,6 +20,7 @@ public  final class LocalEngineModel extends
     LocalEngineModelOrBuilder {
   private LocalEngineModel() {
     id_ = "";
+    catalogModel_ = "";
   }
   public static final int ID_FIELD_NUMBER = 1;
   private java.lang.String id_;
@@ -162,6 +163,111 @@ public  final class LocalEngineModel extends
   private void clearImages() {
 
     images_ = false;
+  }
+
+  public static final int LOADED_FIELD_NUMBER = 4;
+  private boolean loaded_;
+  /**
+   * <pre>
+   * Whether this model is currently loaded in memory (always true on a single-model UP engine; per-model on a router server).
+   * </pre>
+   *
+   * <code>bool loaded = 4 [json_name = "loaded"];</code>
+   * @return The loaded.
+   */
+  @java.lang.Override
+  public boolean getLoaded() {
+    return loaded_;
+  }
+  /**
+   * <pre>
+   * Whether this model is currently loaded in memory (always true on a single-model UP engine; per-model on a router server).
+   * </pre>
+   *
+   * <code>bool loaded = 4 [json_name = "loaded"];</code>
+   * @param value The loaded to set.
+   */
+  private void setLoaded(boolean value) {
+    
+    loaded_ = value;
+  }
+  /**
+   * <pre>
+   * Whether this model is currently loaded in memory (always true on a single-model UP engine; per-model on a router server).
+   * </pre>
+   *
+   * <code>bool loaded = 4 [json_name = "loaded"];</code>
+   */
+  private void clearLoaded() {
+
+    loaded_ = false;
+  }
+
+  public static final int CATALOG_MODEL_FIELD_NUMBER = 5;
+  private java.lang.String catalogModel_;
+  /**
+   * <pre>
+   * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+   * </pre>
+   *
+   * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+   * @return The catalogModel.
+   */
+  @java.lang.Override
+  public java.lang.String getCatalogModel() {
+    return catalogModel_;
+  }
+  /**
+   * <pre>
+   * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+   * </pre>
+   *
+   * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+   * @return The bytes for catalogModel.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getCatalogModelBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(catalogModel_);
+  }
+  /**
+   * <pre>
+   * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+   * </pre>
+   *
+   * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+   * @param value The catalogModel to set.
+   */
+  private void setCatalogModel(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    catalogModel_ = value;
+  }
+  /**
+   * <pre>
+   * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+   * </pre>
+   *
+   * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+   */
+  private void clearCatalogModel() {
+
+    catalogModel_ = getDefaultInstance().getCatalogModel();
+  }
+  /**
+   * <pre>
+   * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+   * </pre>
+   *
+   * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+   * @param value The bytes for catalogModel to set.
+   */
+  private void setCatalogModelBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    catalogModel_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.LocalEngineModel parseFrom(
@@ -414,6 +520,115 @@ public  final class LocalEngineModel extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Whether this model is currently loaded in memory (always true on a single-model UP engine; per-model on a router server).
+     * </pre>
+     *
+     * <code>bool loaded = 4 [json_name = "loaded"];</code>
+     * @return The loaded.
+     */
+    @java.lang.Override
+    public boolean getLoaded() {
+      return instance.getLoaded();
+    }
+    /**
+     * <pre>
+     * Whether this model is currently loaded in memory (always true on a single-model UP engine; per-model on a router server).
+     * </pre>
+     *
+     * <code>bool loaded = 4 [json_name = "loaded"];</code>
+     * @param value The loaded to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLoaded(boolean value) {
+      copyOnWrite();
+      instance.setLoaded(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether this model is currently loaded in memory (always true on a single-model UP engine; per-model on a router server).
+     * </pre>
+     *
+     * <code>bool loaded = 4 [json_name = "loaded"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLoaded() {
+      copyOnWrite();
+      instance.clearLoaded();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+     * </pre>
+     *
+     * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+     * @return The catalogModel.
+     */
+    @java.lang.Override
+    public java.lang.String getCatalogModel() {
+      return instance.getCatalogModel();
+    }
+    /**
+     * <pre>
+     * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+     * </pre>
+     *
+     * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+     * @return The bytes for catalogModel.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getCatalogModelBytes() {
+      return instance.getCatalogModelBytes();
+    }
+    /**
+     * <pre>
+     * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+     * </pre>
+     *
+     * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+     * @param value The catalogModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCatalogModel(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setCatalogModel(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+     * </pre>
+     *
+     * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCatalogModel() {
+      copyOnWrite();
+      instance.clearCatalogModel();
+      return this;
+    }
+    /**
+     * <pre>
+     * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+     * </pre>
+     *
+     * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+     * @param value The bytes for catalogModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCatalogModelBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setCatalogModelBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.LocalEngineModel)
   }
   @java.lang.Override
@@ -433,10 +648,12 @@ public  final class LocalEngineModel extends
             "id_",
             "context_",
             "images_",
+            "loaded_",
+            "catalogModel_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0002" +
-              "\u0003\u0007";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0002" +
+              "\u0003\u0007\u0004\u0007\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

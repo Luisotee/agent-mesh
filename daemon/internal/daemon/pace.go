@@ -219,12 +219,27 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 
 // localWaitable is whether a local model's slot is worth waiting for: an engine that serves it can come back (it
 // answers, is starting, or can be started now or soon, `comesBack`), so a busy, loading or restarting engine is waited
-// for, while an off one, a down one with no start command or that keeps failing to start, or no engine at all is not.
+// for, while an off one, a down one with no start command or that keeps failing to start, one blocked by a hand-started
+// or stop-less GPU-pool peer, or no engine at all is not.
 func (d *Daemon) localWaitable(model string) bool {
 	now := d.now()
+	views := d.localViews()
+	gpus := d.cachedHostGPUs(context.Background(), views)
 	for _, v := range d.localEnginesOf(model) {
 		if v.comesBack(now) {
-			return true
+			if v.up {
+				return true
+			}
+			blockedForever := false
+			for _, p := range poolPeers(v.name, views, gpus) {
+				if (p.up && !canStopForSwap(p)) || (p.off && p.held != "" && !p.heldUntil.After(now)) {
+					blockedForever = true
+					break
+				}
+			}
+			if !blockedForever {
+				return true
+			}
 		}
 		// A GPU hold ends on its own (its TTL, or its turns ending), so its engine is waited for until then. The hold
 		// keeps the engine off: this only lets a patient pick wait, never wakes it.
@@ -466,7 +481,7 @@ func (d *Daemon) localWaiters(r store.Reader, v localView, exceptRun string) int
 	snap := d.orderSnapshot(r)
 	d.patientWait.Range(func(key, val any) bool {
 		rem := val.(patientReminder)
-		if _, ok := v.models[localServedID(rem.local)]; ok && rem.run != exceptRun && !snap.below(rem.run, exceptRun) && d.patientLive(r, key.(string), rem, now) {
+		if _, _, ok := d.engineServes(v, rem.local); ok && rem.run != exceptRun && !snap.below(rem.run, exceptRun) && d.patientLive(r, key.(string), rem, now) {
 			n++
 		}
 		return true
@@ -581,7 +596,7 @@ func (d *Daemon) slotPass(ctx context.Context, auto string) {
 			if d.courierCollecting(r, a) {
 				continue // collected by script: it holds no slot to take (webapp_collect.go)
 			}
-			if _, ok := v.models[localServedID(a.Model)]; !ok {
+			if !d.servedBy(a.Kind, a.Model, v) {
 				continue
 			}
 			switch {

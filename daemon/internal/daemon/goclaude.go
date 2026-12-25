@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -121,9 +122,9 @@ func (d *Daemon) goContextWindow(r store.Reader, model string) int64 {
 // claudeGoModel is the model an adapter launches for a chain entry: the bare id for a Go model on Claude, the served
 // id for a local model on Claude or Codex (their provider is in the launch's environment), the entry itself
 // otherwise. An OpenCode agent keeps the prefixed id its adapter lists and prices by.
-func claudeGoModel(kind, model string) string {
-	if kind == claude.Kind && goModel(kind, model) {
+func (d *Daemon) claudeGoModel(ctx context.Context, a *v1.Agent, model string) string {
+	if kind := a.Kind; kind == claude.Kind && goModel(kind, model) {
 		return bareGoModel(model)
 	}
-	return localBareModel(kind, model)
+	return d.localBareModel(ctx, a, model)
 }
