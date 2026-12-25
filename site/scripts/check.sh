@@ -25,6 +25,9 @@ pnpm install --frozen-lockfile
 step "typecheck and build"
 pnpm build
 
+step "texts are marked for translation"
+"$site_dir/../scripts/lang.py" check site
+
 step "shellcheck"
 "$site_dir/../scripts/lint-shell.sh" site
 

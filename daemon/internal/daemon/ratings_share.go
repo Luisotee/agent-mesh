@@ -18,6 +18,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/version"
 )
@@ -224,8 +225,8 @@ func (d *Daemon) shareIntro(ctx context.Context) {
 	}
 	now := d.nowTime()
 	d.deferShare(ctx, now, now.Add(ratingsShareFirstWait), false)
-	n := &notice.Notice{Kind: notice.Notify, Title: "Model rating evidence is shared weekly",
-		Body: "From tomorrow, once a week, agent-mesh sends its maintainers anonymous counts of how each catalog model did on this host (no repo, path, task, agent, PR, account or host id; your address is seen in transit and not stored), to correct model ratings for everyone. `mesh ratings share` shows the exact payload; `mesh set --key ratings.share --value false` turns it off.",
+	n := &notice.Notice{Kind: notice.Notify, Title: say.Say("Model rating evidence is shared weekly"),
+		Body: say.Say("From tomorrow, once a week, agent-mesh sends its maintainers anonymous counts of how each catalog model did on this host (no repo, path, task, agent, PR, account or host id; your address is seen in transit and not stored), to correct model ratings for everyone. `mesh ratings share` shows the exact payload; `mesh set --key ratings.share --value false` turns it off."),
 		Tab:  notice.TabOverview, ForUser: true, Tag: "ratings-share"}
 	if d.push != nil {
 		d.push.announce(ctx, &v1.Event{}, n)

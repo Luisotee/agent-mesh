@@ -43,6 +43,9 @@ pnpm typecheck
 step "build"
 pnpm build:web
 
+step "texts are marked for translation"
+"$web_dir/../scripts/lang.py" check web
+
 step "shellcheck"
 "$web_dir/../scripts/lint-shell.sh" web
 

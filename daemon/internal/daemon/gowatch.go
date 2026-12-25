@@ -16,6 +16,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -465,9 +466,9 @@ func (d *Daemon) checkGoWatch(ctx context.Context) {
 		})
 		return
 	}
-	title := "OpenCode Go models changed"
+	title := say.Say("OpenCode Go models changed")
 	if loud {
-		title = "OpenCode Go models changed (a chain or allowed model)"
+		title = say.Say("OpenCode Go models changed (a chain or allowed model)")
 	}
 	plain := title + ": " + strings.Join(lines, "; ")
 	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {

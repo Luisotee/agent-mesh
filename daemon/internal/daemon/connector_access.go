@@ -19,6 +19,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -789,8 +790,8 @@ func maySendUnasked(snap *connSnap, m *v1.CallConnectorRequest, a *v1.ConnectorA
 
 // tellRuleSend records mail an agent sent without a yes, for the app's list of what happened. Nothing rings.
 func (d *Daemon) tellRuleSend(ctx context.Context, a *v1.Agent, tool, account string) {
-	if _, err := d.record(ctx, a.RunId, &notice.Notice{Kind: notice.Notify, Title: "Mail sent as " + account,
-		Body:    fmt.Sprintf("%s used %s, as you let its project do without asking. Its sent mail is in Gmail; the Knowledge panel turns this off.", a.Name, tool),
+	if _, err := d.record(ctx, a.RunId, &notice.Notice{Kind: notice.Notify, Title: say.Say("Mail sent as {account}", account),
+		Body:    say.Say("{agent} used {tool}, as you let its project do without asking. Its sent mail is in Gmail; the Knowledge panel turns this off.", a.Name, tool),
 		AgentID: a.Id, Tab: notice.TabOverview, Tag: "connector-mail:" + ids.New("", 6)}); err != nil {
 		d.log.Warn("recording mail sent on the user's rule", "err", err)
 	}

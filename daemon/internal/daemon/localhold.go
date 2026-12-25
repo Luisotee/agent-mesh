@@ -21,6 +21,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -809,8 +810,8 @@ func (d *Daemon) endLocalHold(ctx context.Context, h store.LocalHold, reason str
 		d.ringMsg(msg)
 	}
 	if abnormal {
-		d.announceLocal(ctx, h.Engine, notice.Notify, "The local engine "+h.Engine+" is free again",
-			fmt.Sprintf("The GPU hold by %s ended: %s. %d waiting agent(s) were told.", h.Holder, reason, len(told)))
+		d.announceLocal(ctx, h.Engine, notice.Notify, say.Say("The local engine {engine} is free again", h.Engine),
+			say.Say("The GPU hold by {holder} ended: {reason}. {count} waiting agent(s) were told.", h.Holder, reason, len(told)))
 	}
 	return len(told), nil
 }
@@ -936,7 +937,7 @@ func (d *Daemon) tellQuietHold(ctx context.Context, h store.LocalHold, gpu, minu
 	for _, msg := range told {
 		d.ringMsg(msg)
 	}
-	d.announceLocal(ctx, h.Engine, notice.Notify, "A GPU hold on "+h.Engine+" looks unused", text)
+	d.announceLocal(ctx, h.Engine, notice.Notify, say.Say("A GPU hold on {engine} looks unused", h.Engine), text)
 }
 
 // gpuUse is the GPU's use now in percent (the busiest GPU), read with nvidia-smi; false when it can't be read (no

@@ -22,6 +22,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -929,9 +930,10 @@ func (d *Daemon) connectorBroke(ctx context.Context, row store.ConnectorRow) {
 		return
 	}
 	me := connectedAs(row.Name, row.Account)
-	if _, err := d.record(ctx, "", &notice.Notice{Kind: notice.Notify, Title: "Connect " + me + " again",
-		Body: "Agents can't use your " + row.Provider + " services as " + me + ": " + why + " in the Knowledge panel, or with `mesh connector connect " + row.Provider + " --name " + row.Name + "`.",
-		Tab:  notice.TabOverview, ForUser: true, Tag: "connector:" + row.ID, Notify: true}); err != nil {
+	if _, err := d.record(ctx, "", &notice.Notice{Kind: notice.Notify, Title: say.Say("Connect {account} again", me),
+		Body: say.Say("Agents can't use your {provider} services as {account}: its sign-in was withdrawn or has lapsed: connect it again in the Knowledge panel, or with `mesh connector connect {with} --name {name}`.",
+			row.Provider, me, row.Provider, row.Name),
+		Tab: notice.TabOverview, ForUser: true, Tag: "connector:" + row.ID, Notify: true}); err != nil {
 		d.log.Warn("recording a broken connector's notice", "account", row.Name, "err", err)
 	}
 }

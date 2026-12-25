@@ -15,6 +15,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -141,9 +142,9 @@ func (d *Daemon) breakGlassReconcile(ctx context.Context, gone string) {
 		err := d.breakGlassDropLines(ctx, r, l, drop)
 		if err != nil {
 			d.log.Warn("break-glass lines not taken off", "host", host, "ids", drop, "why", why, "err", err)
-			d.breakGlassNotice(ctx, "Break-glass access left on "+host,
-				"The break-glass key of "+strings.Join(drop, ", ")+" should come off "+host+" ("+why+"), but the home could not log in to take it off: "+
-					cutLine(err.Error(), 200)+". Remove the lines ending in `"+breakGlassTag+" <id>` from the login user's ~/.ssh/authorized_keys by hand.")
+			d.breakGlassNotice(ctx, say.Say("Break-glass access left on {host}", host),
+				say.Say("The break-glass key of {ids} should come off {host} ({why}), but the home could not log in to take it off: {error}. Remove the lines ending in `{tag} <id>` from the login user's ~/.ssh/authorized_keys by hand.",
+					strings.Join(drop, ", "), host, why, cutLine(err.Error(), 200), breakGlassTag))
 			// A key that is gone can never log in again: forget its lines, the notice says what is left. Else retry at
 			// the next change.
 			if _, serr := r.GetSecretInfo(l.Secret); serr == nil && gone == "" {
