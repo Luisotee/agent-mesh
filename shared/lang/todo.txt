@@ -125,13 +125,6 @@ site/src/facts.ts
 site/src/page/page.tsx
 site/src/page/story.tsx
 site/src/page/super.tsx
-app/crates/app/src/composer.rs
-app/crates/app/src/entries.rs
-app/crates/app/src/first.rs
-app/crates/app/src/menu.rs
-app/crates/app/src/operator.rs
-app/crates/app/src/shell.rs
-app/crates/app/src/toast.rs
 android/app/src/main/kotlin/dev/agentmesh/android/HostRuntime.kt
 android/app/src/main/kotlin/dev/agentmesh/android/chat/Attachments.kt
 android/app/src/main/kotlin/dev/agentmesh/android/chat/Outbox.kt

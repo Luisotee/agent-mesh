@@ -3,6 +3,7 @@
 //! waits, with all its time, until another leaves. Time runs only while the window is in front and the card is not pointed
 //! at. The GPU shortens the line of a running card, so the window is not drawn again until something else changes.
 
+use agent_mesh_client::t;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -236,7 +237,7 @@ impl Toasts {
         };
         let click = act.as_ref().map(|(_, act)| act.clone());
         let close = parts::plain("toast-close", 6., None, cx)
-            .accessibility_label("Close")
+            .accessibility_label(t!("Close"))
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 this.dismiss(id, cx);
@@ -356,7 +357,7 @@ impl Render for Toasts {
                     .border_color(cx.theme().border)
                     .text_size(px(12.5))
                     .text_color(rail.muted)
-                    .child(format!("{waiting} more")),
+                    .child(t!("{n} more", n = waiting)),
             )
         }))
         .with_priority(gpui_kit::base::TOP_PRIORITY)

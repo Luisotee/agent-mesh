@@ -6,6 +6,7 @@ use agent_mesh_client::changes::said;
 use agent_mesh_client::launch::{Upload, with_attachments};
 use agent_mesh_client::proto::{PromptAgentRequest, ResetSettingRequest, SetSettingRequest, SettingChanged, StartSetupRequest};
 use agent_mesh_client::words::short_time;
+use agent_mesh_client::{en, lang, t};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::component::{h_flex, v_flex};
@@ -22,7 +23,7 @@ use crate::shell::Shell;
 use crate::theme::Rail;
 use crate::toast::Toasting as _;
 
-const ACTIONS: [(&str, &str, IconName); 2] = [("setting", "Change a setting", IconName::SlidersHorizontal), ("account", "Add an account", IconName::UserPlus)];
+const ACTIONS: [(&str, &str, IconName); 2] = [("setting", en!("Change a setting"), IconName::SlidersHorizontal), ("account", en!("Add an account"), IconName::UserPlus)];
 
 /// How many changes the panel lists.
 const CHANGES: usize = 40;
@@ -45,7 +46,7 @@ fn entries(state: &HostState) -> Vec<Entry> {
         Some(Entry { text, full: Some(full), at: at(c.at), undo: Some(c.set.clone()) })
     });
     let accounts =
-        state.accounts.iter().filter(|a| a.id != "default").filter_map(|a| Some(Entry { text: format!("Added the account {}", a.name), full: None, at: at(Some(a.created_at?)), undo: None }));
+        state.accounts.iter().filter(|a| a.id != "default").filter_map(|a| Some(Entry { text: t!("Added the account {name}", name = a.name), full: None, at: at(Some(a.created_at?)), undo: None }));
     let mut out: Vec<Entry> = settings.chain(accounts).collect();
     out.sort_by_key(|e| std::cmp::Reverse(e.at));
     out.truncate(CHANGES);
@@ -61,21 +62,21 @@ impl Shell {
         let rail = Rail::of(cx);
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0)) + self.state().clock_skew_ms;
         let list = entries(self.state());
-        let none = list.is_empty().then(|| div().px(px(10.)).text_size(px(13.5)).text_color(rail.muted).child("What you or the Operator change shows here"));
+        let none = list.is_empty().then(|| div().px(px(10.)).text_size(px(13.5)).text_color(rail.muted).child(t!("What you or the Operator change shows here")));
         v_flex()
             .size_full()
             .min_h_0()
             .gap(px(10.))
-            .child(div().px(px(10.)).text_size(px(26.)).line_height(px(29.)).font_weight(FontWeight(750.)).child("Operator"))
-            .child(div().px(px(10.)).text_size(px(13.5)).font_weight(FontWeight::BOLD).text_color(rail.muted).child("Changes"))
+            .child(div().px(px(10.)).text_size(px(26.)).line_height(px(29.)).font_weight(FontWeight(750.)).child(t!("Operator")))
+            .child(div().px(px(10.)).text_size(px(13.5)).font_weight(FontWeight::BOLD).text_color(rail.muted).child(t!("Changes")))
             .children(none)
             .child(v_flex().id("changes").flex_1().min_h_0().gap(px(12.)).overflow_y_scroll().children(list.into_iter().enumerate().map(|(i, e)| {
-                let when = if now - e.at < 120_000 { "Now".to_owned() } else { short_time(e.at) };
+                let when = if now - e.at < 120_000 { t!("Now").to_owned() } else { short_time(e.at) };
                 let undo = e.undo.map(|u| {
                     parts::plain("undo-change", 10., Some(rail.soft), cx)
-                        .accessibility_label("Undo")
+                        .accessibility_label(t!("Undo"))
                         .on_click(cx.listener(move |this, _, window, cx| this.undo_change(&u, window, cx)))
-                        .child(h_flex().gap(px(6.)).items_center().px(px(10.)).h(px(30.)).text_size(px(13.5)).child(parts::icon(IconName::Undo2, 14.)).child("Undo"))
+                        .child(h_flex().gap(px(6.)).items_center().px(px(10.)).h(px(30.)).text_size(px(13.5)).child(parts::icon(IconName::Undo2, 14.)).child(t!("Undo")))
                 });
                 h_flex()
                     .flex_none()
@@ -188,16 +189,16 @@ impl Shell {
 
     pub(crate) fn render_operator_start(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
-        let input = self.composer("operator", "Message the operator", window, cx);
+        let input = self.composer("operator", t!("Message the operator"), window, cx);
         let send = input.clone();
         let files = FileBox { key: "operator".to_owned(), agent: None, kind: String::new() };
-        let paperclip = parts::plain("attach-operator", 10., None, cx).accessibility_label("Attach a file").size(px(34.)).child(parts::icon(IconName::Paperclip, 18.).text_color(rail.muted));
+        let paperclip = parts::plain("attach-operator", 10., None, cx).accessibility_label(t!("Attach a file")).size(px(34.)).child(parts::icon(IconName::Paperclip, 18.).text_color(rail.muted));
         let paperclip = self.attach_button(files.clone(), paperclip, cx);
         let text = self.file_field(files, &input, 15., cx);
         let mic = self.render_mic("operator", "", &input, cx);
         let row = h_flex().w_full().justify_end().gap(px(2.)).child(mic).child(paperclip).child(
             parts::plain("send-operator", 10., Some(rail.accent), cx)
-                .accessibility_label("Send")
+                .accessibility_label(t!("Send"))
                 .size(px(34.))
                 .on_click(cx.listener(move |this, _, window, cx| this.send_to_new_operator(&send, window, cx)))
                 .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg)),
@@ -212,19 +213,28 @@ impl Shell {
                 .justify_center()
                 .gap(px(22.))
                 .child(Avatar::new(84., IconName::Waypoints, rail.fg, rail.bg).busy(self.operator_starting))
-                .child(div().text_size(px(30.)).font_weight(FontWeight::BOLD).child(if self.operator_starting { "Starting" } else { "Operator" }))
+                .child(div().text_size(px(30.)).font_weight(FontWeight::BOLD).child(if self.operator_starting { t!("Starting") } else { t!("Operator") }))
                 .child(h_flex().flex_wrap().justify_center().gap(px(10.)).children(ACTIONS.map(|(id, label, icon)| {
                     let input = input.clone();
                     parts::plain(id, 100., Some(rail.soft), cx)
-                        .accessibility_label(label)
+                        .accessibility_label(lang::tr(label).into_owned())
                         .on_click(cx.listener(move |this, _, window, cx| match id {
                             "account" => this.open_screen(Screen::Accounts, window, cx),
                             _ => input.update(cx, |input, cx| {
-                                input.set_value("Change this setting: ", window, cx);
+                                input.set_value(t!("Change this setting: "), window, cx);
                                 input.focus(window, cx);
                             }),
                         }))
-                        .child(h_flex().px(px(16.)).py(px(9.)).gap(px(9.)).items_center().font_weight(FontWeight::MEDIUM).child(parts::icon(icon, 16.).text_color(rail.muted)).child(label))
+                        .child(
+                            h_flex()
+                                .px(px(16.))
+                                .py(px(9.))
+                                .gap(px(9.))
+                                .items_center()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(parts::icon(icon, 16.).text_color(rail.muted))
+                                .child(lang::tr(label).into_owned()),
+                        )
                 })))
                 .into_any_element(),
         };
