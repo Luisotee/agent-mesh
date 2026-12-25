@@ -1,6 +1,4 @@
 # Files whose texts are not marked yet (scripts/lang.py). The list only shrinks.
-web/src/rail/entries.ts
-web/src/rail/operator.tsx
 site/src/analytics.ts
 site/src/app/parts.tsx
 site/src/components/copy-command.tsx
