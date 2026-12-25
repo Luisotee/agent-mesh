@@ -34,3 +34,18 @@ Each part's `check.sh` runs `scripts/lang.py check <part>`: a visible text outsi
 ## Catalogs
 
 `shared/lang/<tag>.json`, one for all four: `texts` (English, or `English|context`, to its translation, or to a plural's forms by category, stored under the English plural, `{n} agents wait`) and `patterns` (the same for `en` and `say` templates, which an app matches back against the text it was given; a template with no placeholder goes in `texts`, and a text the daemon cut short matches nothing and shows in English).
+
+## Filling them
+
+Models translate; no step waits for a person to read the result. It needs a running agent-mesh (`mesh llm`).
+
+```bash
+scripts/lang.py translate all      # what the catalogs lack; --draft and --check pick the models ("--kind claude --tier strong")
+scripts/lang.py missing            # what is still lacking; exit 1
+scripts/lang.py glossary <tag>     # the glossary's words for a language
+```
+
+One model drafts each text from the English, the code around it and the glossary, and a model of another family corrects the draft; a label much longer than its English is asked for shorter. A text that deletes, approves, allows, pays or stops is also translated back and compared: one that still differs after a retry stays in English, listed under `english` in its catalog. `lang.py check`'s rules hold for every answer (placeholders, no markup or link).
+
+`shared/lang/glossary.json` holds the words that are never translated and one word a language for each of the mesh's own terms and states. A better wording of a text goes in `shared/lang/fixed/<tag>.json`, in a catalog's shape: it wins over the catalog, and no run overwrites it.
+
