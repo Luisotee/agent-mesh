@@ -299,12 +299,12 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
   const drag = useRef(0)
   const hasFiles = (e: React.DragEvent) => e.dataTransfer.types.includes('Files')
 
-  // What was just sent shows at once as the user's bubble ("sending…") and goes when the record has it: it is read again
-  // 0.3 s and 1.5 s after a send, and the host takes a moment to write it. A prompt sent into a turn is in the record only
-  // once the turn takes it, after the tool that runs, so the bubble stays as long as the agent works. `seen` is what the window held then (the user
-  // prompts by id, and the last block): a user prompt that is new and comes AFTER that last block is this one, whatever
-  // the CLI echoes of its text. Older prompts loaded above it end nothing, and one sent before the first read waits for
-  // that read to say what was there.
+  // What was just sent shows at once as the user's bubble ("sending…") and goes when the record has it: it is read
+  // again 0.3 s and 1.5 s after a send, and the host takes a moment to write it. A prompt sent into a turn is in the
+  // record only once the turn takes it, after the tool that runs, so the bubble stays as long as the agent works.
+  // `seen` is what the window held then (the user prompts by id, and the last block): a user prompt that is new and
+  // comes AFTER that last block is this one, whatever the CLI echoes of its text. Older prompts loaded above it end
+  // nothing, and one sent before the first read waits for that read to say what was there.
   type Seen = { users: Set<string>; last?: string }
   const [sending, setSending] = useState<Array<{ id: number; body: string; at: number; seen?: Seen }>>([])
   const sendId = useRef(0)
