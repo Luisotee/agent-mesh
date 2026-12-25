@@ -156,6 +156,12 @@ func engineHostKey(spec settings.LocalEngine) string {
 	return spec.URL
 }
 
+// resident reports whether an engine answers with a model in memory: a server can be up with none loaded.
+func (v localView) resident() bool { return v.up && (!v.hasLoadedInfo || len(v.loaded) > 0) }
+
+// leftAlone reports whether a swap passes over a peer that is up: it holds no model, and may not be stopped.
+func leftAlone(p localView) bool { return p.up && !p.resident() && !canStopForSwap(p) }
+
 func gpuIndependent(gpu string) bool { return gpu == "none" || gpu == "independent" }
 
 // enginesExclude reports whether two configured engines share a GPU and cannot run simultaneously.
@@ -179,7 +185,7 @@ func enginesExclude(a, b localView, gpus []gpuMem) bool {
 	}
 	// Live VRAM check on this host when GPU telemetry is available.
 	if a.spec.OnHost() && len(gpus) > 0 {
-		if a.up != b.up {
+		if a.up != b.up && (a.resident() || b.resident()) { // a server with no model loaded leaves the card free: that says nothing
 			upEng, other := a, b
 			if b.up {
 				upEng, other = b, a
@@ -290,10 +296,12 @@ func (d *Daemon) localPreferModel(r store.Reader) string {
 // agents mid-turn/starting/compacting, pending reopens, claimed doorbell seats, one-shot calls, or outside use.
 func (d *Daemon) localActiveUsers(r store.Reader, v localView, except string) []string {
 	var out []string
+	// Seats, then doorbells, then agents: a turn that starts meanwhile moves on in that order, so one read sees it.
+	d.rt.local.seatMu.Lock()
+	seats := maps.Clone(d.rt.local.seats)
+	d.rt.local.seatMu.Unlock()
+	ringing := d.doorbellsInFlight()
 	if agents, err := r.ListAgents(""); err == nil {
-		d.rt.local.seatMu.Lock()
-		seats := maps.Clone(d.rt.local.seats)
-		d.rt.local.seatMu.Unlock()
 		for _, a := range agents {
 			if a.Id == except {
 				continue
@@ -305,7 +313,7 @@ func (d *Daemon) localActiveUsers(r store.Reader, v localView, except string) []
 			if !d.servedBy(a.Kind, a.Model, v) || stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED || d.courierCollecting(r, a) {
 				continue
 			}
-			if localTurnInFlight(a) || a.PendingCompaction != nil || seats[a.Id] {
+			if localTurnInFlight(a) || a.PendingCompaction != nil || seats[a.Id] || ringing[a.Id] {
 				out = append(out, a.Name+" (run "+a.RunId+")")
 			}
 		}
@@ -375,7 +383,7 @@ func (d *Daemon) poolSwapBlock(r store.Reader, v localView, views []localView, g
 		if p.waking || p.loading {
 			return "GPU pool shared with engine " + p.name + ", which is loading", true
 		}
-		if !p.up {
+		if !p.up || leftAlone(p) {
 			continue
 		}
 		if p.reserved {
@@ -418,6 +426,59 @@ func (d *Daemon) routerSwapBlock(r store.Reader, v localView, model, runID strin
 	lr.mu.Unlock()
 	if ago, cd := d.now().Sub(at), d.swapCooldown(r); !at.IsZero() && ago < cd && !d.outranksEngine(r, runID, v) {
 		return cooldownWhy("another model of engine "+v.name, ago, cd)
+	}
+	return ""
+}
+
+// swapWaiter is work kept off a sleeping engine by a busy one on its GPU: since when, last seen when, and its run.
+type swapWaiter struct {
+	since, seen time.Time
+	run         string
+	peers       []string
+}
+
+// swapWaiterFresh is how long a waiter counts after its last look: its doorbells are retried well within it.
+const swapWaiterFresh = time.Minute
+
+// noteSwapWaiter records that a message for an agent on engine v waits for the peers on its GPU. Not when a peer is one
+// that waiting does not move (reserved, or not to be stopped).
+func (d *Daemon) noteSwapWaiter(v localView, peers []localView, run string) {
+	var names []string
+	for _, p := range peers {
+		if p.reserved || p.up && !canStopForSwap(p) {
+			return
+		}
+		names = append(names, p.name)
+	}
+	lr, now := &d.rt.local, d.now()
+	lr.mu.Lock()
+	defer lr.mu.Unlock()
+	w, ok := lr.swapWaiters[v.name]
+	if !ok || now.Sub(w.seen) > swapWaiterFresh {
+		w = swapWaiter{since: now}
+	}
+	w.seen, w.run, w.peers = now, run, names
+	if lr.swapWaiters == nil {
+		lr.swapWaiters = map[string]swapWaiter{}
+	}
+	lr.swapWaiters[v.name] = w
+}
+
+// swapDue names the engine whose work has waited for v's GPU longer than `local.swap_cooldown`: nothing new starts on v
+// then, so steady work on one model never keeps another's waiting for good. "" when none does, or it ranks below runID.
+func (d *Daemon) swapDue(r store.Reader, v localView, runID string) string {
+	lr, now := &d.rt.local, d.now()
+	lr.mu.Lock()
+	waiters := maps.Clone(lr.swapWaiters)
+	lr.mu.Unlock()
+	if !v.up || v.reserved || len(waiters) == 0 {
+		return ""
+	}
+	cooldown, snap := max(d.swapCooldown(r), swapWaiterFresh), d.orderSnapshot(r)
+	for to, w := range waiters {
+		if slices.Contains(w.peers, v.name) && now.Sub(w.seen) <= swapWaiterFresh && now.Sub(w.since) >= cooldown && !snap.below(w.run, runID) {
+			return to
+		}
 	}
 	return ""
 }
@@ -469,8 +530,9 @@ func (d *Daemon) poolSwapPenalty(v localView, views []localView, gpus []gpuMem) 
 // swapPoolFor makes room on target's GPU before it starts: it claims the GPU until release is called (so two sleeping
 // engines that share it never load at once), then stops the peers that run. It stops none when one of them is busy,
 // reserved, without `stop` or started by hand. The claim is taken before the peers' users are read, and a doorbell or a
-// call checks it (swappingOut) before it takes a seat, so no turn starts on an engine about to be stopped.
-func (d *Daemon) swapPoolFor(ctx context.Context, name string) (release func(started bool), err error) {
+// call checks it (swappingOut) before it takes a seat, so no turn starts on an engine about to be stopped. leaving is the
+// agent the start is for, when it leaves a peer: it does not keep that peer busy.
+func (d *Daemon) swapPoolFor(ctx context.Context, name, leaving string) (release func(started bool), err error) {
 	noop := func(bool) {}
 	views := d.localViews()
 	peers := poolPeers(name, views, d.freshHostGPUs(ctx, views))
@@ -480,7 +542,7 @@ func (d *Daemon) swapPoolFor(ctx context.Context, name string) (release func(sta
 	var toStop []localView
 	var out []string
 	for _, p := range peers {
-		if p.up || p.loading {
+		if (p.up || p.loading) && !leftAlone(p) {
 			toStop, out = append(toStop, p), append(out, p.name)
 		}
 	}
@@ -494,6 +556,7 @@ func (d *Daemon) swapPoolFor(ctx context.Context, name string) (release func(sta
 		lr.poolSwapping = map[string][]string{}
 	}
 	lr.poolSwapping[name] = out
+	delete(lr.swapWaiters, name)
 	lr.mu.Unlock()
 
 	rel := func(started bool) {
@@ -506,7 +569,7 @@ func (d *Daemon) swapPoolFor(ctx context.Context, name string) (release func(sta
 	}
 	r := d.store.Read(ctx)
 	for _, p := range toStop {
-		switch active := d.localActiveUsers(r, p, ""); {
+		switch active := d.localActiveUsers(r, p, leaving); {
 		case p.reserved:
 			err = fmt.Errorf("it shares a GPU with engine %s, which is reserved", p.name)
 		case len(active) > 0:
@@ -545,19 +608,23 @@ func (d *Daemon) stopEngineSync(ctx context.Context, name, why string) error {
 		lr.mu.Unlock()
 		return errors.New("no stop command")
 	}
+	spec := e.spec
 	if e.stopDone != nil {
 		wait := e.stopDone
 		lr.mu.Unlock()
 		select {
 		case <-wait:
-			return nil
 		case <-ctx.Done():
 			return ctx.Err()
 		}
+		if v, ok := d.engineView(name); ok && v.up {
+			return errors.New("its stop command failed")
+		}
+		return stoppedAnswering(ctx, spec)
 	}
 	done := make(chan struct{})
 	e.stopDone = done
-	argv, spec := e.spec.Stop, e.spec
+	argv := spec.Stop
 	lr.mu.Unlock()
 
 	d.log.Info("stopping a local engine for GPU swap", "engine", name, "why", why)
@@ -577,10 +644,18 @@ func (d *Daemon) stopEngineSync(ctx context.Context, name, why string) error {
 		d.log.Warn("stopping a local engine for GPU swap", "engine", name, "err", err)
 		return err
 	}
-	// Confirm the server stopped answering and let VRAM release before the next engine initializes.
-	for i := 0; i < 5; i++ {
-		if p := probeEngine(ctx, spec); p.why != "" {
+	return stoppedAnswering(ctx, spec)
+}
+
+// stoppedAnswering waits until a stopped engine's server is gone, and a moment more for its VRAM; an error when it
+// still answers.
+func stoppedAnswering(ctx context.Context, spec settings.LocalEngine) error {
+	for i := 0; ; i++ {
+		if _, _, err := localGet(ctx, spec.HealthURL(), localProbeTimeout); err != nil {
 			break
+		}
+		if i == 20 {
+			return errors.New("it still answers after its stop command")
 		}
 		select {
 		case <-ctx.Done():
@@ -600,7 +675,7 @@ func (d *Daemon) stopEngineSync(ctx context.Context, name, why string) error {
 func (d *Daemon) recordEngineCoexistence(views []localView) {
 	var up []localView
 	for _, v := range views {
-		if v.up && v.spec.GPU == "" && (!v.hasLoadedInfo || len(v.loaded) > 0) { // a router with no model loaded proves nothing
+		if v.resident() && v.spec.GPU == "" {
 			up = append(up, v)
 		}
 	}

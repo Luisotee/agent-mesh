@@ -194,8 +194,9 @@ type localRuntime struct {
 	seatMu sync.Mutex
 	seats  map[string]bool
 	// GPU pool coordination and verified served-id aliases (localgpu.go).
-	poolSwapping  map[string][]string  // engine being started → the peers stopped for it
-	poolSwappedAt map[string]time.Time // engine → when it last took its GPU from another model
+	poolSwapping  map[string][]string   // engine being started → the peers stopped for it
+	poolSwappedAt map[string]time.Time  // engine → when it last took its GPU from another model
+	swapWaiters   map[string]swapWaiter // sleeping engine → the work that waits for its GPU
 	lastGPUs      []gpuMem
 	lastGPUsAt    time.Time
 	aliases       map[string][]string
@@ -368,21 +369,6 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 		delete(heldUntil, n) // turned off in `local.off` too: it does not come back when its hold ends
 	}
 	held := d.heldEngines(r) // a GPU hold turns its engine off as `local.off` does, without touching the setting
-	// Propagate GPU holds across peers in the same GPU pool so no peer starts onto a held card.
-	if len(held) > 0 && len(specs) >= 2 {
-		curViews := d.localViews()
-		gpus := d.cachedHostGPUs(context.Background(), curViews)
-		for eng, line := range maps.Clone(held) {
-			for _, peer := range poolPeers(eng, curViews, gpus) {
-				if _, ok := held[peer.name]; !ok {
-					held[peer.name] = line
-				}
-				if u := heldUntil[eng]; u.After(heldUntil[peer.name]) && !off[peer.name] {
-					heldUntil[peer.name] = u
-				}
-			}
-		}
-	}
 	for n := range held {
 		off[n] = true
 	}
@@ -684,6 +670,11 @@ func (d *Daemon) localUnavailableFor(r store.Reader, runID, model, except string
 		if pwhy == "" {
 			pwhy, waits = d.routerSwapBlock(r, v, model, runID, bypassCooldown), true
 		}
+		if pwhy == "" {
+			if to := d.swapDue(r, v, runID); to != "" {
+				pwhy = "its GPU goes to engine " + to + " next, which has waited for it longest"
+			}
+		}
 		if pwhy != "" {
 			pwhy = "engine " + v.name + ": " + pwhy
 			if !patient && waits {
@@ -821,8 +812,11 @@ func (d *Daemon) claimLocalSeat(ctx context.Context, a *v1.Agent) (ok bool, rele
 	lr := &d.rt.local
 	lr.seatMu.Lock()
 	defer lr.seatMu.Unlock()
-	if _, v, ok := d.localSpec(a.Model); ok && d.swappingOut(v.name) {
-		return false, func() {} // its engine is being stopped for another on the same GPU
+	if _, v, ok := d.localSpec(a.Model); ok {
+		r := d.store.Read(ctx)
+		if d.swappingOut(v.name) || d.swapDue(r, v, a.RunId) != "" || d.routerSwapBlock(r, v, a.Model, a.RunId, false) != "" {
+			return false, func() {} // its engine is being stopped or waited for by another, or its server just changed models
+		}
 	}
 	// The doorbells are read before the store: one that ended since shows as its agent's turn there.
 	starting := d.doorbellsInFlight()
@@ -1269,6 +1263,12 @@ func probeEngine(ctx context.Context, spec settings.LocalEngine) engineProbe {
 		return engineProbe{why: fmt.Sprintf("HTTP %d", code)}
 	}
 	served, slots, rinfo := discoverEngine(ctx, spec, false)
+	var health struct {
+		Loaded *bool `json:"loaded"`
+	}
+	if json.Unmarshal(body, &health) == nil && health.Loaded != nil && !*health.Loaded {
+		rinfo.loaded, rinfo.hasLoadedInfo = map[string]bool{}, true // it answers with its model out of memory (Basalt)
+	}
 	return engineProbe{served: served, slots: slots, loaded: rinfo.loaded, hasLoadedInfo: rinfo.hasLoadedInfo, llamaRouter: rinfo.llamaRouter, vramMiB: rinfo.vramMiB}
 }
 
@@ -1438,7 +1438,11 @@ func readEngineActivity(ctx context.Context, spec settings.LocalEngine) (busy in
 
 // startWake starts an engine (its `start` command, then a wait for its model to load) unless one start is already
 // running, and returns the channel closed when it ends. Nil when the engine can't be started.
-func (d *Daemon) startWake(name string) chan struct{} {
+func (d *Daemon) startWake(name string) chan struct{} { return d.startWakeFor(name, "") }
+
+// startWakeFor is startWake for an agent that leaves its engine for this one: it does not count as a user of the engine
+// a swap stops.
+func (d *Daemon) startWakeFor(name, leaving string) chan struct{} {
 	lr := &d.rt.local
 	lr.mu.Lock()
 	e := lr.engines[name]
@@ -1471,7 +1475,7 @@ func (d *Daemon) startWake(name string) chan struct{} {
 			case <-ctx.Done():
 			}
 		}
-		relSwap, swapErr := d.swapPoolFor(ctx, name)
+		relSwap, swapErr := d.swapPoolFor(ctx, name, leaving)
 		var err error
 		var runningPeers []string
 		if swapErr != nil {
@@ -1520,7 +1524,12 @@ func (d *Daemon) startWake(name string) chan struct{} {
 			return
 		}
 		if err != nil {
-			d.recordStartFailureBesidePeers(name, runningPeers)
+			// A command that could not run, or a daemon that stops, says nothing about the GPU.
+			var notRun *exec.Error
+			var noFile *os.PathError
+			if ctx.Err() == nil && !errors.As(err, &notRun) && !errors.As(err, &noFile) && !strings.Contains(err.Error(), wslInteropTimeout) {
+				d.recordStartFailureBesidePeers(name, runningPeers)
+			}
 			d.log.Warn("starting a local engine", "engine", name, "err", err)
 			d.markLocalDown(name, err.Error())
 			d.pokeLocal() // the probe holds its agents and tells the user, as for any engine down
@@ -1780,7 +1789,7 @@ func (d *Daemon) wakeLocal(ctx context.Context, a *v1.Agent, model string) error
 	if !v.waking && !v.canWake(d.now()) {
 		return stateErr()
 	}
-	ch := d.startWake(v.name)
+	ch := d.startWakeFor(v.name, a.GetId())
 	if ch == nil {
 		return stateErr() // turned off, or its last start failed, since the look above
 	}
@@ -1877,16 +1886,24 @@ func (d *Daemon) localWakeStep(ctx context.Context, a *v1.Agent) bool {
 			return false
 		}
 	}
+	// A turn of its own on the engine it leaves is not cut by the swap, unless its reopen would cut it too (reopenAs).
+	leaving := a.Id
+	if a.PendingReopen != nil && a.PendingReopen.Why != stuckWhy && localTurnInFlight(a) {
+		leaving = ""
+	}
 	r, views := d.store.Read(ctx), d.localViews()
 	gpus := d.cachedHostGPUs(ctx, views)
 	for _, v := range engines {
 		if v.off {
 			continue
 		}
-		if why, _ := d.poolSwapBlock(r, v, views, gpus, a.Id, a.RunId, false); why != "" {
+		if why, waits := d.poolSwapBlock(r, v, views, gpus, leaving, a.RunId, false); why != "" {
+			if waits {
+				d.noteSwapWaiter(v, poolPeers(v.name, views, gpus), a.RunId)
+			}
 			continue // another engine has its GPU: retryDoorbells asks again
 		}
-		if d.startWake(v.name) != nil {
+		if d.startWakeFor(v.name, leaving) != nil {
 			break
 		}
 	}
@@ -2119,10 +2136,14 @@ func (d *Daemon) localLaunchEnv(r store.Reader, a *v1.Agent, kind, model string,
 	return nil
 }
 
-// localBareModel is the id a CLI is launched with: the served id for Claude Code and Codex (the provider is in the
-// launch's config), the `local/` id for OpenCode (its provider is `local`).
-func localBareModel(kind, model string) string {
-	if (kind == claude.Kind || kind == codex.Kind) && isLocalModel(model) {
+// localBareModel is the id a CLI is launched with: the id its engine serves it by (an alias of the catalog's, for
+// some) for Claude Code and Codex (the provider is in the launch's config), the `local/` id for OpenCode (its provider
+// is `local`).
+func (d *Daemon) localBareModel(ctx context.Context, a *v1.Agent, model string) string {
+	if (a.Kind == claude.Kind || a.Kind == codex.Kind) && isLocalModel(model) {
+		if spec, _, err := d.localEngineFor(d.store.Read(ctx), a, model); err == nil {
+			return spec.ServedID
+		}
 		return localServedID(model)
 	}
 	return model

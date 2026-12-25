@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -148,8 +149,10 @@ func (d *Daemon) heldEngines(r store.Reader) map[string]string {
 		if h.KeepRunning {
 			continue
 		}
-		if _, ok := out[h.Engine]; !ok {
-			out[h.Engine] = d.holdAbout(h)
+		for _, e := range append([]string{h.Engine}, h.Peers...) {
+			if _, ok := out[e]; !ok {
+				out[e] = d.holdAbout(h)
+			}
 		}
 	}
 	return out
@@ -269,8 +272,10 @@ func (d *Daemon) heldEnginesUntil(r store.Reader) map[string]time.Time {
 		if h.KeepRunning {
 			continue // a reservation keeps the engine running; it is no wait for a slot to end
 		}
-		if h.Until.After(out[h.Engine]) {
-			out[h.Engine] = h.Until
+		for _, e := range append([]string{h.Engine}, h.Peers...) {
+			if h.Until.After(out[e]) {
+				out[e] = h.Until
+			}
 		}
 	}
 	return out
@@ -471,7 +476,15 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	gpus := d.cachedHostGPUs(ctx, views)
 	targets := []string{name}
 	for _, p := range poolPeers(name, views, gpus) {
-		targets = append(targets, p.name)
+		targets, h.Peers = append(targets, p.name), append(h.Peers, p.name)
+	}
+	// Holding this engine stops the ones on its GPU too: never one that is reserved for somebody else.
+	if holds, err := r.ActiveLocalHolds(""); err == nil {
+		for _, o := range holds {
+			if o.KeepRunning && now.Before(o.Until) && slices.Contains(h.Peers, o.Engine) && !sameHoldOwner(h, o) {
+				return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("%s shares its GPU with %s, which is reserved: %s", name, o.Engine, d.holdAbout(o)))
+			}
+		}
 	}
 	about := d.holdAbout(h)
 	lh := &d.rt.localHold
@@ -611,6 +624,12 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	return connect.NewResponse(out), nil
 }
 
+// sameHoldOwner reports whether two holds are one owner's: the same actor, run or (for devices) project.
+func sameHoldOwner(a, b store.LocalHold) bool {
+	return a.ActorID == b.ActorID || a.RunID != "" && a.RunID == b.RunID ||
+		a.RunID == "" && b.RunID == "" && a.Project != "" && a.Project == b.Project
+}
+
 // reserveLocalEngine takes a keep-running hold: a reservation (the engine keeps serving its owner, everyone else
 // is kept off it as under a hold). One owner at a time: another's active reservation is refused, the same
 // owner's is extended. It ends at its TTL, by its owner's release, or by the user's.
@@ -621,9 +640,7 @@ func (d *Daemon) reserveLocalEngine(ctx context.Context, r store.Reader, actor *
 			if !o.KeepRunning || !now.Before(o.Until) {
 				continue
 			}
-			sameRun := h.RunID != "" && o.RunID == h.RunID
-			sameProject := h.RunID == "" && o.RunID == "" && h.Project != "" && h.Project == o.Project
-			if o.ActorID != actor.Id && !sameRun && !sameProject {
+			if !sameHoldOwner(h, o) {
 				return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("%s is reserved already: %s", name, d.holdAbout(o)))
 			}
 			h.ID, h.Since = o.ID, o.Since // the same owner asks again: extend it
@@ -801,15 +818,11 @@ func (d *Daemon) endLocalHold(ctx context.Context, h store.LocalHold, reason str
 				again[id] = fmt.Sprintf("the engines are kept for run %s, which comes first in `local.order`", best)
 			}
 		}
-		views := d.localViews()
-		notifyViews := make([]localView, 0, 1)
-		if v, ok := d.engineView(h.Engine); ok {
-			notifyViews = append(notifyViews, v)
-		}
-		if !h.KeepRunning {
-			notifyViews = append(notifyViews, poolPeers(h.Engine, views, d.cachedHostGPUs(ctx, views))...)
-		}
-		for _, v := range notifyViews {
+		for _, e := range append([]string{h.Engine}, h.Peers...) {
+			v, ok := d.engineView(e)
+			if !ok {
+				continue
+			}
 			_, _, runs := d.localEngineActivity(tx.Reader, v)
 			for run := range runs {
 				if root, err := d.runRoot(tx.Reader, run); err == nil && !stopped(root) {

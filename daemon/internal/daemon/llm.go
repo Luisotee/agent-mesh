@@ -113,11 +113,12 @@ func (d *Daemon) claimLocalCall(r store.Reader, runID, engine, who string, bypas
 		peers = poolPeers(engine, views, gpus)
 	}
 	agents := d.localAgentsBusy(r, view) + outsideBusy(view)
+	swapDue := d.swapDue(r, view, runID) != ""
 	d.markLocalUse(engine) // a call about to run: a counter growth at the next probe is the mesh's
 	l := &d.rt.llm
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if d.swappingOut(engine) || agents+len(l.local[engine]) >= engineSlots(view) {
+	if d.swappingOut(engine) || swapDue || agents+len(l.local[engine]) >= engineSlots(view) {
 		return nil, false
 	}
 	for _, p := range peers {
