@@ -288,6 +288,7 @@ func (d *Daemon) finishRetire(ctx context.Context, agentID string) error {
 	// Its process is gone and its terminal let go: its temp dir has nothing left to keep, nor a helper's or planner's.
 	d.removeAgentTempLocked(ctx, agentID)
 	d.removeRetiredFamilyTemps(ctx, agentID)
+	d.leaveServersSoon(agentID)
 	if a, err := d.store.Read(ctx).GetAgent(agentID); err == nil {
 		d.sweepAsync([]*v1.Agent{a})
 	}
@@ -981,6 +982,9 @@ func (d *Daemon) stopRun(ctx context.Context, req *connect.Request[v1.StopRunReq
 	if replayed {
 		// A replayed call's stored response already reports its stop; avoid repeating filesystem/sweep work or appending outcomes.
 		return connect.NewResponse(out), notStopped, nil
+	}
+	for _, a := range agents {
+		d.leaveServersSoon(a.Id)
 	}
 	// Sweep leftover processes workers left in their worktrees (already retired or exited ones too) before
 	// removing those worktrees, skipping any worktree held by a live agent or another open run.

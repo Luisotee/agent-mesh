@@ -1261,6 +1261,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	}
 	if !replayed && out.Message != nil && out.Message.Type == v1.MessageType_MESSAGE_TYPE_DONE && IsAgent(actor.Class) {
 		d.backlogHintSoon(out.Message.RunId, actor.Id) // work held in the repo the worker just finished in
+		d.checkServersSoon(actor.Id)                   // what it left on servers, while it can still remove it
 	}
 	return connect.NewResponse(out), nil
 }

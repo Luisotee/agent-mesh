@@ -1361,6 +1361,9 @@ func (d *Daemon) agentEnvR(r store.Reader, a *v1.Agent, token string) map[string
 		env["TMPDIR"], env["TEMP"], env["TMP"] = dir, dir, dir
 		env["GOTMPDIR"], env["CLAUDE_CODE_TMPDIR"] = dir, dir
 		env[shortTempEnv] = d.agentShortTemp(a.Id)
+		if d.remoteCleaningOn(d.store.Read(context.Background())) {
+			env[remoteScratchEnv] = remoteScratchDir(a.Id)
+		}
 	}
 	for k, v := range d.rt.cfg.Env {
 		env[k] = v

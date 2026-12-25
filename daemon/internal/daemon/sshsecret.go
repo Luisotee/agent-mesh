@@ -143,6 +143,7 @@ func (d *Daemon) SSHSign(ctx context.Context, req *connect.Request[v1.SSHSignReq
 		return nil, err
 	}
 	if forwarded {
+		d.noteRemoteUse(ctx, r, host, !m.Offload)
 		return connect.NewResponse(out), nil
 	}
 	h, info, err := d.sshKeyFor(r, who, host)
@@ -185,6 +186,7 @@ func (d *Daemon) SSHSign(ctx context.Context, req *connect.Request[v1.SSHSignReq
 	d.touchSecret(ctx, info.Name, who.name)
 	d.log.Info("ssh key used", "secret", info.Name, "host", host, "by", who.name)
 	d.leaseUsedBy(ctx, who, "ssh login to "+h.User+"@"+host+" with "+info.Name)
+	d.noteRemoteUse(ctx, r, host, !m.Offload)
 	return connect.NewResponse(&v1.SSHSignResponse{Format: sig.Format, Blob: sig.Blob, Rest: sig.Rest}), nil
 }
 
