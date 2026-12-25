@@ -30,6 +30,10 @@
 
 <img src="docs/media/feature-watch.jpg" alt="A lead's chat with its agents in the sidebar and the overview of its tasks, one of them waiting for you" width="100%">
 
+**When a plan runs out, the work goes on.** Each plan's limits sit in the title bar; near one nothing new starts there, and a worker that hits it moves to the next model. `mesh usage` adds pace and cost.
+
+<p align="center"><img src="docs/media/feature-limits.jpg" alt="The Limits panel: three plans, one week almost used up" width="640"></p>
+
 **Your servers, known to every agent.** Hosts, notes and secrets live in one knowledge store; agents use a secret and never read it.
 
 <img src="docs/media/feature-knowledge.jpg" alt="Knowledge: a server with its address, its login and what runs on it" width="100%">
@@ -45,9 +49,9 @@
 **Run agents**
 - **Agents inside your repos.** `/delegate` hands a repo's part of a change, or a question, to an agent running in that repo with its own rules, hooks and skills: [guide](docs/guide.md#ways-to-use-it).
 - **Plan first, then build.** Nothing is edited until the plan is approved, by the lead or, if you choose, by you: [how a task runs](docs/guide.md#how-a-task-runs-in-detail).
-- **Reviews across vendors.** One reviewer per PR, a relay across model families for a risky one (steps by mode): [reviews](docs/guide.md#reviews-from-several-vendors).
+- **Reviews across vendors.** One reviewer per PR, a relay across model families for a risky one: [reviews](docs/guide.md#reviews-from-several-vendors).
 - **Chat apps' own quota.** Opt in, and a cheap courier drives the Gemini app in a Chrome profile of its own: Deep Research, a second opinion, an extra reviewer, on a pool your CLIs never touch: [web chat apps](docs/webapps.md).
-- **A whole backlog at once.** `/delegate work through TODO.md`: themed groups, one PR each, one go: [backlog](docs/guide.md#work-through-a-backlog).
+- **A whole backlog at once.** `/delegate work through TODO.md`: themed groups, one PR each: [backlog](docs/guide.md#work-through-a-backlog).
 - **Schedules.** Start a run on a cron spec or when a PR opens, CI fails or you deploy: [schedules](docs/guide.md#schedules).
 - **Your own session as the lead.** `mesh adopt` turns your running Claude Code, Antigravity (`agy`) or OpenCode session into a run's lead: [adopt](docs/guide.md#who-decides-autonomy-modes-and-quota).
 - **Super projects.** Group several repos under one name, with leads that work across all of them, loading each repo's rules, skills and subagents where the CLI can: [super projects](docs/guide.md#super-projects-one-agent-across-several-repos).
@@ -55,15 +59,14 @@
 **Spend less**
 - **The right model and effort per task.** Tiers from `light` to `strong` and profiles pick each worker's CLI, model and effort; an unset tier is ranked from the signed model catalog, a set one is your pin: [tiers](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
 - **Chains that stay current.** The maintainers' signed catalog and defaults reach hosts that never set their own within hours; your own pin stays yours: [configuration](docs/configuration.md#make-it-yours).
-- **Economy, balanced or quality** per run, project or host: the lead keeps its own model (`leads.chain`), and a pool that runs out moves to the next usable entry: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
+- **Economy, balanced or quality** per run, project or host: the lead keeps its own model (`leads.chain`): [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
 - **Your own local models.** A model server on your machine (Basalt, llama-server, Ollama, LM Studio) is a free, private route on OpenCode, Claude Code and Codex, started when work needs it and stopped when idle; two that share one graphics card take turns on it: [local models](docs/configuration.md#make-it-yours).
 - **One-shot calls for your own programs.** `mesh llm` routes one prompt like a worker pick and returns text or schema-checked JSON, no agent started; `mesh local-hold -- <job>` frees a local model's GPU for the job: [configuration](docs/configuration.md#make-it-yours).
 - **Token optimisation.** Lean sessions (about 39k tokens per call saved), idle agents reopened in the same conversation, small tasks straight to a PR: [what it costs](docs/configuration.md#what-it-costs).
-- **Spend and usage trackers.** `mesh usage` and `mesh cost`: quota windows with pace, a reserve per vendor, tokens and API-equivalent cost, per account: [what it costs](docs/configuration.md#what-it-costs).
 
 **Watch and steer**
 - **Desktop, browser, Android and CLI** on the same daemon: pipeline per worker, chat or raw terminal, stop and resume, notifications: [the apps](docs/guide.md#the-apps).
-- **A browser, nothing to install.** [agent-mesh.luisotee.com/app](https://agent-mesh.luisotee.com/app/), signed in with a code from the app or `mesh pair-browser`, through the encrypted hosted relay: [web client](docs/guide.md#in-a-browser).
+- **A browser, nothing to install.** [agent-mesh.luisotee.com/app](https://agent-mesh.luisotee.com/app/), signed in with a code from the app or `mesh pair-browser`, through the hosted relay: [web client](docs/guide.md#in-a-browser).
 - **Go back to an earlier message:** the conversation, the files or both, after seeing what would change: [going back](docs/guide.md#who-decides-autonomy-modes-and-quota).
 - **24 languages.** English and 23 more, in the apps and on the website: [languages](docs/languages.md).
 - **Meeting and voice recording.** Record a meeting or call, transcribed as it goes; an agent summarises it with decisions and tasks; dictate to any agent: [recordings](docs/guide.md#voice-and-recordings).
@@ -71,7 +74,7 @@
 
 **Servers and machines**
 - **Your mail, calendar, files and tasks.** Connect Google and Todoist once and agents on every CLI can use them; sending, sharing and deleting wait for your yes: [connected services](docs/configuration.md#connected-services).
-- **Servers managed for you.** Hosts, notes and sealed secrets in one knowledge store; `mesh ssh` signs without agents seeing a key; `/server-audit` fixes you approve by number: [servers](docs/guide.md#the-ones-that-work-on-their-own).
+- **Servers managed for you.** `mesh ssh` signs without agents seeing a key; `/server-audit` proposes fixes you approve by number: [servers](docs/guide.md#the-ones-that-work-on-their-own).
 - **More than one machine.** Pair hosts and phones over a relay or Tailscale; a run starts workers on another host and lends them the knowledge store by lease: [machines](docs/guide.md#more-than-one-machine).
 - **Works the moment you install.** A hosted relay carries phones, desktop and web with no server of yours: encrypted, nothing stored ([privacy](docs/relay-privacy.md); or [self-host](docs/self-hosting.md) it).
 - **Disk housekeeping.** Idle worktrees, dependency and temp folders removed by age, with a disk alert: [daemon](daemon/README.md#retire-stop-caps).
