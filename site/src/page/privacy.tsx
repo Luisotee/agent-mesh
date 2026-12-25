@@ -7,7 +7,7 @@ import { doc } from "@/content"
 import { PAGES, currentLanguage, home, privacyOf, t, tr, tx } from "@/lang"
 import { Languages } from "./languages"
 
-const PIECE = /(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\)|`[^`]+`|https:\/\/[^\s)]*[^\s).,])/
+const PIECE = /(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\)|`[^`]+`|https:\/\/[A-Za-z0-9._~:/?#[\]@!$&'*+,;=%-]*[A-Za-z0-9_~/#@&=+%-])/
 
 function inline(paragraph: string) {
   // With a capturing group, the pieces that matched are the odd ones.

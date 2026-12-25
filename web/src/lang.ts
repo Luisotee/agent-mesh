@@ -145,7 +145,7 @@ export function use(tag: string, next: Catalog) {
 
 const literal = (template: string) => template.replace(/\{\w+\}/g, '').length
 const fill = (template: string, args?: Args) => (args ? template.replace(/\{(\w+)\}/g, (all, name: string) => (name in args ? String(args[name]) : all)) : template)
-const form = (value: Value | undefined, n: number) => (typeof value === 'object' ? (value[new Intl.PluralRules(language).select(n)] ?? value.other) : value)
+const form = (value: Value | undefined, n: number) => (value && typeof value === 'object' ? (value[new Intl.PluralRules(language).select(n)] ?? value.other) : value)
 
 /** The translation the catalog holds for `text`, in the meaning `context` names, else in its plain one. */
 function exact(text: string, context?: string): string | undefined {

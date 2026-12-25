@@ -51,6 +51,7 @@ async function translator() {
     const kept = await (await caches.open(LANG)).match('/lang.json')
     if (!kept) return (text) => text
     const { tag, texts = {}, patterns = {} } = await kept.json()
+    const rules = new Intl.PluralRules(tag)
     const literal = (template) => template.replace(/\{\w+\}/g, '').length
     const sorted = Object.entries(patterns).sort(([a], [b]) => literal(b) - literal(a))
     return (text) => {
@@ -64,8 +65,8 @@ async function translator() {
         const match = new RegExp(`^${source}$`).exec(text)
         if (!match) continue
         const args = Object.fromEntries(names.map((name, i) => [name, match[i + 1]]))
-        const form = typeof to === 'object' ? (to[new Intl.PluralRules(tag).select(Number(args.n || 0))] ?? to.other) : to
-        if (form) return form.replace(/\{(\w+)\}/g, (all, name) => args[name] ?? all)
+        const form = to && typeof to === 'object' ? (to[rules.select(Number(args.n || 0))] ?? to.other) : to
+        if (typeof form === 'string') return form.replace(/\{(\w+)\}/g, (all, name) => args[name] ?? all)
       }
       return text
     }
