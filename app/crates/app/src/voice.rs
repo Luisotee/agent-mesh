@@ -6,7 +6,6 @@ use std::time::{Duration, Instant, SystemTime};
 
 use agent_mesh_client::{Host, LONGEST_VOICE, Voice, VoiceMessage, t};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::*;
