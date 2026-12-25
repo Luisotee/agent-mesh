@@ -79,9 +79,11 @@ func (d *Daemon) toParentRecord(ctx context.Context, actor *v1.Actor, m *v1.Send
 			return "", false, nil
 		}
 	}
-	if wait && m.On == "" && m.OnPr == "" && !hasBackgroundShape(self.Kind) && !d.openOwnAsk(r, self, d.now()) && !d.helperRunning(ctx, self) {
-		return "", false, invalid("say what you wait on, since agent-mesh can't see a %s agent's jobs: `--on job --until <when it should be over>` for something "+
-			"that runs and ends by itself, `--on person` for a word from your lead or the user (your lead is rung to settle it)", cliLabel(self.Kind))
+	if wait && m.On == "" && m.OnPr == "" && (!hasBackgroundShape(self.Kind) || !d.visibleWork(ctx, self)) && !d.openOwnAsk(r, self, d.now()) && !d.helperRunning(ctx, self) {
+		return "", false, invalid("say what you wait on (agent-mesh sees no running job of yours): " +
+			"`mesh send parent --type wait --on job --until <duration> --body \"<what>\"` for something that runs and ends by itself, " +
+			"`mesh send parent --type wait --on person --body \"<what>\"` for a word from your lead or the user (your lead is rung to settle it), " +
+			"or `mesh send parent --type wait --on-pr <PR> --body \"<what>\"` for a pull request")
 	}
 	if wait && (m.On == waitOnJob || m.OnPr != "") {
 		return "", false, nil
@@ -223,7 +225,8 @@ func standingText(a *v1.Agent, wait, record string, v refusalVerdict, age time.D
 		return text + "Don't work around it. Put it to the user if they don't know (`mesh send user --type question --only refusal --meanwhile \"…\"`) and go on with the rest of the run."
 	}
 	text += fmt.Sprintf("It goes on only when you settle this. Unless it is one of the user's (`mesh protocol what-waits-for-the-user`), decide it now and say so in your own words, as its lead: "+
-		"`mesh send %s --type task --body \"Go ahead: …\"`. Don't relay the user's words and don't tell it to stay paused.", a.Name)
+		"`mesh send %s --type task --body \"Go ahead: …\"`. Don't relay the user's words and don't tell it to stay paused. "+
+		"If it is legitimately waiting on your own running work or something not ready yet, retire it while it waits (`mesh retire %s`; a later task resumes its conversation) or have it declare `--on job --until <duration>` (or `--on-pr <PR>`).", a.Name, a.Name)
 	if a.RemoteId == "" && a.Role == v1.AgentRole_AGENT_ROLE_WORKER {
 		text += fmt.Sprintf(" If it still won't go on: `mesh switch %s --fresh --why \"…\"` gives its work to a new conversation.", a.Name)
 	}

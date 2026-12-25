@@ -19,6 +19,7 @@ import { useLists, useOlderRuns, type HostLists } from '../use'
 import { roleName } from '../words'
 import { ago, Blank, Btn, Column, Fact, Group, Nothing, Page, Problem, Row, RowsSkeleton, Section, Tag, useAct, useRead, useReadOnly, useUnreached } from './kit'
 import { PullRow } from './pulls'
+import { t, tn, tr } from '@/lang'
 
 const FILES = 30
 /** The newest messages and decisions shown; a run's whole history is its agents' conversations. */
@@ -33,7 +34,7 @@ export function DetailsPage({ sub }: { sub?: string }) {
   return <Of key={sub} at={at} agentId={sub!.slice(at.host.info.id.length + 1)} />
 }
 
-const Gone = () => <Blank icon={Bot} action={<Btn onClick={() => go({ at: 'all' })}>See the projects</Btn>}>This agent isn’t there any more</Blank>
+const Gone = () => <Blank icon={Bot} action={<Btn onClick={() => go({ at: 'all' })}>{t('See the projects')}</Btn>}>{t('This agent isn’t there any more')}</Blank>
 
 function Of({ at, agentId }: { at: HostLists; agentId: string }) {
   const app = useApp()
@@ -49,18 +50,18 @@ function Of({ at, agentId }: { at: HostLists; agentId: string }) {
   const { act } = useAct()
   const [archiving, setArchiving] = useState(false)
   const actions = agent && <>
-    <Btn icon={MessageSquare} onClick={() => go({ at: 'agent', host: host.info.id, agent: agent.id })}>Chat</Btn>
-    {!locked && editor && agent.worktree && <Btn icon={SquarePen} className="max-md:hidden" onClick={() => act(() => openInEditor(host.client, agent.id))}>Open in editor</Btn>}
-    {!locked && agent.archived && <Btn icon={ArchiveRestore} onClick={() => act(() => resumeAgent(host.client, agent.id))}>Restore</Btn>}
-    {!locked && !agent.archived && canArchive(agent) && <Btn icon={Archive} onClick={() => setArchiving(true)}>Archive</Btn>}
-    {!locked && canDelete && <Btn icon={Trash2} aria-label="Delete" className="text-destructive" onClick={() => deleteOne(app, at, agent)} />}
+    <Btn icon={MessageSquare} onClick={() => go({ at: 'agent', host: host.info.id, agent: agent.id })}>{t('Chat')}</Btn>
+    {!locked && editor && agent.worktree && <Btn icon={SquarePen} className="max-md:hidden" onClick={() => act(() => openInEditor(host.client, agent.id))}>{t('Open in editor')}</Btn>}
+    {!locked && agent.archived && <Btn icon={ArchiveRestore} onClick={() => act(() => resumeAgent(host.client, agent.id))}>{t('Restore')}</Btn>}
+    {!locked && !agent.archived && canArchive(agent) && <Btn icon={Archive} onClick={() => setArchiving(true)}>{t('Archive')}</Btn>}
+    {!locked && canDelete && <Btn icon={Trash2} aria-label={t("Delete")} className="text-destructive" onClick={() => deleteOne(app, at, agent)} />}
   </>
   return (
     <Page id="details" note={agent && titled(host.store.getState(), agent)} actions={actions}>
       {unreached ?? (!agent ? (older ? <Column><RowsSkeleton /></Column> : <Gone />) : (
         <Column>
           {agent.role === AgentRole.ROOT && <Run host={host} runId={agent.runId} />}
-          {agent.archived && <Group><Row icon={Archive} name="Archived" lines={[`Its worktree was removed and its branch ${agent.branch} kept`]} /></Group>}
+          {agent.archived && <Group><Row icon={Archive} name={t('Archived')} lines={[t('Its worktree was removed and its branch {branch} kept', { branch: agent.branch })]} /></Group>}
           <ArchiveDialog host={host} agent={agent} open={archiving} onOpenChange={setArchiving} />
           <Facts host={host} agent={agent} />
           <Progress host={host} agent={agent} />
@@ -90,20 +91,20 @@ function Run({ host, runId }: { host: HostRuntime; runId: string }) {
   if (!o) return overview.error ? <Problem why={overview.error} onRetry={overview.again} /> : <RowsSkeleton />
   const borrowed = run?.leadId ? agents[run.leadId] : undefined
   const entries = run && !locked ? leadEntries(app, host.info.id, run) : []
-  const rename = () => ask({ title: 'Rename', action: 'Rename', line: { label: 'Title', value: o.title }, run: (title) => renameRun(host.client, runId, title).then(overview.again) })
+  const rename = () => ask({ title: t('Rename'), action: t('Rename'), line: { label: t('Title'), value: o.title }, run: (title) => renameRun(host.client, runId, title).then(overview.again) })
   const used = cost.value?.totalTokens
   return (
     <>
       <Group>
-        <Row icon={Crown} name={o.title || 'New run'} lines={[o.headline]} actions={!locked && <Btn onClick={rename}>Rename</Btn>} />
-        <Row icon={Bot} name={borrowed && borrowed.runId !== runId ? `Led by ${known(borrowed.id, borrowed.name)}` : 'Led by its own lead'} actions={entries.map((e) => <Btn key={e.label} disabled={e.disabled} onClick={e.onSelect}>{e.label.replace(/ to…$|…$/, '')}</Btn>)} />
-        {!!used && <Row icon={Gauge} name="Tokens used" lines={[tokens(used)]} />}
+        <Row icon={Crown} name={o.title || t('New run')} lines={[o.headline]} actions={!locked && <Btn onClick={rename}>{t('Rename')}</Btn>} />
+        <Row icon={Bot} name={borrowed && borrowed.runId !== runId ? t('Led by {name}', { name: known(borrowed.id, borrowed.name) }) : t('Led by its own lead')} actions={entries.map((e) => <Btn key={e.label} disabled={e.disabled} onClick={e.onSelect}>{e.label.replace(/ to…$|…$/, '')}</Btn>)} />
+        {!!used && <Row icon={Gauge} name={t('Tokens used')} lines={[tokens(used)]} />}
       </Group>
-      {o.held.length > 0 && <Section name="Held work" count={o.held.length}><Group>{o.held.map((h) => <Held key={h.id} host={host} h={h} locked={locked} onDone={overview.again} />)}</Group></Section>}
-      {o.decisions.length > 0 && <Section name="Decided" count={o.decisions.length}><Group>{o.decisions.slice(-SHOWN).reverse().map((d, i) => <Row key={i} icon={Gavel} name={<span className="font-normal">{d.text}</span>} chips={<Tag>{stamp(d.at)}</Tag>} />)}</Group></Section>}
+      {o.held.length > 0 && <Section name={t('Held work')} count={o.held.length}><Group>{o.held.map((h) => <Held key={h.id} host={host} h={h} locked={locked} onDone={overview.again} />)}</Group></Section>}
+      {o.decisions.length > 0 && <Section name={t('Decided')} count={o.decisions.length}><Group>{o.decisions.slice(-SHOWN).reverse().map((d, i) => <Row key={i} icon={Gavel} name={<span className="font-normal">{d.text}</span>} chips={<Tag>{stamp(d.at)}</Tag>} />)}</Group></Section>}
       {said.length > 0 && (
-        <Section name="Messages" count={said.length}>
-          <Group>{said.slice(0, SHOWN).map((m) => <Row key={m.id} icon={Mail} name={`${known(m.from?.id, m.from?.name || 'you')} → ${known(m.toId, m.toName)}`} chips={<Tag>{stamp(m.createdAt)}</Tag>} lines={[m.body.split('\n').find((l) => l.trim())?.slice(0, 150)]} />)}</Group>
+        <Section name={t('Messages')} count={said.length}>
+          <Group>{said.slice(0, SHOWN).map((m) => <Row key={m.id} icon={Mail} name={`${known(m.from?.id, m.from?.name || t('you'))} → ${known(m.toId, m.toName)}`} chips={<Tag>{stamp(m.createdAt)}</Tag>} lines={[m.body.split('\n').find((l) => l.trim())?.slice(0, 150)]} />)}</Group>
         </Section>
       )}
     </>
@@ -114,10 +115,10 @@ function Held({ host, h, locked, onDone }: { host: HostRuntime; h: HeldTask; loc
   const { busy, act } = useAct()
   return (
     <Row
-      icon={Hourglass} name={h.about || h.body.split('\n')[0]!.slice(0, 120)} lines={[`For ${h.to}, after ${h.after}`]} chips={h.paused && <Tag tone="need">paused</Tag>}
+      icon={Hourglass} name={h.about || h.body.split('\n')[0]!.slice(0, 120)} lines={[t('For {to}, after {after}', { to: h.to, after: h.after })]} chips={h.paused && <Tag tone="need">{t('paused')}</Tag>}
       actions={!locked && <>
-        <Btn disabled={busy} onClick={() => act(() => cancelHeldTask(host.client, h.id).then(onDone))}>Drop</Btn>
-        <Btn disabled={busy} onClick={() => act(() => sendHeldTask(host.client, h.id).then(onDone))}>Send now</Btn>
+        <Btn disabled={busy} onClick={() => act(() => cancelHeldTask(host.client, h.id).then(onDone))}>{t('Drop')}</Btn>
+        <Btn disabled={busy} onClick={() => act(() => sendHeldTask(host.client, h.id).then(onDone))}>{t('Send now')}</Btn>
       </>}
     />
   )
@@ -125,15 +126,15 @@ function Held({ host, h, locked, onDone }: { host: HostRuntime; h: HeldTask; loc
 
 function Facts({ host, agent }: { host: HostRuntime; agent: Agent }) {
   const facts: [string, string][] = [
-    ['Role', roleName(agent)],
-    ['Model', [modelLabel(agent.observedModel || agent.model), agent.observedEffort || agent.effort].filter(Boolean).join(' ')],
-    ['Project', repoName(agent.repo)],
-    ['Host', host.info.name],
-    ['Branch', agent.branch],
-    ['Worktree', agent.worktree],
-    ['Session', agent.sessionId],
-    ['Agent id', agent.id],
-    ['Run id', agent.runId],
+    [t('Role'), roleName(agent)],
+    [t('Model'), [modelLabel(agent.observedModel || agent.model), agent.observedEffort || agent.effort].filter(Boolean).join(' ')],
+    [t('Project'), repoName(agent.repo)],
+    [t('Host'), host.info.name],
+    [t('Branch'), agent.branch],
+    [t('Worktree'), agent.worktree],
+    [t('Session'), agent.sessionId],
+    [t('Agent id'), agent.id],
+    [t('Run id'), agent.runId],
   ]
   return <Group>{facts.filter(([, v]) => v).map(([n, v]) => <Fact key={n} name={n} value={v} />)}</Group>
 }
@@ -149,10 +150,10 @@ function Progress({ host, agent }: { host: HostRuntime; agent: Agent }) {
     <>
       {(p.wait || ctx) && <Group>
         {p.wait && <Row icon={Hourglass} name={waitSentence(p.wait)} />}
-        {ctx && <Row icon={Gauge} name="Conversation" lines={[ctx.text]} />}
+        {ctx && <Row icon={Gauge} name={t('Conversation')} lines={[ctx.text]} />}
       </Group>}
       {p.plan.length > 0 && (
-        <Section name="Its list" count={`${done} of ${p.plan.length}`}>
+        <Section name={t('Its list')} count={t('{done} of {total}', { done, total: p.plan.length })}>
           <Group>{p.plan.map((i, n) => <Row key={n} mark={i.status === 'completed' ? <CircleCheck aria-hidden className="text-state-done" /> : i.status === 'in_progress' ? <CircleDot aria-hidden className="text-foreground" /> : <Circle aria-hidden />} name={<span className="font-normal">{i.content}</span>} />)}</Group>
         </Section>
       )}
@@ -164,10 +165,10 @@ function Work({ host, agent }: { host: HostRuntime; agent: Agent }) {
   const read = useRead(host, `changes/${agent.id}`, () => getAgentChanges(host.client, agent.id), agent.state, 10_000)
   const c = read.value
   if (!c) return read.error ? <Problem why={read.error} onRetry={read.again} /> : <RowsSkeleton rows={2} />
-  const summary = !c.available ? c.reason || 'No git work to show' : c.commits === 0 && c.files.length === 0 ? 'No changes yet' : [`${c.commits} commit${c.commits === 1 ? '' : 's'}`, c.unpushed > 0 && `${c.unpushed} not pushed`, c.uncommitted > 0 && `${c.uncommitted} not committed`].filter(Boolean).join(', ')
+  const summary = !c.available ? (c.reason ? tr(c.reason) : t('No git work to show')) : c.commits === 0 && c.files.length === 0 ? t('No changes yet') : [tn('{n} commit', '{n} commits', c.commits), c.unpushed > 0 && t('{n} not pushed', { n: c.unpushed }), c.uncommitted > 0 && t('{n} not committed', { n: c.uncommitted })].filter(Boolean).join(', ')
   const more = c.files.length - FILES
   return (
-    <Section name="Changes">
+    <Section name={t('Changes')}>
       <Group>
         <Row icon={GitBranch} name={<span className="font-normal">{summary}</span>} />
         {c.files.slice(0, FILES).map((f) => (
@@ -175,10 +176,10 @@ function Work({ host, agent }: { host: HostRuntime; agent: Agent }) {
             <span className="w-[22px] shrink-0 text-center text-[12.5px] font-bold text-muted-foreground">{f.status}</span>
             <a href={`#/${encodeURIComponent(host.info.id)}/a/${encodeURIComponent(agent.id)}/changes/${f.path.split('/').map(encodeURIComponent).join('/')}`} className="min-w-0 flex-1 break-all hover:underline">{f.path}</a>
             <span className="shrink-0 tabular-nums"><span className="text-state-done">+{f.additions}</span> <span className="text-destructive">-{f.deletions}</span></span>
-            {f.uncommitted && <Tag>not committed</Tag>}
+            {f.uncommitted && <Tag>{t('not committed')}</Tag>}
           </li>
         ))}
-        {(more > 0 || c.truncated) && <Nothing>{c.truncated ? 'More files than are listed' : `${more} more files`}</Nothing>}
+        {(more > 0 || c.truncated) && <Nothing>{c.truncated ? t('More files than are listed') : t('{n} more files', { n: more })}</Nothing>}
       </Group>
     </Section>
   )
@@ -194,5 +195,5 @@ function Pulls({ host, agent }: { host: HostRuntime; agent: Agent }) {
     .flatMap((a) => a.pullRequests.map((p) => ({ p, agentId: a.agentId, agent: a.agentName })))
     .sort((a, b) => Number(b.p.number - a.p.number))
   if (all.length === 0) return null
-  return <Section name="Pull requests" count={all.length}><Group>{all.map((x) => <PullRow key={`${x.agentId}/${x.p.url || x.p.number}`} host={host} {...x} />)}</Group></Section>
+  return <Section name={t('Pull requests')} count={all.length}><Group>{all.map((x) => <PullRow key={`${x.agentId}/${x.p.url || x.p.number}`} host={host} {...x} />)}</Group></Section>
 }

@@ -310,8 +310,15 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 	if err != nil {
 		return nil, err
 	}
+	soloLocal := env[adapter.LocalSoloEnv] == "1"
+	delete(env, adapter.LocalSoloEnv)
 	rules = append(rules, secretRules...)
 	rules = append(rules, denyLast...)
+	if soloLocal {
+		// A 1-slot local engine serves one conversation at a time: a subagent or background title call would share
+		// the slot and evict the agent's KV cache.
+		rules = append(rules, permRule{Action: "subagent", Resource: "*", Effect: "deny"})
+	}
 	cfg["permissions"] = rules
 
 	// The first web search asks which provider to use (a `forms.ask` dialog nobody in a mesh answers), unless the
@@ -335,7 +342,7 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 		}
 		cfg["plugins"] = plugins
 	}
-	if m.Lean.GetLean() {
+	if m.Lean.GetLean() || soloLocal {
 		if agents, ok := cfg["agents"].(map[string]any); ok {
 			agents["title"] = map[string]any{"disabled": true}
 		}

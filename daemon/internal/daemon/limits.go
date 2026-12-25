@@ -841,7 +841,7 @@ func (d *Daemon) firstFreeJobAs(patient bool, r store.Reader, kind, effort strin
 		for _, account := range d.accountTryOrder(r, kind, m, pin) {
 			// agy: an account whose own listing does not offer the model at this job's effort is passed over, so the
 			// walk moves on instead of the launch failing with `no agy model matches`.
-			if kind == "agy" && !d.agyAccountOffers(account, m, eff) {
+			if !d.loginOffers(kind, account, m, orDefault(eff, namedEffort)) {
 				continue
 			}
 			until, _, err := d.modelHoldFor(r, kind, account, m, now)
@@ -981,12 +981,13 @@ func (d *Daemon) usableAccount(r store.Reader, run, kind, model, effort string, 
 		case !until.IsZero():
 			reasons = append(reasons, fmt.Sprintf("%s is held until %s%s", model, holdWhen(until, now), on))
 			continue
-		case kind == agy.Kind && effort != "" && !d.agyAccountOffers(acct, model, effort):
-			reasons = append(reasons, fmt.Sprintf("agy does not offer %s at %s%s", model, effort, on))
-			continue
-		case kind == agy.Kind && effort == "" && !d.agyListsAnyEffort(acct, model):
-			// The launch effort is not known yet (a named slot entry): the account must list the model at some effort.
-			reasons = append(reasons, fmt.Sprintf("agy does not offer %s%s", model, on))
+		case !d.loginOffers(kind, acct, model, effort):
+			// With no effort yet (a named slot entry) the account must list the model at some effort.
+			at := ""
+			if kind == agy.Kind && effort != "" {
+				at = " at " + effort
+			}
+			reasons = append(reasons, fmt.Sprintf("%s does not offer %s%s%s", kind, model, at, on))
 			continue
 		}
 		if err := d.reserveCheck(r, run, kind, acct, model, effort, "a reviewer", reviewer); err != nil {
@@ -1119,7 +1120,7 @@ func (d *Daemon) nextFreeJobAs(patient bool, r store.Reader, kind, effort string
 		for _, acct := range e.accounts {
 			// agy: an account whose own listing does not offer the model at that effort can't launch it (`no agy model
 			// matches`), as in firstFreeJobAs: a move skips it rather than fail the reopen.
-			if kind == "agy" && !d.agyAccountOffers(acct, e.model, eff) {
+			if !d.loginOffers(kind, acct, e.model, orDefault(eff, namedEffort)) {
 				continue
 			}
 			until, _, err := d.modelHoldFor(r, kind, acct, e.model, now)
@@ -1198,7 +1199,7 @@ func (d *Daemon) limitPass(ctx context.Context) {
 				continue
 			}
 		}
-		if a.Kind == opencode.Kind && !warmedOpenCode && auto != "off" {
+		if (a.Kind == opencode.Kind || goModel(a.Kind, a.Model)) && !warmedOpenCode && auto != "off" {
 			d.warmOpenCodeModels(ctx, opencode.Kind)
 			warmedOpenCode = true
 		}
@@ -1617,7 +1618,8 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 		case held.IsZero():
 			// Back on the model it had: not when that is a free one and its repo has since been set against them
 			// (freemodels.go). It stays at its limit, and its parent is told once why, and what to do.
-			if kerr := d.checkKept(tx.Reader, a, model); kerr != nil {
+			on, kerr := d.keepOrMove(tx.Reader, a, model, effort)
+			if kerr != nil {
 				since := time.Time{}
 				if a.LastActivity != nil {
 					since = a.LastActivity.AsTime()
@@ -1633,9 +1635,19 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 				}
 				return nil
 			}
+			if busy, _ := d.localSlotCheck(tx.Reader, a.RunId, a.Repo, on.model, a.Id, d.agentPatient(tx.Reader, a)); busy != "" {
+				return nil // its local engine's slot went to another agent meanwhile: it waits, and the next pass asks again
+			}
 			why = "limit reset"
-			body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. "+
-				"Continue exactly where you stopped.", model)
+			if on.moved() {
+				body = "Your usage limit has reset. " + movedNote(on) + ". Continue exactly where you stopped."
+				why += "; " + movedWhy(on)
+				movedTo(a)
+				model, effort, account = on.model, on.effort, on.account
+			} else {
+				body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. "+
+					"Continue exactly where you stopped.", model)
+			}
 		default: // the limit isn't over and no other model is free
 			until := held
 			if allHeld.After(until) {

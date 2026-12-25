@@ -68,13 +68,13 @@ export function VoiceButton({ host, disabled, agentId, runId, language, draft, o
   // A second click while the microphone is being opened (the permission prompt) must not open it twice.
   const opening = useRef(false)
   async function begin() {
-    if (recordingBusy()) return app.notify('A recording is running: it holds the microphone.', 'error')
+    if (recordingBusy()) return app.notify(t('A recording is running: it holds the microphone.'), 'error')
     if (opening.current) return
     opening.current = true
     try {
-      const t = await startVoice(() => void finish())
-      if (!alive.current) return t.cancel() // the chat was left while the prompt was open
-      take.current = t
+      const started = await startVoice(() => void finish())
+      if (!alive.current) return started.cancel() // the chat was left while the prompt was open
+      take.current = started
       failed.current = undefined
       setMs(0)
       setPhase('recording')
@@ -132,14 +132,14 @@ export function VoiceButton({ host, disabled, agentId, runId, language, draft, o
 
   if (phase === 'recording') {
     return (
-      <span className="flex items-center gap-1" role="status" aria-label="Recording a voice message">
-        <Tip side="top" label="Stop and write it out">
-          <Button type="button" size="sm" variant="destructive" className="h-8 gap-1.5 px-2 tabular-nums" aria-label="Stop the voice message" onClick={() => void finish()}>
+      <span className="flex items-center gap-1" role="status" aria-label={t('Recording a voice message')}>
+        <Tip side="top" label={t('Stop and write it out')}>
+          <Button type="button" size="sm" variant="destructive" className="h-8 gap-1.5 px-2 tabular-nums" aria-label={t('Stop the voice message')} onClick={() => void finish()}>
             <Square className="size-3 animate-pulse fill-current" /> {clock(ms)}
           </Button>
         </Tip>
-        <Tip side="top" label="Throw it away">
-          <Button type="button" size="icon" variant="ghost" className="size-8" aria-label="Cancel the voice message" onClick={cancel}>
+        <Tip side="top" label={t('Throw it away')}>
+          <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={t('Cancel the voice message')} onClick={cancel}>
             <X />
           </Button>
         </Tip>

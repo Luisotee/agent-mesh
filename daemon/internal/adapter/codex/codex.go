@@ -142,6 +142,12 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	}
 	local, model := localArgs(env, m.Model) // a local model's engine, for this launch's command line only
 	flags := append(local, modelArgs(model, m.Effort)...)
+	if env[adapter.LocalSoloEnv] == "1" {
+		// A 1-slot local engine serves one conversation at a time: a subagent would share the slot and evict the KV cache.
+		// `agents.enabled` would say it in one key, but an older Codex reads that as an agent role and fails to start.
+		flags = append(flags, "-c", "features.multi_agent=false", "-c", "features.multi_agent_v2=false")
+	}
+	delete(env, adapter.LocalSoloEnv)
 	deny := adapter.ReadOnly(m.Role) || m.DenyEdits || m.PlanMode
 	// A conversation Codex no longer keeps starts fresh instead of failing the reopen: the daemon tells the agent,
 	// and attaches its last task (tellContextLost). The fresh launch reports its new id through the SessionStart hook.

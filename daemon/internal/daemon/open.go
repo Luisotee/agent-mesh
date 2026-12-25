@@ -95,7 +95,7 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		effort = m.Effort
 	}
 	if !d.goAllowed(r, model) {
-		return nil, d.goRefusal(r, model)
+		return nil, d.goRefusal(model)
 	}
 	if a.Kind == claude.Kind && goModel(a.Kind, model) {
 		return nil, failedPrecondition("%s runs on the OpenCode Go model %s: its Go key is the daemon's to inject, and a standalone open would have to hand it to your shell. Attach to it with `mesh open` while it runs, or open it on a Claude model", a.Name, model)

@@ -12,7 +12,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { VoiceButton } from '@/components/voice-button'
 import { useApp, useAppState, useHostState } from '@/context'
 import { isLead } from '@/derive'
-import { AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
+import { AgentPhase, AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { isMac, matches, parseChord } from '@/keys'
 import { loadDraft, saveDraft } from '@/layout'
 import { cn } from '@/lib/utils'
@@ -25,9 +25,9 @@ import { Attached } from '../parts/attached'
 import { AgentChips, RunRules } from '../parts/chips'
 import { Action, IconButton } from '../parts/bits'
 import { Ring } from '../shell/limits'
-import { roleName } from '../words'
 import { say, type Dropper } from './state'
 import { RewindWhat } from '@/gen/agentmesh/v1/chat_pb'
+import { t, tr } from '@/lang'
 
 /** How full the agent's context is: a ring with its percentage beside it. */
 function ContextRing({ host, agent, active }: { host: HostRuntime; agent: Agent; active: boolean }) {
@@ -38,8 +38,8 @@ function ContextRing({ host, agent, active }: { host: HostRuntime; agent: Agent;
   const marks = p.marks.map((m) => ({ ...m, tokens: Number(m.tokens) })).filter((m) => markPct(m.tokens, window) !== undefined)
   const tone = contextTone(Number(p.contextTokens), window, marks.map((m) => m.tokens))
   return (
-    <Tip side="top" label={<span className="flex max-w-64 flex-col gap-0.5"><span>Context: {ctx.text}</span>{marks.map((m) => <span key={m.setting} className="text-muted-foreground">{m.label} at {sizeText(m.tokens)}</span>)}</span>}>
-      <span role="meter" tabIndex={0} aria-label="Context used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ctx.pct} aria-valuetext={ctx.text} className={cn('flex shrink-0 items-center gap-1.5 rounded-lg px-1 text-[12.5px] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring', tone === 'over' ? 'text-destructive' : tone === 'warn' ? 'text-needtx' : 'text-muted-foreground')}>
+    <Tip side="top" label={<span className="flex max-w-64 flex-col gap-0.5"><span>{t('Context: {text}', { text: ctx.text })}</span>{marks.map((m) => <span key={m.setting} className="text-muted-foreground">{t('{label} at {size}', { label: tr(m.label), size: sizeText(m.tokens) })}</span>)}</span>}>
+      <span role="meter" tabIndex={0} aria-label={t("Context used")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={ctx.pct} aria-valuetext={ctx.text} className={cn('flex shrink-0 items-center gap-1.5 rounded-lg px-1 text-[12.5px] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring', tone === 'over' ? 'text-destructive' : tone === 'warn' ? 'text-needtx' : 'text-muted-foreground')}>
         <Ring percent={ctx.pct} size={18} width={2.5} />
         {ctx.pct}%
       </span>
@@ -47,7 +47,17 @@ function ContextRing({ host, agent, active }: { host: HostRuntime; agent: Agent;
   )
 }
 
-const WHOM: Partial<Record<AgentRole, string>> = { [AgentRole.REVIEWER]: 'this reviewer', [AgentRole.ASKER]: 'this asker', [AgentRole.RESEARCHER]: 'this researcher' }
+function messageWhom(agent: Agent, operator: boolean): string {
+  if (operator) return t('Message the operator')
+  if (isLead(agent) && !agent.plain) return t('Message the lead')
+  if (agent.role === AgentRole.ROOT && agent.plain) return t('Message this agent')
+  switch (agent.role) {
+    case AgentRole.REVIEWER: return t('Message this reviewer')
+    case AgentRole.ASKER: return t('Message this asker')
+    case AgentRole.RESEARCHER: return t('Message this researcher')
+    default: return agent.phase === AgentPhase.PLANNING ? t('Message this planner') : t('Message this builder')
+  }
+}
 
 /** Types into the agent's own process: its text, files and dictation, and what it runs on. */
 export function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropper, onSending, onHold }: { host: HostRuntime; agentId: string; readOnly: boolean; onSent: () => void; openTerminal: () => void; active: boolean; dropper: React.RefObject<Dropper | null>; onSending: (body: string, queuedAtOnce: boolean) => void; onHold: (body: string) => void }) {
@@ -149,13 +159,14 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
   // For the CLIs the host lists (`app.send_now`) Enter sends now and Ctrl+Enter queues; for the others it is the other way round.
   const nowFirst = canSendNow && sendNowFor.includes(agent.kind)
   useEffect(() => void (working || setUnstopped('')), [working])
+  // lang:ok: key names
   const mod = isMac ? 'Cmd' : 'Ctrl'
   const noImages = imagesUnsupported(agent.kind)
   const uploading = images.some((i) => !i.path)
   const why = readOnly
-    ? 'This device is read-only: it can read the conversation, not type into the agent.'
+    ? t('This device is read-only: it can read the conversation, not type into the agent.')
     : gone
-      ? replacedBy ? `${replacedBy.name} leads its run now.` : 'The agent has stopped: resume it to go on where it was.'
+      ? replacedBy ? t('{name} leads its run now.', { name: replacedBy.name }) : t('The agent has stopped: resume it to go on where it was.')
       : ''
   /** Stores each file on the host (so an agent on another machine can read it), with a thumbnail of an image kept here. */
   async function attach(files: File[]) {
@@ -261,9 +272,9 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
     setUnstopped('')
     try {
       const res = await interruptAgent(host.client, agentId)
-      if (!res.stopped) setUnstopped('Esc is sent, but it hasn’t stopped yet: see its terminal.')
+      if (!res.stopped) setUnstopped(t('Esc is sent, but it hasn’t stopped yet: see its terminal.'))
     } catch (e) {
-      setUnstopped(`Not stopped: ${say(e)}`)
+      setUnstopped(t('Not stopped: {error}', { error: say(e) }))
     } finally {
       stopRef.current = false
       setStopping(false)
@@ -289,12 +300,18 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
     }
   }
   const operator = run?.setup === true
-  const whom = operator ? 'the operator' : isLead(agent) && !agent.plain ? 'the lead' : (WHOM[agent.role] ?? `this ${roleName(agent).toLowerCase()}`)
+  const messageLabel = messageWhom(agent, operator)
   const ready = !!text.trim() || images.some((i) => i.path)
-  const enter = `${nowFirst ? 'Enter sends now' : working ? 'Sent when its turn ends' : 'Enter sends'}${canSendNow ? `, ${mod}+Enter ${nowFirst ? 'waits for its turn' : 'sends now'}` : ''}`
+  const enter = canSendNow
+    ? nowFirst
+      ? t('Enter sends now, {mod}+Enter waits for its turn', { mod })
+      : t('Sent when its turn ends, {mod}+Enter sends now', { mod })
+    : working
+      ? t('Sent when its turn ends')
+      : t('Enter sends')
   return (
     <form
-      aria-label="Message"
+      aria-label={t("Message")}
       className="mx-auto flex w-full max-w-[836px] shrink-0 flex-col gap-2 px-3 pb-3 md:px-7 md:pb-5"
       onSubmit={(e) => {
         e.preventDefault()
@@ -303,14 +320,14 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
     >
       {atPrompt && !why && !cardShown && !adopted && (
         <p role="status" className="flex items-center gap-2 text-sm text-needtx">
-          <span className="flex-1">It waits at a prompt in its terminal. What you send now waits too.</span>
-          <Action onClick={openTerminal}>Open terminal</Action>
+          <span className="flex-1">{t('It waits at a prompt in its terminal. What you send now waits too.')}</span>
+          <Action onClick={openTerminal}>{t('Open terminal')}</Action>
         </p>
       )}
       <div className={cn('flex flex-col rounded-[22px] border-[1.5px] border-input bg-card transition-colors md:rounded-[14px]', !why && 'focus-within:border-muted-foreground/60')}>
         <Attached files={images.map((i) => ({ ...i, pending: !i.path }))} onRemove={(key) => setImages((cur) => cur.filter((x) => x.key !== key))} />
         <MarkdownField
-          aria-label={`Message ${whom}`}
+          aria-label={messageLabel}
           data-composer=""
           className="min-h-11 shrink-0 rounded-none border-0 bg-transparent px-4 pt-3 pb-2 text-[15px] leading-[22px] shadow-none placeholder:text-muted-foreground focus-visible:ring-0"
           value={text}
@@ -318,8 +335,8 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
           ref={fieldRef}
           enterKeyHint="send"
           {...assist.field}
-          title={assist.suggestion ? 'Tab takes the suggestion, Esc drops it' : undefined}
-          placeholder={assist.suggestion || (why ? '' : `Message ${whom}`)}
+          title={assist.suggestion ? t('Tab takes the suggestion, Esc drops it') : undefined}
+          placeholder={assist.suggestion || (why ? '' : messageLabel)}
           onValueChange={setText}
           onSend={() => void send(undefined, nowFirst, true)}
           onSendNow={canSendNow ? () => void send(undefined, !nowFirst) : undefined}
@@ -366,20 +383,20 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
             void attach(files)
           }}
         />
-        <div role="toolbar" aria-label="Message tools" className="flex items-center gap-0.5 p-2 pt-0">
+        <div role="toolbar" aria-label={t("Message tools")} className="flex items-center gap-0.5 p-2 pt-0">
           <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
             <AgentChips host={host} agent={agent} disabled={readOnly || gone || adopted} />
             {run && !agent.plain && !operator && <RunRules host={host} runId={run.id} disabled={readOnly || gone} />}
           </div>
           <ContextRing host={host} agent={agent} active={active} />
           <VoiceButton key={agent.id} draft={text} host={host} agentId={agent.id} runId={agent.runId} disabled={!!why} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
-          <IconButton icon={Paperclip} className="max-md:w-10" label={noImages || 'Attach files'} disabled={!!why || !!noImages} onClick={() => fileInput.current?.click()} />
+          <IconButton icon={Paperclip} className="max-md:w-10" label={noImages || t('Attach files')} disabled={!!why || !!noImages} onClick={() => fileInput.current?.click()} />
           {working && canStop && !why && !ready ? (
-            <button type="button" disabled={stopping} aria-label="Stop" title={`Stop its turn${keys.interrupt ? ` (${keys.interrupt})` : ''}`} onClick={() => void stop()} className="ml-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-soft transition-[background-color,scale] hover:bg-hover active:scale-95 disabled:opacity-50 coarse:size-11">
+            <button type="button" disabled={stopping} aria-label={t("Stop")} title={keys.interrupt ? t('Stop its turn ({key})', { key: keys.interrupt }) : t('Stop its turn')} onClick={() => void stop()} className="ml-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-soft transition-[background-color,scale] hover:bg-hover active:scale-95 disabled:opacity-50 coarse:size-11">
               <Square aria-hidden className="size-3.5 fill-current" />
             </button>
           ) : (
-            <button type="submit" disabled={!!why || busy || uploading || !ready} aria-label={working && !nowFirst ? 'Send when its turn ends' : 'Send'} title={enter} className="ml-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-tone text-ink md:rounded-[11px] md:bg-primary md:text-primary-foreground transition-[filter,scale] duration-150 hover:brightness-105 active:scale-95 disabled:cursor-default disabled:bg-soft disabled:text-muted-foreground disabled:active:scale-100 coarse:size-11">
+            <button type="submit" disabled={!!why || busy || uploading || !ready} aria-label={working && !nowFirst ? t('Send when its turn ends') : t('Send')} title={enter} className="ml-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-tone text-ink md:rounded-[11px] md:bg-primary md:text-primary-foreground transition-[filter,scale] duration-150 hover:brightness-105 active:scale-95 disabled:cursor-default disabled:bg-soft disabled:text-muted-foreground disabled:active:scale-100 coarse:size-11">
               {working && !nowFirst ? <Clock aria-hidden className="size-[18px]" /> : <ArrowUp aria-hidden className="size-[18px]" strokeWidth={2.4} />}
             </button>
           )}
@@ -387,16 +404,16 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
       </div>
       {canSendNow && ready && !why && (
         <button type="button" disabled={busy || uploading} title={nowFirst ? undefined : sendNowEffect(agent.kind)} onClick={() => void send(undefined, !nowFirst)} className="flex h-8 cursor-pointer items-center gap-1.5 self-end rounded-lg px-2 text-[13px] text-muted-foreground hover:text-foreground disabled:opacity-50 coarse:h-11">
-          {nowFirst ? <Clock aria-hidden className="size-3.5" /> : <Zap aria-hidden className="size-3.5" />} {nowFirst ? 'Send when its turn ends' : 'Send now'}
+          {nowFirst ? <Clock aria-hidden className="size-3.5" /> : <Zap aria-hidden className="size-3.5" />} {nowFirst ? t('Send when its turn ends') : t('Send now')}
         </button>
       )}
       {assist.popup}
       <ConfirmDialog
         open={!!confirming}
         onOpenChange={(o) => !o && setConfirming('')}
-        title="Send this command?"
-        description={`${confirming.split(/\s/)[0]} ends or signs out of its session. Its terminal closes; you can resume it.`}
-        action="Send"
+        title={t("Send this command?")}
+        description={t('{command} ends or signs out of its session. Its terminal closes; you can resume it.', { command: confirming.split(/\s/)[0]! })}
+        action={t('Send')}
         run={async () => {
           await send(confirming, confirmingNow)
         }}
@@ -404,12 +421,12 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
       {why && (
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">{why}</p>
-          {!readOnly && replacedBy && run && <Action disabled={busy} onClick={() => { setBusy(true); void giveBack(app, host, run).finally(() => setBusy(false)) }}>Take it back</Action>}
-          {!readOnly && !replacedBy && stopped(agent) && <Action disabled={busy} onClick={() => { setBusy(true); void resume(app, host.info.id, agent).finally(() => setBusy(false)) }}>Resume</Action>}
+          {!readOnly && replacedBy && run && <Action disabled={busy} onClick={() => { setBusy(true); void giveBack(app, host, run).finally(() => setBusy(false)) }}>{t('Take it back')}</Action>}
+          {!readOnly && !replacedBy && stopped(agent) && <Action disabled={busy} onClick={() => { setBusy(true); void resume(app, host.info.id, agent).finally(() => setBusy(false)) }}>{t('Resume')}</Action>}
         </div>
       )}
       {unstopped && <p role="alert" className="text-sm text-needtx">{unstopped}</p>}
-      {error && <p role="alert" className="text-sm text-destructive">Not sent: {error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{t('Not sent: {error}', { error })}</p>}
     </form>
   )
 }

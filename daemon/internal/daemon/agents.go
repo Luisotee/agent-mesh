@@ -39,6 +39,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/hook"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reducer"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/termclient"
@@ -1963,6 +1964,14 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	if err != nil {
 		return nil, err
 	}
+	from := top // where the base is read: HEAD is the caller's worktree's, not the main checkout's
+	if role != v1.AgentRole_AGENT_ROLE_RESEARCHER && within(top, d.worktrees()) {
+		// A worker spawned from its lead's worktree (`--repo .`) belongs to the main checkout, not to that
+		// worktree: otherwise its Repo, name, settings and review guard disagree with the main checkout.
+		if main := repoOfWorktree(ctx, top); main != "" {
+			from, top = top, main
+		}
+	}
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 		// A researcher runs on the run's own repo with the repo's rules and the user's browser: never a
 		// peer's third-party checkout, and never another agent's daemon-managed worktree.
@@ -2043,10 +2052,20 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	if strings.HasPrefix(base, "-") {
 		return nil, invalid("base %q looks like an option", base)
 	}
-	if ctx.Value(spawnCheckCtxKey{}) != nil {
-		if why := d.localDownReason(model); d.isLocal(kind, model) && why != "" {
-			return nil, failedPrecondition("%s can't start on %s: %s", name, model, why)
+	if from != top && (m.Base != "" || base == "HEAD") {
+		if base, err = gitRO(ctx, from, "rev-parse", "--verify", base+"^{commit}"); err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
+		base = strings.TrimSpace(base)
+	}
+	seatFrom, _ := ctx.Value(seatFromCtxKey{}).(string)
+	if d.isLocal(kind, model) {
+		pace, _ := d.paceFor(r, runID, top)
+		if err := d.localSlotError(r, runID, top, kind, model, seatFrom, name, pace == routing.PacePatient, false); err != nil {
+			return nil, err
+		}
+	}
+	if ctx.Value(spawnCheckCtxKey{}) != nil {
 		return connect.NewResponse(&v1.SpawnAgentResponse{}), nil // everything that refuses a spawn has passed
 	}
 	if err := d.ensureRunDir(runID); err != nil {
@@ -2133,6 +2152,13 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 			return err
 		} else if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
 			return failedPrecondition("run %s is closed", runID)
+		}
+		// Re-checked under SQLite's single writer so two concurrent spawns cannot both take the one local slot.
+		if d.isLocal(kind, model) {
+			pace, _ := d.paceFor(tx.Reader, runID, top)
+			if err := d.localSlotError(tx.Reader, runID, top, kind, model, seatFrom, name, pace == routing.PacePatient, false); err != nil {
+				return err
+			}
 		}
 		if role != v1.AgentRole_AGENT_ROLE_ROOT {
 			if err := d.joinsLed(tx.Reader, runID, agent); err != nil {

@@ -35,6 +35,9 @@ const (
 	CapSendNowAltM = "send-now-alt-m"
 	// CapRewind is the capability of a CLI whose conversation the daemon can take back to before a prompt (RewindAgent).
 	CapRewind = "rewind"
+	// LocalSoloEnv is set to "1" in a launch's env when it runs on a local engine with max_agents <= 1: adapters
+	// disable in-CLI subagents (and background title calls) so a single conversation keeps the engine's KV cache.
+	LocalSoloEnv = "AGENT_MESH_LOCAL_SOLO"
 )
 
 // ReadOnly reports whether a role may not change code: an asker, a reviewer, or a researcher.

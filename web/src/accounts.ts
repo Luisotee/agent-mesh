@@ -1,4 +1,5 @@
 import { AccountPlan, type Account } from './gen/agentmesh/v1/types_pb'
+import { t } from '@/lang'
 
 /**
  * Accounts (`ListAccounts`), read the way the screens need them: each CLI's rows in pick order with the implicit
@@ -29,5 +30,5 @@ export function planOf(a: Account): AccountPlan {
 
 /** The name the add dialog starts with: "Account 2" after the ones the CLI has, so two dialogs don't collide. */
 export function nextAccountName(accounts: Account[], kind: string): string {
-  return `Account ${addedAccounts(accounts, kind).length + 2}`
+  return t('Account {n}', { n: addedAccounts(accounts, kind).length + 2 })
 }

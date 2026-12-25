@@ -1,5 +1,6 @@
 import type { PlanCost } from './gen/agentmesh/v1/report_pb'
 import { tokens } from './usage'
+import { en, t } from '@/lang'
 
 /**
  * What the run's side panel says in a few lines, pure over the host's `SetMode` and `GetCost` answers: which mode the run
@@ -11,6 +12,8 @@ export interface PlanLine {
   label: string
   /** The plan's tokens in this run: "4.2M tokens", "≈ 4.2M tokens" when the CLI records no exact count (agy). */
   tokensText: string
+  /** The tokens alone, without the word: what the narrow column shows. */
+  tokensShort: string
   /** How the tokens are known, and what the CLI records of them. */
   tokensNote: string
   /** The plan's share of its week: "91%", "≈ 4%" (estimated), or "n/a" when the plan has no window to take a share of. */
@@ -30,12 +33,14 @@ export function planLines(plans: PlanCost[]): PlanLine[] {
   return plans.map((p) => {
     const basis: PlanLine['basis'] = p.percentBasis === 'measured' ? 'measured' : p.percentBasis === 'estimated' ? 'estimated' : 'none'
     const total = Number(p.tokens)
+    const count = `${p.tokensBasis === 'estimated' ? '≈ ' : ''}${tokens(p.tokens)}`
     return {
       plan: p.plan,
       label: p.label,
-      tokensText: `${p.tokensBasis === 'estimated' ? '≈ ' : ''}${tokens(p.tokens)} tokens`,
+      tokensText: t('{count} tokens', { count }),
+      tokensShort: count,
       tokensNote: p.tokensNote,
-      percentText: basis === 'none' ? 'n/a' : `${basis === 'estimated' ? '≈ ' : ''}${percentOf(p.percent)}`,
+      percentText: basis === 'none' ? t('n/a') : `${basis === 'estimated' ? '≈ ' : ''}${percentOf(p.percent)}`,
       percentNote: p.percentNote,
       basis,
       tokens: p.tokens,
@@ -44,4 +49,4 @@ export function planLines(plans: PlanCost[]): PlanLine[] {
   })
 }
 
-export const ROLE_NAME: Record<string, string> = { lead: 'Lead', plan: 'Plan', build: 'Build', review: 'Reviews', research: 'Research', lookup: 'Lookups', other: 'Other' }
+export const ROLE_NAME: Record<string, string> = { lead: en('Lead'), plan: en('Plan'), build: en('Build'), review: en('Reviews'), research: en('Research'), lookup: en('Lookups'), other: en('Other') }

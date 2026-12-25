@@ -12,6 +12,7 @@ import { Count, GroupTile, Tile, Working } from '../parts/disc'
 import { useStarting } from '../new/starts'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
+import { t } from '@/lang'
 
 /** Every lead of a super project's tile: those across it and those of its repos. */
 export const allLeads = (p: Project) => [...p.leads, ...p.parts.flatMap((x) => x.leads)]
@@ -73,26 +74,26 @@ export function Rail({ all, open, page }: { all: HostLists[]; /** The open proje
   return (
     <nav
       ref={nav}
-      aria-label="Projects"
+      aria-label={t("Projects")}
       onKeyDown={arrows}
       onDragOver={(e) => (drag?.from.project.within ? (e.preventDefault(), dnd.over(undefined)) : undefined)}
       onDrop={(e) => (e.preventDefault(), drop())}
       className="flex w-[118px] shrink-0 flex-col items-center overflow-y-auto px-1.5 pt-2 pb-4 [scrollbar-width:none]"
     >
-      <Fixed to={lead?.agent ? href({ at: 'agent', host: lead.hostId, agent: lead.agent.id }) : href({ at: 'page', page: 'operator' })} label="Operator" on={page === 'operator'}>
+      <Fixed to={lead?.agent ? href({ at: 'agent', host: lead.hostId, agent: lead.agent.id }) : href({ at: 'page', page: 'operator' })} label={t("Operator")} on={page === 'operator'}>
         <span className="relative grid size-[46px] place-items-center rounded-full bg-disc text-foreground">
           <Waypoints aria-hidden className="size-5" />
           <Count n={lead?.needs ?? 0} className="absolute -top-1 -right-1.5" />
         </span>
       </Fixed>
-      <Fixed to={href({ at: 'new' })} label="New lead" on={page === 'new'}>
+      <Fixed to={href({ at: 'new' })} label={t("New lead")} on={page === 'new'}>
         <span className="relative grid size-[46px] place-items-center rounded-[14px] bg-disc text-foreground">{starting && <Working size={62} />}<Plus aria-hidden className="size-5" strokeWidth={2.4} /></span>
       </Fixed>
       <span aria-hidden className="my-2 h-px w-16 shrink-0 bg-border" />
       <ul className="flex w-full flex-col gap-1">
         {tiles.map((t) => (t.project.group ? <Shelf key={t.project.key} {...t} projects={projects} open={open} dnd={dnd} /> : <ProjectTile key={t.project.key} {...t} projects={projects} picked={t.project.key === open} dnd={dnd} />))}
       </ul>
-      <Fixed to={href({ at: 'all' })} label={others.length > 0 ? `${others.length} more` : 'All'} on={page === 'all'} quiet>
+      <Fixed to={href({ at: 'all' })} label={others.length > 0 ? t('{n} more', { n: others.length }) : t('All')} on={page === 'all'} quiet>
         <span className="grid size-11 place-items-center rounded-[13px] bg-soft"><LayoutGrid aria-hidden className="size-5" /></span>
       </Fixed>
     </nav>
@@ -142,7 +143,7 @@ function DropWord({ dnd, to }: { dnd: Dnd; to: Project }) {
   const p = dnd.drag?.from.project
   if (!p || dnd.drag!.over !== to.key) return null
   const group = to.group ? to : to.within
-  return <span role="status" className="pointer-events-none fixed left-[124px] z-50 mt-4 rounded-[10px] bg-foreground px-3 py-2 text-sm font-semibold whitespace-nowrap text-background shadow-lg">{group ? `Add ${p.name} to ${group.name}` : `Group ${p.name} with ${to.name}`}</span>
+  return <span role="status" className="pointer-events-none fixed left-[124px] z-50 mt-4 rounded-[10px] bg-foreground px-3 py-2 text-sm font-semibold whitespace-nowrap text-background shadow-lg">{group ? t('Add {name} to {group}', { name: p.name, group: group.name }) : t('Group {name} with {other}', { name: p.name, other: to.name })}</span>
 }
 
 function ProjectTile({ at, project: p, projects, picked, dnd, small = false, inFrame = false }: OnRail & { projects: Project[]; picked: boolean; dnd: Dnd; /** One of many in a frame: two stand side by side. */ small?: boolean; inFrame?: boolean }) {
@@ -198,7 +199,7 @@ function Shelf({ at, project: p, projects, open, dnd }: OnRail & { projects: Pro
               <LeadBadges at={at} leads={allLeads(p)} />
               <span className={cn('line-clamp-2 max-w-full text-center text-[12.5px] leading-4 break-words', picked || inside ? 'font-bold text-tone' : 'font-semibold')}>{p.name}</span>
             </a>
-            <button type="button" aria-label={`Show the projects of ${p.name}`} onClick={() => fold(p, false)} className="mx-auto grid h-5 w-full cursor-pointer place-items-center rounded-b-2xl text-muted-foreground hover:text-foreground coarse:h-8"><ChevronDown aria-hidden className="size-4" /></button>
+            <button type="button" aria-label={t('Show the projects of {name}', { name: p.name })} onClick={() => fold(p, false)} className="mx-auto grid h-5 w-full cursor-pointer place-items-center rounded-b-2xl text-muted-foreground hover:text-foreground coarse:h-8"><ChevronDown aria-hidden className="size-4" /></button>
           </div>
         </RowContextMenu>
       </li>
@@ -213,16 +214,16 @@ function Shelf({ at, project: p, projects, open, dnd }: OnRail & { projects: Pro
           {naming ? (
             <Naming at={at} project={p} />
           ) : (
-            <a href={href(projectRoute(p))} title={p.name} aria-current={picked ? 'page' : undefined} aria-label={`${p.name}, leads across its projects`} onKeyDown={keys} className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-2xl pl-2.5 text-[12.5px] font-bold text-tone">
+            <a href={href(projectRoute(p))} title={p.name} aria-current={picked ? 'page' : undefined} aria-label={t('{name}, leads across its projects', { name: p.name })} onKeyDown={keys} className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-2xl pl-2.5 text-[12.5px] font-bold text-tone">
               <span className="truncate">{p.name}</span>
               {p.needs === 0 && unread && <span className="size-2 shrink-0 rounded-full bg-foreground" />}
               <LeadBadges at={at} leads={p.leads} />
             </a>
           )}
-          <button type="button" aria-label={`Fold ${p.name}`} onClick={() => fold(p, true)} className="grid h-9 w-7 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:text-foreground coarse:w-9"><ChevronUp aria-hidden className="size-4" /></button>
+          <button type="button" aria-label={t('Fold {name}', { name: p.name })} onClick={() => fold(p, true)} className="grid h-9 w-7 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:text-foreground coarse:w-9"><ChevronUp aria-hidden className="size-4" /></button>
         </div>
       </RowContextMenu>
-      <ul aria-label={`Projects of ${p.name}`} className={cn('pb-1', many ? 'grid grid-cols-2' : 'flex flex-col')}>
+      <ul aria-label={t('Projects of {name}', { name: p.name })} className={cn('pb-1', many ? 'grid grid-cols-2' : 'flex flex-col')}>
         {p.parts.map((x) => <ProjectTile key={x.key} at={at} project={x} projects={projects} picked={x.key === open} dnd={dnd} small={many} inFrame />)}
       </ul>
     </li>
@@ -242,7 +243,7 @@ function Naming({ at, project: p }: OnRail) {
   return (
     <input
       autoFocus
-      aria-label="Name of the super project"
+      aria-label={t("Name of the super project")}
       defaultValue={p.name}
       maxLength={60}
       onFocus={(e) => e.target.select()}

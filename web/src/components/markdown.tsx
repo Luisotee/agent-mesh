@@ -1,3 +1,4 @@
+// lang:file-ok: no visible text
 import type { ComponentProps } from 'react'
 import remarkBreaks from 'remark-breaks'
 import { Streamdown, defaultRehypePlugins, defaultRemarkPlugins } from 'streamdown'

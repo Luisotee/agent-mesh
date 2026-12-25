@@ -4,6 +4,7 @@
 use agent_mesh_client::HostState;
 use agent_mesh_client::lists::{has_stopped, is_alive, is_quiet};
 use agent_mesh_client::proto::{Agent, DeleteAgentRequest, DeleteRunRequest, RetireAgentRequest, RunStatus, StopRunRequest, SwitchAgentRequest, WorktreeOutcome};
+use agent_mesh_client::{t, tn};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
@@ -41,23 +42,23 @@ pub enum Act {
 impl Act {
     fn look(self, rail: &Rail) -> (&'static str, IconName, Hsla) {
         match self {
-            Act::Terminal => ("Terminal", IconName::SquareTerminal, rail.accent),
-            Act::Details => ("Details", IconName::Bot, rail.accent),
-            Act::RunDetails => ("Run details", IconName::Crown, rail.accent),
-            Act::PullRequests => ("Pull requests", IconName::GitPullRequest, rail.done),
-            Act::Find => ("Find in chat", IconName::Search, rail.muted),
-            Act::Shell => ("Project shell", IconName::SquareTerminal, rail.accent),
-            Act::Editor => ("Open in editor", IconName::SquarePen, rail.accent),
-            Act::Split => ("Split view", IconName::Columns2, rail.muted),
-            Act::Rewind => ("Go back", IconName::Undo2, rail.need),
-            Act::Resume => ("Resume", IconName::Play, rail.done),
-            Act::NextModel => ("Switch to next model", IconName::SkipForward, rail.need),
-            Act::Message => ("Send a message", IconName::Mail, rail.accent),
-            Act::Rename => ("Rename", IconName::Pencil, rail.need),
-            Act::AddAgent => ("Add an agent", IconName::Plus, rail.done),
-            Act::HandOver => ("Hand over", IconName::ArrowLeftRight, rail.need),
-            Act::StartOver => ("Start over", IconName::Eraser, rail.need),
-            Act::Delete => ("Delete", IconName::Trash, rail.del),
+            Act::Terminal => (t!("Terminal"), IconName::SquareTerminal, rail.accent),
+            Act::Details => (t!("Details"), IconName::Bot, rail.accent),
+            Act::RunDetails => (t!("Run details"), IconName::Crown, rail.accent),
+            Act::PullRequests => (t!("Pull requests"), IconName::GitPullRequest, rail.done),
+            Act::Find => (t!("Find in chat"), IconName::Search, rail.muted),
+            Act::Shell => (t!("Project shell"), IconName::SquareTerminal, rail.accent),
+            Act::Editor => (t!("Open in editor"), IconName::SquarePen, rail.accent),
+            Act::Split => (t!("Split view"), IconName::Columns2, rail.muted),
+            Act::Rewind => (t!("Go back"), IconName::Undo2, rail.need),
+            Act::Resume => (t!("Resume"), IconName::Play, rail.done),
+            Act::NextModel => (t!("Switch to next model"), IconName::SkipForward, rail.need),
+            Act::Message => (t!("Send a message"), IconName::Mail, rail.accent),
+            Act::Rename => (t!("Rename"), IconName::Pencil, rail.need),
+            Act::AddAgent => (t!("Add an agent"), IconName::Plus, rail.done),
+            Act::HandOver => (t!("Hand over"), IconName::ArrowLeftRight, rail.need),
+            Act::StartOver => (t!("Start over"), IconName::Eraser, rail.need),
+            Act::Delete => (t!("Delete"), IconName::Trash, rail.del),
         }
     }
 }
@@ -75,7 +76,7 @@ pub fn item(me: &WeakEntity<Shell>, act: Act, target: &Target, cx: &App) -> Popu
     let (words, icon, color) = act.look(&Rail::of(cx));
     let item = PopupMenuItem::new(words).icon(Icon::new(icon).text_color(color));
     if act == Act::Delete && !me.upgrade().is_some_and(|shell| shell.read(cx).can_delete()) {
-        return PopupMenuItem::new("Delete (update the host first)").icon(Icon::new(icon)).disabled(true);
+        return PopupMenuItem::new(t!("Delete (update the host first)")).icon(Icon::new(icon)).disabled(true);
     }
     let item = if act == Act::Delete { item.danger() } else { item };
     let (me, target) = (me.clone(), target.clone());
@@ -102,8 +103,8 @@ pub fn copy_item(words: &'static str, text: String, cx: &App) -> PopupMenuItem {
 
 /// A web link's own entries.
 pub fn link_items(menu: PopupMenu, url: SharedString, cx: &App) -> PopupMenu {
-    let copy = copy_item("Copy link", url.to_string(), cx);
-    menu.item(PopupMenuItem::new("Open link").icon(Icon::new(IconName::ExternalLink).text_color(Rail::of(cx).accent)).on_click(move |_, _, cx| cx.open_url(&url))).item(copy)
+    let copy = copy_item(t!("Copy link"), url.to_string(), cx);
+    menu.item(PopupMenuItem::new(t!("Open link")).icon(Icon::new(IconName::ExternalLink).text_color(Rail::of(cx).accent)).on_click(move |_, _, cx| cx.open_url(&url))).item(copy)
 }
 
 /// Whether `a` is `id`, or was started by it, or by one it started.
@@ -113,23 +114,61 @@ fn under(state: &HostState, a: &Agent, id: &str) -> bool {
 
 /// What the one confirmation of a Delete says.
 fn warning(running: usize, working: usize, chats: usize) -> String {
-    let stops = match (running, working) {
-        (0, _) => "Nothing is running. ".to_owned(),
-        (1, 0) => "1 agent stops. ".to_owned(),
-        (1, _) => "1 agent stops, and it is working now. ".to_owned(),
-        (n, 0) => format!("{n} agents stop. "),
-        (n, 1) => format!("{n} agents stop, one of them working now. "),
-        (n, w) if n == w => format!("{n} agents stop, all of them working now. "),
-        (n, w) => format!("{n} agents stop, {w} of them working now. "),
-    };
-    let gone = if chats > 1 { "The chats are gone for good." } else { "The chat is gone for good." };
-    format!("{stops}{gone} Work not saved in git is kept.")
+    if chats > 1 {
+        match (running, working) {
+            (0, _) => t!("Nothing is running. The chats are gone for good. Work not saved in git is kept.").to_owned(),
+            (1, 1..) => t!("1 agent stops, and it is working now. The chats are gone for good. Work not saved in git is kept.").to_owned(),
+            (n, 0) => tn!("{n} agent stops. The chats are gone for good. Work not saved in git is kept.", "{n} agents stop. The chats are gone for good. Work not saved in git is kept.", n),
+            (n, 1) => tn!(
+                "{n} agent stops, one of them working now. The chats are gone for good. Work not saved in git is kept.",
+                "{n} agents stop, one of them working now. The chats are gone for good. Work not saved in git is kept.",
+                n
+            ),
+            (n, w) if n == w => tn!(
+                "{n} agent stops, all of them working now. The chats are gone for good. Work not saved in git is kept.",
+                "{n} agents stop, all of them working now. The chats are gone for good. Work not saved in git is kept.",
+                n
+            ),
+            (n, w) => tn!(
+                "{n} agent stops, {w} of them working now. The chats are gone for good. Work not saved in git is kept.",
+                "{n} agents stop, {w} of them working now. The chats are gone for good. Work not saved in git is kept.",
+                n,
+                w = w
+            ),
+        }
+    } else {
+        match (running, working) {
+            (0, _) => t!("Nothing is running. The chat is gone for good. Work not saved in git is kept.").to_owned(),
+            (1, 1..) => t!("1 agent stops, and it is working now. The chat is gone for good. Work not saved in git is kept.").to_owned(),
+            (n, 0) => tn!("{n} agent stops. The chat is gone for good. Work not saved in git is kept.", "{n} agents stop. The chat is gone for good. Work not saved in git is kept.", n),
+            (n, 1) => tn!(
+                "{n} agent stops, one of them working now. The chat is gone for good. Work not saved in git is kept.",
+                "{n} agents stop, one of them working now. The chat is gone for good. Work not saved in git is kept.",
+                n
+            ),
+            (n, w) if n == w => tn!(
+                "{n} agent stops, all of them working now. The chat is gone for good. Work not saved in git is kept.",
+                "{n} agents stop, all of them working now. The chat is gone for good. Work not saved in git is kept.",
+                n
+            ),
+            (n, w) => tn!(
+                "{n} agent stops, {w} of them working now. The chat is gone for good. Work not saved in git is kept.",
+                "{n} agents stop, {w} of them working now. The chat is gone for good. Work not saved in git is kept.",
+                n,
+                w = w
+            ),
+        }
+    }
 }
 
 impl Shell {
     /// Whether the open host can delete: an older one has neither call.
     pub(crate) fn can_delete(&self) -> bool {
-        self.state().daemon.as_ref().is_some_and(|d| d.capabilities.iter().any(|c| c == "delete_run"))
+        self.host_can("delete_run")
+    }
+
+    pub(crate) fn host_can(&self, what: &str) -> bool {
+        self.state().daemon.as_ref().is_some_and(|d| d.capabilities.iter().any(|c| c == what))
     }
 
     pub(crate) fn act(&mut self, act: Act, target: &Target, window: &mut Window, cx: &mut Context<Self>) {
@@ -170,7 +209,7 @@ impl Shell {
                         self.toggle_panel(panel, cx);
                     }
                 } else {
-                    window.toast(Toast::said("The window is too narrow for a split view"), cx);
+                    window.toast(Toast::said(t!("The window is too narrow for a split view")), cx);
                 }
                 cx.notify();
             }
@@ -207,7 +246,7 @@ impl Shell {
         // A quiet one may be in a long turn: Delete ends it all the same.
         let working = members.iter().filter(|a| is_alive(a) && (is_quiet(a) || look::working(a, state.lists.agents.get(&a.id).map(|v| &**v)))).count();
         let name = if target.lead {
-            state.runs.get(&target.run).map(|r| r.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| "New run".to_owned())
+            state.runs.get(&target.run).map(|r| r.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| t!("New run").to_owned())
         } else {
             state.lists.agents.get(&target.agent).map_or_else(String::new, |v| v.short_name.clone())
         };
@@ -215,7 +254,7 @@ impl Shell {
         let me = cx.weak_entity();
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (me, target, running) = (me.clone(), target.clone(), running.clone());
-            dialog.title(format!("Delete “{name}”?")).description(what.clone()).confirm().ok_text("Delete").ok_variant(ButtonVariant::Danger).on_ok(move |_, window, cx| {
+            dialog.title(t!("Delete “{name}”?", name = name)).description(what.clone()).confirm().ok_text(t!("Delete")).ok_variant(ButtonVariant::Danger).on_ok(move |_, window, cx| {
                 let _ = me.update(cx, |this, cx| this.delete(target.clone(), running.clone(), window, cx));
                 true
             })
@@ -249,8 +288,8 @@ impl Shell {
                 Ok(worktrees) => say_kept(&worktrees, window, cx),
                 Err(e) => {
                     this.deleting.remove(&key);
-                    let what = if stopped { "Stopped, but not deleted" } else { "Not deleted" };
-                    window.toast(Toast::failed(format!("{what}: {}", e.message)), cx);
+                    let what = if stopped { t!("Stopped, but not deleted: {why}", why = e.message) } else { t!("Not deleted: {why}", why = e.message) };
+                    window.toast(Toast::failed(what), cx);
                     cx.notify();
                 }
             });
@@ -294,6 +333,6 @@ fn say_kept(worktrees: &[WorktreeOutcome], window: &mut Window, cx: &mut App) {
     window.open_alert_dialog(cx, move |dialog, _, cx| {
         let rail = Rail::of(cx);
         let rows = kept.iter().map(|(folder, why)| v_flex().child(div().child(folder.clone())).child(div().text_color(rail.muted).child(why.clone())));
-        dialog.title("Still on disk").w(px(560.)).description(v_flex().id("kept").max_h(px(360.)).overflow_y_scroll().gap(px(8.)).children(rows))
+        dialog.title(t!("Still on disk")).w(px(560.)).description(v_flex().id("kept").max_h(px(360.)).overflow_y_scroll().gap(px(8.)).children(rows))
     });
 }

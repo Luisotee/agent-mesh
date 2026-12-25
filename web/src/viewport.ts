@@ -31,10 +31,12 @@ export function useViewportLayout(): Layout {
 export function useCoarsePointer(): boolean {
   return useSyncExternalStore(
     (cb) => {
+      // lang:ok: CSS media query
       const q = window.matchMedia('(pointer: coarse)')
       q.addEventListener('change', cb)
       return () => q.removeEventListener('change', cb)
     },
+    // lang:ok: CSS media query
     () => window.matchMedia('(pointer: coarse)').matches,
     () => false,
   )

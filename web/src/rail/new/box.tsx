@@ -8,6 +8,7 @@ import type { HostRuntime } from '@/model'
 import { cn } from '@/lib/utils'
 import { Attached } from '../parts/attached'
 import { IconButton } from '../parts/bits'
+import { t } from '@/lang'
 
 /** A file for a message whose agent is not there yet: it goes up when the agent starts. */
 export interface Tile { key: string; file: File; name: string; url: string }
@@ -85,11 +86,11 @@ export function MessageBox({ box, host, kind, label, placeholder, chips, send, o
         }}
       />
       <input ref={input} type="file" multiple hidden onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; box.attach(files) }} />
-      <div role="toolbar" aria-label="Message tools" className={cn('flex flex-wrap items-center gap-0.5 p-2 pt-0', !chips && 'justify-end')}>
+      <div role="toolbar" aria-label={t('Message tools')} className={cn('flex flex-wrap items-center gap-0.5 p-2 pt-0', !chips && 'justify-end')}>
         {chips && <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] max-md:basis-full">{chips}</div>}
         <span className="flex items-center gap-0.5 max-md:ml-auto">
           <VoiceButton key={runId} draft={box.text} host={host} runId={runId} language={language} onText={(t) => box.setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
-          <IconButton icon={Paperclip} label={noFiles || 'Attach files'} disabled={!!noFiles} onClick={() => input.current?.click()} />
+          <IconButton icon={Paperclip} label={noFiles || t('Attach files')} disabled={!!noFiles} onClick={() => input.current?.click()} />
           {send}
         </span>
       </div>

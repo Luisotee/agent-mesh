@@ -14,6 +14,7 @@ import { SwitchRow } from '../parts/form'
 import { useLists } from '../use'
 import { openForm, type FormField, type Values } from './form'
 import { Btn, Column, Exactly, Group, MenuButton, More, Nothing, Page, Problem, Row, RowsSkeleton, Section, Tag, useAct, usePageHost, useRead, useReadOnly, useUnreached } from './kit'
+import { t, tr } from '@/lang'
 
 const HOW_TO = 'https://github.com/Luisotee/agent-mesh/blob/main/docs/configuration.md#connected-services'
 /** The rule of every project that has none of its own. */
@@ -23,7 +24,7 @@ const ICONS: Record<string, LucideIcon> = { google: Mail, todoist: ListTodo }
 
 const nameOf = (provider: string) => provider.charAt(0).toUpperCase() + provider.slice(1)
 const titles = (c: Connector[]) => c.map((x) => x.title).join(', ')
-const projectName = (x: ConnectorAccess) => (x.projectId === OTHERS ? 'Every other project' : `${repoName(x.path)}${x.here ? '' : ` on ${x.host}`}`)
+const projectName = (x: ConnectorAccess) => (x.projectId === OTHERS ? t('Every other project') : x.here ? repoName(x.path) : t('{project} on {host}', { project: repoName(x.path), host: x.host }))
 /** An account by its id, which no rename changes. */
 const ref = (a: ConnectorAccount) => `id:${a.id}`
 
@@ -38,7 +39,7 @@ export function ServicesPage() {
   const list = useRead(host, 'services', () => listConnectors(host.client), '', 15_000)
   // What waits is on this computer, and shows even when the store's home does not answer; a new one goes at the end, so none moves under the pointer.
   const waiting = useRead(host, 'service-calls', () => (locked ? Promise.resolve([]) : listConnectorRequests(host.client).then((r) => r.requests.sort((a, b) => Number((a.createdAt?.seconds ?? 0n) - (b.createdAt?.seconds ?? 0n)) || a.id.localeCompare(b.id)))), locked, 15_000)
-  const [login, setLogin] = useState<{ id: string; url: string; waits: boolean; provider: string }>()
+  const [login, setLogin] = useState<{ id: string; url: string; waits: boolean; provider: string }>() // lang:ok: type
   const { busy, act } = useAct()
   const after = (note = '') => {
     if (note) app.notify(note)
@@ -52,35 +53,35 @@ export function ServicesPage() {
     const needs = google && (another || (again && !again.connected))
     const start = async (v?: Values) => {
       const clientId = v?.text('client') ?? '', clientSecret = v?.text('secret') ?? ''
-      if (another && !v?.text('name')) throw new Error('Give the account a name.')
-      if (!clientId !== !clientSecret || (needs && !clientId)) throw new Error('Enter the client ID and its secret.')
+      if (another && !v?.text('name')) throw new Error(t('Give the account a name.'))
+      if (!clientId !== !clientSecret || (needs && !clientId)) throw new Error(t('Enter the client ID and its secret.'))
       const r = await connectConnector(host.client, { provider, clientId, clientSecret, name: again?.name ?? v?.text('name') ?? '' })
       setLogin({ id: r.id, url: r.url, waits: r.waits, provider })
       app.api.openExternal(r.url)
     }
     const fields: FormField[] = [
-      ...(another ? [{ key: 'name', label: 'Name', kind: 'line', placeholder: 'work', hint: 'What you and your agents call it.' } satisfies FormField] : []),
+      ...(another ? [{ key: 'name', label: t('Name'), kind: 'line', placeholder: t('work'), hint: t('What you and your agents call it.') } satisfies FormField] : []),
       ...(google ? [
-        { kind: 'note', text: `Google asks for a client of your own; it is free.${needs ? '' : ' Leave both empty to use the last one.'}`, link: { label: 'How to make one', url: HOW_TO } },
-        { key: 'client', label: 'Client ID', kind: 'line', placeholder: '….apps.googleusercontent.com' },
-        { key: 'secret', label: 'Client secret', kind: 'secret' },
+        { kind: 'note', text: needs ? t('Google asks for a client of your own; it is free.') : t('Google asks for a client of your own; it is free. Leave both empty to use the last one.'), link: { label: t('How to make one'), url: HOW_TO } },
+        { key: 'client', label: t('Client ID'), kind: 'line', placeholder: '….apps.googleusercontent.com' }, // lang:ok: a domain
+        { key: 'secret', label: t('Client secret'), kind: 'secret' },
       ] satisfies FormField[] : []),
     ]
     // Nothing to ask: the sign-in opens at once.
     if (fields.length === 0) act(() => start())
-    else openForm({ title: again ? `Sign in to “${again.name}” again` : `Connect ${nameOf(provider)}`, verb: 'Continue', fields, run: start })
+    else openForm({ title: again ? t('Sign in to “{name}” again', { name: again.name }) : t('Connect {name}', { name: nameOf(provider) }), verb: t('Continue'), fields, run: start })
   }
 
   const value = list.value
   const providers = [...new Set(value?.connectors.map((c) => c.provider))]
   const signed = providers.filter((p) => value?.accounts.some((a) => a.provider === p))
   return (
-    <Page id="services" hosts actions={!locked && signed.length > 0 && <MenuButton label="Add account" entries={signed.map((p) => ({ label: nameOf(p), onSelect: () => connect({ provider: p, another: true }) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><Plus aria-hidden className="size-4" />Add account</MenuButton>}>
+    <Page id="services" hosts actions={!locked && signed.length > 0 && <MenuButton label={t("Add account")} entries={signed.map((p) => ({ label: nameOf(p), onSelect: () => connect({ provider: p, another: true }) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><Plus aria-hidden className="size-4" />{t('Add account')}</MenuButton>}>
       {unreached ?? (
         <Column>
-          {!!waiting.value?.length && <Section name="Waiting for you" count={waiting.value.length}><Group>{waiting.value.map((q) => <Waiting key={q.id} host={host} q={q} title={value?.connectors.find((c) => c.service === q.service)?.title ?? q.service} onDone={after} />)}</Group></Section>}
+          {!!waiting.value?.length && <Section name={t('Waiting for you')} count={waiting.value.length}><Group>{waiting.value.map((q) => <Waiting key={q.id} host={host} q={q} title={value?.connectors.find((c) => c.service === q.service)?.title ?? q.service} onDone={after} />)}</Group></Section>}
           {list.error && <Problem why={list.error} onRetry={list.again} />}
-          {!value && list.loading && <RowsSkeleton rows={2} label="Reading the services" />}
+          {!value && list.loading && <RowsSkeleton rows={2} label={t("Reading the services")} />}
           {value && (
             <div className="flex flex-col gap-3">
               {providers.map((p) => {
@@ -91,7 +92,7 @@ export function ServicesPage() {
               })}
             </div>
           )}
-          {!!value?.accounts.length && <SwitchRow label="Use these instead of Claude’s own connectors" note="Claude’s own don’t wait for your approval. Agents change at their next start." on={value.replaceClaude} disabled={locked || busy} onChange={(on) => act(() => setSetting(host.client, 'connectors.replace_claude', on).then(list.again))} />}
+          {!!value?.accounts.length && <SwitchRow label={t("Use these instead of Claude’s own connectors")} note={t('Claude’s own don’t wait for your approval. Agents change at their next start.')} on={value.replaceClaude} disabled={locked || busy} onChange={(on) => act(() => setSetting(host.client, 'connectors.replace_claude', on).then(list.again))} />}
         </Column>
       )}
       <Dialog open={!!login} onOpenChange={(o) => !o && (setLogin(undefined), after())}>
@@ -105,7 +106,8 @@ export function ServicesPage() {
 function Waiting({ host, q, title, onDone }: { host: HostRuntime; q: ConnectorRequest; title: string; onDone: (note: string) => void }) {
   const { busy, act } = useAct()
   const decide = (p: { decline?: boolean; forAgent?: boolean }) => act(() => decideConnectorRequest(host.client, { id: q.id, ...p }).then((r) => onDone(r.note)))
-  const what = `${title}${q.account && ` as ${q.account}`}: ${q.tool.replace(/[_-]/g, ' ')}`
+  const tool = q.tool.replace(/[_-]/g, ' ')
+  const what = q.account ? t('{service} as {account}: {tool}', { service: title, account: q.account, tool }) : `${title}: ${tool}`
   return (
     <li className="flex flex-col gap-2.5 px-4 py-3.5 text-[15px]">
       <div className="flex gap-3.5">
@@ -113,14 +115,14 @@ function Waiting({ host, q, title, onDone }: { host: HostRuntime; q: ConnectorRe
         <div className="flex min-w-0 flex-1 flex-col gap-[3px] break-words">
           <p className="font-semibold">{what}</p>
           <p className="text-muted-foreground">{q.agentName}: {q.why}</p>
-          {q.reason && <p className="text-sm text-muted-foreground">Waits: {q.reason}</p>}
+          {q.reason && <p className="text-sm text-muted-foreground">{t('Waits: {why}', { why: tr(q.reason) })}</p>}
         </div>
       </div>
-      <div role="group" tabIndex={0} aria-label="What it would do" className="max-h-72 overflow-y-auto rounded-[10px]"><Exactly>{q.preview}</Exactly></div>
+      <div role="group" tabIndex={0} aria-label={t("What it would do")} className="max-h-72 overflow-y-auto rounded-[10px]"><Exactly>{q.preview}</Exactly></div>
       <div className="flex flex-wrap justify-end gap-1.5">
-        <Btn disabled={busy} aria-label={`Decline ${what}`} onClick={() => decide({ decline: true })}>Decline</Btn>
-        {q.oneFile && <Btn disabled={busy} onClick={() => decide({ forAgent: true })}>Allow edits to this file</Btn>}
-        <Btn main disabled={busy} aria-label={`Approve ${what}`} onClick={() => decide({})}>Approve once</Btn>
+        <Btn disabled={busy} aria-label={t('Decline {what}', { what })} onClick={() => decide({ decline: true })}>{t('Decline')}</Btn>
+        {q.oneFile && <Btn disabled={busy} onClick={() => decide({ forAgent: true })}>{t('Allow edits to this file')}</Btn>}
+        <Btn main disabled={busy} aria-label={t('Approve {what}', { what })} onClick={() => decide({})}>{t('Approve once')}</Btn>
       </div>
     </li>
   )
@@ -130,11 +132,11 @@ function Waiting({ host, q, title, onDone }: { host: HostRuntime; q: ConnectorRe
 function Provider({ host, provider, services, locked, onConnect, onDone }: { host: HostRuntime; provider: string; services: Connector[]; locked: boolean; onConnect: () => void; onDone: (note: string) => void }) {
   const on = services.some((c) => c.connected)
   const broken = services.find((c) => c.broken)?.broken
-  const leave = () => ask({ title: `Disconnect ${nameOf(provider)}?`, text: 'Agents can no longer use its services, on any of your hosts.', action: 'Disconnect', danger: true, run: () => disconnectConnector(host.client, provider).then((r) => onDone(r.note)) })
+  const leave = () => ask({ title: t('Disconnect {name}?', { name: nameOf(provider) }), text: t('Agents can no longer use its services, on any of your hosts.'), action: t('Disconnect'), danger: true, run: () => disconnectConnector(host.client, provider).then((r) => onDone(r.note)) })
   return (
     <Group>
-      <Row icon={ICONS[provider] ?? Plug} name={nameOf(provider)} lines={[titles(services)]} wrong={broken && `Not working: ${broken}`}
-        actions={!locked && <>{(!on || broken) && <Btn aria-label={`Connect ${nameOf(provider)}`} onClick={onConnect}>Connect</Btn>}{on && <Btn aria-label={`Disconnect ${nameOf(provider)}`} onClick={leave}>Disconnect</Btn>}</>} />
+      <Row icon={ICONS[provider] ?? Plug} name={nameOf(provider)} lines={[titles(services)]} wrong={broken && t('Not working: {why}', { why: broken })}
+        actions={!locked && <>{(!on || broken) && <Btn aria-label={t('Connect {name}', { name: nameOf(provider) })} onClick={onConnect}>{t('Connect')}</Btn>}{on && <Btn aria-label={t('Disconnect {name}', { name: nameOf(provider) })} onClick={leave}>{t('Disconnect')}</Btn>}</>} />
     </Group>
   )
 }
@@ -145,11 +147,11 @@ function Account({ host, account: a, list, locked, onConnect, onDone }: { host: 
   const rules = list.access.filter((x) => x.accountId === a.id)
   const services = list.connectors.filter((c) => a.services.includes(c.service))
   const missing = list.connectors.filter((c) => c.provider === a.provider && !a.services.includes(c.service))
-  const rename = () => ask({ title: `Rename “${a.name}”`, action: 'Rename', line: { label: 'Name', value: a.name }, run: (name) => renameConnectorAccount(host.client, ref(a), name).then(() => onDone()) })
+  const rename = () => ask({ title: t('Rename “{name}”', { name: a.name }), action: t('Rename'), line: { label: t('Name'), value: a.name }, run: (name) => renameConnectorAccount(host.client, ref(a), name).then(() => onDone()) })
   const leave = () => ask({
     ...(a.connected
-      ? { title: `Sign out of “${a.name}”?`, text: 'Agents can no longer use it, on any of your hosts. Projects that use it get an error, never another account.', action: 'Sign out' }
-      : { title: `Forget “${a.name}”?`, text: 'Which projects may use it is forgotten too. One named on no other account then uses those of every other project.', action: 'Forget' }),
+      ? { title: t('Sign out of “{name}”?', { name: a.name }), text: t('Agents can no longer use it, on any of your hosts. Projects that use it get an error, never another account.'), action: t('Sign out') }
+      : { title: t('Forget “{name}”?', { name: a.name }), text: t('Which projects may use it is forgotten too. One named on no other account then uses those of every other project.'), action: t('Forget') }),
     danger: true, run: () => disconnectConnector(host.client, ref(a), !a.connected).then((r) => onDone(r.note)),
   })
   const remove = (x: ConnectorAccess) => act(() => setConnectorAccess(host.client, { account: ref(a), projectIds: [x.projectId], remove: true }).then((r) => onDone(r.note)))
@@ -163,26 +165,26 @@ function Account({ host, account: a, list, locked, onConnect, onDone }: { host: 
     const has = (path: string) => rules.some((x) => x.here && x.path === path)
     const hasGroup = (name: string) => rules.some((x) => x.here && x.path.replaceAll('\\', '/').endsWith(`/groups/${name}`))
     openForm({
-      title: rule ? `${projectName(rule)} on “${a.name}”` : `Let a project use “${a.name}”`, verb: 'Save',
+      title: rule ? t('{project} on “{name}”', { project: projectName(rule), name: a.name }) : t('Let a project use “{name}”', { name: a.name }), verb: t('Save'),
       fields: [
         ...(rule ? [] : [{
-          key: 'project', label: 'Project', kind: 'pick',
+          key: 'project', label: t('Project'), kind: 'pick',
           options: [
-            ['', 'Choose a project'],
-            ...(rules.some((x) => x.projectId === OTHERS) ? [] : [[OTHERS, 'Every other project'] as const]),
+            ['', t('Choose a project')],
+            ...(rules.some((x) => x.projectId === OTHERS) ? [] : [[OTHERS, t('Every other project')] as const]),
             // By its own folder where that is known: a repo can have the same name.
-            ...groups.filter((g) => !hasGroup(g.name)).map((g) => [g.folder || g.name, `${g.name} (super project)`] as const),
+            ...groups.filter((g) => !hasGroup(g.name)).map((g) => [g.folder || g.name, t('{name} (super project)', { name: g.name })] as const),
             ...projects.filter((p) => !has(p.path)).map((p) => [p.path, p.name] as const),
           ],
         } satisfies FormField]),
-        ...(all.length > 1 ? [{ key: 'services', label: 'Services', kind: 'many', options: services.map((s) => [s.service, s.title] as const), value: rule?.services.length ? rule.services : all } satisfies FormField] : []),
-        { key: 'read', label: 'Only read', kind: 'switch', value: rule?.readOnly },
-        { key: 'send', label: 'Send mail without asking you', kind: 'switch', value: rule?.sendMail, when: maySend, hint: 'These agents read mail from strangers: one could trick them into sending something.' },
+        ...(all.length > 1 ? [{ key: 'services', label: t('Services'), kind: 'many', options: services.map((s) => [s.service, s.title] as const), value: rule?.services.length ? rule.services : all } satisfies FormField] : []),
+        { key: 'read', label: t('Only read'), kind: 'switch', value: rule?.readOnly },
+        { key: 'send', label: t('Send mail without asking you'), kind: 'switch', value: rule?.sendMail, when: maySend, hint: t('These agents read mail from strangers: one could trick them into sending something.') },
       ],
       run: async (v) => {
         const at = project(v), of = chosen(v)
-        if (!at) throw new Error('Choose a project.')
-        if (of.length === 0) throw new Error('Choose a service.')
+        if (!at) throw new Error(t('Choose a project.'))
+        if (of.length === 0) throw new Error(t('Choose a service.'))
         const r = await setConnectorAccess(host.client, {
           account: ref(a), projectIds: rule ? [at] : [], project: rule || at === OTHERS ? [] : [at], otherProjects: !rule && at === OTHERS,
           // None named: all of them, a later one too.
@@ -196,21 +198,21 @@ function Account({ host, account: a, list, locked, onConnect, onDone }: { host: 
     <Group>
       <Row
         icon={ICONS[a.provider] ?? Plug} name={`${nameOf(a.provider)}: ${a.name}`}
-        lines={[a.address, a.connected && missing.length > 0 && `Not allowed at the sign-in: ${titles(missing)}`]}
-        wrong={a.broken ? `Not working: ${a.broken}` : a.connected ? undefined : 'Signed out'}
+        lines={[a.address, a.connected && missing.length > 0 && t('Not allowed at the sign-in: {services}', { services: titles(missing) })]}
+        wrong={a.broken ? t('Not working: {why}', { why: a.broken }) : a.connected ? undefined : t('Signed out')}
         actions={!locked && <>
-          {(a.broken || !a.connected) && <Btn onClick={onConnect}>Sign in again</Btn>}
-          <Btn icon={Plus} disabled={busy} aria-label={`Let a project use ${a.name}`} onClick={() => access()}>Add project</Btn>
-          <More of={a.name} entries={[{ label: 'Rename', onSelect: rename }, { label: 'Sign in again', onSelect: onConnect }, 'separator', { label: a.connected ? 'Sign out' : 'Forget', destructive: true, onSelect: leave }]} />
+          {(a.broken || !a.connected) && <Btn onClick={onConnect}>{t('Sign in again')}</Btn>}
+          <Btn icon={Plus} disabled={busy} aria-label={t('Let a project use {name}', { name: a.name })} onClick={() => access()}>{t('Add project')}</Btn>
+          <More of={a.name} entries={[{ label: t('Rename'), onSelect: rename }, { label: t('Sign in again'), onSelect: onConnect }, 'separator', { label: a.connected ? t('Sign out') : t('Forget'), destructive: true, onSelect: leave }]} />
         </>}
       />
-      {rules.length === 0 && <Nothing>No project uses it yet</Nothing>}
+      {rules.length === 0 && <Nothing>{t('No project uses it yet')}</Nothing>}
       {rules.map((x) => (
         <Row
           key={x.projectId} icon={x.projectId === OTHERS ? Folders : Folder} name={projectName(x)}
-          lines={[x.services.length > 0 ? titles(list.connectors.filter((c) => x.services.includes(c.service))) : 'All services']}
-          chips={<>{x.readOnly && <Tag>Only reads</Tag>}{x.sendMail && <Tag tone="need">Sends mail without asking</Tag>}</>}
-          actions={!locked && <More of={projectName(x)} entries={[{ label: 'Edit access', onSelect: () => access(x) }, { label: 'Remove', destructive: true, onSelect: () => remove(x) }]} />}
+          lines={[x.services.length > 0 ? titles(list.connectors.filter((c) => x.services.includes(c.service))) : t('All services')]}
+          chips={<>{x.readOnly && <Tag>{t('Only reads')}</Tag>}{x.sendMail && <Tag tone="need">{t('Sends mail without asking')}</Tag>}</>}
+          actions={!locked && <More of={projectName(x)} entries={[{ label: t('Edit access'), onSelect: () => access(x) }, { label: t('Remove'), destructive: true, onSelect: () => remove(x) }]} />}
         />
       ))}
     </Group>
@@ -236,24 +238,24 @@ function Finish({ host, login, onDone }: { host: HostRuntime; login: { id: strin
         if (live && !r.pending) done.current(r.note)
       } else if (!(await before) && (await is()) && live) done.current()
     }
-    const t = setInterval(() => void look().catch((e: unknown) => live && setError(refusal(e))), login.waits ? 2_000 : 3_000)
+    const timer = setInterval(() => void look().catch((e: unknown) => live && setError(refusal(e))), login.waits ? 2_000 : 3_000)
     return () => {
       live = false
-      clearInterval(t)
+      clearInterval(timer)
     }
   }, [host, login])
   return (
-    <DialogContent title={`Sign in to ${nameOf(login.provider)}`} description="In the page that opened, within ten minutes.">
+    <DialogContent title={t('Sign in to {name}', { name: nameOf(login.provider) })} description={t('In the page that opened, within ten minutes.')}>
       <form className="flex flex-col gap-4" onSubmit={(e) => {
         e.preventDefault()
         setBusy(true)
         setError('')
         finishConnector(host.client, login.id, back.trim()).then((r) => onDone(r.note), (err: unknown) => (setError(refusal(err)), setBusy(false)))
       }}>
-        <Btn icon={ExternalLink} className="self-start" onClick={() => app.api.openExternal(login.url)}>Open the page</Btn>
-        <Field label="It ended on a page that does not load?" hint="Paste that page’s whole address."><Input value={back} onChange={(e) => setBack(e.target.value)} placeholder="http://127.0.0.1:…" autoCapitalize="none" spellCheck={false} /></Field>
+        <Btn icon={ExternalLink} className="self-start" onClick={() => app.api.openExternal(login.url)}>{t('Open the page')}</Btn>
+        <Field label={t("It ended on a page that does not load?")} hint={t('Paste that page’s whole address.')}><Input value={back} onChange={(e) => setBack(e.target.value)} placeholder="http://127.0.0.1:…" /* lang:ok: an address */ autoCapitalize="none" spellCheck={false} /></Field>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex justify-end"><Btn main type="submit" disabled={busy || !back.trim()}>Finish</Btn></div>
+        <div className="flex justify-end"><Btn main type="submit" disabled={busy || !back.trim()}>{t('Finish')}</Btn></div>
       </form>
     </DialogContent>
   )

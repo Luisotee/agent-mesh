@@ -6,6 +6,9 @@ import { jsonOf } from '@/prefs'
 import { labelOf } from '@/settings-form'
 import type { HostState } from '@/store'
 import { GROUPS, LOOKS, SHOWN } from './lists'
+import { en, t, tr } from '@/lang'
+
+const COLOUR_NAME: Record<string, string> = { violet: en('Violet'), pink: en('Pink'), sky: en('Sky'), teal: en('Teal'), lime: en('Lime'), indigo: en('Indigo') }
 
 /** A changed setting in words: what it is now, and in full what it was (`app/crates/client/src/changes.rs`). */
 
@@ -32,10 +35,10 @@ export function said(s: HostState, set: SettingChanged): { line: string; full: s
   const item = (v: string) => (isPath(v) ? project(v) : v)
   /** A value of a few words; nothing for one that needs more. */
   const word = (v: JsonValue | undefined): string | undefined => {
-    const text = typeof v === 'boolean' ? (v ? 'on' : 'off') : typeof v === 'number' ? String(v) : v === '' ? 'none' : typeof v === 'string' ? (setting.schema?.choices.includes(v) ? capital(v) : item(v)) : words(v)?.length === 0 ? 'none' : words(v)?.map(item).join(', ')
+    const text = typeof v === 'boolean' ? (v ? t('on') : t('off')) : typeof v === 'number' ? String(v) : v === '' ? t('none') : typeof v === 'string' ? (setting.schema?.choices.includes(v) ? capital(v) : item(v)) : words(v)?.length === 0 ? t('none') : words(v)?.map(item).join(', ')
     return text !== undefined && text.length <= SHORT ? text : undefined
   }
-  const added = (from: string[], to: string[]) => to.filter((x) => !from.includes(x)).map(item).join(' and ')
+  const added = (from: string[], to: string[]) => to.filter((x) => !from.includes(x)).map(item).join(t(' and '))
   const [a, b] = [objOf(was), objOf(now)]
   const changed = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort().filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
   const [lw, ln] = [words(was), words(now)]
@@ -43,35 +46,36 @@ export function said(s: HostState, set: SettingChanged): { line: string; full: s
   const line = ((): string | undefined => {
     if (set.key === SHOWN && lw && ln) {
       const [plus, minus] = [added(lw, ln), added(ln, lw)]
-      return plus && minus ? `Added ${plus}, removed ${minus}` : plus ? `Added ${plus}` : minus ? `Removed ${minus}` : undefined
+      return plus && minus ? t('Added {plus}, removed {minus}', { plus, minus }) : plus ? t('Added {plus}', { plus }) : minus ? t('Removed {minus}', { minus }) : undefined
     }
     const [key] = changed
     if (set.key === GROUPS) {
       if (key === undefined) return undefined
-      if (b[key] === undefined) return `Ungrouped ${key}`
-      return a[key] === undefined ? `Grouped ${(words(b[key]) ?? []).map(item).join(' and ')} as ${key}` : `${key}: ${word(b[key]) ?? 'changed'}`
+      if (b[key] === undefined) return t('Ungrouped {key}', { key })
+      return a[key] === undefined ? t('Grouped {items} as {key}', { items: (words(b[key]) ?? []).map(item).join(t(' and ')), key }) : t('{key}: {value}', { key, value: word(b[key]) ?? t('changed') })
     }
     if (set.key === LOOKS) {
       if (key === undefined) return undefined
       const [x, y] = [objOf(a[key]), objOf(b[key])]
-      return (x.name || '') === (y.name || '') ? `Colour of ${project(key)}: ${y.colour ? capital(y.colour as string) : 'its own'}` : `${ownName(key)} renamed to ${(y.name as string) || ownName(key)}`
+      const colour = y.colour ? (COLOUR_NAME[y.colour as string] ? tr(COLOUR_NAME[y.colour as string]!) : capital(y.colour as string)) : t('its own')
+      return (x.name || '') === (y.name || '') ? t('Colour of {project}: {colour}', { project: project(key), colour }) : t('{from} renamed to {to}', { from: ownName(key), to: (y.name as string) || ownName(key) })
     }
-    if (set.toDefault) return word(now) === undefined ? `${label}: back to default` : `${label}: ${word(now)} (default)`
+    if (set.toDefault) return word(now) === undefined ? t('{label}: back to default', { label }) : t('{label}: {value} (default)', { label, value: word(now)! })
     if (was !== null && typeof was === 'object' && !lw || now !== null && typeof now === 'object' && !ln) {
       // One project's or one name's value, out of a setting that keeps many.
       if (key === undefined) return undefined
-      if (changed.length > 1) return `${label}: ${changed.length} changed`
-      let value = b[key] === undefined ? 'removed' : (word(b[key]) ?? 'changed')
+      if (changed.length > 1) return t('{label}: {n} changed', { label, n: changed.length })
+      let value = b[key] === undefined ? t('removed') : (word(b[key]) ?? t('changed'))
       if (set.key === 'mode.projects' || set.key === 'pace.projects') value = capital(value)
-      return isPath(key) ? `${label.replace(/ by project$/, '')} of ${project(key)}: ${value}` : `${label}, ${key}: ${value}`
+      return isPath(key) ? t('{label} of {project}: {value}', { label: label.replace(/ by project$/, ''), project: project(key), value }) : t('{label}, {key}: {value}', { label, key, value })
     }
     if (lw && ln) {
       const [plus, minus] = [added(lw, ln), added(ln, lw)]
-      return plus && !minus && plus.length <= SHORT ? `${label}: added ${plus}` : minus && !plus && minus.length <= SHORT ? `${label}: removed ${minus}` : `${label}: changed`
+      return plus && !minus && plus.length <= SHORT ? t('{label}: added {plus}', { label, plus }) : minus && !plus && minus.length <= SHORT ? t('{label}: removed {minus}', { label, minus }) : t('{label}: changed', { label })
     }
-    return `${label}: ${word(now) ?? 'changed'}`
+    return t('{label}: {value}', { label, value: word(now) ?? t('changed') })
   })()
   if (line === undefined) return undefined
-  const full = (v: JsonValue) => (v === null ? 'not set' : typeof v === 'boolean' ? (v ? 'on' : 'off') : (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, FULL))
-  return { line, full: `${label}\nBefore: ${full(was)}\nAfter: ${full(now)}` }
+  const full = (v: JsonValue) => (v === null ? t('not set') : typeof v === 'boolean' ? (v ? t('on') : t('off')) : (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, FULL))
+  return { line, full: t('{label}\nBefore: {before}\nAfter: {after}', { label, before: full(was), after: full(now) }) }
 }
