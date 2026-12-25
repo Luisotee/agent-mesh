@@ -86,7 +86,7 @@ export function ArchiveDialog({ host, agent, open, onOpenChange: setOpen }: { ho
                 <span>{t('{warn} Archive anyway.', { warn: advice.warn })}</span>
               </label>
             )}
-            <p className="text-xs text-muted-foreground">Ignored files in the worktree (such as <code className="font-mono">node_modules</code>) go with it; the ones listed in the repo's <code className="font-mono">.worktreeinclude</code> are copied back on restore.</p>
+            <p className="text-xs text-muted-foreground">{t("Ignored files in the worktree (such as `node_modules`) go with it; the ones listed in the repo's `.worktreeinclude` are copied back on restore.").split('`').map((part, i) => (i % 2 ? <code key={i} className="font-mono">{part}</code> : part))}</p>
             {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => close(false)}>{t('Cancel')}</Button>

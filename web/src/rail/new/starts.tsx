@@ -11,6 +11,7 @@ import { refusal } from '@/models'
 import { Action, IconButton } from '../parts/bits'
 import { Working } from '../parts/disc'
 import { go, routeNow } from '../router'
+import { t } from '@/lang'
 
 /**
  * The projects being cloned or made for a lead, by computer. The host does the work and keeps the message, so a closed page
@@ -58,10 +59,10 @@ export function Starts({ host }: { host: HostRuntime }) {
       put(host.info.id, list.filter((s) => s.state !== ProjectStartState.DONE))
     }
     void read().catch(() => {})
-    const t = busy ? setInterval(() => void read().catch(() => {}), 1000) : undefined
+    const timer = busy ? setInterval(() => void read().catch(() => {}), 1000) : undefined
     return () => {
       live = false
-      clearInterval(t)
+      clearInterval(timer)
     }
   }, [app, host, can, busy])
   return null
@@ -71,14 +72,14 @@ export function Starts({ host }: { host: HostRuntime }) {
 function opened(app: AppModel, host: HostRuntime, s: ProjectStart) {
   if (s.place?.path) app.toggleHidden(host.info.id, s.place.path, false)
   if (routeNow().at === 'new') go({ at: 'agent', host: host.info.id, agent: s.agentId })
-  else app.notify(`The lead in ${s.place?.name ?? 'the new project'} has started`)
+  else app.notify(t('The lead in {project} has started', { project: s.place?.name ?? t('the new project') }))
 }
 
 const doing = (s: ProjectStart) => {
   const name = s.place?.owner ? `${s.place.owner}/${s.place.name}` : (s.place?.name ?? '')
-  if (s.state === ProjectStartState.FAILED) return `${name} didn’t start`
-  if (s.state === ProjectStartState.STARTING) return `Starting the lead in ${name}`
-  return s.place?.kind === PlaceKind.REMOTE ? `Cloning ${name}` : s.place?.kind === PlaceKind.NEW ? `Making ${name}` : `Making the first commit of ${name}`
+  if (s.state === ProjectStartState.FAILED) return t('{name} didn’t start', { name })
+  if (s.state === ProjectStartState.STARTING) return t('Starting the lead in {name}', { name })
+  return s.place?.kind === PlaceKind.REMOTE ? t('Cloning {name}', { name }) : s.place?.kind === PlaceKind.NEW ? t('Making {name}', { name }) : t('Making the first commit of {name}', { name })
 }
 
 /** A project on its way, on the New lead page. `onBack` takes the message back into the box. */
@@ -113,15 +114,15 @@ export function StartCard({ host, start: s, onBack }: { host: HostRuntime; start
           {said && <p className="truncate text-[13px] text-muted-foreground">{said}</p>}
         </div>
         {!failed && s.percent > 0 && <span className="text-sm font-bold tabular-nums">{s.percent}%</span>}
-        {s.state === ProjectStartState.PREPARING && <IconButton icon={X} label="Cancel" disabled={busy} onClick={end} className="-my-1.5" />}
+        {s.state === ProjectStartState.PREPARING && <IconButton icon={X} label={t('Cancel')} disabled={busy} onClick={end} className="-my-1.5" />}
       </div>
       {!failed && s.percent > 0 && (
         <div role="progressbar" aria-label={doing(s)} aria-valuenow={s.percent} className="h-1 overflow-hidden rounded-full bg-disc"><div className="h-full origin-left bg-foreground transition-transform duration-500 ease-out" style={{ transform: `scaleX(${s.percent / 100})` }} /></div>
       )}
       {failed && (
         <div className="flex gap-2">
-          <Action fill="accent" disabled={busy || !s.lead || !s.place || s.place.kind === PlaceKind.FOLDER} onClick={again}>Try again</Action>
-          <Action disabled={busy} onClick={end}>Edit</Action>
+          <Action fill="accent" disabled={busy || !s.lead || !s.place || s.place.kind === PlaceKind.FOLDER} onClick={again}>{t('Try again')}</Action>
+          <Action disabled={busy} onClick={end}>{t('Edit')}</Action>
         </div>
       )}
     </section>
