@@ -154,7 +154,7 @@ impl Render for Card {
         let modes = self.repo.is_some().then(|| match &self.mode.value {
             Some(set) => {
                 // What holds now is marked, the project's own or the host's.
-                let (mode, pace) = (set.mode.clone(), set.pace.clone());
+                let (mode, pace) = (set.mode.clone(), if set.pace == "frugal" { "normal".to_owned() } else { set.pace.clone() });
                 v_flex()
                     .gap(px(18.))
                     .child(Self::part(
@@ -166,7 +166,7 @@ impl Render for Card {
                         "Pace",
                         self.segments(
                             "pace",
-                            &[("patient", "Patient"), ("frugal", "Frugal"), ("normal", "Normal"), ("urgent", "Urgent")],
+                            &[("patient", "Patient"), ("normal", "Normal"), ("urgent", "Urgent")],
                             &pace,
                             tone,
                             |this, v, window, cx| this.set_mode("", v, window, cx),
