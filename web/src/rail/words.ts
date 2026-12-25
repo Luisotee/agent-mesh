@@ -69,9 +69,9 @@ export function doing(s: HostState, lists: Lists, a: Agent): string {
       case AgentWaitKind.DECLARED: return waitUntil(wait) ? `Continues ${shortTime(waitUntil(wait)!)}` : on(wait)
       case AgentWaitKind.ANSWER: return on(wait)
       case AgentWaitKind.SUBAGENT: return en('Waiting on a subagent')
-      case AgentWaitKind.ASK: return wait.from ? on(wait) : en('Waiting for an answer')
+      case AgentWaitKind.ASK: return en('Waiting for an answer')
       case AgentWaitKind.QUEUED: return en('Waiting in a queue')
-      case AgentWaitKind.NEXT_TASK: return en('Waiting to start its next task')
+      case AgentWaitKind.NEXT_TASK: return en('Next task queued')
       case AgentWaitKind.CONTINUING: return en('Continuing')
       case AgentWaitKind.NO_REPORT: return en('No report yet')
       case AgentWaitKind.REPORTED: return 'Finished'

@@ -30,7 +30,7 @@ const GLYPHS: Record<string, [LucideIcon, string, string, string?]> = {
   Answering: [MessageCircleMore, 'scale(0.8)', 'scale(1.2)'],
   Quiet: [Ellipsis, 'none', 'none'],
 }
-export const glyphOf = (word: string): string | undefined => (GLYPHS[word] ? word : word.startsWith('Waiting') || word === 'Continuing' || word === 'No report yet' ? 'Waiting' : undefined)
+export const glyphOf = (word: string): string | undefined => (GLYPHS[word] ? word : word.startsWith('Waiting') || word === 'Continuing' || word === 'Next task queued' || word === 'No report yet' ? 'Waiting' : undefined)
 
 export function Glyph({ word, fallback: Fallback, acted, size }: { word?: string; /** The role's icon, when the word has none. */ fallback: LucideIcon; acted: number; size: number }) {
   const [Icon, a, b, origin] = (word === 'Waiting' ? [Clock, 'none', 'none'] : word ? GLYPHS[word]! : [Fallback, 'none', 'none']) as [LucideIcon, string, string, string?]

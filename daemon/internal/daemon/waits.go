@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -217,7 +218,7 @@ func (w *waitReader) agents(a *v1.Agent) *v1.AgentWait {
 		return c.Role != v1.AgentRole_AGENT_ROLE_ASKER && c.Role != v1.AgentRole_AGENT_ROLE_REVIEWER && c.Role != v1.AgentRole_AGENT_ROLE_RESEARCHER
 	})
 	if helpers && len(on) == 1 {
-		out := waitOf(v1.AgentWaitKind_AGENT_WAIT_KIND_ASK, on[0].About)
+		out := waitOf(v1.AgentWaitKind_AGENT_WAIT_KIND_ASK, strings.TrimPrefix(strings.TrimPrefix(on[0].About, "Question: "), "Research: "))
 		out.From, out.FromId = on[0].Name, on[0].Id
 		return out
 	}

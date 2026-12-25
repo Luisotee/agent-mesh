@@ -12,7 +12,7 @@ const BADGE: Record<Badge, { icon?: LucideIcon; className: string }> = {
   pause: { icon: Pause, className: 'bg-state-idle text-background' },
   failed: { icon: X, className: 'bg-state-idle text-background' },
   stopped: { icon: Square, className: 'bg-state-idle text-background' },
-  later: { icon: Clock, className: 'bg-foreground text-background' },
+  later: { icon: Clock, className: 'bg-muted-foreground text-background' },
   idle: { icon: Moon, className: 'bg-foreground text-background' },
 }
 

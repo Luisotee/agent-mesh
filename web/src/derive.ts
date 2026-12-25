@@ -101,7 +101,7 @@ export function waitSentence(w: AgentWait, who = w.from): string {
     case AgentWaitKind.QUEUED:
       return w.detail ? t('Waiting in a queue: {question}', { question: cut(w.detail) }) : t('Waiting in a queue')
     case AgentWaitKind.NEXT_TASK:
-      return w.detail ? t('Waiting to start its next task: {task}', { task: cut(w.detail) }) : t('Waiting to start its next task')
+      return w.detail ? t('Next task queued: {task}', { task: cut(w.detail) }) : t('Next task queued')
     case AgentWaitKind.CONTINUING:
       return t('Continuing')
     case AgentWaitKind.NO_REPORT:

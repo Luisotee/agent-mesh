@@ -148,7 +148,7 @@ fun waitSentence(w: AgentWait, who: String = w.from): String {
         AgentWaitKind.AGENT_WAIT_KIND_SUBAGENT -> t("Waiting on a subagent")
         AgentWaitKind.AGENT_WAIT_KIND_ASK -> if (w.detail.isNotEmpty()) t("Waiting for an answer: {question}", "question" to cut(w.detail)) else t("Waiting for an answer")
         AgentWaitKind.AGENT_WAIT_KIND_QUEUED -> if (w.detail.isNotEmpty()) t("Waiting in a queue: {question}", "question" to cut(w.detail)) else t("Waiting in a queue")
-        AgentWaitKind.AGENT_WAIT_KIND_NEXT_TASK -> if (w.detail.isNotEmpty()) t("Waiting to start its next task: {task}", "task" to cut(w.detail)) else t("Waiting to start its next task")
+        AgentWaitKind.AGENT_WAIT_KIND_NEXT_TASK -> if (w.detail.isNotEmpty()) t("Next task queued: {task}", "task" to cut(w.detail)) else t("Next task queued")
         AgentWaitKind.AGENT_WAIT_KIND_CONTINUING -> t("Continuing")
         AgentWaitKind.AGENT_WAIT_KIND_NO_REPORT -> t("No report yet")
         // Its turn has just ended, and the host was not asked yet.

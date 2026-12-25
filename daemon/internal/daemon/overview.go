@@ -130,14 +130,14 @@ func waitText(w *v1.AgentWait) string {
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_ASK:
 		return about("Waiting for an answer")
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_QUEUED:
-		return about("Its question is queued")
+		return about("Waiting in a queue")
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_AGENTS:
 		if w.Count == 1 {
 			return "Waiting on " + orDefault(w.From, "1 agent")
 		}
 		return fmt.Sprintf("Waiting on %d agents", w.Count)
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_NEXT_TASK:
-		return about("Its next task comes once another is done")
+		return about("Next task queued")
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_NO_REPORT:
 		return "No report yet"
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_REPORTED:

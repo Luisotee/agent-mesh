@@ -117,11 +117,11 @@ fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean, who: String = wait?.fr
             wait.fromId == a.parentId -> t("Waiting on the lead")
             else -> t("Waiting on {agent}", "agent" to who)
         }
-        AgentWaitKind.AGENT_WAIT_KIND_ASK -> if (who.isNotEmpty()) t("Waiting on {agent}", "agent" to who) else t("Waiting for an answer")
+        AgentWaitKind.AGENT_WAIT_KIND_ASK -> t("Waiting for an answer")
         AgentWaitKind.AGENT_WAIT_KIND_AGENTS -> if (wait.count <= 1 && who.isNotEmpty()) t("Waiting on {agent}", "agent" to who) else tn("Waiting on {n} agent", "Waiting on {n} agents", maxOf(1, wait.count))
         AgentWaitKind.AGENT_WAIT_KIND_SUBAGENT -> t("Waiting on a subagent")
         AgentWaitKind.AGENT_WAIT_KIND_QUEUED -> t("Waiting in a queue")
-        AgentWaitKind.AGENT_WAIT_KIND_NEXT_TASK -> t("Waiting to start its next task")
+        AgentWaitKind.AGENT_WAIT_KIND_NEXT_TASK -> t("Next task queued")
         AgentWaitKind.AGENT_WAIT_KIND_CONTINUING -> t("Continuing")
         AgentWaitKind.AGENT_WAIT_KIND_NO_REPORT -> t("No report yet")
         AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> "Finished"

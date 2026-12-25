@@ -58,7 +58,7 @@ impl Glyph {
             "Checks" => Self::Check,
             "Answering" => Self::Answer,
             "Quiet" => Self::Quiet,
-            "Continuing" | "No report yet" => Self::Wait,
+            "Continuing" | "Next task queued" | "No report yet" => Self::Wait,
             _ if word.starts_with("Waiting") => Self::Wait,
             _ => return None,
         })
