@@ -35,13 +35,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import dev.agentmesh.android.lang.languageLocale
+import dev.agentmesh.android.lang.t
 
 /** A scope's name as the screen says it: `all` is every project. */
 fun guidanceTitle(scope: String): String = when {
-    scope == "all" -> "All projects"
-    scope.startsWith("topic:") -> "Job: ${scope.removePrefix("topic:")}"
-    scope.startsWith("group:") -> "Super project ${scope.removePrefix("group:")}"
-    scope.startsWith("repo:") -> "Repo ${scope.removePrefix("repo:").removePrefix("path:").substringAfterLast('/')}"
+    scope == "all" -> t("All projects")
+    scope.startsWith("topic:") -> t("Job: {name}", "name" to scope.removePrefix("topic:"))
+    scope.startsWith("group:") -> t("Super project {name}", "name" to scope.removePrefix("group:"))
+    scope.startsWith("repo:") -> t("Repo {name}", "name" to scope.removePrefix("repo:").removePrefix("path:").substringAfterLast('/'))
     else -> scope
 }
 
@@ -84,7 +86,7 @@ fun GuidanceDialog(runtime: HostRuntime, scope: String, canEdit: Boolean, onClos
         error = ""
         coroutines.launch {
             try {
-                note = if (call()) done else "Already that text: no new version."
+                note = if (call()) done else t("Already that text: no new version.")
                 again++
                 onChanged()
             } catch (e: CancellationException) {
@@ -103,41 +105,43 @@ fun GuidanceDialog(runtime: HostRuntime, scope: String, canEdit: Boolean, onClos
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (scope == "all") {
-                        "How you work, told to every agent in every project, free models included. Never a host, address, private path, organisation or project fact."
+                        t("How you work, told to every agent in every project, free models included. Never a host, address, private path, organisation or project fact.")
                     } else {
-                        "Told to every agent of this scope. It wins over the repo's own rules files."
+                        t("Told to every agent of this scope. It wins over the repo's own rules files.")
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (versions == null) {
-                    Text("Reading the guidance…", style = MaterialTheme.typography.bodySmall)
+                    Text(t("Reading the guidance…"), style = MaterialTheme.typography.bodySmall)
                 } else {
                     OutlinedTextField(
-                        text, { text = it; note = "" }, Modifier.fillMaxWidth().testTag("guidance-text"), label = { Text("Guidance (Markdown)") },
+                        text, { text = it; note = "" }, Modifier.fillMaxWidth().testTag("guidance-text"), label = { Text(t("Guidance (Markdown)")) },
                         readOnly = !canEdit || loadFailed, minLines = 4,
                     )
                     if (canEdit) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                         if (note.isNotEmpty()) Text(note, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(
-                            onClick = { write({ runtime.awaitApi().setGuidance(scope, text.trim()) }, "Saved.") },
+                            onClick = { write({ runtime.awaitApi().setGuidance(scope, text.trim()) }, t("Saved.")) },
                             enabled = !busy && !loadFailed && text.trim() != current.trim(), modifier = Modifier.heightIn(min = 48.dp).testTag("guidance-save"),
-                        ) { Text("Save") }
+                        ) { Text(t("Save")) }
                     }
                     if (error.isNotEmpty()) Text(error, Modifier.testTag("guidance-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     val vs = versions.orEmpty()
                     if (vs.isNotEmpty()) {
-                        Text("History (${vs.size})", style = MaterialTheme.typography.titleSmall)
+                        Text(t("History ({n})", "n" to vs.size), style = MaterialTheme.typography.titleSmall)
                         vs.forEachIndexed { i, v ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("guidance-version-${v.id}")) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        "#${v.id}, ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(v.at.seconds * 1000))}, ${v.by}" + if (i == 0) ", now" else "",
+                                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, languageLocale()).format(Date(v.at.seconds * 1000)).let { at ->
+                                            if (i == 0) t("#{id}, {at}, {by}, now", "id" to v.id, "at" to at, "by" to v.by) else "#${v.id}, $at, ${v.by}"
+                                        },
                                         Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     if (canEdit && i > 0) TextButton(
-                                        onClick = { write({ runtime.awaitApi().revertGuidance(scope, v.id) }, "Reverted to #${v.id}.") },
+                                        onClick = { write({ runtime.awaitApi().revertGuidance(scope, v.id) }, t("Reverted to #{id}.", "id" to v.id)) },
                                         enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).testTag("guidance-revert-${v.id}"),
-                                    ) { Text("Revert to this") }
+                                    ) { Text(t("Revert to this")) }
                                 }
                                 if (v.diff.isNotEmpty()) Text(v.diff, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp))
                             }
@@ -146,6 +150,6 @@ fun GuidanceDialog(runtime: HostRuntime, scope: String, canEdit: Boolean, onClos
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { if (!busy) onClose() }, Modifier.heightIn(min = 48.dp)) { Text("Done") } },
+        confirmButton = { TextButton(onClick = { if (!busy) onClose() }, Modifier.heightIn(min = 48.dp)) { Text(t("Done")) } },
     )
 }

@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.lang.tr
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -98,7 +99,7 @@ private val PATHS: Map<String, Path> by lazy { VENDOR_MARKS.mapValues { (_, d) -
 fun VendorIcon(kind: String = "", model: String = "", vendor: Vendor? = null, size: Dp = 16.dp, modifier: Modifier = Modifier) {
     val v = vendor ?: modelVendor(kind, model)
     val color = vendorColor(v, LocalMeshTheme.current.vendors, MaterialTheme.colorScheme.onSurfaceVariant)
-    val label = if (v == Vendor.Other && kind.isNotEmpty()) kind else v.label
+    val label = if (v == Vendor.Other && kind.isNotEmpty()) kind else tr(v.label)
     val path = MARK_KEY[v]?.let { PATHS[it] }
     if (path != null) {
         Canvas(modifier.size(size).semantics { contentDescription = label }) {

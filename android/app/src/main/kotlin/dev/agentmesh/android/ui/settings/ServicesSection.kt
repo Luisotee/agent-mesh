@@ -47,12 +47,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 private const val HOW_TO = "https://github.com/Luisotee/agent-mesh/blob/main/docs/configuration.md#connected-services"
 
 private fun accountName(provider: String) = when (provider) {
-    "google" -> "Google"
-    "todoist" -> "Todoist"
+    "google" -> "Google" // lang:ok a product name
+    "todoist" -> "Todoist" // lang:ok a product name
     else -> provider
 }
 
@@ -115,23 +116,26 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().testTag("services")) {
         if (requests.isNotEmpty()) {
-            SectionHeader("Waiting for your approval (${requests.size})")
-            requests.forEach { q -> WaitingCall(runtime, q, (services.firstOrNull { it.service == q.service }?.title ?: q.service) + if (q.account.isEmpty()) "" else " as ${q.account}") { note = it; again++ } }
+            SectionHeader(t("Waiting for your approval ({n})", "n" to requests.size))
+            requests.forEach { q ->
+                val service = services.firstOrNull { it.service == q.service }?.title ?: q.service
+                WaitingCall(runtime, q, if (q.account.isEmpty()) service else t("{service} as {account}", "service" to service, "account" to q.account)) { note = it; again++ }
+            }
         }
-        SectionHeader("Connected services")
+        SectionHeader(t("Connected services"))
         Text(
-            "Agents on any CLI may read them and draft in them. Sending, sharing, inviting and deleting wait for you here.",
+            t("Agents on any CLI may read them and draft in them. Sending, sharing, inviting and deleting wait for you here."),
             Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = dim,
         )
         if (note.isNotEmpty()) Text(note, Modifier.padding(horizontal = 20.dp, vertical = 4.dp).testTag("services-note"), style = MaterialTheme.typography.bodySmall)
         if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 20.dp, vertical = 4.dp).testTag("services-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        if (list == null && error.isEmpty()) SkeletonLines("Reading the services", Modifier.padding(16.dp), lines = 2)
+        if (list == null && error.isEmpty()) SkeletonLines(t("Reading the services"), Modifier.padding(16.dp), lines = 2)
         services.groupBy { it.provider }.forEach { (provider, mine) ->
             val signed = accounts.filter { it.provider == provider }
             if (signed.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag("service-account-$provider"), verticalAlignment = Alignment.CenterVertically) {
                     Text(accountName(provider), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    if (canAct) TextButton(onClick = { note = ""; connecting = Connecting(provider, another = true) }, Modifier.heightIn(min = 48.dp).testTag("service-add-$provider")) { Text("Add another account") }
+                    if (canAct) TextButton(onClick = { note = ""; connecting = Connecting(provider, another = true) }, Modifier.heightIn(min = 48.dp).testTag("service-add-$provider")) { Text(t("Add another account")) }
                 }
                 signed.forEach { a ->
                     val rules = access.filter { it.accountId == a.id }
@@ -140,12 +144,12 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
                         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                             Text(a.name, style = MaterialTheme.typography.bodyMedium)
                             if (a.address.isNotEmpty()) Text(a.address, style = MaterialTheme.typography.bodySmall, color = dim)
-                            if (a.broken.isNotEmpty()) Text("Not working: ${a.broken}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                            if (off.isNotEmpty()) Text("Not allowed at the sign-in: ${off.joinToString(", ") { it.title }}", style = MaterialTheme.typography.bodySmall, color = dim)
+                            if (a.broken.isNotEmpty()) Text(t("Not working: {why}", "why" to a.broken), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            if (off.isNotEmpty()) Text(t("Not allowed at the sign-in: {services}", "services" to off.joinToString(", ") { it.title }), style = MaterialTheme.typography.bodySmall, color = dim)
                             rules.forEach { Text("${projectLabel(it)}: ${accessWords(it, services)}", style = MaterialTheme.typography.bodySmall, color = dim) }
-                            if (rules.isEmpty() && canAct) Text("No project may use it yet.", style = MaterialTheme.typography.bodySmall)
+                            if (rules.isEmpty() && canAct) Text(t("No project may use it yet."), style = MaterialTheme.typography.bodySmall)
                         }
-                        if (canAct) TextButton(onClick = { note = ""; open = a.id }, Modifier.heightIn(min = 48.dp).testTag("service-manage-${a.id}")) { Text("Manage") }
+                        if (canAct) TextButton(onClick = { note = ""; open = a.id }, Modifier.heightIn(min = 48.dp).testTag("service-manage-${a.id}")) { Text(t("Manage")) }
                     }
                 }
                 return@forEach
@@ -157,16 +161,16 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                     Text(accountName(provider), style = MaterialTheme.typography.bodyMedium)
                     if (account.isNotEmpty()) Text(account, style = MaterialTheme.typography.bodySmall, color = dim)
-                    if (broken.isNotEmpty()) Text("Not working: $broken", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    if (broken.isNotEmpty()) Text(t("Not working: {why}", "why" to broken), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     Text(
-                        mine.joinToString(", ") { if (on.isEmpty() || it.connected) it.title else "${it.title} (not allowed)" },
+                        mine.joinToString(", ") { if (on.isEmpty() || it.connected) it.title else t("{service} (not allowed)", "service" to it.title) },
                         style = MaterialTheme.typography.labelMedium, color = dim,
                     )
                 }
                 if (canAct && (on.size < mine.size || broken.isNotEmpty())) {
-                    TextButton(onClick = { note = ""; connecting = Connecting(provider) }, Modifier.heightIn(min = 48.dp).testTag("service-connect-$provider")) { Text(if (on.isEmpty()) "Connect" else "Connect again") }
+                    TextButton(onClick = { note = ""; connecting = Connecting(provider) }, Modifier.heightIn(min = 48.dp).testTag("service-connect-$provider")) { Text(if (on.isEmpty()) t("Connect") else t("Connect again")) }
                 }
-                if (canAct && on.isNotEmpty()) TextButton(onClick = { leaving = provider }, Modifier.heightIn(min = 48.dp).testTag("service-disconnect-$provider")) { Text("Disconnect") }
+                if (canAct && on.isNotEmpty()) TextButton(onClick = { leaving = provider }, Modifier.heightIn(min = 48.dp).testTag("service-disconnect-$provider")) { Text(t("Disconnect")) }
             }
         }
         if (canAct && accounts.isNotEmpty()) {
@@ -177,8 +181,8 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
                     Modifier.testTag("service-replace-claude"),
                 )
                 Column(Modifier.weight(1f)) {
-                    Text("Use these instead of Claude's own connectors", style = MaterialTheme.typography.bodyMedium)
-                    Text("Claude's own use the account you gave claude.ai, in every project, and don't wait for your yes. Running agents change when they next start.", style = MaterialTheme.typography.bodySmall, color = dim)
+                    Text(t("Use these instead of Claude's own connectors"), style = MaterialTheme.typography.bodyMedium)
+                    Text(t("Claude's own use the account you gave claude.ai, in every project, and don't wait for your yes. Running agents change when they next start."), style = MaterialTheme.typography.bodySmall, color = dim)
                 }
             }
         }
@@ -219,15 +223,15 @@ private fun WaitingCall(runtime: HostRuntime, q: ConnectorRequest, title: String
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("service-request-${q.id}")) {
         Text("$title: ${q.tool.replace('_', ' ').replace('-', ' ')}", style = MaterialTheme.typography.bodyMedium)
         Text("${q.agentName}: ${q.why}", style = MaterialTheme.typography.bodySmall, color = dim)
-        Text("It waits since ${q.reason}.", style = MaterialTheme.typography.bodySmall, color = dim)
+        Text(t("It waits since {when}.", "when" to q.reason), style = MaterialTheme.typography.bodySmall, color = dim)
         Surface(Modifier.fillMaxWidth().padding(vertical = 8.dp), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
             SelectionContainer { Text(q.preview, Modifier.padding(8.dp).testTag("service-preview-${q.id}"), style = MaterialTheme.typography.bodySmall) }
         }
         if (error.isNotEmpty()) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { decide() }, Modifier.heightIn(min = 48.dp).testTag("service-approve-${q.id}"), enabled = !busy) { Text("Approve once") }
-            if (q.oneFile) OutlinedButton(onClick = { decide(forAgent = true) }, Modifier.heightIn(min = 48.dp).testTag("service-approve-file-${q.id}"), enabled = !busy) { Text("Approve, and let it keep editing this file") }
-            TextButton(onClick = { decide(decline = true) }, Modifier.heightIn(min = 48.dp).testTag("service-decline-${q.id}"), enabled = !busy) { Text("Decline") }
+            OutlinedButton(onClick = { decide() }, Modifier.heightIn(min = 48.dp).testTag("service-approve-${q.id}"), enabled = !busy) { Text(t("Approve once")) }
+            if (q.oneFile) OutlinedButton(onClick = { decide(forAgent = true) }, Modifier.heightIn(min = 48.dp).testTag("service-approve-file-${q.id}"), enabled = !busy) { Text(t("Approve, and let it keep editing this file")) }
+            TextButton(onClick = { decide(decline = true) }, Modifier.heightIn(min = 48.dp).testTag("service-decline-${q.id}"), enabled = !busy) { Text(t("Decline")) }
         }
     }
 }
@@ -239,17 +243,17 @@ private fun DisconnectServiceDialog(runtime: HostRuntime, provider: String, onCl
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { if (!busy) onClose() },
-        title = { Text("Disconnect ${accountName(provider)}?") },
+        title = { Text(t("Disconnect {provider}?", "provider" to accountName(provider))) },
         text = {
             Column {
-                Text("Agents can no longer use its services, on any of your hosts. You can sign in again later.")
+                Text(t("Agents can no longer use its services, on any of your hosts. You can sign in again later."))
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            TextButton(onClick = { scope.act({ busy = it }, { error = it }) { onDone(runtime.awaitApi().disconnectConnector(provider)) } }, Modifier.heightIn(min = 48.dp).testTag("service-disconnect-confirm"), enabled = !busy) { Text("Disconnect") }
+            TextButton(onClick = { scope.act({ busy = it }, { error = it }) { onDone(runtime.awaitApi().disconnectConnector(provider)) } }, Modifier.heightIn(min = 48.dp).testTag("service-disconnect-confirm"), enabled = !busy) { Text(t("Disconnect")) }
         },
-        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text(t("Cancel")) } },
     )
 }
 
@@ -275,26 +279,26 @@ private fun ConnectServiceDialog(runtime: HostRuntime, what: Connecting, onDone:
     val started = login
     AlertDialog(
         onDismissRequest = { if (!busy && login == null) onClose() },
-        title = { Text(if (what.name.isNotEmpty()) "Sign ${what.name} in again" else if (what.another) "Connect another ${accountName(provider)} account" else "Connect ${accountName(provider)}") },
+        title = { Text(if (what.name.isNotEmpty()) t("Sign {name} in again", "name" to what.name) else if (what.another) t("Connect another {provider} account", "provider" to accountName(provider)) else t("Connect {provider}", "provider" to accountName(provider))) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (started == null) {
-                    Text("You sign in once. The sign-in is kept encrypted on your host, and no agent sees it.", style = small)
-                    if (what.another) Input("Name, such as work", called, "service-name") { called = it }
+                    Text(t("You sign in once. The sign-in is kept encrypted on your host, and no agent sees it."), style = small)
+                    if (what.another) Input(t("Name, such as work"), called, "service-name") { called = it }
                     if (provider == "google") {
                         Text(
-                            "Google needs a client of a project of your own, free and without billing. " +
-                                if (what.another) "It works only for the account that made it, so this account needs its own." else if (what.signedOut) "Signing out dropped the one you gave before." else "Leave both empty to use the one you gave before.",
+                            t("Google needs a client of a project of your own, free and without billing.") + " " +
+                                if (what.another) t("It works only for the account that made it, so this account needs its own.") else if (what.signedOut) t("Signing out dropped the one you gave before.") else t("Leave both empty to use the one you gave before."),
                             style = small,
                         )
-                        TextButton(onClick = { uri.openUri(HOW_TO) }, Modifier.heightIn(min = 48.dp)) { Text("How to make one") }
-                        Input("Client ID", clientId, "service-client-id") { clientId = it }
-                        Input("Client secret", secret, "service-client-secret", password = true) { secret = it }
+                        TextButton(onClick = { uri.openUri(HOW_TO) }, Modifier.heightIn(min = 48.dp)) { Text(t("How to make one")) }
+                        Input(t("Client ID"), clientId, "service-client-id") { clientId = it }
+                        Input(t("Client secret"), secret, "service-client-secret", password = true) { secret = it }
                     }
                 } else {
-                    Text("Sign in within ten minutes in the page that opened. It ends on a page that does not load: copy that page's whole address and paste it here.", style = small)
-                    TextButton(onClick = { uri.openUri(started.second) }, Modifier.heightIn(min = 48.dp)) { Text("Open the page again") }
-                    Input("Address of the last page", back, "service-back") { back = it }
+                    Text(t("Sign in within ten minutes in the page that opened. It ends on a page that does not load: copy that page's whole address and paste it here."), style = small)
+                    TextButton(onClick = { uri.openUri(started.second) }, Modifier.heightIn(min = 48.dp)) { Text(t("Open the page again")) }
+                    Input(t("Address of the last page"), back, "service-back") { back = it }
                 }
                 if (error.isNotEmpty()) Text(error, Modifier.testTag("service-connect-error"), color = MaterialTheme.colorScheme.error, style = small)
             }
@@ -311,15 +315,15 @@ private fun ConnectServiceDialog(runtime: HostRuntime, what: Connecting, onDone:
                         }
                     },
                     Modifier.heightIn(min = 48.dp).testTag("service-sign-in"), enabled = !busy && clientId.isBlank() == secret.isBlank() && (!what.another || called.isNotBlank()) && (!(what.another || what.signedOut) || provider != "google" || clientId.isNotBlank()),
-                ) { Text("Sign in") }
+                ) { Text(t("Sign in")) }
             } else {
                 OutlinedButton(
                     onClick = { scope.act({ busy = it }, { error = it }) { val r = runtime.awaitApi().finishConnector(started.first, back.trim()); onDone(r.account.id, r.note) } },
                     Modifier.heightIn(min = 48.dp).testTag("service-finish"), enabled = !busy && back.isNotBlank(),
-                ) { Text("Finish") }
+                ) { Text(t("Finish")) }
             }
         },
-        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text(if (started == null) "Cancel" else "Close") } },
+        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text(if (started == null) t("Cancel") else t("Close")) } },
     )
 }
 

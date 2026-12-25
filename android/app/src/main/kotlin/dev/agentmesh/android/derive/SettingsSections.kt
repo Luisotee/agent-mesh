@@ -1,10 +1,12 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.en
+
 import dev.agentmesh.gen.agentmesh.v1.Setting
 
 /** The groups of the settings screen, in its order (the daemon's `settings.Groups`, the desktop's `GROUPS`); any other goes last. */
-val SETTING_GROUPS = listOf("Appearance", "Notifications", "Shortcuts", "Agents and models", "Reviews", "Projects and autonomy", "Voice and recordings", "Limits and quota", "Delivery", "Remote access", "Updates")
-const val OTHER_GROUP = "Other"
+val SETTING_GROUPS = listOf(en("Appearance"), en("Notifications"), en("Shortcuts"), en("Agents and models"), en("Reviews"), en("Projects and autonomy"), en("Voice and recordings"), en("Limits and quota"), en("Delivery"), en("Remote access"), en("Updates"))
+val OTHER_GROUP = en("Other")
 
 /** One group of the screen: [shown] is listed, [advanced] is folded under it until asked for. */
 data class SettingsSection(val group: String, val shown: List<Setting>, val advanced: List<Setting>)
@@ -42,7 +44,7 @@ fun settingsSections(all: Collection<Setting>): List<SettingsSection> {
     return (SETTING_GROUPS + OTHER_GROUP).mapNotNull { group ->
         val list = by[group] ?: return@mapNotNull null
         val sorted = list.sortedWith { a, b ->
-            val byLabel = if (group == "Shortcuts") 0 else naturalCompare(a.schema.label.ifEmpty { a.key }, b.schema.label.ifEmpty { b.key })
+            val byLabel = if (group == en("Shortcuts")) 0 else naturalCompare(a.schema.label.ifEmpty { a.key }, b.schema.label.ifEmpty { b.key })
             if (byLabel != 0) byLabel else naturalCompare(a.key, b.key)
         }
         val (advanced, shown) = sorted.partition { it.schema.advanced }

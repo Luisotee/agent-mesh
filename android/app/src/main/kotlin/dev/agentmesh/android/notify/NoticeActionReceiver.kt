@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import dev.agentmesh.android.MeshApp
 import dev.agentmesh.android.AlreadyAnswered
+import dev.agentmesh.android.lang.t
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -27,7 +28,7 @@ class NoticeActionReceiver : BroadcastReceiver() {
                     val rt = container.runtimes.first { it.containsKey(host) }[host]!!
                     // The process may have been woken for this tap alone: connect this host, not every one.
                     container.connect(host)
-                    val name = rt.state.value.agents[agent]?.name ?: "the agent"
+                    val name = rt.state.value.agents[agent]?.name ?: t("the agent")
                     try {
                         // Not just connected: the snapshot and the run's messages too, or a guard would see an empty conversation.
                         rt.awaitFresh(agent)
@@ -38,15 +39,14 @@ class NoticeActionReceiver : BroadcastReceiver() {
                     } catch (e: TimeoutCancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        container.notifier.showError(host, agent, "Couldn't ${if (reply == null) "approve $name's plan" else "answer $name"}", e.message ?: "Open the app to try again.")
+                        container.notifier.showError(host, agent, if (reply == null) t("Couldn't approve {name}'s plan", "name" to name) else t("Couldn't answer {name}", "name" to name), e.message ?: t("Open the app to try again."))
                     }
                 }
             } catch (e: TimeoutCancellationException) {
-                val what = if (reply == null) "approve the plan" else "answer"
                 // A host that is up but whose messages didn't load is a different problem from one that can't be reached.
                 val why = container.runtimes.value[host]?.waitingReason(agent)
-                if (why != null) container.notifier.showError(host, agent, "Couldn't $what", why)
-                else container.notifier.showError(host, agent, "Couldn't reach the host", "Open the app to $what there.")
+                if (why != null) container.notifier.showError(host, agent, if (reply == null) t("Couldn't approve the plan") else t("Couldn't answer"), why)
+                else container.notifier.showError(host, agent, t("Couldn't reach the host"), if (reply == null) t("Open the app to approve the plan there.") else t("Open the app to answer there."))
             } finally {
                 pending.finish()
             }

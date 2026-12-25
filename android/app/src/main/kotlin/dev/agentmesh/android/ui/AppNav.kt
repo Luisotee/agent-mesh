@@ -63,6 +63,8 @@ import dev.agentmesh.android.ui.settings.LoginScreen
 import dev.agentmesh.android.ui.settings.LocalEnginesScreen
 import dev.agentmesh.android.ui.settings.PluginsScreen
 import dev.agentmesh.android.ui.settings.asBool
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 
 object Routes {
     /** Home: the leads, and a page for each project. */
@@ -184,25 +186,34 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         val state = runtimes[ask.hostId]?.state?.value
         val v = ask.request
         fun name(id: String) = state?.agents?.get(id)?.name
-        val what = when (v.view) {
-            "agent" -> "${name(v.target) ?: "an agent"}'s chat"
-            "terminal" -> if (v.target in state?.agents.orEmpty()) "${name(v.target)}'s terminal" else "a sign-in terminal"
-            "messages" -> "${name(v.target) ?: "an agent"}'s messages"
-            "plan" -> "${name(v.target) ?: "an agent"}'s plan"
-            "pr" -> "pull request ${v.target.substringAfterLast('/')}"
-            "run" -> "the run ${state?.runs?.get(v.target)?.title ?: ""}".trim()
-            "settings" -> if (v.key.isNotEmpty()) "the settings (${v.key})" else if (v.target.isNotEmpty()) "the settings (${v.target})" else "the settings"
-            else -> "something"
+        val who = v.from.ifEmpty { t("An agent") }
+        val text = when (v.view) {
+            "agent" -> name(v.target)?.let { t("{agent} wants to show you {name}'s chat.", "agent" to who, "name" to it) }
+                ?: t("{agent} wants to show you an agent's chat.", "agent" to who)
+            "terminal" -> if (v.target in state?.agents.orEmpty()) name(v.target)?.let { t("{agent} wants to show you {name}'s terminal.", "agent" to who, "name" to it) }
+                ?: t("{agent} wants to show you an agent's terminal.", "agent" to who)
+                else t("{agent} wants to show you a sign-in terminal.", "agent" to who)
+            "messages" -> name(v.target)?.let { t("{agent} wants to show you {name}'s messages.", "agent" to who, "name" to it) }
+                ?: t("{agent} wants to show you an agent's messages.", "agent" to who)
+            "plan" -> name(v.target)?.let { t("{agent} wants to show you {name}'s plan.", "agent" to who, "name" to it) }
+                ?: t("{agent} wants to show you an agent's plan.", "agent" to who)
+            "pr" -> t("{agent} wants to show you pull request {number}.", "agent" to who, "number" to v.target.substringAfterLast('/'))
+            "run" -> state?.runs?.get(v.target)?.title?.takeIf { it.isNotEmpty() }?.let { t("{agent} wants to show you the run {title}.", "agent" to who, "title" to it) }
+                ?: t("{agent} wants to show you the run.", "agent" to who)
+            "settings" -> if (v.key.isNotEmpty()) t("{agent} wants to show you the settings ({where}).", "agent" to who, "where" to v.key)
+                else if (v.target.isNotEmpty()) t("{agent} wants to show you the settings ({where}).", "agent" to who, "where" to tr(v.target))
+                else t("{agent} wants to show you the settings.", "agent" to who)
+            else -> t("{agent} wants to show you something.", "agent" to who)
         }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { pendingView = null },
-            title = { Text("An agent asks for your attention") },
-            text = { Text("${v.from.ifEmpty { "An agent" }} wants to show you $what.") },
+            title = { Text(t("An agent asks for your attention")) },
+            text = { Text(text) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingView = null; showView(ask) }) { Text("Open") }
+                androidx.compose.material3.TextButton(onClick = { pendingView = null; showView(ask) }) { Text(t("Open")) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingView = null }) { Text("Dismiss") }
+                androidx.compose.material3.TextButton(onClick = { pendingView = null }) { Text(t("Dismiss")) }
             },
         )
     }
@@ -264,14 +275,14 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     grouping?.let { (host, ask) -> runtimes[host]?.let { GroupAskView(it, ask, model.tabs.known(host, emptySet())) { grouping = null } } }
     startProblem?.let { why ->
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { startProblem = null }, title = { Text("Couldn't start the agent") }, text = { Text(why, Modifier.testTag("new-agent-problem")) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { startProblem = null }) { Text("OK") } },
+            onDismissRequest = { startProblem = null }, title = { Text(t("Couldn't start the agent")) }, text = { Text(why, Modifier.testTag("new-agent-problem")) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { startProblem = null }) { Text(t("OK")) } },
         )
     }
     shellProblem?.let { why ->
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { shellProblem = null }, title = { Text("Couldn't open a terminal") }, text = { Text(why, Modifier.testTag("shell-problem")) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { shellProblem = null }) { Text("OK") } },
+            onDismissRequest = { shellProblem = null }, title = { Text(t("Couldn't open a terminal")) }, text = { Text(why, Modifier.testTag("shell-problem")) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { shellProblem = null }) { Text(t("OK")) } },
         )
     }
 }
@@ -399,5 +410,5 @@ private fun colourOf(model: HomeModel, host: String, repo: String, group: String
 @Composable
 private fun Gone(onBack: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { onBack() }
-    Text("This host was removed.")
+    Text(t("This host was removed."))
 }

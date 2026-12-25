@@ -1,6 +1,7 @@
 package dev.agentmesh.android.derive
 
 import dev.agentmesh.gen.agentmesh.v1.Account
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.gen.agentmesh.v1.AccountAuth
 
 /**
@@ -23,17 +24,17 @@ fun accountName(accounts: List<Account>, cli: String, id: String): String {
 
 /** What an added account's binding is called in the app: a home login or a key kept on this host. */
 fun methodLabel(method: String): String = when (method) {
-    "key" -> "API key"
-    "home" -> "Login"
+    "key" -> t("API key")
+    "home" -> t("Login")
     else -> method
 }
 
 /** "signed in", "not signed in", or empty for a host that doesn't read it. */
 fun authLabel(a: Account): String = when (a.auth) {
-    AccountAuth.ACCOUNT_AUTH_IN -> "signed in"
-    AccountAuth.ACCOUNT_AUTH_OUT -> "not signed in"
+    AccountAuth.ACCOUNT_AUTH_IN -> t("signed in")
+    AccountAuth.ACCOUNT_AUTH_OUT -> t("not signed in")
     else -> ""
 }
 
 /** The name the add dialog starts with: "Account 2" after the ones the CLI has, so two adds don't collide. */
-fun nextAccountName(accounts: List<Account>, cli: String): String = "Account ${addedAccounts(accounts, cli).size + 2}"
+fun nextAccountName(accounts: List<Account>, cli: String): String = t("Account {number}", "number" to (addedAccounts(accounts, cli).size + 2))

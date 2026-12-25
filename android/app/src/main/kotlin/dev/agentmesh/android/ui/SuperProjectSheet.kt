@@ -52,6 +52,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
 
 /** What the user wants of a super project: one of [New.repo] and others, another set of repos, another name, or none any more. */
 sealed interface GroupAsk {
@@ -91,24 +93,31 @@ fun GroupAskView(runtime: HostRuntime, ask: GroupAsk, known: List<KnownProject>,
         is GroupAsk.Rename -> {
             var name by remember { mutableStateOf(ask.name) }
             AlertDialog(
-                onDismissRequest = onDismiss, title = { Text("Rename ${ask.name}") },
+                onDismissRequest = onDismiss, title = { Text(t("Rename {name}", "name" to ask.name)) },
                 text = {
                     Column {
-                        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("super-name"), label = { Text("Name") }, singleLine = true)
+                        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("super-name"), label = { Text(t("Name")) }, singleLine = true)
                         if (error.isNotEmpty()) Text(error, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error)
                     }
                 },
-                confirmButton = { TextButton({ run { renameGroup(runtime, ask.group, name.trim()) } }, enabled = name.isNotBlank()) { Text("Rename") } },
-                dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+                confirmButton = { TextButton({ run { renameGroup(runtime, ask.group, name.trim()) } }, enabled = name.isNotBlank()) { Text(t("Rename")) } },
+                dismissButton = { TextButton(onDismiss) { Text(t("Cancel")) } },
             )
         }
         is GroupAsk.TakeOut -> {
             val left = groupsOf(runtime.state.value.settings["projects.groups"]?.value?.toJson())[ask.group].orEmpty().count { it != ask.repo }
-            ConfirmDialog("Take ${repoName(ask.repo)} out of ${ask.name}?", (if (left < 2) "One project is left, so ${ask.name} is split up. " else "") + "Leads that run already keep it.$foot", "Take out", onConfirm = {
-                run { changeGroups(runtime) { now -> now[ask.group].orEmpty().filter { it != ask.repo }.let { if (it.size < 2) now - ask.group else now + (ask.group to it) } } }
-            }, onDismiss)
+            ConfirmDialog(
+                t("Take {project} out of {group}?", "project" to repoName(ask.repo), "group" to ask.name),
+                if (left < 2) t("One project is left, so {group} is split up. Leads that run already keep it.{foot}", "group" to ask.name, "foot" to foot)
+                else t("Leads that run already keep it.{foot}", "foot" to foot),
+                t("Take out"),
+                onConfirm = {
+                    run { changeGroups(runtime) { now -> now[ask.group].orEmpty().filter { it != ask.repo }.let { if (it.size < 2) now - ask.group else now + (ask.group to it) } } }
+                },
+                onDismiss,
+            )
         }
-        is GroupAsk.Split -> ConfirmDialog("Split up ${ask.name}?", "Its projects and their leads stay.$foot", "Split up", onConfirm = { run { changeGroups(runtime) { it - ask.group } } }, onDismiss)
+        is GroupAsk.Split -> ConfirmDialog(t("Split up {group}?", "group" to ask.name), t("Its projects and their leads stay.{foot}", "foot" to foot), t("Split up"), onConfirm = { run { changeGroups(runtime) { it - ask.group } } }, onDismiss)
     }
 }
 
@@ -141,7 +150,7 @@ private fun GroupSheet(runtime: HostRuntime, group: String, name: String, base: 
                     // A repo is in one group: what another device grouped since this sheet opened stays there.
                     val taken = now.filterKeys { it != group }.values.flatten().toSet()
                     val free = chosen.filter { it !in taken }
-                    require(free.size >= 2) { "Another device grouped ${chosen.filter { it in taken }.joinToString { repoName(it) }} meanwhile. Open this again." }
+                    require(free.size >= 2) { t("Another device grouped {projects} meanwhile. Open this again.", "projects" to chosen.filter { it in taken }.joinToString { repoName(it) }) }
                     if (group.isEmpty()) now + (groupName(free.map(::repoName), now.keys) to free)
                     else now + (group to (now[group].orEmpty().filter { it !in mine || it in picked } + free).distinct())
                 }
@@ -157,7 +166,7 @@ private fun GroupSheet(runtime: HostRuntime, group: String, name: String, base: 
     }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = rail.field) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 12.dp).testTag("super-project")) {
-            SheetTitle(if (group.isNotEmpty()) "Projects of $name" else if (base.isNotEmpty()) "Group ${looks[base]?.name ?: repoName(base)} with" else "Group projects", Modifier.padding(start = 4.dp, bottom = 8.dp))
+            SheetTitle(if (group.isNotEmpty()) t("Projects of {group}", "group" to name) else if (base.isNotEmpty()) t("Group {project} with", "project" to (looks[base]?.name ?: repoName(base))) else t("Group projects"), Modifier.padding(start = 4.dp, bottom = 8.dp))
             LazyColumn(Modifier.weight(1f, fill = false)) {
                 items(list, key = { it }) { path ->
                     val on = path in picked
@@ -171,17 +180,17 @@ private fun GroupSheet(runtime: HostRuntime, group: String, name: String, base: 
                             Icon(look?.let { projectIcon(it.icon) } ?: Lucide.Folder, null, Modifier.size(18.dp), tint = if (look != null) rail.ink else MaterialTheme.colorScheme.onSurface)
                         }
                         Text(look?.name ?: repoName(path), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(if (look == null) "" else if (look.hidden) "hidden" else if (look.leads == 0) "idle" else if (look.leads == 1) "1 lead" else "${look.leads} leads", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (look == null) "" else if (look.hidden) t("hidden") else if (look.leads == 0) t("idle") else tn("{n} lead", "{n} leads", look.leads), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (listed == null) item(key = "waits") { SkeletonLines("Reading the projects", Modifier.padding(vertical = 16.dp), lines = 2) }
+                if (listed == null) item(key = "waits") { SkeletonLines(t("Reading the projects"), Modifier.padding(vertical = 16.dp), lines = 2) }
             }
-            if (picked.any { it !in mine } && group.isNotEmpty()) Text("New leads of $name work in the added projects too. Those that run already don't.", Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("super-late"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (picked.any { it !in mine } && group.isNotEmpty()) Text(t("New leads of {group} work in the added projects too. Those that run already don't.", "group" to name), Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("super-late"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("super-error"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             Button(
                 ::save, Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 54.dp).testTag("super-save"), enabled = !busy && chosen.size >= 2, shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background),
-            ) { Text(if (chosen.size < 2) "Tick ${if (base.isEmpty()) "two or more" else "one or more"}" else if (group.isEmpty()) "Group ${chosen.size} projects" else "Save", style = MaterialTheme.typography.titleSmall) }
+            ) { Text(if (chosen.size < 2) (if (base.isEmpty()) t("Tick two or more") else t("Tick one or more")) else if (group.isEmpty()) tn("Group {count} projects", "Group {count} projects", chosen.size, "count" to chosen.size) else t("Save"), style = MaterialTheme.typography.titleSmall) }
         }
     }
 }

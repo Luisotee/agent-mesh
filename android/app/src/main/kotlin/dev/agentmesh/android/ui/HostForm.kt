@@ -26,15 +26,16 @@ import dev.agentmesh.android.net.DefaultRouteConnector
 import dev.agentmesh.android.net.Fingerprint
 import dev.agentmesh.android.net.Route
 import dev.agentmesh.android.net.RouteException
+import dev.agentmesh.android.lang.t
 
 /** What a form field set says is wrong with a host being added; null when it can be saved. */
 fun validateHost(name: String, url: String, token: String, pin: String, tokenRequired: Boolean, addressOptional: Boolean = false): String? {
-    if (name.isBlank()) return "Give the host a name"
+    if (name.isBlank()) return t("Give the host a name")
     val trimmed = url.trim()
-    if (addressOptional && isNoAddress(trimmed)) return if (tokenRequired && token.isBlank()) "Paste the device token" else null
-    if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) return "The address starts with https:// (or http:// for this device)"
-    if (tokenRequired && token.isBlank()) return "Paste the device token"
-    if (pin.isNotBlank() && !Fingerprint.isValid(pin)) return "The pinned fingerprint is 64 hex digits (SHA-256)"
+    if (addressOptional && isNoAddress(trimmed)) return if (tokenRequired && token.isBlank()) t("Paste the device token") else null
+    if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) return t("The address starts with https:// (or http:// for this device)")
+    if (tokenRequired && token.isBlank()) return t("Paste the device token")
+    if (pin.isNotBlank() && !Fingerprint.isValid(pin)) return t("The pinned fingerprint is 64 hex digits (SHA-256)")
     return try {
         DefaultRouteConnector().connect(Route.Direct(trimmed, pin.ifBlank { null })) { "" }
         null
@@ -76,23 +77,23 @@ fun HostFormScreen(hostId: String?, onDone: () -> Unit) {
     var pin by rememberSaveable { mutableStateOf(direct?.pinSha256.orEmpty()) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(topBar = {
-        PageBar(if (existing == null) "Add a host" else "Edit ${existing.name}", onDone)
+        PageBar(if (existing == null) t("Add a host") else t("Edit {name}", "name" to existing.name), onDone)
     }) { pad ->
         Column(Modifier.inScaffoldWithKeyboard(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it }, label = { Text(t("Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
-                url, { url = it }, label = { Text(if (relayed) "Address (optional: it has a relay route)" else "Address") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                url, { url = it }, label = { Text(if (relayed) t("Address (optional: it has a relay route)") else t("Address")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                supportingText = { Text("https://… for a host on your tailnet (its 100.x address or its name.ts.net: the Tailscale app must be on), behind your own proxy, or on your network. http:// works only for localhost and the emulator's 10.0.2.2.") },
+                supportingText = { Text(t("https://… for a host on your tailnet (its 100.x address or its name.ts.net: the Tailscale app must be on), behind your own proxy, or on your network. http:// works only for localhost and the emulator's 10.0.2.2.")) },
             )
             OutlinedTextField(
-                token, { token = it }, label = { Text(if (existing == null) "Device token" else "Device token (empty keeps it)") }, singleLine = true,
+                token, { token = it }, label = { Text(if (existing == null) t("Device token") else t("Device token (empty keeps it)")) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation(),
-                supportingText = { Text("The contents of device.token in the host's state dir.") },
+                supportingText = { Text(t("The contents of device.token in the host's state dir.")) },
             )
             OutlinedTextField(
-                pin, { pin = it }, label = { Text("Pinned certificate SHA-256 (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                supportingText = { Text("For a host with its own certificate: only that certificate is accepted.") },
+                pin, { pin = it }, label = { Text(t("Pinned certificate SHA-256 (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                supportingText = { Text(t("For a host with its own certificate: only that certificate is accepted.")) },
             )
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(onClick = {
@@ -104,7 +105,7 @@ fun HostFormScreen(hostId: String?, onDone: () -> Unit) {
                     container.runtimes.value[existing.id]?.reconnect()
                 }
                 onDone()
-            }, modifier = Modifier.fillMaxWidth()) { Text(if (existing == null) "Add and connect" else "Save") }
+            }, modifier = Modifier.fillMaxWidth()) { Text(if (existing == null) t("Add and connect") else t("Save")) }
         }
     }
 }

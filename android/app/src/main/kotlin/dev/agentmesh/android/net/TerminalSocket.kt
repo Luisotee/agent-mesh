@@ -1,5 +1,6 @@
 package dev.agentmesh.android.net
 
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.gen.agentmesh.term.v1.TermFrame
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -59,8 +60,8 @@ fun echoCloseCode(code: Int): Int = if (code in 1000..4999 && code !in 1004..100
 
 /** What a refused upgrade means: a ticket that expired (401, retried with a fresh one), or the host's answer to this request (403, 404). */
 fun refusal(response: Response?, cause: Throwable): Throwable = when (response?.code) {
-    401 -> ApiException(com.connectrpc.Code.UNAUTHENTICATED, "the host refused the terminal ticket", cause)
-    403 -> ApiException(com.connectrpc.Code.PERMISSION_DENIED, "the host doesn't let this device open that terminal", cause)
-    404 -> ApiException(com.connectrpc.Code.NOT_FOUND, "the host has no such terminal", cause)
+    401 -> ApiException(com.connectrpc.Code.UNAUTHENTICATED, t("the host refused the terminal ticket"), cause)
+    403 -> ApiException(com.connectrpc.Code.PERMISSION_DENIED, t("the host doesn't let this device open that terminal"), cause)
+    404 -> ApiException(com.connectrpc.Code.NOT_FOUND, t("the host has no such terminal"), cause)
     else -> cause
 }

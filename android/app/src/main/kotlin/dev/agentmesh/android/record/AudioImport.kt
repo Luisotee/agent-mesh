@@ -7,6 +7,7 @@ import android.content.Context
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.MeshApp
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.net.ApiException
 import dev.agentmesh.gen.agentmesh.v1.RecordingTrack
 import kotlinx.coroutines.CancellationException
@@ -47,11 +48,11 @@ object AudioImport {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = "The audio file could not be imported: ${say(e)}"
+                error = t("The audio file could not be imported: {why}", "why" to say(e))
             } finally {
                 RecordingHub.end(error)
                 if (error.isNotEmpty()) container.notifier.showRecordingProblem(hostId, error)
-                else container.notifier.showInfo(hostId, "Audio file sent", "An agent opens on its transcript shortly.")
+                else container.notifier.showInfo(hostId, t("Audio file sent"), t("An agent opens on its transcript shortly."))
             }
         }
         return true
@@ -82,11 +83,11 @@ object AudioImport {
         val api = runtime.connectedApi()
         val id = api.startRecording(title.trim().ifEmpty { name.substringBeforeLast('.') }, listOf(RecordingTrack.RECORDING_TRACK_MIXED))
         try {
-            val stream = withContext(Dispatchers.IO) { resolver.openInputStream(uri) } ?: throw IOException("That file could not be opened.")
+            val stream = withContext(Dispatchers.IO) { resolver.openInputStream(uri) } ?: throw IOException(t("That file could not be opened."))
             stream.use { input ->
                 var offset = 0L
                 var current = withContext(Dispatchers.IO) { input.readChunk() }
-                if (current.isEmpty()) throw IOException("That file is empty.")
+                if (current.isEmpty()) throw IOException(t("That file is empty."))
                 while (true) {
                     // Read ahead one chunk: the one that has nothing after it is the last, which the host needs to know.
                     val next = withContext(Dispatchers.IO) { input.readChunk() }

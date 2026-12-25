@@ -47,6 +47,9 @@ import dev.agentmesh.gen.agentmesh.v1.MessageType
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.languageLocale
+import dev.agentmesh.android.lang.t
 
 /** A body longer than this is shown cut to [PREVIEW_LINES] lines until the user asks for all of it. */
 const val PREVIEW_CHARS = 700
@@ -64,14 +67,14 @@ fun isLong(body: String) = body.length > PREVIEW_CHARS || body.count { it == '\n
 /** Why a lead's question needs the user, and how the run goes on without the answer; null for one that says neither. */
 fun askedWhy(m: Message): String? {
     val only = when (m.only) {
-        "hands" -> "Only you can do this."
-        "brake" -> "You asked to decide this."
-        "outward" -> "Public or can't be undone."
-        "refusal" -> "You may have refused this."
-        "choice" -> "Your choice."
+        "hands" -> t("Only you can do this.")
+        "brake" -> t("You asked to decide this.")
+        "outward" -> t("Public or can't be undone.")
+        "refusal" -> t("You may have refused this.")
+        "choice" -> t("Your choice.")
         else -> null
     }
-    return listOfNotNull(only, m.default.ifEmpty { null }?.let { "Without an answer: $it" }, m.meanwhile.ifEmpty { null }?.let { "Meanwhile: $it" })
+    return listOfNotNull(only, m.default.ifEmpty { null }?.let { t("Without an answer: {answer}", "answer" to it) }, m.meanwhile.ifEmpty { null }?.let { t("Meanwhile: {what}", "what" to it) })
         .joinToString(" ").ifEmpty { null }
 }
 
@@ -80,15 +83,15 @@ fun messageWords(m: Message, viewing: String, name: (id: String, name: String) -
     val mine = m.from.id == viewing
     val who = if (mine) name(m.toId, m.toName) else name(m.from.id, m.from.name)
     return when (m.type) {
-        MessageType.MESSAGE_TYPE_ANSWER -> if (mine) "Answered $who" else "$who answered"
-        MessageType.MESSAGE_TYPE_DONE -> if (mine) "Reported to $who" else "$who is done"
-        MessageType.MESSAGE_TYPE_FAILED -> if (mine) "Told $who it failed" else "$who failed"
-        MessageType.MESSAGE_TYPE_WAIT -> if (mine) "Told $who it is waiting" else "$who is waiting"
-        MessageType.MESSAGE_TYPE_INFO, MessageType.MESSAGE_TYPE_NOTIFY -> if (mine) "Told $who" else "Word from $who"
-        else -> {
-            val what = when (m.type) { MessageType.MESSAGE_TYPE_TASK -> "a task"; MessageType.MESSAGE_TYPE_PLAN -> "a plan"; MessageType.MESSAGE_TYPE_QUESTION -> "a question"; else -> "a message" }
-            if (mine) "Sent $who $what" else "$who sent $what"
-        }
+        MessageType.MESSAGE_TYPE_ANSWER -> if (mine) t("Answered {who}", "who" to who) else t("{who} answered", "who" to who)
+        MessageType.MESSAGE_TYPE_DONE -> if (mine) t("Reported to {who}", "who" to who) else t("{who} is done", "who" to who)
+        MessageType.MESSAGE_TYPE_FAILED -> if (mine) t("Told {who} it failed", "who" to who) else t("{who} failed", "who" to who)
+        MessageType.MESSAGE_TYPE_WAIT -> if (mine) t("Told {who} it is waiting", "who" to who) else t("{who} is waiting", "who" to who)
+        MessageType.MESSAGE_TYPE_INFO, MessageType.MESSAGE_TYPE_NOTIFY -> if (mine) t("Told {who}", "who" to who) else t("Word from {who}", "who" to who)
+        MessageType.MESSAGE_TYPE_TASK -> if (mine) t("Sent {who} a task", "who" to who) else t("{who} sent a task", "who" to who)
+        MessageType.MESSAGE_TYPE_PLAN -> if (mine) t("Sent {who} a plan", "who" to who) else t("{who} sent a plan", "who" to who)
+        MessageType.MESSAGE_TYPE_QUESTION -> if (mine) t("Sent {who} a question", "who" to who) else t("{who} sent a question", "who" to who)
+        else -> if (mine) t("Sent {who} a message", "who" to who) else t("{who} sent a message", "who" to who)
     }
 }
 
@@ -99,15 +102,15 @@ fun messageWords(m: Message, viewing: String, name: (id: String, name: String) -
 @Composable
 fun MessageCard(runtime: HostRuntime, m: Message, viewing: String, open: Boolean, skewMs: Long, canAnswer: Boolean = true) {
     val agents = remember(m.id) { runtime.state.value.agents }
-    fun name(id: String, said: String): String = agents[id]?.let { if (isLead(it)) "the lead" else shortName(it) } ?: said.ifEmpty { if (id == "user") "you" else id }
+    fun name(id: String, said: String): String = agents[id]?.let { if (isLead(it)) t("the lead") else shortName(it) } ?: said.ifEmpty { if (id == "user") t("you") else id }
     var expanded by rememberSaveable(m.id) { mutableStateOf(false) }
     val long = isLong(m.body)
     if (open) {
         val from = agents[m.from.id]
         val who = name(m.from.id, m.from.name).replaceFirstChar { it.uppercase() }
-        AskShell(from, if (m.type == MessageType.MESSAGE_TYPE_PLAN) "$who has a plan" else "$who asks", "message") {
+        AskShell(from, if (m.type == MessageType.MESSAGE_TYPE_PLAN) t("{who} has a plan", "who" to who) else t("{who} asks", "who" to who), "message") {
             MarkdownText(if (long && !expanded) preview(m.body) else m.body)
-            if (long) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Show less" else "Show all") }
+            if (long) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) t("Show less") else t("Show all")) }
             askedWhy(m)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (canAnswer) AnswerForm(runtime, m)
         }
@@ -134,13 +137,13 @@ fun MessageCard(runtime: HostRuntime, m: Message, viewing: String, open: Boolean
 /** Where a sender of another run or host runs: names repeat across runs, and a foreign one says its host too. */
 private fun fromWhere(m: Message): String {
     val parts = ArrayList<String>(2)
-    if (m.from.runId.isNotEmpty() && m.from.runId != m.runId) parts += "run ${m.from.runId}"
-    if (m.fromHostName.isNotEmpty()) parts += "host ${m.fromHostName}"
+    if (m.from.runId.isNotEmpty() && m.from.runId != m.runId) parts += t("run {id}", "id" to m.from.runId)
+    if (m.fromHostName.isNotEmpty()) parts += t("host {host}", "host" to m.fromHostName)
     return if (parts.isEmpty()) "" else " (${parts.joinToString(", ")})"
 }
 
 private fun stamp(m: Message, skewMs: Long): String =
-    if (!m.hasCreatedAt()) "" else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(m.createdAt.toMillis() - skewMs))
+    if (!m.hasCreatedAt()) "" else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, languageLocale()).format(Date(m.createdAt.toMillis() - skewMs))
 
 /** The user's reply to a plan (approve it, or ask for changes) or a question (answer it): all go to the author. */
 @Composable
@@ -172,11 +175,11 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
     // The one CLI that can carry it out, when there is no choice: it need not be the planner's.
     val only = clis?.filter { cliRefusal(it) == null }?.singleOrNull()?.kind
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MarkdownField(box, Modifier.fillMaxWidth(), tag = "answer", placeholder = if (isPlan) "What should change?" else "Your answer", minLines = 1, shape = RoundedCornerShape(24.dp))
+        MarkdownField(box, Modifier.fillMaxWidth(), tag = "answer", placeholder = if (isPlan) t("What should change?") else t("Your answer"), minLines = 1, shape = RoundedCornerShape(24.dp))
         AskButtons {
             if (isPlan) {
                 // Typed changes are not an approval: they go with Send changes.
-                AskButton("Approve", text.isBlank(), {
+                AskButton(t("Approve"), text.isBlank(), {
                     val p = planner
                     if (p == null) run { runtime.approve(author, m.id) }
                     else {
@@ -185,8 +188,8 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
                         run { runtime.approve(author, m.id, pick.tier, if (kind == p.kind && (cli.isEmpty() || pick.model.isNotEmpty() || pick.keepModel)) "" else kind, pick.model, pick.effort, pick.keepModel) }
                     }
                 }, Modifier.weight(1f), !busy && text.isBlank())
-                AskButton("Send changes", text.isNotBlank(), { run { runtime.requestChanges(author, text, m.id) } }, Modifier.weight(1f), !busy && text.isNotBlank())
-            } else AskButton("Send", true, { run { runtime.answer(author, text, m.id) } }, Modifier.weight(1f), !busy && text.isNotBlank())
+                AskButton(t("Send changes"), text.isNotBlank(), { run { runtime.requestChanges(author, text, m.id) } }, Modifier.weight(1f), !busy && text.isNotBlank())
+            } else AskButton(t("Send"), true, { run { runtime.answer(author, text, m.id) } }, Modifier.weight(1f), !busy && text.isNotBlank())
         }
         // A refusal sits by the buttons it answers, above the picks that may fix it.
         error?.let { Text(it, Modifier.testTag("answer-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -196,11 +199,11 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
             val auto = clis?.firstOrNull { it.kind == kind }?.default
             // What carries the plan out: the same model changer as the composer's, its "Automatic" the execution tier's pick on that CLI.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Carried out on", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Carried out on"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 DraftModelChip(kind, model, effort, defaultModel = auto?.model.orEmpty(), defaultEffort = auto?.effort.orEmpty(), modifier = Modifier.testTag("approve-model")) { picking = true }
             }
             if (picking) ModelSheet(
-                title = "Carry the plan out on", note = "",
+                title = t("Carry the plan out on"), note = "",
                 clis = clis, kind = kind, model = model, effort = effort, automatic = true, enabled = !busy, error = "", offline = false,
                 onModel = { k, mm -> effort = keptEffort(clis?.firstOrNull { it.kind == k }, mm, effort); cli = k; model = mm; picking = false },
                 onEffort = { e -> effort = e; picking = false },
@@ -211,4 +214,4 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
 }
 
 /** The host's refusal of an Approve that names no execution tier, as the user reads it; any other refusal in its own words. */
-private fun refusal(said: String): String = if ("execution tier" in said && "read its plan first" in said) "Pick what this plan runs on, then approve." else said
+private fun refusal(said: String): String = if ("execution tier" in said && "read its plan first" in said) /* lang:ok: fragments of the host's error */ t("Pick what this plan runs on, then approve.") else said

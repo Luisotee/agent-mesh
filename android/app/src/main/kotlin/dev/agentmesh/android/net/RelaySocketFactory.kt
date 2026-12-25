@@ -1,5 +1,7 @@
 package dev.agentmesh.android.net
 
+import dev.agentmesh.android.lang.t
+
 import okhttp3.Dns
 import java.io.IOException
 import java.net.InetAddress
@@ -70,8 +72,8 @@ private class RelaySocket(
     override fun connect(endpoint: SocketAddress, timeout: Int) {
         // Never write what isn't one word each: a host id or token with a newline would add lines to the preamble.
         val word = token()
-        if (!isPreambleWord(hostId) || !isPreambleWord(word)) throw IOException("the host id or relay token holds characters the relay protocol can't carry")
-        val (host, port) = splitHostPort(relayTcp) ?: throw IOException("the relay address \"$relayTcp\" isn't host:port")
+        if (!isPreambleWord(hostId) || !isPreambleWord(word)) throw IOException(t("the host id or relay token holds characters the relay protocol can't carry"))
+        val (host, port) = splitHostPort(relayTcp) ?: throw IOException(t("the relay address \"{address}\" isn't host:port", "address" to relayTcp))
         try {
             super.connect(InetSocketAddress(host, port), timeout)
             tcpNoDelay = true
@@ -82,7 +84,7 @@ private class RelaySocket(
             out.write("MESH2 $hostId\n".toByteArray(Charsets.US_ASCII)); out.flush()
             val challenge = readLine()
             val nonceText = challenge.removePrefix("CHAL ").takeIf { challenge.startsWith("CHAL ") } ?: throw refused(challenge)
-            val nonce = try { Base64.getUrlDecoder().decode(nonceText) } catch (e: IllegalArgumentException) { throw IOException("the relay's challenge is not valid") }
+            val nonce = try { Base64.getUrlDecoder().decode(nonceText) } catch (e: IllegalArgumentException) { throw IOException(t("the relay's challenge is not valid")) }
             out.write("AUTH ${relayMac(word, hostId, nonce)}\n".toByteArray(Charsets.US_ASCII)); out.flush()
             val answer = readLine()
             if (answer != "OK") throw refused(answer)
@@ -99,9 +101,9 @@ private class RelaySocket(
         val sb = StringBuilder()
         while (true) {
             val b = input.read()
-            if (b < 0) throw IOException("the relay closed the connection without answering")
+            if (b < 0) throw IOException(t("the relay closed the connection without answering"))
             if (b == '\n'.code) return sb.toString().trimEnd('\r')
-            if (sb.length >= MAX_LINE) throw IOException("the relay's answer is not one short line")
+            if (sb.length >= MAX_LINE) throw IOException(t("the relay's answer is not one short line"))
             sb.append(b.toChar())
         }
     }
@@ -109,19 +111,19 @@ private class RelaySocket(
     private fun refused(answer: String): RelayRefused {
         // `ERR <code> <message>`
         val parts = answer.split(' ', limit = 3)
-        if (parts.firstOrNull() != "ERR" || parts.size < 2) return RelayRefused("protocol", "the relay answered something else than OK: \"${answer.take(60)}\"")
+        if (parts.firstOrNull() != "ERR" || parts.size < 2) return RelayRefused("protocol", t("the relay answered something else than OK: \"{answer}\"", "answer" to answer.take(60)))
         val code = parts[1]
         val detail = parts.getOrNull(2).orEmpty()
-        if (code == "bad_request" && detail.contains("expected MESH1")) return RelayRefused("too_old", "the relay is older than this app (it does not speak MESH2): update mesh-relay")
+        if (code == "bad_request" && detail.contains("expected MESH1")) return RelayRefused("too_old", t("the relay is older than this app (it does not speak MESH2): update mesh-relay"))
         val say = when (code) {
-            "auth" -> "the relay refused this device's client token"
-            "offline" -> "the host is offline at the relay (is meshd running and connected to it?)"
-            "busy" -> "the relay has too many connections to this host waiting"
-            "timeout" -> "the host didn't answer the relay in time"
-            "bad_request" -> "the relay couldn't read the request"
-            else -> "the relay refused the connection ($code)"
+            "auth" -> if (detail.isEmpty()) t("the relay refused this device's client token") else t("the relay refused this device's client token: {detail}", "detail" to detail)
+            "offline" -> if (detail.isEmpty()) t("the host is offline at the relay (is meshd running and connected to it?)") else t("the host is offline at the relay (is meshd running and connected to it?): {detail}", "detail" to detail)
+            "busy" -> if (detail.isEmpty()) t("the relay has too many connections to this host waiting") else t("the relay has too many connections to this host waiting: {detail}", "detail" to detail)
+            "timeout" -> if (detail.isEmpty()) t("the host didn't answer the relay in time") else t("the host didn't answer the relay in time: {detail}", "detail" to detail)
+            "bad_request" -> if (detail.isEmpty()) t("the relay couldn't read the request") else t("the relay couldn't read the request: {detail}", "detail" to detail)
+            else -> if (detail.isEmpty()) t("the relay refused the connection ({code})", "code" to code) else t("the relay refused the connection ({code}): {detail}", "code" to code, "detail" to detail)
         }
-        return RelayRefused(code, if (detail.isEmpty()) say else "$say: $detail")
+        return RelayRefused(code, say)
     }
 
     private companion object { const val MAX_LINE = 512 }

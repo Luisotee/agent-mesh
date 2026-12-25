@@ -50,6 +50,7 @@ import com.mikepenz.markdown.model.markdownPadding
 import dev.agentmesh.android.ui.LocalMeshTheme
 import dev.agentmesh.android.ui.MonoSmall
 import dev.agentmesh.android.ui.Skeleton
+import dev.agentmesh.android.lang.t
 import dev.snipme.highlights.Highlights
 import dev.snipme.highlights.model.SyntaxThemes
 import kotlinx.coroutines.Dispatchers
@@ -99,7 +100,7 @@ fun MarkdownText(text: String) {
 @Composable
 private fun Pending(text: String) {
     val lines = remember(text) { text.lineSequence().sumOf { ((it.length + 39) / 40).coerceAtLeast(1) }.coerceIn(2, 40) }
-    Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Loading the message" }) {
+    Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = t("Loading the message") }) {
         repeat(lines) { i -> Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.CenterStart) { Skeleton(Modifier.fillMaxWidth(if (i == lines - 1) 0.5f else 0.95f), height = 12.dp) } }
     }
 }

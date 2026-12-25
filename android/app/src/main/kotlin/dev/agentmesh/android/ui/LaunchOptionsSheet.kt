@@ -31,6 +31,8 @@ import dev.agentmesh.android.derive.joinArgs
 import dev.agentmesh.android.derive.splitArgs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 
 /** What the sheet hands back: the arguments, the branch to start from, and whether to keep the arguments for the project. */
 data class LaunchChoice(val args: List<String>, val base: String, val remember: Boolean)
@@ -45,7 +47,7 @@ data class LaunchChoice(val args: List<String>, val base: String, val remember: 
 @Composable
 fun LaunchOptionsSheet(
     kind: String, initial: List<String>, onDismiss: () -> Unit, onApply: suspend (LaunchChoice) -> String?,
-    applyLabel: String = "Use these", note: String = "", base: String? = null, canRemember: Boolean = false,
+    applyLabel: String = t("Use these"), note: String = "", base: String? = null, canRemember: Boolean = false,
 ) {
     val flags = LAUNCH_FLAGS[kind].orEmpty()
     var on by remember { mutableStateOf(flags.filter { it.flag in initial }.map { it.flag }.toSet()) }
@@ -78,22 +80,22 @@ fun LaunchOptionsSheet(
 
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding().testTag("launch-options"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Launch options for ${cliName(kind)}", style = MaterialTheme.typography.titleMedium)
+            Text(t("Launch options for {cli}", "cli" to cliName(kind)), style = MaterialTheme.typography.titleMedium)
             if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             flags.forEach { f ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(f.flag in on, { on = if (it) on + f.flag else on - f.flag }, modifier = Modifier.testTag("flag-${f.flag}"))
-                    Text("${f.label} (${f.flag})")
+                    Text("${tr(f.label)} (${f.flag})")
                 }
             }
             OutlinedTextField(
-                other, { other = it }, Modifier.fillMaxWidth().testTag("launch-other"), label = { Text("Other arguments") }, singleLine = true, placeholder = { Text("--add-dir \"/path with spaces\"") },
-                isError = typed == null, supportingText = { if (typed == null) Text("A quote is not closed.") else Text("The host refuses flags it sets itself (the model, the session, the permission mode).") },
+                other, { other = it }, Modifier.fillMaxWidth().testTag("launch-other"), label = { Text(t("Other arguments")) }, singleLine = true, placeholder = { Text(t("--add-dir \"/path with spaces\"")) },
+                isError = typed == null, supportingText = { if (typed == null) Text(t("A quote is not closed.")) else Text(t("The host refuses flags it sets itself (the model, the session, the permission mode).")) },
             )
-            if (base != null) OutlinedTextField(from, { from = it }, Modifier.fillMaxWidth().testTag("launch-base"), label = { Text("Start from (a branch or commit)") }, singleLine = true, placeholder = { Text("the repo's default branch") })
+            if (base != null) OutlinedTextField(from, { from = it }, Modifier.fillMaxWidth().testTag("launch-base"), label = { Text(t("Start from (a branch or commit)")) }, singleLine = true, placeholder = { Text(t("the repo's default branch")) })
             if (canRemember) Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(keep, { keep = it }, modifier = Modifier.testTag("launch-remember"))
-                Text("Use these for every ${cliName(kind)} agent of this project")
+                Text(t("Use these for every {cli} agent of this project", "cli" to cliName(kind)))
             }
             if (error.isNotEmpty()) Text(error, Modifier.testTag("launch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             Button(onClick = ::apply, enabled = typed != null && !busy, modifier = Modifier.fillMaxWidth().testTag("launch-apply")) { Text(applyLabel) }

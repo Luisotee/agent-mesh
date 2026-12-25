@@ -199,6 +199,9 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
 
 /** The CLIs whose send sends now while the agent works, until the host's settings arrive (the daemon's `app.send_now` default). */
 val DEFAULT_SEND_NOW = setOf("claude", "agy")
@@ -214,9 +217,9 @@ fun isReadOnlyDevice(s: HostState): Boolean = s.daemon?.actor?.class_ == ActorCl
 
 /** Why the composer is off, or empty when it is on. */
 fun promptRefusal(agent: Agent, readOnly: Boolean): String = when {
-    readOnly -> "This device is read-only: it can read the conversation, not type into the agent."
+    readOnly -> t("This device is read-only: it can read the conversation, not type into the agent.")
     agent.state == AgentState.AGENT_STATE_EXITED || agent.state == AgentState.AGENT_STATE_RETIRED || (agent.terminalId.isEmpty() && agent.adoptedPid == 0) ->
-        "The agent has stopped. Bring it back from its details (⋯) to go on where it was."
+        t("The agent has stopped. Bring it back from its details (⋯) to go on where it was.")
     else -> ""
 }
 
@@ -409,30 +412,30 @@ fun ChatTab(
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (!chat.transcript.supported) {
                         Text(
-                            "${cliName(agent.kind)} keeps no record the app can read. Its terminal shows the conversation.",
+                            t("{cli} keeps no record the app can read. Its terminal shows the conversation.", "cli" to cliName(agent.kind)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("chat-unsupported"),
                         )
-                        TextButton(onClick = openTerminal) { Text("Open the terminal") }
+                        TextButton(onClick = openTerminal) { Text(t("Open the terminal")) }
                     } else if (!chat.loaded && chat.error.isEmpty()) {
-                        SkeletonLines("Loading the conversation", Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("chat-loading"), lines = 5)
+                        SkeletonLines(t("Loading the conversation"), Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("chat-loading"), lines = 5)
                     }
                     if (chat.error.isNotEmpty()) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("chat-error")) {
-                            Text("Couldn't read the conversation: ${chat.error}", Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { sync.sync() }) { Text("Try again") }
+                            Text(t("Couldn't read the conversation: {error}", "error" to chat.error), Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { sync.sync() }) { Text(t("Try again")) }
                         }
                     }
                     if (messagesFailed) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("messages-failed")) {
-                            Text("The mesh's messages didn't load.", Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = runtime::reloadMessages, Modifier.testTag("reload-messages")) { Text("Try again") }
+                            Text(t("The mesh's messages didn't load."), Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = runtime::reloadMessages, Modifier.testTag("reload-messages")) { Text(t("Try again")) }
                         }
                     }
                     if (chat.loaded && chat.transcript.supported && !chat.transcript.atStart) {
-                        TextButton(onClick = ::loadEarlier, enabled = !chat.earlierBusy, modifier = Modifier.testTag("load-earlier")) { Text(if (chat.earlierBusy) "Loading…" else "Load earlier") }
+                        TextButton(onClick = ::loadEarlier, enabled = !chat.earlierBusy, modifier = Modifier.testTag("load-earlier")) { Text(if (chat.earlierBusy) t("Loading…") else t("Load earlier")) }
                     }
                     if (chat.loaded && chat.transcript.supported && entries.isEmpty()) {
-                        Text("Nothing said yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
+                        Text(t("Nothing said yet."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
                     }
                 }
             }
@@ -441,7 +444,7 @@ fun ChatTab(
                 val seen by animateFloatAsState(if (talks && chosenAt >= 0 && i > chosenAt) 0.28f else 1f, if (reduced) snap() else tween(200), label = "goes")
                 Column(motionItem(glide = false).alpha(seen)) {
                     if (i == wentBefore) wentLine()
-                    if (i == chosenAt) MarkedLine { Text(if (talks) "You\u2019ll be back here" else "Files go back to here", style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = LocalTone.current.color) }
+                    if (i == chosenAt) MarkedLine { Text(if (talks) t("You\u2019ll be back here") else t("Files go back to here"), style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = LocalTone.current.color) }
                     // The agent's disc, name and time head what it says and does, up to the user's next word.
                     val head = speaks(e) && (i == 0 || !speaks(entries[i - 1]) || (e as? Entry.Chat)?.block is Block.Assistant && ((entries[i - 1] as? Entry.Chat)?.block !is Block.Assistant))
                     AgentSide(agent, head = head, speaks = speaks(e), atMs = (e as? Entry.Chat)?.block?.at?.takeIf { it > 0 }?.minus(screen.clockSkewMs) ?: 0L, now = now) {
@@ -472,7 +475,7 @@ fun ChatTab(
                 onClick = { stick = true; scope.launch { if (reduced) list.scrollToItem(tail) else list.animateScrollToItem(tail); list.scrollBy(1_000_000f) } },
                 modifier = Modifier.testTag("jump-to-latest"),
                 icon = { Icon(Lucide.ArrowDown, null, Modifier.size(18.dp)) }, containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background,
-                text = { Text(if (unseen == 1) "1 new" else "$unseen new") },
+                text = { Text(tn("1 new", "{n} new", unseen)) },
             )
         }
         }
@@ -502,15 +505,15 @@ fun ChatTab(
 
 /** What a queued prompt waits for, as the host says (`QueuedPrompt.held`). */
 private fun heldText(held: String): String = when (held) {
-    "working" -> "Sent when it finishes its turn"
-    "starting" -> "Sent once it has started"
-    "at_prompt" -> "Sent once the prompt in its terminal is answered"
-    "limited" -> "Sent once it is off its usage limit"
-    "stopped" -> "Sent when it runs again"
-    "draft" -> "Held: its input box holds a draft. Clear it in the terminal, or send this anyway"
-    "typing" -> "Held: someone is typing in its terminal"
-    "no_box" -> "Held: its screen shows no input box (a dialog may be open in the terminal)"
-    else -> "Queued: sent when it is idle"
+    "working" -> t("Sent when it finishes its turn")
+    "starting" -> t("Sent once it has started")
+    "at_prompt" -> t("Sent once the prompt in its terminal is answered")
+    "limited" -> t("Sent once it is off its usage limit")
+    "stopped" -> t("Sent when it runs again")
+    "draft" -> t("Held: its input box holds a draft. Clear it in the terminal, or send this anyway")
+    "typing" -> t("Held: someone is typing in its terminal")
+    "no_box" -> t("Held: its screen shows no input box (a dialog may be open in the terminal)")
+    else -> t("Queued: sent when it is idle")
 }
 
 /**
@@ -557,10 +560,10 @@ private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<Queu
     over?.let { p ->
         AlertDialog(
             onDismissRequest = { over = null },
-            title = { Text("Send over the draft?") },
-            text = { Text("Its input box holds this draft: \u201c${p.heldText}\u201d. Sending clears it and types your prompt instead. The draft is lost.", Modifier.testTag("send-anyway-draft")) },
-            confirmButton = { TextButton(onClick = { over = null; sendAnyway(p) }, Modifier.testTag("send-anyway-confirm")) { Text("Send anyway") } },
-            dismissButton = { TextButton(onClick = { over = null }) { Text("Cancel") } },
+            title = { Text(t("Send over the draft?")) },
+            text = { Text(t("Its input box holds this draft: \u201c{draft}\u201d. Sending clears it and types your prompt instead. The draft is lost.", "draft" to p.heldText), Modifier.testTag("send-anyway-draft")) },
+            confirmButton = { TextButton(onClick = { over = null; sendAnyway(p) }, Modifier.testTag("send-anyway-confirm")) { Text(t("Send anyway")) } },
+            dismissButton = { TextButton(onClick = { over = null }) { Text(t("Cancel")) } },
         )
     }
     fun take(p: QueuedPrompt, edit: Boolean) {
@@ -572,7 +575,7 @@ private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<Queu
                 val got = runtime.connectedApi().withdrawPrompt(agentId, p.id)
                 runtime.noteWithdrawn(agentId, p.id)
                 // Taken back into the box. A prompt the host typed just before is no longer there to take.
-                if (edit && got != null) draft.fillPrompt(got.text, staged) else if (edit) note("It was already sent.")
+                if (edit && got != null) draft.fillPrompt(got.text, staged) else if (edit) note(t("It was already sent."))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -596,9 +599,9 @@ private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<Queu
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(heldText(p.held), Modifier.weight(1f, fill = false).testTag("queued-held"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (canTake) {
-                        if (p.held == "draft" && p.heldText.isNotEmpty()) TextButton(onClick = { over = p }, Modifier.testTag("queued-anyway-${p.id}")) { Text("Send anyway", style = MaterialTheme.typography.labelSmall) }
-                        if (canFill) IconButton(onClick = { take(p, edit = true) }, Modifier.size(48.dp).testTag("queued-edit-${p.id}")) { Icon(Lucide.Pencil, "Take it back to edit", Modifier.size(16.dp)) }
-                        IconButton(onClick = { take(p, edit = false) }, Modifier.size(48.dp).testTag("queued-drop-${p.id}")) { Icon(Lucide.X, "Take it back", Modifier.size(16.dp)) }
+                        if (p.held == "draft" && p.heldText.isNotEmpty()) TextButton(onClick = { over = p }, Modifier.testTag("queued-anyway-${p.id}")) { Text(t("Send anyway"), style = MaterialTheme.typography.labelSmall) }
+                        if (canFill) IconButton(onClick = { take(p, edit = true) }, Modifier.size(48.dp).testTag("queued-edit-${p.id}")) { Icon(Lucide.Pencil, t("Take it back to edit"), Modifier.size(16.dp)) }
+                        IconButton(onClick = { take(p, edit = false) }, Modifier.size(48.dp).testTag("queued-drop-${p.id}")) { Icon(Lucide.X, t("Take it back"), Modifier.size(16.dp)) }
                     }
                 }
             }
@@ -629,18 +632,18 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when (o.state) {
-                    OutState.Sending -> "Sending\u2026"
-                    OutState.Waiting -> "Not connected: sent when it is back"
-                    OutState.Sent -> "Sent"
-                    OutState.Failed -> "Not sent: ${o.error}"
+                    OutState.Sending -> t("Sending\u2026")
+                    OutState.Waiting -> t("Not connected: sent when it is back")
+                    OutState.Sent -> t("Sent")
+                    OutState.Failed -> t("Not sent: {error}", "error" to o.error)
                 },
                 Modifier.weight(1f, fill = false).testTag("outgoing-state"), style = MaterialTheme.typography.labelSmall,
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (canTake && (failed || waiting)) {
-                if (failed) TextButton(onClick = onRetry, Modifier.testTag("outgoing-retry")) { Text("Retry", style = MaterialTheme.typography.labelSmall) }
-                if (canFill) IconButton(onClick = onEdit, Modifier.size(48.dp).testTag("outgoing-edit")) { Icon(Lucide.Pencil, "Take it back to edit", Modifier.size(16.dp)) }
-                IconButton(onClick = onDrop, Modifier.size(48.dp).testTag("outgoing-drop")) { Icon(Lucide.X, "Drop it", Modifier.size(16.dp)) }
+                if (failed) TextButton(onClick = onRetry, Modifier.testTag("outgoing-retry")) { Text(t("Retry"), style = MaterialTheme.typography.labelSmall) }
+                if (canFill) IconButton(onClick = onEdit, Modifier.size(48.dp).testTag("outgoing-edit")) { Icon(Lucide.Pencil, t("Take it back to edit"), Modifier.size(16.dp)) }
+                IconButton(onClick = onDrop, Modifier.size(48.dp).testTag("outgoing-drop")) { Icon(Lucide.X, t("Drop it"), Modifier.size(16.dp)) }
             }
         }
     }
@@ -662,7 +665,7 @@ private fun PromptComposer(
     // every CLI: the host knows whose interrupt key it has, and its refusal of another's is shown.
     val working = agent.state == AgentState.AGENT_STATE_WORKING || agent.state == AgentState.AGENT_STATE_UNKNOWN || atPrompt
     // It stopped after all, or had by the time the host answered.
-    LaunchedEffect(working, error) { if (!working && error == NOT_STOPPED) error = "" }
+    LaunchedEffect(working, error) { if (!working && error == notStoppedText()) error = "" }
     val canStop = agent.adoptedPid == 0
     // Files the prompt names (uploaded at the pick, so Send is quick); the box may be empty when one is attached. The
     // screen holds them beside the draft, so the chat↔terminal toggle doesn't lose them.
@@ -697,7 +700,7 @@ private fun PromptComposer(
             try {
                 for (uri in uris) {
                     // The read can be a multi-MB document (from a cloud provider: a network fetch): never on the main thread.
-                    val picked = withContext(Dispatchers.IO) { readPicked(context, uri) } ?: throw IllegalArgumentException("That file couldn't be read.")
+                    val picked = withContext(Dispatchers.IO) { readPicked(context, uri) } ?: throw IllegalArgumentException(t("That file couldn't be read."))
                     val problem = attachProblem(picked.bytes.size.toLong())
                     if (problem.isNotEmpty()) throw IllegalArgumentException(problem)
                     val path = runtime.connectedApi().addAttachment(agent.id, attachName(picked.name, picked.type), picked.bytes)
@@ -797,11 +800,11 @@ private fun PromptComposer(
         }
         else {
             val key = when (e.key) {
-                Key.DirectionDown -> "ArrowDown"
-                Key.DirectionUp -> "ArrowUp"
-                Key.Tab -> "Tab"
-                Key.Enter, Key.NumPadEnter -> "Enter"
-                Key.Escape -> "Escape"
+                Key.DirectionDown -> en("ArrowDown")
+                Key.DirectionUp -> en("ArrowUp")
+                Key.Tab -> en("Tab")
+                Key.Enter, Key.NumPadEnter -> en("Enter")
+                Key.Escape -> en("Escape")
                 else -> ""
             }
             val top = items.getOrNull(minOf(active, items.size - 1))
@@ -833,7 +836,7 @@ private fun PromptComposer(
         runtime.say(agent.id, body, now)
         // Only what was typed can be a command: an attachment line comes first and never starts with `/`.
         val cmd = invoked(splitRefs(body).second, commands)
-        if (cmd != null && opensDialog(cmd.command, cmd.args)) commandNote = "That command opens a dialog in the terminal, which the chat can't show."
+        if (cmd != null && opensDialog(cmd.command, cmd.args)) commandNote = t("That command opens a dialog in the terminal, which the chat can't show.")
     }
     // [byButton]: the send button, which still queues a `/command` (those are for the agent's idle prompt).
     fun send(now: Boolean = false, byButton: Boolean = false) {
@@ -853,7 +856,7 @@ private fun PromptComposer(
         error = ""
         scope.launch {
             try {
-                if (!runtime.connectedApi().interruptAgent(agent.id)) error = NOT_STOPPED
+                if (!runtime.connectedApi().interruptAgent(agent.id)) error = notStoppedText()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -866,23 +869,23 @@ private fun PromptComposer(
     confirming?.let { body ->
         AlertDialog(
             onDismissRequest = { confirming = null },
-            title = { Text("End the session?") },
-            text = { Text("${body.trim()} ends ${shortName(agent)}'s CLI (or signs it out). A message to it later brings it back, in a new conversation.", Modifier.testTag("end-session-why")) },
-            confirmButton = { TextButton(onClick = { confirming = null; commit(body, confirmingNow) }, Modifier.testTag("end-session-confirm")) { Text("End it") } },
-            dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
+            title = { Text(t("End the session?")) },
+            text = { Text(t("{command} ends {name}'s CLI (or signs it out). A message to it later brings it back, in a new conversation.", "command" to body.trim(), "name" to shortName(agent)), Modifier.testTag("end-session-why")) },
+            confirmButton = { TextButton(onClick = { confirming = null; commit(body, confirmingNow) }, Modifier.testTag("end-session-confirm")) { Text(t("End it")) } },
+            dismissButton = { TextButton(onClick = { confirming = null }) { Text(t("Cancel")) } },
         )
     }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (atPrompt && why.isEmpty()) {
             Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("It waits at a prompt in its terminal.", Modifier.weight(1f).testTag("prompt-at-prompt"), style = MaterialTheme.typography.bodyMedium, color = rail.needText)
-                if (agent.adoptedPid == 0) TextButton(onClick = openTerminal) { Text("Open the terminal") }
+                Text(t("It waits at a prompt in its terminal."), Modifier.weight(1f).testTag("prompt-at-prompt"), style = MaterialTheme.typography.bodyMedium, color = rail.needText)
+                if (agent.adoptedPid == 0) TextButton(onClick = openTerminal) { Text(t("Open the terminal")) }
             }
         }
         if (suggested) Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.SuggestionChip(onClick = ::takeSuggestion, label = { Text(suggestion, maxLines = 2, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f, fill = false).testTag("use-suggestion"))
-            IconButton(onClick = { dismissed = suggestion }, Modifier.size(48.dp).testTag("dismiss-suggestion")) { Icon(Lucide.X, "Drop the suggestion", Modifier.size(16.dp), tint = quiet) }
+            IconButton(onClick = { dismissed = suggestion }, Modifier.size(48.dp).testTag("dismiss-suggestion")) { Icon(Lucide.X, t("Drop the suggestion"), Modifier.size(16.dp), tint = quiet) }
         }
         if (popupOpen) CommandPopup(items, active, onPick = ::pick, loading = loadingCommands)
         if (why.isNotEmpty()) Text(why, Modifier.padding(horizontal = 12.dp, vertical = 14.dp).testTag("prompt-why"), style = MaterialTheme.typography.bodyMedium, color = quiet)
@@ -895,17 +898,17 @@ private fun PromptComposer(
                         // The name it was picked by; the host's own path is an id.
                         label = { Text(a.name, Modifier.widthIn(max = 160.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = { Thumbnail(a.path, Modifier, agentKey = "${runtime.hostId}:${agent.id}", fetch = if (connected) ({ p -> runtime.api()?.getAttachment(agent.id, p) }) else null) },
-                        trailingIcon = { Icon(Lucide.X, "Remove the file", Modifier.size(16.dp)) },
+                        trailingIcon = { Icon(Lucide.X, t("Remove the file"), Modifier.size(16.dp)) },
                     )
                 }
-                if (attaching) Skeleton(Modifier.width(96.dp).semantics { contentDescription = "Uploading the file" }.testTag("attaching"), height = 32.dp, radius = 12.dp)
+                if (attaching) Skeleton(Modifier.width(96.dp).semantics { contentDescription = t("Uploading the file") }.testTag("attaching"), height = 32.dp, radius = 12.dp)
             }
             MarkdownField(
                 draft, Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp).then(if (canAttach) Modifier.contentReceiver(receiver) else Modifier), tag = "prompt", accent = LocalTone.current.color, onKey = onKey, framed = false, formatting = false,
-                placeholder = if (isLead(agent)) "Message the lead" else "Message ${shortName(agent)}",
+                placeholder = if (isLead(agent)) t("Message the lead") else t("Message {name}", "name" to shortName(agent)),
             )
             // While it works, what is typed goes now or waits for the turn to end; the round button does the first of the two the host prefers.
-            if (canSendNow) TextButton(onClick = { send(now = !nowFirst) }, Modifier.padding(start = 6.dp).testTag(if (nowFirst) "queue" else "send-now")) { Text(if (nowFirst) "Send when its turn ends" else "Send now") }
+            if (canSendNow) TextButton(onClick = { send(now = !nowFirst) }, Modifier.padding(start = 6.dp).testTag(if (nowFirst) "queue" else "send-now")) { Text(if (nowFirst) t("Send when its turn ends") else t("Send now")) }
             Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 BoxWithConstraints(Modifier.weight(1f)) {
                     val room = maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale
@@ -917,24 +920,24 @@ private fun PromptComposer(
                     }
                 }
                 Box {
-                    IconButton(onClick = { attachMenu = true }, enabled = canAttach && !attaching, modifier = Modifier.size(48.dp).testTag("attach")) { Icon(Lucide.Paperclip, attachmentsUnsupported(agent.kind).ifEmpty { "Attach a photo or a file" }, Modifier.size(20.dp)) }
+                    IconButton(onClick = { attachMenu = true }, enabled = canAttach && !attaching, modifier = Modifier.size(48.dp).testTag("attach")) { Icon(Lucide.Paperclip, attachmentsUnsupported(agent.kind).ifEmpty { t("Attach a photo or a file") }, Modifier.size(20.dp)) }
                     Menu(attachMenu, { attachMenu = false }) {
-                        CheckItem("Photo", false, "attach-photo", Lucide.Image) { attachMenu = false; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                        CheckItem("File", false, "attach-file", Lucide.File) { attachMenu = false; files.launch(arrayOf("*/*")) }
+                        CheckItem(t("Photo"), false, "attach-photo", Lucide.Image) { attachMenu = false; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                        CheckItem(t("File"), false, "attach-file", Lucide.File) { attachMenu = false; files.launch(arrayOf("*/*")) }
                     }
                 }
                 key(agent.id) { VoiceButton(runtime, enabled = connected, draft = { draft.text.toString() }, agentId = agent.id, runId = agent.runId, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it }) }
                 // A box that is empty while the agent works has Stop where Send is; typing turns it back into Send.
-                if (asStop) SendButton(true, "Stop the agent", ::stop, !stopping && connected, "stop")
-                else SendButton(false, if (nowFirst) "Send now" else if (working) "Send when its turn ends" else "Send", { send(now = nowFirst, byButton = true) }, !blank, "send")
+                if (asStop) SendButton(true, t("Stop the agent"), ::stop, !stopping && connected, "stop")
+                else SendButton(false, if (nowFirst) t("Send now") else if (working) t("Send when its turn ends") else t("Send"), { send(now = nowFirst, byButton = true) }, !blank, "send")
             }
         }
         if (commandNote.isNotEmpty()) Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(commandNote, Modifier.weight(1f).testTag("command-note"), style = MaterialTheme.typography.bodySmall, color = quiet)
-            if (agent.adoptedPid == 0) TextButton(onClick = openTerminal) { Text("Open the terminal") }
+            if (agent.adoptedPid == 0) TextButton(onClick = openTerminal) { Text(t("Open the terminal")) }
         }
         // Offline a prompt is still sent: it is a bubble that waits, and goes when the connection is back.
-        if (why.isEmpty() && !connected) Text("Not connected. What you send goes when it is back.", Modifier.padding(horizontal = 12.dp).testTag("prompt-offline"), style = MaterialTheme.typography.bodySmall, color = quiet)
+        if (why.isEmpty() && !connected) Text(t("Not connected. What you send goes when it is back."), Modifier.padding(horizontal = 12.dp).testTag("prompt-offline"), style = MaterialTheme.typography.bodySmall, color = quiet)
         if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 12.dp).testTag("prompt-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
@@ -944,7 +947,7 @@ private class Picked(val name: String, val type: String, val bytes: ByteArray)
 
 private fun readPicked(context: Context, uri: Uri): Picked? {
     val resolver = context.contentResolver
-    var name = "file"
+    var name = "file" /* lang:ok: fallback filename */
     resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
         if (c.moveToFirst() && !c.isNull(0)) name = c.getString(0)
     }
@@ -973,7 +976,7 @@ private fun RefChips(paths: List<String>, modifier: Modifier = Modifier, agentKe
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Thumbnail(path, Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp), agentKey = agentKey, fetch = fetchThumb)
                     Text(
-                        (if (isImagePath(path)) "image: " else "file: ") + attachBase(path),
+                        if (isImagePath(path)) t("image: {name}", "name" to attachBase(path)) else t("file: {name}", "name" to attachBase(path)),
                         Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -990,7 +993,7 @@ private fun RefChips(paths: List<String>, modifier: Modifier = Modifier, agentKe
 private fun CommandPopup(items: List<AgentCommand>, active: Int, onPick: (AgentCommand) -> Unit, loading: Boolean) {
     Surface(shape = RoundedCornerShape(22.dp), color = rail.field, modifier = Modifier.fillMaxWidth().testTag("command-popup")) {
         if (loading && items.isEmpty()) {
-            SkeletonLines("Loading the commands", Modifier.padding(12.dp), lines = 2)
+            SkeletonLines(t("Loading the commands"), Modifier.padding(12.dp), lines = 2)
         } else {
             LazyColumn(Modifier.heightIn(max = 220.dp).padding(vertical = 4.dp)) {
                 items(items.size, key = { i -> "cmd-$i-${items[i].name}" }) { i ->
@@ -1003,8 +1006,8 @@ private fun CommandPopup(items: List<AgentCommand>, active: Int, onPick: (AgentC
                         Text("/${c.name}", style = MonoSmall, color = MaterialTheme.colorScheme.onSurface)
                         if (c.argumentHint.isNotEmpty()) Text(c.argumentHint, style = MonoSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(c.description, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (c.danger) Text("ends it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                        else if (c.dialog != dev.agentmesh.gen.agentmesh.v1.CommandDialog.COMMAND_DIALOG_UNSPECIFIED) Text("terminal", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (c.danger) Text(t("ends it"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                        else if (c.dialog != dev.agentmesh.gen.agentmesh.v1.CommandDialog.COMMAND_DIALOG_UNSPECIFIED) Text(t("terminal"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (c.source.isNotEmpty() && c.source != "builtin") Text(c.source, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -1022,10 +1025,10 @@ private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quot
     val context = LocalContext.current
     Menu(open, onDismiss) {
         if (whenSaid != null) Text(whenSaid, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("msg-when"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        DropdownMenuItem(text = { Text("Copy") }, onClick = { onDismiss(); copyToClipboard(context, text, "message") }, modifier = Modifier.testTag("msg-copy"))
-        if (onBack != null) DropdownMenuItem(text = { Text("Go back to here") }, onClick = { onDismiss(); onBack() }, modifier = Modifier.testTag("msg-go-back"))
-        if (quote != null) DropdownMenuItem(text = { Text("Quote in reply") }, onClick = { onDismiss(); quote(text) }, modifier = Modifier.testTag("msg-quote"))
-        DropdownMenuItem(text = { Text("Select text") }, onClick = { onDismiss(); onSelect() }, modifier = Modifier.testTag("msg-select"))
+        DropdownMenuItem(text = { Text(t("Copy")) }, onClick = { onDismiss(); copyToClipboard(context, text, t("message")) }, modifier = Modifier.testTag("msg-copy"))
+        if (onBack != null) DropdownMenuItem(text = { Text(t("Go back to here")) }, onClick = { onDismiss(); onBack() }, modifier = Modifier.testTag("msg-go-back"))
+        if (quote != null) DropdownMenuItem(text = { Text(t("Quote in reply")) }, onClick = { onDismiss(); quote(text) }, modifier = Modifier.testTag("msg-quote"))
+        DropdownMenuItem(text = { Text(t("Select text")) }, onClick = { onDismiss(); onSelect() }, modifier = Modifier.testTag("msg-select"))
     }
 }
 
@@ -1046,7 +1049,7 @@ private fun AgentSide(agent: Agent, head: Boolean, speaks: Boolean, atMs: Long, 
         Box(Modifier.width(32.dp)) { if (head) AgentAvatar(agent, workOf(agent), LocalTone.current, 32.dp) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (head) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (lead) "Lead" else shortName(agent), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(if (lead) t("Lead") else shortName(agent), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (atMs > 0) Text(messageTime(atMs, now), Modifier.testTag("chat-time"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             content()
@@ -1072,7 +1075,7 @@ private fun ChatBlock(
             val (paths, rest) = remember(block.entry.text) { splitRefs(block.entry.text) }
             Row(Modifier.fillMaxWidth(if (onBack == null) 0.86f else 1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.testTag("chat-back")) {
-                    Icon(Lucide.Undo2, "Go back to before this message", Modifier.size(18.dp), tint = if (chosen) LocalTone.current.color else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Lucide.Undo2, t("Go back to before this message"), Modifier.size(18.dp), tint = if (chosen) LocalTone.current.color else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Box(Modifier.weight(1f, fill = false)) {
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1083,7 +1086,7 @@ private fun ChatBlock(
                         ) {
                             Maybe(select) { Text(rest, Modifier.padding(horizontal = 16.dp, vertical = 11.dp), style = MaterialTheme.typography.bodyLarge) }
                         }
-                        if (block.entry.truncated) Text("… cut here", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (block.entry.truncated) Text(t("… cut here"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull, onBack) { select = true }
                 }
@@ -1091,7 +1094,7 @@ private fun ChatBlock(
         }
         // Only when the run's messages are not known yet: a line saying a message came, in place of its card.
         is Block.Mesh -> Text(
-            "From the mesh: ${tidyDoorbell(block.entry.text)}",
+            t("From the mesh: {text}", "text" to tidyDoorbell(block.entry.text)),
             Modifier.fillMaxWidth().testTag("chat-mesh"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // What the CLI wrote into the conversation itself (a background job's notification, an interrupted turn): an
@@ -1106,7 +1109,7 @@ private fun ChatBlock(
             Row(Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-assistant")) {
                     Maybe(select) { MarkdownText(block.entry.text) }
-                    if (block.entry.truncated) Text("… cut here", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (block.entry.truncated) Text(t("… cut here"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull) { select = true }
@@ -1139,7 +1142,7 @@ private fun ToolsBlock(block: Block.Tools, running: Boolean) {
     // A call that has not answered yet, in the last block while the agent works, is still running.
     val busy = running && block.calls.any { it.result == null }
     Column(Modifier.fillMaxWidth().testTag("chat-tools")) {
-        ChatLine(Lucide.Wrench, toolsSummary(block.calls, busy), open, { open = !open }) { if (busy) Skeleton(Modifier.width(40.dp).semantics { contentDescription = "Running" }.testTag("tools-running"), height = 8.dp, radius = 4.dp) }
+        ChatLine(Lucide.Wrench, toolsSummary(block.calls, busy), open, { open = !open }) { if (busy) Skeleton(Modifier.width(40.dp).semantics { contentDescription = t("Running") }.testTag("tools-running"), height = 8.dp, radius = 4.dp) }
         AnimatedVisibility(open, enter = if (reduced) EnterTransition.None else fadeIn() + expandVertically(), exit = if (reduced) ExitTransition.None else fadeOut() + shrinkVertically()) {
             Column(Modifier.fillMaxWidth().background(rail.field, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { block.calls.forEach { ToolCallRow(it) } }
         }
@@ -1148,7 +1151,7 @@ private fun ToolsBlock(block: Block.Tools, running: Boolean) {
 
 /** The lines of a tool's answer shown before Show all. */
 private const val TOOL_RESULT_LINES = 8
-private const val NOT_STOPPED = "It was told to stop, but hasn't yet: look at its terminal."
+private fun notStoppedText() = t("It was told to stop, but hasn't yet: look at its terminal.")
 
 @Composable
 private fun ChatStatusLine(runtime: HostRuntime, agentId: String, modifier: Modifier = Modifier) {
@@ -1162,7 +1165,7 @@ private fun ChatStatusLine(runtime: HostRuntime, agentId: String, modifier: Modi
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     } else {
-        Skeleton(modifier.width(120.dp).semantics { contentDescription = "Working" }.testTag("chat-status-skeleton"), height = 8.dp, radius = 4.dp)
+        Skeleton(modifier.width(120.dp).semantics { contentDescription = t("Working") }.testTag("chat-status-skeleton"), height = 8.dp, radius = 4.dp)
     }
 }
 
@@ -1174,7 +1177,7 @@ private fun ToolCallRow(call: ToolCall) {
             Text(call.input, style = MonoSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val r = call.result
-        if (r == null) Skeleton(Modifier.fillMaxWidth(0.4f).semantics { contentDescription = "Running" }, height = 10.dp)
+        if (r == null) Skeleton(Modifier.fillMaxWidth(0.4f).semantics { contentDescription = t("Running") }, height = 10.dp)
         else if (r.text.isNotEmpty()) {
             // No scroll of its own inside the chat's list (a drag that began on it would be taken from the list): a few lines, and Show all.
             var all by rememberSaveable(call.id) { mutableStateOf(false) }
@@ -1186,9 +1189,9 @@ private fun ToolCallRow(call: ToolCall) {
                     maxLines = if (all) Int.MAX_VALUE else TOOL_RESULT_LINES, overflow = TextOverflow.Ellipsis,
                     onTextLayout = { if (!all) cut = it.hasVisualOverflow },
                 )
-                if (r.truncated) Text("… cut here", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (r.truncated) Text(t("… cut here"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (all || cut) Text(
-                    if (all) "Show less" else "Show all", Modifier.clickable { all = !all }.padding(top = 6.dp).testTag("tool-result-toggle"),
+                    if (all) t("Show less") else t("Show all"), Modifier.clickable { all = !all }.padding(top = 6.dp).testTag("tool-result-toggle"),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
                 )
             }

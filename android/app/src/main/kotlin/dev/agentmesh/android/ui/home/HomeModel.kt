@@ -27,6 +27,7 @@ import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.connSentence
 import dev.agentmesh.android.ui.forScreen
+import dev.agentmesh.android.lang.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -55,7 +56,7 @@ data class HomeModel(val hosts: List<HostStatus>, val tabs: HomeTabs = HomeTabs(
 }
 
 private fun noteOf(c: ConnState): String = when (c) {
-    is ConnState.Reconnecting -> "Offline: ${c.error}"
+    is ConnState.Reconnecting -> t("Offline: {reason}", "reason" to c.error)
     is ConnState.Stopped -> connSentence(c)
     else -> ""
 }

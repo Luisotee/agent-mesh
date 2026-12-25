@@ -124,7 +124,7 @@ class HostRefresher(
             // The list stays as it was; the next tick asks again.
             if (epoch.get() == e0) {
                 waitingFailed.set(true)
-                complain(waitingComplained, "list what waits on you", e)
+                complain(waitingComplained, "list what waits on you" /* lang:ok: a log line */, e)
             }
         } finally {
             synchronized(lock) { if (waitingLoading == e0) waitingLoading = -1 }
@@ -184,7 +184,7 @@ class HostRefresher(
         } catch (e: Exception) {
             // An older host doesn't know the action; said once. The words stay as they were.
             if (epoch.get() == e0) {
-                complain(waitsComplained, "list what the idle agents wait on", e)
+                complain(waitsComplained, "list what the idle agents wait on" /* lang:ok: a log line */, e)
                 update { withoutAgentWaits(it) }
             }
         } finally {
@@ -261,7 +261,7 @@ class HostRefresher(
             throw e
         } catch (e: Exception) {
             // An older host doesn't know the action; said once. The cards stay as they were.
-            if (epoch.get() == e0) complain(permComplained, "list the permission prompts", e)
+            if (epoch.get() == e0) complain(permComplained, "list the permission prompts" /* lang:ok: a log line */, e)
         } finally {
             synchronized(lock) { if (permLoading == e0) permLoading = -1 }
             if (permAgain && epoch.get() == e0 && !stopped) {
@@ -302,7 +302,7 @@ class HostRefresher(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (epoch.get() == e0) complain(agentsComplained, "refresh the agents", e)
+            if (epoch.get() == e0) complain(agentsComplained, "refresh the agents" /* lang:ok: a log line */, e)
         }
     }
 

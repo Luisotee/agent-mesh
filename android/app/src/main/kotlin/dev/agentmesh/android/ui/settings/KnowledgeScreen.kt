@@ -1,5 +1,8 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.tr
+import dev.agentmesh.android.lang.tn
 import dev.agentmesh.android.ui.home.WithMenu
 import dev.agentmesh.android.ui.home.MenuItem
 import dev.agentmesh.android.ui.Lucide
@@ -65,19 +68,20 @@ import dev.agentmesh.gen.agentmesh.v1.SecretGrant
 import dev.agentmesh.gen.agentmesh.v1.SetSecretPolicyRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 private val slug = Regex("^[a-z0-9-]+$")
 
 /** A host's owner as its row shows it: `personal`, `work, <org>`, or `owner unknown` when none is set. */
 private fun ownerLabel(h: KnowledgeHost): String = when (h.owner) {
-    KnowledgeOwner.KNOWLEDGE_OWNER_PERSONAL -> "personal"
-    KnowledgeOwner.KNOWLEDGE_OWNER_WORK -> if (h.org.isNotEmpty()) "work, ${h.org}" else "work"
-    else -> "owner unknown"
+    KnowledgeOwner.KNOWLEDGE_OWNER_PERSONAL -> t("personal")
+    KnowledgeOwner.KNOWLEDGE_OWNER_WORK -> if (h.org.isNotEmpty()) t("work, {org}", "org" to h.org) else t("work")
+    else -> t("owner unknown")
 }
 
 /** Who wrote an entry last, as a chip: "written by agent …" for an agent's (its text is data to other agents), else "by …". */
 private fun authorBit(a: KnowledgeAuthor): String? =
-    a.by.takeIf { it.isNotEmpty() }?.let { if (a.agent) "written by $it" else "by $it" }
+    a.by.takeIf { it.isNotEmpty() }?.let { if (a.agent) t("written by {name}", "name" to it) else t("by {name}", "name" to it) }
 
 /** A service as one line, `name | port or URL | about`, and back: how the form edits the list. */
 private fun serviceLine(s: KnowledgeService): String =
@@ -93,7 +97,8 @@ private fun parseService(line: String): KnowledgeService {
 /** A host's key or sudo password as its row says it: the secret's name, and that its confirmation is stale (an agent can't use it until it is confirmed again). */
 private fun secretBit(what: String, name: String, secrets: List<SecretInfo>): String {
     val sec = secrets.firstOrNull { it.name == name }
-    return "$what: $name" + if (sec != null && sec.sshHost.isNotEmpty() && !sec.sshConfirmed) " (confirm again)" else ""
+    val bit = "$what: $name"
+    return if (sec != null && sec.sshHost.isNotEmpty() && !sec.sshConfirmed) t("{secret} (confirm again)", "secret" to bit) else bit
 }
 
 private fun kindsOf(s: String): List<String> = s.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }
@@ -184,12 +189,12 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
     // An empty store is still one to fill: only a home that does not answer (its reason shows) can't be edited.
     val usable = canAct && status?.reachable == true
     Scaffold(topBar = {
-        PageBar("Knowledge and secrets", onBack)
+        PageBar(t("Knowledge and secrets"), onBack)
     }) { pad ->
         LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("knowledge")) {
             item(key = "intro") {
                 val st = status
-                val where = if (st != null && !st.isHome && st.home.isNotEmpty()) "Stored on ${st.home}" else ""
+                val where = if (st != null && !st.isHome && st.home.isNotEmpty()) t("Stored on {home}", "home" to st.home) else ""
                 if (where.isNotEmpty()) Text(where, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             status?.reason?.takeIf { it.isNotEmpty() }?.let { r ->
@@ -200,45 +205,45 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
             }
             item(key = "services") { ServicesSection(runtime, canAct) }
             if (!loaded) {
-                if (error.isEmpty()) item(key = "loading") { SkeletonLines("Reading the knowledge", Modifier.padding(16.dp), lines = 4) }
+                if (error.isEmpty()) item(key = "loading") { SkeletonLines(t("Reading the knowledge"), Modifier.padding(16.dp), lines = 4) }
             } else if (error.isEmpty()) {
-                item(key = "guidance-head") { Header("Guidance", false, "") {} }
+                item(key = "guidance-head") { Header(t("Guidance"), false, "") {} }
                 // "All projects" is always there, even with nothing in it yet; then every project and super project that has a note.
                 val scopes = listOf("all") + guidance.map { it.scope }.filter { it != "all" }
                 items(scopes, key = { "g:$it" }) { sc ->
                     val note = guidance.firstOrNull { it.scope == sc }
                     Entry(
-                        "knowledge-guidance-${sc.replace(':', '-')}", guidanceTitle(sc), note?.body?.lineSequence()?.firstOrNull { it.isNotBlank() }?.take(80) ?: "Nothing yet.",
-                        listOfNotNull(note?.updatedBy?.takeIf { it.isNotEmpty() }), canAct, { guidanceScope = sc }, null, editLabel = if (canAct) "Edit" else "View", editAlways = true,
+                        "knowledge-guidance-${sc.replace(':', '-')}", guidanceTitle(sc), note?.body?.lineSequence()?.firstOrNull { it.isNotBlank() }?.take(80) ?: t("Nothing yet."),
+                        listOfNotNull(note?.updatedBy?.takeIf { it.isNotEmpty() }), canAct, { guidanceScope = sc }, null, editLabel = if (canAct) t("Edit") else t("View"), editAlways = true,
                     )
                 }
-                item(key = "hosts-head") { Header("Hosts (${hosts.size})", usable, "knowledge-add-host") { editing = Editing.Host(null) } }
-                if (hosts.isEmpty()) item(key = "hosts-empty") { Empty("No host yet.") }
+                item(key = "hosts-head") { Header(t("Hosts ({n})", "n" to hosts.size), usable, "knowledge-add-host") { editing = Editing.Host(null) } }
+                if (hosts.isEmpty()) item(key = "hosts-empty") { Empty(t("No host yet.")) }
                 items(hosts, key = { "h:${it.name}" }) { h ->
                     Entry(
                         "knowledge-host-${h.name}", h.name, h.about,
                         listOfNotNull(
                             (if (h.user.isNotEmpty()) "${h.user}@" else "") + h.address + (if (h.port != 0) ":${h.port}" else ""),
-                            if (h.servicesCount > 0) "${h.servicesCount} ${if (h.servicesCount == 1) "service" else "services"}" else null,
+                            if (h.servicesCount > 0) tn("{n} service", "{n} services", h.servicesCount) else null,
                             ownerLabel(h),
-                            h.sshSecret.takeIf { it.isNotEmpty() }?.let { secretBit("ssh key", it, secrets) },
-                            h.sudoSecret.takeIf { it.isNotEmpty() }?.let { secretBit("sudo", it, secrets) },
+                            h.sshSecret.takeIf { it.isNotEmpty() }?.let { secretBit(t("ssh key"), it, secrets) },
+                            h.sudoSecret.takeIf { it.isNotEmpty() }?.let { secretBit("sudo", it, secrets) /* lang:ok a command */ },
                             authorBit(h.updatedBy),
                         ),
                         canAct, { editing = Editing.Host(h) }, { deleting = AgentAction.DeleteKnowledge("host", h.name) },
                     )
                 }
-                item(key = "notes-head") { Header("Notes (${notes.size})", usable, "knowledge-add-note") { editing = Editing.Note(null) } }
-                if (notes.isEmpty()) item(key = "notes-empty") { Empty("No note yet.") }
+                item(key = "notes-head") { Header(t("Notes ({n})", "n" to notes.size), usable, "knowledge-add-note") { editing = Editing.Note(null) } }
+                if (notes.isEmpty()) item(key = "notes-empty") { Empty(t("No note yet.")) }
                 items(notes, key = { "n:${it.name}" }) { n ->
                     Entry("knowledge-note-${n.name}", n.name, n.about, listOfNotNull(authorBit(n.updatedBy)), canAct, { editing = Editing.Note(n) }, { deleting = AgentAction.DeleteKnowledge("note", n.name) })
                 }
-                item(key = "secrets-head") { Header("Secrets (${secrets.size})", usable && secretsError.isEmpty(), "knowledge-add-secret") { editing = Editing.Secret(null) } }
+                item(key = "secrets-head") { Header(t("Secrets ({n})", "n" to secrets.size), usable && secretsError.isEmpty(), "knowledge-add-secret") { editing = Editing.Secret(null) } }
                 if (secretsError.isNotEmpty()) item(key = "secrets-error") {
                     Text(secretsError, Modifier.padding(horizontal = 20.dp, vertical = 4.dp).testTag("knowledge-secrets-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                } else if (secrets.isEmpty()) item(key = "secrets-empty") { Empty("No secret yet.") }
+                } else if (secrets.isEmpty()) item(key = "secrets-empty") { Empty(t("No secret yet.")) }
                 if (status?.isHome == true && requests.isNotEmpty()) {
-                    item(key = "secretreq-head") { Header("Waiting for your approval (${requests.size})", false, "") {} }
+                    item(key = "secretreq-head") { Header(t("Waiting for your approval ({n})", "n" to requests.size), false, "") {} }
                 }
                 items(requests.filter { status?.isHome == true }, key = { "sq:${it.id}" }) { q ->
                     RequestEntry(
@@ -253,27 +258,27 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                             "knowledge-secret-${s.name}", s.name, s.about,
                             listOfNotNull(
                                 s.kind,
-                                s.sshHost.takeIf { it.isNotEmpty() }?.let { (if (s.kind == "sudo") "sudo on $it" else "ssh to $it") + if (s.sshConfirmed) "" else ": confirm again" },
+                                s.sshHost.takeIf { it.isNotEmpty() }?.let { (if (s.kind == "sudo") t("sudo on {host}", "host" to it) else t("ssh to {host}", "host" to it)).let { use -> if (s.sshConfirmed) use else t("{use}: confirm again", "use" to use) } },
                                 s.allowList.takeIf { it.isNotEmpty() }?.joinToString(", "),
-                                s.runOnNamesList.takeIf { it.isNotEmpty() }?.let { "also on ${it.joinToString(", ")}" },
+                                s.runOnNamesList.takeIf { it.isNotEmpty() }?.let { t("also on {hosts}", "hosts" to it.joinToString(", ")) },
                                 // A home viewer revokes pairs one by one below; anyone else sees the summary here.
-                                if (status?.isHome == true) null else s.grantsList.takeIf { it.isNotEmpty() }?.joinToString("; ") { g -> "approved: ${grantLabel(g)} on ${if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId}" },
-                                s.lastUsedBy.takeIf { it.isNotEmpty() }?.let { "last used by $it" },
+                                if (status?.isHome == true) null else s.grantsList.takeIf { it.isNotEmpty() }?.joinToString("; ") { g -> t("approved: {grant} on {host}", "grant" to grantLabel(g), "host" to if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId) },
+                                s.lastUsedBy.takeIf { it.isNotEmpty() }?.let { t("last used by {name}", "name" to it) },
                             ),
                             // An ssh key is a multi-line PEM: it is set with `mesh secret set --kind ssh_key`, not replaced from a single-line field.
-                            canAct, if (s.kind == "ssh_key") null else ({ editing = Editing.Secret(s) }), { deleting = AgentAction.DeleteKnowledge("secret", s.name) }, editLabel = "Replace the value",
+                            canAct, if (s.kind == "ssh_key") null else ({ editing = Editing.Secret(s) }), { deleting = AgentAction.DeleteKnowledge("secret", s.name) }, editLabel = t("Replace the value"),
                             // What may use a secret is set on the home host only (`SetSecretPolicy`): never offered where it would fail.
                             onPolicy = if (canAct && status?.isHome == true) ({ editing = Editing.Policy(s) }) else null,
                         )
                     }
                     if (status?.isHome == true && canAct) {
                         s.grantsList.forEach { g ->
-                            val where = (if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId) +
-                                (if (g.repo.isEmpty() && g.dir.isEmpty()) " in a scratch directory" else "") +
-                                (if (g.decidedBy.isNotEmpty()) ", by ${g.decidedBy}" else "")
+                            var where = if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId
+                            if (g.repo.isEmpty() && g.dir.isEmpty()) where = t("{where} in a scratch directory", "where" to where)
+                            if (g.decidedBy.isNotEmpty()) where = t("{where}, by {name}", "where" to where, "name" to g.decidedBy)
                             item(key = "s:${s.name}:g:${g.repo}:${g.branch}:${g.program}:${g.hostDaemonId}:${g.dir}") {
                                 GrantRow(
-                                    "knowledge-grant-${s.name}", "${grantLabel(g)} on $where",
+                                    "knowledge-grant-${s.name}", t("{grant} on {where}", "grant" to grantLabel(g), "where" to where),
                                     onRevoke = { scope.launch { try { runtime.awaitApi().revokeSecretGrant(s.name, g); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } } },
                                 )
                             }
@@ -299,7 +304,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
 private fun Header(title: String, canAdd: Boolean, tag: String, onAdd: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { SectionHeader(title) }
-        if (canAdd) TextButton(onClick = onAdd, Modifier.heightIn(min = 48.dp).testTag(tag)) { Text("Add") }
+        if (canAdd) TextButton(onClick = onAdd, Modifier.heightIn(min = 48.dp).testTag(tag)) { Text(t("Add")) }
     }
 }
 
@@ -307,7 +312,7 @@ private fun Header(title: String, canAdd: Boolean, tag: String, onAdd: () -> Uni
 private fun Empty(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Entry(tag: String, name: String, about: String, bits: List<String>, canAct: Boolean, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, editLabel: String = "Edit", editAlways: Boolean = false, onPolicy: (() -> Unit)? = null) {
+private fun Entry(tag: String, name: String, about: String, bits: List<String>, canAct: Boolean, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, editLabel: String = t("Edit"), editAlways: Boolean = false, onPolicy: (() -> Unit)? = null) {
     val edit = onEdit?.takeIf { canAct || editAlways }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (edit != null) Modifier.clickable(onClickLabel = editLabel, onClick = edit) else Modifier).padding(start = 20.dp, end = 4.dp).testTag(tag),
@@ -321,32 +326,36 @@ private fun Entry(tag: String, name: String, about: String, bits: List<String>, 
         val delete = onDelete?.takeIf { canAct }
         if (delete != null || onPolicy != null) WithMenu({ d ->
             if (edit != null) MenuItem(editLabel, Lucide.Pencil, tag = "$tag-edit") { d(); edit() }
-            if (onPolicy != null) MenuItem("What may use it", Lucide.Shield, tag = "$tag-policy") { d(); onPolicy() }
-            if (delete != null) MenuItem("Delete…", Lucide.Trash, tag = "$tag-delete") { d(); delete() }
-        }) { open -> IconButton(open, Modifier.size(48.dp).testTag("$tag-more")) { Icon(Lucide.Ellipsis, "More for $name", Modifier.size(20.dp)) } }
+            if (onPolicy != null) MenuItem(t("What may use it"), Lucide.Shield, tag = "$tag-policy") { d(); onPolicy() }
+            if (delete != null) MenuItem(t("Delete…"), Lucide.Trash, tag = "$tag-delete") { d(); delete() }
+        }) { open -> IconButton(open, Modifier.size(48.dp).testTag("$tag-more")) { Icon(Lucide.Ellipsis, t("More for {name}", "name" to name), Modifier.size(20.dp)) } }
     }
 }
 
 /** A pending secret use request on the home host: what asks, where, and Approve / Decline. */
 /** A grant as the user reads it: a released-code grant names its repo, branch and script, a path grant its directory. */
 private fun grantLabel(g: SecretGrant): String =
-    if (g.repo.isNotEmpty()) "${g.program} of ${g.repo} (released on ${g.branch})" else g.program + (if (g.dir.isNotEmpty()) " in ${g.dir}" else "")
+    if (g.repo.isNotEmpty()) t("{program} of {repo} (released on {branch})", "program" to g.program, "repo" to g.repo, "branch" to g.branch)
+    else if (g.dir.isNotEmpty()) t("{program} in {dir}", "program" to g.program, "dir" to g.dir) else g.program
 
 @Composable
 private fun RequestEntry(tag: String, q: SecretUseRequest, onApprove: () -> Unit, onDecline: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text("${q.name}: ${q.program}", style = MaterialTheme.typography.bodyMedium)
-            val dir = when {
-                q.repo.isNotEmpty() -> ", released code of ${q.repo} (${q.branch})"
-                q.dir.isNotEmpty() -> " in ${q.dir}"
-                else -> " in a scratch directory"
+            var who = q.by
+            if (q.hostName.isNotEmpty()) who = t("{who} on {host}", "who" to who, "host" to q.hostName)
+            who = when {
+                q.repo.isNotEmpty() -> t("{who}, released code of {repo} ({branch})", "who" to who, "repo" to q.repo, "branch" to q.branch)
+                q.dir.isNotEmpty() -> t("{who} in {dir}", "who" to who, "dir" to q.dir)
+                else -> t("{who} in a scratch directory", "who" to who)
             }
-            val where = (q.by + (if (q.hostName.isNotEmpty()) " on ${q.hostName}" else "") + dir + (if (q.injectAs.isNotEmpty()) " as ${q.injectAs}" else "")).trim()
+            if (q.injectAs.isNotEmpty()) who = t("{who} as {name}", "who" to who, "name" to q.injectAs)
+            val where = who.trim()
             Text(listOf(where, q.why).filter { it.isNotEmpty() }.joinToString(". "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onClick = onApprove, Modifier.heightIn(min = 48.dp).testTag("$tag-approve")) { Text("Approve") }
-        TextButton(onClick = onDecline, Modifier.heightIn(min = 48.dp).testTag("$tag-decline")) { Text("Decline") }
+        TextButton(onClick = onApprove, Modifier.heightIn(min = 48.dp).testTag("$tag-approve")) { Text(t("Approve")) }
+        TextButton(onClick = onDecline, Modifier.heightIn(min = 48.dp).testTag("$tag-decline")) { Text(t("Decline")) }
     }
 }
 
@@ -354,8 +363,8 @@ private fun RequestEntry(tag: String, q: SecretUseRequest, onApprove: () -> Unit
 @Composable
 private fun GrantRow(tag: String, label: String, onRevoke: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 32.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-        Text("Approved: $label", Modifier.weight(1f).padding(vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = onRevoke, Modifier.heightIn(min = 48.dp).testTag("$tag-revoke")) { Text("Revoke") }
+        Text(t("Approved: {grant}", "grant" to label), Modifier.weight(1f).padding(vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = onRevoke, Modifier.heightIn(min = 48.dp).testTag("$tag-revoke")) { Text(t("Revoke")) }
     }
 }
 
@@ -392,9 +401,9 @@ private fun FormDialog(title: String, hint: String, valid: Boolean, onClose: () 
                     }
                 },
                 enabled = valid && !busy, modifier = Modifier.heightIn(min = 48.dp).testTag("knowledge-save"),
-            ) { Text("Save") }
+            ) { Text(t("Save")) }
         },
-        dismissButton = { TextButton(onClick = { if (!busy) onClose() }, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { if (!busy) onClose() }, Modifier.heightIn(min = 48.dp)) { Text(t("Cancel")) } },
     )
 }
 
@@ -420,7 +429,7 @@ private fun HostDialog(runtime: HostRuntime, initial: KnowledgeHost?, onClose: (
     var owner by remember { mutableStateOf(initial?.owner?.takeIf { it == KnowledgeOwner.KNOWLEDGE_OWNER_PERSONAL || it == KnowledgeOwner.KNOWLEDGE_OWNER_WORK } ?: KnowledgeOwner.KNOWLEDGE_OWNER_UNSPECIFIED) }
     var org by remember { mutableStateOf(initial?.org ?: "") }
     FormDialog(
-        if (initial != null) "Edit ${initial.name}" else "Add a host", "A server your agents may need to reach. No password or key goes here: those are secrets.",
+        if (initial != null) t("Edit {name}", "name" to initial.name) else t("Add a host"), t("A server your agents may need to reach. No password or key goes here: those are secrets."),
         valid = slug.matches(name) && address.isNotBlank() && (port.isEmpty() || port.all(Char::isDigit)) && (owner != KnowledgeOwner.KNOWLEDGE_OWNER_WORK || (org.isNotBlank() && org.length <= 64 && '`' !in org)), onClose = onClose,
         save = {
             runtime.awaitApi().setKnowledgeHost(
@@ -436,20 +445,20 @@ private fun HostDialog(runtime: HostRuntime, initial: KnowledgeHost?, onClose: (
             onSaved()
         },
     ) {
-        Field("Name (lowercase, digits, dashes)", name, { name = it }, "knowledge-name", enabled = initial == null)
+        Field(t("Name (lowercase, digits, dashes)"), name, { name = it }, "knowledge-name", enabled = initial == null)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((value, label) in listOf(KnowledgeOwner.KNOWLEDGE_OWNER_UNSPECIFIED to "Unknown", KnowledgeOwner.KNOWLEDGE_OWNER_PERSONAL to "Personal", KnowledgeOwner.KNOWLEDGE_OWNER_WORK to "Work")) {
-                FilterChip(selected = owner == value, onClick = { owner = value }, label = { Text(label) }, modifier = Modifier.testTag("knowledge-owner-$label"))
+            for ((value, label) in listOf(KnowledgeOwner.KNOWLEDGE_OWNER_UNSPECIFIED to en("Unknown"), KnowledgeOwner.KNOWLEDGE_OWNER_PERSONAL to en("Personal"), KnowledgeOwner.KNOWLEDGE_OWNER_WORK to en("Work"))) {
+                FilterChip(selected = owner == value, onClick = { owner = value }, label = { Text(tr(label)) }, modifier = Modifier.testTag("knowledge-owner-$label"))
             }
         }
-        if (owner == KnowledgeOwner.KNOWLEDGE_OWNER_WORK) Field("Organisation", org, { org = it }, "knowledge-org")
-        Field("Address", address, { address = it }, "knowledge-address")
-        Field("User", user, { user = it }, "knowledge-user")
-        Field("Port (empty is 22)", port, { port = it }, "knowledge-port", numeric = true)
-        Field("About (one line)", about, { about = it }, "knowledge-about")
-        Field("Services (one per line: name | port or URL | about)", services, { services = it }, "knowledge-services", singleLine = false)
-        Field("Notes (Markdown)", notes, { notes = it }, "knowledge-notes", singleLine = false)
-        Field("Told to (CLIs; empty is claude, agy, opencode)", kinds, { kinds = it }, "knowledge-kinds")
+        if (owner == KnowledgeOwner.KNOWLEDGE_OWNER_WORK) Field(t("Organisation"), org, { org = it }, "knowledge-org")
+        Field(t("Address"), address, { address = it }, "knowledge-address")
+        Field(t("User"), user, { user = it }, "knowledge-user")
+        Field(t("Port (empty is 22)"), port, { port = it }, "knowledge-port", numeric = true)
+        Field(t("About (one line)"), about, { about = it }, "knowledge-about")
+        Field(t("Services (one per line: name | port or URL | about)"), services, { services = it }, "knowledge-services", singleLine = false)
+        Field(t("Notes (Markdown)"), notes, { notes = it }, "knowledge-notes", singleLine = false)
+        Field(t("Told to (CLIs; empty is claude, agy, opencode)"), kinds, { kinds = it }, "knowledge-kinds")
     }
 }
 
@@ -460,17 +469,17 @@ private fun NoteDialog(runtime: HostRuntime, initial: KnowledgeNote?, onClose: (
     var body by remember { mutableStateOf(initial?.body ?: "") }
     var kinds by remember { mutableStateOf(initial?.kindsList?.joinToString(", ") ?: "") }
     FormDialog(
-        if (initial != null) "Edit ${initial.name}" else "Add a note", "Guidance that is not a host: how you want something done. No secret goes here.",
+        if (initial != null) t("Edit {name}", "name" to initial.name) else t("Add a note"), t("Guidance that is not a host: how you want something done. No secret goes here."),
         valid = slug.matches(name) && body.isNotBlank(), onClose = onClose,
         save = {
             runtime.awaitApi().setKnowledgeNote(KnowledgeNote.newBuilder().setName(name).setAbout(about.trim()).setBody(body).addAllKinds(kindsOf(kinds)).build())
             onSaved()
         },
     ) {
-        Field("Name (lowercase, digits, dashes)", name, { name = it }, "knowledge-name", enabled = initial == null)
-        Field("About (one line)", about, { about = it }, "knowledge-about")
-        Field("Note (Markdown)", body, { body = it }, "knowledge-body", singleLine = false)
-        Field("Told to (CLIs; empty is claude, agy, opencode)", kinds, { kinds = it }, "knowledge-kinds")
+        Field(t("Name (lowercase, digits, dashes)"), name, { name = it }, "knowledge-name", enabled = initial == null)
+        Field(t("About (one line)"), about, { about = it }, "knowledge-about")
+        Field(t("Note (Markdown)"), body, { body = it }, "knowledge-body", singleLine = false)
+        Field(t("Told to (CLIs; empty is claude, agy, opencode)"), kinds, { kinds = it }, "knowledge-kinds")
     }
 }
 
@@ -482,8 +491,8 @@ private fun SecretDialog(runtime: HostRuntime, initial: SecretInfo?, onClose: ()
     var about by remember { mutableStateOf(initial?.about ?: "") }
     var value by remember { mutableStateOf("") }
     FormDialog(
-        if (initial != null) "Replace the value of ${initial.name}" else "Add a secret",
-        "The value is kept encrypted on the host that holds your knowledge and is never shown again. Agents use it through the host; they never read it.",
+        if (initial != null) t("Replace the value of {name}", "name" to initial.name) else t("Add a secret"),
+        t("The value is kept encrypted on the host that holds your knowledge and is never shown again. Agents use it through the host; they never read it."),
         valid = slug.matches(name) && value.length >= (if (kind == "sudo") 1 else 8), onClose = onClose,
         save = {
             runtime.awaitApi().setSecret(name, kind, about.trim(), value)
@@ -491,15 +500,15 @@ private fun SecretDialog(runtime: HostRuntime, initial: SecretInfo?, onClose: ()
             onSaved()
         },
     ) {
-        Field("Name (lowercase, digits, dashes)", name, { name = it }, "knowledge-name", enabled = initial == null)
+        Field(t("Name (lowercase, digits, dashes)"), name, { name = it }, "knowledge-name", enabled = initial == null)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Kind", style = MaterialTheme.typography.bodySmall)
+            Text(t("Kind"), style = MaterialTheme.typography.bodySmall)
             listOf("env", "file", "sudo").forEach { k ->
                 OutlinedButton(onClick = { kind = k }, enabled = initial == null && kind != k, modifier = Modifier.heightIn(min = 48.dp).testTag("knowledge-kind-$k")) { Text(k) }
             }
         }
-        Field(if (initial != null) "About (empty keeps the current one)" else "About", about, { about = it }, "knowledge-about")
-        Field(if (kind == "sudo") "Sudo password (one line; after saving, name its host in What may use it)" else "Value (at least 8 characters)", value, { value = it }, "knowledge-value", password = kind != "file", singleLine = kind != "file")
+        Field(if (initial != null) t("About (empty keeps the current one)") else t("About"), about, { about = it }, "knowledge-about")
+        Field(if (kind == "sudo") t("Sudo password (one line; after saving, name its host in What may use it)") else t("Value (at least 8 characters)"), value, { value = it }, "knowledge-value", password = kind != "file", singleLine = kind != "file")
     }
 }
 
@@ -525,8 +534,8 @@ private fun PolicyDialog(runtime: HostRuntime, secret: SecretInfo, onClose: () -
         else -> host.trim()
     }
     FormDialog(
-        "What may use ${secret.name}",
-        "Only the programs listed here, on the host that holds the secret, may be run with it.",
+        t("What may use {name}", "name" to secret.name),
+        t("Only the programs listed here, on the host that holds the secret, may be run with it."),
         valid = true, onClose = onClose,
         save = {
             runtime.awaitApi().setSecretPolicy(
@@ -546,36 +555,36 @@ private fun PolicyDialog(runtime: HostRuntime, secret: SecretInfo, onClose: () -
             onSaved()
         },
     ) {
-        Field("About (empty keeps the current one)", about, { about = it }, "knowledge-policy-about")
+        Field(t("About (empty keeps the current one)"), about, { about = it }, "knowledge-policy-about")
         if (ssh) {
             Text(
-                if (secret.sshHost.isNotEmpty()) "Confirmed for ${secret.sshHost}" + (if (secret.boundTo.isNotEmpty()) " (${secret.boundTo})" else "") + "." else "Not confirmed for a host yet: name one below.",
+                if (secret.sshHost.isNotEmpty()) if (secret.boundTo.isNotEmpty()) t("Confirmed for {host} ({bound}).", "host" to secret.sshHost, "bound" to secret.boundTo) else t("Confirmed for {host}.", "host" to secret.sshHost) else t("Not confirmed for a host yet: name one below."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (secret.sshHost.isEmpty()) {
-                Field("Host in the store (user@address:port)", host, { host = it }, "knowledge-policy-host")
+                Field(t("Host in the store (user@address:port)"), host, { host = it }, "knowledge-policy-host")
             }
             if (secret.sshHost.isNotEmpty() && !secret.sshConfirmed) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = reconfirm, onCheckedChange = { reconfirm = it }, modifier = Modifier.testTag("knowledge-policy-reconfirm"))
                     Text(
-                        if (secret.kind == "sudo") "The host's entry or the password changed: confirm the password for the host as it is now" else "The host's entry changed: confirm the key for it as it is now",
+                        if (secret.kind == "sudo") t("The host's entry or the password changed: confirm the password for the host as it is now") else t("The host's entry changed: confirm the key for it as it is now"),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
         } else {
-            Field("Programs that may run with it (one absolute path per line)", allow, { allow = it }, "knowledge-policy-allow", singleLine = false)
-            Field("Environment variable of the value", injectAs, { injectAs = it }, "knowledge-policy-inject")
-            Field("Other environment (NAME=value, one per line; not secret)", env, { env = it }, "knowledge-policy-env", singleLine = false)
+            Field(t("Programs that may run with it (one absolute path per line)"), allow, { allow = it }, "knowledge-policy-allow", singleLine = false)
+            Field(t("Environment variable of the value"), injectAs, { injectAs = it }, "knowledge-policy-inject")
+            Field(t("Other environment (NAME=value, one per line; not secret)"), env, { env = it }, "knowledge-policy-env", singleLine = false)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = leadsApprove, onCheckedChange = { leadsApprove = it }, modifier = Modifier.testTag("knowledge-policy-leads-approve"))
                 Text(
-                    "Leads may approve released code: a run's lead may approve, as you do, a repo's script run from a clean checkout at a commit on the repo's default branch. You are told of each approval and can revoke it here.",
+                    t("Leads may approve released code: a run's lead may approve, as you do, a repo's script run from a clean checkout at a commit on the repo's default branch. You are told of each approval and can revoke it here."),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
-        Field("Used by (CLIs, comma separated; empty is claude, agy and opencode)", kinds, { kinds = it }, "knowledge-policy-kinds")
+        Field(t("Used by (CLIs, comma separated; empty is claude, agy and opencode)"), kinds, { kinds = it }, "knowledge-policy-kinds")
     }
 }

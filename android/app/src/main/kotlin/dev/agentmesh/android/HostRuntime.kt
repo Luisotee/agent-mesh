@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import dev.agentmesh.android.derive.startAtWork
 import dev.agentmesh.android.hosts.Host
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.hosts.HostRepository
 import dev.agentmesh.android.net.ApiException
 import dev.agentmesh.android.net.ConnectionSink
@@ -72,10 +73,10 @@ private const val CLOSED_AT_ONCE = 30
 private const val CLOSED_BESIDE = 6
 
 /** The plan or question the action is about was answered meanwhile (by the lead or on another device). */
-class AlreadyAnswered(message: String = "This was already answered") : Exception(message)
+class AlreadyAnswered(message: String = t("This was already answered")) : Exception(message)
 
 /** The host isn't connected, so an action that would be sent now can't be (and isn't kept to be sent on a later connection). */
-class NotConnected : Exception("Not connected to the host")
+class NotConnected : Exception(t("Not connected to the host"))
 
 /** The agent has no plan or question waiting for an answer, so there is nothing for this action to answer. */
 class NothingToAnswer(message: String) : Exception(message)
@@ -147,10 +148,10 @@ class HostRuntime(
     val host: Host? get() = repo.get(hostId)
 
     private fun buildApi(): MeshApi {
-        val h = host ?: throw RouteException("this host was removed")
-        if (h.routes.isEmpty()) throw RouteException("this host has no route")
+        val h = host ?: throw RouteException(t("this host was removed"))
+        if (h.routes.isEmpty()) throw RouteException(t("this host has no route"))
         // A token the Keystore can no longer open (a restored backup, a new lock screen) is the user's to re-enter.
-        if (repo.token(hostId) == null) throw RouteException("this device can't read the saved token: edit the host and enter it again")
+        if (repo.token(hostId) == null) throw RouteException(t("this device can't read the saved token: edit the host and enter it again"))
         // The route that last worked, then the others in order: one that can't be used at all (a bad address) is
         // skipped here, so it doesn't stop the host while another route would do.
         var firstError: RouteException? = null
@@ -327,7 +328,7 @@ class HostRuntime(
     suspend fun startProject(text: String, c: dev.agentmesh.android.derive.DraftChoice, place: dev.agentmesh.gen.agentmesh.v1.CheckPlaceResponse, name: String): String {
         val api = connectedApi()
         val msg = text.trim()
-        require(msg.isNotEmpty()) { "Write the first message." }
+        require(msg.isNotEmpty()) { t("Write the first message.") }
         val run = api.startRun(dev.agentmesh.android.derive.titleOf(msg), autoTitle = true)
         try {
             prepareRun(api, run.id, c)
@@ -433,7 +434,7 @@ class HostRuntime(
                             val answered = kotlinx.coroutines.withTimeoutOrNull(dev.agentmesh.android.chat.SEND_TIMEOUT_MS) { call.await() to true }
                             if (answered == null) {
                                 call.cancel()
-                                changeOne(id) { it.with(state = dev.agentmesh.android.chat.OutState.Failed, error = "No answer from the host in ${dev.agentmesh.android.chat.SEND_TIMEOUT_MS / 1000} s: it may or may not have this: look in the chat before sending it again.") }
+                                changeOne(id) { it.with(state = dev.agentmesh.android.chat.OutState.Failed, error = t("No answer from the host in {s} s: it may or may not have this: look in the chat before sending it again.", "s" to dev.agentmesh.android.chat.SEND_TIMEOUT_MS / 1000)) }
                                 return@withLock
                             }
                             val q = answered.first
@@ -545,17 +546,17 @@ class HostRuntime(
         }
     }
 
-    suspend fun setSetting(key: String, value: Value): Setting = checkNotNull(current) { "not connected" }.setSetting(key, value).also { s ->
+    suspend fun setSetting(key: String, value: Value): Setting = checkNotNull(current) { t("not connected") }.setSetting(key, value).also { s ->
         _state.update { it.copy(settings = it.settings + (s.key to s)) }
     }
 
-    suspend fun resetSetting(key: String): Setting = checkNotNull(current) { "not connected" }.resetSetting(key).also { s ->
+    suspend fun resetSetting(key: String): Setting = checkNotNull(current) { t("not connected") }.resetSetting(key).also { s ->
         _state.update { it.copy(settings = it.settings + (s.key to s)) }
     }
 
     /** Asks a released, service-managed host about a newer version ([check]) or installs it ([force]); meshd restarts itself. */
     suspend fun updateDaemon(check: Boolean = false, force: Boolean = false): UpdateDaemonResponse =
-        checkNotNull(current) { "not connected" }.updateDaemon(check, force)
+        checkNotNull(current) { t("not connected") }.updateDaemon(check, force)
 
     // ── What the user does: each is an action of the registry, and its stored message joins the state at once ──
 
@@ -569,7 +570,7 @@ class HostRuntime(
     suspend fun awaitReady(timeoutMs: Long = 15_000): Boolean =
         withTimeoutOrNull(timeoutMs) { _state.first { it.conn is ConnState.Ready } } != null
 
-    private fun live(): MeshApi = current ?: throw IllegalStateException("Not connected to the host")
+    private fun live(): MeshApi = current ?: throw IllegalStateException(t("Not connected to the host"))
 
     /**
      * The client for something the user just did, when the connection is ready now, and [NotConnected] at once when it
@@ -599,7 +600,7 @@ class HostRuntime(
     suspend fun startDraft(d: dev.agentmesh.android.derive.DraftSpec, text: String, c: dev.agentmesh.android.derive.DraftChoice): dev.agentmesh.android.derive.DraftStart {
         val api = connectedApi()
         val msg = text.trim()
-        require(msg.isNotEmpty()) { "Write the first message." }
+        require(msg.isNotEmpty()) { t("Write the first message.") }
         val plain = d.role == dev.agentmesh.android.derive.DraftRole.Agent
         val worker = d.role == dev.agentmesh.android.derive.DraftRole.Worker
         val kind = c.kind.ifEmpty { d.kind }
@@ -703,10 +704,10 @@ class HostRuntime(
 
     /** Why the conversation of [agentId] can't be relied on right now, or null when it can. */
     private fun notLoaded(s: HostState, agentId: String): String? {
-        val a = s.agents[agentId] ?: return if (s.synced) "That agent isn't on the host any more." else "Not synced with the host yet."
-        if (!s.synced) return "Not synced with the host yet."
-        if (a.runId in s.messagesFailed) return "Couldn't load this agent's messages. Open the app to answer there."
-        if (!historyKnown(s, a)) return "Still loading this agent's messages. Try again in a moment."
+        val a = s.agents[agentId] ?: return if (s.synced) t("That agent isn't on the host any more.") else t("Not synced with the host yet.")
+        if (!s.synced) return t("Not synced with the host yet.")
+        if (a.runId in s.messagesFailed) return t("Couldn't load this agent's messages. Open the app to answer there.")
+        if (!historyKnown(s, a)) return t("Still loading this agent's messages. Try again in a moment.")
         return null
     }
 
@@ -729,7 +730,7 @@ class HostRuntime(
             }
             // The author wrote another plan or question since: what the user read is not what waits now.
             if (msgs.any { it.from.id == agentId && (it.type == MessageType.MESSAGE_TYPE_PLAN || it.type == MessageType.MESSAGE_TYPE_QUESTION) && dev.agentmesh.android.store.isBefore(ask, it) }) {
-                throw AlreadyAnswered("${s.agents[agentId]?.name ?: "The agent"} sent a newer plan or question since: open it to read it first")
+                throw AlreadyAnswered(t("{name} sent a newer plan or question since: open it to read it first", "name" to (s.agents[agentId]?.name ?: t("The agent"))))
             }
             if (msgs.any { it.toId == agentId && it.type == MessageType.MESSAGE_TYPE_ANSWER && dev.agentmesh.android.store.isBefore(ask, it) }) throw AlreadyAnswered()
             if (listed == null) notLoaded(s, agentId)?.let { throw NotLoaded(it) }
@@ -738,7 +739,7 @@ class HostRuntime(
         notLoaded(s, agentId)?.let { throw NotLoaded(it) }
         val ask = msgs.filter { it.from.id == agentId && (it.type == MessageType.MESSAGE_TYPE_PLAN || it.type == MessageType.MESSAGE_TYPE_QUESTION) }
             .maxWithOrNull(dev.agentmesh.android.store.MessageOrder)
-            ?: throw NothingToAnswer("${s.agents[agentId]?.name ?: "The agent"} has no plan or question waiting for an answer, so nothing was sent.")
+            ?: throw NothingToAnswer(t("{name} has no plan or question waiting for an answer, so nothing was sent.", "name" to (s.agents[agentId]?.name ?: t("The agent"))))
         if (msgs.any { it.toId == agentId && it.type == MessageType.MESSAGE_TYPE_ANSWER && dev.agentmesh.android.store.isBefore(ask, it) }) throw AlreadyAnswered()
         return ask
     }

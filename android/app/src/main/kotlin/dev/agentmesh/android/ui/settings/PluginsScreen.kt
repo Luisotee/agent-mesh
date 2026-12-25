@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.lang.tn
 import dev.agentmesh.android.ui.PageBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import dev.agentmesh.gen.agentmesh.v1.Plugin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /**
  * The host's plugins (the same as `mesh plugin`): what each adds and where an installed one came from, a remove for the installed
@@ -87,14 +89,14 @@ fun PluginsScreen(runtime: HostRuntime, onBack: () -> Unit) {
         }
     }
     Scaffold(topBar = {
-        PageBar("Plugins", onBack)
+        PageBar(t("Plugins"), onBack)
     }) { pad ->
         LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("plugins")) {
             if (canAct) item(key = "install") {
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(source, { source = it }, Modifier.fillMaxWidth().testTag("plugin-source"), label = { Text("Git URL") }, singleLine = true)
-                    OutlinedTextField(ref, { ref = it }, Modifier.fillMaxWidth().testTag("plugin-ref"), label = { Text("Branch, tag or commit (optional)") }, singleLine = true)
-                    OutlinedButton(onClick = ::install, enabled = !installing && source.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp).testTag("plugin-install")) { Text("Install") }
+                    OutlinedTextField(source, { source = it }, Modifier.fillMaxWidth().testTag("plugin-source"), label = { Text(t("Git URL")) }, singleLine = true)
+                    OutlinedTextField(ref, { ref = it }, Modifier.fillMaxWidth().testTag("plugin-ref"), label = { Text(t("Branch, tag or commit (optional)")) }, singleLine = true)
+                    OutlinedButton(onClick = ::install, enabled = !installing && source.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp).testTag("plugin-install")) { Text(t("Install")) }
                 }
             }
             if (error.isNotEmpty()) item(key = "error") {
@@ -102,25 +104,25 @@ fun PluginsScreen(runtime: HostRuntime, onBack: () -> Unit) {
             }
             val list = plugins
             if (list == null) {
-                if (error.isEmpty()) item(key = "loading") { SkeletonLines("Reading the plugins", Modifier.padding(16.dp), lines = 3) }
+                if (error.isEmpty()) item(key = "loading") { SkeletonLines(t("Reading the plugins"), Modifier.padding(16.dp), lines = 3) }
             } else {
-                item(key = "head") { SectionHeader("Installed (${list.size})") }
+                item(key = "head") { SectionHeader(t("Installed ({n})", "n" to list.size)) }
                 items(list, key = { it.name }) { p ->
                     Row(Modifier.fillMaxWidth().padding(start = 20.dp).testTag("plugin-${p.name}"), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                             Text(p.name, style = MaterialTheme.typography.bodyLarge)
                             if (p.description.isNotEmpty()) Text(p.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             val bits = buildList {
-                                if (p.builtin) add("Built in")
-                                if (p.skillsCount > 0) add("${p.skillsCount} ${if (p.skillsCount == 1) "skill" else "skills"}")
-                                if (p.profilesCount > 0) add("${p.profilesCount} ${if (p.profilesCount == 1) "profile" else "profiles"}")
+                                if (p.builtin) add(t("Built in"))
+                                if (p.skillsCount > 0) add(tn("{n} skill", "{n} skills", p.skillsCount))
+                                if (p.profilesCount > 0) add(tn("{n} profile", "{n} profiles", p.profilesCount))
                                 if (p.source.isNotEmpty()) add(p.source)
                                 if (p.commit.isNotEmpty()) add(p.commit.take(7))
                             }
                             if (bits.isNotEmpty()) Text(bits.joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (p.error.isNotEmpty()) Text("Not loaded: ${p.error}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                            if (p.error.isNotEmpty()) Text(t("Not loaded: {error}", "error" to p.error), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                         }
-                        if (canAct && !p.builtin) TextButton(onClick = { removing = AgentAction.RemovePlugin(p.name) }, Modifier.heightIn(min = 48.dp).testTag("plugin-remove-${p.name}")) { Text("Remove…") }
+                        if (canAct && !p.builtin) TextButton(onClick = { removing = AgentAction.RemovePlugin(p.name) }, Modifier.heightIn(min = 48.dp).testTag("plugin-remove-${p.name}")) { Text(t("Remove…")) }
                     }
                 }
             }

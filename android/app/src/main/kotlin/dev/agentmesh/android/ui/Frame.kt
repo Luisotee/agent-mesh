@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import dev.agentmesh.android.lang.t
 
 /** A screen over a project's work: its head on [ground], and the [body] a sheet with round shoulders under it. */
 @Composable
@@ -45,7 +46,7 @@ fun SheetFrame(ground: Color, modifier: Modifier = Modifier, head: @Composable C
 @Composable
 fun HeadRow(beside: Boolean, onBack: () -> Unit, content: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = if (beside) 16.dp else 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (!beside) IconButton(onClick = onBack, Modifier.size(48.dp).testTag("back")) { Icon(Lucide.ArrowLeft, "Back", Modifier.size(22.dp)) }
+        if (!beside) IconButton(onClick = onBack, Modifier.size(48.dp).testTag("back")) { Icon(Lucide.ArrowLeft, t("Back"), Modifier.size(22.dp)) }
         content()
     }
 }
@@ -55,6 +56,6 @@ fun HeadRow(beside: Boolean, onBack: () -> Unit, content: @Composable RowScope.(
 @Composable
 fun PageBar(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) = TopAppBar(
     title = { Text(title, style = MaterialTheme.typography.headlineSmall) }, actions = actions,
-    navigationIcon = { IconButton(onClick = onBack, Modifier.testTag("back")) { Icon(Lucide.ArrowLeft, "Back", Modifier.size(22.dp)) } },
+    navigationIcon = { IconButton(onClick = onBack, Modifier.testTag("back")) { Icon(Lucide.ArrowLeft, t("Back"), Modifier.size(22.dp)) } },
     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background),
 )

@@ -1,5 +1,7 @@
 package dev.agentmesh.android.net
 
+import dev.agentmesh.android.lang.t
+
 import com.connectrpc.Code
 import dev.agentmesh.android.store.ConnState
 import dev.agentmesh.android.store.Frame
@@ -32,8 +34,8 @@ interface ConnectionSink {
     fun log(line: String)
 }
 
-private class StreamEnded(val reason: String) : Exception("the host ended the stream: ${reason.ifEmpty { "no reason given" }}")
-private class StreamClosed : Exception("the event stream closed")
+private class StreamEnded(val reason: String) : Exception(t("the host ended the stream: {reason}", "reason" to (reason.ifEmpty { t("no reason given") })))
+private class StreamClosed : Exception(t("the event stream closed"))
 
 /**
  * One host's connection (docs/apps.md, "Protocols and lifecycle"):
@@ -121,12 +123,12 @@ class HostConnection(
         val client = try {
             api()
         } catch (e: RouteException) {
-            throw ConfigError(e.message ?: "this route can't be used")
+            throw ConfigError(e.message ?: t("this route can't be used"))
         }
         val hello = withTimeout(helloTimeoutMs) { client.hello() }
         if (gen != generation.get()) return@coroutineScope
         if (hello.protocolVersion != PROTOCOL_VERSION) {
-            throw Incompatible("the host speaks protocol ${hello.protocolVersion}, this app ${PROTOCOL_VERSION}: update the older side")
+            throw Incompatible(t("the host speaks protocol {host}, this app {app}: update the older side", "host" to hello.protocolVersion, "app" to PROTOCOL_VERSION))
         }
         sink.onHello(hello)
         val daemon = hello.daemonId
@@ -151,11 +153,11 @@ class HostConnection(
             val hello = try {
                 withTimeout(helloTimeoutMs) { client.hello() }
             } catch (e: TimeoutCancellationException) {
-                throw ApiException(Code.DEADLINE_EXCEEDED, "no answer to the heartbeat", e)
+                throw ApiException(Code.DEADLINE_EXCEEDED, t("no answer to the heartbeat"), e)
             }
             sink.onHello(hello)
             // Another daemon behind the same address: what this stream carries is about the old one. Start over.
-            if (hello.daemonId != daemon) throw ApiException(Code.UNAVAILABLE, "the daemon at this address changed", null)
+            if (hello.daemonId != daemon) throw ApiException(Code.UNAVAILABLE, t("the daemon at this address changed"), null)
             if (first && gen == generation.get()) {
                 first = false
                 acked = true
@@ -179,8 +181,8 @@ class HostConnection(
             // The relay no longer accepts this device's client token (the relay's secret changed, or the pairing was undone). That token
             // belongs to the relay route alone: another route may still work, so stop only once every route was refused.
             relayRefusal(e)?.code == "auth" ->
-                if (relayRefusals.incrementAndGet() >= routeCount().coerceAtLeast(1)) stopWith(ConnState.Reason.Auth, "$message. Pair with the host again.")
-                else retryLater("$message (pair with the host again to use this route)", expected = false)
+                if (relayRefusals.incrementAndGet() >= routeCount().coerceAtLeast(1)) stopWith(ConnState.Reason.Auth, t("{reason}. Pair with the host again.", "reason" to message))
+                else retryLater(t("{reason} (pair with the host again to use this route)", "reason" to message), expected = false)
             e is ApiException && e.code == Code.FAILED_PRECONDITION ->
                 // From Hello this is a protocol mismatch ("upgrade the client").
                 stopWith(if (Regex("protocol", RegexOption.IGNORE_CASE).containsMatchIn(message)) ConnState.Reason.Incompatible else ConnState.Reason.Config, message)

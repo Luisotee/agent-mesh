@@ -11,16 +11,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.lang.t
 
 /** The connection's own log (what it did and why), newest last: where to look when a host won't connect. */
 @Composable
 fun LogScreen(runtime: HostRuntime, onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     Scaffold(topBar = {
-        PageBar("Connection log", onBack)
+        PageBar(t("Connection log"), onBack)
     }) { pad ->
         if (state.log.isEmpty()) {
-            Text("Nothing yet.", Modifier.padding(pad).padding(16.dp))
+            Text(t("Nothing yet."), Modifier.padding(pad).padding(16.dp))
         } else {
             LazyColumn(Modifier.padding(pad).fillMaxSize(), reverseLayout = true) {
                 items(state.log.asReversed()) {

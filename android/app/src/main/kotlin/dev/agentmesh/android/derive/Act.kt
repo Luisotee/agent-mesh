@@ -1,5 +1,8 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.tr
+
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
@@ -45,7 +48,7 @@ fun actOf(a: Agent, wait: AgentWait?, asks: Boolean, busy: Boolean = false): Act
 }
 
 /** The parts of a worker's task, as the ring round its disc counts them. */
-val STEPS = listOf("plan", "build", "review", "checks")
+val STEPS = listOf(en("plan"), en("build"), en("review"), en("checks"))
 
 /** Which of [STEPS] a worker's task is in, all of them behind it once it is done; null for any other agent, which has no such task. */
 fun stepOf(a: Agent): Int? {
@@ -61,13 +64,13 @@ fun stepOf(a: Agent): Int? {
 
 /** A lead as its project's tile shows it, the most pressing first. */
 enum class LeadMark(private val one: String, private val many: String = one) {
-    Need("needs you", "need you"), Failed("failed"), Working("working"),
+    Need(en("needs you"), en("need you")), Failed(en("failed")), Working(en("working")),
     /** Nothing to do: before those that go on by themselves, so that it isn't lost in the number after the badges. */
-    Idle("idle"),
-    Held("at a limit"), Waiting("waiting for something else");
+    Idle(en("idle")),
+    Held(en("at a limit")), Waiting(en("waiting for something else"));
 
     /** After "1 lead" or "3 leads". */
-    fun said(n: Int): String = if (n == 1) one else many
+    fun said(n: Int): String = tr(if (n == 1) one else many)
 }
 
 fun leadMark(l: LeadItem): LeadMark {

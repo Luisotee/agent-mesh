@@ -1,8 +1,11 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.languageLocale
+import dev.agentmesh.android.lang.t
+
 import dev.agentmesh.android.store.ActivityItem
 import dev.agentmesh.android.store.toMillis
-import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tn
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -88,29 +91,29 @@ private fun ended(a: Agent) = a.state == AgentState.AGENT_STATE_EXITED || a.stat
 
 /** What an agent does, in a word or two, for its row. */
 fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean, who: String = wait?.from.orEmpty()): String = when {
-    asks || a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.parentId.isEmpty() -> "Needs you"
-    a.state == AgentState.AGENT_STATE_STARTING || comesBack(a) -> "Starting"
+    asks || a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.parentId.isEmpty() -> t("Needs you")
+    a.state == AgentState.AGENT_STATE_STARTING || comesBack(a) -> t("Starting")
     // Of no kind: what it waits on is not known yet, and it keeps the word of its turn.
     a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_IDLE && wait?.kind == AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED -> when (workOf(a)) {
-        Act.Review -> "Reviewing"
-        Act.Research -> "Researching"
-        Act.Answer -> "Reading"
-        Act.Plan -> "Planning"
-        Act.Fix -> "Fixing"
-        Act.Check -> "Checks"
-        else -> "Building"
+        Act.Review -> t("Reviewing")
+        Act.Research -> t("Researching")
+        Act.Answer -> t("Reading")
+        Act.Plan -> t("Planning")
+        Act.Fix -> t("Fixing")
+        Act.Check -> t("Checks")
+        else -> t("Building")
     }
-    a.state == AgentState.AGENT_STATE_LIMITED -> "At a limit"
-    a.state == AgentState.AGENT_STATE_ERROR -> "Failed"
-    a.state == AgentState.AGENT_STATE_UNKNOWN -> "Quiet for a while"
-    ended(a) && a.executorId.isNotEmpty() -> "Planned"
-    a.state == AgentState.AGENT_STATE_RETIRED -> "Retired"
-    a.state == AgentState.AGENT_STATE_NEEDS_INPUT -> "Waiting for its lead"
+    a.state == AgentState.AGENT_STATE_LIMITED -> t("At a limit")
+    a.state == AgentState.AGENT_STATE_ERROR -> t("Failed")
+    a.state == AgentState.AGENT_STATE_UNKNOWN -> t("Quiet for a while")
+    ended(a) && a.executorId.isNotEmpty() -> t("Planned")
+    a.state == AgentState.AGENT_STATE_RETIRED -> t("Retired")
+    a.state == AgentState.AGENT_STATE_NEEDS_INPUT -> t("Waiting for its lead")
     // Idle: the few words of the desktop's `doing`; its chat's head has the whole sentence.
     a.state == AgentState.AGENT_STATE_IDLE -> when (wait?.kind) {
-        AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> "Needs you"
-        AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND -> "Waiting on a background job"
-        AgentWaitKind.AGENT_WAIT_KIND_DECLARED -> "Waiting"
+        AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> t("Needs you")
+        AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND -> t("Waiting on a background job")
+        AgentWaitKind.AGENT_WAIT_KIND_DECLARED -> t("Waiting")
         AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> when {
             wait.from == "user" -> t("Waiting on you")
             who.isEmpty() -> t("Waiting for an answer")
@@ -124,8 +127,8 @@ fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean, who: String = wait?.fr
         AgentWaitKind.AGENT_WAIT_KIND_NEXT_TASK -> t("Next task queued")
         AgentWaitKind.AGENT_WAIT_KIND_CONTINUING -> t("Continuing")
         AgentWaitKind.AGENT_WAIT_KIND_NO_REPORT -> t("No report yet")
-        AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> "Finished"
-        else -> "Idle"
+        AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> t("Finished")
+        else -> t("Idle")
     }
     else -> statusSentence(a)
 }
@@ -137,11 +140,11 @@ fun leadWords(a: Agent, wait: AgentWait?, busy: Int, who: String): String = if (
 fun askText(w: Waiting): String {
     val body = w.message?.body.orEmpty().lineSequence().map { it.trim().trimStart('#', '>', '-', '*').trim() }.firstOrNull { it.isNotEmpty() }.orEmpty().replace("**", "").replace("`", "")
     return when (w.kind) {
-        WaitingKind.Plan -> "The plan is ready, say yes or change it"
-        WaitingKind.Question -> body.ifEmpty { "Has a question" }
-        WaitingKind.Input -> w.detail.ifEmpty { w.agent.stateDetail }.ifEmpty { "Stopped at a prompt" }
-        WaitingKind.Pr -> "Pull request ${w.detail} is ready to merge"
-        WaitingKind.Lead -> "Another lead asks to take this over"
+        WaitingKind.Plan -> t("The plan is ready, say yes or change it")
+        WaitingKind.Question -> body.ifEmpty { t("Has a question") }
+        WaitingKind.Input -> w.detail.ifEmpty { w.agent.stateDetail }.ifEmpty { t("Stopped at a prompt") }
+        WaitingKind.Pr -> t("Pull request {pr} is ready to merge", "pr" to w.detail)
+        WaitingKind.Lead -> t("Another lead asks to take this over")
     }
 }
 
@@ -162,7 +165,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
     fun walk(rows: List<WorkerRow>, depth: Int) { for (w in rows) { put(w.agent, depth); w.helpers.forEach { put(it, depth + 1) }; walk(w.workers, depth + 1) } }
     walk(r.workers, 0)
     r.helpers.forEach { put(it, 0) }
-    fun who(a: Agent?) = if (a == null || a.id == leader?.id) "Lead" else shortName(a)
+    fun who(a: Agent?) = if (a == null || a.id == leader?.id) en("Lead") else shortName(a)
     val first = asks.firstOrNull()
     val told = if (first != null) null else {
         val ids = (r.agents().map { it.id } + listOfNotNull(leader?.id)).toSet()
@@ -173,9 +176,9 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
         first != null -> LeadLine(who(first.agent), askText(first), true, (first.message?.createdAt?.toMillis() ?: first.agent.lastActivityMillis()) - h.skewMs)
         told != null && told.atMs >= (if (r.run.hasHeadlineAt()) r.run.headlineAt.toMillis() else 0L) ->
             LeadLine(who(h.side.agents[told.notice.agentId]), tidyDoorbell(told.notice.body).lineSequence().first(), false, told.atMs - h.skewMs)
-        r.run.headline.isNotBlank() -> LeadLine("Lead", r.run.headline.lineSequence().first(), false, r.run.headlineAt.toMillis() - h.skewMs)
+        r.run.headline.isNotBlank() -> LeadLine(en("Lead"), r.run.headline.lineSequence().first(), false, r.run.headlineAt.toMillis() - h.skewMs)
         // A working lead with nothing told: no time, its frames would change it several times a second.
-        else -> LeadLine("", leader?.let { leadWords(it, wait, busy, who) } ?: "No agent yet", false, if (isWorking(leader) || leader?.let(::comesBack) == true) 0L else r.last - h.skewMs)
+        else -> LeadLine("", leader?.let { leadWords(it, wait, busy, who) } ?: t("No agent yet"), false, if (isWorking(leader) || leader?.let(::comesBack) == true) 0L else r.last - h.skewMs)
     }
     return LeadItem(r, line, asks.size, fresh = r.run.newsSeq > r.run.readSeq, busy = live.count { it.working && waits[it.agent.id]?.reported != true }, agents = live.distinctBy { it.agent.id }, done = done.distinctBy { it.agent.id }, wait = wait, who = who)
 }
@@ -269,10 +272,10 @@ data class HomeTabs(val tabs: List<ProjectTab>, /** The projects with nothing go
 }
 
 /** "02:01" today, "Yesterday", "Mon" within the week, else "3 Dec". */
-fun shortWhen(atMs: Long, nowMs: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault(), locale: java.util.Locale = java.util.Locale.getDefault()): String {
+fun shortWhen(atMs: Long, nowMs: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault(), locale: java.util.Locale = languageLocale()): String {
     if (atMs <= 0) return ""
     val at = java.time.Instant.ofEpochMilli(atMs).atZone(zone)
     val days = java.time.temporal.ChronoUnit.DAYS.between(at.toLocalDate(), java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate())
-    val pattern = when { days <= 0 -> return java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale).apply { timeZone = java.util.TimeZone.getTimeZone(zone) }.format(java.util.Date(atMs)); days == 1L -> return "Yesterday"; days < 7 -> "EEE"; else -> "d MMM" }
+    val pattern = when { days <= 0 -> return java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale).apply { timeZone = java.util.TimeZone.getTimeZone(zone) }.format(java.util.Date(atMs)); days == 1L -> return t("Yesterday"); days < 7 -> "EEE" /* lang:ok: a date format pattern */; else -> "d MMM" /* lang:ok: a date format pattern */ }
     return at.format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale))
 }

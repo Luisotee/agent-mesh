@@ -36,6 +36,7 @@ import dev.agentmesh.gen.agentmesh.v1.ConnectorAccess
 import dev.agentmesh.gen.agentmesh.v1.ConnectorAccount
 import dev.agentmesh.gen.agentmesh.v1.SetConnectorAccessRequest
 import kotlinx.coroutines.CancellationException
+import dev.agentmesh.android.lang.t
 
 /** The rules of every project that has none of its own (`ConnectorAccess.project_id`). */
 private const val OTHERS = "*"
@@ -43,12 +44,12 @@ private const val OTHERS = "*"
 /** An account given by its id, which no rename changes. */
 private fun ref(a: ConnectorAccount) = "id:${a.id}"
 
-internal fun projectLabel(x: ConnectorAccess) = if (x.projectId == OTHERS) "Every other project" else repoName(x.path) + if (x.here) "" else " on ${x.host}"
+internal fun projectLabel(x: ConnectorAccess) = if (x.projectId == OTHERS) t("Every other project") else if (x.here) repoName(x.path) else t("{repo} on {host}", "repo" to repoName(x.path), "host" to x.host)
 
 /** What a rule lets a project do, in a few words. */
 internal fun accessWords(x: ConnectorAccess, services: List<Connector>): String {
-    val what = if (x.servicesCount == 0) "everything" else x.servicesList.joinToString(", ") { s -> services.firstOrNull { it.service == s }?.title ?: s }
-    return listOfNotNull(what, "only reads".takeIf { x.readOnly }, "sends mail without asking".takeIf { x.sendMail }).joinToString(", ")
+    val what = if (x.servicesCount == 0) t("everything") else x.servicesList.joinToString(", ") { s -> services.firstOrNull { it.service == s }?.title ?: s }
+    return listOfNotNull(what, t("only reads").takeIf { x.readOnly }, t("sends mail without asking").takeIf { x.sendMail }).joinToString(", ")
 }
 
 /** One account (the desktop's `service-account.tsx`): its name, the projects whose agents may use it, and signing it in again or out. */
@@ -75,12 +76,12 @@ internal fun ServiceAccountDialog(
     if (leaving) {
         AlertDialog(
             onDismissRequest = { if (!busy) leaving = false },
-            title = { Text(if (account.connected) "Sign ${account.name} out?" else "Forget ${account.name}?") },
+            title = { Text(if (account.connected) t("Sign {name} out?", "name" to account.name) else t("Forget {name}?", "name" to account.name)) },
             text = {
                 Column {
                     Text(
-                        if (account.connected) "Agents can no longer use it, on any of your hosts. Projects that use it get an error, never another account in its place."
-                        else "This also drops which projects may use it. A project named on no other account then uses those of every other project.",
+                        if (account.connected) t("Agents can no longer use it, on any of your hosts. Projects that use it get an error, never another account in its place.")
+                        else t("This also drops which projects may use it. A project named on no other account then uses those of every other project."),
                     )
                     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = small)
                 }
@@ -89,9 +90,9 @@ internal fun ServiceAccountDialog(
                 TextButton(
                     onClick = { scope.act({ busy = it }, { error = it }) { onChange(runtime.awaitApi().disconnectConnector(ref(account), !account.connected)); onClose() } },
                     Modifier.heightIn(min = 48.dp).testTag("service-disconnect-confirm"), enabled = !busy,
-                ) { Text(if (account.connected) "Sign out" else "Forget") }
+                ) { Text(if (account.connected) t("Sign out") else t("Forget")) }
             },
-            dismissButton = { TextButton(onClick = { leaving = false }, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { leaving = false }, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text(t("Cancel")) } },
         )
         return
     }
@@ -100,34 +101,34 @@ internal fun ServiceAccountDialog(
         title = { Text(account.address.ifEmpty { account.name }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Agents name the account they act as by its short name.", style = small, color = dim)
-                Input("Name", name, "service-account-name") { name = it }
+                Text(t("Agents name the account they act as by its short name."), style = small, color = dim)
+                Input(t("Name"), name, "service-account-name") { name = it }
                 TextButton(
                     onClick = { scope.act({ busy = it }, { error = it }) { runtime.awaitApi().renameConnectorAccount(ref(account), name.trim()); onChange("") } },
                     Modifier.heightIn(min = 48.dp).testTag("service-rename"), enabled = !busy && name.isNotBlank() && name.trim() != account.name,
-                ) { Text("Rename") }
-                Text("Projects that may use it", style = MaterialTheme.typography.titleSmall)
-                Text("A project named here or on another account uses only the accounts it is named on.", style = small, color = dim)
-                if (access.isEmpty()) Text("None yet: no agent can use this account.", style = small)
+                ) { Text(t("Rename")) }
+                Text(t("Projects that may use it"), style = MaterialTheme.typography.titleSmall)
+                Text(t("A project named here or on another account uses only the accounts it is named on."), style = small, color = dim)
+                if (access.isEmpty()) Text(t("None yet: no agent can use this account."), style = small)
                 access.forEach { x ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(projectLabel(x), style = MaterialTheme.typography.bodyMedium)
                             Text(accessWords(x, services), style = small, color = dim)
                         }
-                        TextButton(onClick = { rule = x }, Modifier.heightIn(min = 48.dp)) { Text("Change") }
+                        TextButton(onClick = { rule = x }, Modifier.heightIn(min = 48.dp)) { Text(t("Change")) }
                     }
                 }
-                OutlinedButton(onClick = { adding = true }, Modifier.heightIn(min = 48.dp).testTag("service-add-project")) { Text("Add a project") }
+                OutlinedButton(onClick = { adding = true }, Modifier.heightIn(min = 48.dp).testTag("service-add-project")) { Text(t("Add a project")) }
                 if (note.isNotEmpty()) Text(note, style = small)
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = small)
                 Row {
-                    TextButton(onClick = { error = ""; leaving = true }, Modifier.heightIn(min = 48.dp).testTag("service-sign-out")) { Text(if (account.connected) "Sign out" else "Forget it") }
-                    TextButton(onClick = onConnect, Modifier.heightIn(min = 48.dp).testTag("service-sign-in-again")) { Text("Sign in again") }
+                    TextButton(onClick = { error = ""; leaving = true }, Modifier.heightIn(min = 48.dp).testTag("service-sign-out")) { Text(if (account.connected) t("Sign out") else t("Forget it")) }
+                    TextButton(onClick = onConnect, Modifier.heightIn(min = 48.dp).testTag("service-sign-in-again")) { Text(t("Sign in again")) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text(t("Close")) } },
     )
 }
 
@@ -151,7 +152,7 @@ private fun AccessDialog(
         if (rule != null) return@LaunchedEffect
         try {
             val api = runtime.awaitApi()
-            val groups = groupsOf(api.listSettings("projects.groups").firstOrNull()?.value?.toJson()).keys.filter { g -> access.none { it.here && it.path.replace('\\', '/').endsWith("/groups/$g") } }.map { it to "$it (super project)" }
+            val groups = groupsOf(api.listSettings("projects.groups").firstOrNull()?.value?.toJson()).keys.filter { g -> access.none { it.here && it.path.replace('\\', '/').endsWith("/groups/$g") } }.map { it to t("{name} (super project)", "name" to it) }
             projects = groups + api.listProjects().map { it.path to it.name.ifEmpty { repoName(it.path) } }.distinctBy { it.first }.filter { p -> access.none { it.here && it.path == p.first } }
         } catch (e: CancellationException) {
             throw e
@@ -171,37 +172,37 @@ private fun AccessDialog(
     }
     AlertDialog(
         onDismissRequest = { if (!busy) onClose() },
-        title = { Text(rule?.let { projectLabel(it) } ?: "Add a project") },
+        title = { Text(rule?.let { projectLabel(it) } ?: t("Add a project")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("What its agents may do as ${account.name}.", style = small)
+                Text(t("What its agents may do as {name}.", "name" to account.name), style = small)
                 if (rule == null) {
-                    Text("A super project covers the agent that leads it. Add its repos too for their workers.", style = small)
+                    Text(t("A super project covers the agent that leads it. Add its repos too for their workers."), style = small)
                     Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
-                        if (access.none { it.projectId == OTHERS }) Pick("Every other project", project == OTHERS) { project = OTHERS }
+                        if (access.none { it.projectId == OTHERS }) Pick(t("Every other project"), project == OTHERS) { project = OTHERS }
                         projects.orEmpty().forEach { (value, label) -> Pick(label, project == value) { project = value } }
                     }
                 }
                 if (services.size > 1) {
-                    Text("Services", style = MaterialTheme.typography.titleSmall)
+                    Text(t("Services"), style = MaterialTheme.typography.titleSmall)
                     services.forEach { s -> Tick(s.title, s.service in only, "service-access-${s.service}") { on -> only = if (on) only + s.service else only - s.service } }
                 }
-                Tick("Only read", readOnly, "service-access-read-only") { readOnly = it }
-                if (maySend) Tick("Send new mail and replies without asking me", sendMail, "service-access-send") { sendMail = it }
+                Tick(t("Only read"), readOnly, "service-access-read-only") { readOnly = it }
+                if (maySend) Tick(t("Send new mail and replies without asking me"), sendMail, "service-access-send") { sendMail = it }
                 if (maySend && sendMail) {
                     Text(
-                        "These agents read mail that strangers write, and may send mail as ${account.name} with no yes of yours. A mail could trick one into sending something. Forwarding, deleting and sharing still wait for you.",
+                        t("These agents read mail that strangers write, and may send mail as {name} with no yes of yours. A mail could trick one into sending something. Forwarding, deleting and sharing still wait for you.", "name" to account.name),
                         style = small, color = MaterialTheme.colorScheme.error,
                     )
                 }
                 if (error.isNotEmpty()) Text(error, style = small, color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { OutlinedButton(onClick = { save(false) }, Modifier.heightIn(min = 48.dp).testTag("service-access-save"), enabled = !busy && project.isNotEmpty() && only.isNotEmpty()) { Text("Save") } },
+        confirmButton = { OutlinedButton(onClick = { save(false) }, Modifier.heightIn(min = 48.dp).testTag("service-access-save"), enabled = !busy && project.isNotEmpty() && only.isNotEmpty()) { Text(t("Save")) } },
         dismissButton = {
             Row {
-                if (rule != null) TextButton(onClick = { save(true) }, Modifier.heightIn(min = 48.dp).testTag("service-access-remove"), enabled = !busy) { Text("Remove") }
-                TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text("Cancel") }
+                if (rule != null) TextButton(onClick = { save(true) }, Modifier.heightIn(min = 48.dp).testTag("service-access-remove"), enabled = !busy) { Text(t("Remove")) }
+                TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text(t("Cancel")) }
             }
         },
     )

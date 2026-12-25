@@ -68,6 +68,8 @@ import dev.agentmesh.gen.agentmesh.v1.SetModeResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 
 /** The one composer's box: what stands above the words, the words, and the row of what they are sent with. */
 @Composable
@@ -80,7 +82,7 @@ fun ComposerBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 @Composable
 fun ComposerChoice(what: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, showValue: Boolean = true, icon: (@Composable () -> Unit)?) {
     TextButton(
-        onClick, modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).semantics { contentDescription = "$what: $value" }, enabled = enabled, contentPadding = PaddingValues(horizontal = 6.dp),
+        onClick, modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).semantics { contentDescription = t("{what}: {value}", "what" to what, "value" to value) }, enabled = enabled, contentPadding = PaddingValues(horizontal = 6.dp),
         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
     ) {
         icon?.invoke()
@@ -112,7 +114,7 @@ fun EffortChoice(runtime: HostRuntime, agent: Agent, enabled: Boolean, mark: Boo
     var open by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Box(modifier) {
-        ComposerChoice("Effort", if (now.isEmpty()) "Default" else effortLabel(now), { open = true }, Modifier.testTag("effort"), enabled, icon = if (mark) ({ ChoiceIcon(Lucide.Brain) }) else null)
+        ComposerChoice(t("Effort"), if (now.isEmpty()) t("Default") else effortLabel(now), { open = true }, Modifier.testTag("effort"), enabled, icon = if (mark) ({ ChoiceIcon(Lucide.Brain) }) else null)
         Menu(open, { open = false }) {
             val clis = rememberModelChoices(runtime, agent = agent.id)
             val efforts = effortsOf(clis?.firstOrNull { it.kind == agent.kind }, agent.model.ifEmpty { agent.observedModel })
@@ -122,7 +124,7 @@ fun EffortChoice(runtime: HostRuntime, agent: Agent, enabled: Boolean, mark: Boo
                     if (e != now) scope.launch { try { runtime.connectedApi().switchAgent(agent.id, effort = e) } catch (x: CancellationException) { throw x } catch (x: Exception) { onError(say(x)) } }
                 }
             }
-            if (efforts.isEmpty()) CheckItem("This model takes no effort", false, "effort-none", enabled = false) {}
+            if (efforts.isEmpty()) CheckItem(t("This model takes no effort"), false, "effort-none", enabled = false) {}
         }
     }
 }
@@ -137,11 +139,11 @@ fun PaceChoice(runtime: HostRuntime, runId: String, runPace: String, enabled: Bo
     LaunchedEffect(runtime, runId, runPace) { try { now = runtime.awaitApi().setMode(runId = runId) } catch (e: CancellationException) { throw e } catch (e: Exception) { runtime.log("couldn't read the pace: ${say(e)}") } }
     val pace = paceOf(now?.pace ?: runPace) ?: Pace.Normal
     Box {
-        ComposerChoice("Pace", pace.label, { open = true }, Modifier.testTag("pace"), enabled, showValue) { ChoiceIcon(paceIcon(pace)) }
+        ComposerChoice(t("Pace"), tr(pace.label), { open = true }, Modifier.testTag("pace"), enabled, showValue) { ChoiceIcon(paceIcon(pace)) }
         Menu(open, { open = false }) {
             val own = now?.paceSource == "run"
-            Pace.entries.forEach { p -> CheckItem(p.label, p == pace, "pace-${p.id}", paceIcon(p)) { open = false; set(p.id) } }
-            if (own) CheckItem("Follow the project", false, "pace-inherit") { open = false; set("inherit") }
+            Pace.entries.forEach { p -> CheckItem(tr(p.label), p == pace, "pace-${p.id}", paceIcon(p)) { open = false; set(p.id) } }
+            if (own) CheckItem(t("Follow the project"), false, "pace-inherit") { open = false; set("inherit") }
         }
     }
 }
@@ -150,7 +152,7 @@ fun PaceChoice(runtime: HostRuntime, runId: String, runPace: String, enabled: Bo
 fun CheckItem(text: String, checked: Boolean, tag: String, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(text) }, onClick = onClick, enabled = enabled, modifier = Modifier.testTag(tag),
-        leadingIcon = icon?.let { { Icon(it, null, Modifier.size(18.dp)) } }, trailingIcon = if (checked) ({ Icon(Lucide.Check, "Chosen", Modifier.size(18.dp)) }) else null,
+        leadingIcon = icon?.let { { Icon(it, null, Modifier.size(18.dp)) } }, trailingIcon = if (checked) ({ Icon(Lucide.Check, t("Chosen"), Modifier.size(18.dp)) }) else null,
     )
 }
 
@@ -179,7 +181,7 @@ fun ContextLine(p: GetAgentProgressResponse?, modifier: Modifier = Modifier) {
         QuotaTone.Over -> stateColors.failed; QuotaTone.Warn -> stateColors.needs; else -> LocalTone.current.color
     }
     val tick = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-    BoxWithConstraints(modifier.heightIn(min = 3.dp, max = 3.dp).fillMaxWidth().clip(CircleShape).background(if (meter == null) androidx.compose.ui.graphics.Color.Transparent else rail.track).then(if (meter != null) Modifier.semantics { contentDescription = "Context: ${meter.text}" } else Modifier).testTag("context-line")) {
+    BoxWithConstraints(modifier.heightIn(min = 3.dp, max = 3.dp).fillMaxWidth().clip(CircleShape).background(if (meter == null) androidx.compose.ui.graphics.Color.Transparent else rail.track).then(if (meter != null) Modifier.semantics { contentDescription = t("Context: {value}", "value" to meter.text) } else Modifier).testTag("context-line")) {
         if (meter == null) return@BoxWithConstraints
         Box(Modifier.fillMaxHeight().fillMaxWidth((meter.pct / 100f).coerceIn(0f, 1f)).background(color))
         marks.forEach { (_, at) -> Box(Modifier.offset(x = maxWidth * (at / 100f).toFloat()).width(2.dp).fillMaxHeight().background(tick)) }
@@ -193,11 +195,11 @@ fun ContextBlock(runtime: HostRuntime, agent: Agent) {
     val meter = contextMeter(p.contextTokens, p.contextWindow) ?: return
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("context-meter"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Context", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text("${sizeText(p.contextTokens)} of ${sizeText(p.contextWindow)}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Context"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(t("{used} of {window}", "used" to sizeText(p.contextTokens), "window" to sizeText(p.contextWindow)), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ContextLine(p)
         val marks = p.marksList.filter { markPct(it.tokens, p.contextWindow) != null }
-        if (marks.isNotEmpty()) Text(marks.joinToString { "${it.label} at ${sizeText(it.tokens)}" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (marks.isNotEmpty()) Text(marks.joinToString { t("{label} at {size}", "label" to tr(it.label), "size" to sizeText(it.tokens)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

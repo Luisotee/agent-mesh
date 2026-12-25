@@ -42,6 +42,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import dev.agentmesh.android.lang.languageLocale
+import dev.agentmesh.android.lang.t
 import java.text.DateFormat
 import java.util.Date
 
@@ -84,7 +86,7 @@ fun VoiceButton(
             phase = VoicePhase.Recording
             RecordingHub.voice.value = true
         } catch (e: Exception) {
-            onError("The microphone could not be used: ${e.message ?: e.javaClass.simpleName}")
+            onError(t("The microphone could not be used: {error}", "error" to (e.message ?: e.javaClass.simpleName)))
         }
     }
 
@@ -111,7 +113,7 @@ fun VoiceButton(
         RecordingHub.voice.value = false
         if (file == null) {
             phase = VoicePhase.Idle
-            onError("Nothing was recorded.")
+            onError(t("Nothing was recorded."))
             return
         }
         startedAt = System.currentTimeMillis()
@@ -162,7 +164,7 @@ fun VoiceButton(
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) begin() else onError("The microphone is blocked: allow it for the app in the system settings.")
+        if (granted) begin() else onError(t("The microphone is blocked: allow it for the app in the system settings."))
     }
 
     LaunchedEffect(phase) {
@@ -180,11 +182,11 @@ fun VoiceButton(
 
     when (phase) {
         VoicePhase.Recording -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::finish, Modifier.testTag("voice-stop").semantics { contentDescription = "Stop the voice message" }) {
+            TextButton(onClick = ::finish, Modifier.testTag("voice-stop").semantics { contentDescription = t("Stop the voice message") }) {
                 Text("■ " + clock(now - startedAt), color = MaterialTheme.colorScheme.error)
             }
             IconButton(onClick = ::cancel, Modifier.size(48.dp).testTag("voice-cancel")) {
-                Icon(dev.agentmesh.android.ui.Lucide.X, "Throw the voice message away", Modifier.size(16.dp))
+                Icon(dev.agentmesh.android.ui.Lucide.X, t("Throw the voice message away"), Modifier.size(16.dp))
             }
         }
         VoicePhase.Sending -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -198,7 +200,7 @@ fun VoiceButton(
         VoicePhase.Failed -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = ::retry, enabled = enabled) { Text(t("Retry")) }
             retryAt?.let { (at, _) ->
-                Text(t("Sends again at {time}", "time" to DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))), style = MaterialTheme.typography.labelSmall)
+                Text(t("Sends again at {time}", "time" to DateFormat.getTimeInstance(DateFormat.SHORT, languageLocale()).format(Date(at))), style = MaterialTheme.typography.labelSmall)
             }
             IconButton(onClick = ::cancel, Modifier.size(48.dp)) {
                 Icon(dev.agentmesh.android.ui.Lucide.X, t("Throw the voice message away"), Modifier.size(16.dp))
@@ -208,7 +210,7 @@ fun VoiceButton(
         VoicePhase.Idle -> IconButton(
             onClick = {
                 when {
-                    RecordingHub.busy -> onError("A recording is running: it holds the microphone.")
+                    RecordingHub.busy -> onError(t("A recording is running: it holds the microphone."))
                     context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED -> begin()
                     else -> permission.launch(Manifest.permission.RECORD_AUDIO)
                 }
@@ -216,7 +218,7 @@ fun VoiceButton(
             enabled = enabled,
             modifier = modifier.testTag("voice"),
         ) {
-            Icon(dev.agentmesh.android.ui.Lucide.Mic, "Dictate", Modifier.size(20.dp))
+            Icon(dev.agentmesh.android.ui.Lucide.Mic, t("Dictate"), Modifier.size(20.dp))
         }
     }
 }

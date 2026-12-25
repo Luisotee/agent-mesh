@@ -33,6 +33,8 @@ import dev.agentmesh.gen.agentmesh.v1.BacklogItem
 import dev.agentmesh.gen.agentmesh.v1.RunDecision
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
 
 /**
  * What the lead holds for later, with a way to ask for a piece now (the lead is told and starts it or not) or to drop it
@@ -62,13 +64,13 @@ fun BacklogSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
     }
     val list = items
     if (list.isNullOrEmpty() && error.isEmpty()) return
-    SectionHeader("Held for later")
+    SectionHeader(t("Held for later"))
     Column(Modifier.padding(horizontal = 20.dp).testTag("run-backlog"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (list.isNullOrEmpty()) Text("Couldn't read the held work: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (list.isNullOrEmpty()) Text(t("Couldn't read the held work: {why}", "why" to error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         val groupAt = state.settings["backlog.group_at"]?.value?.takeIf { it.hasNumberValue() }?.numberValue?.toInt() ?: 3
         if (groupAt > 0) list.orEmpty().groupBy { it.repo to it.area }.filterValues { it.size >= groupAt }.forEach { (key, rows) ->
             val where = if (key.second.isNotEmpty()) "${repoName(key.first)}, ${key.second}" else repoName(key.first)
-            Text("${rows.size} held in $where: a worker's worth.", Modifier.testTag("backlog-group-$where"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            Text(tn("{n} held in {where}: a worker's worth.", "{n} held in {where}: a worker's worth.", rows.size, "where" to where), Modifier.testTag("backlog-group-$where"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
         list?.forEach { it ->
             val asked = if (it.hasRequestedAt()) it.requestedAt.toMillis() - state.clockSkewMs else 0L
@@ -76,7 +78,7 @@ fun BacklogSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
                 Text(it.body, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 val where = if (it.area.isNotEmpty()) "${repoName(it.repo)}, ${it.area}" else repoName(it.repo)
                 Text(
-                    if (asked > 0) "$where, asked to start ${ago(asked, now)} ago" else where,
+                    if (asked > 0) t("{where}, asked to start {ago} ago", "where" to where, "ago" to ago(asked, now)) else where,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (it.why.isNotEmpty()) Text(it.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -96,8 +98,8 @@ fun BacklogSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
                             }
                         },
                         enabled = asked <= 0, modifier = Modifier.heightIn(min = 48.dp).testTag("backlog-start-${it.id}"),
-                    ) { Text("Start now") }
-                    TextButton(onClick = { dropping = AgentAction.RemoveBacklogItem(it.id, it.body) }, Modifier.heightIn(min = 48.dp).testTag("backlog-remove-${it.id}")) { Text("Remove…") }
+                    ) { Text(t("Start now")) }
+                    TextButton(onClick = { dropping = AgentAction.RemoveBacklogItem(it.id, it.body) }, Modifier.heightIn(min = 48.dp).testTag("backlog-remove-${it.id}")) { Text(t("Remove…")) }
                 }
             }
         }
@@ -114,8 +116,8 @@ fun DecisionsSection(decisions: List<RunDecision>, skewMs: Long) {
     val now = rememberNowMs(open)
     Column(Modifier.testTag("run-decisions")) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = !open }.padding(horizontal = 20.dp).testTag("decisions-toggle"), verticalAlignment = Alignment.CenterVertically) {
-            Text("Decisions", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (open) "Hide" else "${decisions.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Decisions"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (open) t("Hide") else "${decisions.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             decisions.forEach { d ->
@@ -123,7 +125,7 @@ fun DecisionsSection(decisions: List<RunDecision>, skewMs: Long) {
                     Text(d.text, style = MaterialTheme.typography.bodyMedium)
                     val at = if (d.hasAt()) ago(d.at.toMillis() - skewMs, now) else ""
                     val who = if (d.hasBy() && d.by.name.isNotEmpty()) d.by.name else ""
-                    val line = listOf(who, if (at.isNotEmpty()) "$at ago" else "").filter { it.isNotEmpty() }.joinToString(", ")
+                    val line = listOf(who, if (at.isNotEmpty()) t("{ago} ago", "ago" to at) else "").filter { it.isNotEmpty() }.joinToString(", ")
                     if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

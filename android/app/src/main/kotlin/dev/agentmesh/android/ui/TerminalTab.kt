@@ -62,17 +62,18 @@ import dev.agentmesh.android.term.cursorKeysApplication
 import dev.agentmesh.android.term.pasteBytes
 import dev.agentmesh.android.term.selectedText
 import dev.agentmesh.android.ui.chat.isReadOnlyDevice
+import dev.agentmesh.android.lang.t
 
 /** How long a terminal the phone sizes waits for its view to be measured before it attaches without a size. */
 private const val MEASURE_WAIT_MS = 3_000L
 
 fun termSentence(s: TermState): String = when (s) {
-    TermState.WaitingForHost -> "Waiting for the host…"
-    TermState.Attaching -> "Attaching…"
-    TermState.Live -> "Live"
-    is TermState.Reconnecting -> "Reconnecting (${s.attempt}): ${s.why}"
-    TermState.Ended -> "The agent's process ended"
-    is TermState.Exited -> if (s.signal != 0) "The agent's process was stopped (signal ${s.signal})" else if (s.exitCode == 0) "The agent's process ended" else "The agent's process exited with code ${s.exitCode}"
+    TermState.WaitingForHost -> t("Waiting for the host…")
+    TermState.Attaching -> t("Attaching…")
+    TermState.Live -> t("Live")
+    is TermState.Reconnecting -> t("Reconnecting ({attempt}): {why}", "attempt" to s.attempt, "why" to s.why)
+    TermState.Ended -> t("The agent's process ended")
+    is TermState.Exited -> if (s.signal != 0) t("The agent's process was stopped (signal {signal})", "signal" to s.signal) else if (s.exitCode == 0) t("The agent's process ended") else t("The agent's process exited with code {code}", "code" to s.exitCode)
     is TermState.Failed -> s.message
 }
 
@@ -137,19 +138,19 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
 
     Column(modifier.fillMaxSize().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (canType) FilterChip(selected = keyboard, onClick = { keyboard = !keyboard }, label = { Text("Keyboard") }, modifier = Modifier.testTag("keyboard-toggle"))
-            else AssistChip(onClick = {}, label = { Text("Read only") }, modifier = Modifier.testTag("read-only"))
+            if (canType) FilterChip(selected = keyboard, onClick = { keyboard = !keyboard }, label = { Text(t("Keyboard")) }, modifier = Modifier.testTag("keyboard-toggle"))
+            else AssistChip(onClick = {}, label = { Text(t("Read only")) }, modifier = Modifier.testTag("read-only"))
             Text(
                 when {
-                    typingOn && state == TermState.Live && !typing -> "The host didn't let this device type"
-                    typingOn && typing -> "Live, typing"
+                    typingOn && state == TermState.Live && !typing -> t("The host didn't let this device type")
+                    typingOn && typing -> t("Live, typing")
                     else -> termSentence(state)
                 },
                 Modifier.weight(1f).testTag("terminal-state"), style = MaterialTheme.typography.bodySmall,
                 color = if (state is TermState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             selection?.let { sel ->
-                TextButton(onClick = { copy(context, screen.selectedText(sel)); selection = null }, modifier = Modifier.testTag("copy")) { Text("Copy") }
+                TextButton(onClick = { copy(context, screen.selectedText(sel)); selection = null }, modifier = Modifier.testTag("copy")) { Text(t("Copy")) }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth().background(LocalMeshTheme.current.terminal.background).padding(horizontal = 6.dp)) {
@@ -158,10 +159,10 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
                 phoneSized = phoneSized, onViewport = { c, r -> if (phoneSized) viewport = c to r else client.fillHeight(c, r) },
             )
             if (state is TermState.Failed) {
-                Button(onClick = client::retry, modifier = Modifier.align(Alignment.Center).testTag("terminal-retry")) { Text("Try again") }
+                Button(onClick = client::retry, modifier = Modifier.align(Alignment.Center).testTag("terminal-retry")) { Text(t("Try again")) }
             }
             if (screen.scrollBack > 0) {
-                Button(onClick = { screen.scrollBack = 0 }, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) { Text("Latest") }
+                Button(onClick = { screen.scrollBack = 0 }, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) { Text(t("Latest")) }
             }
         }
         if (typingOn) {
@@ -224,7 +225,7 @@ private fun ImeCapture(showKeyboard: Int, onBackspace: () -> Unit, onEnter: () -
 
 private fun copy(context: Context, text: String) {
     if (text.isEmpty()) return
-    copyToClipboard(context, text, "selection")
+    copyToClipboard(context, text, t("selection"))
 }
 
 private fun paste(context: Context): String? =

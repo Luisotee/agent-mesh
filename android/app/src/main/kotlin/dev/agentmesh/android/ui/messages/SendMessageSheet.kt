@@ -42,6 +42,7 @@ import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 private val COMPOSE_TYPES = listOf(MessageType.MESSAGE_TYPE_TASK, MessageType.MESSAGE_TYPE_ANSWER, MessageType.MESSAGE_TYPE_INFO)
 
@@ -89,15 +90,15 @@ fun SendMessageSheet(runtime: HostRuntime, agentId: String, onDismiss: () -> Uni
     // At its whole height from the start: half open, Send was under the edge.
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding().imePadding().testTag("send-message-sheet"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Send a message", style = MaterialTheme.typography.titleMedium)
-            Text("It goes to the agent's mailbox, as the mesh's own messages do.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Send a message"), style = MaterialTheme.typography.titleMedium)
+            Text(t("It goes to the agent's mailbox, as the mesh's own messages do."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 COMPOSE_TYPES.forEach { t -> FilterChip(selected = type == t, onClick = { type = t }, label = { Text(messageLabel(t)) }, modifier = Modifier.testTag("type-${messageLabel(t)}")) }
             }
             if (canPlan) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("plan-first-row")) {
                     Checkbox(plan, { plan = it }, Modifier.testTag("plan-first"))
-                    Text("Plan first", Modifier.clickable { plan = !plan })
+                    Text(t("Plan first"), Modifier.clickable { plan = !plan })
                 }
                 if (plan) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -105,9 +106,9 @@ fun SendMessageSheet(runtime: HostRuntime, agentId: String, onDismiss: () -> Uni
                     }
                 }
             }
-            MarkdownField(text, Modifier.fillMaxWidth(), tag = "message-text", placeholder = "Message the agent", minLines = 3, shape = RoundedCornerShape(12.dp))
+            MarkdownField(text, Modifier.fillMaxWidth(), tag = "message-text", placeholder = t("Message the agent"), minLines = 3, shape = RoundedCornerShape(12.dp))
             if (error.isNotEmpty()) Text(error, Modifier.testTag("message-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = ::send, enabled = !busy && text.text.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("message-send")) { Text("Send") }
+            Button(onClick = ::send, enabled = !busy && text.text.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("message-send")) { Text(t("Send")) }
         }
     }
 }
