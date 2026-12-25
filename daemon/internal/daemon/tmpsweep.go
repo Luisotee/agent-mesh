@@ -317,6 +317,9 @@ func (d *Daemon) tmpSweepPass(ctx context.Context) {
 	now := d.now()
 	live := snapshotLivePaths()
 	if hours > 0 && bases != nil {
+		if n := d.sweepDeletedTempTerms(ctx, bases); n > 0 {
+			d.log.Info("ended orphaned terminal hosts from deleted temp folders", "count", n)
+		}
 		if n := sweepTmp(ctx, bases, now.Add(-time.Duration(hours)*time.Hour), os.Getuid(), live); n > 0 {
 			d.log.Info("removed leftover temp folders", "count", n, "older_than_hours", hours)
 		}

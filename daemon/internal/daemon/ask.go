@@ -424,7 +424,7 @@ func (d *Daemon) judgedFamily(r store.Reader, actor *v1.Actor, m *v1.AskRequest)
 
 // storeQuestion keeps a plain question (or research) as an ask (kind question or research, no PR), so its answer can be judged
 // (`mesh verdict --ask <asker>`): the record is as a single reviewer's, finished at once with its one member pending
-// until the asker's `done` comes to the caller (`recordSingleAnswer`). It is best effort: a question that could not be
+// until the asker's `done` comes to the caller (`recordSingleReport`). It is best effort: a question that could not be
 // recorded is still asked, only its answer can't be judged, and the response carries no ask.
 func (d *Daemon) storeQuestion(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string, ag *v1.Agent, how string, research bool) *v1.Ask {
 	now := d.now()

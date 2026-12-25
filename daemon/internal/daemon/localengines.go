@@ -21,8 +21,12 @@ import (
 	"sync/atomic"
 	"time"
 
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
@@ -33,7 +37,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // Local engines: a model server this host runs itself (Basalt, llama-server, Ollama, LM Studio, vLLM), named in
@@ -173,6 +176,10 @@ type localRuntime struct {
 	// bound is the engine each agent's last launch on a local model reached, loopback or LAN, by agent id
 	// (bindLocalAgent; kept in local-bound.json across a restart, read at the first sync).
 	bound map[string]localBinding
+	// seats are the agents being given a turn on a local engine right now (claimLocalSeat), under seatMu, taken after
+	// an agent's lock and before mu.
+	seatMu sync.Mutex
+	seats  map[string]bool
 }
 
 // localView is a copy of an engine's state, for a reader outside the lock.
@@ -672,7 +679,8 @@ func (d *Daemon) localAgentsBusyAs(r store.Reader, v localView, except string, p
 	return len(d.localAgentsOn(r, v, except, patient))
 }
 
-// localAgentsOn are the agents localAgentsBusyAs counts.
+// localAgentsOn are the agents localAgentsBusyAs counts, including any agent whose pending reopen targets a local
+// model (a just-resumed or switched agent holds its slot before its new process has started).
 func (d *Daemon) localAgentsOn(r store.Reader, v localView, except string, patient bool) []*v1.Agent {
 	agents, err := r.ListAgents("")
 	if err != nil {
@@ -681,7 +689,14 @@ func (d *Daemon) localAgentsOn(r store.Reader, v localView, except string, patie
 	var on []*v1.Agent
 	snap := d.orderSnapshot(r)
 	for _, a := range agents {
-		if a.Id == except || !d.isLocal(a.Kind, a.Model) || stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED {
+		if a.Id == except {
+			continue
+		}
+		if d.reopensOn(a, v) {
+			on = append(on, a)
+			continue
+		}
+		if !d.servedBy(a.Kind, a.Model, v) || stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED {
 			continue
 		}
 		if d.courierCollecting(r, a) {
@@ -693,11 +708,77 @@ func (d *Daemon) localAgentsOn(r store.Reader, v localView, except string, patie
 		if a.State == v1.AgentState_AGENT_STATE_IDLE && snap.yields(a.RunId) != "" {
 			continue // an idle agent of a run that gives way (`local.order`) holds no slot against the run that comes first
 		}
-		if _, ok := v.models[localServedID(a.Model)]; ok {
-			on = append(on, a)
-		}
+		on = append(on, a)
 	}
 	return on
+}
+
+// servedBy reports whether a model of a CLI is a local one this engine serves.
+func (d *Daemon) servedBy(kind, model string, v localView) bool {
+	_, ok := v.models[localServedID(model)]
+	return ok && d.isLocal(kind, model)
+}
+
+// reopensOn reports whether an agent's pending reopen lands on this engine.
+func (d *Daemon) reopensOn(a *v1.Agent, v localView) bool {
+	return a.PendingReopen != nil && d.servedBy(a.Kind, orDefault(a.PendingReopen.Model, a.Model), v)
+}
+
+// claimLocalSeat asks whether an idle agent on a local model may be given a turn now, and claims it until release is
+// called, so two waiting agents rung at the same moment don't both start one: by the release the turn shows as a
+// doorbell in flight or a working agent. An agent on no local model always may.
+func (d *Daemon) claimLocalSeat(ctx context.Context, a *v1.Agent) (ok bool, release func()) {
+	if a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil || !d.isLocal(a.Kind, a.Model) || isAdopted(a) {
+		return true, func() {}
+	}
+	lr := &d.rt.local
+	lr.seatMu.Lock()
+	defer lr.seatMu.Unlock()
+	// The doorbells are read before the store: one that ended since shows as its agent's turn there.
+	starting := d.doorbellsInFlight()
+	for id := range lr.seats {
+		starting[id] = true
+	}
+	if d.localSeatTaken(d.store.Read(ctx), a, starting) {
+		return false, func() {}
+	}
+	if lr.seats == nil {
+		lr.seats = map[string]bool{}
+	}
+	lr.seats[a.Id] = true
+	return true, func() {
+		lr.seatMu.Lock()
+		delete(lr.seats, a.Id)
+		lr.seatMu.Unlock()
+	}
+}
+
+// localSeatTaken reports whether an idle agent's doorbell must wait: it kept no slot of its engine while it sat idle (a
+// patient run or `local.order` took it), and other agents in a turn, or about to start one (starting), fill every engine
+// that serves its model. An idle holder never counts, so two agents can't wait for each other. retryDoorbells rings
+// again once a turn ends.
+func (d *Daemon) localSeatTaken(r store.Reader, a *v1.Agent, starting map[string]bool) bool {
+	agents, err := r.ListAgents("")
+	if err != nil {
+		return false
+	}
+	engines := 0
+	for _, v := range d.localEnginesOf(a.Model) {
+		if v.off {
+			continue
+		}
+		engines++
+		busy := 0
+		for _, o := range agents {
+			if o.Id != a.Id && (localTurnInFlight(o) || starting[o.Id] && !stopped(o)) && d.servedBy(o.Kind, o.Model, v) && !d.courierCollecting(r, o) {
+				busy++
+			}
+		}
+		if busy < engineSlots(v) {
+			return false
+		}
+	}
+	return engines > 0
 }
 
 // localUnreachableRE is how a CLI words a call that never reached a server: refused, reset or timed out.
@@ -1789,6 +1870,9 @@ func (d *Daemon) localLaunchEnv(r store.Reader, a *v1.Agent, kind, model string,
 	if !headless || !v.spec.OnHost() {
 		d.bindLocalAgent(a.Id, model, v.spec.OnHost())
 	}
+	if !headless && engineSlots(v) <= 1 {
+		env[adapter.LocalSoloEnv] = "1"
+	}
 	switch kind {
 	case claude.Kind:
 		claudeGatewayEnv(env, v.spec.Root(), "local", spec.ServedID, int64(spec.Context))
@@ -1950,6 +2034,54 @@ func (d *Daemon) localDownReason(model string) string {
 		return ""
 	}
 	return d.localReason(model, nil)
+}
+
+// localSlotCheck is why an agent may not take a local model now, however it gets there: its engine is off or down, a
+// reservation or `local.order` keeps it for another run, or its slots (`max_agents`) are taken. waitable reports a
+// refusal that clears by itself. `local.skip` only keeps the daemon's own picks off the engine, so a named model passes it.
+func (d *Daemon) localSlotCheck(r store.Reader, runID, repo, model, except string, patient bool) (why string, waitable bool) {
+	if !isLocalModel(model) {
+		return "", false
+	}
+	if down := d.localDownReason(model); down != "" {
+		return down, false
+	}
+	why = d.localReservedFor(r, runID, repo)
+	if why == "" {
+		why = d.localKeptFor(r, runID)
+	}
+	if why == "" {
+		why = d.localUnavailableBut(r, model, except, patient, false)
+	}
+	return why, why != ""
+}
+
+// localSlotError checks localSlotCheck and returns the error for a spawn (waitable -> CodeResourceExhausted wrapping
+// patientWaitErr so `orQueue` queues single asks while `mesh spawn` shows a clear refusal) or for a resume/switch/
+// approve (asPrecondition -> CodeFailedPrecondition, so SendMessage to a stopped agent keeps the message and reports
+// ResumeError). When waitable, it also records an `orderWait` claim so lower-ranked idle agents yield.
+func (d *Daemon) localSlotError(r store.Reader, runID, repo, kind, model, except, what string, patient, asPrecondition bool) error {
+	if !d.isLocal(kind, model) {
+		return nil
+	}
+	why, waitable := d.localSlotCheck(r, runID, repo, model, except, patient)
+	if why == "" {
+		return nil
+	}
+	if waitable {
+		d.orderWait(r, runID, model)
+	}
+	if asPrecondition {
+		return failedPrecondition("%s can't run on %s: %s (retire or switch the holder, pick another model, or raise `max_agents`)", what, model, why)
+	}
+	if waitable {
+		return connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{
+			rem:  patientReminder{local: model, run: runID, repo: repo},
+			why:  why,
+			text: fmt.Sprintf("%s can't start on %s: %s (wait for it to finish, retire or switch the holder, pick another model, or raise `max_agents`)", what, model, why),
+		})
+	}
+	return failedPrecondition("%s can't start on %s: %s", what, model, why)
 }
 
 // localReason is why no engine serving a local model can take it, one reason per engine; "" when one can. busy, when

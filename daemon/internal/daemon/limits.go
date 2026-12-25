@@ -841,7 +841,7 @@ func (d *Daemon) firstFreeJobAs(patient bool, r store.Reader, kind, effort strin
 		for _, account := range d.accountTryOrder(r, kind, m, pin) {
 			// agy: an account whose own listing does not offer the model at this job's effort is passed over, so the
 			// walk moves on instead of the launch failing with `no agy model matches`.
-			if kind == "agy" && !d.agyAccountOffers(account, m, eff) {
+			if !d.loginOffers(kind, account, m, orDefault(eff, namedEffort)) {
 				continue
 			}
 			until, _, err := d.modelHoldFor(r, kind, account, m, now)
@@ -981,12 +981,13 @@ func (d *Daemon) usableAccount(r store.Reader, run, kind, model, effort string, 
 		case !until.IsZero():
 			reasons = append(reasons, fmt.Sprintf("%s is held until %s%s", model, holdWhen(until, now), on))
 			continue
-		case kind == agy.Kind && effort != "" && !d.agyAccountOffers(acct, model, effort):
-			reasons = append(reasons, fmt.Sprintf("agy does not offer %s at %s%s", model, effort, on))
-			continue
-		case kind == agy.Kind && effort == "" && !d.agyListsAnyEffort(acct, model):
-			// The launch effort is not known yet (a named slot entry): the account must list the model at some effort.
-			reasons = append(reasons, fmt.Sprintf("agy does not offer %s%s", model, on))
+		case !d.loginOffers(kind, acct, model, effort):
+			// With no effort yet (a named slot entry) the account must list the model at some effort.
+			at := ""
+			if kind == agy.Kind && effort != "" {
+				at = " at " + effort
+			}
+			reasons = append(reasons, fmt.Sprintf("%s does not offer %s%s%s", kind, model, at, on))
 			continue
 		}
 		if err := d.reserveCheck(r, run, kind, acct, model, effort, "a reviewer", reviewer); err != nil {
@@ -1119,7 +1120,7 @@ func (d *Daemon) nextFreeJobAs(patient bool, r store.Reader, kind, effort string
 		for _, acct := range e.accounts {
 			// agy: an account whose own listing does not offer the model at that effort can't launch it (`no agy model
 			// matches`), as in firstFreeJobAs: a move skips it rather than fail the reopen.
-			if kind == "agy" && !d.agyAccountOffers(acct, e.model, eff) {
+			if !d.loginOffers(kind, acct, e.model, orDefault(eff, namedEffort)) {
 				continue
 			}
 			until, _, err := d.modelHoldFor(r, kind, acct, e.model, now)
@@ -1633,6 +1634,9 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 					return err
 				}
 				return nil
+			}
+			if busy, _ := d.localSlotCheck(tx.Reader, a.RunId, a.Repo, on.model, a.Id, d.agentPatient(tx.Reader, a)); busy != "" {
+				return nil // its local engine's slot went to another agent meanwhile: it waits, and the next pass asks again
 			}
 			why = "limit reset"
 			if on.moved() {
