@@ -12,6 +12,7 @@ import type { Lead } from '../lists'
 import { go, type Route } from '../router'
 import type { HostLists } from '../use'
 import { Head, Nothing, Pill } from './parts'
+import { t, tn, tr } from '@/lang'
 
 /** How often the worktrees are read again while the panel is open: each reading is a few git commands on the host. */
 const PAUSE = 10_000
@@ -43,10 +44,10 @@ export function Changes({ at, lead, open, route }: { at: HostLists; lead?: Lead;
         const name = () => at.lists.views[id]?.name ?? id
         try {
           const r = await getAgentChanges(client, id)
-          if (!r.available) why = `${name()}: ${r.reason}`
+          if (!r.available) why = t('{name}: {reason}', { name: name(), reason: tr(r.reason) })
           if (alive) setRead((x) => ({ ...x, [id]: r }))
         } catch (e) {
-          why = `${name()}: ${say(e)}`
+          why = t('{name}: {reason}', { name: name(), reason: say(e) })
         }
       }))
       if (alive) (setFailed(why), setDone(true), setTick((n) => n + 1))
@@ -72,8 +73,8 @@ export function Changes({ at, lead, open, route }: { at: HostLists; lead?: Lead;
   if (!agent || !file)
     return (
       <>
-        <Head title="Changes" />
-        {!done ? <div role="status" aria-label="Reading the worktrees" className="flex flex-col gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-7 rounded-lg" />)}</div> : <Nothing>{failed || 'No changes'}</Nothing>}
+        <Head title={t('Changes')} />
+        {!done ? <div role="status" aria-label={t('Reading the worktrees')} className="flex flex-col gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-7 rounded-lg" />)}</div> : <Nothing>{failed || t('No changes')}</Nothing>}
       </>
     )
   const r = read[agent.id]!
@@ -86,12 +87,12 @@ export function Changes({ at, lead, open, route }: { at: HostLists; lead?: Lead;
   }
   return (
     <>
-      <Head title="Changes" note={`${files.length}${r.truncated ? '+' : ''} ${files.length === 1 ? 'file' : 'files'}`}>
+      <Head title={t('Changes')} note={tn('{count} file', '{count} files', files.length, { count: `${files.length}${r.truncated ? '+' : ''}` })}>
         <Counts add={files.reduce((n, f) => n + f.additions, 0)} del={files.reduce((n, f) => n + f.deletions, 0)} className="text-sm" />
       </Head>
       {failed && <p role="alert" className="shrink-0 text-[13px] text-state-needs">{failed}</p>}
       {(changed.length > 1 || agent.id !== open.id) && <div className="flex shrink-0 flex-wrap gap-2">{changed.map((a) => <Pill key={a.id} on={a.id === agent.id} onClick={() => setPicked({ agent: a.id })}>{at.lists.views[a.id]?.name ?? a.name}</Pill>)}</div>}
-      <ul aria-label="Changed files" className="max-h-[203px] shrink-0 overflow-y-auto overscroll-contain coarse:max-h-[220px]">
+      <ul aria-label={t('Changed files')} className="max-h-[203px] shrink-0 overflow-y-auto overscroll-contain coarse:max-h-[220px]">
         {files.map((f) => (
           <li key={f.path}>
             <button type="button" title={f.path} aria-pressed={f === file} onClick={() => pick(f.path)} className={cn('flex h-[29px] w-full cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 text-left text-[13.5px] coarse:h-11', f === file ? 'bg-foreground/13 font-semibold' : 'font-medium hover:bg-soft')}>
@@ -105,8 +106,8 @@ export function Changes({ at, lead, open, route }: { at: HostLists; lead?: Lead;
       <Diff of={`${agent.id}/${file.path}`} {...diff} />
       <div className="flex shrink-0 flex-wrap gap-2">
         {pr?.url && <a href={pr.url} target="_blank" rel="noreferrer" className="flex h-[30px] items-center gap-1.5 rounded-[10px] bg-soft px-3 text-[13.5px] font-semibold hover:bg-hover coarse:h-11"><GitPullRequest aria-hidden className="size-[15px]" />#{pr.number}</a>}
-        {s.daemon?.capabilities.includes('editor') && <Pill onClick={() => void openInEditor(client, agent.id, file.status === 'deleted' ? '' : file.path).catch((e: unknown) => app.notify(refusal(e), 'error'))}><SquarePen aria-hidden /> Open in editor</Pill>}
-        <Pill onClick={askAbout}><MessageSquare aria-hidden /> Ask about this</Pill>
+        {s.daemon?.capabilities.includes('editor') && <Pill onClick={() => void openInEditor(client, agent.id, file.status === 'deleted' ? '' : file.path).catch((e: unknown) => app.notify(refusal(e), 'error'))}><SquarePen aria-hidden /> {t('Open in editor')}</Pill>}
+        <Pill onClick={askAbout}><MessageSquare aria-hidden /> {t('Ask about this')}</Pill>
       </div>
     </>
   )
@@ -124,7 +125,7 @@ function useDiff(at: HostLists, agent: string | undefined, path: string | undefi
   useEffect(() => {
     if (!agent || path === undefined) return
     let alive = true
-    getAgentFileDiff(client, agent, path).then((diff) => alive && setState((s) => (s.of === of && s.diff?.diff === diff.diff ? s : { of, diff })), (e: unknown) => alive && setState({ of, error: /unimplemented/i.test(String(e)) ? 'The host needs an update to show a file’s diff' : say(e) }))
+    getAgentFileDiff(client, agent, path).then((diff) => alive && setState((s) => (s.of === of && s.diff?.diff === diff.diff ? s : { of, diff })), (e: unknown) => alive && setState({ of, error: /unimplemented/i.test(String(e)) ? t('The host needs an update to show a file’s diff') : say(e) }))
     return () => void (alive = false)
   }, [client, agent, path, tick, of])
   return state.of === of ? state : {}
@@ -154,10 +155,10 @@ const DRAWN = 1500
 function Diff({ of, diff: d, error }: Shown & { of: string }) {
   const lines = useMemo(() => linesOf(d?.diff ?? ''), [d?.diff])
   const [all, setAll] = useState('')
-  const note = error ?? (!d ? 'Reading the diff' : d.binary ? 'A binary file: no diff to show' : d.truncated ? 'Cut at 512 KB' : d.reason)
+  const note = error ?? (!d ? t('Reading the diff') : d.binary ? t('A binary file: no diff to show') : d.truncated ? t('Cut at 512 KB') : tr(d.reason))
   const shown = all === of ? lines : lines.slice(0, DRAWN)
   return (
-    <div key={of} tabIndex={0} role="region" aria-label="Diff" className="min-h-40 flex-1 overflow-auto overscroll-contain rounded-[14px] bg-term font-mono text-[12.5px] leading-5">
+    <div key={of} tabIndex={0} role="region" aria-label={t('Diff')} className="min-h-40 flex-1 overflow-auto overscroll-contain rounded-[14px] bg-term font-mono text-[12.5px] leading-5">
       {note && <p role={error ? 'alert' : 'status'} className="sticky left-0 px-3.5 py-2 font-sans text-[13px] text-muted-foreground">{note}</p>}
       <div className="w-max min-w-full py-1.5">
         {shown.map((l, i) => (
@@ -168,7 +169,7 @@ function Diff({ of, diff: d, error }: Shown & { of: string }) {
           </div>
         ))}
       </div>
-      {shown.length < lines.length && <button type="button" onClick={() => setAll(of)} className="sticky left-0 h-9 cursor-pointer px-3.5 font-sans text-[13px] font-semibold hover:underline coarse:h-11">{lines.length - shown.length} more lines</button>}
+      {shown.length < lines.length && <button type="button" onClick={() => setAll(of)} className="sticky left-0 h-9 cursor-pointer px-3.5 font-sans text-[13px] font-semibold hover:underline coarse:h-11">{tn('{n} more lines', '{n} more lines', lines.length - shown.length)}</button>}
     </div>
   )
 }

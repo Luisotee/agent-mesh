@@ -43,17 +43,8 @@ web/src/rail/pages/secrets.tsx
 web/src/rail/pages/services.tsx
 web/src/rail/pages/settings.tsx
 web/src/rail/pages/shell.tsx
-web/src/rail/parts/activity.tsx
-web/src/rail/parts/attached.tsx
 web/src/rail/parts/chips.tsx
-web/src/rail/parts/disc.tsx
 web/src/rail/recording.tsx
-web/src/rail/right/agents.tsx
-web/src/rail/right/changes.tsx
-web/src/rail/right/overview.tsx
-web/src/rail/right/side.tsx
-web/src/rail/right/state.ts
-web/src/rail/right/terminal.tsx
 web/src/rail/shell/all.tsx
 web/src/rail/shell/bell.tsx
 web/src/rail/shell/limits.tsx

@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import type { Project } from '../lists'
 import { BADGE_WORD, projectIcon, toneStyle, type Badge, type Status } from '../look'
 import { Glyph, StepRing, useActs } from './activity'
+import { t, tr } from '@/lang'
 
 const BADGE: Record<Badge, { icon?: LucideIcon; className: string }> = {
   need: { className: 'bg-state-needs text-onneed' },
@@ -57,7 +58,7 @@ export function Disc({ icon, size, lead = false, status, questions = 0, classNam
       {step !== undefined && <StepRing step={step} size={size} need={badge === 'need'} />}
       {lead && <Crown size={Math.round(size * 0.44)} />}
       {badge && (
-        <span role="img" aria-label={word} title={word} className={cn('absolute -right-px -bottom-px grid place-items-center rounded-full text-[0.7em] font-extrabold ring-2 ring-(--under,var(--rail-tint))', BADGE[badge].className)} style={{ width: mark, height: mark, fontSize: mark * 0.68 }}>
+        <span role="img" aria-label={tr(word)} title={tr(word)} className={cn('absolute -right-px -bottom-px grid place-items-center rounded-full text-[0.7em] font-extrabold ring-2 ring-(--under,var(--rail-tint))', BADGE[badge].className)} style={{ width: mark, height: mark, fontSize: mark * 0.68 }}>
           {B ? <B aria-hidden strokeWidth={3} style={{ width: mark * 0.6, height: mark * 0.6 }} /> : questions > 1 ? questions : '!'}
         </span>
       )}
@@ -68,13 +69,13 @@ export function Disc({ icon, size, lead = false, status, questions = 0, classNam
 /** How many wait for the user, or that something is new. */
 export function Count({ n, className }: { n: number; className?: string }) {
   if (n === 0) return null
-  return <span aria-label={`${n} waiting for you`} className={cn('grid h-[22px] min-w-[22px] place-items-center rounded-full bg-state-needs px-1.5 text-[13px] leading-none font-bold text-onneed tabular-nums', className)}>{n}</span>
+  return <span aria-label={t('{n} waiting for you', { n })} className={cn('grid h-[22px] min-w-[22px] place-items-center rounded-full bg-state-needs px-1.5 text-[13px] leading-none font-bold text-onneed tabular-nums', className)}>{n}</span>
 }
 
 /** Something new for the user, in what nothing waits for them. */
-export const NewDot = ({ className }: { className?: string }) => <span role="img" aria-label="New for you" title="New for you" className={cn('size-2 shrink-0 rounded-full bg-foreground', className)} />
+export const NewDot = ({ className }: { className?: string }) => <span role="img" aria-label={t('New for you')} title={t('New for you')} className={cn('size-2 shrink-0 rounded-full bg-foreground', className)} />
 
-interface Marks { size: number; unread?: boolean; className?: string }
+interface Marks { size: number; unread?: boolean; className?: string } // lang:ok: type
 /** Something new in what nothing of it asks; what its leads are at is on the badges under it. */
 const Mark = ({ unread }: Marks) => (unread ? <NewDot className="absolute -top-1 -right-1 size-3 ring-3 ring-background" /> : null)
 

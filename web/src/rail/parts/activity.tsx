@@ -2,6 +2,7 @@ import { BookOpen, Clock, Ellipsis, Hammer, Hourglass, ListChecks, MessageCircle
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { AgentStep } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
+import { en, t, tr } from '@/lang'
 import type { Lead } from '../lists'
 import { leadAt, type LeadAt } from '../look'
 import type { HostLists } from '../use'
@@ -21,19 +22,19 @@ export function useActs(shows: unknown): number {
 
 /** What a working agent's disc draws, by the word its row says, and the two poses it swings through as it takes it up. */
 const GLYPHS: Record<string, [LucideIcon, string, string, string?]> = {
-  Building: [Hammer, 'rotate(-16deg)', 'rotate(24deg)', '15% 85%'],
-  Fixing: [Wrench, 'rotate(8deg)', 'rotate(-34deg)', '70% 30%'],
-  Reviewing: [ScanEye, 'scaleY(0.12)', 'none'],
-  Researching: [BookOpen, 'scaleX(0.3)', 'none'],
-  Planning: [PencilLine, 'translateX(-3px) rotate(-5deg)', 'translateX(1px)'],
-  Checks: [ListChecks, 'scale(0.8)', 'scale(1.2)'],
-  Answering: [MessageCircleMore, 'scale(0.8)', 'scale(1.2)'],
-  Quiet: [Ellipsis, 'none', 'none'],
+  [en('Building')]: [Hammer, 'rotate(-16deg)', 'rotate(24deg)', '15% 85%'],
+  [en('Fixing')]: [Wrench, 'rotate(8deg)', 'rotate(-34deg)', '70% 30%'],
+  [en('Reviewing')]: [ScanEye, 'scaleY(0.12)', 'none'],
+  [en('Researching')]: [BookOpen, 'scaleX(0.3)', 'none'],
+  [en('Planning')]: [PencilLine, 'translateX(-3px) rotate(-5deg)', 'translateX(1px)'],
+  [en('Checks')]: [ListChecks, 'scale(0.8)', 'scale(1.2)'],
+  [en('Answering')]: [MessageCircleMore, 'scale(0.8)', 'scale(1.2)'],
+  [en('Quiet')]: [Ellipsis, 'none', 'none'],
 }
-export const glyphOf = (word: string): string | undefined => (GLYPHS[word] ? word : word.startsWith('Waiting') ? 'Waiting' : undefined)
+export const glyphOf = (word: string): string | undefined => (GLYPHS[word] ? word : word.startsWith('Waiting') ? en('Waiting') : undefined)
 
 export function Glyph({ word, fallback: Fallback, acted, size }: { word?: string; /** The role's icon, when the word has none. */ fallback: LucideIcon; acted: number; size: number }) {
-  const [Icon, a, b, origin] = (word === 'Waiting' ? [Clock, 'none', 'none'] : word ? GLYPHS[word]! : [Fallback, 'none', 'none']) as [LucideIcon, string, string, string?]
+  const [Icon, a, b, origin] = (word === en('Waiting') ? [Clock, 'none', 'none'] : word ? GLYPHS[word]! : [Fallback, 'none', 'none']) as [LucideIcon, string, string, string?]
   return (
     <span key={acted} className={cn('grid place-items-center', acted > 0 && 'animate-act motion-reduce:animate-none')} style={{ '--act-a': a, '--act-b': b, transformOrigin: origin } as CSSProperties}>
       <Icon aria-hidden style={{ width: size, height: size }} strokeWidth={2} />
@@ -41,11 +42,12 @@ export function Glyph({ word, fallback: Fallback, acted, size }: { word?: string
   )
 }
 
-const STEPS = ['plan', 'build', 'review', 'checks']
+const STEPS = [en('plan'), en('build'), en('review'), en('checks')]
 
 /** A worker's task in four arcs: plan, build, review and checks. Done ones wear the project's colour, the current one is bright. */
 export function StepRing({ step, size, need }: { step: AgentStep; size: number; need: boolean }) {
-  const said = STEPS[step - 1] ? `Step ${step} of 4: ${STEPS[step - 1]}` : 'All four steps done'
+  const part = STEPS[step - 1]
+  const said = part ? t('Step {step} of 4: {part}', { step, part: tr(part) }) : t('All four steps done')
   return (
     <svg role="img" aria-label={said} viewBox={`0 0 ${size} ${size}`} style={{ width: size, height: size }} className="absolute inset-0 -rotate-90 fill-none">
       <title>{said}</title>
@@ -103,7 +105,7 @@ export function LeadBadges({ at, leads, className }: { at: HostLists; leads: Lea
   if (leads.length === 0) return null
   const rows = leads.map((lead) => ({ lead, is: leadAt(lead, at.lists) })).sort((a, b) => ORDER.indexOf(a.is) - ORDER.indexOf(b.is))
   // Each in its row's word, unless anyone of its team needs the user.
-  const word = (r: (typeof rows)[number]) => (r.is === 'asks' ? 'Needs you' : r.lead.agent ? doing(at.host.store.getState(), at.lists, r.lead.agent) : 'Idle')
+  const word = (r: (typeof rows)[number]) => (r.is === 'asks' ? t('Needs you') : r.lead.agent ? tr(doing(at.host.store.getState(), at.lists, r.lead.agent)) : t('Idle'))
   const said = rows.map((r) => `${leadTitle(r.lead, at.lists)}: ${word(r)}`).join('\n')
   return (
     <span role="img" aria-label={said} title={said} className={cn('flex shrink-0 items-center justify-center gap-0.5', className)}>
