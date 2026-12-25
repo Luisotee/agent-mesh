@@ -123,6 +123,9 @@ impl Shell {
         if self.bell_key(&chord, window, cx) {
             return true;
         }
+        if chord == "Escape" && self.cancel_voice_key(window, cx) {
+            return true;
+        }
         let in_terminal = window.context_stack().iter().any(|c| c.contains("Terminal"));
         for (key, _, what) in SHORTCUTS {
             // The terminal keeps its keys, but the way out of it.
