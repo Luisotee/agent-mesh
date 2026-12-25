@@ -102,8 +102,6 @@ type transcribeOpts struct {
 	// transcribeRecordWait, device dictation transcribeDictationWait. Zero means transcribeDictationWait. A forwarded
 	// call carries it to the home in a header, so the home waits no longer than the caller would.
 	waitMax time.Duration
-	// notifyStatus publishes ephemeral TranscribeStatus frames while running local transcription (for device UIs).
-	notifyStatus bool
 }
 
 // effectiveWaitMax is opts.waitMax, or the device dictation budget when unset.
@@ -746,7 +744,8 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts 
 	r := d.store.Read(ctx)
 	// Forwarding is decided by the main target's key alone: a keyless local main server keeps the audio local, and
 	// a fallback's own key_secret is opened only on the knowledge home (elsewhere it is a config error if tried).
-	if keyName, _ := d.settingString(r, "transcribe.key_secret"); strings.TrimSpace(keyName) != "" {
+	provider, _ := d.settingString(r, "transcribe.provider")
+	if keyName, _ := d.settingString(r, "transcribe.key_secret"); strings.TrimSpace(keyName) != "" && strings.TrimSpace(provider) != "local" {
 		local, h, err := d.knowledgeHome(r)
 		if err != nil {
 			return nil, err
@@ -759,7 +758,37 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts 
 				}
 				opts.language, opts.langSet = l, true
 			}
-			return d.forwardTranscribe(ctx, h, name, data, opts) // name is the audio's file name: never the key's name
+			// A local engine on this host is the last resort when the home's services all fail or hit a limit, so
+			// the home is not waited on for a minute of limit-sleep before this host hands back to it.
+			spec, hasLocal, _ := d.resolveLocalWhisper(ctx, r, false)
+			if hasLocal && effectiveWaitMax(opts.waitMax) > 10*time.Second {
+				opts.waitMax = 10 * time.Second
+			}
+			out, ferr := d.forwardTranscribe(ctx, h, name, data, opts) // name is the audio's file name: never the key's name
+			if ferr == nil {
+				return out, nil
+			}
+			if !hasLocal {
+				return nil, ferr
+			}
+			lt := &transcribeTarget{provider: "local", model: spec.modelLabel, language: opts.language,
+				prompt: d.transcriptionPrompt(ctx, r), hasLocal: true, localSpec: spec}
+			run := &transcribeRun{d: d, ctx: ctx, name: name, data: data, opts: opts}
+			out, _ = run.tryChain([]*transcribeTarget{lt}, false)
+			if out == nil {
+				return nil, ferr // the home's error stands: it keeps its limit/refusal meaning for the caller
+			}
+			if opts.diarize {
+				out.Note = "diarization failed, so this part is not separated: the home could not transcribe it"
+			}
+			out.Text = strings.TrimSpace(out.Text)
+			if out.Language == "" {
+				out.Language = lt.language
+			}
+			if len(out.Segments) == 0 && out.Text != "" {
+				out.Segments = []spokenSegment{{Text: out.Text}}
+			}
+			return out, nil
 		}
 	}
 	targets, err := d.transcribeConfig(ctx, r, opts)
@@ -876,8 +905,8 @@ func (d *Daemon) forwardTranscribe(ctx context.Context, h *v1.Host, name string,
 			}
 			return nil, err
 		}
-		// The home answered with an error of its own: say which host's settings it is about.
-		var wrapped error = fmt.Errorf("on %s: %s", h.Name, ce.Message())
+		// The home answered with an error of its own: its (short) message stands as it is, with no host name in front.
+		var wrapped error = errors.New(ce.Message())
 		if ce.Meta().Get(refusedHeader) != "" {
 			wrapped = &refusedByService{wrapped}
 		}
@@ -1168,6 +1197,7 @@ type attemptOutcome struct {
 	status     int
 	limited    bool
 	refused    bool
+	memLow     bool // the local fallback was refused for lack of free RAM (transcribe_local.go)
 	code       connect.Code
 	reason     string
 	retryAfter time.Duration
@@ -1339,6 +1369,7 @@ type transcribeFailure struct {
 	status    int
 	limited   bool
 	refused   bool
+	memLow    bool
 	configErr bool
 	benched   bool
 	code      connect.Code
@@ -1422,6 +1453,15 @@ func (r *transcribeRun) attemptTarget(t *transcribeTarget, format string, diariz
 		return nil, &transcribeFailure{key: attemptKey{t, diarize}, label: label, limited: true, benched: true, code: connect.CodeUnavailable,
 			reason: "is at its limit, retry in " + formatWait(left) + " (not tried)", cooldown: left}
 	}
+	if t.provider == "local" {
+		// On this machine, in memory (or through the user's own command): no request is built and the audio is not stored.
+		out, res := r.d.transcribeLocal(r.ctx, t.localSpec, r.name, r.data, t.language, t.prompt)
+		if res == nil {
+			r.d.log.Info("transcription answered", "provider", t.provider, "model", model, "fallback", t.index > 0)
+			return out, nil
+		}
+		return nil, &transcribeFailure{key: attemptKey{t, diarize}, label: label, memLow: res.memLow, code: res.code, reason: res.reason}
+	}
 	out, res := transcribeOnce(r.ctx, t, r.name, r.data, format, r.opts.clips, diarize)
 	if res != nil && !diarize && format == "verbose_json" && !res.limited && res.status == http.StatusBadRequest && transcribeProviderUsesFormats(t.provider) {
 		// A server that has no verbose_json (some local ones) is asked again for the plain answer: no timings.
@@ -1432,7 +1472,7 @@ func (r *transcribeRun) attemptTarget(t *transcribeTarget, format string, diariz
 		r.d.log.Info("transcription answered", "provider", t.provider, "model", model, "fallback", t.index > 0)
 		return out, nil
 	}
-	f := &transcribeFailure{key: attemptKey{t, diarize}, label: label, status: res.status, limited: res.limited, refused: res.refused, code: res.code, reason: res.reason}
+	f := &transcribeFailure{key: attemptKey{t, diarize}, label: label, status: res.status, limited: res.limited, refused: res.refused, memLow: res.memLow, code: res.code, reason: res.reason}
 	if res.limited {
 		wait := res.retryAfter
 		if wait <= 0 {
@@ -1512,15 +1552,19 @@ func (r *transcribeRun) diarizeReason() string {
 	return strings.Join(parts, "; ")
 }
 
-// finalError is the user-facing failure for one pass's failures: every service tried and why each refused, and a
-// last line naming the next step. A refusal is kept as refusedByService (a tiny refused segment becomes a gap) only
-// when no service was limited or unavailable; a limit whose wait budget was spent is kept as limitedByService so a
-// recording's outer retry does not hammer the service again.
+// finalError is the user-facing failure for one pass's failures: one short, plain sentence in the message, with
+// every service tried and why each refused in the daemon's log (and in the next-step line there). A refusal is kept
+// as refusedByService (a tiny refused segment becomes a gap) only when no service was limited or unavailable; a
+// limit whose wait budget was spent is kept as limitedByService so a recording's outer retry does not hammer the
+// service again.
 func (r *transcribeRun) finalError(failures []*transcribeFailure) error {
 	var parts []string
 	anyRefused := false
 	anyLimited := false
 	anyUnavailable := false
+	anyMemLow := false
+	anyConfig := false
+	anyAuth := false
 	var retryAfter time.Duration
 	code := connect.CodeUnknown
 	for i, f := range failures {
@@ -1530,6 +1574,15 @@ func (r *transcribeRun) finalError(failures []*transcribeFailure) error {
 		}
 		if f.refused {
 			anyRefused = true
+		}
+		if f.memLow {
+			anyMemLow = true
+		}
+		if f.configErr {
+			anyConfig = true
+		}
+		if f.code == connect.CodeFailedPrecondition && !f.configErr {
+			anyAuth = true
 		}
 		if f.limited {
 			anyLimited = true
@@ -1544,11 +1597,23 @@ func (r *transcribeRun) finalError(failures []*transcribeFailure) error {
 	if len(parts) == 0 {
 		parts = append(parts, "no transcription target answered")
 	}
-	body := strings.Join(parts, "; ")
-	if len(parts) > 1 {
-		body = "all transcription services failed: " + body
+	detail := strings.Join(parts, "; ") + "\nnext: " + transcribeNextStep(failures)
+	r.d.log.Warn("transcription failed", "detail", detail)
+	body := "Couldn't transcribe the voice message."
+	switch {
+	case anyLimited && anyMemLow:
+		body = "Transcription is at its limit, and this machine doesn't have enough free memory for local fallback."
+	case anyLimited && retryAfter > 0:
+		body = "Transcription is at its limit — try again in " + formatWait(retryAfter) + "."
+	case anyLimited:
+		body = "Transcription is at its limit — try again in a little while."
+	case anyMemLow:
+		body = "This machine doesn't have enough free memory for local transcription."
+	case anyAuth:
+		body = "Transcription failed: check your API key in Settings."
+	case anyConfig:
+		body = "Transcription isn't set up correctly: check the transcription settings."
 	}
-	body += "\nnext: " + transcribeNextStep(failures)
 	if code == 0 || code == connect.CodeUnknown {
 		code = connect.CodeUnavailable
 	}

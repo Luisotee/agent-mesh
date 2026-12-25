@@ -27,7 +27,6 @@ public  final class SubscribeEventsResponse extends
     ACTIVITY(5),
     VIEW(6),
     SHELL(7),
-    TRANSCRIBE(8),
     FRAME_NOT_SET(0);
     private final int value;
     private FrameCase(int value) {
@@ -50,7 +49,6 @@ public  final class SubscribeEventsResponse extends
         case 5: return ACTIVITY;
         case 6: return VIEW;
         case 7: return SHELL;
-        case 8: return TRANSCRIBE;
         case 0: return FRAME_NOT_SET;
         default: return null;
       }
@@ -552,81 +550,6 @@ public  final class SubscribeEventsResponse extends
    */
   private void clearShell() {
     if (frameCase_ == 7) {
-      frameCase_ = 0;
-      frame_ = null;
-    }
-  }
-
-  public static final int TRANSCRIBE_FIELD_NUMBER = 8;
-  /**
-   * <pre>
-   * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-   * Sent to the live subscribers of a device's token only; never stored.
-   * </pre>
-   *
-   * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-   */
-  @java.lang.Override
-  public boolean hasTranscribe() {
-    return frameCase_ == 8;
-  }
-  /**
-   * <pre>
-   * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-   * Sent to the live subscribers of a device's token only; never stored.
-   * </pre>
-   *
-   * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-   */
-  @java.lang.Override
-  public dev.agentmesh.gen.agentmesh.v1.TranscribeStatus getTranscribe() {
-    if (frameCase_ == 8) {
-       return (dev.agentmesh.gen.agentmesh.v1.TranscribeStatus) frame_;
-    }
-    return dev.agentmesh.gen.agentmesh.v1.TranscribeStatus.getDefaultInstance();
-  }
-  /**
-   * <pre>
-   * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-   * Sent to the live subscribers of a device's token only; never stored.
-   * </pre>
-   *
-   * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-   */
-  private void setTranscribe(dev.agentmesh.gen.agentmesh.v1.TranscribeStatus value) {
-    java.util.Objects.requireNonNull(value);
-    frame_ = value;
-    frameCase_ = 8;
-  }
-  /**
-   * <pre>
-   * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-   * Sent to the live subscribers of a device's token only; never stored.
-   * </pre>
-   *
-   * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-   */
-  private void mergeTranscribe(dev.agentmesh.gen.agentmesh.v1.TranscribeStatus value) {
-    java.util.Objects.requireNonNull(value);
-    if (frameCase_ == 8 &&
-        frame_ != dev.agentmesh.gen.agentmesh.v1.TranscribeStatus.getDefaultInstance()) {
-      frame_ = dev.agentmesh.gen.agentmesh.v1.TranscribeStatus.newBuilder((dev.agentmesh.gen.agentmesh.v1.TranscribeStatus) frame_)
-          .mergeFrom(value).buildPartial();
-    } else {
-      frame_ = value;
-    }
-    frameCase_ = 8;
-  }
-  /**
-   * <pre>
-   * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-   * Sent to the live subscribers of a device's token only; never stored.
-   * </pre>
-   *
-   * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-   */
-  private void clearTranscribe() {
-    if (frameCase_ == 8) {
       frameCase_ = 0;
       frame_ = null;
     }
@@ -1239,84 +1162,6 @@ public  final class SubscribeEventsResponse extends
       return this;
     }
 
-    /**
-     * <pre>
-     * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-     * Sent to the live subscribers of a device's token only; never stored.
-     * </pre>
-     *
-     * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-     */
-    @java.lang.Override
-    public boolean hasTranscribe() {
-      return instance.hasTranscribe();
-    }
-    /**
-     * <pre>
-     * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-     * Sent to the live subscribers of a device's token only; never stored.
-     * </pre>
-     *
-     * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-     */
-    @java.lang.Override
-    public dev.agentmesh.gen.agentmesh.v1.TranscribeStatus getTranscribe() {
-      return instance.getTranscribe();
-    }
-    /**
-     * <pre>
-     * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-     * Sent to the live subscribers of a device's token only; never stored.
-     * </pre>
-     *
-     * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-     */
-    public Builder setTranscribe(dev.agentmesh.gen.agentmesh.v1.TranscribeStatus value) {
-      copyOnWrite();
-      instance.setTranscribe(value);
-      return this;
-    }
-    /**
-     * <pre>
-     * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-     * Sent to the live subscribers of a device's token only; never stored.
-     * </pre>
-     *
-     * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-     */
-    public Builder setTranscribe(
-        dev.agentmesh.gen.agentmesh.v1.TranscribeStatus.Builder builderForValue) {
-      copyOnWrite();
-      instance.setTranscribe(builderForValue.build());
-      return this;
-    }
-    /**
-     * <pre>
-     * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-     * Sent to the live subscribers of a device's token only; never stored.
-     * </pre>
-     *
-     * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-     */
-    public Builder mergeTranscribe(dev.agentmesh.gen.agentmesh.v1.TranscribeStatus value) {
-      copyOnWrite();
-      instance.mergeTranscribe(value);
-      return this;
-    }
-    /**
-     * <pre>
-     * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-     * Sent to the live subscribers of a device's token only; never stored.
-     * </pre>
-     *
-     * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-     */
-    public Builder clearTranscribe() {
-      copyOnWrite();
-      instance.clearTranscribe();
-      return this;
-    }
-
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SubscribeEventsResponse)
   }
   @java.lang.Override
@@ -1342,11 +1187,10 @@ public  final class SubscribeEventsResponse extends
             dev.agentmesh.gen.agentmesh.v1.AgentActivity.class,
             dev.agentmesh.gen.agentmesh.v1.ViewRequest.class,
             dev.agentmesh.gen.agentmesh.v1.ShellChange.class,
-            dev.agentmesh.gen.agentmesh.v1.TranscribeStatus.class,
           };
           java.lang.String info =
-              "\u0000\b\u0001\u0000\u0001\b\b\u0000\u0000\u0000\u0001<\u0000\u0002<\u0000\u0003" +
-              "<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000";
+              "\u0000\u0007\u0001\u0000\u0001\u0007\u0007\u0000\u0000\u0000\u0001<\u0000\u0002<" +
+              "\u0000\u0003<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

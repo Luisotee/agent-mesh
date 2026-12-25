@@ -141,26 +141,5 @@ public interface SubscribeEventsResponseOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.ShellChange getShell();
 
-  /**
-   * <pre>
-   * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-   * Sent to the live subscribers of a device's token only; never stored.
-   * </pre>
-   *
-   * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-   * @return Whether the transcribe field is set.
-   */
-  boolean hasTranscribe();
-  /**
-   * <pre>
-   * Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
-   * Sent to the live subscribers of a device's token only; never stored.
-   * </pre>
-   *
-   * <code>.agentmesh.v1.TranscribeStatus transcribe = 8 [json_name = "transcribe"];</code>
-   * @return The transcribe.
-   */
-  dev.agentmesh.gen.agentmesh.v1.TranscribeStatus getTranscribe();
-
   public dev.agentmesh.gen.agentmesh.v1.SubscribeEventsResponse.FrameCase getFrameCase();
 }
