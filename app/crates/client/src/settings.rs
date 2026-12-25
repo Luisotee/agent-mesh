@@ -75,6 +75,49 @@ pub fn value(s: &Setting) -> Value {
     s.value.as_ref().map(crate::json::from_value).unwrap_or_default()
 }
 
+/// The host's default value.
+pub fn default_value(s: &Setting) -> Value {
+    s.default.as_ref().map(crate::json::from_value).unwrap_or_default()
+}
+
+/// True for a setting whose value names a secret in the knowledge store.
+pub fn is_secret_name(s: &Setting) -> bool {
+    let last = s.key.rsplit('.').next().unwrap_or(&s.key);
+    last == "secret" || last.ends_with("_secret") || last == "secret_name" || s.schema.as_ref().is_some_and(|x| x.summary.to_lowercase().contains("secret in the knowledge store"))
+}
+
+/// True when resetting `s` can lose something the user typed or bound, or a secret's name.
+pub fn asks_on_reset(s: &Setting) -> bool {
+    is_secret_name(s) || !matches!(Control::of(s), Control::Switch | Control::Select(_) | Control::Many(_))
+}
+
+/// True when `v` holds nothing (`null`, `""`, `[]`, `{}`).
+pub fn is_empty_value(v: &Value) -> bool {
+    match v {
+        Value::Null => true,
+        Value::String(s) => s.trim().is_empty(),
+        Value::Array(a) => a.is_empty(),
+        Value::Object(m) => m.is_empty(),
+        _ => false,
+    }
+}
+
+/// Short single-line preview of `v`, or empty when `v` holds nothing.
+pub fn value_preview(control: &Control, v: &Value) -> String {
+    if is_empty_value(v) {
+        return String::new();
+    }
+    let raw = match (control, v) {
+        (Control::Lines, Value::Array(list)) => list.iter().map(plain).collect::<Vec<_>>().join(", "),
+        (Control::Json, _) => serde_json::to_string(v).unwrap_or_default(),
+        _ => to_text(control, v),
+    };
+    let one_line: String = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut chars = one_line.chars();
+    let head: String = chars.by_ref().take(79).collect();
+    if chars.next().is_some() { format!("{head}…") } else { head }
+}
+
 /// A value as the text of its field.
 pub fn to_text(control: &Control, value: &Value) -> String {
     match (control, value) {

@@ -160,7 +160,12 @@ function Reach({ host, repo, locked }: { host: HostRuntime; repo: string; locked
       const now = (jsonOf(host.store.getState().settings[WRITE]) ?? {}) as Record<string, string[]>
       const next = Object.fromEntries(Object.entries(now).filter(([k]) => k.startsWith('~') || !sameRepo(k, repo)))
       // None still has to be said when another entry would cover the repo.
-      if (v.lines('dirs').length > 0 || Object.keys(next).some((k) => names(k, repo))) next[repo] = v.lines('dirs')
+      const nextDirs = v.lines('dirs')
+      if (nextDirs.length > 0 || Object.keys(next).some((k) => names(k, repo))) next[repo] = nextDirs
+      if (dirs.length > 0 && nextDirs.length === 0) {
+        setTimeout(() => ask({ title: t('Clear write folders?'), text: t('Removes “{current}” so agents write only in this project’s folder.', { current: dirs.join(', ') }), action: t('Clear'), danger: true, run: () => setSetting(host.client, WRITE, next as JsonValue) }), 0)
+        return
+      }
       await setSetting(host.client, WRITE, next as JsonValue)
     },
   })

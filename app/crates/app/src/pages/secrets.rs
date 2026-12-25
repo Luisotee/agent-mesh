@@ -276,10 +276,23 @@ impl View {
             if locked || !status.is_home {
                 return row.build(cx);
             }
-            let (host, request) = (host.clone(), revoke(&s.name, grant));
-            row.action(kit::button(SharedString::from(format!("revoke-{i}-{n}")), t!("Revoke"), None, cx).on_click(cx.listener(move |_, _, window, cx| {
-                kit::act(host.api().revoke_secret_grant(request.clone()), window, cx, |this, _, _, cx| this.load(cx));
-            })))
+            let (host, request, secret_name, grant_label, me) = (host.clone(), revoke(&s.name, grant), s.name.clone(), grant_name(grant), cx.weak_entity());
+            row.action(kit::button(SharedString::from(format!("revoke-{i}-{n}")), t!("Revoke"), None, cx).on_click(move |_, window, cx| {
+                let (host, request, me) = (host.clone(), request.clone(), me.clone());
+                kit::confirm(
+                    t!("Revoke access to “{name}”?", name = secret_name),
+                    t!("Approved for {grant}. It will have to ask again before using it.", grant = grant_label),
+                    t!("Revoke"),
+                    window,
+                    cx,
+                    move |window, cx| {
+                        let me = me.clone();
+                        kit::go(host.api().revoke_secret_grant(request.clone()), window, cx, move |_, _, cx| {
+                            let _ = me.update(cx, Self::load);
+                        });
+                    },
+                );
+            }))
             .build(cx)
         }));
         rows

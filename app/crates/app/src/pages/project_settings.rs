@@ -251,17 +251,36 @@ impl View {
             verb: t!("Save"),
             fields: vec![Field::text("dirs", t!("One on each line"), 4, dirs.join("\n"))],
         };
+        let (save_host, save_all, save_repo, had_dirs) = (host.clone(), all.clone(), repo.clone(), !dirs.is_empty());
         let save = move |v: &kit::Values| {
-            let mut next = all.clone();
-            next.retain(|k, _| k.starts_with('~') || !at_path(k, &repo));
+            let mut next = save_all.clone();
+            next.retain(|k, _| k.starts_with('~') || !at_path(k, &save_repo));
             let dirs = v.lines("dirs");
             // None still has to be said when another entry would cover the repo.
-            if !dirs.is_empty() || next.keys().any(|k| names(k, &repo)) {
-                next.insert(repo.clone(), json!(dirs));
+            if !dirs.is_empty() || next.keys().any(|k| names(k, &save_repo)) {
+                next.insert(save_repo.clone(), json!(dirs));
             }
-            kit::sent(host.api().set_setting(SetSettingRequest { key: WRITE.to_owned(), value: Some(to_value(&Value::Object(next))), ..Default::default() }))
+            if had_dirs && dirs.is_empty() {
+                return kit::sent(async move { Ok(Some(next)) });
+            }
+            let call = save_host.api().set_setting(SetSettingRequest { key: WRITE.to_owned(), value: Some(to_value(&Value::Object(next))), ..Default::default() });
+            kit::sent(async move { call.await.map(|_| None) })
         };
-        kit::open_form(form, window, cx, save, |_, _, _| {});
+        let current = dirs.join(", ");
+        kit::open_form(form, window, cx, save, move |pending, window, cx| {
+            let Some(next) = pending else { return };
+            let host = host.clone();
+            kit::confirm(
+                t!("Clear write folders?").to_owned(),
+                t!("Removes “{current}” so agents write only in this project’s folder.", current = current),
+                t!("Clear"),
+                window,
+                cx,
+                move |window, cx| {
+                    kit::go(host.api().set_setting(SetSettingRequest { key: WRITE.to_owned(), value: Some(to_value(&Value::Object(next.clone()))), ..Default::default() }), window, cx, |_, _, _| {});
+                },
+            );
+        });
     }
 
     /// Runs `f` on the window for the open project.

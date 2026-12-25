@@ -154,7 +154,12 @@ function Account({ host, account: a, list, locked, onConnect, onDone }: { host: 
       : { title: t('Forget “{name}”?', { name: a.name }), text: t('Which projects may use it is forgotten too. One named on no other account then uses those of every other project.'), action: t('Forget') }),
     danger: true, run: () => disconnectConnector(host.client, ref(a), !a.connected).then((r) => onDone(r.note)),
   })
-  const remove = (x: ConnectorAccess) => act(() => setConnectorAccess(host.client, { account: ref(a), projectIds: [x.projectId], remove: true }).then((r) => onDone(r.note)))
+  const remove = (x: ConnectorAccess) => ask({
+    title: t('Remove access for {project}?', { project: projectName(x) }),
+    text: t('Agents in this project will no longer use “{account}”.', { account: a.name }),
+    action: t('Remove'), danger: true,
+    run: () => setConnectorAccess(host.client, { account: ref(a), projectIds: [x.projectId], remove: true }).then((r) => onDone(r.note)),
+  })
   /** What one project's agents may do as this account: a new rule, or a change of one. */
   const access = (rule?: ConnectorAccess) => act(async () => {
     const projects = rule ? [] : (await listProjects(host.client)).projects
