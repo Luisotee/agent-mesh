@@ -17,6 +17,7 @@ use crate::pages::Screen;
 use crate::parts;
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
+use agent_mesh_client::t;
 
 actions!(agent_mesh, [OpenOperator]);
 
@@ -27,10 +28,10 @@ impl Global for Recorder {}
 
 pub fn bind_keys(cx: &mut App) {
     // Tab is the program's in a terminal, not the window's.
-    cx.bind_keys([KeyBinding::new("tab", NoAction {}, Some("Terminal")), KeyBinding::new("shift-tab", NoAction {}, Some("Terminal"))]);
-    cx.bind_keys([KeyBinding::new(if cfg!(target_os = "macos") { "cmd-0" } else { "ctrl-0" }, OpenOperator, Some("!Terminal"))]);
+    cx.bind_keys([KeyBinding::new("tab", NoAction {}, Some("Terminal")), KeyBinding::new("shift-tab", NoAction {}, Some("Terminal"))]); // lang:ok key context
+    cx.bind_keys([KeyBinding::new(if cfg!(target_os = "macos") { "cmd-0" } else { "ctrl-0" }, OpenOperator, Some("!Terminal"))]); // lang:ok key context
     // The keyboard's menu key, as Shift+F10, opens the menu of the focused row.
-    cx.bind_keys([KeyBinding::new("menu", ShowContextMenu, Some("!Terminal"))]);
+    cx.bind_keys([KeyBinding::new("menu", ShowContextMenu, Some("!Terminal"))]); // lang:ok key context
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -69,7 +70,7 @@ const SHORTCUTS: [(&str, &str, Do); 20] = [
     ("app.keys.waiting_next", "Mod+Shift+A", Do::Waiting),
     ("app.keys.composer", "Mod+L", Do::Composer),
     ("app.chat_keys.recall", "ArrowUp", Do::Recall),
-    ("app.chat_keys.interrupt", "Escape", Do::Stop),
+    ("app.chat_keys.interrupt", "Escape", Do::Stop), // lang:ok a key
 ];
 
 pub fn shortcut_supported(key: &str) -> bool {
@@ -80,8 +81,8 @@ pub fn shortcut_supported(key: &str) -> bool {
 pub fn chord_of(stroke: &Keystroke) -> String {
     let mac = cfg!(target_os = "macos");
     let m = &stroke.modifiers;
-    let (primary, other, other_name) = if mac { (m.platform, m.control, "Ctrl") } else { (m.control, m.platform, "Meta") };
-    let mut parts: Vec<String> = [(primary, "Mod"), (other, other_name), (m.alt, "Alt"), (m.shift, "Shift")].into_iter().filter(|p| p.0).map(|p| p.1.to_owned()).collect();
+    let (primary, other, other_name) = if mac { (m.platform, m.control, "Ctrl") } else { (m.control, m.platform, "Meta") }; // lang:ok key names
+    let mut parts: Vec<String> = [(primary, "Mod"), (other, other_name), (m.alt, "Alt"), (m.shift, "Shift")].into_iter().filter(|p| p.0).map(|p| p.1.to_owned()).collect(); // lang:ok key names
     let key = match stroke.key.as_str() {
         "up" => "ArrowUp".to_owned(),
         "down" => "ArrowDown".to_owned(),
@@ -312,15 +313,15 @@ fn row(mark: impl IntoElement, name: String) -> Div {
 /// The palette's list and what each of its rows does, by section and row.
 fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx: &App) -> (Command, Vec<Vec<Go>>) {
     let this = me.read(cx);
-    let (mut projects, mut leads) = (CommandGroup::new().label("Projects"), CommandGroup::new().label("Leads"));
-    let (mut agents, mut agent_goes) = (CommandGroup::new().label("Agents"), Vec::new());
+    let (mut projects, mut leads) = (CommandGroup::new().label(t!("Projects")), CommandGroup::new().label(t!("Leads")));
+    let (mut agents, mut agent_goes) = (CommandGroup::new().label(t!("Agents")), Vec::new());
     let (mut project_goes, mut lead_goes) = (Vec::new(), Vec::new());
     for entry in this.entries() {
         let (name, marks) = (entry.name.to_owned(), this.marks_of(&entry));
         projects = projects.item(CommandItem::new().label(name.clone()).child(move |_, cx| row(parts::mark(20., &marks, cx), name.clone())));
         project_goes.push(Go::Project(entry.key.clone()));
         for lead in this.ranked(&entry, &entry.leads) {
-            let title = if lead.run.title.is_empty() { "New run" } else { &lead.run.title };
+            let title = if lead.run.title.is_empty() { t!("New run") } else { &lead.run.title };
             let (text, glyph, color) = (format!("{title} · {}", entry.name), this.lead_icon(&lead.run.id), this.tone_of(&entry).color);
             leads = leads.item(CommandItem::new().label(text.clone()).child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(glyph, 16.).text_color(color)), text.clone())));
             lead_goes.push(Go::Lead(entry.key.clone(), lead.run.id.clone()));
@@ -333,15 +334,16 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
         }
     }
     let action = |name: &'static str, icon: IconName| CommandItem::new().label(name).icon(icon);
-    let mut actions = CommandGroup::new().label("Actions").item(action("New lead", IconName::Plus)).item(action("Operator", IconName::Waypoints)).item(action("Terminal", IconName::SquareTerminal));
+    let mut actions =
+        CommandGroup::new().label(t!("Actions")).item(action(t!("New lead"), IconName::Plus)).item(action(t!("Operator"), IconName::Waypoints)).item(action(t!("Terminal"), IconName::SquareTerminal));
     let mut action_goes = vec![Go::NewLead, Go::Operator, Go::Terminal];
-    actions = actions.item(action("Notifications", IconName::Bell));
+    actions = actions.item(action(t!("Notifications"), IconName::Bell));
     action_goes.push(Go::Bell);
     // The open chat's, last and in red.
     let open_chat = this.chat_agent().filter(|_| this.nav.page == Page::Chat && this.can_delete());
     if let Some(agent) = open_chat {
         let lead = this.nav.agent.is_none();
-        let name: &'static str = if lead { "Delete this lead" } else { "Delete this agent" };
+        let name: &'static str = if lead { t!("Delete this lead") } else { t!("Delete this agent") };
         let del = Rail::of(cx).del;
         actions = actions.item(
             CommandItem::new().label(name).child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(IconName::Trash, 16.).text_color(del)), name.to_owned()).text_color(del)),
@@ -355,7 +357,7 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
         _ => true,
     };
     let screens: Vec<Screen> = Screen::ALL.into_iter().filter(open).collect();
-    let group = screens.iter().fold(CommandGroup::new().label("Screens"), |group, s| group.item(CommandItem::new().label(s.name()).icon(s.icon())));
-    let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(height).group(projects).group(leads).group(agents).group(actions).group(group);
+    let group = screens.iter().fold(CommandGroup::new().label(t!("Screens")), |group, s| group.item(CommandItem::new().label(s.name()).icon(s.icon())));
+    let list = Command::new(search).placeholder(t!("Go to or run")).aria_label(t!("Command palette")).max_h(height).group(projects).group(leads).group(agents).group(actions).group(group);
     (list, vec![project_goes, lead_goes, agent_goes, action_goes, screens.into_iter().map(Go::Screen).collect()])
 }

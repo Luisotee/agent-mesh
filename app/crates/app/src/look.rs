@@ -5,6 +5,7 @@ use agent_mesh_client::HostState;
 use agent_mesh_client::lists::{AgentView, Ask, Bucket, Group, Lead, Lists, Project, Stage};
 use agent_mesh_client::models::{Vendor, choice_label, cli_name};
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
+use agent_mesh_client::t;
 use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
 
@@ -43,7 +44,7 @@ impl<'a> Entry<'a> {
             key: format!("{host}:{}", p.repo),
             host,
             lists,
-            name: if p.name.is_empty() { "No repository" } else { &p.name },
+            name: if p.name.is_empty() { t!("No repository") } else { &p.name },
             repo: &p.repo,
             repos: vec![&p.name],
             leads: p.leads.iter().collect(),
@@ -209,12 +210,12 @@ pub fn role_icon(a: &Agent) -> IconName {
 
 pub fn role_name(a: &Agent) -> &'static str {
     match a.role() {
-        AgentRole::Researcher => "Researcher",
-        AgentRole::Reviewer => "Reviewer",
-        AgentRole::Asker => "Asker",
-        AgentRole::Root => "Lead",
-        _ if a.phase() == agent_mesh_client::proto::AgentPhase::Planning => "Planner",
-        _ => "Builder",
+        AgentRole::Researcher => t!("Researcher"),
+        AgentRole::Reviewer => t!("Reviewer"),
+        AgentRole::Asker => t!("Asker"),
+        AgentRole::Root => t!("Lead"),
+        _ if a.phase() == agent_mesh_client::proto::AgentPhase::Planning => t!("Planner"),
+        _ => t!("Builder"),
     }
 }
 

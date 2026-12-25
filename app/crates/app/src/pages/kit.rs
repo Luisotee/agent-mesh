@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime};
 use agent_mesh_client::Host;
 use agent_mesh_client::proto::ActorClass;
 use agent_mesh_client::state::{Connection, millis};
-use agent_mesh_client::{HostState, Result as Answer, Timestamp};
+use agent_mesh_client::{HostState, Result as Answer, Timestamp, en, t};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariant};
 use gpui_kit::component::clipboard::Clipboard;
@@ -223,10 +223,10 @@ pub fn ago(at: Option<Timestamp>, ctx: &Ctx) -> String {
 /// An age in words.
 pub fn minutes_ago(minutes: i64) -> String {
     match minutes {
-        ..1 => "now".into(),
-        1..60 => format!("{minutes} min ago"),
-        60..1440 => format!("{} h ago", minutes / 60),
-        _ => format!("{} d ago", minutes / 1440),
+        ..1 => t!("now").into(),
+        1..60 => t!("{n} min ago", n = minutes),
+        60..1440 => t!("{n} h ago", n = minutes / 60),
+        _ => t!("{n} d ago", n = minutes / 1440),
     }
 }
 
@@ -251,7 +251,7 @@ pub fn beside(list: impl IntoElement, detail: impl IntoElement, cx: &App) -> Any
 pub fn heading(text: impl Into<SharedString>, count: Option<usize>, cx: &App) -> Div {
     let rail = Rail::of(cx);
     h_flex()
-        .flex_1()
+        .flex_grow(1.)
         .min_w_0()
         .items_center()
         .gap(px(8.))
@@ -261,11 +261,22 @@ pub fn heading(text: impl Into<SharedString>, count: Option<usize>, cx: &App) ->
 
 /// A group of rows under its name, with what adds to it at the right.
 pub fn section(name: impl Into<SharedString>, count: Option<usize>, action: Option<AnyElement>, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
+    let has_action = action.is_some();
     v_flex()
         .w_full()
         .flex_none()
         .gap(px(10.))
-        .child(h_flex().w_full().min_h(px(34.)).items_center().gap(px(10.)).child(heading(name, count, cx)).children(action.map(|a| div().flex_none().child(a))))
+        .child(
+            h_flex()
+                .w_full()
+                .min_h(px(34.))
+                .flex_wrap()
+                .items_center()
+                .gap_x(px(10.))
+                .gap_y(px(6.))
+                .child(heading(name, count, cx).when(has_action, |el| el.flex_basis(px(180.))))
+                .children(action.map(|a| div().flex_none().ml_auto().child(a))),
+        )
         .child(group(rows, cx))
         .into_any_element()
 }
@@ -315,7 +326,7 @@ pub fn problem(id: &'static str, why: &str, again: impl Fn(&ClickEvent, &mut Win
         .bg(rail.needbg)
         .child(parts::icon(IconName::TriangleAlert, 18.).text_color(rail.need))
         .child(div().flex_1().min_w_0().child(why.to_owned()))
-        .child(button(id, "Retry", None, cx).on_click(again))
+        .child(button(id, t!("Retry"), None, cx).on_click(again))
         .into_any_element()
 }
 
@@ -379,7 +390,7 @@ pub fn more(id: impl Into<ElementId>, of: &str, cx: &App, menu: impl Fn(PopupMen
     let rail = Rail::of(cx);
     parts::plain(id, 10., None, cx)
         .flex_none()
-        .accessibility_label(SharedString::from(format!("More for {of}")))
+        .accessibility_label(SharedString::from(t!("More for {name}", name = of)))
         .size(px(34.))
         .child(parts::icon(IconName::Ellipsis, 17.).text_color(rail.muted))
         .dropdown_menu(menu)
@@ -514,11 +525,13 @@ pub fn detail_head(name: &str, actions: impl IntoIterator<Item = AnyElement>) ->
 }
 
 /// The value of a fact nobody has said yet.
-pub const UNSET: &str = "Not set";
+pub const UNSET: &str = en!("Not set");
 
 /// One fact on a line: its name, and the value with a way to copy it.
 pub fn fact(name: &'static str, value: impl Into<SharedString>, cx: &App) -> AnyElement {
     let (rail, value) = (Rail::of(cx), value.into());
+    let unset = value.as_ref() == UNSET;
+    let shown = if unset { SharedString::from(t!("Not set")) } else { value.clone() };
     h_flex()
         .w_full()
         .min_h(px(44.))
@@ -528,8 +541,8 @@ pub fn fact(name: &'static str, value: impl Into<SharedString>, cx: &App) -> Any
         .pr(px(12.))
         .py(px(6.))
         .child(div().w(px(130.)).flex_none().text_color(rail.muted).child(name))
-        .child(div().flex_1().min_w_0().child(value.clone()))
-        .when(value.as_ref() != UNSET, |el| el.child(Clipboard::new(SharedString::from(format!("copy-{name}"))).value(value)))
+        .child(div().flex_1().min_w_0().child(shown))
+        .when(!unset, |el| el.child(Clipboard::new(SharedString::from(format!("copy-{name}"))).value(value)))
         .into_any_element()
 }
 
@@ -959,7 +972,7 @@ impl Render for Form {
                     .w_full()
                     .justify_end()
                     .gap(px(8.))
-                    .child(button("form-cancel", "Cancel", None, cx).on_click(|_, window, cx| window.close_dialog(cx)))
+                    .child(button("form-cancel", t!("Cancel"), None, cx).on_click(|_, window, cx| window.close_dialog(cx)))
                     .child(main_button("form-save", self.verb.clone(), None, cx).loading(self.busy).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))),
             )
     }

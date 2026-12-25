@@ -242,7 +242,7 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 	}
 	if model != "" {
 		if !d.goAllowed(r, model) {
-			return "", "", "", "", d.goRefusal(r, model)
+			return "", "", "", "", d.goRefusal(model)
 		}
 		if kind == claude.Kind && goModel(kind, model) {
 			// Naming a Go model is no way around a Go lockout, its 429 or the canary hold: the chain walk skips these,
@@ -1471,7 +1471,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		case m.Model != "":
 			model = m.Model
 			if !d.goAllowed(tx.Reader, model) {
-				return d.goRefusal(tx.Reader, model)
+				return d.goRefusal(model)
 			}
 			// A repo set against free models (freemodels.go) is moved onto none, named or by the `free` family.
 			if off := d.freeOffAgent(tx.Reader, a); off != "" {
@@ -1815,18 +1815,26 @@ func (d *Daemon) replacedLeadRefusal(r store.Reader, a *v1.Agent) error {
 		a.Name, cur.Name, cur.Name, cliLabel(a.Kind))
 }
 
-func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpec) (string, string, error) {
+// previewReviveTarget is the model, effort and account a resume would run on, as reviveAs settles them.
+func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpec) (string, string, string, error) {
 	model, effort, _ := target(a)
 	// A caller-named effort on the kept model is fitted for it here, as reviveAs fits it, so the
 	// reserve check this preview feeds judges the effort the agent will actually run at.
-	kept := func() (string, string, error) {
-		fitted, _ := d.fitEffort(context.Background(), r, a.Kind, model, effort)
-		return model, fitted, d.checkKept(r, a, model)
+	kept := func() (string, string, string, error) {
+		on, err := d.keepOrMove(r, a, model, effort)
+		if err != nil {
+			return model, effort, a.Account, err
+		}
+		if spec.effort == "" {
+			effort = on.effort
+		}
+		fitted, _ := d.fitEffort(context.Background(), r, a.Kind, on.model, effort)
+		return on.model, fitted, on.account, nil
 	}
 	switch {
 	case spec.plan:
 		m, e, _, err := d.replanTarget(r, a, spec.tier, spec.model, spec.effort)
-		return m, e, err
+		return m, e, a.Account, err
 	case spec.task:
 		if spec.tier != "" || spec.model != "" {
 			tierForJob := ""
@@ -1837,14 +1845,16 @@ func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpe
 			}
 			as := proto.Clone(a).(*v1.Agent)
 			taskSaid(as, spec.taskText)
-			return d.pickForJob(r, a, spec.tier, spec.model, spec.effort, "", a.Name, buildJob(as, tierForJob))
+			m, e, err := d.pickForJob(r, a, spec.tier, spec.model, spec.effort, "", a.Name, buildJob(as, tierForJob))
+			return m, e, a.Account, err
 		}
 		if spec.effort != "" {
 			effort = spec.effort
 		}
 		return kept()
 	case spec.tier != "" || spec.model != "":
-		return d.pickFor(r, a, spec.tier, spec.model, spec.effort, a.Name)
+		m, e, err := d.pickFor(r, a, spec.tier, spec.model, spec.effort, a.Name)
+		return m, e, a.Account, err
 	case spec.effort != "":
 		effort = spec.effort
 	}
@@ -1980,7 +1990,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if task != "" {
 		d.warmUsage(ctx, r0, a0.Kind, a0.Account, agyResolveKey{model: a0.Model, effort: a0.Effort}, agyResolveKey{model: m.Model, effort: m.Effort})
 	}
-	d.warmOpenCodeModels(ctx, a0.Kind)
+	d.warmKept(ctx, a0)
 	d.learnSession(ctx, actor, a0.Id, func(a *v1.Agent) bool {
 		return mayResume(d.store.Read(ctx), actor, a, targetRunID) == nil && stopped(a)
 	})
@@ -2043,12 +2053,12 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		}
 	}
 	if task != "" && a0.Role != v1.AgentRole_AGENT_ROLE_ROOT {
-		pm, pe, err := d.previewReviveTarget(r1, a0, spec)
+		pm, pe, acct, err := d.previewReviveTarget(r1, a0, spec)
 		if err != nil {
 			return nil, err
 		}
 		// Held as the work it will be: a change task makes a reviewer a worker, so past the reviews-only line it is refused.
-		if err := d.reserveCheck(r1, targetRunID, a0.Kind, a0.Account, pm, pe, "resuming "+a0.Name, d.reviewWork(r1, probe, task)); err != nil {
+		if err := d.reserveCheck(r1, targetRunID, a0.Kind, acct, pm, pe, "resuming "+a0.Name, d.reviewWork(r1, probe, task)); err != nil {
 			return nil, err
 		}
 	}
@@ -2179,8 +2189,12 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 					}
 					tx.AfterCommit(func() { d.ringMsg(told) })
 				}
+				was, _, _ := target(a)
 				if out.Reopen, err = d.revive(tx, a, spec); err != nil {
 					return err
+				}
+				if now := out.Reopen.GetModel(); m.Model == "" && m.Tier == "" && now != "" && now != was {
+					out.Notes = append(out.Notes, backOn(was, now))
 				}
 				out.Agent = a
 				return tx.PutAgent(a)
@@ -2295,6 +2309,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				return err
 			}
 			out.Reopen = rv
+			if was := a.Model; m.Model == "" && m.Tier == "" && rv.GetModel() != was {
+				out.Notes = append(out.Notes, backOn(was, rv.GetModel()))
+			}
 			if err := tx.PutAgent(created); err != nil {
 				d.rt.guard.release(created.Id)
 				return err
@@ -2497,13 +2514,16 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	slot := func() error {
 		return d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true)
 	}
-	// A resume that names no tier or model keeps the model the agent had (a task, or an effort, on it): checked first,
-	// before the phase changes below write anything, so a refusal leaves the agent exactly as it was. A tier or a
-	// model named is checked where it is picked (pickFor).
+	// A resume that names no tier or model keeps the model the agent had (a task, or an effort, on it), or takes its
+	// tier's pick when that one can't run any more: settled first, before the phase changes below write anything, so a
+	// refusal leaves the agent exactly as it was. The move is recorded last (movedTx). A tier or a model named is
+	// checked where it is picked (pickFor).
+	on := keptOn{account: a.Account}
 	if !spec.plan && spec.tier == "" && spec.model == "" {
-		if err := d.checkKept(tx.Reader, a, model); err != nil {
+		if on, err = d.keepOrMove(tx.Reader, a, model, effort); err != nil {
 			return nil, err
 		}
+		model, effort = on.model, on.effort
 	}
 	switch {
 	case spec.plan:
@@ -2565,7 +2585,7 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 		}
 		a.Pinned, deny = spec.model != "" || spec.effort != "", adapter.ReadOnly(a.Role)
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
-			if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, effort, "resuming "+a.Name, isReviewer(a)); err != nil {
+			if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, on.account, model, effort, "resuming "+a.Name, isReviewer(a)); err != nil {
 				return nil, err
 			}
 		}
@@ -2630,7 +2650,13 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			}
 		}
 	}
-	rv, err := requestReopen(tx, a, model, effort, deny, "resumed", spec.why)
+	if on.moved() {
+		if err := d.movedTx(tx, a, on); err != nil {
+			return nil, err
+		}
+		a.Pinned = spec.effort != "" // the effort the task named stays the caller's
+	}
+	rv, err := requestReopenOn(tx, a, model, effort, deny, "resumed", spec.why, on.account)
 	if err != nil {
 		return nil, err
 	}

@@ -285,7 +285,11 @@ impl Toasts {
                             .min_w_0()
                             .text_size(px(13.5))
                             .children(title.clone().map(|title| div().truncate().font_weight(FontWeight::BOLD).child(title)))
-                            .children((!body.is_empty()).then(|| div().line_clamp(if *error { ERROR_LINES } else { LINES }).text_ellipsis().child(body.clone())))
+                            .children((!body.is_empty()).then(|| {
+                                let text = div().child(body.clone());
+                                // Pointed at, it shows whole: what to do about an error may stand at its end.
+                                if card.pointed { text } else { text.line_clamp(if *error { ERROR_LINES } else { LINES }).text_ellipsis() }
+                            }))
                             .children(button),
                     ),
             )

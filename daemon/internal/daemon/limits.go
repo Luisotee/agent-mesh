@@ -1199,7 +1199,7 @@ func (d *Daemon) limitPass(ctx context.Context) {
 				continue
 			}
 		}
-		if a.Kind == opencode.Kind && !warmedOpenCode && auto != "off" {
+		if (a.Kind == opencode.Kind || goModel(a.Kind, a.Model)) && !warmedOpenCode && auto != "off" {
 			d.warmOpenCodeModels(ctx, opencode.Kind)
 			warmedOpenCode = true
 		}
@@ -1618,7 +1618,8 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 		case held.IsZero():
 			// Back on the model it had: not when that is a free one and its repo has since been set against them
 			// (freemodels.go). It stays at its limit, and its parent is told once why, and what to do.
-			if kerr := d.checkKept(tx.Reader, a, model); kerr != nil {
+			on, kerr := d.keepOrMove(tx.Reader, a, model, effort)
+			if kerr != nil {
 				since := time.Time{}
 				if a.LastActivity != nil {
 					since = a.LastActivity.AsTime()
@@ -1634,12 +1635,19 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 				}
 				return nil
 			}
-			if busy, _ := d.localSlotCheck(tx.Reader, a.RunId, a.Repo, model, a.Id, d.agentPatient(tx.Reader, a)); busy != "" {
+			if busy, _ := d.localSlotCheck(tx.Reader, a.RunId, a.Repo, on.model, a.Id, d.agentPatient(tx.Reader, a)); busy != "" {
 				return nil // its local engine's slot went to another agent meanwhile: it waits, and the next pass asks again
 			}
 			why = "limit reset"
-			body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. "+
-				"Continue exactly where you stopped.", model)
+			if on.moved() {
+				body = "Your usage limit has reset. " + movedNote(on) + ". Continue exactly where you stopped."
+				why += "; " + movedWhy(on)
+				movedTo(a)
+				model, effort, account = on.model, on.effort, on.account
+			} else {
+				body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. "+
+					"Continue exactly where you stopped.", model)
+			}
 		default: // the limit isn't over and no other model is free
 			until := held
 			if allHeld.After(until) {

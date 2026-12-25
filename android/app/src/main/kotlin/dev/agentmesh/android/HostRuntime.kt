@@ -15,6 +15,7 @@ import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import dev.agentmesh.gen.agentmesh.v1.RunStatus
+import dev.agentmesh.gen.agentmesh.v1.StartSetupResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
@@ -651,8 +652,8 @@ class HostRuntime(
     /** Restarts a live agent with other CLI arguments (`SwitchAgent.launch`), in the same conversation; an empty list clears them. */
     suspend fun restartWith(agentId: String, launch: List<String>) { connectedApi().restartWith(agentId, launch) }
 
-    /** Starts (or finds) the first-run setup assistant on [kind] and returns its agent, which the drawer's Setup row opens. */
-    suspend fun startSetup(kind: String = ""): Agent = connectedApi().startSetup(kind).agent
+    /** Starts (or finds) the first-run setup assistant on [kind] and returns its agent, which the drawer's Setup row opens, with the host's note (`tr`) when it is not back as it was. */
+    suspend fun startSetup(kind: String = ""): StartSetupResponse = connectedApi().startSetup(kind)
 
     /**
      * Approves the plan an agent is waiting on (`ApproveAgent`: a planning worker moves to its execution model in the same

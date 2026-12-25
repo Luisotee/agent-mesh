@@ -344,7 +344,7 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 			return nil, invalid("unknown CLI %q for model %q (--kind, or --model <cli>:<model>)", c.kind, c.model)
 		}
 		if !d.goAllowed(r, c.model) {
-			return nil, d.goRefusal(r, c.model)
+			return nil, d.goRefusal(c.model)
 		}
 		if ok, why := d.pickAllowed(r, c.kind, c.model); !ok {
 			return nil, invalid("%s %s: %s", c.kind, c.model, why)
@@ -375,7 +375,7 @@ func (d *Daemon) oneShotQuota(r store.Reader, c *llmCall, kind, model, effort st
 		return "its CLI may read this host's files in a one-shot turn (agy: not verified live), so only a device or a root may call it"
 	}
 	if !d.goAllowed(r, model) {
-		return lineOf(d.goRefusal(r, model).Error())
+		return lineOf(d.goRefusal(model).Error())
 	}
 	if d.isLocal(kind, model) {
 		if c.pace != routing.PacePatient && d.localHeldForPatient(r, model, c.runID) {

@@ -27,6 +27,7 @@ use crate::rail;
 use crate::shell::{Nav, Page, Shell};
 use crate::theme::Rail;
 use crate::toast::{Toast, Toasting as _};
+use agent_mesh_client::{t, tn};
 
 /// Where this device keeps which super projects are folded, by [`Entry::key`].
 const FOLDED: &str = "app.rail.shelves";
@@ -162,7 +163,7 @@ pub async fn change_look(host: Host, key: String, field: &'static str, to: Strin
 
 /// The dialog that renames a project; `own` is its default name.
 pub fn rename_form(host: Host, key: String, own: String, now: &str, window: &mut Window, cx: &mut App) {
-    let form = FormSpec { title: "Rename".into(), about: "", verb: "Save", fields: vec![Field::line("name", "Name", now).placeholder(own.clone())] };
+    let form = FormSpec { title: t!("Rename").into(), about: "", verb: t!("Save"), fields: vec![Field::line("name", t!("Name"), now).placeholder(own.clone())] };
     let save = move |v: &kit::Values| {
         let name = Some(v.text("name")).filter(|n| *n != own).unwrap_or_default();
         kit::sent(change_look(host.clone(), key.clone(), "name", name))
@@ -183,13 +184,21 @@ fn suggest(repos: &[String]) -> String {
     if common.is_empty() { names.iter().take(2).copied().collect::<Vec<_>>().join("-") } else { common.join("-") }
 }
 
-/// "both repos", "all three repos".
-pub fn across(count: usize) -> String {
-    const WORDS: [&str; 8] = ["three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+/// "Leads across both repos", "Leads across all three repos".
+pub fn leads_across(count: usize) -> String {
     match count {
-        2 => "both repos".to_owned(),
-        n => WORDS.get(n.wrapping_sub(3)).map_or_else(|| format!("all {n} repos"), |w| format!("all {w} repos")),
+        2 => t!("Leads across both repos"),
+        3 => t!("Leads across all three repos"),
+        4 => t!("Leads across all four repos"),
+        5 => t!("Leads across all five repos"),
+        6 => t!("Leads across all six repos"),
+        7 => t!("Leads across all seven repos"),
+        8 => t!("Leads across all eight repos"),
+        9 => t!("Leads across all nine repos"),
+        10 => t!("Leads across all ten repos"),
+        n => return t!("Leads across all {n} repos", n = n),
     }
+    .to_owned()
 }
 
 // ── dragging ──
@@ -220,7 +229,7 @@ impl Render for DragView {
             let over = shell.tiles.borrow().over.clone()?;
             let entries = shell.entries();
             let into = entries.iter().find(|e| e.key == over)?;
-            Some(if into.group.is_some() { format!("Add {} to {}", self.tile.name, into.name) } else { format!("Group {} with {}", self.tile.name, into.name) })
+            Some(if into.group.is_some() { t!("Add {name} to {group}", name = self.tile.name, group = into.name) } else { t!("Group {name} with {other}", name = self.tile.name, other = into.name) })
         });
         h_flex()
             // Drawn over the window, which has the app's font on its own root.
@@ -426,7 +435,7 @@ impl Shell {
         let (name, all) = (suggest(&repos), repos.clone());
         kit::act(change(host, GROUPS, move |groups| make(groups, &name, repos)), window, cx, move |this, made, window, cx| {
             let Some(name) = made else {
-                window.toast(Toast::said("Not grouped: another device just put one of them in a super project"), cx);
+                window.toast(Toast::said(t!("Not grouped: another device just put one of them in a super project")), cx);
                 return;
             };
             let key = format!("{host_id}:group:{name}");
@@ -456,15 +465,15 @@ impl Shell {
         let there = change(host, GROUPS, move |groups| add(groups, &name, repos));
         kit::act(there, window, cx, move |this, there, window, cx| {
             if !there {
-                window.toast(Toast::said(format!("Not added: another device just split {title} up")), cx);
+                window.toast(Toast::said(t!("Not added: another device just split {title} up", title = title)), cx);
                 return;
             }
             for repo in &all {
                 this.set_hidden(&format!("{host_id}:{repo}"), false, cx);
             }
             if running {
-                let what = if let [one] = all.as_slice() { repo_name(one).to_owned() } else { format!("{} repos", all.len()) };
-                window.toast(Toast::said(format!("Added {what}. Leads already running across {title} keep the repos they started with")), cx);
+                let what = if let [one] = all.as_slice() { repo_name(one).to_owned() } else { tn!("{n} repo", "{n} repos", all.len()) };
+                window.toast(Toast::said(t!("Added {what}. Leads already running across {title} keep the repos they started with", what = what, title = title)), cx);
             }
         });
     }
@@ -474,7 +483,7 @@ impl Shell {
         let of = self.on_entry(key, |e| Some((e.within?.name.clone(), e.within?.projects.len(), e.host.to_owned(), e.repo.to_owned())));
         let Some(Some((name, count, host_id, repo))) = of else { return };
         if count <= 2 {
-            self.confirm_split(&format!("{host_id}:group:{name}"), "One repo alone is no super project, so both are on the rail on their own again. Nothing in them changes.", window, cx);
+            self.confirm_split(&format!("{host_id}:group:{name}"), t!("One repo alone is no super project, so both are on the rail on their own again. Nothing in them changes."), window, cx);
             return;
         }
         let Some(host) = self.host_named(&host_id) else { return };
@@ -482,7 +491,7 @@ impl Shell {
     }
 
     pub(crate) fn ask_split(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.confirm_split(key, "Its repos are on the rail on their own again. Nothing in them changes.", window, cx);
+        self.confirm_split(key, t!("Its repos are on the rail on their own again. Nothing in them changes."), window, cx);
     }
 
     fn confirm_split(&mut self, key: &str, what: &'static str, window: &mut Window, cx: &mut Context<Self>) {
@@ -490,7 +499,7 @@ impl Shell {
         let Some((name, title, host_id, first)) = of else { return };
         let Some(host) = self.host_named(&host_id) else { return };
         let (me, key) = (cx.entity(), key.to_owned());
-        kit::confirm(format!("Split up {title}?"), what, "Split up", window, cx, move |window, cx| {
+        kit::confirm(t!("Split up {title}?", title = title), what, t!("Split up"), window, cx, move |window, cx| {
             let (host, name, key, first) = (host.clone(), name.clone(), key.clone(), first.clone());
             me.update(cx, |_, cx| {
                 kit::act(change(host, GROUPS, move |groups| groups.remove(&name)), window, cx, move |this, _, _, cx| {
@@ -578,7 +587,7 @@ impl Shell {
             cx.stop_propagation();
             this.end_naming(false, window, cx);
         });
-        Some(div().flex_1().min_w_0().capture_action(escape).child(Input::new(input).small().aria_label("The super project's name")).into_any_element())
+        Some(div().flex_1().min_w_0().capture_action(escape).child(Input::new(input).small().aria_label(t!("The super project's name"))).into_any_element())
     }
 
     // ── "Group with…" ──
@@ -587,7 +596,7 @@ impl Shell {
     pub(crate) fn open_grouping(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host_id) = self.on_entry(key, |e| e.host.to_owned()) else { return };
         let Some(host) = self.host_named(&host_id) else { return };
-        let find = cx.new(|cx| InputState::new(window, cx).placeholder("Search projects"));
+        let find = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search projects")));
         let typed = cx.subscribe(&find, |this: &mut Self, _, event, cx| {
             if let (InputEvent::Change, Some(g)) = (event, &mut this.grouping) {
                 g.at = 0;
@@ -629,14 +638,14 @@ impl Shell {
             .filter(|e| e.group.is_none() && e.within.is_none() && e.key != g.key && !e.repo.is_empty() && (g.repos.is_empty() || g.repos.iter().any(|(path, _)| path == e.repo)))
             .map(|e| {
                 let note = match e.leads.len() {
-                    _ if self.hidden.contains(&e.key) => "hidden".to_owned(),
+                    _ if self.hidden.contains(&e.key) => t!("hidden").to_owned(),
                     0 => String::new(),
-                    1 => "1 lead".to_owned(),
-                    n => format!("{n} leads"),
+                    1 => tn!("{n} lead", "{n} leads", 1),
+                    n => tn!("{n} lead", "{n} leads", n),
                 };
                 Candidate { repo: e.repo.to_owned(), name: e.name.to_owned(), marks: Some(self.marks_of(e)), note }
             });
-        let on = self.computer_name(Some(&g.host)).map_or_else(|| "on this computer".to_owned(), |name| format!("on {name}"));
+        let on = self.computer_name(Some(&g.host)).map_or_else(|| t!("on this computer").to_owned(), |name| t!("on {computer}", computer = name));
         let others = g.repos.iter().filter(|(path, _)| !mine.iter().any(|e| e.repo == path)).map(|(path, name)| Candidate { repo: path.clone(), name: name.clone(), marks: None, note: on.clone() });
         let typed = g.find.read(cx).value().trim().to_lowercase();
         known.chain(others).filter(|c| typed.is_empty() || c.name.to_lowercase().contains(&typed) || c.repo.to_lowercase().contains(&typed)).collect()
@@ -672,11 +681,11 @@ impl Shell {
         let marked = rows.get(at).map(|c| c.repo.clone());
         let picked = g.picked.len();
         let verb = match (is_group, picked) {
-            (true, 0) => format!("Add to {name}"),
-            (true, 1) => "Add 1 project".to_owned(),
-            (true, n) => format!("Add {n} projects"),
-            (false, 0) => "Group".to_owned(),
-            (false, n) => format!("Group {} projects", n + 1),
+            (true, 0) => t!("Add to {name}", name = name),
+            (true, 1) => tn!("Add {n} project", "Add {n} projects", 1),
+            (true, n) => tn!("Add {n} project", "Add {n} projects", n),
+            (false, 0) => t!("Group").to_owned(),
+            (false, n) => tn!("Group {n} project", "Group {n} projects", n + 1),
         };
         // Beside its tile, or where the tiles start when it has none.
         let from = self.tiles.borrow().at.get(&g.key).map_or_else(|| point(px(rail::WIDTH), px(120.)), |b| point(b.right() + px(4.), b.top()));
@@ -692,7 +701,7 @@ impl Shell {
         };
         let (up, down) = (step((at + count.max(1) - 1) % count.max(1)), step((at + 1) % count.max(1)));
         let none = (count == 0).then(|| {
-            let words = if g.reading { "Looking for projects" } else { "No other project" };
+            let words = if g.reading { t!("Looking for projects") } else { t!("No other project") };
             div().px(px(10.)).py(px(12.)).text_size(px(14.)).text_color(rail.muted).child(words)
         });
         let rows = rows.into_iter().enumerate().map(|(i, c)| {
@@ -763,7 +772,7 @@ impl Shell {
                     .rounded(px(12.))
                     .bg(rail.bg)
                     .child(parts::icon(IconName::Search, 17.).text_color(rail.muted))
-                    .child(div().flex_1().min_w_0().child(Input::new(&g.find).appearance(false).aria_label("Search projects")))
+                    .child(div().flex_1().min_w_0().child(Input::new(&g.find).appearance(false).aria_label(t!("Search projects"))))
                     .when(g.reading, |el| el.child(parts::spinner(16., rail.muted))),
             )
             .child(v_flex().id("group-rows").w_full().max_h(px(300.)).overflow_y_scroll().track_scroll(&g.scroll).children(none).children(rows))
@@ -774,7 +783,7 @@ impl Shell {
                         .pt(px(2.))
                         .text_size(px(13.))
                         .text_color(rail.muted)
-                        .child(format!("New leads across {name} get them too. Leads already running keep the repos they started with.")),
+                        .child(t!("New leads across {name} get them too. Leads already running keep the repos they started with.", name = name)),
                 )
             })
             .child(
