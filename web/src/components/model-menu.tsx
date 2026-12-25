@@ -9,6 +9,7 @@ import type { HostRuntime } from '@/model'
 import { EFFORTS, currentModel, effortLabel, modelLabel } from '@/models'
 import { modelVendor } from '@/vendor'
 import { VendorIcon } from './vendor-icon'
+import { en, t } from '@/lang'
 
 /**
  * What can be chosen, as the host says it (`ListModelChoices`: every CLI's models with their pools and efforts, what a
@@ -44,12 +45,12 @@ export function useModelChoices(host: HostRuntime, which: ChoicesFor, stamp: unk
 }
 
 /** A model's name in a menu: its label, and Copilot's `auto` as a word. */
-export const choiceLabel = (id: string): string => (id === 'auto' ? 'Auto' : modelLabel(id))
+export const choiceLabel = (id: string): string => (id === 'auto' ? t('Auto') : modelLabel(id))
 
 /** "Opus 5.5 · high": what a pick naming no model runs on, or "Automatic" when the host can't say. */
 export function defaultLine(c: CliModels | undefined): string {
   const d = c?.default
-  if (!d?.model) return d?.effort ? `Automatic · ${effortLabel(d.effort)}` : 'Automatic'
+  if (!d?.model) return d?.effort ? t('Automatic · {effort}', { effort: effortLabel(d.effort) }) : t('Automatic')
   return [choiceLabel(d.model), d.effort && effortLabel(d.effort)].filter(Boolean).join(' · ')
 }
 
@@ -87,7 +88,7 @@ export type ModelMenuInput = {
   onOther?(): void
 }
 
-const LOADING = { loading: 'Reading the models' } as const
+const LOADING = { loading: en('Reading the models') } as const
 
 /** Why a CLI can't be picked here: not installed or logged out, or a move this agent can't make. */
 function cliRefusal(c: CliModels): string | undefined {
@@ -99,7 +100,7 @@ function rowHint(c: CliModels, m: ModelChoice, listedAny: boolean): string | und
   if (m.whyNot) return m.whyNot
   if (m.note) return m.note
   if (m.id === c.default?.model) return 'default'
-  if (listedAny && !m.listed) return 'not listed now'
+  if (listedAny && !m.listed) return t('not listed now')
   return undefined
 }
 
@@ -115,11 +116,11 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
     own.length > 1 && o.onAccount
       ? [
           {
-            label: 'Account',
-            hint: accountName(o.accounts ?? [], o.kind, o.account ?? '') || 'default',
+            label: t('Account'),
+            hint: accountName(o.accounts ?? [], o.kind, o.account ?? '') || t('default'),
             submenu: own.map((a): MenuEntry => ({
-              label: a.id ? a.name : 'Default',
-              hint: a.id ? (a.paid ? 'paid' : 'free') : 'your own login',
+              label: a.id ? a.name : t('Default'),
+              hint: a.id ? (a.paid ? t('paid') : t('free')) : t('your own login'),
               checked: (o.account ?? '') === a.id,
               onSelect: () => o.onAccount?.(a.id),
             })),
@@ -135,15 +136,15 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
       ? []
       : [
           {
-            label: 'Effort',
-            hint: o.effort ? effortLabel(o.effort) : o.automatic ? (autoEffort ? effortLabel(autoEffort) : 'Default') : undefined,
+            label: t('Effort'),
+            hint: o.effort ? effortLabel(o.effort) : o.automatic ? (autoEffort ? effortLabel(autoEffort) : t('Default')) : undefined,
             submenu: [
-              ...(o.automatic ? [{ label: autoEffort ? `Default · ${effortLabel(autoEffort)}` : 'Default', checked: !o.effort, onSelect: () => o.onEffort('') } as const] : []),
+              ...(o.automatic ? [{ label: autoEffort ? t('Default · {effort}', { effort: effortLabel(autoEffort) }) : t('Default'), checked: !o.effort, onSelect: () => o.onEffort('') } as const] : []),
               ...efforts.map((x): MenuEntry => ({ label: effortLabel(x), checked: o.effort === x, onSelect: () => o.onEffort(x) })),
             ],
           },
         ]
-  const tailRest: MenuEntry[] = [...effortRow, ...accountRow, ...(o.onOther ? [{ label: 'Other model…', onSelect: o.onOther } as const] : [])]
+  const tailRest: MenuEntry[] = [...effortRow, ...accountRow, ...(o.onOther ? [{ label: t('Other model…'), onSelect: o.onOther } as const] : [])]
   const tail: MenuEntry[] = tailRest.length > 0 ? ['separator', ...tailRest] : []
 
   // One CLI's models, under the pools they draw from (a single pool needs no heading).
@@ -163,13 +164,13 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
     const rows: MenuEntry[] =
       pools.length > 1 ? pools.flatMap((p): MenuEntry[] => [{ heading: p || cliName(c.kind) }, ...c.models.filter((m) => m.pool === p).map(row)]) : c.models.map(row)
     const auto: MenuEntry[] = o.automatic
-      ? [{ label: `Automatic · ${defaultLine(c)}`, hint: c.default?.source || undefined, disabled: !!off, checked: c.kind === o.kind && !o.model, onSelect: () => o.onModel(c.kind, '') }]
+      ? [{ label: t('Automatic · {line}', { line: defaultLine(c) }), hint: c.default?.source || undefined, disabled: !!off, checked: c.kind === o.kind && !o.model, onSelect: () => o.onModel(c.kind, '') }]
       : []
     return [...auto, ...rows]
   }
 
   const shown = o.only ? o.clis.filter((c) => c.kind === o.only) : o.clis
-  if (shown.length === 0) return [o.loading ? LOADING : { loading: 'No CLI can start an agent here' }, ...tail]
+  if (shown.length === 0) return [o.loading ? LOADING : { loading: t('No CLI can start an agent here') }, ...tail]
   if (shown.length === 1) return [...modelsOf(shown[0]!), ...(o.loading ? [LOADING] : []), ...tail]
   const top = shown.map((c): MenuEntry => {
     const mine = c.kind === o.kind

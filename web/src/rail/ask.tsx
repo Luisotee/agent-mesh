@@ -4,6 +4,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { refusal } from '@/models'
 import { Action } from './parts/bits'
+import { t } from '@/lang'
 
 /** A question over the page: a yes or no before something is lost, or one line of text. */
 interface Question {
@@ -48,7 +49,7 @@ function Form({ q }: { q: Question }) {
         {q.line && <Input aria-label={q.line.label} autoFocus value={line} onChange={(e) => setLine(e.target.value)} onFocus={(e) => e.target.select()} className="h-11 rounded-xl text-[15px]" />}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex justify-end gap-2">
-          <Action onClick={close}>Cancel</Action>
+          <Action onClick={close}>{t('Cancel')}</Action>
           <Action type="submit" fill={q.danger ? 'danger' : 'accent'} disabled={busy || (!!q.line && !line.trim())}>{q.action}</Action>
         </div>
       </form>

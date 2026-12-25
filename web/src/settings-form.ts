@@ -1,5 +1,6 @@
 import type { JsonValue } from '@bufbuild/protobuf'
 import { cliName } from './cli'
+import { en, t } from '@/lang'
 
 /** How a setting is edited, from its schema's type. Nothing here knows any setting by name. */
 export type Control =
@@ -78,9 +79,9 @@ export type Parsed = { ok: true; value: JsonValue } | { ok: false; error: string
 export function fromText(type: string, c: Control, text: string): Parsed {
   switch (c.kind) {
     case 'number': {
-      if (text.trim() === '') return { ok: false, error: 'enter a number' }
+      if (text.trim() === '') return { ok: false, error: t('enter a number') }
       const n = Number(text)
-      return Number.isFinite(n) ? { ok: true, value: n } : { ok: false, error: 'not a number' }
+      return Number.isFinite(n) ? { ok: true, value: n } : { ok: false, error: t('not a number') }
     }
     case 'lines':
       return { ok: true, value: text.split('\n').map((l) => l.trim()).filter(Boolean) }
@@ -88,7 +89,7 @@ export function fromText(type: string, c: Control, text: string): Parsed {
       try {
         return { ok: true, value: JSON.parse(text) as JsonValue }
       } catch (e) {
-        return { ok: false, error: `not valid JSON: ${e instanceof Error ? e.message : String(e)}` }
+        return { ok: false, error: t('not valid JSON: {error}', { error: e instanceof Error ? e.message : String(e) }) }
       }
     case 'text':
       // mb_or_auto and int_or_auto are "auto" or a whole number.
@@ -105,8 +106,8 @@ function autoOrNumber(type: string): boolean {
 }
 
 /** The groups of the settings screen, in its order (the daemon's `settings.Groups`); a setting of a group not listed here goes last, under "Other". */
-export const GROUPS = ['Appearance', 'Notifications', 'Shortcuts', 'Agents and models', 'Reviews', 'Projects and autonomy', 'Voice and recordings', 'Limits and quota', 'Delivery', 'Remote access', 'Updates'] as const
-export const OTHER_GROUP = 'Other'
+export const GROUPS = [en('Appearance'), en('Notifications'), en('Shortcuts'), en('Agents and models'), en('Reviews'), en('Projects and autonomy'), en('Voice and recordings'), en('Limits and quota'), en('Delivery'), en('Remote access'), en('Updates')] as const
+export const OTHER_GROUP = en('Other')
 
 /** What the screen needs of a setting: its key and where it was set, and what the host's schema says of it. */
 export interface Listed {
@@ -185,7 +186,7 @@ export function sectionsOf<T extends Listed>(all: T[], query: string, changedOnl
       // A CLI with many rows here ("Agents and models" has about 180) folds under its name, advanced rows too.
       const per = new Map<string, T[]>()
       if (folded) for (const s of list) per.set(cliOfKey(s.key) ?? '', [...(per.get(cliOfKey(s.key) ?? '') ?? []), s])
-      const clis = [...per].filter(([cli, rows]) => cli !== '' && rows.length >= CLI_FOLD_AT).sort(([a], [b]) => CLI_KINDS.indexOf(a) - CLI_KINDS.indexOf(b)).map(([cli, rows]) => ({ cli, name: unavailable?.[cli] ? `${cliName(cli)} (${unavailable[cli]})` : cliName(cli), rows }))
+      const clis = [...per].filter(([cli, rows]) => cli !== '' && rows.length >= CLI_FOLD_AT).sort(([a], [b]) => CLI_KINDS.indexOf(a) - CLI_KINDS.indexOf(b)).map(([cli, rows]) => ({ cli, name: unavailable?.[cli] ? t('{name} ({reason})', { name: cliName(cli), reason: unavailable[cli] }) : cliName(cli), rows }))
       const own = new Set(clis.flatMap((c) => c.rows))
       const rest = clis.length > 0 ? list.filter((s) => !own.has(s)) : list
       let shown = folded ? rest.filter((s) => !s.schema?.advanced) : rest

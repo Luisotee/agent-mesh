@@ -6,6 +6,7 @@ import { useApp } from '@/context'
 import type { HostRuntime } from '@/model'
 import { refusal } from '@/models'
 import { captureProblem, clock, recordingBusy, startVoice, transcribeVoice, type VoiceTake } from '@/recorder'
+import { t } from '@/lang'
 
 /**
  * The composer's mic: click to record a voice message, click again to stop; the host's transcription service turns it into
@@ -45,13 +46,13 @@ export function VoiceButton({ host, disabled, agentId, runId, language, onText }
   // A second click while the microphone is being opened (the permission prompt) must not open it twice.
   const opening = useRef(false)
   async function begin() {
-    if (recordingBusy()) return app.notify('A recording is running: it holds the microphone.', 'error')
+    if (recordingBusy()) return app.notify(t('A recording is running: it holds the microphone.'), 'error')
     if (opening.current) return
     opening.current = true
     try {
-      const t = await startVoice(() => void finish())
-      if (!alive.current) return t.cancel() // the chat was left while the prompt was open
-      take.current = t
+      const started = await startVoice(() => void finish())
+      if (!alive.current) return started.cancel() // the chat was left while the prompt was open
+      take.current = started
       setMs(0)
       setPhase('recording')
     } catch (e) {
@@ -62,15 +63,15 @@ export function VoiceButton({ host, disabled, agentId, runId, language, onText }
   }
 
   async function finish() {
-    const t = take.current
-    if (!t) return
+    const v = take.current
+    if (!v) return
     take.current = undefined
     setPhase('sending')
     try {
-      const text = await transcribeVoice(host.client, await t.stop(), { agentId, runId, language })
+      const text = await transcribeVoice(host.client, await v.stop(), { agentId, runId, language })
       if (!alive.current) return
       if (text) onText(text)
-      else app.notify('No speech was heard.', 'info')
+      else app.notify(t('No speech was heard.'), 'info')
     } catch (e) {
       app.notify(refusal(e), 'error')
     } finally {
@@ -86,14 +87,14 @@ export function VoiceButton({ host, disabled, agentId, runId, language, onText }
 
   if (phase === 'recording') {
     return (
-      <span className="flex items-center gap-1" role="status" aria-label="Recording a voice message">
-        <Tip side="top" label="Stop and write it out">
-          <Button type="button" size="sm" variant="destructive" className="h-8 gap-1.5 px-2 tabular-nums" aria-label="Stop the voice message" onClick={() => void finish()}>
+      <span className="flex items-center gap-1" role="status" aria-label={t('Recording a voice message')}>
+        <Tip side="top" label={t('Stop and write it out')}>
+          <Button type="button" size="sm" variant="destructive" className="h-8 gap-1.5 px-2 tabular-nums" aria-label={t('Stop the voice message')} onClick={() => void finish()}>
             <Square className="size-3 animate-pulse fill-current" /> {clock(ms)}
           </Button>
         </Tip>
-        <Tip side="top" label="Throw it away">
-          <Button type="button" size="icon" variant="ghost" className="size-8" aria-label="Cancel the voice message" onClick={cancel}>
+        <Tip side="top" label={t('Throw it away')}>
+          <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={t('Cancel the voice message')} onClick={cancel}>
             <X />
           </Button>
         </Tip>
@@ -101,8 +102,8 @@ export function VoiceButton({ host, disabled, agentId, runId, language, onText }
     )
   }
   return (
-    <Tip side="top" label={phase === 'sending' ? 'Writing it out…' : 'Record a voice message'}>
-      <Button type="button" size="icon" variant="ghost" className="size-8" aria-label="Record a voice message" disabled={disabled || phase === 'sending'} onClick={() => void begin()}>
+    <Tip side="top" label={phase === 'sending' ? t('Writing it out…') : t('Record a voice message')}>
+      <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={t('Record a voice message')} disabled={disabled || phase === 'sending'} onClick={() => void begin()}>
         {phase === 'sending' ? <Loader2 className="animate-spin" /> : <Mic />}
       </Button>
     </Tip>

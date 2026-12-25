@@ -1,5 +1,6 @@
 import { UsageGapReason, type AgyUsageRow, type ClaudeUsage, type CliUsageWindow, type GetUsageResponse, type GoUsageWindow, type ModelHold } from './gen/agentmesh/v1/mesh_pb'
 import { vendorOfKind, type Vendor } from './vendor'
+import { en, t, tr } from '@/lang'
 
 /** What `mesh usage` shows, as the rows of the sidebar footer's quota bars. Nothing here asks the host for anything. */
 
@@ -217,8 +218,8 @@ export function usageView(u: GetUsageResponse): UsageView {
   const go = goWindows(u.go ?? [])
   const pools = u.pools.filter((p) => p.tokensPerPercent > 0).map((p) => ({ label: poolLabel(p.pool), tokensPerPercent: p.tokensPerPercent, measuredAt: date(p.measuredAt) })).sort((a, b) => b.tokensPerPercent - a.tokensPerPercent)
   const freeLimits = (u.freeLimits ?? []).map((f) => ({ model: f.model, hits: f.hits, lastHit: date(f.lastHit), resetsAt: date(f.resetsAt), estDailyTokens: Number(f.estDailyTokens) }))
-  const warnings = [...claude.filter((w) => w.atReserve).map((w) => `Claude ${w.label}`), ...agy.filter((r) => r.atReserve).map((r) => `agy ${r.group} ${r.label}`)]
-  const reviewsOnlyWarnings = [...claude.filter((w) => w.reviewsOnly).map((w) => `Claude ${w.label}`), ...agy.filter((r) => r.reviewsOnly).map((r) => `agy ${r.group} ${r.label}`)]
+  const warnings = [...claude.filter((w) => w.atReserve).map((w) => t('Claude {label}', { label: w.label })), ...agy.filter((r) => r.atReserve).map((r) => t('agy {group} {label}', { group: r.group, label: r.label }))]
+  const reviewsOnlyWarnings = [...claude.filter((w) => w.reviewsOnly).map((w) => t('Claude {label}', { label: w.label })), ...agy.filter((r) => r.reviewsOnly).map((r) => t('agy {group} {label}', { group: r.group, label: r.label }))]
   return {
     reserve,
     reserveWeekly,
@@ -259,7 +260,7 @@ function cliWindowViews(ws: readonly CliUsageWindow[]): CliWindowView[] {
 
 /** OpenCode Go says "ahead" or "under"; Claude and agy send a sentence, which stays as it is. Only a warning is kept: "under" is room to spare, which needs no warning. */
 function paceText(p: string): string {
-  if (p === 'ahead') return 'Running ahead of the window: it would hit the limit before the reset'
+  if (p === 'ahead') return t('Running ahead of the window: it would hit the limit before the reset')
   if (p === 'under') return ''
   return p
 }
@@ -268,8 +269,9 @@ function paceText(p: string): string {
 function poolLabel(pool: string): string {
   const [cli, ...rest] = pool.split(':')
   const span = rest.pop() ?? ''
+  // lang:ok: product names
   const name = cli === 'claude' ? 'Claude' : cli === 'opencode-go' ? 'OpenCode Go' : cli
-  const when = /five|short/i.test(span) ? '5-hour' : /seven|week/i.test(span) ? 'week' : span
+  const when = /five|short/i.test(span) ? t('5-hour') : /seven|week/i.test(span) ? t('week') : span
   return [name, ...rest, when].filter(Boolean).join(' ')
 }
 
@@ -316,20 +318,21 @@ export interface QuotaGap {
 }
 
 const GAP_WORDS: Record<UsageGapReason, string> = {
-  [UsageGapReason.UNSPECIFIED]: 'No figure',
-  [UsageGapReason.NO_LIMIT]: 'No limit',
-  [UsageGapReason.OFF]: 'Off now',
-  [UsageGapReason.NOT_REPORTED]: 'Not reported',
+  [UsageGapReason.UNSPECIFIED]: en('No figure'),
+  [UsageGapReason.NO_LIMIT]: en('No limit'),
+  [UsageGapReason.OFF]: en('Off now'),
+  [UsageGapReason.NOT_REPORTED]: en('Not reported'),
 }
 
 /** What stands in a column with no figure; an older host doesn't say why. */
-export const gapAt = (s: QuotaSection, column: number): QuotaGap => s.gaps[column] ?? { word: 'No figure', about: "This computer's agent-mesh is too old to say why" }
+export const gapAt = (s: QuotaSection, column: number): QuotaGap => s.gaps[column] ?? { word: t('No figure'), about: t("This computer's agent-mesh is too old to say why") }
 
 /** "five_hour" and "seven-day window" read "5h" and "7d"; the model windows keep their model ("7d Opus"). */
 function windowLabel(key: string, label: string): string {
   const k = `${key} ${label}`.toLowerCase()
   const base = /five.?hour|\b5h\b/.test(k) ? '5h' : /seven.?day|weekly|\b7d\b/.test(k) ? '7d' : ''
   if (!base) return label
+  // lang:ok: model names
   const model = /opus/.test(k) ? 'Opus' : /sonnet/.test(k) ? 'Sonnet' : ''
   return model ? `${base} ${model}` : base
 }
@@ -372,20 +375,20 @@ export function quotaSections(u: GetUsageResponse): { reserve: number; sections:
   const v = usageView(u)
   const gaps = (cli: string, account: string) => ['5h', 'week', 'month'].map((window) => {
     const g = u.gaps.find((x) => x.cli === cli && x.account === account && x.window === window)
-    return g && { word: GAP_WORDS[g.reason], about: g.about }
+    return g && { word: tr(GAP_WORDS[g.reason]), about: tr(g.about) }
   })
   const sections = sectionsOf(v, gaps)
-  for (const a of v.accounts) sections.push(...sectionsOf({ claude: a.claude, agy: a.agy, go: a.go, tiers: [], cliWindows: a.cliWindows }, gaps, ` (${a.name})`, a.account))
+  for (const a of v.accounts) sections.push(...sectionsOf({ claude: a.claude, agy: a.agy, go: a.go, tiers: [], cliWindows: a.cliWindows }, gaps, a.name, a.account))
   return { reserve: v.reserve, sections }
 }
 
 /** A provider's sections, from the default login's reading or an added account's (titled with the account's name). */
-function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliWindows'>, gaps: (cli: string, account: string) => (QuotaGap | undefined)[], suffix = '', account = ''): QuotaSection[] {
+function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliWindows'>, gaps: (cli: string, account: string) => (QuotaGap | undefined)[], accountName = '', account = ''): QuotaSection[] {
   const sections: QuotaSection[] = []
   const claude: QuotaLine[] = v.claude
     .filter((w) => !minorWindow(w.key, w.label) || w.atReserve || w.reviewsOnly)
-    .map((w) => ({ label: windowLabel(w.key, w.label), title: `Claude ${w.label}`, used: w.used, atReserve: w.atReserve, reserve: w.reserve, reviewsOnly: w.reviewsOnly, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: w.worth }))
-  if (claude.length > 0) sections.push({ vendor: 'claude', name: `Claude${suffix}`, account, lines: claude, gaps: gaps('claude', account) })
+    .map((w) => ({ label: windowLabel(w.key, w.label), title: t('Claude {label}', { label: w.label }), used: w.used, atReserve: w.atReserve, reserve: w.reserve, reviewsOnly: w.reviewsOnly, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: w.worth }))
+  if (claude.length > 0) sections.push({ vendor: 'claude', name: accountName ? t('Claude ({account})', { account: accountName }) : en('Claude'), account, lines: claude, gaps: gaps('claude', account) })
   const byLeft = [...v.agy].sort((x, y) => x.left - y.left)
   const inUse = new Set(v.tiers.some((t) => t.model) ? v.agy.filter((r) => rowIsUsed(r, v.tiers)).map((r) => r.group) : [])
   const gemini = v.agy.some(isGeminiRow)
@@ -395,16 +398,17 @@ function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliW
   const chosen = [...main, ...byLeft.filter((r) => !main.includes(r) && (r.atReserve || r.reviewsOnly || inUse.has(r.group)))]
   // Two pools can share a label ("Weekly Limit Remaining"): the group then says which.
   const clash = (r: AgyRow) => chosen.filter((o) => (o.label || o.group) === (r.label || r.group)).length > 1
-  const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${ofUse(r.label)}`.trim() : ofUse(r.label) || r.group, title: `agy ${r.group} ${ofUse(r.label)}`.trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, ...agyReset(r.resets), elapsed: r.elapsed, pace: r.pace, worth: r.worth, minor: gemini && !isGeminiRow(r) }))
-  if (agy.length > 0) sections.push({ vendor: 'gemini', name: `agy${suffix}`, account, lines: agy, gaps: gaps('agy', account) })
-  const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: `OpenCode Go ${w.label}`, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: '' }))
-  if (go.length > 0) sections.push({ vendor: 'opencode', name: `OpenCode Go${suffix}`, account, lines: go, gaps: gaps('opencode', account) })
+  const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${ofUse(r.label)}`.trim() : ofUse(r.label) || r.group, title: t('agy {group} {label}', { group: r.group, label: ofUse(r.label) }).trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, ...agyReset(r.resets), elapsed: r.elapsed, pace: r.pace, worth: r.worth, minor: gemini && !isGeminiRow(r) }))
+  if (agy.length > 0) sections.push({ vendor: 'gemini', name: accountName ? t('agy ({account})', { account: accountName }) : en('agy'), account, lines: agy, gaps: gaps('agy', account) })
+  const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: t('OpenCode Go {label}', { label: w.label }), used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: '' }))
+  if (go.length > 0) sections.push({ vendor: 'opencode', name: accountName ? t('OpenCode Go ({account})', { account: accountName }) : en('OpenCode Go'), account, lines: go, gaps: gaps('opencode', account) })
   // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column of the bar).
   for (const cli of [...new Set(v.cliWindows.map((w) => w.cli))]) {
+    // lang:ok: CLI names
     const name = cli === 'codex' ? 'Codex' : cli === 'cursor' ? 'Grok Build' : cli
     const lines: QuotaLine[] = v.cliWindows.filter((w) => w.cli === cli).map((w) => ({
-      label: w.weekly ? 'week' : w.label,
-      title: `${name} ${w.label}`.trim(),
+      label: w.weekly ? t('week') : w.label,
+      title: t('{name} {label}', { name, label: w.label }).trim(),
       used: w.used,
       atReserve: w.reserve < 100 && w.used >= w.reserve,
       reserve: w.reserve,
@@ -412,9 +416,9 @@ function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliW
       resetsAt: w.resetsAt,
       elapsed: 0,
       pace: '',
-      worth: w.plan ? `${w.plan} plan` : '',
+      worth: w.plan ? t('{plan} plan', { plan: w.plan }) : '',
     }))
-    if (lines.length > 0) sections.push({ vendor: vendorOfKind(cli), name: `${name}${suffix}`, account, lines, gaps: gaps(cli, account) })
+    if (lines.length > 0) sections.push({ vendor: vendorOfKind(cli), name: accountName ? t('{name} ({account})', { name, account: accountName }) : name, account, lines, gaps: gaps(cli, account) })
   }
   return sections
 }
@@ -443,7 +447,7 @@ export interface FooterBar {
 }
 
 /** The footer's columns, one per window length. */
-export const COLUMNS = ['5h', 'wk', 'mo'] as const
+export const COLUMNS = [en('5h'), en('wk'), en('mo')] as const
 
 const SHORT_WINDOW = /five|\b5\s?h|hour/i
 const WEEK_WINDOW = /week|\b7\s?d|\bwk\b/i
@@ -476,30 +480,30 @@ export function quotaBars(lines: QuotaLine[]): (FooterBar | undefined)[] {
 
 /** When a window resets, as a span from `now` ("resets in 2 h 10 min") within a day, the weekday within a week, else the date. */
 export function resetText(at: Date | undefined, now = new Date()): string {
-  if (!at) return 'reset time unknown'
+  if (!at) return t('reset time unknown')
   const min = Math.round((at.getTime() - now.getTime()) / 60_000)
-  if (min <= 0) return 'resetting'
-  if (min < 60) return `resets in ${min} min`
-  if (min < 24 * 60) return `resets in ${Math.floor(min / 60)} h ${min % 60} min`
+  if (min <= 0) return t('resetting')
+  if (min < 60) return t('resets in {n} min', { n: min })
+  if (min < 24 * 60) return t('resets in {h} h {min} min', { h: Math.floor(min / 60), min: min % 60 })
   const day: Intl.DateTimeFormatOptions = min < 6 * 24 * 60 ? { weekday: 'short' } : { month: 'short', day: 'numeric' }
-  return `resets ${at.toLocaleString([], { ...day, hour: '2-digit', minute: '2-digit' })}`
+  return t('resets {when}', { when: at.toLocaleString([], { ...day, hour: '2-digit', minute: '2-digit' }) })
 }
 
 /** When a held model is free again ("free in 2 h 10 min"), or the host's own line when it sent no time. */
 export function holdText(h: HoldRow, now = new Date()): string {
   if (!h.until) return h.about
   const min = Math.round((h.until.getTime() - now.getTime()) / 60_000)
-  if (min <= 0) return 'free now'
-  if (min < 60) return `free in ${min} min`
-  if (min < 24 * 60) return `free in ${Math.floor(min / 60)} h ${min % 60} min`
-  return `free ${h.until.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`
+  if (min <= 0) return t('free now')
+  if (min < 60) return t('free in {n} min', { n: min })
+  if (min < 24 * 60) return t('free in {h} h {min} min', { h: Math.floor(min / 60), min: min % 60 })
+  return t('free {when}', { when: h.until.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
 }
 
 /** A hold's model in words: the id, or "every model" for the kind's wildcard. */
 export function holdModel(h: HoldRow): string {
-  const words: Record<string, string> = { 'opencode-go/*': 'every OpenCode Go model', '*': 'every model', denied: 'every model (access denied)' }
+  const words: Record<string, string> = { 'opencode-go/*': t('every OpenCode Go model'), '*': t('every model'), denied: t('every model (access denied)') }
   const model = words[h.model] ?? h.model
-  return `${h.kind} ${model}`
+  return t('{kind} {model}', { kind: h.kind, model })
 }
 
 /** Token counts the way `mesh cost` writes them: 1.2M, 340k. */

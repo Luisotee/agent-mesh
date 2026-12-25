@@ -44,6 +44,7 @@ import { PhoneTop, TitleBar } from './shell/title-bar'
 import { ProjectPane, ranked } from './shell/tree'
 import { lookByName, wear, RAIL } from './theme'
 import { useLists, useOlderRuns, usePlace, type HostLists } from './use'
+import { t } from '@/lang'
 
 const TerminalView = lazy(() => import('@/components/terminal-view').then((t) => ({ default: t.TerminalView })))
 
@@ -100,7 +101,7 @@ function Shell({ opened, onOpenedDone }: { opened?: OpenedLink; onOpenedDone: ()
 
 /** The page's outline while the saved computers are read. */
 const Loading = () => (
-  <div role="status" aria-label="Loading" className="flex h-dvh gap-4 p-5">
+  <div role="status" aria-label={t("Loading")} className="flex h-dvh gap-4 p-5">
     <div className="flex w-20 flex-col items-center gap-5 pt-12 max-md:hidden">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="size-13 rounded-2xl" />)}</div>
     <div className="flex flex-1 flex-col gap-4 pt-12">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-14 rounded-2xl" />)}</div>
   </div>
@@ -111,11 +112,11 @@ function SignIn({ opened, onDone, back }: { opened?: OpenedLink; onDone: () => v
   return (
     <div className="grid h-dvh place-items-center overflow-y-auto p-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
       <main className="flex w-full max-w-[30rem] flex-col gap-5">
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight">Sign in to agent-mesh</h1>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight">{t('Sign in to agent-mesh')}</h1>
         {/* For someone who only has the address: the hosted page's `/` is the front page. */}
-        {app.api.browserSignIn && !back && <p className="text-muted-foreground">You need a computer that runs agent-mesh: <a href="/#install" className="text-foreground underline underline-offset-2">install it</a>.</p>}
+        {app.api.browserSignIn && !back && <p className="text-muted-foreground">{t('You need a computer that runs agent-mesh: [install it].').split(/\[([^\]]+)\]/).map((part, i) => (i % 2 ? <a key={i} href="/#install" className="text-foreground underline underline-offset-2">{part}</a> : part))}</p>}
         {app.api.browserSignIn ? <HostedSignIn opened={opened} onDone={onDone} /> : <ServedSignIn />}
-        {back && <Action onClick={onDone} className="self-start">Back to agent-mesh</Action>}
+        {back && <Action onClick={onDone} className="self-start">{t('Back to agent-mesh')}</Action>}
       </main>
     </div>
   )
@@ -221,8 +222,8 @@ function Phone({ all, route, place, open, projects, style }: Parts) {
     return (
       <div style={{ ...style, '--under': 'var(--background)' } as React.CSSProperties} className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
         <header className="flex h-14 shrink-0 items-center gap-1 px-1.5">
-          <IconButton icon={ArrowLeft} label="Back" size={24} onClick={() => back(project ? projectRoute(project) : { at: 'home' })} />
-          <h1 className="truncate text-[19px] font-bold">{operator ? 'Operator' : route.at === 'new' && route.run ? 'Add an agent' : 'New lead'}</h1>
+          <IconButton icon={ArrowLeft} label={t("Back")} size={24} onClick={() => back(project ? projectRoute(project) : { at: 'home' })} />
+          <h1 className="truncate text-[19px] font-bold">{operator ? t('Operator') : route.at === 'new' && route.run ? t('Add an agent') : t('New lead')}</h1>
         </header>
         <main className="flex min-h-0 flex-1 flex-col">
           <Notes all={all} at={place.at ?? all[0]} />
@@ -289,7 +290,7 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
           {content && !narrow && <aside className="flex w-[304px] shrink-0 flex-col">{content}</aside>}
           <main style={{ '--under': 'var(--background)' } as React.CSSProperties} className={cn('m-3 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-background', content && !narrow && 'ml-0')}>
             <Notes all={all} at={at} />
-            {open && <ChatHead open={open} projects={projects} terminal={terminal} onTerminal={() => toggleTerminal(route as Extract<Route, { at: 'agent' }>)} extra={<><NextWaiting all={all} open={open.agent.id} />{narrow && content && <Action onClick={() => setPane(true)}>Agents</Action>}</>} />}
+            {open && <ChatHead open={open} projects={projects} terminal={terminal} onTerminal={() => toggleTerminal(route as Extract<Route, { at: 'agent' }>)} extra={<><NextWaiting all={all} open={open.agent.id} />{narrow && content && <Action onClick={() => setPane(true)}>{t('Agents')}</Action>}</>} />}
             {route.at === 'agent' ? <AgentArea open={open} place={place} route={route} /> : route.at === 'new' || (operator && !setup) ? <Start {...{ all, route, place, projects }} phone={false} /> : route.at === 'page' ? <PageAt page={route.page} sub={route.sub} /> : <Gone route={route} at={at} />}
           </main>
           {open && route.at === 'agent' && <Side open={open} route={route} room={room} narrow={narrow} />}
@@ -318,7 +319,7 @@ function Side({ open, route, room, narrow }: { open: Open; route: Extract<Route,
     <>
       {panel && (
         <aside aria-label={panel} style={{ width, '--under': 'var(--rail-tint)' } as React.CSSProperties} className={cn('flex min-h-0 shrink-0 flex-col gap-4 pt-6 pb-4', over ? 'absolute inset-y-0 right-[60px] z-10 rounded-l-3xl bg-tint px-5 shadow-2xl shadow-black/50' : 'pr-5 pl-2')}>
-          {over && <button type="button" onClick={() => showRight(undefined)} className="absolute top-2 right-3 h-7 cursor-pointer px-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground coarse:h-11">Close</button>}
+          {over && <button type="button" onClick={() => showRight(undefined)} className="absolute top-2 right-3 h-7 cursor-pointer px-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground coarse:h-11">{t('Close')}</button>}
           <PanelBody panel={panel} at={open.at} lead={open.lead} open={open.agent} route={route} />
         </aside>
       )}
@@ -375,11 +376,11 @@ function Offline({ host }: { host: HostRuntime }) {
     return () => clearTimeout(t)
   }, [])
   if (conn.kind === 'ready' || !late) return null
-  const text = conn.kind === 'connecting' ? `Connecting to ${host.info.name}` : conn.kind === 'reconnecting' ? `${host.info.name} can’t be reached. Trying again.` : `${host.info.name}: ${conn.message}`
+  const text = conn.kind === 'connecting' ? t('Connecting to {host}', { host: host.info.name }) : conn.kind === 'reconnecting' ? t('{host} can’t be reached. Trying again.', { host: host.info.name }) : `${host.info.name}: ${conn.message}`
   return (
     <p role="status" title={conn.kind === 'reconnecting' ? conn.error : undefined} className="flex shrink-0 items-center gap-3 border-b bg-soft px-4 py-2 text-[13px]">
       <span className="min-w-0 flex-1 truncate">{text}</span>
-      <button type="button" className="cursor-pointer font-semibold hover:underline coarse:min-h-9" onClick={() => host.connection.retryNow()}>Try now</button>
+      <button type="button" className="cursor-pointer font-semibold hover:underline coarse:min-h-9" onClick={() => host.connection.retryNow()}>{t('Try now')}</button>
     </p>
   )
 }
@@ -391,12 +392,12 @@ function Gone({ route, at }: { route: Route; at?: HostLists }) {
   const here = route.at === 'project' && !!at?.lists.projects.some((p) => projectRoute(p).project === route.project)
   const older = useOlderRuns(at, !!at?.up && (route.at === 'agent' || route.at === 'project') && !here)
   if (route.at === 'agent' || route.at === 'project') {
-    if (!known.some((h) => h.info.id === route.host)) return <Empty title="Not signed in to this computer">This address belongs to a computer this browser does not know.</Empty>
-    if (at?.loading || older) return <div role="status" aria-label="Loading" className="flex flex-col gap-4 p-7"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
-    if (at && !at.up) return <Empty title={`${at.host.info.name} can’t be reached`} action={<Action onClick={retry}>Try again</Action>} />
+    if (!known.some((h) => h.info.id === route.host)) return <Empty title={t("Not signed in to this computer")}>{t('This address belongs to a computer this browser does not know.')}</Empty>
+    if (at?.loading || older) return <div role="status" aria-label={t("Loading")} className="flex flex-col gap-4 p-7"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
+    if (at && !at.up) return <Empty title={t('{host} can’t be reached', { host: at.host.info.name })} action={<Action onClick={retry}>{t('Try again')}</Action>} />
     if (here) return <PickOne />
-    if (at?.olderFailed) return <Empty title="Couldn’t read the finished runs" action={<Action onClick={at.host.readOlderRuns}>Try again</Action>} />
-    return <Empty title={route.at === 'agent' ? 'This agent is gone' : 'This project is gone'} action={<Action onClick={() => go({ at: 'all' })}>All projects</Action>}>It was deleted, or its lead was.</Empty>
+    if (at?.olderFailed) return <Empty title={t("Couldn’t read the finished runs")} action={<Action onClick={at.host.readOlderRuns}>{t('Try again')}</Action>} />
+    return <Empty title={route.at === 'agent' ? t('This agent is gone') : t('This project is gone')} action={<Action onClick={() => go({ at: 'all' })}>{t('All projects')}</Action>}>{t('It was deleted, or its lead was.')}</Empty>
   }
   return <PickOne />
 }
@@ -405,4 +406,4 @@ function firstOf(at: HostLists, p: Project): Route {
   const [lead] = ranked(at, p).filter((l) => l.agent)
   return lead?.agent ? { at: 'agent', host: p.hostId, agent: lead.agent.id } : newRoute(p)
 }
-const PickOne = () => <Empty title="Pick a lead" />
+const PickOne = () => <Empty title={t("Pick a lead")} />

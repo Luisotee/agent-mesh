@@ -22,6 +22,7 @@ import { href } from '../router'
 import { useHost, type HostLists } from '../use'
 import { doing, endedWords, lastWord } from '../words'
 import { Nothing, Steps } from './parts'
+import { en, t, tn, tr } from '@/lang'
 
 const FIRST = 4
 const STEP = 10
@@ -29,10 +30,10 @@ const STEP = 10
 /** The run at a glance: its tasks, its pull requests, and the tokens it used. */
 export function Overview({ at, lead }: { at: HostLists; lead: Lead }) {
   const { overview: o, error } = useRunOverview(at.host, lead.run.id)
-  if (!o) return error ? <Nothing>The run couldn’t be read: {error}</Nothing> : <Lines n={4} />
+  if (!o) return error ? <Nothing>{t('The run couldn’t be read: {error}', { error: tr(error) })}</Nothing> : <Lines n={4} />
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain">
-      {error && <p role="alert" className="text-[13px] text-state-needs">{error}</p>}
+      {error && <p role="alert" className="text-[13px] text-state-needs">{tr(error)}</p>}
       <Tasks at={at} lead={lead} o={o} />
       <Backlog host={at.host} runId={lead.run.id} />
       <hr className="border-foreground/15" />
@@ -43,7 +44,7 @@ export function Overview({ at, lead }: { at: HostLists; lead: Lead }) {
   )
 }
 
-const Lines = ({ n }: { n: number }) => <div role="status" aria-label="Loading" className="flex flex-col gap-4">{Array.from({ length: n }, (_, i) => <Skeleton key={i} className="h-9 rounded-lg" />)}</div>
+const Lines = ({ n }: { n: number }) => <div role="status" aria-label={t('Loading')} className="flex flex-col gap-4">{Array.from({ length: n }, (_, i) => <Skeleton key={i} className="h-9 rounded-lg" />)}</div>
 
 const Part = ({ title, note, children }: { title: string; note?: string; children: ReactNode }) => (
   <section className="flex flex-col gap-3">
@@ -64,7 +65,7 @@ function Fold<T>({ words, list, children }: { words: string; list: T[]; children
       {shown > 0 && (
         <ul className="flex flex-col gap-0.5 pl-[22px]">
           {list.slice(0, shown).map(children)}
-          {list.length > shown && <li><button type="button" onClick={() => setShown(shown + STEP)} className="h-7 cursor-pointer text-[13px] font-semibold text-muted-foreground hover:text-foreground coarse:h-11">{list.length - shown} more</button></li>}
+          {list.length > shown && <li><button type="button" onClick={() => setShown(shown + STEP)} className="h-7 cursor-pointer text-[13px] font-semibold text-muted-foreground hover:text-foreground coarse:h-11">{t('{n} more', { n: list.length - shown })}</button></li>}
         </ul>
       )}
     </div>
@@ -90,13 +91,13 @@ function tasksOf(at: HostLists, lead: Lead, o: RunOverview): Job[] {
     const needs = r.needs || !!prompt
     if (needs) {
       const ask = o.needsYou.find((w) => w.forUser && w.agentId === r.agentId)
-      return { ...r, needs, word: 'Needs you', doing: ask?.message?.body || ask?.detail || prompt?.questions[0]?.question || (prompt && [prompt.tool, prompt.summary].filter(Boolean).join(': ')) || r.doing, rank: 0, over: false }
+      return { ...r, needs, word: en('Needs you'), doing: ask?.message?.body || ask?.detail || prompt?.questions[0]?.question || (prompt && [prompt.tool, prompt.summary].filter(Boolean).join(': ')) || r.doing, rank: 0, over: false }
     }
     if (a && !isAlive(a) && !a.pendingReopen) return { ...r, word: lastWord(s, at.lists, a)[0], over: true }
     return { ...r, over: r.kind === 'work' && r.tone === 'done' }
   })
   jobs.sort((a, b) => Number(a.over) - Number(b.over) || a.rank - b.rank)
-  const merged = recent.map((m): Job => ({ agentId: m.agentId, title: m.title, about: '', kind: 'change', steps: [], at: 5, tone: 'merged', word: 'Merged', doing: '', needs: false, rank: 5, over: true, pr: { number: m.number, url: m.url } as PipelineRow['pr'] }))
+  const merged = recent.map((m): Job => ({ agentId: m.agentId, title: m.title, about: '', kind: 'change', steps: [], at: 5, tone: 'merged', word: en('Merged'), doing: '', needs: false, rank: 5, over: true, pr: { number: m.number, url: m.url } as PipelineRow['pr'] }))
   return [...jobs, ...merged]
 }
 
@@ -106,25 +107,25 @@ function Tasks({ at, lead, o }: { at: HostLists; lead: Lead; o: RunOverview }) {
   const open = all.filter((t) => !t.over)
   const over = all.filter((t) => t.over)
   return (
-    <Part title="Tasks" note={all.length > 0 ? `${open.length} of ${all.length} open` : ''}>
-      {open.length === 0 && <Nothing>{over.length > 0 ? 'Nothing open' : 'No task yet'}</Nothing>}
+    <Part title={t('Tasks')} note={all.length > 0 ? t('{open} of {total} open', { open: open.length, total: all.length }) : ''}>
+      {open.length === 0 && <Nothing>{over.length > 0 ? t('Nothing open') : t('No task yet')}</Nothing>}
       {open.map((t) => {
         const failed = t.tone === 'failed'
         const hot = failed ? 'bg-destructive' : t.needs ? 'bg-state-needs' : undefined
         return (
           <a key={t.agentId} href={href({ at: 'agent', host: id, agent: t.agentId })} title={t.about || undefined} className="-mx-2 flex flex-col gap-[7px] rounded-[10px] px-2 py-1.5 hover:bg-soft">
-            <span className="flex items-baseline gap-2.5"><span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{t.title}</span><span className={cn('shrink-0 text-[13px] font-semibold', failed ? 'text-destructive' : t.needs && 'text-state-needs')}>{t.word}</span></span>
+            <span className="flex items-baseline gap-2.5"><span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{t.title}</span><span className={cn('shrink-0 text-[13px] font-semibold', failed ? 'text-destructive' : t.needs && 'text-state-needs')}>{tr(t.word)}</span></span>
             {t.steps.length > 0 && <Steps total={t.steps.length} done={t.at} now hot={hot} />}
-            {t.doing && <span className={cn('text-[12.5px] text-muted-foreground', t.needs ? 'line-clamp-3' : 'truncate')}>{t.doing}</span>}
+            {t.doing && <span className={cn('text-[12.5px] text-muted-foreground', t.needs ? 'line-clamp-3' : 'truncate')}>{tr(t.doing)}</span>}
           </a>
         )
       })}
-      {over.length > 0 && <Fold words={endedWords(over.length, over.filter((t) => t.word === 'Failed').length)} list={over}>{(t) => <Old key={`${t.agentId}/${t.pr?.number}`} title={t.title} note={[t.pr && `#${t.pr.number}`, ['Failed', 'Stopped', 'At a limit'].includes(t.word) && t.word].filter(Boolean).join(' ')} to={t.agentId ? href({ at: 'agent', host: id, agent: t.agentId }) : t.pr?.url || undefined} />}</Fold>}
+      {over.length > 0 && <Fold words={endedWords(over.length, over.filter((t) => t.word === 'Failed').length)} list={over}>{(t) => <Old key={`${t.agentId}/${t.pr?.number}`} title={t.title} note={[t.pr && `#${t.pr.number}`, [en('Failed'), en('Stopped'), en('At a limit')].includes(t.word) && tr(t.word)].filter(Boolean).join(' ')} to={t.agentId ? href({ at: 'agent', host: id, agent: t.agentId }) : t.pr?.url || undefined} />}</Fold>}
     </Part>
   )
 }
 
-const CHECKS: Record<string, [string, string]> = { failing: ['checks failing', 'text-destructive'], pending: ['checks running', 'text-state-needs'], pass: ['checks passed', 'text-state-done'] }
+const CHECKS: Record<string, [string, string]> = { failing: [en('checks failing'), 'text-destructive'], pending: [en('checks running'), 'text-state-needs'], pass: [en('checks passed'), 'text-state-done'] }
 const named = (p: OverviewPR) => p.about || p.agentName
 
 function Pulls({ o }: { o: RunOverview }) {
@@ -134,20 +135,20 @@ function Pulls({ o }: { o: RunOverview }) {
   // The host lists no more than this many.
   const more = over.length >= 30 ? '+' : ''
   return (
-    <Part title="Pull requests" note={open.length > 0 ? `${open.length} open` : ''}>
-      {open.length === 0 && <Nothing>{over.length > 0 ? 'None open' : 'None yet'}</Nothing>}
+    <Part title={t('Pull requests')} note={open.length > 0 ? tn('{n} open', '{n} open', open.length) : ''}>
+      {open.length === 0 && <Nothing>{over.length > 0 ? t('None open') : t('None yet')}</Nothing>}
       {open.map((p) => {
         const pr = p.pullRequest!
-        const [word, tone] = pr.draft ? ['draft', 'text-muted-foreground'] : (CHECKS[pr.checks] ?? ['open', 'text-muted-foreground'])
+        const [word, tone] = pr.draft ? [en('draft'), 'text-muted-foreground'] : (CHECKS[pr.checks] ?? [en('open'), 'text-muted-foreground'])
         const Icon = pr.draft ? GitPullRequestDraft : GitPullRequest
         return (
           <a key={pr.url || pr.number} href={pr.url || undefined} target="_blank" rel="noreferrer" className="-mx-2 flex items-center gap-3 rounded-[10px] px-2 py-1.5 hover:bg-soft">
             <Icon aria-hidden className={cn('size-[17px] shrink-0', tone)} />
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{named(p)}</span><span className="block text-[12.5px] text-muted-foreground">#{pr.number}, {word}{pr.held && ', held by you'}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{named(p)}</span><span className="block text-[12.5px] text-muted-foreground">{pr.held ? t('{line}, held by you', { line: `#${pr.number}, ${tr(word)}` }) : `#${pr.number}, ${tr(word)}`}</span></span>
           </a>
         )
       })}
-      {over.length > 0 && <Fold words={[merged > 0 && `${merged}${more} merged`, over.length > merged && `${over.length - merged}${merged === 0 ? more : ''} closed`].filter(Boolean).join(', ')} list={over}>{(p) => <Old key={p.pullRequest!.url || p.pullRequest!.number} title={named(p)} note={`#${p.pullRequest!.number}`} to={p.pullRequest!.url || undefined} />}</Fold>}
+      {over.length > 0 && <Fold words={[merged > 0 && tn('{n} merged', '{n} merged', merged, { n: `${merged}${more}` }), over.length > merged && tn('{n} closed', '{n} closed', over.length - merged, { n: `${over.length - merged}${merged === 0 ? more : ''}` })].filter(Boolean).join(', ')} list={over}>{(p) => <Old key={p.pullRequest!.url || p.pullRequest!.number} title={named(p)} note={`#${p.pullRequest!.number}`} to={p.pullRequest!.url || undefined} />}</Fold>}
     </Part>
   )
 }
@@ -159,10 +160,10 @@ function useCost(host: HostRuntime, runId: string) {
   const read = !!state.cost
   useEffect(() => {
     let alive = true
-    const t = setTimeout(() => getCost(host.client, { runId }).then((cost) => alive && setState({ cost }), (e: unknown) => alive && setState((s) => ({ ...s, error: say(e) }))), read ? 4000 : 0)
+    const timer = setTimeout(() => getCost(host.client, { runId }).then((cost) => alive && setState({ cost }), (e: unknown) => alive && setState((s) => ({ ...s, error: say(e) }))), read ? 4000 : 0)
     return () => {
       alive = false
-      clearTimeout(t)
+      clearTimeout(timer)
     }
     // What was read only picks the pause.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -177,23 +178,23 @@ function Used({ host, runId }: { host: HostRuntime; runId: string }) {
   const all = plans.reduce((n, p) => n + Number(p.tokens), 0)
   const most = Math.max(1, ...plans.map((p) => Number(p.tokens)))
   return (
-    <Part title="Tokens used" note={all > 0 ? `${plans.some((p) => p.tokensText.startsWith('≈')) ? '≈ ' : ''}${tokens(all)}` : ''}>
-      {error && <p role="alert" className="text-[13px] text-state-needs">The tokens couldn’t be read: {error}</p>}
+    <Part title={t('Tokens used')} note={all > 0 ? `${plans.some((p) => p.tokensText.startsWith('≈')) ? '≈ ' : ''}${tokens(all)}` : ''}>
+      {error && <p role="alert" className="text-[13px] text-state-needs">{t('The tokens couldn’t be read: {error}', { error: tr(error) })}</p>}
       {!cost && !error && <Lines n={2} />}
-      {cost && plans.length === 0 && <Nothing>Nothing counted yet</Nothing>}
+      {cost && plans.length === 0 && <Nothing>{t('Nothing counted yet')}</Nothing>}
       {plans.map((p) => (
         <div key={p.plan}>
           <button type="button" aria-expanded={open === p.plan} title={open === p.plan ? undefined : p.percentNote} onClick={() => setOpen(open === p.plan ? '' : p.plan)} className="flex h-[30px] w-full cursor-pointer items-center gap-2.5 text-left coarse:h-11">
             <VendorIcon decorative kind={p.plan.startsWith('opencode') ? 'opencode' : p.plan} className="size-[15px]" />
             <span className="w-[104px] shrink-0 truncate text-sm font-semibold">{p.label}</span>
             <span className="flex h-[5px] flex-1 overflow-hidden rounded-full bg-track"><span className="rounded-full" style={{ width: `${(Number(p.tokens) / most) * 100}%`, background: `var(--vendor-${vendorOfKind(p.plan.startsWith('opencode') ? 'opencode' : p.plan)}, var(--foreground))` }} /></span>
-            <span className="w-16 shrink-0 text-right text-[13.5px] font-semibold tabular-nums">{p.tokensText.replace(' tokens', '')}</span>
+            <span className="w-16 shrink-0 text-right text-[13.5px] font-semibold tabular-nums">{p.tokensShort}</span>
           </button>
           {open === p.plan && (
             <p className="flex flex-col pb-1.5 pl-[25px] text-[13px] text-muted-foreground">
-              <span>{p.roles.map((r) => `${ROLE_NAME[r.role] ?? r.role} ${tokens(r.tokens)}`).join(', ')}</span>
-              <span>{p.basis === 'none' ? p.percentNote : `${p.percentText} of its week. ${p.percentNote}`}</span>
-              {p.tokensText.startsWith('≈') && <span>An estimate{p.tokensNote && `: ${p.tokensNote}`}</span>}
+              <span>{p.roles.map((r) => t('{role} {tokens}', { role: tr(ROLE_NAME[r.role] ?? r.role), tokens: tokens(r.tokens) })).join(', ')}</span>
+              <span>{p.basis === 'none' ? p.percentNote : t('{percent} of its week. {note}', { percent: p.percentText, note: p.percentNote })}</span>
+              {p.tokensText.startsWith('≈') && <span>{p.tokensNote ? t('An estimate: {note}', { note: p.tokensNote }) : t('An estimate')}</span>}
             </p>
           )}
         </div>
@@ -223,16 +224,16 @@ function Backlog({ host, runId }: { host: HostRuntime; runId: string }) {
   return (
     <>
       <hr className="border-foreground/15" />
-      <Part title="Held for later" note={String(items.length || '')}>
-        {error && <p role="alert" className="text-[13px] text-state-needs">The held work couldn’t be read or changed: {error}</p>}
+      <Part title={t('Held for later')} note={String(items.length || '')}>
+        {error && <p role="alert" className="text-[13px] text-state-needs">{t('The held work couldn’t be read or changed: {error}', { error: tr(error) })}</p>}
         {items.map((i) => (
           <div key={i.id}>
             <p className="line-clamp-3 text-sm whitespace-pre-line">{i.body}</p>
             <p className="text-[12.5px] text-muted-foreground">{[i.area ? `${repoName(i.repo)}, ${i.area}` : repoName(i.repo), i.why].filter(Boolean).join(': ')}</p>
             {!locked && (
               <div className="mt-1 flex gap-4">
-                <button type="button" disabled={!!i.requestedAt} onClick={() => requestBacklogStart(host.client, i.id).then(reload, (e: unknown) => setError(say(e)))} className={button}>{i.requestedAt ? 'Asked to start' : 'Start now'}</button>
-                <button type="button" onClick={() => ask({ title: 'Remove held work?', text: 'The lead won’t start it, and it can’t be brought back.', action: 'Remove', danger: true, run: () => removeBacklogItem(host.client, i.id).then(reload) })} className={button}>Remove</button>
+                <button type="button" disabled={!!i.requestedAt} onClick={() => requestBacklogStart(host.client, i.id).then(reload, (e: unknown) => setError(say(e)))} className={button}>{i.requestedAt ? t('Asked to start') : t('Start now')}</button>
+                <button type="button" onClick={() => ask({ title: t('Remove held work?'), text: t('The lead won’t start it, and it can’t be brought back.'), action: t('Remove'), danger: true, run: () => removeBacklogItem(host.client, i.id).then(reload) })} className={button}>{t('Remove')}</button>
               </div>
             )}
           </div>

@@ -14,6 +14,7 @@ import { IconButton, ModelLine } from '../parts/bits'
 import { href, newRoute } from '../router'
 import type { HostLists } from '../use'
 import { doing, endedWords, lastWord, leadLine, leadTitle } from '../words'
+import { t, tn, tr } from '@/lang'
 
 /** A project's leads in their order: what needs the user, what is idle, then the rest. */
 export const ranked = (at: HostLists, p: Project): Lead[] => [...p.leads].sort((a, b) => rank(a, at.lists.views[a.agent?.id ?? '']) - rank(b, at.lists.views[b.agent?.id ?? '']) || b.created - a.created)
@@ -25,7 +26,7 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
   const kept = project.earlier.filter((l) => open && l.agent?.id === open)
   const leads = ranked(at, kept.length > 0 ? { ...project, leads: [...project.leads, ...kept] } : project)
   // Leads of other projects with an agent here, under the project they are of.
-  const from = new Map<Project | undefined, Lead[]>()
+  const from = new Map<Project | undefined, Lead[]>() // lang:ok: generic type
   for (const l of project.also) {
     const p = at.lists.projects.find((x) => x.leads.includes(l))
     from.set(p, [...(from.get(p) ?? []), l])
@@ -35,15 +36,15 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
       <header className="flex items-start gap-1 pb-2 pl-3">
         <div className="min-w-0 flex-1">
           <h1 className={cn('truncate leading-tight font-bold tracking-tight text-tone', phone ? 'text-[28px]' : 'text-[26px]')}>{project.name}</h1>
-          {project.parts.length > 0 && <p className="mt-0.5 text-[13px] text-muted-foreground">Leads across {across(project.parts.length)}</p>}
+          {project.parts.length > 0 && <p className="mt-0.5 text-[13px] text-muted-foreground">{leadsAcross(project.parts.length)}</p>}
         </div>
-        <IconButton icon={SlidersHorizontal} label="Project settings" onClick={menu.settings} />
-        <ActionMenu align="end" entries={menu.entries} trigger={<IconButton icon={Ellipsis} label="More" />} />
+        <IconButton icon={SlidersHorizontal} label={t("Project settings")} onClick={menu.settings} />
+        <ActionMenu align="end" entries={menu.entries} trigger={<IconButton icon={Ellipsis} label={t("More")} />} />
       </header>
       <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', phone ? '-mx-1 px-1 pb-28' : '-mr-2 pr-2 pb-4')}>
         {!phone && (
           <a href={href(newRoute(project))} className="mb-3 flex h-[42px] items-center justify-center gap-2 rounded-[13px] bg-tone text-[15px] font-bold text-ink transition-[filter,scale] duration-150 hover:brightness-105 active:scale-[0.98]">
-            <Plus aria-hidden className="size-[18px]" strokeWidth={2.6} /> New lead
+            <Plus aria-hidden className="size-[18px]" strokeWidth={2.6} /> {t('New lead')}
           </a>
         )}
         <div className="relative">
@@ -60,7 +61,7 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
           </Slim>
         ))}
         {[...from].map(([p, rows]) => (
-          <Slim key={p?.key ?? ''} label={p ? `Works here from ${p.name}` : 'Also working here'}>
+          <Slim key={p?.key ?? ''} label={p ? t('Works here from {name}', { name: p.name }) : t('Also working here')}>
             {rows.map((l) => <div key={l.run.id} style={p && toneStyle(p, projects)}><LeadRow at={at} project={p ?? project} lead={l} open={open} /></div>)}
           </Slim>
         ))}
@@ -70,12 +71,24 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
   )
 }
 
-const COUNTS = ['', '', 'both', 'all three', 'all four', 'all five', 'all six', 'all seven', 'all eight', 'all nine', 'all ten']
-const across = (n: number) => `${COUNTS[n] ?? `all ${n}`} projects`
+function leadsAcross(n: number): string {
+  switch (n) {
+    case 2: return t('Leads across both projects')
+    case 3: return t('Leads across all three projects')
+    case 4: return t('Leads across all four projects')
+    case 5: return t('Leads across all five projects')
+    case 6: return t('Leads across all six projects')
+    case 7: return t('Leads across all seven projects')
+    case 8: return t('Leads across all eight projects')
+    case 9: return t('Leads across all nine projects')
+    case 10: return t('Leads across all ten projects')
+    default: return tn('Leads across {n} project', 'Leads across all {n} projects', n)
+  }
+}
 
 function nothing(p: Project): string {
-  if (p.group) return 'No lead works across these projects yet.'
-  return p.earlier.length > 0 ? 'Nothing is running here.' : 'No lead yet. A lead takes a task, splits it and hands parts to other agents.'
+  if (p.group) return t('No lead works across these projects yet.')
+  return p.earlier.length > 0 ? t('Nothing is running here.') : t('No lead yet. A lead takes a task, splits it and hands parts to other agents.')
 }
 
 /** A folded group of rows under a slim header; a long one opens ten at a time. */
@@ -88,7 +101,7 @@ function Slim({ label, children, closed = false, max = Infinity, onOpen }: { lab
         {label}
       </button>
       <ul className="flex flex-col gap-1">{children.slice(0, shown)}</ul>
-      {shown > 0 && children.length > shown && <button type="button" onClick={() => setShown(shown + max)} className="h-9 cursor-pointer px-3 text-sm text-muted-foreground hover:text-foreground coarse:h-11">{children.length - shown} more</button>}
+      {shown > 0 && children.length > shown && <button type="button" onClick={() => setShown(shown + max)} className="h-9 cursor-pointer px-3 text-sm text-muted-foreground hover:text-foreground coarse:h-11">{t('{n} more', { n: children.length - shown })}</button>}
     </div>
   )
 }
@@ -97,7 +110,7 @@ function Slim({ label, children, closed = false, max = Infinity, onOpen }: { lab
 export function Finished({ older, onOpen, children }: { older: number; onOpen: () => void; children: React.ReactNode[] }) {
   const n = children.length
   if (n === 0 && older === 0) return null
-  return <Slim label={older === 0 ? `${n} finished` : n > 0 ? 'Finished' : 'Older runs'} max={10} closed onOpen={onOpen}>{children}</Slim>
+  return <Slim label={older === 0 ? t('{n} finished', { n }) : n > 0 ? t('Finished') : t('Older runs')} max={10} closed onOpen={onOpen}>{children}</Slim>
 }
 
 /** Where each row's line comes from: one step in for each level. */
@@ -124,7 +137,7 @@ function LeadRows({ at, project, projects, lead, open }: { at: HostLists; projec
     <li data-tree>
       <LeadRow at={at} project={project} lead={lead} open={open} />
       {(under.length > 0 || done.length > 0) && (
-        <ul aria-label={`Agents under ${leadTitle(lead, at.lists)}`}>
+        <ul aria-label={t('Agents under {title}', { title: leadTitle(lead, at.lists) })}>
           {under.map((u, i) => <AgentRow key={u.agent.id} at={at} agent={u.agent} repo={otherRepo(at.lists, u.agent, lead)} projects={projects} level={u.level} parent={u.parent} open={open} elsewhere={u.elsewhere} last={u.level > 0 ? u.last : done.length === 0 && !under.slice(i + 1).some((x) => x.level === 0)} through={u.level > 0 && (done.length > 0 || under.slice(i + 1).some((x) => x.level === 0))} />)}
           {done.length > 0 && (
             <li className="relative">
@@ -137,7 +150,7 @@ function LeadRows({ at, project, projects, lead, open }: { at: HostLists; projec
           )}
           {rows.map((a, i) => <AgentRow key={a.id} at={at} agent={a} repo={otherRepo(at.lists, a, lead)} projects={projects} level={0} open={open} last={i === rows.length - 1 && done.length <= more} ended />)}
           {rows.length > 0 && done.length > more && (
-            <li className="relative"><Elbow level={0} last half={20} /><button type="button" onClick={() => setMore(more + 10)} style={{ marginLeft: STEP + 34 }} className="h-10 cursor-pointer text-sm text-muted-foreground hover:text-foreground coarse:h-11">{done.length - more} more</button></li>
+            <li className="relative"><Elbow level={0} last half={20} /><button type="button" onClick={() => setMore(more + 10)} style={{ marginLeft: STEP + 34 }} className="h-10 cursor-pointer text-sm text-muted-foreground hover:text-foreground coarse:h-11">{t('{n} more', { n: done.length - more })}</button></li>
           )}
         </ul>
       )}
@@ -173,7 +186,7 @@ function LeadRow({ at, project, lead, open }: { at: HostLists; project: Project;
           <span className={cn('line-clamp-2 min-w-0 flex-1 text-[15px] leading-5', lead.unread ? 'font-extrabold' : 'font-semibold')}>{title}</span>
           {lead.unread && <NewDot className="mt-1.5" />}
         </span>
-        <span className={cn('mt-0.5 block truncate text-[13.5px]', status.badge === 'need' ? 'font-medium text-needtx' : 'text-muted-foreground')}>{a ? leadLine(s, at.lists, lead) : 'No agent yet'}</span>
+        <span className={cn('mt-0.5 block truncate text-[13.5px]', status.badge === 'need' ? 'font-medium text-needtx' : 'text-muted-foreground')}>{a ? leadLine(s, at.lists, lead) : t('No agent yet')}</span>
         {a && <span className="mt-0.5 flex min-w-0 items-center gap-1.5"><ModelLine agent={a} /><LeadSaid agent={a.id} /></span>}
       </span>
     </>
@@ -205,10 +218,10 @@ function AgentRow({ at, agent: a, repo, projects, level, last, through = false, 
             <span className="block truncate text-[15px] leading-5 font-semibold">{view?.name ?? a.name}</span>
             <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px]">
               {repo && <span className="shrink-0 font-semibold text-tone">{repo.name}</span>}
-              <span className={cn('max-w-[70%] shrink-0 truncate', status.badge === 'need' ? 'text-needtx' : 'text-muted-foreground')}>{word}</span>
+              <span className={cn('max-w-[70%] shrink-0 truncate', status.badge === 'need' ? 'text-needtx' : 'text-muted-foreground')}>{tr(word)}</span>
               {!repo && <ModelLine agent={a} className="shrink" />}
             </span>
-            {elsewhere && !repo && <span className="block truncate text-xs text-muted-foreground">in {repoName(a.repo)}</span>}
+            {elsewhere && !repo && <span className="block truncate text-xs text-muted-foreground">{t('in {repo}', { repo: repoName(a.repo) })}</span>}
           </span>
         </a>
       </RowContextMenu>

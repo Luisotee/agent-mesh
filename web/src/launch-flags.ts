@@ -6,24 +6,26 @@
  * codex and cursor get the `browse` MCP server instead (the daemon strips the flag before argv:
  * `daemon/internal/daemon/browser.go`).
  */
+import { en } from '@/lang'
+
 export interface LaunchFlag {
   flag: string
   label: string
 }
 
 export const LAUNCH_FLAGS: Record<string, LaunchFlag[]> = {
-  claude: [{ flag: '--chrome', label: 'Your Chrome (Claude in Chrome)' }],
+  claude: [{ flag: '--chrome', label: en('Your Chrome (Claude in Chrome)') }],
   agy: [
-    { flag: '--chrome', label: 'Your browser (browse)' },
-    { flag: '--sandbox', label: 'Run in agy’s sandbox' },
+    { flag: '--chrome', label: en('Your browser (browse)') },
+    { flag: '--sandbox', label: en('Run in agy’s sandbox') },
   ],
   opencode: [
-    { flag: '--chrome', label: 'Your browser (browse)' },
-    { flag: '--print-logs', label: 'Print logs to stderr' },
+    { flag: '--chrome', label: en('Your browser (browse)') },
+    { flag: '--print-logs', label: en('Print logs to stderr') },
   ],
   copilot: [],
-  codex: [{ flag: '--chrome', label: 'Your browser (browse)' }],
-  cursor: [{ flag: '--chrome', label: 'Your browser (browse)' }],
+  codex: [{ flag: '--chrome', label: en('Your browser (browse)') }],
+  cursor: [{ flag: '--chrome', label: en('Your browser (browse)') }],
 }
 
 /** Splits typed text into arguments like a shell does for quotes: `--add-dir "/a b"` is two arguments. Undefined for an unclosed quote. */

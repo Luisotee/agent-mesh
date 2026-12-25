@@ -11,6 +11,7 @@ import { refusal } from '@/models'
 import { IconButton } from '../parts/bits'
 import { leave } from '../router'
 import { pageOf } from './list'
+import { t, tr } from '@/lang'
 
 /** What the pages share: the frame, groups of rows, small buttons and chips, and reading from a computer. As in the desktop app (`pages/kit.rs`). */
 
@@ -29,7 +30,7 @@ function HostPick() {
   const at = usePageHost()
   if (hosts.length < 2) return null
   return (
-    <MenuButton label="Computer" entries={hosts.map((h) => ({ label: h.info.name, checked: h === at, onSelect: () => onHost.setState({ id: h.info.id }) }))} className="flex h-[34px] max-w-48 min-w-0 cursor-pointer items-center gap-1.5 rounded-[10px] bg-soft px-3 text-sm font-medium hover:bg-hover coarse:h-11">
+    <MenuButton label={t("Computer")} entries={hosts.map((h) => ({ label: h.info.name, checked: h === at, onSelect: () => onHost.setState({ id: h.info.id }) }))} className="flex h-[34px] max-w-48 min-w-0 cursor-pointer items-center gap-1.5 rounded-[10px] bg-soft px-3 text-sm font-medium hover:bg-hover coarse:h-11">
       <span className="truncate">{at.info.name}</span><ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </MenuButton>
   )
@@ -40,12 +41,12 @@ export function Page({ id, name, note, actions, within, hosts = false, children 
   const page = pageOf(id)!
   const Icon = page.icon
   return (
-    <section aria-label={page.name} className="flex min-h-0 flex-1 flex-col">
+    <section aria-label={tr(page.name)} className="flex min-h-0 flex-1 flex-col">
       <header className="flex min-h-[66px] shrink-0 items-center gap-3 pt-4 pr-5 pb-2 pl-7 max-md:min-h-14 max-md:gap-1 max-md:px-1.5 max-md:py-1">
-        <IconButton icon={ArrowLeft} label="Back" size={24} className="md:hidden" onClick={() => (within ? within.up() : leave())} />
+        <IconButton icon={ArrowLeft} label={t("Back")} size={24} className="md:hidden" onClick={() => (within ? within.up() : leave())} />
         <Icon aria-hidden className="size-6 shrink-0 text-muted-foreground max-md:hidden" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="truncate text-[23px] leading-tight font-bold max-md:text-[19px]"><span className={cn(within && 'max-md:hidden')}>{name ?? page.name}</span>{within && <span className="md:hidden">{within.name}</span>}</h1>
+          <h1 className="truncate text-[23px] leading-tight font-bold max-md:text-[19px]"><span className={cn(within && 'max-md:hidden')}>{name ?? tr(page.name)}</span>{within && <span className="md:hidden">{within.name}</span>}</h1>
           {note && <p className="truncate text-sm text-muted-foreground max-md:text-[13px]">{note}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">{hosts && <HostPick />}{actions}</div>
@@ -135,7 +136,7 @@ export function Fact({ name, value, copy = true }: { name: string; value: string
   return (
     <li className="flex min-h-11 items-center gap-3 py-1.5 pr-3 pl-4 text-[15px]">
       <span className="w-[130px] shrink-0 text-muted-foreground max-md:w-24">{name}</span>
-      <span className="min-w-0 flex-1 break-words">{value || <span className="text-muted-foreground">Not set</span>}</span>
+      <span className="min-w-0 flex-1 break-words">{value || <span className="text-muted-foreground">{t('Not set')}</span>}</span>
       {copy && value && <CopyButton text={value} of={name.toLowerCase()} />}
     </li>
   )
@@ -149,8 +150,8 @@ export function CopyButton({ text, of }: { text: string; of: string }) {
     setCopied(true)
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setCopied(false), 1500)
-  }, () => app.notify('This browser doesn’t let the page copy', 'error'))
-  return <IconButton icon={copied ? Check : Copy} label={copied ? 'Copied' : `Copy the ${of}`} size={16} onClick={copy} />
+  }, () => app.notify(t('This browser doesn’t let the page copy'), 'error'))
+  return <IconButton icon={copied ? Check : Copy} label={copied ? t('Copied') : t('Copy the {what}', { what: of })} size={16} onClick={copy} />
 }
 
 /** A few words that say a state; `tone` when its colour does too. */
@@ -170,7 +171,7 @@ export const MenuButton = ({ label, entries, className, children, disabled }: { 
 /** A button that opens a list to pick from; it shows what is picked. */
 export const Pick = ({ label, value, entries, disabled }: { label: string; value: ReactNode; entries: MenuEntry[]; disabled?: boolean }) => <MenuButton label={label} disabled={disabled} entries={entries} className="inline-flex h-[34px] max-w-full min-w-0 cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:cursor-default disabled:opacity-45 coarse:h-11"><span className="truncate">{value}</span><ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" /></MenuButton>
 /** The "…" of a row, for what is done to it now and then. */
-export const More = ({ of, entries }: { of: string; entries: MenuEntry[] }) => (entries.length > 0 ? <MenuButton label={`More for ${of}`} entries={entries} className="grid size-[34px] shrink-0 cursor-pointer place-items-center rounded-[10px] text-muted-foreground hover:bg-soft hover:text-foreground coarse:size-11"><Ellipsis aria-hidden className="size-[17px]" /></MenuButton> : null)
+export const More = ({ of, entries }: { of: string; entries: MenuEntry[] }) => (entries.length > 0 ? <MenuButton label={t('More for {of}', { of })} entries={entries} className="grid size-[34px] shrink-0 cursor-pointer place-items-center rounded-[10px] text-muted-foreground hover:bg-soft hover:text-foreground coarse:size-11"><Ellipsis aria-hidden className="size-[17px]" /></MenuButton> : null)
 
 /** A choice between a few things, all of them in view. */
 export function Segments({ label, options, value, onPick, disabled }: { label: string; options: readonly (readonly [string, string])[]; value: string; onPick: (v: string) => void; disabled?: boolean }) {
@@ -189,8 +190,8 @@ export const Exactly = ({ children }: { children: string }) => <pre className="w
 
 // ── states ──
 
-export const RowsSkeleton = ({ rows = 3, label = 'Loading' }: { rows?: number; label?: string }) => (
-  <div role="status" aria-label={label} className="flex flex-col divide-y overflow-hidden rounded-[14px] bg-card">
+export const RowsSkeleton = ({ rows = 3, label }: { rows?: number; label?: string }) => (
+  <div role="status" aria-label={label ?? t('Loading')} className="flex flex-col divide-y overflow-hidden rounded-[14px] bg-card">
     {Array.from({ length: rows }, (_, i) => (
       <div key={i} className="flex min-h-[58px] items-center gap-3.5 px-4"><Skeleton className="size-5 rounded-md" /><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3 w-44 max-w-full rounded-md" /><Skeleton className="h-2.5 w-72 max-w-full rounded-md" /></div></div>
     ))}
@@ -201,7 +202,7 @@ export const Problem = ({ why, onRetry }: { why: string; onRetry?: () => void })
   <div role="alert" className="flex items-center gap-3 rounded-[14px] bg-needbg px-4 py-2.5 text-[15px]">
     <TriangleAlert aria-hidden className="size-[18px] shrink-0 text-state-needs" />
     <p className="min-w-0 flex-1 break-words">{why}</p>
-    {onRetry && <Btn onClick={onRetry}>Try again</Btn>}
+    {onRetry && <Btn onClick={onRetry}>{t('Try again')}</Btn>}
   </div>
 )
 /** Nothing to show: an icon and a few words, and what to do about it. */
@@ -216,8 +217,9 @@ export const Blank = ({ icon: Icon, children, action }: { icon: LucideIcon; chil
 export function useUnreached(host: HostRuntime): ReactNode {
   const conn = useHostState(host, (s) => s.conn)
   if (conn.kind === 'ready') return null
-  if (conn.kind === 'connecting') return <Column><RowsSkeleton label={`Connecting to ${host.info.name}`} /></Column>
-  return <Blank icon={Unplug} action={<Btn onClick={() => host.connection.retryNow()}>Try again</Btn>}>Can’t reach {host.info.name}: {conn.kind === 'reconnecting' ? conn.error : conn.message}</Blank>
+  if (conn.kind === 'connecting') return <Column><RowsSkeleton label={t('Connecting to {name}', { name: host.info.name })} /></Column>
+  const why = conn.kind === 'reconnecting' ? conn.error : conn.message
+  return <Blank icon={Unplug} action={<Btn onClick={() => host.connection.retryNow()}>{t('Try again')}</Btn>}>{t('Can’t reach {name}: {why}', { name: host.info.name, why })}</Blank>
 }
 /** This browser may look at the computer and change nothing. */
 export const useReadOnly = (host: HostRuntime): boolean => useHostState(host, (s) => s.daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE)
@@ -225,7 +227,8 @@ export const useReadOnly = (host: HostRuntime): boolean => useHostState(host, (s
 // ── reading and changing ──
 
 /** What pages last read, for as long as the page runs: one visited again shows it at once, and reads it anew behind. */
-const kept = new Map<string, unknown>()
+const kept = new Map<string, unknown>() // lang:ok: type
+// lang:ok: type
 export interface Read<T> { value?: T; error: string; loading: boolean; again: () => void; set: (v: T) => void }
 /** Reads from a computer when the page opens, when it is reached again, whenever `epoch` changes, and `every` so many milliseconds. */
 export function useRead<T>(host: HostRuntime, what: string, call: () => Promise<T>, epoch: unknown = '', every = 0): Read<T> {
@@ -266,10 +269,10 @@ export function useAct(): { busy: boolean; act: (call: () => Promise<unknown>, d
   const [busy, setBusy] = useState(false)
   return { busy, act: (call, done) => { setBusy(true); void tell(app, call, done).finally(() => setBusy(false)) } }
 }
-export const tell = (app: AppModel, call: () => Promise<unknown>, done?: string): Promise<void> => call().then(() => void (done && app.notify(done)), (e: unknown) => app.notify(refusal(e), 'error'))
+export const tell = (app: AppModel, call: () => Promise<unknown>, done?: string): Promise<void> => call().then(() => void (done && app.notify(done)), (e: unknown) => app.notify(refusal(e), 'error')) // lang:ok: type
 
 /** How long ago, in words. */
 export function ago(ms: number): string {
   const m = Math.floor((Date.now() - ms) / 60_000)
-  return !ms ? '' : m < 1 ? 'now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`
+  return !ms ? '' : m < 1 ? t('now') : m < 60 ? t('{n} min ago', { n: m }) : m < 1440 ? t('{n} h ago', { n: Math.floor(m / 60) }) : t('{n} d ago', { n: Math.floor(m / 1440) })
 }
