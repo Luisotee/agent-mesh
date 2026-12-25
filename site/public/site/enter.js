@@ -5,7 +5,7 @@
 //    The target is always this site's own /app/, and nothing of the address is kept: its part after "#" can hold a pairing code.
 // 2. An English address goes on to the visitor's language: the one picked here, else the browser's. An address with a
 //    language in it always shows that language.
-// 3. The language selector of the header, which works without the page's own script (the privacy page has none).
+// 3. The language menu of the header, links that work without the page's own script (the privacy page has none).
 ;(() => {
   const { pathname, search, hash } = location
   const query = new URLSearchParams(search)
@@ -31,14 +31,18 @@
   }
   const address = (tag) => `${tag === "en" ? "/" : `/${encodeURIComponent(tag.toLowerCase())}/`}${privacy ? "privacy" : ""}`
 
-  document.addEventListener("change", ({ target }) => {
-    if (!target.matches("select[data-language]")) return
-    const tag = target.value
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("a[data-language]")
+    // A click that opens a new tab is the browser's.
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    const tag = link.dataset.language
     try {
       localStorage.setItem(KEY, tag)
     } catch {
       // Nothing is kept: the address says what it can, below.
     }
+    if (link.hasAttribute("aria-current")) return link.closest("[popover]").hidePopover()
     const to = new URLSearchParams(location.search)
     to.delete("lang")
     // Without storage, this alone keeps the English page from going on to the browser's language.
