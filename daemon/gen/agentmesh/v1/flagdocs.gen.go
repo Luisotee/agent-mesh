@@ -1311,6 +1311,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.RunOverview.since":                              "What happened after `since_seq`; unset when none was given.",
 	"agentmesh.v1.RunOverview.trouble":                            "Agents that failed, exited, were lost, hit a usage limit or ended a turn in an error.",
 	"agentmesh.v1.RunOverview.working":                            "Agents starting or working.",
+	"agentmesh.v1.RunRenamed.past_titles":                         "The run's `past_titles` after the rename.",
 	"agentmesh.v1.RunWithSecretRequest.argv":                      "The program (an absolute path that is on the secret's allow list) and its arguments.",
 	"agentmesh.v1.RunWithSecretRequest.dir":                       "The working directory, used only when the program runs on the caller's own host, not the home.",
 	"agentmesh.v1.RunWithSecretRequest.inputs":                    "Files to write into the program's input directory before it runs.",

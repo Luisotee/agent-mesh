@@ -4514,9 +4514,11 @@ func (x *ModeChanged) GetPace() string {
 
 // A run's title changed (`RenameRun`).
 type RunRenamed struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	Previous      string                 `protobuf:"bytes,2,opt,name=previous,proto3" json:"previous,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Title    string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Previous string                 `protobuf:"bytes,2,opt,name=previous,proto3" json:"previous,omitempty"`
+	// The run's `past_titles` after the rename.
+	PastTitles    []string `protobuf:"bytes,3,rep,name=past_titles,json=pastTitles,proto3" json:"past_titles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4563,6 +4565,13 @@ func (x *RunRenamed) GetPrevious() string {
 		return x.Previous
 	}
 	return ""
+}
+
+func (x *RunRenamed) GetPastTitles() []string {
+	if x != nil {
+		return x.PastTitles
+	}
+	return nil
 }
 
 // A permission prompt of an agent's CLI was held for its parent, or ended. The list of pending prompts is in the
@@ -7501,11 +7510,13 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\vModeChanged\x12\x12\n" +
 	"\x04mode\x18\x01 \x01(\tR\x04mode\x12\x12\n" +
 	"\x04repo\x18\x02 \x01(\tR\x04repo\x12\x12\n" +
-	"\x04pace\x18\x03 \x01(\tR\x04pace\">\n" +
+	"\x04pace\x18\x03 \x01(\tR\x04pace\"_\n" +
 	"\n" +
 	"RunRenamed\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +
-	"\bprevious\x18\x02 \x01(\tR\bprevious\"\x86\x01\n" +
+	"\bprevious\x18\x02 \x01(\tR\bprevious\x12\x1f\n" +
+	"\vpast_titles\x18\x03 \x03(\tR\n" +
+	"pastTitles\"\x86\x01\n" +
 	"\x11PermissionChanged\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +

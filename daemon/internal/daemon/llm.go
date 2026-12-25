@@ -566,6 +566,9 @@ func (d *Daemon) backgroundSkip(r store.Reader, c *llmCall, kind, model, name st
 	if !c.background {
 		return ""
 	}
+	if listed := d.freeModelsOff(r, c.repo); listed != "" && (d.lanLocal(model) || kind == opencode.Kind && d.checkNotFree(c.repo, listed, model) != nil) {
+		return name + ": " + listed + " keeps its code from free models and other machines (`repos.no_free_models`)"
+	}
 	if d.isLocal(kind, model) {
 		if _, v, ok := d.localSpec(model); !ok || !v.up {
 			return "its engine is not up, and a background call never wakes one"

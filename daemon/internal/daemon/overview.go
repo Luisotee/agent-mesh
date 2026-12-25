@@ -443,7 +443,7 @@ func (d *Daemon) overviewBrief(r store.Reader, run *v1.Run) []string {
 	} else {
 		out = append(out, "headline: none yet. The user reads it first when they come back: `mesh headline --text \"<where the run is; what comes next>\"` at each phase boundary.")
 	}
-	if run.TitleSource == "auto" && !run.Setup {
+	if (run.TitleSource == "auto" || run.TitleSource == "" && unnamed(run.Title)) && !run.Setup {
 		out = append(out, "title: none yet (it names this run in the user's list of leads): add `--title \"<what the conversation is about, 3 to 6 words>\"` to your next `mesh headline`.")
 	}
 	if decs, err := r.Decisions(run.Id, overviewDecide); err == nil && len(decs) > 0 {

@@ -727,6 +727,8 @@ message ModeChanged {
 message RunRenamed {
   string title = 1;
   string previous = 2;
+  // The run's `past_titles` after the rename.
+  repeated string past_titles = 3;
 }
 
 // A permission prompt of an agent's CLI was held for its parent, or ended. The list of pending prompts is in the

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -143,16 +144,45 @@ func (st *titleState) add(text string) {
 // greeting matches a message that only says hello, which names nothing.
 var greeting = regexp.MustCompile(`(?i)^[\s\p{P}\p{S}]*(hi|hello|hey|yo|hiya|howdy|good (morning|afternoon|evening)|oi|ola|olá|e aí|bom dia|boa (tarde|noite)|hola|buenas|buenos días|buenas (tardes|noches)|salut|bonjour|bonsoir|hallo|guten (tag|morgen|abend)|ciao|buongiorno|привет|你好|您好|こんにちは|안녕하세요)([\s,]+(there|claude|all|everyone|tudo bem))?[\s\p{P}\p{S}]*$`)
 
+var (
+	// userQuery is the tag a CLI may put around a typed prompt.
+	userQuery = regexp.MustCompile(`(?s)<user_query>\s*(.*?)\s*</user_query>`)
+	// cliWrapper starts a text a CLI wrote itself. Other markup is the user's paste.
+	cliWrapper = regexp.MustCompile(`^<(user_info|environment_|user_instructions|system[-_]|local-command|command-|task-notification|bash-|additional_data|attached_files)`)
+	// slashName is a slash command's name; what follows it is what the user asked for. A path is not one.
+	slashName = regexp.MustCompile(`^/[\w:-]+(\s+|$)`)
+)
+
+// tooShort says a message is an answer ("yes, do it") that names nothing. Scripts written without spaces say much in
+// few characters.
+func tooShort(s string) bool {
+	n := len([]rune(s))
+	if strings.ContainsFunc(s, func(r rune) bool {
+		return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Thai)
+	}) {
+		return n < 6
+	}
+	return n < 16 && len(strings.Fields(s)) < 3
+}
+
 // titleText is a message as the title model may read it, "" when it says nothing of the subject: a greeting, a short
 // answer, or a text a program wrote (the mesh's doorbells, a CLI's own notes).
 func titleText(s string) string {
 	s = strings.TrimSpace(attachmentLines.ReplaceAllString(s, ""))
-	for _, p := range []string{"<", "/", "[mesh", "📬", "Caveat:", "This session is being continued", "Another Claude session sent"} {
+	if m := userQuery.FindStringSubmatch(s); m != nil {
+		s = m[1]
+	}
+	// The last one is a prompt the daemon types itself (a recording's).
+	for _, p := range []string{"[mesh", "📬", "Caveat:", "This session is being continued", "Another Claude session sent", "Interpret this recording: follow "} {
 		if strings.HasPrefix(s, p) {
 			return ""
 		}
 	}
-	if greeting.MatchString(s) || len([]rune(s)) < 16 && len(strings.Fields(s)) < 3 {
+	if cliWrapper.MatchString(s) {
+		return ""
+	}
+	s = slashName.ReplaceAllString(s, "")
+	if greeting.MatchString(s) || tooShort(s) {
 		return ""
 	}
 	return capLine(maskSecrets(s), titleMsgRunes)
@@ -173,16 +203,18 @@ func (d *Daemon) readTitleMessages(ctx context.Context, r store.Reader, run *v1.
 	if st.Read == nil {
 		st.Read = map[string]int64{}
 	}
+	// Looked for until it is found or a lead had a turn: a run may be looked at before its lead has its task.
 	if !st.Tasked {
-		st.Tasked = true
 		roots := map[string]bool{}
 		for _, a := range agents {
 			roots[a.Id] = a.Role == v1.AgentRole_AGENT_ROLE_ROOT
+			st.Tasked = st.Tasked || roots[a.Id] && a.HadTurn
 		}
 		if msgs, err := r.RunMessages(run.Id, "", -1); err == nil {
 			for _, m := range msgs {
 				if m.Type == v1.MessageType_MESSAGE_TYPE_TASK && roots[m.ToId] && isUser(r, m.From) {
 					st.add(m.Body)
+					st.Tasked = true
 				}
 			}
 		}
@@ -285,17 +317,18 @@ func (d *Daemon) titleProject(agents []*v1.Agent) (name, repo string) {
 	return "", ""
 }
 
-// titlePrompt is what the model reads; "" when there is nothing to name a run from.
-func titlePrompt(r store.Reader, run *v1.Run, st titleState, agents []*v1.Agent, project string) string {
+// titlePrompt is what the model reads; "" when there is nothing to name a run from. agentText adds what agents wrote,
+// the headlines and about lines.
+func titlePrompt(r store.Reader, run *v1.Run, st titleState, agents []*v1.Agent, project string, agentText bool) string {
 	var heads []string
 	_ = eachEventAfter(r, 0, run.Id, func(ev *v1.Event) {
-		if h := ev.GetRunHeadlineChanged(); h != nil {
+		if h := ev.GetRunHeadlineChanged(); h != nil && agentText {
 			heads = append(heads, capLine(maskSecrets(h.Headline), 150))
 		}
 	})
 	var abouts []string
 	for _, a := range agents {
-		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT || a.AboutSource != aboutSet && a.AboutSource != aboutPlan {
+		if !agentText || a.Role == v1.AgentRole_AGENT_ROLE_ROOT || a.AboutSource != aboutSet && a.AboutSource != aboutPlan {
 			continue
 		}
 		if l := capLine(maskSecrets(a.About), 80); l != "" && !slices.Contains(abouts, l) {
@@ -327,14 +360,16 @@ func titlePrompt(r store.Reader, run *v1.Run, st titleState, agents []*v1.Agent,
 	return b.String()
 }
 
-// modelTitle is the model's answer as a title: "" for NONE, and without the project's name.
-func modelTitle(answer, project string) string {
+// modelTitle is the model's answer as a title: "" for NONE or the current title repeated, and without the project's
+// name.
+func modelTitle(answer, project, current string) string {
 	t := cleanTitle(answer)
-	if strings.EqualFold(t, "NONE") {
+	if strings.EqualFold(t, "NONE") || strings.EqualFold(t, current) {
 		return ""
 	}
 	if project != "" {
-		re := regexp.MustCompile(`(?i)(^|[\s:–—-]+)((for|in|on|of|at|do|da|de|para)\s+)?` + regexp.QuoteMeta(project) + `([\s:–—-]+|$)`)
+		// Whole words only: a hyphen inside a word ("web-push") is not its end.
+		re := regexp.MustCompile(`(?i)(^|\s+-\s+|[\s:–—]+)((for|in|on|of|at|do|da|de|para)\s+)?` + regexp.QuoteMeta(project) + `(\s+-\s+|[\s:–—]+|$)`)
 		if cut := strings.Trim(squeeze(re.ReplaceAllString(t, " ")), " :–—-"); strings.Contains(cut, " ") {
 			t = cut
 		}
@@ -354,24 +389,35 @@ func (d *Daemon) titleModelName(r store.Reader) string {
 	return v
 }
 
-// askTitle asks the model through the router, under the rules of every repo of the run. asked is false when no model
-// could be asked at all, which is no failure: the lead names its run.
-func (d *Daemon) askTitle(ctx context.Context, run *v1.Run, model, repo, prompt string) (answer string, asked bool, err error) {
-	actx := auth.WithActor(ctx, titler())
-	r := d.store.Read(ctx)
-	// A super project's lead works in a scratch repo: a member that keeps free models out speaks for all of them.
+// titleRulesRepo is the repo whose rules a title's call runs under: the lead's, unless `repos.no_free_models` lists
+// any repo the run touched (a worker's, a super project's member), which then speaks for all of them.
+func (d *Daemon) titleRulesRepo(r store.Reader, repo string, agents []*v1.Agent) string {
+	var repos []string
+	for _, a := range agents {
+		if a.Repo != "" {
+			repos = append(repos, a.Repo)
+		}
+	}
 	if d.isGroupFolder(repo) {
 		members, err := d.groupMembers(r, filepath.Base(repo))
 		if err != nil {
-			return "", false, nil // a group that can't be read can't be cleared of its repos' rules
+			d.log.Info("a super project's repos can't be read", "why", err.Error())
 		}
-		for _, m := range members {
-			if d.freeModelsOff(r, m) != "" {
-				repo = m
-				break
-			}
+		repos = append(repos, members...)
+	}
+	for _, p := range repos {
+		if d.freeModelsOff(r, p) != "" {
+			return p
 		}
 	}
+	return repo
+}
+
+// askTitle asks the model through the router. asked is false when no model could be asked at all, which is no failure:
+// the lead names its run. trusted allows the CLIs that can read files in a one-shot turn.
+func (d *Daemon) askTitle(ctx context.Context, run *v1.Run, model, repo, prompt string, trusted bool) (answer string, asked bool, err error) {
+	actx := auth.WithActor(ctx, titler())
+	r := d.store.Read(ctx)
 	req := &v1.CompleteRequest{System: titleSystem, Prompt: prompt, Pace: routing.PaceNormal}
 	switch {
 	case model == "auto":
@@ -389,6 +435,7 @@ func (d *Daemon) askTitle(ctx context.Context, run *v1.Run, model, repo, prompt 
 		return "", model != "auto", err
 	}
 	c.runID, c.who = run.Id, "the title of run "+run.Id
+	c.repo, c.trusted = repo, trusted // kept also for a repo that is gone from disk: its rules still hold
 	c.ln = d.leanFor(r, run.Id, c.repo)
 	c.ln.pace, c.pace = routing.PaceNormal, d.resolvePace(r, routing.PaceNormal)
 	c.background = true
@@ -510,7 +557,7 @@ func (d *Daemon) titleRun(ctx context.Context, runID string) (called bool) {
 		return false
 	}
 	project, repo := d.titleProject(agents)
-	prompt := titlePrompt(r, run, st, agents, project)
+	prompt := titlePrompt(r, run, st, agents, project, true)
 	seen := titleSeen(run, st, workers)
 	if prompt == "" {
 		st.Asked = seen
@@ -518,7 +565,15 @@ func (d *Daemon) titleRun(ctx context.Context, runID string) (called bool) {
 		return false
 	}
 	head, _ := r.LastSeq()
-	answer, asked, err := d.askTitle(ctx, run, model, repo, prompt)
+	repo = d.titleRulesRepo(r, repo, agents)
+	answer, asked, err := d.askTitle(ctx, run, model, repo, prompt, false)
+	// A CLI that can read this host's files in a one-shot turn is asked only when no other model can be, and reads only
+	// what the user wrote: an agent's line could carry an instruction to it.
+	if !asked && ctx.Err() == nil {
+		if own := titlePrompt(r, run, st, agents, project, false); own != "" {
+			answer, asked, err = d.askTitle(ctx, run, model, repo, own, true)
+		}
+	}
 	if ctx.Err() != nil {
 		return asked
 	}
@@ -536,7 +591,7 @@ func (d *Daemon) titleRun(ctx context.Context, runID string) (called bool) {
 	// A first title from a conversation that already has some length needs no second look.
 	st.Settled = run.TitleSource != "auto" || st.Count >= 3 || workers > 0
 	st.At, st.Seq, st.Msg, st.Workers = now.Unix(), head, st.Count, workers
-	save(modelTitle(answer, project))
+	save(modelTitle(answer, project, run.Title))
 	return true
 }
 

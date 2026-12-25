@@ -304,12 +304,12 @@ func titleNote(run *v1.Run, why string) string {
 	if why != "" {
 		return why
 	}
-	switch run.TitleSource {
-	case "auto":
+	switch {
+	case run.TitleSource == "auto" || run.TitleSource == "" && unnamed(run.Title):
 		return "this run has no title yet: add `--title \"<what the conversation is about, 3 to 6 words>\"` to `mesh headline`"
-	case "lead":
+	case run.TitleSource == "lead":
 		return fmt.Sprintf("title: %q (yours)", run.Title)
-	case "ai":
+	case run.TitleSource == "ai":
 		return fmt.Sprintf("title: %q (a small model's; `--title` replaces it if it is wrong)", run.Title)
 	}
 	return fmt.Sprintf("title: %q (the user's)", run.Title)

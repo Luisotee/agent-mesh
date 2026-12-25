@@ -295,9 +295,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
         } else next
         // A run's title changed (`RenameRun`).
         Event.PayloadCase.RUN_RENAMED -> s.runs[e.runId]?.let { r ->
-            val (title, previous) = e.runRenamed.title to e.runRenamed.previous
-            val past = (r.pastTitlesList.filter { it != previous && it != title } + previous).filter { it.isNotEmpty() }.takeLast(5)
-            next.copy(runs = s.runs + (r.id to r.toBuilder().setTitle(title).clearPastTitles().addAllPastTitles(past).build()))
+            next.copy(runs = s.runs + (r.id to r.toBuilder().setTitle(e.runRenamed.title).clearPastTitles().addAllPastTitles(e.runRenamed.pastTitlesList).build()))
         } ?: next
         // Another lead took the run, gave it back, or asks to (`mesh hand-over`); its agents' new parent comes with the next list (HostRefresher).
         Event.PayloadCase.RUN_LEAD_CHANGED -> if (e.runLeadChanged.hasRun()) next.copy(runs = s.runs + (e.runLeadChanged.run.id to e.runLeadChanged.run)) else next

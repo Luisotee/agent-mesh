@@ -1347,6 +1347,9 @@ pub struct RunRenamed {
     pub title: ::prost::alloc::string::String,
     #[prost(string, tag = "2")]
     pub previous: ::prost::alloc::string::String,
+    /// The run's `past_titles` after the rename.
+    #[prost(string, repeated, tag = "3")]
+    pub past_titles: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// A permission prompt of an agent's CLI was held for its parent, or ended. The list of pending prompts is in the
 /// daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text (but for a refused one, which is in no list).

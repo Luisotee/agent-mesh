@@ -469,7 +469,8 @@ func (d *Daemon) RenameRun(ctx context.Context, req *connect.Request[v1.RenameRu
 // leadTitle gives a run the title its lead wrote; why says why it was not taken ("" when it was): a person's name is
 // kept, and the lead's own for `titles.retitle_every`, so the list does not move under the user.
 func (d *Daemon) leadTitle(t *store.Tx, run *v1.Run, title string) (why string, err error) {
-	if run.TitleSource == "user" {
+	// A title typed at the start has no source, and is the user's as much as a rename.
+	if run.TitleSource == "user" || run.TitleSource == "" && !unnamed(run.Title) {
 		return fmt.Sprintf("title not taken: the user named this run %q", run.Title), nil
 	}
 	if strings.EqualFold(run.Title, title) && run.TitleSource == "lead" {
@@ -498,6 +499,9 @@ func (d *Daemon) leadTitle(t *store.Tx, run *v1.Run, title string) (why string, 
 	}
 	return "", applyRunTitle(t, run, title, "lead")
 }
+
+// unnamed says a title names nothing: a run started with none.
+func unnamed(title string) bool { return title == "" || title == "untitled" }
 
 // applyRunTitle sets a run's title and who set it (`Run.title_source`): the title it had is kept for search, a lead
 // whose line is its run's title follows, and the rename is an event. The same title from the same source changes
@@ -530,7 +534,7 @@ func applyRunTitle(t *store.Tx, run *v1.Run, title, source string) error {
 			}
 		}
 	}
-	_, err = t.AppendEvent(&v1.Event{RunId: run.Id, Payload: &v1.Event_RunRenamed{RunRenamed: &v1.RunRenamed{Title: title, Previous: prev}}})
+	_, err = t.AppendEvent(&v1.Event{RunId: run.Id, Payload: &v1.Event_RunRenamed{RunRenamed: &v1.RunRenamed{Title: title, Previous: prev, PastTitles: run.PastTitles}}})
 	return err
 }
 

@@ -21,6 +21,7 @@ public  final class RunRenamed extends
   private RunRenamed() {
     title_ = "";
     previous_ = "";
+    pastTitles_ = emptyProtobufList();
   }
   public static final int TITLE_FIELD_NUMBER = 1;
   private java.lang.String title_;
@@ -114,6 +115,135 @@ public  final class RunRenamed extends
     checkByteStringIsUtf8(value);
     previous_ = value.toStringUtf8();
 
+  }
+
+  public static final int PAST_TITLES_FIELD_NUMBER = 3;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> pastTitles_;
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @return A list containing the pastTitles.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getPastTitlesList() {
+    return pastTitles_;
+  }
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @return The count of pastTitles.
+   */
+  @java.lang.Override
+  public int getPastTitlesCount() {
+    return pastTitles_.size();
+  }
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @param index The index of the element to return.
+   * @return The pastTitles at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getPastTitles(int index) {
+    return pastTitles_.get(index);
+  }
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the pastTitles at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPastTitlesBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        pastTitles_.get(index));
+  }
+  private void ensurePastTitlesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        pastTitles_;  if (!tmp.isModifiable()) {
+      pastTitles_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @param index The index to set the value at.
+   * @param value The pastTitles to set.
+   */
+  private void setPastTitles(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePastTitlesIsMutable();
+    pastTitles_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @param value The pastTitles to add.
+   */
+  private void addPastTitles(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePastTitlesIsMutable();
+    pastTitles_.add(value);
+  }
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @param values The pastTitles to add.
+   */
+  private void addAllPastTitles(
+      java.lang.Iterable<java.lang.String> values) {
+    ensurePastTitlesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, pastTitles_);
+  }
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   */
+  private void clearPastTitles() {
+    pastTitles_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The run's `past_titles` after the rename.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+   * @param value The bytes of the pastTitles to add.
+   */
+  private void addPastTitlesBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensurePastTitlesIsMutable();
+    pastTitles_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.RunRenamed parseFrom(
@@ -315,6 +445,134 @@ public  final class RunRenamed extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The run's `past_titles` after the rename.
+     * </pre>
+     *
+     * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+     * @return A list containing the pastTitles.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getPastTitlesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getPastTitlesList());
+    }
+    /**
+     * <pre>
+     * The run's `past_titles` after the rename.
+     * </pre>
+     *
+     * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+     * @return The count of pastTitles.
+     */
+    @java.lang.Override
+    public int getPastTitlesCount() {
+      return instance.getPastTitlesCount();
+    }
+    /**
+     * <pre>
+     * The run's `past_titles` after the rename.
+     * </pre>
+     *
+     * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+     * @param index The index of the element to return.
+     * @return The pastTitles at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getPastTitles(int index) {
+      return instance.getPastTitles(index);
+    }
+    /**
+     * <pre>
+     * The run's `past_titles` after the rename.
+     * </pre>
+     *
+     * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the pastTitles at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPastTitlesBytes(int index) {
+      return instance.getPastTitlesBytes(index);
+    }
+    /**
+     * <pre>
+     * The run's `past_titles` after the rename.
+     * </pre>
+     *
+     * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+     * @param index The index to set the value at.
+     * @param value The pastTitles to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPastTitles(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setPastTitles(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The run's `past_titles` after the rename.
+     * </pre>
+     *
+     * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+     * @param value The pastTitles to add.
+     * @return This builder for chaining.
+     */
+    public Builder addPastTitles(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addPastTitles(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The run's `past_titles` after the rename.
+     * </pre>
+     *
+     * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+     * @param values The pastTitles to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllPastTitles(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllPastTitles(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The run's `past_titles` after the rename.
+     * </pre>
+     *
+     * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPastTitles() {
+      copyOnWrite();
+      instance.clearPastTitles();
+      return this;
+    }
+    /**
+     * <pre>
+     * The run's `past_titles` after the rename.
+     * </pre>
+     *
+     * <code>repeated string past_titles = 3 [json_name = "pastTitles"];</code>
+     * @param value The bytes of the pastTitles to add.
+     * @return This builder for chaining.
+     */
+    public Builder addPastTitlesBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addPastTitlesBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RunRenamed)
   }
   @java.lang.Override
@@ -333,10 +591,11 @@ public  final class RunRenamed extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "title_",
             "previous_",
+            "pastTitles_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "";
+              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
