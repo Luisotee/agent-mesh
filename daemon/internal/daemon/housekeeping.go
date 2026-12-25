@@ -41,6 +41,7 @@ func (d *Daemon) housekeepingRules() []hkRule {
 		{"branches", d.hkBranches},
 		{"deps", d.hkDeps},
 		{"agent_dirs", d.hkAgentDirs},
+		{"snapshots", d.forgetSnapshots},
 		{"run_files", d.hkRunFiles},
 		{"db_backups", d.hkDBBackups},
 		{"database", d.hkDatabase},

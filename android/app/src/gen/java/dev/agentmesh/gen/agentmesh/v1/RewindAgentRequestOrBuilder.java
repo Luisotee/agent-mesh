@@ -60,4 +60,75 @@ public interface RewindAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getEntryIdBytes();
+
+  /**
+   * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+   * @return The enum numeric value on the wire for what.
+   */
+  int getWhatValue();
+  /**
+   * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+   * @return The what.
+   */
+  dev.agentmesh.gen.agentmesh.v1.RewindWhat getWhat();
+
+  /**
+   * <pre>
+   * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+   * @return Whether the at field is set.
+   */
+  boolean hasAt();
+  /**
+   * <pre>
+   * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+   * @return The at.
+   */
+  com.google.protobuf.Timestamp getAt();
+
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @return A list containing the include.
+   */
+  java.util.List<java.lang.String>
+      getIncludeList();
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @return The count of include.
+   */
+  int getIncludeCount();
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @param index The index of the element to return.
+   * @return The include at the given index.
+   */
+  java.lang.String getInclude(int index);
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @param index The index of the element to return.
+   * @return The include at the given index.
+   */
+  com.google.protobuf.ByteString
+      getIncludeBytes(int index);
 }
