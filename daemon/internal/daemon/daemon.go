@@ -156,6 +156,8 @@ type Daemon struct {
 	webappUsageMu   sync.Mutex  // guards webappUsage and webappBusy: a site's own meter reading (webapp_usage.go)
 	webappUsage     map[string]webappReading
 	webappBusy      map[string]bool
+	subagents       sync.Map             // agent id -> subagentRead: the last look for a running subagent (waits.go)
+	mirrored        mirrorWaits          // what the agents on other hosts wait on, as their hosts say (waits.go)
 	collectRun      sync.Map             // agent id -> true: a daemon collection of its answer is running (webapp_collect.go)
 	snapLocks       sync.Map             // agent id -> chan struct{}: who is at its snapshots (snapshots.go)
 	kwrites         rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)

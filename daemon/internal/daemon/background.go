@@ -398,13 +398,13 @@ const asyncAgentResult = "Async agent launched successfully"
 // call, up to taskToolScanBytes: a call the conversation has outgrown (a subagent started long before) is no reason
 // to hold a wait. A call whose CLI died with the subagent alive never gets its notification and reads as running
 // while it stays in the scanned window. Claude only; the other CLIs have no such conversation to read here.
-func (d *Daemon) taskToolRunning(ctx context.Context, a *v1.Agent) bool {
+func (d *Daemon) taskToolRunning(ctx context.Context, a *v1.Agent) (bool, error) {
 	if a.Kind != claude.Kind || a.SessionId == "" || stopped(a) || !d.rt.adapters.HasCapability(a.Kind, transcript.Cap) {
-		return false
+		return false, nil
 	}
 	ad, err := d.rt.adapters.Get(a.Kind)
 	if err != nil {
-		return false
+		return false, err
 	}
 	rctx, cancel := context.WithTimeout(ctx, exitWordsRead)
 	defer cancel()
@@ -414,7 +414,7 @@ func (d *Daemon) taskToolRunning(ctx context.Context, a *v1.Agent) bool {
 		res, err := ad.ReadTranscript(rctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
 			SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: off, Backward: true, MaxBytes: taskToolReadBytes}))
 		if err != nil {
-			return false
+			return false, err
 		}
 		calls := 0
 		for _, e := range res.Msg.Entries {
@@ -434,24 +434,28 @@ func (d *Daemon) taskToolRunning(ctx context.Context, a *v1.Agent) bool {
 			if e.Kind == v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL && subagentTools[e.Tool] && e.ToolUseId != "" {
 				calls++
 				if !ended[e.ToolUseId] {
-					return true
+					return true, nil
 				}
 			}
 		}
 		// An older call's end comes after it in the record: it is in this page or one already read, so a page whose
 		// calls all ended ends the search.
 		if calls > 0 || res.Msg.AtStart || res.Msg.StartOffset <= 0 {
-			return false
+			return false, nil
 		}
 		covered += res.Msg.EndOffset - res.Msg.StartOffset
 		off = res.Msg.StartOffset
 	}
-	return false
+	return false, nil
 }
 
 // visibleWork is what a declared wait asks the daemon about: a background command, a subagent, or a helper the agent
 // started, running where the daemon can see it. Every part reads the terminal, the process table or the conversation,
 // so a caller makes it once.
 func (d *Daemon) visibleWork(ctx context.Context, a *v1.Agent) bool {
-	return d.backgroundWork(ctx, a) || d.taskToolRunning(ctx, a) || d.helperRunning(ctx, a)
+	if d.backgroundWork(ctx, a) {
+		return true
+	}
+	running, _ := d.taskToolRunning(ctx, a) // a conversation that can't be read shows no subagent
+	return running || d.helperRunning(ctx, a)
 }

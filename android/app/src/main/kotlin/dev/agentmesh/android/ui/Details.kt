@@ -50,6 +50,7 @@ import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.roleLabel
 import dev.agentmesh.android.derive.shownName
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.whoOf
 import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
@@ -89,7 +90,7 @@ fun DetailsSheet(
                 AgentAvatar(agent, actOf(agent, waits[agent.id], asks = false, busy = busy > 0), LocalTone.current, 44.dp)
                 Column(Modifier.weight(1f)) {
                     Text(name, style = MaterialTheme.typography.titleMedium)
-                    Text(t("{role}. {status}", "role" to roleLabel(agent.role), "status" to statusSentence(agent, waits[agent.id], busy)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("{role}. {status}", "role" to roleLabel(agent.role), "status" to statusSentence(agent, waits[agent.id], busy, whoOf(waits[agent.id], state.agents, state.runs))), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (canAct) FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 10.dp).testTag("details-actions"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

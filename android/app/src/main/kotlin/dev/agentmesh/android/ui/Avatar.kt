@@ -206,12 +206,12 @@ private fun LeadMarkBadge(m: LeadMark, tone: Color) {
     })
     val (ground, ink) = when (m) {
         LeadMark.Need -> r.need to r.onNeed
-        LeadMark.Held -> MaterialTheme.colorScheme.onSurfaceVariant to on
+        LeadMark.Held, LeadMark.Waiting -> MaterialTheme.colorScheme.onSurfaceVariant to on
         LeadMark.Idle -> r.drawn to on
         else -> tone to r.ink
     }
     Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
         Box(Modifier.size(20.dp).then(disc).background(ground, CircleShape))
-        Icon(when (m) { LeadMark.Need -> Lucide.MessageCircleQuestionMark; LeadMark.Held -> Lucide.Hourglass; LeadMark.Idle -> Lucide.Moon; else -> WORKING_MARK }, null, Modifier.size(14.dp).then(if (m == LeadMark.Working) Modifier.graphicsLayer { rotationZ = arrival(run.value, 0f, 900) * WORKING_TURN } else glyph), tint = ink)
+        Icon(when (m) { LeadMark.Need -> Lucide.MessageCircleQuestionMark; LeadMark.Held -> Lucide.Hourglass; LeadMark.Idle -> Lucide.Moon; LeadMark.Waiting -> Lucide.Clock; else -> WORKING_MARK }, null, Modifier.size(14.dp).then(if (m == LeadMark.Working) Modifier.graphicsLayer { rotationZ = arrival(run.value, 0f, 900) * WORKING_TURN } else glyph), tint = ink)
     }
 }

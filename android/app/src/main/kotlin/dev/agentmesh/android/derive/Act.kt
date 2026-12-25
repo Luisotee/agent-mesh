@@ -9,6 +9,7 @@ import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgentStep
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
 
 /** How an agent's disc is drawn: lit while it works, yellow when it asks, only drawn round while it rests, dim when it is over or stuck. */
 enum class ActKind { Work, Need, Rest, Over }
@@ -37,7 +38,7 @@ fun workOf(a: Agent): Act = when {
 /** [asks]: something of it waits for the user; [busy]: agents of a lead are at work. */
 fun actOf(a: Agent, wait: AgentWait?, asks: Boolean, busy: Boolean = false): Act = if (asks || a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.parentId.isEmpty()) Act.Need else when (a.state) {
     AgentState.AGENT_STATE_STARTING, AgentState.AGENT_STATE_WORKING -> workOf(a)
-    AgentState.AGENT_STATE_IDLE -> if (worksInBackground(a, wait)) workOf(a) else if (busy) Act.Team else if (wait == null) Act.Idle else Act.Wait
+    AgentState.AGENT_STATE_IDLE -> if (worksInBackground(a, wait)) workOf(a) else if (busy) Act.Team else if (waitsForMore(wait) || wait?.kind == AgentWaitKind.AGENT_WAIT_KIND_DIALOG) Act.Wait else Act.Idle
     AgentState.AGENT_STATE_NEEDS_INPUT -> Act.Wait
     AgentState.AGENT_STATE_LIMITED -> Act.Limit
     AgentState.AGENT_STATE_ERROR -> Act.Failed
@@ -63,7 +64,10 @@ fun stepOf(a: Agent): Int? {
 
 /** A lead as its project's tile shows it, the most pressing first. */
 enum class LeadMark(private val one: String, private val many: String = one) {
-    Need(en("needs you"), en("need you")), Failed(en("failed")), Working(en("working")), Held(en("at a limit")), Idle(en("idle"));
+    Need(en("needs you"), en("need you")), Failed(en("failed")), Working(en("working")),
+    /** Nothing to do: before those that go on by themselves, so that it isn't lost in the number after the badges. */
+    Idle(en("idle")),
+    Held(en("at a limit")), Waiting(en("waiting for something else"));
 
     /** After "1 lead" or "3 leads". */
     fun said(n: Int): String = tr(if (n == 1) one else many)
@@ -74,11 +78,14 @@ fun leadMark(l: LeadItem): LeadMark {
     return when {
         l.asks > 0 -> LeadMark.Need
         a == null -> LeadMark.Idle
-        else -> when (actOf(a, null, asks = false, busy = l.busy > 0)) {
+        // A dialog only its terminal answers is the user's too.
+        a.state == AgentState.AGENT_STATE_IDLE && l.wait?.kind == AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> LeadMark.Need
+        else -> when (actOf(a, l.wait, asks = false, busy = l.busy > 0)) {
             Act.Need -> LeadMark.Need
             Act.Failed -> LeadMark.Failed
             Act.Limit -> LeadMark.Held
-            Act.Wait, Act.Quiet, Act.Idle, Act.Done -> if (l.busy > 0) LeadMark.Working else LeadMark.Idle
+            Act.Wait -> if (l.busy > 0) LeadMark.Working else LeadMark.Waiting
+            Act.Quiet, Act.Idle, Act.Done -> if (l.busy > 0) LeadMark.Working else LeadMark.Idle
             else -> LeadMark.Working
         }
     }

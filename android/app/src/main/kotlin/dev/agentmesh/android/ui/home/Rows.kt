@@ -209,7 +209,7 @@ fun LeadCard(l: LeadItem, tone: Tone, canAct: Boolean, a: HomeActions, waits: Ma
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     val own = l.line.asks && l.line.who == "Lead"
                     Text(
-                        if (own) l.line.text else l.row.ledBy?.let { t("Led by {name}", "name" to shortName(it)) } ?: if (l.row.withoutLead && lead?.let(::hasFailed) != true) t("No lead") else lead?.let { leadWords(it, waits[it.id], l.busy) } ?: t("No agent yet"),
+                        if (own) l.line.text else l.row.ledBy?.let { t("Led by {name}", "name" to shortName(it)) } ?: if (l.row.withoutLead && lead?.let(::hasFailed) != true) t("No lead") else lead?.let { leadWords(it, waits[it.id], l.busy, l.who) } ?: t("No agent yet"),
                         style = MaterialTheme.typography.bodyMedium, color = if (own) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     if (lead != null) ModelMark(lead)

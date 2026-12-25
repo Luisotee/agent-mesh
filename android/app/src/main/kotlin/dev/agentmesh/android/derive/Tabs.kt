@@ -6,6 +6,7 @@ import dev.agentmesh.android.lang.t
 
 import dev.agentmesh.android.store.ActivityItem
 import dev.agentmesh.android.store.toMillis
+import dev.agentmesh.android.lang.tn
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
@@ -40,6 +41,9 @@ data class LeadItem(
     val agents: List<AgentItem>,
     /** Its ended agents, folded into "N done". */
     val done: List<AgentItem>,
+    /** What its lead waits on while it is idle, and what the agent it waits on is called. */
+    val wait: AgentWait? = null,
+    val who: String = "",
     /** The super project it is the lead of, by its shown name; empty for a repo's own lead. */
     val across: String = "",
 ) {
@@ -86,10 +90,11 @@ fun isDone(a: Agent, asks: Boolean): Boolean = ended(a) && !comesBack(a) && !ask
 private fun ended(a: Agent) = a.state == AgentState.AGENT_STATE_EXITED || a.state == AgentState.AGENT_STATE_RETIRED
 
 /** What an agent does, in a word or two, for its row. */
-fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean): String = when {
+fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean, who: String = wait?.from.orEmpty()): String = when {
     asks || a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.parentId.isEmpty() -> t("Needs you")
     a.state == AgentState.AGENT_STATE_STARTING || comesBack(a) -> t("Starting")
-    a.state == AgentState.AGENT_STATE_WORKING -> when (workOf(a)) {
+    // Of no kind: what it waits on is not known yet, and it keeps the word of its turn.
+    a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_IDLE && wait?.kind == AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED -> when (workOf(a)) {
         Act.Review -> t("Reviewing")
         Act.Research -> t("Researching")
         Act.Answer -> t("Reading")
@@ -109,7 +114,19 @@ fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean): String = when {
         AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> t("Needs you")
         AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND -> t("Waiting on a background job")
         AgentWaitKind.AGENT_WAIT_KIND_DECLARED -> t("Waiting")
-        AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> if (wait.from == "user") t("Waiting on you") else t("Waiting for an answer")
+        AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> when {
+            wait.from == "user" -> t("Waiting on you")
+            who.isEmpty() -> t("Waiting for an answer")
+            wait.fromId == a.parentId -> t("Waiting on the lead")
+            else -> t("Waiting on {agent}", "agent" to who)
+        }
+        AgentWaitKind.AGENT_WAIT_KIND_ASK -> t("Waiting for an answer")
+        AgentWaitKind.AGENT_WAIT_KIND_AGENTS -> if (wait.count <= 1 && who.isNotEmpty()) t("Waiting on {agent}", "agent" to who) else tn("Waiting on {n} agent", "Waiting on {n} agents", maxOf(1, wait.count))
+        AgentWaitKind.AGENT_WAIT_KIND_SUBAGENT -> t("Waiting on a subagent")
+        AgentWaitKind.AGENT_WAIT_KIND_QUEUED -> t("Waiting in a queue")
+        AgentWaitKind.AGENT_WAIT_KIND_NEXT_TASK -> t("Next task queued")
+        AgentWaitKind.AGENT_WAIT_KIND_CONTINUING -> t("Continuing")
+        AgentWaitKind.AGENT_WAIT_KIND_NO_REPORT -> t("No report yet")
         AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> t("Finished")
         else -> t("Idle")
     }
@@ -117,7 +134,7 @@ fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean): String = when {
 }
 
 /** What a lead does, for its row: a sentence, or a word once it is over. */
-fun leadWords(a: Agent, wait: AgentWait?, busy: Int): String = if (ended(a)) agentWords(a, null, asks = false) else statusSentence(a, wait, busy)
+fun leadWords(a: Agent, wait: AgentWait?, busy: Int, who: String): String = if (ended(a)) agentWords(a, null, asks = false) else statusSentence(a, wait, busy, who)
 
 /** What an ask says, on one line. */
 fun askText(w: Waiting): String {
@@ -139,7 +156,9 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
     val asking = asks.mapTo(HashSet()) { it.agent.id }
     val leader = r.leader
     val waits = h.side.agentWaits
-    fun item(a: Agent, depth: Int) = AgentItem(a, depth, agentWords(a, waits[a.id], a.id in asking), a.id in asking, isWorking(a) || comesBack(a) || worksInBackground(a, waits[a.id]), actOf(a, waits[a.id], a.id in asking))
+    val wait = leader?.let { waits[it.id] }
+    val who = whoOf(wait, h.side.agents, h.side.runs)
+    fun item(a: Agent, depth: Int) = AgentItem(a, depth, agentWords(a, waits[a.id], a.id in asking, whoOf(waits[a.id], h.side.agents, h.side.runs)), a.id in asking, isWorking(a) || comesBack(a) || worksInBackground(a, waits[a.id]), actOf(a, waits[a.id], a.id in asking))
     val live = ArrayList<AgentItem>()
     val done = r.ended.mapTo(ArrayList()) { item(it, 0) }
     fun put(a: Agent, depth: Int) { if (isDone(a, a.id in asking)) done.add(item(a, 0)) else live.add(item(a, depth)) }
@@ -159,9 +178,9 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
             LeadLine(who(h.side.agents[told.notice.agentId]), tidyDoorbell(told.notice.body).lineSequence().first(), false, told.atMs - h.skewMs)
         r.run.headline.isNotBlank() -> LeadLine(en("Lead"), r.run.headline.lineSequence().first(), false, r.run.headlineAt.toMillis() - h.skewMs)
         // A working lead with nothing told: no time, its frames would change it several times a second.
-        else -> LeadLine("", leader?.let { leadWords(it, waits[it.id], busy) } ?: t("No agent yet"), false, if (isWorking(leader) || leader?.let(::comesBack) == true) 0L else r.last - h.skewMs)
+        else -> LeadLine("", leader?.let { leadWords(it, wait, busy, who) } ?: t("No agent yet"), false, if (isWorking(leader) || leader?.let(::comesBack) == true) 0L else r.last - h.skewMs)
     }
-    return LeadItem(r, line, asks.size, fresh = r.run.newsSeq > r.run.readSeq, busy = live.count { it.working }, agents = live.distinctBy { it.agent.id }, done = done.distinctBy { it.agent.id })
+    return LeadItem(r, line, asks.size, fresh = r.run.newsSeq > r.run.readSeq, busy = live.count { it.working && waits[it.agent.id]?.reported != true }, agents = live.distinctBy { it.agent.id }, done = done.distinctBy { it.agent.id }, wait = wait, who = who)
 }
 
 /** What needs the user first, then what is new to them; the latest word first in each. */
