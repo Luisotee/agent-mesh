@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.ui.TerminalTab
 import dev.agentmesh.android.ui.inScaffold
+import dev.agentmesh.android.lang.t
 
 /**
  * An account's login terminal: the CLI's own sign-in, run on the host. The first https URL its screen showed is offered as
@@ -36,7 +37,7 @@ import dev.agentmesh.android.ui.inScaffold
 fun LoginScreen(runtime: HostRuntime, loginId: String, url: String, onBack: () -> Unit) {
     val context = LocalContext.current
     Scaffold(topBar = {
-        PageBar("Log in an account", onBack)
+        PageBar(t("Log in an account"), onBack)
     }) { pad ->
         Column(Modifier.inScaffold(pad).fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -56,7 +57,7 @@ fun LoginScreen(runtime: HostRuntime, loginId: String, url: String, onBack: () -
                                 }
                             },
                             modifier = Modifier.heightIn(min = 48.dp).testTag("login-open-url"),
-                        ) { Text("Open") }
+                        ) { Text(t("Open")) }
                     }
                 }
             }

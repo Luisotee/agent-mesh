@@ -31,7 +31,9 @@ if ! git -C "$repo" diff --quiet -- android/app/src/gen || [ -n "$(git -C "$repo
 fi
 
 step "compile (debug Kotlin, no test sources)"
-./gradlew --no-daemon compileDebugKotlin
+# Compile inside this check's own Gradle process: the Kotlin compile daemon is shared by every build on a machine, and
+# checks running at once filled its heap until they hung. This way each check is bounded by gradle.properties' heap alone.
+./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process compileDebugKotlin
 
 step "texts are marked for translation"
 "$repo/scripts/lang.py" check android

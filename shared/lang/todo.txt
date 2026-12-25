@@ -213,15 +213,3 @@ app/crates/client/src/usage.rs
 app/crates/client/src/web.rs
 app/crates/client/src/words.rs
 app/crates/client/src/work.rs
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/AccountsScreen.kt
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/DeviceSettingsScreen.kt
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/GuidanceDialog.kt
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/HostSettingsScreen.kt
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/KnowledgeScreen.kt
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/LocalEnginesScreen.kt
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/LoginScreen.kt
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/PluginsScreen.kt
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/ServiceAccountDialog.kt
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/ServicesSection.kt
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/SettingsForm.kt
-android/app/src/main/kotlin/dev/agentmesh/android/ui/settings/ShortcutRecorder.kt

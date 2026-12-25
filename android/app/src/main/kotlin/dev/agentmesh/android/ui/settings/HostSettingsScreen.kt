@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.lang.tr
 import dev.agentmesh.android.ui.Menu
 import dev.agentmesh.android.ui.Lucide
 import dev.agentmesh.android.ui.home.FoldRow
@@ -53,6 +54,7 @@ import dev.agentmesh.gen.agentmesh.v1.Setting
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import dev.agentmesh.android.lang.t
 
 /** The host's settings, the same from every device: a list generated from the schemas the host sends. */
 @Composable
@@ -103,31 +105,31 @@ fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onLoca
     }
     var editing by remember { mutableStateOf<String?>(null) }
     Scaffold(topBar = {
-        PageBar(runtime.host?.name ?: "Host", onBack)
+        PageBar(runtime.host?.name ?: t("Host"), onBack)
     }) { pad ->
         if (sections.isEmpty()) {
-            Text("The host's settings load once it is connected.", Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("The host's settings load once it is connected."), Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LazyColumn(state = listState, modifier = Modifier.inScaffold(pad).fillMaxSize()) {
                 if (state.daemon?.updateAvailable == true) item(key = "update") { UpdateRow(runtime) }
-                item(key = "accounts") { PageRow(Lucide.Users, "Accounts", Modifier.testTag("open-accounts"), onClick = onAccounts) }
-                if (hasLocal) item(key = "local") { PageRow(Lucide.Cpu, "Local engines", Modifier.testTag("open-local"), onClick = onLocal) }
-                item(key = "plugins") { PageRow(Lucide.Puzzle, "Plugins", Modifier.testTag("open-plugins"), onClick = onPlugins) }
-                item(key = "knowledge") { PageRow(Lucide.BookOpen, "Knowledge and secrets", Modifier.testTag("open-knowledge"), onClick = onKnowledge) }
+                item(key = "accounts") { PageRow(Lucide.Users, t("Accounts"), Modifier.testTag("open-accounts"), onClick = onAccounts) }
+                if (hasLocal) item(key = "local") { PageRow(Lucide.Cpu, t("Local engines"), Modifier.testTag("open-local"), onClick = onLocal) }
+                item(key = "plugins") { PageRow(Lucide.Puzzle, t("Plugins"), Modifier.testTag("open-plugins"), onClick = onPlugins) }
+                item(key = "knowledge") { PageRow(Lucide.BookOpen, t("Knowledge and secrets"), Modifier.testTag("open-knowledge"), onClick = onKnowledge) }
                 sections.forEach { (group, listed, advanced) ->
-                    item(key = "g:$group") { SectionHeader(group) }
+                    item(key = "g:$group") { SectionHeader(tr(group)) }
                     items(listed, key = { it.key }) { s -> SettingRow(s, motionItem(), focused = s.key == keyAsk) { editing = s.key } }
                     if (advanced.isNotEmpty()) {
                         val open = group in unfolded
                         item(key = "a:$group") {
-                            FoldRow("Advanced", open, { unfolded = if (open) unfolded - group else unfolded + group }, motionItem().padding(horizontal = 8.dp).testTag("advanced-$group"))
+                            FoldRow(t("Advanced"), open, { unfolded = if (open) unfolded - group else unfolded + group }, motionItem().padding(horizontal = 8.dp).testTag("advanced-$group"))
                         }
                         if (open) items(advanced, key = { it.key }) { s -> SettingRow(s, motionItem(), focused = s.key == keyAsk) { editing = s.key } }
                     }
                 }
                 if (hidden > 0) item(key = "hidden-keys") {
                     Text(
-                        "$hidden keyboard shortcuts show with a keyboard attached.",
+                        t("{n} keyboard shortcuts show with a keyboard attached.", "n" to hidden),
                         Modifier.padding(16.dp).testTag("hidden-shortcuts"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -141,7 +143,7 @@ fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onLoca
 fun isShortcut(s: Setting): Boolean = s.schema.type == "shortcut"
 
 /** What a setting is called: the host's label, or its key for a host that sends none. */
-fun labelOf(s: Setting): String = s.schema.label.ifEmpty { s.key }
+fun labelOf(s: Setting): String = tr(s.schema.label.ifEmpty { s.key })
 
 /** What else already has a chord, by its label: a composer key and a window shortcut act apart, each clashing only with its own kind. */
 private fun takenBy(all: Collection<Setting>, s: Setting, chord: String): String? =
@@ -150,7 +152,7 @@ private fun takenBy(all: Collection<Setting>, s: Setting, chord: String): String
 private fun valueText(s: Setting): String {
     val c = controlFor(s.schema.type, s.schema.choicesList)
     val raw = toText(c, s.value.toJson())
-    if (c is Control.Chord) return if (raw.isEmpty()) "Not bound" else displayChord(raw)
+    if (c is Control.Chord) return if (raw.isEmpty()) t("Not bound") else displayChord(raw)
     val t = raw.replace('\n', ' ')
     return if (t.length > 60) t.take(59) + "…" else t
 }
@@ -163,7 +165,7 @@ private fun SettingRow(s: Setting, modifier: Modifier = Modifier, focused: Boole
         Text(labelOf(s), style = MaterialTheme.typography.bodyLarge)
         // A value the user set stands out; the maintainers' default says whose it is.
         Text(
-            valueText(s) + if (!s.isSet && s.defaultSource.startsWith("maintainers:")) " (maintainers' default)" else "",
+            if (!s.isSet && s.defaultSource.startsWith("maintainers:")) t("{value} (maintainers' default)", "value" to valueText(s)) else valueText(s),
             style = MaterialTheme.typography.bodyMedium, color = if (s.isSet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -195,14 +197,14 @@ private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Sett
                 Text(s.schema.summary, style = MaterialTheme.typography.bodySmall)
                 // The key is what `mesh settings` and an agent call it by.
                 if (labelOf(s) != s.key) Text(s.key, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (s.schema.restart) Text("Read when the host starts: a change applies at its next restart.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (s.schema.restart) Text(t("Read when the host starts: a change applies at its next restart."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when (control) {
                     Control.Bool -> Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Switch(flag, { flag = it }); Text(if (flag) "On" else "Off", Modifier.padding(start = 12.dp))
+                        Switch(flag, { flag = it }); Text(if (flag) t("On") else t("Off"), Modifier.padding(start = 12.dp))
                     }
                     is Control.Select -> {
                         var open by remember { mutableStateOf(false) }
-                        OutlinedButton(onClick = { open = true }, Modifier.padding(top = 12.dp)) { Text(text.ifEmpty { "choose" }) }
+                        OutlinedButton(onClick = { open = true }, Modifier.padding(top = 12.dp)) { Text(text.ifEmpty { t("choose") }) }
                         Menu(open, { open = false }) {
                             control.choices.forEach { c -> DropdownMenuItem(text = { Text(c) }, onClick = { text = c; open = false }) }
                         }
@@ -220,7 +222,7 @@ private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Sett
                         text, { text = it }, Modifier.fillMaxWidth().padding(top = 12.dp),
                         singleLine = control is Control.Number || control == Control.Text,
                         minLines = if (control == Control.Lines || control == Control.RawJson) 3 else 1,
-                        supportingText = { if (control == Control.Lines) Text("One entry per line") },
+                        supportingText = { if (control == Control.Lines) Text(t("One entry per line")) },
                     )
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
@@ -238,12 +240,12 @@ private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Sett
                     }
                 }
                 send { runtime.setSetting(s.key, value.toValue()) }
-            }) { Text("Save") }
+            }) { Text(t("Save")) }
         },
         dismissButton = {
             Row {
-                if (s.isSet) TextButton(enabled = !busy, onClick = { send { runtime.resetSetting(s.key) } }) { Text(if (s.defaultSource.startsWith("maintainers:")) "Follow maintainers" else "Reset to default") }
-                TextButton(onClick = onClose) { Text("Cancel") }
+                if (s.isSet) TextButton(enabled = !busy, onClick = { send { runtime.resetSetting(s.key) } }) { Text(if (s.defaultSource.startsWith("maintainers:")) t("Follow maintainers") else t("Reset to default")) }
+                TextButton(onClick = onClose) { Text(t("Cancel")) }
             }
         },
     )
@@ -261,9 +263,9 @@ private fun UpdateRow(runtime: HostRuntime) {
     var failed by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("agent-mesh ${daemon.latestVersion} is available", style = MaterialTheme.typography.bodyMedium)
+            Text(t("agent-mesh {version} is available", "version" to daemon.latestVersion), style = MaterialTheme.typography.bodyMedium)
             Text(
-                note.ifEmpty { "This host runs ${daemon.version}." },
+                note.ifEmpty { t("This host runs {version}.", "version" to daemon.version) },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -275,19 +277,19 @@ private fun UpdateRow(runtime: HostRuntime) {
                     failed = false
                     val r = runtime.updateDaemon(force = true)
                     if (r.installing) {
-                        note = r.message.ifEmpty { "Installing: the host restarts itself and the app reconnects." }
+                        note = r.message.ifEmpty { t("Installing: the host restarts itself and the app reconnects.") }
                         started = true
                     } else {
                         failed = true
-                        note = r.lastError.ifEmpty { r.message.ifEmpty { "The host did not start the update." } }
+                        note = r.lastError.ifEmpty { r.message.ifEmpty { t("The host did not start the update.") } }
                     }
                 } catch (e: Exception) {
                     failed = true
-                    note = e.message ?: "Could not start the update."
+                    note = e.message ?: t("Could not start the update.")
                 } finally {
                     busy = false
                 }
             }
-        }) { Text(if (busy) "Starting…" else "Update") }
+        }) { Text(if (busy) t("Starting…") else t("Update")) }
     }
 }
