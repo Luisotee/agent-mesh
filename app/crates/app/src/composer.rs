@@ -2,6 +2,7 @@
 //! draft.
 
 use crate::parts::Tip as _;
+use agent_mesh_client::lang;
 use agent_mesh_client::launch::attachments_refused;
 use agent_mesh_client::lists::has_stopped;
 use agent_mesh_client::proto::{Agent, AgentPhase, AgentRole, AgentState, InterruptAgentRequest, ResumeAgentRequest};
@@ -208,7 +209,7 @@ impl Shell {
         let call = slot.host.api().resume_agent(ResumeAgentRequest { agent: agent.to_owned(), ..Default::default() });
         kit::act(call, window, cx, |_, answer, window, cx| {
             if !answer.notes.is_empty() {
-                window.toast(Toast::said(answer.notes.join(" ")), cx);
+                window.toast(Toast::said(answer.notes.iter().map(|note| lang::tr(note)).collect::<Vec<_>>().join(" ")), cx);
             }
         });
     }
