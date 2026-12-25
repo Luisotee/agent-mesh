@@ -79,6 +79,9 @@ let patterns: { names: string[]; match: RegExp; to: Value }[] = []
 /** The language in use, for `Intl` and `<html lang>`. */
 export const currentLanguage = () => language
 
+/** The catalog in use: what the service worker keeps a copy of (`web/push.ts`). */
+export const currentCatalog = () => catalog
+
 /** The app's language for a browser's (`pt-PT`, `zh-TW`, `de-AT`), when the app carries it. */
 export function supported(tag: string, carried: string[]): string | undefined {
   const [first = '', ...rest] = tag.split('-')

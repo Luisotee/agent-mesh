@@ -25,7 +25,7 @@ import { openForm } from './form'
 import { Beside, Blank, Btn, Column, Entries, Entry, Group, MenuButton, Page, Pick, Row, RowsSkeleton, Section, tell, usePageHost, useReadOnly, useUnreached } from './kit'
 import { LocalModels } from './local'
 import { PushRow } from './push'
-import { en, t, tr } from '@/lang'
+import { chooseLanguage, chosenLanguage, en, LANGUAGES, t, tr } from '@/lang'
 
 /** Settings that do nothing in a browser: a window's own, and the second key of the search, which its row shows. */
 const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray'])
@@ -95,14 +95,18 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </Entries>
     </>
   )
+  // The search finds the language too, though no host lists it.
+  const asks = searching && ['language' /* lang:ok: a search word */, t('Language').toLowerCase()].some((w) => w.includes(query.trim().toLowerCase()))
+  const language = asks && !found.some((s) => [...s.shown, ...s.advanced].some((x) => x.key === 'app.theme'))
   // On a phone a search shows its finds in the place of the groups.
   const sections = searching ? found : all.filter((s) => s.group === at)
   const detail = (
     <Column key={searching ? 'search' : at}>
       {searching && <Input type="search" aria-label={t("Search settings")} value={query} onChange={(e) => setQuery(e.target.value)} className="md:hidden" />}
       {!searching && at === LOCAL && <LocalModels host={host} />}
+      {language && <Language />}
       {sections.map((s) => <Part key={s.group} host={host} {...s} searching={searching} />)}
-      {searching && found.length === 0 && <Blank icon={Search}>{t('No setting matches')}</Blank>}
+      {searching && found.length === 0 && !language && <Blank icon={Search}>{t('No setting matches')}</Blank>}
     </Column>
   )
   return (
@@ -127,6 +131,7 @@ function Part({ host, group, shown, advanced, clis, searching }: { host: HostRun
   if ((perProject || group === 'Notifications') && !by.has(-1)) by.set(-1, [])
   return (
     <>
+      {theme && <Language />}
       {theme && <Themes host={host} setting={theme} />}
       {[...by].sort(([a], [b]) => a - b).map(([cut, rows]) => (
         <Section key={cut} name={cut < 0 ? tr(group) : tr(TOPICS[cut]![0])}>
@@ -311,6 +316,22 @@ function Themes({ host, setting: s }: { host: HostRuntime; setting: Setting }) {
           </button>
         ))}
       </div>
+    </Section>
+  )
+}
+
+/** The page's language. It is this browser's own, never a host's: one host serves devices that differ. */
+function Language() {
+  const at = chosenLanguage()
+  const name = (tag: string | null) => LANGUAGES.find(([own]) => own === tag)?.[1] ?? t('System language')
+  const entries = [null, ...LANGUAGES.map(([tag]) => tag)].map((tag) => ({ label: name(tag), checked: tag === at, onSelect: () => chooseLanguage(tag) }))
+  return (
+    <Section name={t('Language')}>
+      <Group>
+        <Line name={t('In this browser')}>
+          <Pick label={t('Language')} value={name(at)} entries={entries} />
+        </Line>
+      </Group>
     </Section>
   )
 }

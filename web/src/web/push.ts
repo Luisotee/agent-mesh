@@ -1,5 +1,5 @@
 import { registerPush, testPush, unregisterPush, type MeshClient } from '@/actions'
-import { t } from '@/lang'
+import { currentCatalog, currentLanguage, t } from '@/lang'
 
 /**
  * Web push: the browser's own push service (Google's, Apple's or Mozilla's) carries a notification from the host to this
@@ -101,6 +101,18 @@ export async function pushState(vapidKey: string, own = ''): Promise<PushState> 
   return state
 }
 
+/** The service worker draws a push by itself, so it gets a copy of the language's catalog (`sw.js` `translator`); none for English. */
+async function keepLanguage(): Promise<void> {
+  try {
+    const cache = await caches.open('agent-mesh-lang')
+    const tag = currentLanguage()
+    if (tag === 'en') await cache.delete('/lang.json')
+    else await cache.put('/lang.json', new Response(JSON.stringify({ tag, ...currentCatalog() })))
+  } catch {
+    // Storage is blocked: pushes show in English.
+  }
+}
+
 /**
  * Keeps the host's registration of this browser true, on load: a browser that holds a subscription has it registered
  * again (idempotent: the host may have dropped it, or the browser rotated it, `sw.js` `pushsubscriptionchange`), and one
@@ -120,6 +132,7 @@ export async function syncPush(client: MeshClient, publicKey: string, own = ''):
       localStorage.setItem(keyOf(own), publicKey)
     }
     if (!pushSupported() || Notification.permission !== 'granted' || !publicKey) return
+    await keepLanguage()
     let { reg, sub } = await held(publicKey, own)
     if (!reg || !sub) return
     if (!madeWith(sub, publicKey)) {
@@ -140,6 +153,7 @@ export async function syncPush(client: MeshClient, publicKey: string, own = ''):
 export async function enablePush(client: MeshClient, vapidKey: string, own = ''): Promise<void> {
   if (!vapidKey) throw new Error(t("This host has no push key, so it can't push to a browser (its log says why)."))
   if ((await Notification.requestPermission()) !== 'granted') throw new Error(t('The browser did not allow notifications. Allow them for this site in its settings.'))
+  await keepLanguage()
   const reg = await registration(own)
   let sub = await reg.pushManager.getSubscription()
   const current = sub?.options.applicationServerKey

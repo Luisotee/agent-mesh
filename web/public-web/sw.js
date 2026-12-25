@@ -6,13 +6,15 @@
 const CACHE = 'agent-mesh-assets-__BUILD__'
 // Where the client is: `/` on the page meshd serves, `/app/` on the hosted one, whose `/` is another page.
 const BASE = '__BASE__'
+// The page's language, kept here by `src/web/push.ts`: a new build leaves it.
+const LANG = 'agent-mesh-lang'
 
 self.addEventListener('install', () => self.skipWaiting())
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key)
+      for (const key of await caches.keys()) if (key !== CACHE && key !== LANG) await caches.delete(key)
       await self.clients.claim()
     })(),
   )
@@ -43,6 +45,35 @@ self.addEventListener('fetch', (event) => {
   }
 })
 
+/** A notice's English in the page's language: the same matching as `src/lang.ts` `tr`. One that matches nothing shows as it came. */
+async function translator() {
+  try {
+    const kept = await (await caches.open(LANG)).match('/lang.json')
+    if (!kept) return (text) => text
+    const { tag, texts = {}, patterns = {} } = await kept.json()
+    const literal = (template) => template.replace(/\{\w+\}/g, '').length
+    const sorted = Object.entries(patterns).sort(([a], [b]) => literal(b) - literal(a))
+    return (text) => {
+      if (typeof texts[text] === 'string') return texts[text]
+      for (const [template, to] of sorted) {
+        const names = []
+        const source = template
+          .split(/\{(\w+)\}/)
+          .map((part, i) => (i % 2 ? (names.push(part), '([\\s\\S]+?)') : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+          .join('')
+        const match = new RegExp(`^${source}$`).exec(text)
+        if (!match) continue
+        const args = Object.fromEntries(names.map((name, i) => [name, match[i + 1]]))
+        const form = typeof to === 'object' ? (to[new Intl.PluralRules(tag).select(Number(args.n || 0))] ?? to.other) : to
+        if (form) return form.replace(/\{(\w+)\}/g, (all, name) => args[name] ?? all)
+      }
+      return text
+    }
+  } catch {
+    return (text) => text
+  }
+}
+
 // Web push: meshd pushes what its user marked to notify, encrypted for this browser (the payload is the notice as JSON:
 // {v, daemon, seq, kind, title, body, agent, tab, at}). One notification per agent: the tag replaces the one before it.
 self.addEventListener('push', (event) => {
@@ -55,12 +86,14 @@ self.addEventListener('push', (event) => {
   // Every push shows a notification (Safari drops a subscription whose pushes show none). The page raises none of its own
   // while this browser is subscribed (`src/web/push.ts`), so there are never two; the tag keeps one per agent.
   event.waitUntil(
-    self.registration.showNotification(n.title || 'agent-mesh', {
-      body: n.body || '',
-      tag: n.agent || n.kind || 'agent-mesh',
-      icon: '/icon-192.png',
-      data: { agent: n.agent || '', tab: n.tab || '', daemon: n.daemon || '' },
-    }),
+    translator().then((say) =>
+      self.registration.showNotification(say(n.title || 'agent-mesh'), {
+        body: say(n.body || ''),
+        tag: n.agent || n.kind || 'agent-mesh',
+        icon: '/icon-192.png',
+        data: { agent: n.agent || '', tab: n.tab || '', daemon: n.daemon || '' },
+      }),
+    ),
   )
 })
 
