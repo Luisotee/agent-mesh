@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -43,6 +44,7 @@ const (
 	llmMaxTimeout      = 24 * time.Hour
 	llmDefaultAttempts = 3
 	llmWaitPoll        = 10 * time.Second
+	llmMemoryPoll      = 3 * time.Second  // how often a call held back for memory looks again
 	llmShareMax        = 10 * time.Minute // the longest a model is waited for before the next is asked beside it
 )
 
@@ -53,6 +55,8 @@ type llmRuntime struct {
 	local map[string][]string      // engine → who makes each call in flight
 	sem   map[string]chan struct{} // CLI kind → its slots
 	freed chan struct{}            // closed (and replaced) when a call gives a local slot back: waiting calls look again
+	// starts counts the CLI processes calls asked memory for: it names each one's reservation.
+	starts atomic.Int64
 }
 
 // llmFreed is the channel closed when a call next gives a local slot back.
@@ -571,6 +575,14 @@ func (d *Daemon) startLLMAttempt(ctx context.Context, c *llmCall, a llmAttempt, 
 			}
 		}
 		defer release()
+		if a.b.via == "cli" {
+			free, err := d.waitLLMMemory(ctx, a.b.kind)
+			if err != nil {
+				a.err, a.unstarted = err, true
+				return
+			}
+			defer free()
+		}
 		if a.b.engine != "" {
 			if a.err = d.wakeLocal(ctx, nil, a.b.model); a.err != nil {
 				a.unstarted = true
@@ -579,6 +591,23 @@ func (d *Daemon) startLLMAttempt(ctx context.Context, c *llmCall, a llmAttempt, 
 		}
 		a.text, a.json, a.spent, a.err = d.tryLLMCandidate(ctx, c, a.b)
 	}()
+}
+
+// waitLLMMemory holds a call back while the machine has no room for one more CLI process, by the check an agent's launch
+// passes, until the call's own time is over. Calls come in dozens, each a process of some hundred MB, and a machine that
+// swaps answers nobody.
+func (d *Daemon) waitLLMMemory(ctx context.Context, kind string) (release func(), err error) {
+	id := fmt.Sprintf("llm %d", d.rt.llm.starts.Add(1))
+	for {
+		if err = d.checkMemory(d.store.Read(ctx), "a one-shot "+kind+" call", id, true); err == nil {
+			return func() { d.rt.guard.release(id) }, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(llmMemoryPoll):
+		}
+	}
 }
 
 // runLLMCall asks the candidates until one answers (checked against the schema when there is one), the attempts run

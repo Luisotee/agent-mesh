@@ -47,6 +47,7 @@ func (r Reader) RunLastEventAt(runID string) (time.Time, error) {
 // held for them or by them, and the rows themselves. The caller has checked that none has a process and removes their
 // files. What other agents wrote about them (an ask they answered, a PR they opened) stays.
 func (t *Tx) DeleteAgents(runID string, ids []string) error {
+	t.deleted = true
 	gone := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		gone[id] = true

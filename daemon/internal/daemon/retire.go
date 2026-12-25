@@ -579,7 +579,7 @@ func (d *Daemon) retiredAwaitingPlan(r store.Reader, a *v1.Agent) bool {
 	if a.State != v1.AgentState_AGENT_STATE_RETIRED || a.PendingReopen != nil {
 		return false
 	}
-	evs, err := r.ListEvents(a.RunId)
+	evs, err := r.AgentEvents(a.Id)
 	if err != nil {
 		return false
 	}

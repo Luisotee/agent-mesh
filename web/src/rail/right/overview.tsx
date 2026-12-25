@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, GitPullRequest, GitPullRequestDraft } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getCost, listBacklog, removeBacklogItem, requestBacklogStart } from '@/actions'
 import { Skeleton } from '@/components/ui/skeleton'
 import { VendorIcon } from '@/components/vendor-icon'
@@ -153,21 +153,24 @@ function Pulls({ o }: { o: RunOverview }) {
   )
 }
 
+const COST_PAUSE = 15_000
+
 /** The run's tokens, read again when its events move: the host adds them up at each asking, so not at every event. */
 function useCost(host: HostRuntime, runId: string) {
   const epoch = useHost(host, (s) => s.runEpoch[runId] ?? 0)
   const [state, setState] = useState<{ cost?: GetCostResponse; error?: string }>({})
-  const read = !!state.cost
+  const last = useRef({ of: '', at: 0 })
+  const of = `${host.info.id}/${runId}`
   useEffect(() => {
-    let alive = true
-    const timer = setTimeout(() => getCost(host.client, { runId }).then((cost) => alive && setState({ cost }), (e: unknown) => alive && setState((s) => ({ ...s, error: say(e) }))), read ? 4000 : 0)
-    return () => {
-      alive = false
-      clearTimeout(timer)
-    }
-    // What was read only picks the pause.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [host, runId, epoch])
+    // Another event does not start the pause again, nor drop an answer on its way: a busy run would never be read.
+    const wait = last.current.of === of ? last.current.at + COST_PAUSE - Date.now() : 0
+    const timer = setTimeout(() => {
+      last.current = { of, at: Date.now() }
+      const mine = () => last.current.of === of
+      getCost(host.client, { runId }).then((cost) => mine() && setState({ cost }), (e: unknown) => mine() && setState((s) => ({ ...s, error: say(e) })))
+    }, Math.max(0, wait))
+    return () => clearTimeout(timer)
+  }, [host, runId, of, epoch])
   return state
 }
 

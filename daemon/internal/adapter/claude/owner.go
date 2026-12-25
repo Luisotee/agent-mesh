@@ -1,11 +1,9 @@
 package claude
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
-	"errors"
-	"io"
+	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 	"os"
 	"path/filepath"
 	"strings"
@@ -52,22 +50,19 @@ func transcriptOwner(env map[string]string, session string) string {
 	}
 	defer f.Close()
 	owner := ""
-	r := bufio.NewReaderSize(f, 1<<16)
-	for {
-		line, err := r.ReadBytes('\n')
+	_, err = transcript.FindLast(f, 0, func(line []byte) bool {
 		if bytes.Contains(line, []byte(`"session-owner"`)) {
 			var o ownerLine
-			if json.Unmarshal(line, &o) == nil && o.Type == "session-owner" && o.AccountUUID != "" {
+			if json.Unmarshal(line, &o) == nil && o.Type == "session-owner" {
 				owner = o.AccountUUID
 			}
 		}
-		if err != nil {
-			if !errors.Is(err, io.EOF) {
-				return ""
-			}
-			return owner
-		}
+		return owner != ""
+	})
+	if err != nil {
+		return ""
 	}
+	return owner
 }
 
 // launchOwner is the owner a launch with this environment runs under, "" when it can't be told: no login recorded in

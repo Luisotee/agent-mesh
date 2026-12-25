@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1327,7 +1328,13 @@ func ConversationCalls(convDir, session string) []TokenCall {
 	if convDir == "" || session == "" {
 		return nil
 	}
-	dbPath := filepath.Join(convDir, session+".db")
+	path := filepath.Join(convDir, session+".db")
+	return slices.Clone(conversationCalls.Get(path, func() []TokenCall { return readConversationCalls(path) }))
+}
+
+var conversationCalls fsutil.Unchanged[[]TokenCall]
+
+func readConversationCalls(dbPath string) []TokenCall {
 	if _, err := os.Stat(dbPath); err != nil {
 		return nil
 	}

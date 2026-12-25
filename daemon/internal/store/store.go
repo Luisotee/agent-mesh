@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -41,6 +42,11 @@ type Store struct {
 	wmu        sync.Mutex
 	generation string
 	now        func() time.Time
+
+	commits    atomic.Int64 // counts the commits: what was read at a count holds until it moves
+	deletes    atomic.Int64 // counts the commits that removed events
+	openAgents agentRows    // ListAgents("")
+	allAgents  agentRows    // AllAgents
 
 	// OnCommit receives each committed transaction's events, in sequence order, before the next write starts.
 	OnCommit func([]*v1.Event)
@@ -254,6 +260,48 @@ type Reader struct {
 	q    queryer
 	ctx  context.Context
 	msgs *runMessages // set by WithMessageCache
+	s    *Store       // set on a pooled Reader alone: a transaction reads its own state, never what the Store keeps
+}
+
+// agentRows keeps an agent list's rows from one commit to the next: a dozen passes list the agents every few seconds,
+// most of the time with nothing written in between.
+type agentRows struct {
+	mu   sync.Mutex
+	at   int64 // the commit count the rows were read at
+	rows [][]byte
+}
+
+// EventDeletes counts the commits that removed events: what was built from the event log stands until it moves.
+func (s *Store) EventDeletes() int64 { return s.deletes.Load() }
+
+// listAgents decodes the agents a query lists, from the rows kept when nothing was committed since they were read. Each
+// call decodes its own, so a caller may change what it gets.
+func (r Reader) listAgents(kept func(*Store) *agentRows, query string, args ...any) ([]*v1.Agent, error) {
+	mk := func() *v1.Agent { return &v1.Agent{} }
+	if r.s == nil {
+		return scanAll(r, query, args, mk)
+	}
+	k := kept(r.s)
+	k.mu.Lock()
+	rows := k.rows
+	if at := r.s.commits.Load(); rows == nil || k.at != at { // counted before the read: a commit during it reads again
+		var err error
+		if rows, err = scanBlobs(r, query, args); err != nil {
+			k.mu.Unlock()
+			return nil, err
+		}
+		k.at, k.rows = at, rows
+	}
+	k.mu.Unlock()
+	var out []*v1.Agent
+	for _, b := range rows {
+		a := mk()
+		if err := proto.Unmarshal(b, a); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, nil
 }
 
 // runMessages memoizes whole-run message and ask lists for the Readers made from one WithMessageCache.
@@ -273,7 +321,7 @@ func (r Reader) WithMessageCache() Reader {
 }
 
 // Read returns a Reader over the reader pool.
-func (s *Store) Read(ctx context.Context) Reader { return Reader{q: poolQ{s.rc}, ctx: ctx} }
+func (s *Store) Read(ctx context.Context) Reader { return Reader{q: poolQ{s.rc}, ctx: ctx, s: s} }
 
 // Snapshot runs fn in one read transaction, so everything it reads is from the same moment.
 func (s *Store) Snapshot(ctx context.Context, fn func(Reader) error) error {
@@ -297,6 +345,7 @@ type Tx struct {
 	events     []*v1.Event
 	steps      map[string]v1.AgentStep
 	after      []func()
+	deleted    bool // it removed events
 }
 
 // AfterCommit runs fn once the transaction has committed (never if it rolls back), after its events are published.
@@ -322,7 +371,12 @@ func (s *Store) Write(ctx context.Context, actor *v1.Actor, mutationID string, f
 	if err := t.moveSteps(); err != nil {
 		return err
 	}
-	if err := sqlTx.Commit(); err != nil {
+	err = sqlTx.Commit()
+	s.commits.Add(1) // also after an error: it may have come once the commit was durable
+	if t.deleted {
+		s.deletes.Add(1)
+	}
+	if err != nil {
 		return err
 	}
 	if s.OnCommit != nil && len(t.events) > 0 {
@@ -408,6 +462,11 @@ func (r Reader) SeqBefore(t time.Time) (int64, error) {
 	return lo, nil
 }
 
+// AgentEvents returns an agent's events, oldest first.
+func (r Reader) AgentEvents(agentID string) ([]*v1.Event, error) {
+	return scanAll(r, `SELECT data FROM events WHERE agent_id = ? ORDER BY seq`, []any{agentID}, func() *v1.Event { return &v1.Event{} })
+}
+
 // EventsAfter returns up to limit events numbered after seq, oldest first, of one run when runID is set (and
 // the global ones, which have no run).
 func (r Reader) EventsAfter(seq int64, runID string, limit int) ([]*v1.Event, error) {
@@ -448,6 +507,24 @@ func scanAll[T proto.Message](r Reader, query string, args []any, mk func() T) (
 			return nil, err
 		}
 		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// scanBlobs returns a query's one column as it is stored; never nil without an error.
+func scanBlobs(r Reader, query string, args []any) ([][]byte, error) {
+	rows, err := r.q.QueryContext(r.ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := [][]byte{}
+	for rows.Next() {
+		var b []byte
+		if err := rows.Scan(&b); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
 	}
 	return out, rows.Err()
 }
@@ -566,8 +643,7 @@ func (r Reader) AgentsNamedClosed(name string) ([]*v1.Agent, error) {
 
 // AllAgents returns every agent across all runs (open and closed), oldest first.
 func (r Reader) AllAgents() ([]*v1.Agent, error) {
-	return scanAll(r, `SELECT data FROM agents ORDER BY created_at, id`, nil,
-		func() *v1.Agent { return &v1.Agent{} })
+	return r.listAgents(func(s *Store) *agentRows { return &s.allAgents }, `SELECT data FROM agents ORDER BY created_at, id`)
 }
 
 // ListAgents returns a run's agents, or every open run's when runID is empty, oldest first.
@@ -576,9 +652,8 @@ func (r Reader) ListAgents(runID string) ([]*v1.Agent, error) {
 		return scanAll(r, `SELECT data FROM agents WHERE run_id = ? ORDER BY created_at, id`, []any{runID},
 			func() *v1.Agent { return &v1.Agent{} })
 	}
-	return scanAll(r, `SELECT a.data FROM agents a JOIN runs r ON r.id = a.run_id WHERE r.status = ?
-		ORDER BY a.created_at, a.id`, []any{int32(v1.RunStatus_RUN_STATUS_OPEN)},
-		func() *v1.Agent { return &v1.Agent{} })
+	return r.listAgents(func(s *Store) *agentRows { return &s.openAgents }, `SELECT a.data FROM agents a JOIN runs r ON r.id = a.run_id
+		WHERE r.status = ? ORDER BY a.created_at, a.id`, int32(v1.RunStatus_RUN_STATUS_OPEN))
 }
 
 // DeleteAgent removes an agent that never ran (its launch failed), so its name can be used again. Its

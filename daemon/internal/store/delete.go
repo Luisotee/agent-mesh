@@ -25,6 +25,7 @@ func (t *Tx) DeleteRun(runID string) ([]string, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	t.deleted = true
 	for _, id := range agents {
 		for _, q := range []string{
 			`DELETE FROM rewinds WHERE agent_id = ?1`,

@@ -284,3 +284,9 @@ func (p Paths) ReadAdopted(pid int) (AdoptedFile, error) {
 	}
 	return f, json.Unmarshal(b, &f)
 }
+
+// CostReads holds what `mesh cost` parsed of long transcripts, one file each, for the daemon after a restart.
+func (p Paths) CostReads() string { return filepath.Join(p.Dir, "cost-reads") }
+
+// SpeedCalls holds the last day's model call times and how far each transcript was read, for the same.
+func (p Paths) SpeedCalls() string { return filepath.Join(p.Dir, "speed-calls") }

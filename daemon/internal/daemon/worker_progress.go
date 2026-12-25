@@ -158,7 +158,7 @@ func (d *Daemon) sessionTokens(ctx context.Context, a *v1.Agent) (int64, bool) {
 		}
 		var total int64
 		for _, p := range files {
-			total += claudeSessionTokens(p)
+			total += d.claudeSessionTokens(p)
 		}
 		return total, true
 	case agy.Kind:
@@ -202,14 +202,14 @@ func (d *Daemon) sessionTokens(ctx context.Context, a *v1.Agent) (int64, bool) {
 }
 
 // claudeSessionTokens is the token count of a Claude session's transcript and its subagents' transcripts.
-func claudeSessionTokens(path string) int64 {
-	calls, _ := readClaudeCalls(path)
+func (d *Daemon) claudeSessionTokens(path string) int64 {
+	calls, _ := d.readClaudeCalls(path)
 	var total int64
 	for _, c := range calls {
 		total += tokenTotal(c.input, c.w1, c.w5, c.output)
 	}
 	for _, sp := range subagentFiles(path) {
-		total += claudeSessionTokens(sp)
+		total += d.claudeSessionTokens(sp)
 	}
 	return total
 }

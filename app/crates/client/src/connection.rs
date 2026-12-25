@@ -1,6 +1,7 @@
 //! One host's connection (docs/apps.md, "Connections"):
 //!  - ready only when `Hello` answers, not when a socket opens;
-//!  - "online" is a heartbeat (`Hello` on a timer) that keeps answering; one that doesn't drops the connection;
+//!  - "online" is a heartbeat (`Hello` on a timer) that keeps answering; two in a row with no answer in time drop the
+//!    connection (a loaded host is slow, not gone), and one that fails otherwise drops it at once;
 //!  - the backoff starts over only after the first heartbeat of a connection is answered, so a host that accepts and
 //!    then drops us keeps backing off;
 //!  - a refused token stops the retries; anything else resumes the events after the last one seen.
@@ -89,13 +90,15 @@ impl Connector {
         let heart = async {
             let mut beat = interval_at(tokio::time::Instant::now() + HEARTBEAT, HEARTBEAT);
             beat.set_missed_tick_behavior(MissedTickBehavior::Delay);
+            let mut late = false;
             loop {
                 beat.tick().await;
                 match hello(&self.mesh).await {
                     Ok(hello) => {
-                        *attempt = 0;
+                        (*attempt, late) = (0, false);
                         self.tell(News::Hello(hello)).await;
                     }
+                    Err(e) if e.code == Code::DeadlineExceeded && !late => late = true,
                     Err(e) => return e,
                 }
             }

@@ -15,6 +15,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
+	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
 // Urgent pace ranks the models of one fit by the time they take to finish this kind of job, measured from what
@@ -113,6 +114,7 @@ type speedState struct {
 	samples  []speedSample
 	outcomes []*speedOutcome
 	cursors  map[string]claude.CallCursor
+	marks    map[string]transcript.Mark // of each cursor, for speed_saved.go
 	claude   map[string][]callPoint
 	oc       map[string][]callPoint
 }
@@ -139,13 +141,15 @@ func speedCallKey(cli, model string) string {
 
 // speedLoop runs the pass every speedEvery until the daemon stops.
 func (d *Daemon) speedLoop(ctx context.Context) {
-	st := &speedState{agents: map[string]*speedAgent{}, cursors: map[string]claude.CallCursor{},
+	st := &speedState{agents: map[string]*speedAgent{}, cursors: map[string]claude.CallCursor{}, marks: map[string]transcript.Mark{},
 		claude: map[string][]callPoint{}, oc: map[string][]callPoint{}}
 	select {
 	case <-ctx.Done():
 		return
 	case <-time.After(30 * time.Second): // after the boot's own reads
 	}
+	st.load(d.paths.SpeedCalls())
+	d.pruneCostReads(d.nowTime())
 	t := time.NewTicker(speedEvery)
 	defer t.Stop()
 	for {
@@ -373,6 +377,7 @@ func (ag *speedAgent) close(at time.Time, stay bool) {
 // speedCalls reads the calls of the last day that the Claude transcripts and OpenCode's databases record.
 func (d *Daemon) speedCalls(st *speedState, now time.Time) {
 	day := now.Add(-speedDay)
+	moved := false
 	if dir := d.claudeProjectsDir(); dir != "" {
 		files, _ := filepath.Glob(filepath.Join(dir, "*", "*.jsonl"))
 		seen := make(map[string]bool, len(files))
@@ -382,11 +387,22 @@ func (d *Daemon) speedCalls(st *speedState, now time.Time) {
 				continue
 			}
 			seen[f] = true
+			if info.Size() == st.cursors[f].Offset {
+				continue // read to its end
+			}
 			calls, cur, err := claude.CallTimes(f, st.cursors[f])
 			if err != nil {
 				continue
 			}
-			st.cursors[f] = cur
+			if cur != st.cursors[f] {
+				moved = true
+				st.cursors[f] = cur
+				if mark, ok := markOf(f, cur.Offset); ok {
+					st.marks[f] = mark
+				} else {
+					delete(st.marks, f)
+				}
+			}
 			for _, c := range calls {
 				k := speedCallKey(claude.Kind, c.Model)
 				st.claude[k] = append(st.claude[k], callPoint{end: c.End, dur: c.End.Sub(c.Start)})
@@ -395,6 +411,7 @@ func (d *Daemon) speedCalls(st *speedState, now time.Time) {
 		for f := range st.cursors {
 			if !seen[f] {
 				delete(st.cursors, f)
+				delete(st.marks, f)
 			}
 		}
 	}
@@ -416,6 +433,11 @@ func (d *Daemon) speedCalls(st *speedState, now time.Time) {
 			delete(st.claude, k)
 		} else {
 			st.claude[k] = keep
+		}
+	}
+	if moved {
+		if err := st.save(d.paths.SpeedCalls()); err != nil {
+			d.log.Warn("keeping the call times read", "err", err)
 		}
 	}
 }
