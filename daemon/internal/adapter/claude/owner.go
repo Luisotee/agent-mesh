@@ -3,11 +3,12 @@ package claude
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
 // A Claude Code conversation belongs to the sign-in it ran under: its transcript records a `session-owner` line, the

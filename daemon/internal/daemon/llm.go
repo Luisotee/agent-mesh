@@ -598,13 +598,17 @@ func (d *Daemon) startLLMAttempt(ctx context.Context, c *llmCall, a llmAttempt, 
 // swaps answers nobody.
 func (d *Daemon) waitLLMMemory(ctx context.Context, kind string) (release func(), err error) {
 	id := fmt.Sprintf("llm %d", d.rt.llm.starts.Add(1))
+	var lastErr error
 	for {
 		if err = d.checkMemory(d.store.Read(ctx), "a one-shot "+kind+" call", id, true); err == nil {
 			return func() { d.rt.guard.release(id) }, nil
 		}
+		if ctx.Err() == nil || lastErr == nil {
+			lastErr = err
+		}
 		select {
 		case <-ctx.Done():
-			return nil, err
+			return nil, lastErr
 		case <-time.After(llmMemoryPoll):
 		}
 	}

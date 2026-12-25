@@ -363,6 +363,9 @@ func (d *Daemon) readClaudeCalls(path string) ([]costCall, claudeSessionInfo) {
 	// Another file under the name, a shorter one or one rewritten in place is read from its start.
 	grown := r.stat != nil && os.SameFile(r.stat, stat) &&
 		(stat.Size() > r.stat.Size() || stat.Size() == r.stat.Size() && stat.ModTime().Equal(r.stat.ModTime()))
+	if grown && stat.Size() == r.stat.Size() && stat.ModTime().Equal(r.stat.ModTime()) {
+		return slices.Clone(r.calls), r.info
+	}
 	if !grown {
 		first := r.stat == nil
 		r.at, r.calls, r.info, r.seen, r.prompted, r.saved = 0, nil, claudeSessionInfo{}, map[string]bool{}, false, 0
@@ -1763,6 +1766,21 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 		}
 	}
 
+	wantDeleted := !IsAgent(actor.GetClass()) || actor.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT || runID != ""
+	key := costFlightKey{runID: runID, since: m.Since, until: m.Until, wantDeleted: wantDeleted}
+	resp, err := d.costFlights.do(d, ctx, key, func(rctx context.Context) (*v1.GetCostResponse, error) {
+		return d.computeCost(rctx, runID, since, until, hasWindow, wantDeleted)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if runID == "" && !m.Agents {
+		resp.Agents = nil
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (d *Daemon) computeCost(ctx context.Context, runID string, since, until time.Time, hasWindow, wantDeleted bool) (*v1.GetCostResponse, error) {
 	r := d.store.Read(ctx)
 	segments, windows, err := d.buildCostSegments(r)
 	if err != nil {
@@ -2209,16 +2227,13 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	resp.ReviewOutcomes = outcomeSummary(outcomes)
 	resp.Tasks, resp.Wakes = work.taskRows(), work.wakeRows()
 	resp.AskerVerdicts = verdictRows(askerVerdicts)
-	if !IsAgent(actor.GetClass()) || actor.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT || runID != "" {
+	if wantDeleted {
 		resp.DeletedRuns = d.deletedRunRows(ctx, runID, since, until)
 	}
 	if !hasWindow { // a windowed report is what the size estimate itself reads: no percent there
 		d.fillPlanPercents(ctx, resp.Plans)
 	}
-	if runID == "" && !m.Agents {
-		resp.Agents = nil
-	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
 // tokenTotal is the headline count: input, cache writes and output. Cache reads are shown apart: they dominate a Claude

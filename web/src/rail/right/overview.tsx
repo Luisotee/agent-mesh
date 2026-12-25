@@ -159,14 +159,23 @@ const COST_PAUSE = 15_000
 function useCost(host: HostRuntime, runId: string) {
   const epoch = useHost(host, (s) => s.runEpoch[runId] ?? 0)
   const [state, setState] = useState<{ cost?: GetCostResponse; error?: string }>({})
+  const mounted = useRef(true)
   const last = useRef({ of: '', at: 0 })
   const of = `${host.info.id}/${runId}`
+  const currentOf = useRef(of)
+  currentOf.current = of
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   useEffect(() => {
     // Another event does not start the pause again, nor drop an answer on its way: a busy run would never be read.
     const wait = last.current.of === of ? last.current.at + COST_PAUSE - Date.now() : 0
     const timer = setTimeout(() => {
       last.current = { of, at: Date.now() }
-      const mine = () => last.current.of === of
+      const mine = () => mounted.current && currentOf.current === of
       getCost(host.client, { runId }).then((cost) => mine() && setState({ cost }), (e: unknown) => mine() && setState((s) => ({ ...s, error: say(e) })))
     }, Math.max(0, wait))
     return () => clearTimeout(timer)

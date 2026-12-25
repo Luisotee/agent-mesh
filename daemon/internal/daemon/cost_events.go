@@ -1,8 +1,11 @@
 package daemon
 
 import (
+	"context"
 	"sync"
 	"time"
+
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -97,5 +100,70 @@ func (c *costEvents) add(ev *v1.Event) {
 		run.agents[ev.AgentId] = append(run.agents[ev.AgentId], ev)
 	case *v1.Event_AgentSpawned, *v1.Event_AgentPhaseChanged:
 		run.agents[ev.AgentId] = append(run.agents[ev.AgentId], ev)
+	}
+}
+
+// costFlightKey identifies a GetCost computation whose answer concurrent identical callers can share.
+type costFlightKey struct {
+	runID       string
+	since       string
+	until       string
+	wantDeleted bool
+}
+
+type costFlight struct {
+	done chan struct{}
+	res  *v1.GetCostResponse
+	err  error
+}
+
+// costFlights deduplicates identical GetCost calls in flight so multiple clients asking for the same run or window
+// together pay for one computation.
+type costFlights struct {
+	mu     sync.Mutex
+	active map[costFlightKey]*costFlight
+}
+
+func (f *costFlights) do(d *Daemon, ctx context.Context, key costFlightKey, compute func(context.Context) (*v1.GetCostResponse, error)) (*v1.GetCostResponse, error) {
+	f.mu.Lock()
+	if c, ok := f.active[key]; ok {
+		f.mu.Unlock()
+		return waitCostFlight(ctx, c)
+	}
+	c := &costFlight{done: make(chan struct{})}
+	if f.active == nil {
+		f.active = map[costFlightKey]*costFlight{}
+	}
+	f.active[key] = c
+	f.mu.Unlock()
+
+	run := func(rctx context.Context) {
+		defer func() {
+			f.mu.Lock()
+			delete(f.active, key)
+			f.mu.Unlock()
+			close(c.done)
+		}()
+		c.res, c.err = compute(rctx)
+	}
+	if !d.goBG(func() {
+		rctx, cancel := d.stopCtx() // not the first caller's: its cancel must not abort the answer for other waiters
+		defer cancel()
+		run(rctx)
+	}) {
+		run(ctx)
+	}
+	return waitCostFlight(ctx, c)
+}
+
+func waitCostFlight(ctx context.Context, c *costFlight) (*v1.GetCostResponse, error) {
+	select {
+	case <-c.done:
+		if c.err != nil {
+			return nil, c.err
+		}
+		return proto.Clone(c.res).(*v1.GetCostResponse), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 }

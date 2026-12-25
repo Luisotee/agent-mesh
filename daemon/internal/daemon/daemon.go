@@ -142,12 +142,13 @@ type Daemon struct {
 	agentmeshv1connect.UnimplementedPairingServiceHandler
 
 	// rerunMu guards rerunTried: the couriers whose question the periodic pass already re-ran (webapp_rerun.go).
-	rerunMu    sync.Mutex
-	remoteMu   sync.Mutex // guards the file of servers agents used (remote_scratch.go)
-	remoteBusy sync.Map   // host -> *sync.Mutex: one cleaning login at a time (remote_scratch.go)
-	followupMu sync.Mutex // one courier follow-up (check to store) at a time, so two asks cannot both pass (webapp_followup.go)
-	rerunTried map[string]bool
-	costEvents costEvents // the event log as `mesh cost` needs it (cost_events.go)
+	rerunMu     sync.Mutex
+	remoteMu    sync.Mutex // guards the file of servers agents used (remote_scratch.go)
+	remoteBusy  sync.Map   // host -> *sync.Mutex: one cleaning login at a time (remote_scratch.go)
+	followupMu  sync.Mutex // one courier follow-up (check to store) at a time, so two asks cannot both pass (webapp_followup.go)
+	rerunTried  map[string]bool
+	costEvents  costEvents  // the event log as `mesh cost` needs it (cost_events.go)
+	costFlights costFlights // identical in-flight `GetCost` calls share one computation (cost_events.go)
 	// waitsOver holds the closed runs with no event wait left to end (eventWaitPass alone uses it: one pass at a time).
 	waitsOver  map[string]bool
 	heldAgedMu sync.Mutex        // guards heldAged
