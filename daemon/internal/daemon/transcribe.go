@@ -102,6 +102,8 @@ type transcribeOpts struct {
 	// transcribeRecordWait, device dictation transcribeDictationWait. Zero means transcribeDictationWait. A forwarded
 	// call carries it to the home in a header, so the home waits no longer than the caller would.
 	waitMax time.Duration
+	// notifyStatus publishes ephemeral TranscribeStatus frames while running local transcription (for device UIs).
+	notifyStatus bool
 }
 
 // effectiveWaitMax is opts.waitMax, or the device dictation budget when unset.
@@ -134,6 +136,9 @@ type transcribeTarget struct {
 	diarizeWhy   string // why there is none, when diarization was asked for
 	// prompt is the vocabulary hint sent with the request (`transcriptionPrompt`); "" sends none.
 	prompt string
+	// localSpec holds the resolved local worker/command configuration when provider is "local".
+	hasLocal  bool
+	localSpec localWhisperSpec
 	// configErr is why this fallback could not be built (a missing key, URL or account): the target is skipped and
 	// named in the failure, never breaks the main target.
 	configErr error
@@ -260,7 +265,7 @@ func (d *Daemon) cloudflareEndpoint(r store.Reader) (string, error) {
 // transcribeMainConfig reads the settings into the main target. The key is opened only here and in
 // transcribeFallback: only the knowledge home holds secrets, so another host never gets this far with a key set
 // (`transcribe` forwards to the home first); the refusal is the guard that never sends without one.
-func (d *Daemon) transcribeMainConfig(r store.Reader, opts transcribeOpts) (*transcribeTarget, error) {
+func (d *Daemon) transcribeMainConfig(ctx context.Context, r store.Reader, opts transcribeOpts) (*transcribeTarget, error) {
 	provider, err := d.settingString(r, "transcribe.provider")
 	if err != nil {
 		return nil, err
@@ -290,11 +295,21 @@ func (d *Daemon) transcribeMainConfig(r store.Reader, opts transcribeOpts) (*tra
 			return nil, failedPrecondition("transcribe.provider is custom but transcribe.url is %q: set it to the base URL of a speech-to-text server (`mesh set transcribe.url http://localhost:8000/v1`)", raw)
 		}
 		t.endpoint, t.model = ep, openaiModel
+	case "local":
+		spec, _, err := d.resolveLocalWhisper(ctx, r, true)
+		if err != nil {
+			return nil, err
+		}
+		t.hasLocal = true
+		t.localSpec = spec
+		t.model = spec.modelLabel
 	default:
 		return nil, invalid("transcribe.provider %q: one of %s", provider, strings.Join(settings.TranscribeProviders, ", "))
 	}
-	if m, _ := d.settingString(r, "transcribe.model"); strings.TrimSpace(m) != "" {
-		t.model = strings.TrimSpace(m)
+	if provider != "local" {
+		if m, _ := d.settingString(r, "transcribe.model"); strings.TrimSpace(m) != "" {
+			t.model = strings.TrimSpace(m)
+		}
 	}
 	if provider == "cloudflare" && !cloudflareModelRE.MatchString(t.model) {
 		return nil, cloudflareModelError("transcribe.model", t.model)
@@ -317,13 +332,15 @@ func (d *Daemon) transcribeMainConfig(r store.Reader, opts transcribeOpts) (*tra
 			t.diarizeModel = dm
 		}
 	}
-	if name, _ := d.settingString(r, "transcribe.key_secret"); strings.TrimSpace(name) != "" {
-		name = strings.TrimSpace(name)
-		key, err := d.openTranscribeKey(r, name)
-		if err != nil {
-			return nil, err
+	if provider != "local" {
+		if name, _ := d.settingString(r, "transcribe.key_secret"); strings.TrimSpace(name) != "" {
+			name = strings.TrimSpace(name)
+			key, err := d.openTranscribeKey(r, name)
+			if err != nil {
+				return nil, err
+			}
+			t.keySecret, t.key = name, key
 		}
-		t.keySecret, t.key = name, key
 	}
 	return t, nil
 }
@@ -334,8 +351,8 @@ func (d *Daemon) transcribeMainConfig(r store.Reader, opts transcribeOpts) (*tra
 // naming another provider stands alone (its own url for custom, its own key_secret, provider defaults).
 // diarize_model is never inherited: a fallback separates speakers only when it names one itself. Any fault here
 // becomes the target's configErr, so one broken fallback is named and skipped without breaking the main target.
-func (d *Daemon) transcribeFallback(r store.Reader, main *transcribeTarget, i int, entry any) *transcribeTarget {
-	t := &transcribeTarget{provider: main.provider, endpoint: main.endpoint, model: main.model, key: main.key, keySecret: main.keySecret, language: main.language}
+func (d *Daemon) transcribeFallback(ctx context.Context, r store.Reader, main *transcribeTarget, i int, entry any) *transcribeTarget {
+	t := &transcribeTarget{provider: main.provider, endpoint: main.endpoint, model: main.model, key: main.key, keySecret: main.keySecret, language: main.language, hasLocal: main.hasLocal, localSpec: main.localSpec}
 	var prov, rawURL, model, keyName, diarize string
 	switch e := entry.(type) {
 	case string:
@@ -364,7 +381,7 @@ func (d *Daemon) transcribeFallback(r store.Reader, main *transcribeTarget, i in
 				t.key, t.keySecret = nil, ""
 			}
 		}
-		if keyName != "" {
+		if keyName != "" && t.provider != "local" {
 			if keyName == main.keySecret && len(main.key) > 0 {
 				t.keySecret, t.key = main.keySecret, main.key
 			} else {
@@ -388,6 +405,8 @@ func (d *Daemon) transcribeFallback(r store.Reader, main *transcribeTarget, i in
 	} else {
 		t.provider = prov
 		t.endpoint, t.model, t.key, t.keySecret = "", "", nil, ""
+		t.hasLocal = false
+		t.localSpec = localWhisperSpec{}
 		switch prov {
 		case "groq":
 			t.endpoint, t.model = groqBase, groqModel
@@ -412,16 +431,25 @@ func (d *Daemon) transcribeFallback(r store.Reader, main *transcribeTarget, i in
 			} else {
 				t.endpoint = ep
 			}
+		case "local":
+			spec, _, err := d.resolveLocalWhisper(ctx, r, true)
+			if err != nil {
+				t.configErr = err
+			} else {
+				t.hasLocal = true
+				t.localSpec = spec
+				t.model = spec.modelLabel
+			}
 		default:
 			t.configErr = invalid("transcribe.fallbacks[%d].provider %q: one of %s", i, prov, strings.Join(settings.TranscribeProviders, ", "))
 		}
 		if model != "" {
 			t.model = model
 		}
-		if prov != "custom" && keyName == "" && t.configErr == nil {
+		if prov != "custom" && prov != "local" && keyName == "" && t.configErr == nil {
 			t.configErr = failedPrecondition("transcribe.fallbacks[%d] names provider %s without key_secret: add the name of an env secret that holds its API key", i, prov)
 		}
-		if keyName != "" && t.configErr == nil {
+		if keyName != "" && prov != "local" && t.configErr == nil {
 			key, err := d.openTranscribeKey(r, keyName)
 			if err != nil {
 				t.configErr = err
@@ -445,9 +473,10 @@ func (d *Daemon) transcribeFallback(r store.Reader, main *transcribeTarget, i in
 
 // transcribeConfig reads the settings into the ordered chain: the main target, then `transcribe.fallbacks`. When the
 // list is empty and the main target is Groq `whisper-large-v3`, Groq `whisper-large-v3-turbo` (its own model bucket)
-// is appended automatically; an explicit list replaces that default so the user can turn it off.
+// is appended automatically; an explicit list replaces that default so the user can turn it off. Unless a local
+// target is already in the chain, an available local engine (`transcribe.local.enabled` = auto/on) is appended last.
 func (d *Daemon) transcribeConfig(ctx context.Context, r store.Reader, opts transcribeOpts) ([]*transcribeTarget, error) {
-	main, err := d.transcribeMainConfig(r, opts)
+	main, err := d.transcribeMainConfig(ctx, r, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -462,13 +491,28 @@ func (d *Daemon) transcribeConfig(ctx context.Context, r store.Reader, opts tran
 			targets = append(targets, &transcribeTarget{index: 1, provider: main.provider, endpoint: main.endpoint,
 				model: groqTurboModel, key: main.key, keySecret: main.keySecret, language: main.language, prompt: prompt})
 		}
-		return targets, nil
+	} else {
+		for i, entry := range list {
+			t := d.transcribeFallback(ctx, r, main, i, entry)
+			t.prompt = prompt
+			t.index = i + 1
+			targets = append(targets, t)
+		}
 	}
-	for i, entry := range list {
-		t := d.transcribeFallback(r, main, i, entry)
-		t.prompt = prompt
-		t.index = i + 1
-		targets = append(targets, t)
+	hasLocal := false
+	for _, t := range targets {
+		if t.provider == "local" {
+			hasLocal = true
+			break
+		}
+	}
+	if !hasLocal {
+		if spec, ok, lerr := d.resolveLocalWhisper(ctx, r, false); lerr != nil {
+			targets = append(targets, &transcribeTarget{index: len(targets), provider: "local", model: "local", prompt: prompt, configErr: lerr})
+		} else if ok {
+			targets = append(targets, &transcribeTarget{index: len(targets), provider: "local", model: spec.modelLabel,
+				language: main.language, prompt: prompt, hasLocal: true, localSpec: spec})
+		}
 	}
 	return targets, nil
 }

@@ -9252,7 +9252,7 @@ pub struct SubscribeEventsRequest {
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SubscribeEventsResponse {
-    #[prost(oneof = "subscribe_events_response::Frame", tags = "1, 2, 3, 4, 5, 6, 7")]
+    #[prost(oneof = "subscribe_events_response::Frame", tags = "1, 2, 3, 4, 5, 6, 7, 8")]
     pub frame: ::core::option::Option<subscribe_events_response::Frame>,
 }
 /// Nested message and enum types in `SubscribeEventsResponse`.
@@ -9282,7 +9282,20 @@ pub mod subscribe_events_response {
         /// device's token only; ephemeral, like `activity`: a client lists the shells (`ListShells`) when it connects.
         #[prost(message, tag = "7")]
         Shell(super::ShellChange),
+        /// Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
+        /// Sent to the live subscribers of a device's token only; never stored.
+        #[prost(message, tag = "8")]
+        Transcribe(super::TranscribeStatus),
     }
+}
+/// Local speech-to-text status on this host, sent while a voice message is being transcribed locally.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TranscribeStatus {
+    #[prost(bool, tag = "1")]
+    pub active: bool,
+    /// "loading" while loading the local model, "transcribing" while running inference.
+    #[prost(string, tag = "2")]
+    pub phase: ::prost::alloc::string::String,
 }
 /// A project shell opened (`closed` unset: `shell` is it) or ended and forgotten by the host (`closed`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

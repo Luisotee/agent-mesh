@@ -46,6 +46,8 @@ type sub struct {
 	views chan *v1.ViewRequest
 	// shells carries project shell changes, for an app, like views.
 	shells chan *v1.ShellChange
+	// transcribes carries ephemeral local speech-to-text status, for an app, like views.
+	transcribes chan *v1.TranscribeStatus
 }
 
 // New returns a bus over a store. Wire Publish to store.OnCommit.
@@ -134,6 +136,22 @@ func (b *Bus) PublishShell(c *v1.ShellChange) {
 	}
 }
 
+// PublishTranscribe tells live device subscribers that local speech-to-text started, changed phase, or ended.
+// Never stored or replayed, and dropped if a subscriber's buffer is full.
+func (b *Bus) PublishTranscribe(t *v1.TranscribeStatus) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for s := range b.subs {
+		if s.transcribes == nil {
+			continue
+		}
+		select {
+		case s.transcribes <- t:
+		default:
+		}
+	}
+}
+
 func (b *Bus) subscribe(runID string, deviceEvents, activity, device bool) *sub {
 	s := &sub{ch: make(chan *v1.Event, LiveBuffer), runID: runID, deviceEvents: deviceEvents}
 	if activity {
@@ -141,6 +159,7 @@ func (b *Bus) subscribe(runID string, deviceEvents, activity, device bool) *sub 
 		if device {
 			s.views = make(chan *v1.ViewRequest, 8)
 			s.shells = make(chan *v1.ShellChange, 32)
+			s.transcribes = make(chan *v1.TranscribeStatus, 8)
 		}
 	}
 	b.mu.Lock()
@@ -271,6 +290,10 @@ func (b *Bus) ServeFor(ctx context.Context, req *v1.SubscribeEventsRequest, devi
 			}
 		case c := <-live.shells: // nil channel for a subscriber that is no app: never ready
 			if err := send(&v1.SubscribeEventsResponse{Frame: &v1.SubscribeEventsResponse_Shell{Shell: c}}); err != nil {
+				return err
+			}
+		case tr := <-live.transcribes: // nil channel for a subscriber that is no app: never ready
+			if err := send(&v1.SubscribeEventsResponse{Frame: &v1.SubscribeEventsResponse_Transcribe{Transcribe: tr}}); err != nil {
 				return err
 			}
 		case ev, ok := <-live.ch:

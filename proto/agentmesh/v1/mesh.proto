@@ -4198,7 +4198,17 @@ message SubscribeEventsResponse {
     // A project shell opened or ended (`OpenShell`, a shell's own exit, `CloseShell`). Sent to the live subscribers of a
     // device's token only; ephemeral, like `activity`: a client lists the shells (`ListShells`) when it connects.
     ShellChange shell = 7;
+    // Ephemeral status while this host is transcribing a voice message locally (`local` fallback or `local` provider).
+    // Sent to the live subscribers of a device's token only; never stored.
+    TranscribeStatus transcribe = 8;
   }
+}
+
+// Local speech-to-text status on this host, sent while a voice message is being transcribed locally.
+message TranscribeStatus {
+  bool active = 1;
+  // "loading" while loading the local model, "transcribing" while running inference.
+  string phase = 2;
 }
 
 // A project shell opened (`closed` unset: `shell` is it) or ended and forgotten by the host (`closed`).

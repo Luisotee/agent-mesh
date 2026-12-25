@@ -167,6 +167,7 @@ type Daemon struct {
 	acctAuth        map[string]accountAuthEntry
 	transcribeMu    sync.Mutex // transcribeBench: the recording/speech targets at a limit
 	transcribeBench map[string]time.Time
+	localWhisper    *localWhisperWorker
 	cfg             Config
 	paths           Paths
 	log             *slog.Logger
@@ -431,6 +432,7 @@ func New(cfg Config) (*Daemon, error) {
 	if err := d.ensureDeviceToken(context.Background()); err != nil {
 		return nil, err
 	}
+	d.localWhisper = newLocalWhisperWorker(d)
 	d.importPolicyAtStart(context.Background())
 	// The local engines, before any call or resume reads them (localengines.go), the old form moved to them first.
 	d.migrateLocalPins(context.Background())
@@ -799,6 +801,7 @@ func (d *Daemon) stopCtx() (context.Context, context.CancelFunc) {
 
 func (d *Daemon) close() {
 	d.stopOnce.Do(func() { close(d.stopping) })
+	d.localWhisper.close()
 	d.agyCreds.Clear()
 	d.bgMu.Lock()
 	d.bgClosed = true

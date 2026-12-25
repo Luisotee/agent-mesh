@@ -650,6 +650,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.courierCollectLoop(ctx) }) // collecting a submitted courier's answer by script, off its model (webapp_collect.go)
 	d.goBG(func() { d.defaultsFeedLoop(ctx) })   // the maintainers' signed chains feed, at start and every defaults.check_every (defaults_feed.go)
 	d.goBG(func() { d.localProbeLoop(ctx) })     // the servers of the host's local models (localengines.go)
+	d.goBG(func() { d.prefetchLocalWhisper(ctx) }) // pre-fetch pinned faster-whisper env when a cached model exists (transcribe_local.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}
