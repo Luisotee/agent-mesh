@@ -41,4 +41,26 @@ public interface StartSetupResponseOrBuilder extends
    * @return The alreadyRunning.
    */
   boolean getAlreadyRunning();
+
+  /**
+   * <pre>
+   * For the user, when it is not back as it was: on another model, or in a new chat because the earlier one could not
+   * be resumed, and why. Empty after a start that was asked for.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @return The note.
+   */
+  java.lang.String getNote();
+  /**
+   * <pre>
+   * For the user, when it is not back as it was: on another model, or in a new chat because the earlier one could not
+   * be resumed, and why. Empty after a start that was asked for.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  com.google.protobuf.ByteString
+      getNoteBytes();
 }

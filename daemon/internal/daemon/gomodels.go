@@ -65,16 +65,27 @@ func (d *Daemon) goAllowed(r store.Reader, model string) bool {
 }
 
 // goRefusal is the error for a Go model the host doesn't allow.
-func (d *Daemon) goRefusal(r store.Reader, model string) error {
-	list, _ := d.goModels(r, "opencode.go_models")
-	allowed := strings.Join(list, ", ")
-	if allowed == "" {
-		allowed = "none"
+func (d *Daemon) goRefusal(model string) error {
+	// What matters first, and short: an app shows this beside the model or on a card.
+	if why := d.openCodeDelisted("", model); why != "" {
+		return invalid("%s: pick another model", why)
 	}
-	// What matters first: an app shows this beside the model, where the start of it is read.
-	return invalid("Not in `opencode.go_models` (it lists %s): %s is an OpenCode Go model this host doesn't allow. Every Go model "+
-		"draws one shared allowance, and the others cost many times more for similar work, so only a listed one may run; "+
-		"use the cheap paid Go model, a free model, another CLI, or add %s to `opencode.go_models`", allowed, model, model)
+	return invalid("Not in `opencode.go_models`: %s is an OpenCode Go model this host doesn't allow. Pick another model, or add it there", model)
+}
+
+// openCodeDelisted says that OpenCode's own catalogs (Zen and Go) no longer have a model, as when a free one's time is
+// over; "" while they do, or when that isn't known: no listing read yet, a model of another provider, or an added
+// account, whose listing is its own.
+func (d *Daemon) openCodeDelisted(account, model string) string {
+	if account != "" || model == opencode.FreeFamily || !strings.HasPrefix(model, opencodeGoPrefix) && !strings.HasPrefix(model, "opencode/") {
+		return ""
+	}
+	d.rt.openCode.mu.Lock()
+	defer d.rt.openCode.mu.Unlock()
+	if len(d.rt.openCode.listed) == 0 || d.rt.openCode.listed[model] {
+		return ""
+	}
+	return "OpenCode no longer lists " + model
 }
 
 // allowGoChain drops the Go models the host doesn't allow from a chain, so a pick falls through to the next model.

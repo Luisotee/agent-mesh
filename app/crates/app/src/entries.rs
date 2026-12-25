@@ -129,7 +129,11 @@ fn warning(running: usize, working: usize, chats: usize) -> String {
 impl Shell {
     /// Whether the open host can delete: an older one has neither call.
     pub(crate) fn can_delete(&self) -> bool {
-        self.state().daemon.as_ref().is_some_and(|d| d.capabilities.iter().any(|c| c == "delete_run"))
+        self.host_can("delete_run")
+    }
+
+    pub(crate) fn host_can(&self, what: &str) -> bool {
+        self.state().daemon.as_ref().is_some_and(|d| d.capabilities.iter().any(|c| c == what))
     }
 
     pub(crate) fn act(&mut self, act: Act, target: &Target, window: &mut Window, cx: &mut Context<Self>) {

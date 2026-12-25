@@ -234,6 +234,57 @@ func (d *Daemon) dropFree(repo, listed string, chain []string) ([]string, error)
 	return kept, nil
 }
 
+// keepOrMove is the model a stopped agent comes back on when nobody named one: its own, or, when that one can't run any
+// more (OpenCode dropped it, `opencode.go_models` or `models.avoid` refuses it, its repo is off free models), the pick of
+// its tier on the same CLI. `why` says why it moved, "" when it didn't. It stays refused with nothing to move to, on a
+// local model whose engine is down (that passes, and the work was kept on this machine), and for a helper with no tier.
+func (d *Daemon) keepOrMove(r store.Reader, a *v1.Agent, model, effort string) (m, e, why string, err error) {
+	err = d.checkKept(r, a, model)
+	if err == nil && a.Kind == opencode.Kind {
+		if gone := d.openCodeDelisted(a.Account, model); gone != "" {
+			err = failedPrecondition("%s runs on a model that is gone: %s", a.Name, gone)
+		}
+	}
+	if err == nil {
+		return model, effort, "", nil
+	}
+	if model == "" || isLocalModel(model) {
+		return "", "", "", err
+	}
+	tier := phaseRoute(a)
+	if tier == "" {
+		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT && a.Role != v1.AgentRole_AGENT_ROLE_WORKER {
+			return "", "", "", err
+		}
+		tier = "mid" // it ran on a named model
+	}
+	m, e, perr := d.pickFor(r, a, tier, "", "", a.Name)
+	if perr != nil || m == model || d.checkKept(r, a, m) != nil || d.openCodeDelisted(a.Account, m) != "" {
+		return "", "", "", err
+	}
+	if why = d.openCodeDelisted(a.Account, model); why == "" {
+		why = errMessage(err)
+	}
+	return m, e, why, nil
+}
+
+// movedTo records that an agent whose model could not be kept is on routing's pick now.
+func movedTo(a *v1.Agent) {
+	if phaseRoute(a) == "" {
+		if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
+			a.ExecTier = "mid"
+		} else {
+			a.Tier = "mid"
+		}
+	}
+	a.Pinned, a.PinWhy, a.PinBy = false, "", ""
+}
+
+// movedNote is what an agent moved by keepOrMove reads, and the user in its chat.
+func movedNote(was, now, why string) string {
+	return fmt.Sprintf("Your previous model (%s) can't run any more; you are now on %s, in the same conversation. Reason: %s", was, now, why)
+}
+
 // checkKept refuses an OpenCode agent in a repo set against free models going on to run on `model` without a new
 // pick: a resume, a task sent to a stopped agent, an approve that keeps the model, a reopen after a limit's reset.
 // (An agent that is running keeps its model, as the setting says.) It is a FailedPrecondition, which a send to a
@@ -244,7 +295,7 @@ func (d *Daemon) checkKept(r store.Reader, a *v1.Agent, model string) error {
 	// FailedPrecondition, as the free-model refusal below is, so a send to a stopped agent stores the message with
 	// the reason instead of failing the write (mesh.go's SendMessage).
 	if model != "" && !d.goAllowed(r, model) {
-		return failedPrecondition("%s", errMessage(d.goRefusal(r, model)))
+		return failedPrecondition("%s", errMessage(d.goRefusal(model)))
 	}
 	if why := d.localDownReason(model); why != "" {
 		return failedPrecondition("%s runs on %s: %s", a.Name, model, why)

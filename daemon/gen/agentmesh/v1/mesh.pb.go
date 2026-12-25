@@ -3145,7 +3145,10 @@ type StartSetupRequest struct {
 	// and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The tier it runs on; empty means `mid`.
-	Tier          string `protobuf:"bytes,3,opt,name=tier,proto3" json:"tier,omitempty"`
+	Tier string `protobuf:"bytes,3,opt,name=tier,proto3" json:"tier,omitempty"`
+	// Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
+	// nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+	Fresh         bool `protobuf:"varint,4,opt,name=fresh,proto3" json:"fresh,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3201,14 +3204,24 @@ func (x *StartSetupRequest) GetTier() string {
 	return ""
 }
 
+func (x *StartSetupRequest) GetFresh() bool {
+	if x != nil {
+		return x.Fresh
+	}
+	return false
+}
+
 type StartSetupResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Agent *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
 	Run   *Run                   `protobuf:"bytes,2,opt,name=run,proto3" json:"run,omitempty"`
 	// True when the agent was already running and nothing was started.
 	AlreadyRunning bool `protobuf:"varint,3,opt,name=already_running,json=alreadyRunning,proto3" json:"already_running,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// For the user, when it is not back as it was: on another model, or in a new chat because the earlier one could not
+	// be resumed, and why. Empty after a start that was asked for.
+	Note          string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StartSetupResponse) Reset() {
@@ -3260,6 +3273,13 @@ func (x *StartSetupResponse) GetAlreadyRunning() bool {
 		return x.AlreadyRunning
 	}
 	return false
+}
+
+func (x *StartSetupResponse) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
 }
 
 type ListRunsRequest struct {
@@ -21685,15 +21705,17 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x03key\x18\a \x01(\tR\x03key\"Z\n" +
 	"\x10StartRunResponse\x12#\n" +
 	"\x03run\x18\x01 \x01(\v2\x11.agentmesh.v1.RunR\x03run\x12!\n" +
-	"\fmodel_notice\x18\x02 \x01(\tR\vmodelNotice\"j\n" +
+	"\fmodel_notice\x18\x02 \x01(\tR\vmodelNotice\"\x80\x01\n" +
 	"\x11StartSetupRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
-	"\x04tier\x18\x03 \x01(\tR\x04tier\"\x8d\x01\n" +
+	"\x04tier\x18\x03 \x01(\tR\x04tier\x12\x14\n" +
+	"\x05fresh\x18\x04 \x01(\bR\x05fresh\"\xa1\x01\n" +
 	"\x12StartSetupResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12#\n" +
 	"\x03run\x18\x02 \x01(\v2\x11.agentmesh.v1.RunR\x03run\x12'\n" +
-	"\x0falready_running\x18\x03 \x01(\bR\x0ealreadyRunning\"#\n" +
+	"\x0falready_running\x18\x03 \x01(\bR\x0ealreadyRunning\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\"#\n" +
 	"\x0fListRunsRequest\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\"9\n" +
 	"\x10ListRunsResponse\x12%\n" +

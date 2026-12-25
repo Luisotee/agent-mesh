@@ -1617,7 +1617,8 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 		case held.IsZero():
 			// Back on the model it had: not when that is a free one and its repo has since been set against them
 			// (freemodels.go). It stays at its limit, and its parent is told once why, and what to do.
-			if kerr := d.checkKept(tx.Reader, a, model); kerr != nil {
+			m, e, moved, kerr := d.keepOrMove(tx.Reader, a, model, effort)
+			if kerr != nil {
 				since := time.Time{}
 				if a.LastActivity != nil {
 					since = a.LastActivity.AsTime()
@@ -1634,8 +1635,14 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 				return nil
 			}
 			why = "limit reset"
-			body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. "+
-				"Continue exactly where you stopped.", model)
+			if moved != "" {
+				body = "Your usage limit has reset. " + movedNote(model, m, moved) + ". Continue exactly where you stopped."
+				movedTo(a)
+				model, effort = m, e
+			} else {
+				body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. "+
+					"Continue exactly where you stopped.", model)
+			}
 		default: // the limit isn't over and no other model is free
 			until := held
 			if allHeld.After(until) {

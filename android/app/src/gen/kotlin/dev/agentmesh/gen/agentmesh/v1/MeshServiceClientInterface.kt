@@ -599,7 +599,8 @@ public interface MeshServiceClientInterface {
   public suspend fun testPush(request: TestPushRequest, headers: Headers = emptyMap()): ResponseMessage<TestPushResponse>
 
   /**
-   *  Start the first-run setup agent, or return the one that is running (a retired one is resumed): a lead agent in a
+   *  Start the first-run setup agent, or return the one that is running (a retired one is resumed, or, when it
+   *  can't be, a new one started; `fresh` always starts a new one): a lead agent in a
    *  run flagged `setup`, in a scratch repo of the host's own, that follows `protocol/SETUP.md` of the share folder.
    *  The apps call it once connected; `mesh setup` does the same.
    */

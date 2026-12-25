@@ -100,13 +100,15 @@ const message = (app: AppModel, at: HostLists, a: Agent): MenuEntry => ({
 })
 
 /** The Operator ends by starting over: its chat ends and a new one begins. */
-const startOver = (at: HostLists, a: Agent): MenuEntry => ({
+const startOver = (app: AppModel, at: HostLists, a: Agent): MenuEntry => ({
   label: 'Start over',
   onSelect: () => ask({
     title: 'Start the operator over?', text: 'This chat ends and a new one starts.', action: 'Start over',
     run: async () => {
-      await retireAgent(at.host.client, a.id)
-      const { agent, run } = await startSetup(at.host.client)
+      const fresh = !!at.host.store.getState().daemon?.capabilities.includes('setup_fresh')
+      if (!fresh) await retireAgent(at.host.client, a.id) // an older host: the best it can do
+      const { agent, run, note } = await startSetup(at.host.client, '', '', fresh)
+      if (note) app.notify(note)
       if (!agent) return
       at.host.store.setState((s) => ({ agents: { ...s.agents, [agent.id]: agent }, runs: run ? { ...s.runs, [run.id]: run } : s.runs }))
       go(agentRoute(at.host.info.id, agent), true)
@@ -152,6 +154,6 @@ export function chatMenu(app: AppModel, at: HostLists, a: Agent, lead: Lead | un
     // At a model's limit, the next one of its chain; else its doorbell again, for unread mail it has not picked up.
     ...(a.state === AgentState.LIMITED ? [{ label: 'Switch to next model', onSelect: () => void switchToNextModel(client, a.id).catch(say) }] : isAlive(a) && !operator ? [{ label: 'Ring', onSelect: () => void ringAgent(client, a.id).catch(say) }] : []),
     'separator',
-    operator ? startOver(at, a) : remove(app, at, a),
+    operator ? startOver(app, at, a) : remove(app, at, a),
   ]
 }

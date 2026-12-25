@@ -90,17 +90,21 @@ impl Shell {
 
     fn restart_operator(&mut self, agent: String, window: &mut Window, cx: &mut Context<Self>) {
         let Some(api) = self.slot().map(|s| s.host.api().clone()) else { return };
+        let fresh = self.host_can("setup_fresh");
         self.operator_starting = true;
         cx.spawn_in(window, async move |this, cx| {
             let answer = async {
-                api.retire_agent(RetireAgentRequest { agent, ..Default::default() }).await?;
-                api.start_setup(StartSetupRequest::default()).await
+                if !fresh {
+                    // An older host: the best it can do.
+                    api.retire_agent(RetireAgentRequest { agent, ..Default::default() }).await?;
+                }
+                api.start_setup(StartSetupRequest { fresh, ..Default::default() }).await
             }
             .await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.operator_starting = false;
                 match answer {
-                    Ok(started) => this.adopt_setup(started.run.map(|r| r.id)),
+                    Ok(started) => this.adopt_setup(started, window, cx),
                     Err(e) => window.toast(kit::failed(&e.message), cx),
                 }
                 cx.notify();

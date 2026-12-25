@@ -242,7 +242,7 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 	}
 	if model != "" {
 		if !d.goAllowed(r, model) {
-			return "", "", "", "", d.goRefusal(r, model)
+			return "", "", "", "", d.goRefusal(model)
 		}
 		if kind == claude.Kind && goModel(kind, model) {
 			// Naming a Go model is no way around a Go lockout, its 429 or the canary hold: the chain walk skips these,
@@ -1473,7 +1473,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		case m.Model != "":
 			model = m.Model
 			if !d.goAllowed(tx.Reader, model) {
-				return d.goRefusal(tx.Reader, model)
+				return d.goRefusal(model)
 			}
 			if why := d.localDownReason(model); why != "" {
 				return failedPrecondition("%s can't move to %s: %s", a.Name, model, why)
@@ -1819,8 +1819,15 @@ func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpe
 	// A caller-named effort on the kept model is fitted for it here, as reviveAs fits it, so the
 	// reserve check this preview feeds judges the effort the agent will actually run at.
 	kept := func() (string, string, error) {
-		fitted, _ := d.fitEffort(context.Background(), r, a.Kind, model, effort)
-		return model, fitted, d.checkKept(r, a, model)
+		m, e, why, err := d.keepOrMove(r, a, model, effort)
+		if err != nil {
+			return model, effort, err
+		}
+		if why != "" && spec.effort == "" {
+			effort = e
+		}
+		fitted, _ := d.fitEffort(context.Background(), r, a.Kind, m, effort)
+		return m, fitted, nil
 	}
 	switch {
 	case spec.plan:
@@ -2178,8 +2185,12 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 					}
 					tx.AfterCommit(func() { d.ringMsg(told) })
 				}
+				was, _, _ := target(a)
 				if out.Reopen, err = d.revive(tx, a, spec); err != nil {
 					return err
+				}
+				if now := out.Reopen.GetModel(); m.Model == "" && m.Tier == "" && now != "" && now != was {
+					out.Notes = append(out.Notes, fmt.Sprintf("Now on %s: %s can't run any more.", now, was))
 				}
 				out.Agent = a
 				return tx.PutAgent(a)
@@ -2492,12 +2503,21 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	wasModel := model
 	said := false // the task says what kind of work it is
 	var err error
-	// A resume that names no tier or model keeps the model the agent had (a task, or an effort, on it): checked first,
-	// before the phase changes below write anything, so a refusal leaves the agent exactly as it was. A tier or a
+	// A resume that names no tier or model keeps the model the agent had (a task, or an effort, on it), or takes its
+	// tier's pick when that one can't run any more: settled first, before the phase changes below write anything, so a
+	// refusal leaves the agent exactly as it was. A tier or a
 	// model named is checked where it is picked (pickFor).
 	if !spec.plan && spec.tier == "" && spec.model == "" {
-		if err := d.checkKept(tx.Reader, a, model); err != nil {
+		m, e, why, err := d.keepOrMove(tx.Reader, a, model, effort)
+		if err != nil {
 			return nil, err
+		}
+		if why != "" {
+			if _, err := d.tellQuietTx(tx, a, nil, movedNote(model, m, why)); err != nil {
+				return nil, err
+			}
+			movedTo(a)
+			model, effort = m, e
 		}
 	}
 	switch {

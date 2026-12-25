@@ -8140,6 +8140,10 @@ pub struct StartSetupRequest {
     /// The tier it runs on; empty means `mid`.
     #[prost(string, tag = "3")]
     pub tier: ::prost::alloc::string::String,
+    /// Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
+    /// nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+    #[prost(bool, tag = "4")]
+    pub fresh: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct StartSetupResponse {
@@ -8150,6 +8154,10 @@ pub struct StartSetupResponse {
     /// True when the agent was already running and nothing was started.
     #[prost(bool, tag = "3")]
     pub already_running: bool,
+    /// For the user, when it is not back as it was: on another model, or in a new chat because the earlier one could not
+    /// be resumed, and why. Empty after a start that was asked for.
+    #[prost(string, tag = "4")]
+    pub note: ::prost::alloc::string::String,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListRunsRequest {
@@ -12748,7 +12756,8 @@ impl crate::rpc::Mesh {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("TestPush", &request)
     }
-    /// Start the first-run setup agent, or return the one that is running (a retired one is resumed): a lead agent in a
+    /// Start the first-run setup agent, or return the one that is running (a retired one is resumed, or, when it
+    /// can't be, a new one started; `fresh` always starts a new one): a lead agent in a
     /// run flagged `setup`, in a scratch repo of the host's own, that follows `protocol/SETUP.md` of the share folder.
     /// The apps call it once connected; `mesh setup` does the same.
     pub fn start_setup(&self, mut request: StartSetupRequest) -> crate::rpc::Call<StartSetupResponse> {
