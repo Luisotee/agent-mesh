@@ -101,7 +101,7 @@ func (d *Daemon) hkBuildCaches(ctx context.Context, apply bool) []*v1.Housekeepi
 		}
 		capGB := maxGB
 		if pressured {
-			capGB = max(2, maxGB/2)
+			capGB = fullDiskCap(maxGB)
 		}
 		s.enforceCap(ctx, dirs, int64(capGB)<<30)
 	}
@@ -181,7 +181,9 @@ func (s *cacheSweep) enforceCap(ctx context.Context, dirs []string, limit int64)
 		if c.newest.After(s.evictCutoff) {
 			break
 		}
-		if inUse, known := s.live.inUse(c.path); inUse || (!known && !c.profile) {
+		// Where open files can't be read, a program may still run from the folder: it waits a day.
+		inUse, known := s.live.inUse(c.path)
+		if inUse || (!known && (!c.profile || c.newest.After(s.evictCutoff.Add(-24*time.Hour)))) {
 			continue
 		}
 		if c.profile {
@@ -222,7 +224,7 @@ func (s *cacheSweep) collectCands(ctx context.Context, dir string, depth int, ou
 				total += fi.Size()
 			}
 		case len(cargoLocks(p)) > 0:
-			sz, newest := treeStats(ctx, p)
+			sz, newest := treeStats(ctx, p, s.removed)
 			total += sz
 			if sz > 0 {
 				*out = append(*out, cacheCand{path: p, profile: true, bytes: sz, newest: newest})
@@ -230,7 +232,7 @@ func (s *cacheSweep) collectCands(ctx context.Context, dir string, depth int, ou
 		case depth < 2 && holdsProfile(p, 2-depth):
 			total += s.collectCands(ctx, p, depth+1, out)
 		default:
-			sz, newest := treeStats(ctx, p)
+			sz, newest := treeStats(ctx, p, s.removed)
 			total += sz
 			if sz > 0 && filepath.Base(p) != "zig-global" {
 				*out = append(*out, cacheCand{path: p, profile: false, bytes: sz, newest: newest})
@@ -248,6 +250,9 @@ func (s *cacheSweep) evictProfile(ctx context.Context, dir string, bytes int64) 
 	defer release()
 	if inUse, _ := s.live.inUse(dir); inUse {
 		return false
+	}
+	if _, newest := treeStats(ctx, dir, s.removed); newest.After(s.evictCutoff) {
+		return false // a build ran in it since it was measured
 	}
 	if s.apply {
 		entries, err := os.ReadDir(dir)
@@ -269,10 +274,17 @@ func (s *cacheSweep) evictProfile(ctx context.Context, dir string, bytes int64) 
 	return true
 }
 
-func treeStats(ctx context.Context, root string) (bytes int64, newest time.Time) {
+// treeStats is the size and the newest change of a tree, without the parts in skip (what a dry run would have removed).
+func treeStats(ctx context.Context, root string, skip map[string]bool) (bytes int64, newest time.Time) {
 	seen := map[[2]uint64]bool{}
-	_ = filepath.WalkDir(root, func(_ string, e fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(root, func(p string, e fs.DirEntry, err error) error {
 		if err != nil || ctx.Err() != nil {
+			return nil
+		}
+		if skip[p] {
+			if e.IsDir() {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		fi, err := e.Info()

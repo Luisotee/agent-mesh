@@ -25,16 +25,9 @@ gradle_running() {
 
 # True when a remote release build is still running (even if it started hours ago).
 release_running() {
-  local p pid
+  local p
   for p in "$HOME"/agent-mesh-release/*/; do
-    p="${p%/}"
-    [ -d "$p" ] && [ ! -L "$p" ] || continue
-    if [ -f "$p/pid" ] && [ ! -f "$p/rc" ]; then
-      pid="$(cat "$p/pid" 2>/dev/null || true)"
-      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-        return 0
-      fi
-    fi
+    if [ ! -L "${p%/}" ] && release_builds "${p%/}"; then return 0; fi
   done
   return 1
 }
@@ -47,6 +40,14 @@ unused_days() {
 # Nothing in $1 changed for $2 minutes, and no process of this user has something in it open.
 unused_mins() {
   [ -z "$(find "$1" -mmin -"$2" -print -quit 2>&1)" ] && ! grep -qF -- "$1/" <<<"$open"
+}
+
+# The size limit $1 (GB) on a full disk: half of it, at least 2, never more than it was.
+full_cap() {
+  local half=$(($1 / 2))
+  [ "$half" -ge 2 ] || half=2
+  [ "$half" -le "$1" ] || half="$1"
+  echo "$half"
 }
 
 dir_kb() {
@@ -66,7 +67,7 @@ clean_profile() (
   if [ -e "$1/.cargo-build-lock" ]; then exec 7<"$1/.cargo-build-lock" && flock -n 7 || exit 0; fi
   if [ "$app_days" -gt 0 ] && unused_days "$1" "$app_days"; then
     find "$1" -mindepth 1 -maxdepth 1 ! -name '.cargo*-lock' -exec rm -rf -- {} +
-  elif [ -d "$1/incremental" ]; then
+  elif [ -d "$1/incremental" ] && [ $((app_days + app_max_gb)) -gt 0 ]; then
     # Cargo keeps old incremental sessions for days; the active build only needs the recent ones.
     for s in "$1"/incremental/*/; do
       [ -d "$s" ] || continue
@@ -129,8 +130,7 @@ clean_apps() {
   if [ "$app_max_gb" -gt 0 ]; then
     local cap_gb="$app_max_gb" total_kb=0 cap_kb
     if [ "$pressured" -eq 1 ]; then
-      cap_gb=$((app_max_gb / 2))
-      [ "$cap_gb" -ge 2 ] || cap_gb=2
+      cap_gb="$(full_cap "$app_max_gb")"
     fi
     cap_kb=$((cap_gb * 1048576))
     for dir in "$HOME"/.cache/agent-mesh-app-*/; do
@@ -187,49 +187,39 @@ clean_apps() {
   add_freed build_caches "$((before - after))"
 }
 
-# True when the release run $1 built and its files still wait to be fetched and signed (scripts/release.sh takes `out` away
-# after the signing): they stay for app_days, 0 for good.
-release_waits() {
-  [ -d "$1/out" ] && [ "$(cat "$1/rc" 2>/dev/null)" = 0 ] || return 1
-  [ "$app_days" -eq 0 ] || ! unused_days "$1/out" "$app_days"
+# True when the release run $1 still builds.
+release_builds() {
+  local pid
+  [ -f "$1/pid" ] && [ ! -f "$1/rc" ] || return 1
+  pid="$(cat "$1/pid" 2>/dev/null || true)"
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
 }
 
+# A failed or fetched run keeps its log and result for a look, the newest two; its source, output and temp files go at once.
 clean_release() {
-  local root="$HOME/agent-mesh-release" p pid before after
-  [ -d "$root" ] || return 0
+  local root="$HOME/agent-mesh-release" p sub before after kept=0
+  [ -d "$root" ] && [ "$app_days" -gt 0 ] || return 0
   before="$(dir_kb "$root")"
-  for p in "$root"/*/; do
-    p="${p%/}"
-    [ -d "$p" ] && [ ! -L "$p" ] || continue
-    [ "${p##*/}" != repo.git ] || continue
-    if [ -f "$p/pid" ] && [ ! -f "$p/rc" ]; then
-      pid="$(cat "$p/pid" 2>/dev/null || true)"
-      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then continue; fi
-    fi
-    for sub in src out tmp; do
-      if [ "$sub" = out ] && release_waits "$p"; then continue; fi
-      if [ -d "$p/$sub" ] && unused_mins "$p/$sub" "$grace_min"; then
-        rm -rf -- "${p:?}/${sub:?}"
-      fi
-    done
-  done
-  [ -d "$root/repo.git" ] && git -C "$root/repo.git" worktree prune 2>/dev/null || true
-  # Keep the newest two finished release metadata folders; drop older ones.
-  local kept=0
   while IFS= read -r p; do
     p="${p%/}"
-    [ -d "$p" ] && [ ! -L "$p" ] || continue
-    [ "${p##*/}" != repo.git ] || continue
-    if [ -f "$p/pid" ] && [ ! -f "$p/rc" ]; then
-      pid="$(cat "$p/pid" 2>/dev/null || true)"
-      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then continue; fi
+    [ -d "$p" ] && [ ! -L "$p" ] && [ "${p##*/}" != repo.git ] || continue
+    if release_builds "$p"; then continue; fi
+    if [ -d "$p/out" ] && [ "$(cat "$p/rc" 2>/dev/null)" = 0 ]; then
+      # Built, but not fetched and signed yet (scripts/release.sh removes `out` after the signing). Once too old it goes whole:
+      # with `started` and `rc` left, the same release would never build again.
+      if unused_days "$p/out" "$app_days"; then rm -rf -- "$p"; fi
+      continue
     fi
-    if release_waits "$p"; then continue; fi
     kept=$((kept + 1))
     if [ "$kept" -gt 2 ] && unused_mins "$p" "$grace_min"; then
       rm -rf -- "$p"
+      continue
     fi
+    for sub in src out tmp; do
+      if [ -d "$p/$sub" ] && unused_mins "$p/$sub" "$grace_min"; then rm -rf -- "${p:?}/${sub:?}"; fi
+    done
   done < <(ls -1dt "$root"/*/ 2>/dev/null || true)
+  [ -d "$root/repo.git" ] && git -C "$root/repo.git" worktree prune 2>/dev/null || true
   after="$(dir_kb "$root")"
   add_freed release "$((before - after))"
 }
@@ -254,8 +244,7 @@ clean_go() {
         [ "${full:-0}" -ge 92 ] && go_grace=10
       else
         go_grace=10
-        cap_gb=$((go_gb / 2))
-        [ "$cap_gb" -ge 2 ] || cap_gb=2
+        cap_gb="$(full_cap "$go_gb")"
       fi
     fi
     over=$(($(dir_kb "$cache") - cap_gb * 1048576))
@@ -297,11 +286,14 @@ clean_gradle() {
 
 # Reclaim one unlocked offload slot ($1=repo, $2=lockfile).
 clean_slot() (
-  local repo="$1" lock="$2" slot
+  local repo="$1" lock="$2" slot tmp
   slot="${lock##*/.slot-}"
   slot="${slot%.lock}"
   exec 8<"$lock" && flock -n 8 || exit 1
-  if [ -d "$repo/runs/.tmp-$slot" ]; then rm -rf -- "$repo/runs/.tmp-$slot"; fi
+  # The run's temp folder, by the link the run left (a short path: programs bind unix sockets in it).
+  tmp="$(readlink "$repo/runs/.tmp-$slot" 2>/dev/null)"
+  case "$tmp" in /var/tmp/mo.??????) if [ -d "$tmp" ] && [ ! -L "$tmp" ] && [ -O "$tmp" ]; then rm -rf -- "$tmp"; fi ;; esac
+  rm -f -- "$repo/runs/.tmp-$slot"
   if [ "$slot" != "0" ] && [ -d "$repo/runs/$slot" ]; then
     (
       exec 7>>"$repo/.repo.lock" && flock 7
@@ -340,7 +332,7 @@ clean_offload() {
           busy=1
         fi
       done
-      find "$repo/runs" -maxdepth 1 -name '.gates-*.tar' -mmin +60 -delete 2>/dev/null || true
+      find "$repo/runs" -maxdepth 1 \( -name '.gates-*.tar' -o -name '.started-*' \) -mmin +60 -delete 2>/dev/null || true
     fi
     # An unused repo mirror: drop after 7 days (1 day when pressured).
     if [ "$busy" -eq 0 ] && unused_days "$repo" "$mirror_days"; then
@@ -386,20 +378,6 @@ clean_tmp() {
   add_freed tmp "$freed_kb"
 }
 
-clean_scratch() {
-  local root="$HOME/.cache/agent-mesh-scratch" p sz freed_kb=0
-  [ -d "$root" ] && [ ! -L "$root" ] || return 0
-  for p in "$root"/*/; do
-    p="${p%/}"
-    [ -d "$p" ] && [ ! -L "$p" ] || continue
-    if unused_days "$p" 7; then
-      sz="$(dir_kb "$p")"
-      rm -rf -- "$p" 2>/dev/null && freed_kb=$((freed_kb + sz))
-    fi
-  done
-  add_freed remote_scratch "$freed_kb"
-}
-
 clean() {
   exec 9>>"$base/.clean.lock"
   flock -n 9 || return 0
@@ -420,7 +398,6 @@ clean() {
   clean_release
   clean_gradle
   clean_tmp
-  clean_scratch
   if command -v pnpm >/dev/null && ! release_running && [ -z "$(find "$base/.pnpm-pruned" -mtime -7 2>/dev/null)" ]; then
     # Told by the program: this script's own command line names pnpm too.
     if ! pgrep -u "$(id -u)" -f '^([^ ]*/)?(node [^ ]*/)?pnpm([.][cm]?js)?( |$)' >/dev/null; then
@@ -457,7 +434,7 @@ if [ "$need_clean" -eq 1 ]; then
     clean </dev/null >/dev/null 2>&1
   else
     export go_days go_gb app_days app_max_gb gradle_days tmp_hours line mode base
-    export -f used gradle_running release_running unused_days unused_mins dir_kb add_freed release_waits clean_profile evict_profile clean_apps clean_release clean_go clean_gradle clean_slot clean_offload clean_tmp clean_scratch clean
+    export -f used gradle_running release_running unused_days unused_mins full_cap dir_kb add_freed release_builds clean_profile evict_profile clean_apps clean_release clean_go clean_gradle clean_slot clean_offload clean_tmp clean
     setsid nohup nice -n 19 bash -c clean </dev/null >/dev/null 2>&1 &
   fi
 fi

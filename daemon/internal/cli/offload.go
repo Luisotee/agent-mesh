@@ -385,7 +385,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	}
 
 	// 3. Acquire the lowest free numbered worktree slot (runs/0, runs/1, ...) under flock for the entire run, check out
-	// sha at that stable path (so Go/Cargo/Gradle path-keyed caches hit), point TMPDIR inside runs/.tmp-<slot>, run the
+	// sha at that stable path (so Go/Cargo/Gradle path-keyed caches hit), point TMPDIR at a folder of the run (runs/.tmp-<slot> links to it), run the
 	// command with stdin-close process-group kill, archive gate files if clean, and clean/release the slot on exit.
 	real, rerr := filepath.EvalSymlinks(wd) // Getwd keeps $PWD's links, the repo's top is resolved
 	if rerr != nil {
@@ -411,7 +411,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		"  if flock -n 8; then slot=\"$n\"; break; fi\n" +
 		"done\n" +
 		"[ -n \"$slot\" ] || { echo 'mesh offload: all 32 slots busy' >&2; exit 195; }\n" +
-		"slot_dir=\"$base_dir/runs/$slot\"; slot_tmp=\"$base_dir/runs/.tmp-$slot\"; gates_tar=\"$base_dir/runs/.gates-" + id + ".tar\"\n" +
+		"slot_dir=\"$base_dir/runs/$slot\"; slot_tmp=\"\"; tmp_link=\"$base_dir/runs/.tmp-$slot\"; started=\"$base_dir/runs/.started-" + id + "\"; gates_tar=\"$base_dir/runs/.gates-" + id + ".tar\"\n" +
 		"cleanup_slot() {\n" +
 		"  cd \"$base_dir\" 2>/dev/null || true\n" +
 		"  if [ " + wantGates + " -eq 1 ] && [ -d \"$slot_dir\" ]; then\n" +
@@ -421,7 +421,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		"      tar -cf \"$gates_tar\" -C \"$gd\" $(cd \"$gd\" && ls gate-*.done 2>/dev/null) -C \"$cdg\" mesh-gates 2>/dev/null || rm -f \"$gates_tar\"\n" +
 		"    fi\n" +
 		"  fi\n" +
-		"  rm -rf \"$slot_tmp\" 2>/dev/null || true\n" +
+		"  if [ -n \"$slot_tmp\" ]; then rm -rf \"$slot_tmp\" 2>/dev/null; rm -f \"$tmp_link\"; fi\n" +
 		"  if [ \"$slot\" = \"0\" ]; then\n" +
 		"    chmod -R u+w \"$slot_dir\" 2>/dev/null || true\n" +
 		"    git -C \"$slot_dir\" clean -ffdx -q 2>/dev/null || true\n" +
@@ -441,14 +441,16 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		"  fi\n" +
 		"  git -C \"$base_dir/repo.git\" update-ref -d " + ref + " 2>/dev/null\n" +
 		"  gd=$(git -C \"$slot_dir\" rev-parse --absolute-git-dir) && rm -f \"$gd\"/gate-*.done\n" +
-		") && rm -rf \"$slot_tmp\" && mkdir -p \"$slot_tmp\" || exit 194\n" +
+		") || exit 194\n" +
+		// Under /var/tmp, not in the slot: a unix socket's path holds about 107 bytes. The link tells the cleaner whose it is.
+		"slot_tmp=$(mktemp -d /var/tmp/mo.XXXXXX) && ln -sfn \"$slot_tmp\" \"$tmp_link\" || exit 194\n" +
 		"export TMPDIR=\"$slot_tmp\" GOTMPDIR=\"$slot_tmp\" TEMP=\"$slot_tmp\" TMP=\"$slot_tmp\"\n" +
 		"cd \"$slot_dir\" && cd -- " + shQuote("./"+sub) + " || exit 196\n" +
 		"command -v " + shQuote(command[0]) + " >/dev/null 2>&1 || exit 197\n" +
-		"set +e\n" +
+		"set +e; : >\"$started\" || exit 194\n" +
 		"exec 3<&0; setsid bash -c " + shQuote(strings.Join(parts, " ")) + " 8>&- & pid=$!;\n" +
 		"( cat <&3 >/dev/null; kill -TERM -- -$pid 2>/dev/null; sleep 5; kill -KILL -- -$pid 2>/dev/null ) 8>&- & w=$!;\n" +
-		"wait $pid; rc=$?; kill $w 2>/dev/null; exit $rc"
+		"wait $pid; rc=$?; kill $w 2>/dev/null; [ $rc -ne 0 ] || rm -f \"$started\"; exit $rc"
 	hold, release, perr := os.Pipe() // a file, so ssh gets it as its stdin directly and Wait has no copier to wait for
 	if perr != nil {
 		return 0, "can't make a pipe (" + oneLine(perr.Error()) + ")"
@@ -456,9 +458,19 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	code, err := remote(script, hold, env.Stdout)
 	_ = hold.Close()
 	_ = release.Close()
-	switch {
-	case err != nil || code == 255:
+	if err != nil || code == 255 {
 		return 0, "the connection to " + host + " was lost"
+	}
+	began := code == 0
+	if !began { // the command may end with any code, those below too: the mark says whether it began
+		rc, merr := remote("rm "+dir+"/runs/.started-"+id+" 2>/dev/null", nil, io.Discard)
+		if merr != nil || rc == 255 {
+			return 0, "the connection to " + host + " was lost"
+		}
+		began = rc == 0
+	}
+	switch {
+	case began:
 	case code == 193:
 		return 0, "flock is not on " + host
 	case code == 194:
@@ -469,6 +481,8 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		return 0, "the folder is not on " + host
 	case code == 197:
 		return 0, command[0] + " is not on " + host
+	default:
+		return 0, fmt.Sprintf("can't prepare the run on %s (exit %d)", host, code)
 	}
 
 	// 4. Bring back a clean tree's gate markers and records, then clean the build host and update disk/ledger readings.

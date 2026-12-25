@@ -302,7 +302,7 @@ func (l livePaths) toolRunning(tool string) bool {
 
 // tmpSweepPass removes the leftover temp folders older than `housekeeping.tmp_sweep_hours` from $TMPDIR, /tmp and /var/tmp,
 // the transient ones older than `housekeeping.tmp_sweep_short_hours`, and the temp dirs of agents that are gone or stopped.
-func (d *Daemon) tmpSweepPass(ctx context.Context) {
+func (d *Daemon) tmpSweepPass(ctx context.Context, trigger string) {
 	r := d.store.Read(ctx)
 	hours, err := d.settingInt(r, "housekeeping.tmp_sweep_hours")
 	if err != nil {
@@ -362,7 +362,7 @@ func (d *Daemon) tmpSweepPass(ctx context.Context) {
 	}
 	if freedBytes > 0 && hkHome() != "" {
 		_ = hkclean.Append(d.paths.HousekeepingLog(), now, hkclean.Record{
-			At: now, Host: "local", Rule: "tmp", Path: os.TempDir(), Bytes: freedBytes, Trigger: "schedule",
+			At: now, Host: "local", Rule: "tmp", Path: os.TempDir(), Bytes: freedBytes, Trigger: trigger,
 		})
 	}
 }

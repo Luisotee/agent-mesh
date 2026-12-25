@@ -127,6 +127,9 @@ func (d *Daemon) diskPressured(r store.Reader) bool {
 	return false
 }
 
+// fullDiskCap is a cache's size limit (GB) on a full disk: half of it, at least 2, never more than it was.
+func fullDiskCap(gb int) int { return min(gb, max(2, gb/2)) }
+
 // RunHousekeeping runs every rule once now.
 func (d *Daemon) RunHousekeeping(ctx context.Context, _ *connect.Request[v1.RunHousekeepingRequest]) (*connect.Response[v1.RunHousekeepingResponse], error) {
 	hkMu.Lock()
@@ -818,7 +821,7 @@ func (d *Daemon) hkGoCache(ctx context.Context, apply bool) []*v1.HousekeepingIt
 	if d.diskPressured(r) {
 		grace = 10 * time.Minute
 		if capGB > 0 {
-			capGB = max(2, capGB/2)
+			capGB = fullDiskCap(capGB)
 		}
 	}
 	graceCutoff := now.Add(-grace)

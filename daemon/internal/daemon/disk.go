@@ -108,7 +108,7 @@ func (d *Daemon) diskAlertPass(ctx context.Context) {
 		// Room is needed now, not at the next pass; but never as the first pass of an install (housekeepingStart).
 		if w.key == "" && d.hkPassed.Load() {
 			d.goBG(func() {
-				d.tmpSweepPass(ctx)
+				d.tmpSweepPass(ctx, "disk_pressure")
 				d.housekeepingPassTrigger(ctx, "disk_pressure")
 			})
 		}

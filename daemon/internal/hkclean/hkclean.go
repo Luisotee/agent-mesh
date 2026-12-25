@@ -44,12 +44,8 @@ func (p Params) Vars() string {
 	if mode == "" {
 		mode = "post"
 	}
-	tmpHours := p.TmpHours
-	if tmpHours <= 0 {
-		tmpHours = 1
-	}
 	return fmt.Sprintf("go_days=%d go_gb=%d app_days=%d app_max_gb=%d gradle_days=%d tmp_hours=%d line=%d mode=%s\n",
-		p.GoDays, p.GoGB, p.AppDays, p.AppMaxGB, p.GradleDays, tmpHours, line, mode)
+		p.GoDays, p.GoGB, p.AppDays, p.AppMaxGB, p.GradleDays, p.TmpHours, line, mode)
 }
 
 var (
