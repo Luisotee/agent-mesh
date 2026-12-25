@@ -126,8 +126,8 @@ export function statusOf(a: Agent, v: View | undefined, lead: boolean): Status {
   return { badge, working }
 }
 
-/** Whether a lead or anyone of its team works. */
-export const teamWorks = (l: Lead, lists: Lists): boolean => leadAgents(l).some((a) => statusOf(a, lists.views[a.id], a === l.agent).working)
+/** Whether a lead or anyone of its team works; what an agent left running after its report doesn't count. */
+export const teamWorks = (l: Lead, lists: Lists): boolean => leadAgents(l).some((a) => !lists.views[a.id]?.leftover && statusOf(a, lists.views[a.id], a === l.agent).working)
 
 /** What a lead is at, as its badge says it; its team's work counts as its own. */
 export type LeadAt = 'asks' | 'failed' | 'working' | 'held' | 'waiting' | 'idle'

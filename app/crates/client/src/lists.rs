@@ -115,6 +115,8 @@ pub struct AgentView {
     /// Nothing of it runs or is about to, it waits for nothing and has no task it hasn't reported on: what it did before is
     /// all there is. Only then is it done, or merged.
     pub rests: bool,
+    /// Idle after its report with a job of its own still running: no work its lead waits for.
+    pub leftover: bool,
 }
 
 /// A worker of a run, with its read-only agents folded into it and the workers it started under it.
@@ -689,6 +691,7 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
             let view = AgentView {
                 cut_short,
                 rests,
+                leftover: a.state() == AgentState::Idle && wait.is_some_and(|w| w.reported),
                 short_name: words::short_name(a),
                 stage,
                 note: note(stage, a, &f),

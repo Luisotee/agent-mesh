@@ -28,6 +28,8 @@ export interface View {
   cutShort: boolean
   /** Nothing of it runs or is about to, it waits for nothing and has no task it hasn't reported on: what it did before is all there is. Only then is it done, or merged. */
   rests: boolean
+  /** Idle after its report with a job of its own still running: no work its lead waits for. */
+  leftover: boolean
 }
 
 export interface Worker {
@@ -213,6 +215,7 @@ function viewsOf(s: HostState): Record<string, View> {
       stage: stageOf(a, f, rests),
       bucket: bucketOf(a, !!f.ask || !!f.prompt, prs, goesOn, rests),
       rests,
+      leftover: idle && !!wait?.reported,
       // The host counts those too that wait for something themselves.
       workers: Math.max(mine.size, wait?.kind === AgentWaitKind.AGENTS ? wait.count : 0),
       // Without the run's messages nobody knows whether it reported.
