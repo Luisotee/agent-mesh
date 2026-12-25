@@ -147,7 +147,7 @@ impl Shell {
             (open, over) => t!("{open} of {total} open", open = open, total = open + over),
         };
         let done = (!over.is_empty()).then(|| {
-            let words = lang::tr(&ended_words(over.len(), over.iter().filter(|t| t.word == "Failed").count())).into_owned();
+            let words = ended_words(over.len(), over.iter().filter(|t| t.word == "Failed").count());
             let fold = self.fold("tasks-done", words, cx);
             let rows = self.folded(
                 "tasks-done",

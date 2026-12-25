@@ -198,7 +198,7 @@ impl Shell {
                             .items_center()
                             .text_size(px(13.))
                             .text_color(rail.muted)
-                            .child(div().max_w_full().child(why))
+                            .child(div().max_w_full().child(agent_mesh_client::lang::tr(why).into_owned()))
                             .children(look)
                             .children(over)
                             .child(
@@ -526,7 +526,7 @@ impl Shell {
         let lead = self.nav.agent.is_none();
         let status = look::status(agent, Some(view), lead);
         if status.working {
-            let now = if view.note.is_empty() { view.status.clone() } else { view.note.clone() };
+            let now = agent_mesh_client::lang::tr(if view.note.is_empty() { &view.status } else { &view.note }).into_owned();
             return Some(
                 h_flex()
                     .ml(px(45.))

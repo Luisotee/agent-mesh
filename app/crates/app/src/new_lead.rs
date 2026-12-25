@@ -21,7 +21,6 @@ use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 use agent_mesh_client::t;
 
-/// What the empty box of a new lead says.
 /// What an empty box for a new lead asks for.
 pub fn ask() -> &'static str {
     t!("Describe the task")

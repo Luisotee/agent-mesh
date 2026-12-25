@@ -105,7 +105,8 @@ impl Client {
                 Some(distro) => {
                     let port = probe(distro).await.port().ok_or_else(|| Error::unreachable(t!("the daemon in {distro} isn't ready: look again", distro = distro)))?;
                     let link = pair_in(distro, port).await?;
-                    redeem(&link, "", &format!("Desktop ({})", computer_name()), &client.config().data_dir.join("redeem.key")).await?
+                    let device = t!("Desktop ({name})", name = computer_name());
+                    redeem(&link, "", &device, &client.config().data_dir.join("redeem.key")).await?
                 }
             };
             client.add(host).await

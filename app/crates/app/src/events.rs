@@ -43,9 +43,9 @@ impl Shell {
         let trusts = link.trusts();
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (client, link) = (client.clone(), link.clone());
-            let shown = v_flex().gap(px(8.)).child(t!("This link came from outside the app. Pair only if you made it or trust who did.")).children(
-                trusts.iter().map(|(what, value)| v_flex().child(div().text_size(px(12.)).child(*what)).child(div().font_family(crate::theme::MONO).text_size(px(12.)).child(value.clone()))),
-            );
+            let shown = v_flex().gap(px(8.)).child(t!("This link came from outside the app. Pair only if you made it or trust who did.")).children(trusts.iter().map(|(what, value)| {
+                v_flex().child(div().text_size(px(12.)).child(agent_mesh_client::lang::tr(what).into_owned())).child(div().font_family(crate::theme::MONO).text_size(px(12.)).child(value.clone()))
+            }));
             dialog.title(t!("Pair with {name}?", name = name)).description(shown).confirm().ok_text(t!("Pair")).on_ok(move |_, window, cx| {
                 let call = client.pair(link.clone(), "", "");
                 window

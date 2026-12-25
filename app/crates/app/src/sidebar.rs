@@ -479,7 +479,7 @@ impl Shell {
             return Vec::new();
         }
         let count = done.len();
-        let words = lang::tr(&ended_words(count, done.iter().filter(|a| self.ended_as(a).0 == "Failed").count())).into_owned(); // lang:ok compared
+        let words = ended_words(count, done.iter().filter(|a| self.ended_as(a).0 == "Failed").count()); // lang:ok compared
         let shown = self.unfolded.get(run).copied();
         let chevron = if shown.is_some() { IconName::ChevronDown } else { IconName::ChevronRight };
         let mut nodes = vec![self.slim_node(run, format!("done-{run}"), Some(chevron), words, if shown.is_some() { 0 } else { DONE_STEP }, cx)];

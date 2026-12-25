@@ -7,6 +7,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::en;
+use crate::lang::tr;
 use crate::models::cli_name;
 use crate::proto::Setting;
 use crate::t;
@@ -155,7 +156,9 @@ fn cli(s: &Setting) -> Option<&'static str> {
 }
 
 fn found(s: &Setting, words: &[String]) -> bool {
-    let text = format!("{}\n{}\n{}", label(s), s.schema.as_ref().map_or("", |s| &s.summary), s.key).to_lowercase();
+    let (name, summary) = (label(s), s.schema.as_ref().map_or("", |s| &s.summary));
+    // Both as written and as shown.
+    let text = format!("{name}\n{summary}\n{}\n{}\n{}", tr(name), tr(summary), s.key).to_lowercase();
     words.iter().all(|w| text.contains(w))
 }
 

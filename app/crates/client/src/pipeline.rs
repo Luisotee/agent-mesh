@@ -139,7 +139,6 @@ fn task(a: &OverviewAgent, said: Option<&str>, rests: bool, repo: &str) -> Task 
         }
         // Done with its pull request open: ready for the lead to merge, unless its checks say otherwise.
         AgentStage::Done | AgentStage::Unspecified => {
-            out.doing = if checks.is_empty() { format!("#{number}") } else { en!("#{number} · checks {checks}", number = number, checks = checks) };
             let (at, word) = match checks {
                 "failing" => (CHECKS, en!("Checks failing")),
                 "pending" => (CHECKS, en!("Checks")),
@@ -147,12 +146,13 @@ fn task(a: &OverviewAgent, said: Option<&str>, rests: bool, repo: &str) -> Task 
             };
             out.word = word.into();
             // The agent's own word stands beside its title, so what its pull request waits for goes in the line.
-            if !a.reviewed {
-                out.doing = en!("{line} · not reviewed", line = std::mem::take(&mut out.doing));
-            } else if at == MERGE {
-                out.doing =
-                    if word == "Held by you" { en!("{line} · held by you", line = std::mem::take(&mut out.doing)) } else { en!("{line} · ready to merge", line = std::mem::take(&mut out.doing)) };
-            }
+            let tail = match () {
+                () if !a.reviewed => Tail::NotReviewed,
+                () if at != MERGE => Tail::None,
+                () if word == "Held by you" => Tail::Held,
+                () => Tail::Ready,
+            };
+            out.doing = done_line(number, checks, tail);
             at
         }
     };
@@ -177,6 +177,28 @@ fn asks(p: &PendingPermission) -> String {
         Some(q) => line(&[&q.question]),
         None if p.summary.is_empty() => p.tool.clone(),
         None => line(&[&format!("{}: {}", p.tool, p.summary)]),
+    }
+}
+
+/// What a finished agent's pull request still waits for.
+enum Tail {
+    None,
+    NotReviewed,
+    Held,
+    Ready,
+}
+
+/// The line of a finished agent's pull request, each a whole text so it can be translated.
+fn done_line(number: impl std::fmt::Display, checks: &str, tail: Tail) -> String {
+    match (checks.is_empty(), tail) {
+        (true, Tail::None) => format!("#{number}"),
+        (true, Tail::NotReviewed) => en!("#{number} · not reviewed", number = number),
+        (true, Tail::Held) => en!("#{number} · held by you", number = number),
+        (true, Tail::Ready) => en!("#{number} · ready to merge", number = number),
+        (false, Tail::None) => en!("#{number} · checks {checks}", number = number, checks = checks),
+        (false, Tail::NotReviewed) => en!("#{number} · checks {checks} · not reviewed", number = number, checks = checks),
+        (false, Tail::Held) => en!("#{number} · checks {checks} · held by you", number = number, checks = checks),
+        (false, Tail::Ready) => en!("#{number} · checks {checks} · ready to merge", number = number, checks = checks),
     }
 }
 

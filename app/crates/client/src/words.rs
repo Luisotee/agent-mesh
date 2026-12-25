@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::lists::{Exit, Stage, exit_of, is_alive, is_lead, is_standby_planner};
 use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, Message};
 use crate::state::HostState;
-use crate::{en, t};
+use crate::{en, t, tn};
 
 /// A repo's folder name.
 pub fn repo_name(repo: &str) -> &str {
@@ -308,9 +308,9 @@ pub fn ended_words(ended: usize, failed: usize) -> String {
     let done = ended - failed;
     match (done, failed) {
         (0, 0) => String::new(),
-        (done, 0) => en!("{done} done", done = done),
-        (0, failed) => en!("{failed} failed", failed = failed),
-        (done, failed) => en!("{done} done, {failed} failed", done = done, failed = failed),
+        (done, 0) => tn!("{n} done", "{n} done", done),
+        (0, failed) => tn!("{n} failed", "{n} failed", failed),
+        (done, failed) => t!("{done} done, {failed} failed", done = done, failed = failed),
     }
 }
 

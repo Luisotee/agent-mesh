@@ -131,7 +131,7 @@ impl Shell {
             fields.push(Field::pick("pick", t!("Start from"), refs).at(if listed { more.base.clone() } else { String::new() }));
             fields.push(Field::line("ref", t!("Or another ref"), if listed { String::new() } else { more.base.clone() }).placeholder("origin/feature-x"));
         }
-        fields.extend(flags.iter().map(|&(flag, what)| Field::switch(flag, format!("{what} ({flag})"), args.iter().any(|a| a == flag))));
+        fields.extend(flags.iter().map(|&(flag, what)| Field::switch(flag, format!("{} ({flag})", lang::tr(what)), args.iter().any(|a| a == flag))));
         let typed: Vec<String> = args.iter().filter(|a| !flags.iter().any(|f| f.0 == *a)).cloned().collect();
         // Arguments are one CLI's own: none to offer while the pick is not known.
         if !kind.is_empty() {

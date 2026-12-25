@@ -169,7 +169,9 @@ fn table_row(label: Div, q: &Quota, rail: &Rail) -> Div {
             let gap = q.gap(span);
             let row = h_flex().h(px(20.)).gap(px(6.)).items_center().child(h_flex().w(px(20.)).justify_center().child(div().w(px(8.)).h(px(1.5)).rounded_full().bg(rail.muted)));
             return cell().child(
-                row.id(SharedString::from(format!("gap-{}-{}-{span:?}", q.name, q.account))).tip(gap.about).child(div().text_size(px(11.)).text_color(rail.muted).whitespace_nowrap().child(gap.word)),
+                row.id(SharedString::from(format!("gap-{}-{}-{span:?}", q.name, q.account)))
+                    .tip(lang::tr(&gap.about).into_owned())
+                    .child(div().text_size(px(11.)).text_color(rail.muted).whitespace_nowrap().child(lang::tr(gap.word).into_owned())),
             );
         };
         // The CLI's own words ("1h") where it gives no time.

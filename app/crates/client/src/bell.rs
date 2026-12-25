@@ -58,7 +58,7 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, read:
         ids.extend(state.lists.agents.iter().filter(|(_, v)| v.stage == Some(Stage::NeedsYou)).map(|(id, _)| id.as_str()));
         for agent in ids.iter().filter_map(|id| state.agents.get(*id)) {
             let at = millis(agent.last_activity);
-            let body = state.lists.agents.get(&agent.id).map(|v| words::named(state, &v.note)).unwrap_or_default();
+            let body = state.lists.agents.get(&agent.id).map(|v| words::named(state, &lang::tr(&v.note))).unwrap_or_default();
             out.waiting.push(Line { host: host.to_owned(), agent: agent.id.clone(), at, minutes: ago(state, at), seq: 0, kind: "needs".into(), title: words::title_of(state, agent), body, count: 1 });
         }
         let Some(since) = read.get(host).copied() else { continue };
