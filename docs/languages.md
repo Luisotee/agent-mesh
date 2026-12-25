@@ -1,6 +1,6 @@
 # Languages
 
-The interfaces (the desktop app, the browser client, the Android app, the landing page) speak the device's language when they carry it, and English otherwise. **No translation is carried yet**: the mechanism is in, and texts are being marked (`shared/lang/todo.txt` lists the files still to do).
+The interfaces (the desktop app, the browser client, the Android app, the landing page) speak the device's language when they carry it, and English otherwise. **The catalogs are still empty**: the mechanism is in, and texts are being marked (`shared/lang/todo.txt` lists the files still to do).
 
 Carried when done: English and Simplified Chinese, Traditional Chinese, Japanese, Korean, Vietnamese, Indonesian, Brazilian Portuguese, Spanish, French, German, Italian, Dutch, Swedish, Russian, Polish, Ukrainian, Czech, Slovak, Hungarian, Romanian, Bulgarian, Greek and Turkish. Right-to-left languages and Thai are not: our layouts do not mirror yet, and the desktop toolkit cannot wrap Thai.
 
@@ -47,5 +47,9 @@ scripts/lang.py glossary <tag>     # the glossary's words for a language
 
 One model drafts each text from the English, the code around it and the glossary, and a model of another family corrects the draft; a label much longer than its English is asked for shorter. A text that deletes, approves, allows, pays or stops is also translated back and compared: one that still differs after a retry stays in English, listed under `english` in its catalog. `lang.py check`'s rules hold for every answer (placeholders, no markup or link).
 
-`shared/lang/glossary.json` holds the words that are never translated and one word a language for each of the mesh's own terms and states. A better wording of a text goes in `shared/lang/fixed/<tag>.json`, in a catalog's shape: it wins over the catalog, and no run overwrites it.
+`shared/lang/glossary.json` holds the words that are never translated and one word a language for each of the mesh's own terms and states. A better wording of a text goes in `shared/lang/fixed/<tag>.json`, in a catalog's shape, and `scripts/lang.py fixed` copies it into the catalog (the check asks for it): it wins over the models, and no run overwrites it.
+
+## Choosing a language
+
+A device speaks its system's language when the app carries it, else English; one that reads English before anything else stays in English. The user can pick another, **kept on the device, not on a host**: `LANGUAGES` and the chooser are in each loader (`chooseLanguage` in `web/src/lang.ts`, which reloads the page, and `lang/Lang.kt`, the system's per-app language on Android 13 and later; `lang::choose` in Rust).
 

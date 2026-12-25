@@ -270,6 +270,25 @@ def save(path: Path, catalog: dict) -> None:
     path.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
+def apply_fixed(catalog: dict, tag: str) -> None:
+    """A person's wording (`fixed/<tag>.json`) takes the model's place: the apps read the catalog alone."""
+    fixed = load(lang.LANG / "fixed" / f"{tag}.json")
+    for section in ("texts", "patterns"):
+        for key, value in fixed.get(section, {}).items():
+            catalog.setdefault(section, {})[key] = value
+            if key in catalog.get("english", []):
+                catalog["english"].remove(key)
+
+
+def fixed(tags: list[str]) -> int:
+    """Copy the corrections into the catalogs; no model is asked."""
+    for tag in tags:
+        catalog = load(lang.LANG / f"{tag}.json")
+        apply_fixed(catalog, tag)
+        save(lang.LANG / f"{tag}.json", catalog)
+    return 0
+
+
 def translate(tags: list[str], texts: list[lang.Text], out: Path, draft: str, check: str, prune: bool) -> int:
     items = items_of(texts)
     keys = {i["key"] for i in items}
@@ -282,7 +301,8 @@ def translate(tags: list[str], texts: list[lang.Text], out: Path, draft: str, ch
             for section in ("texts", "patterns"):
                 catalog[section] = {k: v for k, v in catalog.get(section, {}).items() if k in keys}
             catalog["english"] = [k for k in catalog.get("english", []) if k in keys]
-        done = have(catalog) | have(load(lang.LANG / "fixed" / f"{tag}.json"))
+        apply_fixed(catalog, tag)
+        done = have(catalog)
         todo = [i for i in items if i["key"] not in done]
         print(f"{tag}: {len(todo)} to translate", flush=True)
         run = Run(tag, draft, check)
@@ -296,7 +316,7 @@ def translate(tags: list[str], texts: list[lang.Text], out: Path, draft: str, ch
             catalog.setdefault("english", []).extend(english)
             save(path, catalog)
         save(path, catalog)
-        if left := [i["key"] for i in items if i["key"] not in have(catalog) | done]:
+        if left := [i["key"] for i in items if i["key"] not in have(catalog)]:
             print(f"{tag}: {len(left)} got no usable translation; run again")
     return 0
 
@@ -306,7 +326,7 @@ def missing(tags: list[str], texts: list[lang.Text]) -> int:
     bad = 0
     for tag in tags:
         catalog = load(lang.LANG / f"{tag}.json")
-        gaps = keys - have(catalog) - have(load(lang.LANG / "fixed" / f"{tag}.json"))
+        gaps = keys - have(catalog)
         for key in catalog.get("english", []):
             print(f"{tag}: stays English: {key!r}")
         if gaps:

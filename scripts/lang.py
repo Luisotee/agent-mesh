@@ -8,6 +8,7 @@
     scripts/lang.py translate <tag>...|all          # models fill the catalogs: [--texts <texts.json>] [--out <dir>]
     scripts/lang.py glossary <tag>...               # models propose the glossary's words for a language
     scripts/lang.py missing [<tag>...]              # what a catalog lacks; exit 1 when anything does
+    scripts/lang.py fixed [<tag>...]                # copy the corrections of shared/lang/fixed/ into the catalogs
   `translate` and `glossary` take --draft and --check: what `mesh llm` picks each with ("--kind claude --tier strong").
 
 A text is marked where it is written: `t!("…")` (Rust), `t('…')` / `t("…")` (TypeScript, Kotlin); `tn` for plurals;
@@ -551,6 +552,10 @@ def catalog_faults() -> list[str]:
                         why = bad_translation(english.replace("{n}", ""), form.replace("{n}", ""))
                     if why:
                         faults.append(f"{path.relative_to(ROOT).as_posix()}: {english!r} {why}")
+        if path.parent.name == "fixed":
+            used = json.loads((LANG / path.name).read_text(encoding="utf-8")) if (LANG / path.name).exists() else {}
+            faults += [f"{path.relative_to(ROOT).as_posix()}: {key!r} is not in the catalog yet: run scripts/lang.py fixed"
+                       for section in ("texts", "patterns") for key, value in data.get(section, {}).items() if used.get(section, {}).get(key) != value]
     return faults
 
 
@@ -618,7 +623,7 @@ def main(argv: list[str]) -> int:
     elif command == "todo" and not rest:
         write_todo()
         return 0
-    elif command in ("translate", "glossary", "missing"):
+    elif command in ("translate", "glossary", "missing", "fixed"):
         return models(command, rest)
     print(__doc__, file=sys.stderr)
     return 2
@@ -637,13 +642,15 @@ def models(command: str, rest: list[str]) -> int:
             opts[a] = next(args, "")
         else:
             tags.append(a)
-    if tags == ["all"] or (command == "missing" and not tags):
+    if tags == ["all"] or (command in ("missing", "fixed") and not tags):
         tags = list(lang_translate.TAGS)
     if not tags or any(t not in lang_translate.TAGS for t in tags):
         print(f"lang.py: name languages among {', '.join(lang_translate.TAGS)}", file=sys.stderr)
         return 2
     if command == "glossary":
         return lang_translate.glossary(tags, opts["--draft"], opts["--check"])
+    if command == "fixed":
+        return lang_translate.fixed(tags)
     texts = [Text(**t) for t in json.loads(Path(opts["--texts"]).read_text(encoding="utf-8"))] if opts["--texts"] else all_texts(list(PARTS))
     if command == "missing":
         return lang_translate.missing(tags, texts)

@@ -7,14 +7,46 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Display;
+use std::path::Path;
 use std::sync::{Mutex, PoisonError, RwLock};
 
 use icu_locale_core::Locale;
 use icu_plurals::{PluralCategory, PluralRules};
 use serde::Deserialize;
 
-/// Each language the app carries, as `(tag, shared/lang/<tag>.json)`.
-const CATALOGS: &[(&str, &str)] = &[];
+macro_rules! carried {
+    ($($tag:literal $name:literal,)*) => {
+        /// The languages beside English, each with its own name for a picker.
+        pub const LANGUAGES: &[(&str, &str)] = &[$(($tag, $name)),*];
+        const CATALOGS: &[(&str, &str)] = &[$(($tag, include_str!(concat!("../../../../shared/lang/", $tag, ".json")))),*];
+    };
+}
+
+carried! {
+    "zh-Hans" "简体中文",
+    "zh-Hant" "繁體中文",
+    "ja" "日本語",
+    "ko" "한국어",
+    "vi" "Tiếng Việt",
+    "id" "Bahasa Indonesia",
+    "pt-BR" "Português (Brasil)",
+    "es" "Español",
+    "fr" "Français",
+    "de" "Deutsch",
+    "it" "Italiano",
+    "nl" "Nederlands",
+    "sv" "Svenska",
+    "ru" "Русский",
+    "pl" "Polski",
+    "uk" "Українська",
+    "cs" "Čeština",
+    "sk" "Slovenčina",
+    "hu" "Magyar",
+    "ro" "Română",
+    "bg" "Български",
+    "el" "Ελληνικά",
+    "tr" "Türkçe",
+}
 
 /// One translation, or a plural's translation per category ("one", "few", "many", "other").
 #[derive(Deserialize)]
@@ -50,6 +82,43 @@ pub fn init() {
             return;
         }
     }
+}
+
+/// The language picked on this computer: `en` or a tag of [`LANGUAGES`], none when it follows the system's. It is kept
+/// in the app's own folder, not on a host: one host serves computers that may differ.
+pub fn chosen(data_dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(data_dir.join("language")).ok()?;
+    let tag = text.trim();
+    (tag == "en" || LANGUAGES.iter().any(|(t, _)| *t == tag)).then(|| tag.to_owned())
+}
+
+/// Speak the language picked on this computer, over the system's that [`init`] took.
+pub fn restore(data_dir: &Path) {
+    if let Some(tag) = chosen(data_dir) {
+        set(Some(&tag));
+    }
+}
+
+/// Keep `tag` as this computer's language (none: the system's again) and speak it now.
+pub fn choose(data_dir: &Path, tag: Option<&str>) -> std::io::Result<()> {
+    let file = data_dir.join("language");
+    match tag {
+        Some(tag) => {
+            std::fs::create_dir_all(data_dir)?;
+            std::fs::write(file, tag)?;
+            set(Some(tag));
+        }
+        None => {
+            if let Err(e) = std::fs::remove_file(file)
+                && e.kind() != std::io::ErrorKind::NotFound
+            {
+                return Err(e);
+            }
+            set(None);
+            init();
+        }
+    }
+    Ok(())
 }
 
 /// Speak `tag`, or English when there is no catalog of it; whether there was one.
@@ -95,8 +164,9 @@ pub fn supported(locale: &str) -> Option<&'static str> {
         let traditional = parts.any(|p| ["Hant", "TW", "HK", "MO"].iter().any(|t| p.eq_ignore_ascii_case(t)));
         return Some(if traditional { "zh-Hant" } else { "zh-Hans" });
     }
-    const TAGS: [&str; 21] = ["ja", "ko", "vi", "id", "pt-BR", "es", "fr", "de", "it", "nl", "sv", "ru", "pl", "uk", "cs", "sk", "hu", "ro", "bg", "el", "tr"];
-    TAGS.into_iter().find(|t| t.split('-').next() == Some(language.as_str()))
+    // The old code for Indonesian, which some systems still give.
+    let language = if language == "in" { "id".to_owned() } else { language };
+    LANGUAGES.iter().map(|(t, _)| *t).find(|t| t.split('-').next() == Some(language.as_str()))
 }
 
 /// The translation of the text a catalog holds under `key`.

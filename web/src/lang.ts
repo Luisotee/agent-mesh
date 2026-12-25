@@ -16,6 +16,58 @@ interface Catalog {
   patterns?: Record<string, Value>
 }
 
+/** The languages a picker offers, each by its own name. */
+export const LANGUAGES: readonly (readonly [string, string])[] = [
+  ['en', 'English'],
+  ['zh-Hans', '简体中文'],
+  ['zh-Hant', '繁體中文'],
+  ['ja', '日本語'],
+  ['ko', '한국어'],
+  ['vi', 'Tiếng Việt'],
+  ['id', 'Bahasa Indonesia'],
+  ['pt-BR', 'Português (Brasil)'],
+  ['es', 'Español'],
+  ['fr', 'Français'],
+  ['de', 'Deutsch'],
+  ['it', 'Italiano'],
+  ['nl', 'Nederlands'],
+  ['sv', 'Svenska'],
+  ['ru', 'Русский'],
+  ['pl', 'Polski'],
+  ['uk', 'Українська'],
+  ['cs', 'Čeština'],
+  ['sk', 'Slovenčina'],
+  ['hu', 'Magyar'],
+  ['ro', 'Română'],
+  ['bg', 'Български'],
+  ['el', 'Ελληνικά'],
+  ['tr', 'Türkçe'],
+]
+
+/** Where this browser's own choice is kept: the language is the device's, not a host's. */
+const CHOICE = 'agent-mesh.language'
+
+/** The language picked in this browser, or null when it follows the browser's. */
+export function chosenLanguage(): string | null {
+  try {
+    const tag = localStorage.getItem(CHOICE)
+    return LANGUAGES.some(([t]) => t === tag) ? tag : null
+  } catch {
+    return null // storage is blocked: the browser's language
+  }
+}
+
+/** Keep `tag` (null: the browser's language again) and draw the page in it, which takes a reload. */
+export function chooseLanguage(tag: string | null): void {
+  try {
+    if (tag === null) localStorage.removeItem(CHOICE)
+    else localStorage.setItem(CHOICE, tag)
+  } catch {
+    return // storage is blocked: a reload would change nothing
+  }
+  location.reload()
+}
+
 // One language is fetched, when it is used.
 const files = import.meta.glob<Catalog>(['../../shared/lang/*.json', '!../../shared/lang/glossary.json'], { import: 'default' })
 
@@ -39,12 +91,13 @@ function supported(tag: string, carried: string[]): string | undefined {
   return carried.find((c) => c.split('-')[0] === (base === 'in' ? 'id' : base))
 }
 
-/** Load the browser's language, else stay English. Called before the page is drawn. */
+/** Load the picked language, else the browser's, else stay English. Called before the page is drawn. */
 export async function loadLanguage(): Promise<void> {
   const carried = new Map(Object.keys(files).map((path) => [path.slice(path.lastIndexOf('/') + 1, -'.json'.length), files[path]!]))
   const tags = [...carried.keys()]
   let found: string | undefined
-  for (const wanted of navigator.languages) {
+  const picked = chosenLanguage()
+  for (const wanted of picked ? [picked] : navigator.languages) {
     // A browser that reads English before anything else wants English.
     if (/^en\b/i.test(wanted)) break
     found = supported(wanted, tags)

@@ -1,8 +1,11 @@
 package dev.agentmesh.android.lang
 
+import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Resources
 import android.icu.text.PluralRules
+import android.os.Build
+import android.os.LocaleList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -39,9 +42,63 @@ private val PLACEHOLDER = Regex("\\{(\\w+)\\}")
 /** Compose reads it as state: a change of language draws the screens again. */
 private var catalog by mutableStateOf<Catalog?>(null)
 
-private val CARRIED = listOf(
-    "zh-Hans", "zh-Hant", "ja", "ko", "vi", "id", "pt-BR", "es", "fr", "de", "it", "nl", "sv", "ru", "pl", "uk", "cs", "sk", "hu", "ro", "bg", "el", "tr",
+/** The languages a picker offers, each by its own name. */
+val LANGUAGES: List<Pair<String, String>> = listOf(
+    "en" to "English",
+    "zh-Hans" to "简体中文",
+    "zh-Hant" to "繁體中文",
+    "ja" to "日本語",
+    "ko" to "한국어",
+    "vi" to "Tiếng Việt",
+    "id" to "Bahasa Indonesia",
+    "pt-BR" to "Português (Brasil)",
+    "es" to "Español",
+    "fr" to "Français",
+    "de" to "Deutsch",
+    "it" to "Italiano",
+    "nl" to "Nederlands",
+    "sv" to "Svenska",
+    "ru" to "Русский",
+    "pl" to "Polski",
+    "uk" to "Українська",
+    "cs" to "Čeština",
+    "sk" to "Slovenčina",
+    "hu" to "Magyar",
+    "ro" to "Română",
+    "bg" to "Български",
+    "el" to "Ελληνικά",
+    "tr" to "Türkçe",
 )
+
+private val CARRIED = LANGUAGES.map { it.first }.filter { it != "en" }
+
+private const val CHOICE = "language"
+
+private fun prefs(context: Context) = context.getSharedPreferences("language", Context.MODE_PRIVATE)
+
+/**
+ * The language picked for this app, or null when it follows the system's. Android 13 and later keep it themselves (and
+ * show it in the system's settings); before that the app does. It is the device's, never a host's.
+ */
+fun chosenLanguage(context: Context): String? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val own = context.getSystemService(LocaleManager::class.java).applicationLocales
+        return if (own.isEmpty) null else own[0].let { if (it.language == "en") "en" else supported(it) }
+    }
+    return prefs(context).getString(CHOICE, null)?.takeIf { tag -> LANGUAGES.any { it.first == tag } }
+}
+
+/** Keep [tag] as the app's language (null: the system's again) and draw it. */
+fun chooseLanguage(context: Context, tag: String?) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        // The system then tells the app its configuration changed, and it loads there.
+        context.getSystemService(LocaleManager::class.java).applicationLocales =
+            if (tag == null) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+        return
+    }
+    prefs(context).edit().apply { if (tag == null) remove(CHOICE) else putString(CHOICE, tag) }.apply()
+    loadLanguage(context)
+}
 
 /** The app's language for one of the system's, when the app carries it. */
 private fun supported(locale: Locale): String? {
@@ -51,9 +108,10 @@ private fun supported(locale: Locale): String? {
     return CARRIED.firstOrNull { it.substringBefore('-') == language }
 }
 
-/** Speak the system's language, when the app carries it. */
+/** Speak the picked language, else the system's, when the app carries it. */
 fun loadLanguage(context: Context) {
-    val wanted = Resources.getSystem().configuration.locales
+    val system = Resources.getSystem().configuration.locales
+    val wanted = chosenLanguage(context)?.let { LocaleList.forLanguageTags(it) } ?: system
     var found: Catalog? = null
     for (i in 0 until wanted.size()) {
         val locale = wanted[i]
