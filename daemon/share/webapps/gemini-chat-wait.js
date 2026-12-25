@@ -20,6 +20,7 @@
 const WINDOW_MS = 240000; // one call's wait
 const CAP_MIN = 25; // everything together: timeout
 const QUIET_MS = 120000; // a page unchanged this long: reload once, then keep waiting
+const LIMIT_MS = 20000; // the app's limit notice, with nothing being written, stands this long: limit
 
 const clock = () => page.evaluate(() => Date.now());
 const readFile = async (p) => {
@@ -48,7 +49,7 @@ const key = file + '|' + (turn.chat || '') + '|' + (turn.sent ? '1' : '0');
 
 let t = await clock();
 if (!state.chatWait || state.chatWait.key !== key) {
-  state.chatWait = { key, t0: t, sig: '', changed: t };
+  state.chatWait = { key, t0: t, sig: '', changed: t, refusal: '', refusedAt: t };
 }
 const W = state.chatWait;
 
@@ -57,7 +58,22 @@ const probe = () =>
   page.evaluate((prompt) => {
     const bare = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
     const want = bare(prompt);
-    const LIMIT = /reached your limit|limit for chats|come back later|try again tomorrow|usage limit/i;
+    // The app's own limit notice: a short text that opens by telling the reader so. Words like "usage limit" anywhere
+    // else (our question, an answer about limits, a chat's title) are no limit. "Almost at your limit" is none either.
+    const NOTICE = /^(?:(?:i['’]m )?sorry[,.!]?\s+(?:but\s+)?)?(?:you(?:['’]ve| have)\s+(?:already\s+)?(?:reached|hit|exceeded|used up|run out of)\b[^.!?]{0,80}\b(?:limit|quota)|you(?:['’]re| are)\s+(?:at|over|out of)\b[^.!?]{0,60}\b(?:limit|quota)|(?:(?:your|the|ai|usage|daily|weekly|chat)\s+)*(?:limit|quota)\s+(?:has been\s+|was\s+)?(?:reached|exceeded)|you can(?:['’]t|not)\b[^!?]{0,160}\b(?:come back|try again) (?:later|tomorrow))/i;
+    const notice = (s) => {
+      const line = s.replace(/\s+/g, ' ').trim();
+      return line.length < 400 && NOTICE.test(line) ? line.slice(0, 200) : '';
+    };
+    // Outside the conversation, the chat list and the prompt box: a banner or a dialog.
+    const banner = () => {
+      for (const e of document.body.querySelectorAll('*')) {
+        const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ');
+        const said = notice(own);
+        if (said && e.getClientRects().length && !e.closest('script, style, user-query, model-response, rich-textarea, nav, [role="navigation"], conversations-list')) return said;
+      }
+      return '';
+    };
     // A user turn's own text is its lines: around them the page adds a "You said <shortened prompt>" heading. Read by
     // textContent, as innerText is empty for a turn the browser skips rendering (a background tab, an off-screen turn).
     const users = [...document.querySelectorAll('user-query')].map((e) => {
@@ -70,14 +86,16 @@ const probe = () =>
       const copy = e.cloneNode(true);
       copy.querySelectorAll('message-actions').forEach((n) => n.remove());
       const text = copy.textContent.trim();
-      return { len: text.length, tail: text.slice(-300), ended: !!e.querySelector('message-actions') };
+      copy.querySelectorAll('thinking-overlay').forEach((n) => n.remove());
+      const said = copy.textContent.trim().replace(/^Gemini said\s*/, '');
+      return { len: text.length, empty: !said, notice: notice(said), ended: !!e.querySelector('message-actions') };
     });
-    const last = responses[responses.length - 1];
     return {
       url: location.href,
       users,
       responses,
-      limit: !!last && last.len < 600 && LIMIT.test(last.tail),
+      writing: [...document.querySelectorAll('button')].some((b) => /^Stop response$/.test((b.textContent.trim() || b.getAttribute('aria-label') || '').trim())),
+      banner: banner(),
       sig: users.map((u) => u.len + ':' + (u.mine ? 1 : 0)).join(',') + '|' + responses.map((r) => r.len + ':' + (r.ended ? 1 : 0)).join(','),
     };
   }, promptText);
@@ -112,17 +130,22 @@ while (true) {
   if (ours < 0 && before === 0 && promptText.length > 30000 && p.users.length > 0) ours = p.users.length - 1;
   const answer = ours >= 0 ? p.responses[ours] : null;
 
-  if (p.limit && ours < 0) {
+  // A limit is the app refusing our question: nothing is being written, and the whole reply is the app's own notice
+  // (or there is no reply and a banner says it), unchanged for LIMIT_MS. An answer in progress is never one: its
+  // first lines about "usage limits" once passed for a limit (2026-12-25). With our turn hidden, only a reply past
+  // the turns counted before our send is looked at, never an earlier question's.
+  const reply = answer || (ours < 0 && before !== null && p.responses.length > before ? p.responses[p.responses.length - 1] : null);
+  const refusal = p.writing ? '' : reply && !reply.empty ? reply.notice : p.banner;
+  if (refusal !== W.refusal) {
+    W.refusal = refusal;
+    W.refusedAt = t;
+  }
+  if (refusal && t - W.refusedAt >= LIMIT_MS) {
     phase = 'limit';
-    signal = 'the page shows a limit';
+    signal = `the app says: ${refusal}`;
     break;
   }
-  if (answer && answer.len < 600 && answer.tail && /reached your limit|limit for chats|come back later|try again tomorrow|usage limit/i.test(answer.tail)) {
-    phase = 'limit';
-    signal = 'the answer shows a limit';
-    break;
-  }
-  if (answer && answer.ended) {
+  if (answer && answer.ended && !refusal) {
     phase = 'done';
     signal = 'our turn is on the page and its answer has finished';
     break;

@@ -129,7 +129,7 @@ func (d *Daemon) courierFollowupTask(w *webappRecipe, promptFile, submitFile, ch
 		"## This follow-up\n\n" +
 		"It is a chat answer: switch Deep Research **off** in the tools menu and check it is off before you submit (the existing chat may still have it on). " +
 		"The submit script's turn record knows whether this follow-up was already sent: on `already_submitted` send the two-line `SUBMITTED:` info for this chat and end your turn (the daemon collects the answer after our turn there); it sends only where the record says not sent, in this chat, once.\n\n" +
-		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + "\n\n" + w.Steps +
+		"## The " + w.Label + " recipe\n\nLimit words in the app's own notice (never in a question, an answer or a chat's title): " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + "\n\n" + w.Steps +
 		"\n\n" + followupMark + " " + ref + "\n"
 }
 

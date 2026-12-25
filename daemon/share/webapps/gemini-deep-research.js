@@ -25,24 +25,43 @@ const TOTAL_CAP_MIN = 90; // everything together: timeout
 const QUIET_MIN = 15; // the panel unchanged this long while researching: reload once
 const CLICKS = 3; // presses of Start research at most, each only while the page still offers it
 const CLICK_WAIT_MS = 60000; // the page's time to show a press before the next one
+const LIMIT_SEC = 20; // the app's limit notice, with nothing being written, stands this long: limit
 const SETTLE_SEC = 30; // a finished panel's text unchanged this long: done (the page can still be rendering before)
 
 const clock = () => page.evaluate(() => Date.now());
 
 const probe = () =>
   page.evaluate(() => {
-    const LIMIT = /reached your limit|limit for chats|come back later|try again tomorrow|usage limit/i;
+    // The app's own limit notice: a short text that opens by telling the reader so. Words like "usage limit" anywhere
+    // else (our question, an answer about limits, a chat's title) are no limit. "Almost at your limit" is none either.
+    const NOTICE = /^(?:(?:i['’]m )?sorry[,.!]?\s+(?:but\s+)?)?(?:you(?:['’]ve| have)\s+(?:already\s+)?(?:reached|hit|exceeded|used up|run out of)\b[^.!?]{0,80}\b(?:limit|quota)|you(?:['’]re| are)\s+(?:at|over|out of)\b[^.!?]{0,60}\b(?:limit|quota)|(?:(?:your|the|ai|usage|daily|weekly|chat)\s+)*(?:limit|quota)\s+(?:has been\s+|was\s+)?(?:reached|exceeded)|you can(?:['’]t|not)\b[^!?]{0,160}\b(?:come back|try again) (?:later|tomorrow))/i;
+    const notice = (s) => {
+      const line = s.replace(/\s+/g, ' ').trim();
+      return line.length < 400 && NOTICE.test(line) ? line.slice(0, 200) : '';
+    };
+    // Outside the conversation, the chat list and the prompt box: a banner or a dialog.
+    const banner = () => {
+      for (const e of document.body.querySelectorAll('*')) {
+        const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ');
+        const said = notice(own);
+        if (said && e.getClientRects().length && !e.closest('script, style, user-query, model-response, rich-textarea, nav, [role="navigation"], conversations-list')) return said;
+      }
+      return '';
+    };
     const label = (b) => (b.textContent.trim() || b.getAttribute('aria-label') || '').trim();
     const named = (re) => [...document.querySelectorAll('button')].filter((b) => re.test(label(b))).pop();
     const start = named(/^Start research$/);
     const responses = [...document.querySelectorAll('model-response')];
     const last = responses[responses.length - 1];
     let lastText = '';
+    let said = '';
     if (last) {
       // Without the actions, which repeat the prompt in a hidden label.
       const copy = last.cloneNode(true);
       copy.querySelectorAll('message-actions').forEach((n) => n.remove());
       lastText = copy.textContent.trim();
+      copy.querySelectorAll('thinking-overlay').forEach((n) => n.remove());
+      said = copy.textContent.trim().replace(/^Gemini said\s*/, '');
     }
     // Pressing the button sends "Start research" as a turn: the newest one, so an older research's never counts.
     const turn = [...document.querySelectorAll('user-query')].pop();
@@ -60,7 +79,8 @@ const probe = () =>
       startedOnPage: turnText === 'Start research',
       completed: /completed your research/i.test(lastText),
       reportChars: report && !report.querySelector('[aria-busy="true"]') ? report.textContent.length : 0,
-      limit: lastText.length < 600 && LIMIT.test(lastText),
+      // The app refused: the whole reply is its limit notice, or there is no reply and a banner says it.
+      refusal: said ? notice(said) : banner(),
       sig: watched.length + ':' + watched.slice(-200),
     };
   });
@@ -85,6 +105,8 @@ if (state.t0 === undefined) {
   state.sig = '';
   state.changed = t;
   state.reloaded = false;
+  state.refusal = '';
+  state.refusedAt = t;
 }
 
 const callEnd = t + WINDOW_MS;
@@ -119,9 +141,16 @@ while (true) {
     signal = 'reloaded a quiet page';
   }
 
-  if (p.limit) {
+  // A limit counts only with nothing being written, no plan and no report, once the notice stood for LIMIT_SEC: a plan
+  // or a report about usage limits is no limit.
+  const refusal = p.stop || p.startShown || p.reportChars > 0 ? '' : p.refusal;
+  if (refusal !== state.refusal) {
+    state.refusal = refusal;
+    state.refusedAt = t;
+  }
+  if (refusal && t - state.refusedAt >= LIMIT_SEC * 1000) {
     phase = 'limit';
-    signal = 'the page shows a limit';
+    signal = `the app says: ${refusal}`;
     break;
   }
   // The page says whether the research started, never the click: one can throw and have landed, or return and not have.
