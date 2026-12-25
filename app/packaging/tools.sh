@@ -10,6 +10,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tools="${AGENT_MESH_APP_TOOLS:-$HOME/.cache/agent-mesh-app-tools}"
 stamp="$(cat "$here/tools.sh" "$here/debian.lock" | sha256sum | cut -c1-16)"
 if [ "$(cat "$tools/stamp" 2>/dev/null)" = "$stamp" ]; then
+  touch "$tools/stamp" # in use: the daemon removes the folder when nothing in it changed for days
   echo "$tools"
   exit 0
 fi

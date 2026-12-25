@@ -23,10 +23,11 @@
 # origin/main (else main) equals the recorded one (the same head with main not moved, or moved without effect), or when
 # every path that differs between the recorded tree and the current one lies outside the part's paths: after a review
 # fix or a main that moved, only what the change can touch re-runs. The paths of a part (any change outside them cannot
-# break it): web/, android/, app/ and site/ own theirs; the first three read proto/ and shared/, all four scripts/, and the site
-# also builds docs/privacy.md; the daemon part is everything else (the repo's scripts, docs and Python tests too: kept wide so a change nothing else owns still gets a check), so
-# everything but web/, android/, app/, site/ and shared/ is its. A record is advisory: no record, an
-# unreadable one or a tree git no longer has means "run the gate".
+# break it): web/, android/, app/ and site/ own theirs; the first three read proto/ and shared/, all four scripts/, and
+# the site also reads shared/lang/, builds docs/privacy.md and checks docs/install.md (its /install.md and the landing prompt) and README.md's
+# copy of the prompt; the daemon part is everything else (the repo's scripts, docs and Python tests too: kept wide so a
+# change nothing else owns still gets a check), so everything but web/, android/, app/, site/ and shared/ is its. A
+# record is advisory: no record, an unreadable one or a tree git no longer has means "run the gate".
 
 gate_git_dir() { git -C "$1" rev-parse --absolute-git-dir 2>/dev/null; }
 gate_common_dir() { (cd "$1" && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd); }
@@ -51,7 +52,7 @@ gate_touches() {
       web) case $path in web/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
       app) case $path in app/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
       android) case $path in android/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
-      site) case $path in site/* | docs/privacy.md | scripts/*) return 0 ;; esac ;;
+      site) case $path in site/* | docs/privacy.md | docs/install.md | README.md | shared/lang/* | scripts/*) return 0 ;; esac ;;
       *) case $path in web/* | android/* | shared/* | app/* | site/*) ;; *) return 0 ;; esac ;;
     esac
   done

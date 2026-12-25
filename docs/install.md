@@ -1,10 +1,43 @@
 # Installing agent-mesh
 
-The short version is in the [README](../README.md#install). This page has what it needs and what the installer does.
+The short version is in the [README](../README.md#install). This file is also served at [agent-mesh.luisotee.com/install.md](https://agent-mesh.luisotee.com/install.md) for a coding agent to follow, written from this file at each release; the site's build fails when its headings or the prompt below are missing, or when the README's copy differs.
+
+## Let your agent install it
+
+Paste this into any coding agent that can run commands (Claude Code, OpenCode, Antigravity, Codex, any of them):
+
+```text
+Install agent-mesh on this computer and set it up with me.
+Fetch https://agent-mesh.luisotee.com/install.md with curl, read all of it (not a summary) and follow "For the agent installing this".
+Before you change anything, tell me what you will install and change, and wait for my yes. If a step fails, stop and show me the error and the section of that page, not a workaround.
+```
+
+The prompt names no CLI, and the address it fetches is this file as the latest release published it, so the steps below are the release's. The same prompt is on the [website](https://agent-mesh.luisotee.com/#install) and in the [README](../README.md#install).
+
+### For the agent installing this
+
+**Stop on any failed check.** If a command, a download, or the signature or checksum check fails, stop at once: don't inspect it further, retry through another URL or host, or switch tools to get past it. Show the person the command, its error, and the section's address in this file (step 6).
+
+1. **Look first, change nothing.** Find the system (Linux, WSL, macOS or Windows), whether user services work (on Linux and WSL `systemctl --user is-system-running`: `running` and `degraded` both mean they work; `offline` or an error means systemd is off and on WSL must [be turned on first](#windows-wsl)), whether `git`, `curl`, `tar`, `minisign` and `gh` are there, and which agent CLIs are installed (`claude`, `agy`, `opencode`, `codex`, `grok`). If `mesh hello` already answers, skip to step 5.
+2. **Tell the person, in plain words, and wait for their yes.** Say what will be put on the machine and changed:
+   - On Linux, WSL and macOS: `~/.local/lib/agent-mesh/` (the daemon, the `mesh` CLI and what it ships), `~/.local/bin/mesh`, and `~/.config/agent-mesh` linked to the protocol. On Windows: `%LOCALAPPDATA%\agent-mesh\lib` (the same files), `mesh` added to the user `PATH`, and its state in `%LOCALAPPDATA%\agent-mesh\state`.
+   - On Linux and WSL two systemd user services, on macOS two LaunchAgents, and on Windows one per-user scheduled task named `agent-mesh`, which keep the daemon and its terminal host running at logon.
+   - For each installed CLI: a rules block in its global file (`~/.claude/CLAUDE.md`, `~/.gemini/AGENTS.md`, `~/.config/opencode/AGENTS.md`, the same under `%USERPROFILE%` on Windows), the skills linked into its skills folder, the guidance and memory hooks in `~/.claude/settings.json`, and OpenCode's plugins and commands.
+   - Workers run with `--dangerously-skip-permissions`, so they can run any command on the machine without asking; what holds them is in [Requirements](#requirements). Turn off: `mesh set --key skip_permissions --value false`.
+   - Remote access is on by default: the daemon joins agent-mesh's hosted relay, which carries end-to-end encrypted traffic, keeps nothing, and sees addresses, timing and volume ([`relay-privacy.md`](relay-privacy.md)). Turn off: `mesh set --key relay.hosted --value false`.
+   - It spends the plans the person is signed in to: every worker and reviewer is a full agent session ([what it costs](configuration.md#what-it-costs)).
+   - The daemon updates itself from signed releases at a quiet hour (`mesh update` now; a checkout install never does) and shares anonymous weekly model rating counts with the maintainers, with no account or host id ([what is sent](configuration.md#model-rating-evidence)). Turn off: `mesh set --key ratings.share --value false`.
+   - There is no account and no telemetry beyond those counts.
+
+   Say all of it and wait. A no means nothing is changed. To undo an install later: [Uninstall](#uninstall).
+3. **Install by the section for this system**: [From a release](#from-a-release) on Linux, WSL and macOS, with the [macOS](#macos) and [Windows (WSL)](#windows-wsl) notes, or [Windows](#windows). Never pass `--yes`; never skip the signature check: on every system verify the file you install against `SHA256SUMS` and its minisign signature first. Use no `sudo`: where a step needs it, give the person the command to run themselves, or use the way without it ([minisign](#minisign)). Sign in nowhere for them, and don't install `gh` or an agent CLI for them: if one is missing, say what it is for and give the install or login command.
+4. **Check it, then apply what they turned off.** Give the daemon a moment to start. On Linux and WSL `systemctl --user is-active agent-mesh` says `active` and `mesh hello` answers; on macOS `launchctl print gui/$(id -u)/dev.agentmesh.meshd` succeeds and `mesh hello` answers; on Windows `mesh service status` says the task and daemon run and `mesh hello` answers. If `mesh` is not on `PATH` yet, open a new terminal or run `~/.local/bin/mesh` (`%LOCALAPPDATA%\agent-mesh\lib\bin\mesh.exe` on Windows); if `mesh hello` says to give `--state`, the daemon is still starting: wait a second and run it again. For each setting they turned off in step 2, run its `mesh set` command. `relay.hosted` takes effect after a restart: `systemctl --user restart agent-mesh` (macOS: `launchctl kickstart -k gui/$(id -u)/dev.agentmesh.meshd`; Windows: `mesh service stop`, then `mesh service start`); the daemon is on the relay for that moment, with nothing paired. Check `mesh hello` again.
+5. **Hand over.** The desktop or Android app (on the [Releases](https://github.com/Luisotee/agent-mesh/releases) page) starts the [setup agent](#first-run-the-setup-agent) that adapts the settings to the person: that is where settings are set, so don't set them here. For the web client, `mesh pair-browser` signs a browser in. Without an app, `mesh setup` starts the setup agent and `mesh open <agent>` attaches the terminal; `mesh pair` pairs a phone. The setup agent takes it from there.
+6. **A step that fails: stop.** Show the person the command, its error, and the address of the section for it in this file (for example `https://agent-mesh.luisotee.com/install.md#from-a-release`). Don't improvise a workaround: don't re-download from the GitHub API or another URL, don't try another minisign, and don't skip the check.
 
 ## Requirements
 
-You need Linux or WSL with systemd user services (on WSL, [turn systemd on first](#windows-wsl)), macOS ([notes](#macos)) or Windows 10 1803 or later ([native](#windows), no WSL needed), git, `curl` and `tar`, GitHub with [`gh`](https://cli.github.com) logged in ([what for](#what-gh-is-for)), and at least one agent CLI, logged in: [Claude Code](https://claude.com/claude-code), the [Antigravity CLI](https://antigravity.google) (`agy`) or [OpenCode](https://opencode.ai), in any mix. A release install also needs [minisign](#minisign); a checkout install needs [Go](https://go.dev) instead (it builds the daemon). Claude Code, Antigravity and OpenCode can all lead runs, work, ask and review, and `/delegate` works from any of the three. Codex (`codex`) and Grok Build (`grok`; install with `curl -fsSL https://x.ai/cli/unified/install.sh | bash`, then `grok login` or `grok login --device-auth` headless) adapters exist too, for workers, askers and reviewers on named tiers, with no `mesh adopt` and no attachments yet; a host without them is unaffected, and one with them can pick them by kind or tier (Codex's quota read is ChatGPT-auth only; Grok Build's weekly pool is read with `grok usage --json`). The kind id stays `cursor` (stored agents, settings keys and feed routes keep resolving); `grok` is accepted wherever a kind is typed. Grok Build is verified live on grok 2.0.21; Codex is from its published docs, unverified live. A GitHub Copilot CLI adapter exists but stays out of automatic picks until verified.
+You need Linux or WSL with systemd user services (on WSL, [turn systemd on first](#windows-wsl)), macOS ([notes](#macos)) or Windows 10 1803 or later ([native](#windows), no WSL needed), git, `curl` and `tar`, at least one agent CLI installed: [Claude Code](https://claude.com/claude-code), the [Antigravity CLI](https://antigravity.google) (`agy`) or [OpenCode](https://opencode.ai), in any mix, with a login for the paid plans you use (OpenCode's free models need no login). For pull requests and GitHub-backed features you also need GitHub with [`gh`](https://cli.github.com) installed and logged in ([what for](#what-gh-is-for)); the install, the daemon and read-only questions work without it. A release install also needs [minisign](#minisign); a checkout install needs [Go](https://go.dev) instead (it builds the daemon). Claude Code, Antigravity and OpenCode can all lead runs, work, ask and review, and `/delegate` works from any of the three. Codex (`codex`) and Grok Build (`grok`; install with `curl -fsSL https://x.ai/cli/unified/install.sh | bash`, then `grok login` or `grok login --device-auth` headless) adapters exist too, for workers, askers and reviewers on named tiers, with no `mesh adopt` and no attachments yet; a host without them is unaffected, and one with them can pick them by kind or tier (Codex's quota read is ChatGPT-auth only; Grok Build's weekly pool is read with `grok usage --json`). The kind id stays `cursor` (stored agents, settings keys and feed routes keep resolving); `grok` is accepted wherever a kind is typed. Grok Build is verified live on grok 2.0.21; Codex is from its published docs, unverified live. A GitHub Copilot CLI adapter exists but stays out of automatic picks until verified.
 
 ### What each CLI can do here
 
@@ -35,20 +68,25 @@ Two ways, the same result. The release install needs no Go.
 
 ### From a release
 
-Install [minisign](#minisign), then take the archive for your machine from the [Releases](https://github.com/Luisotee/agent-mesh/releases) page. The commands pick `amd64` or `arm64` for you:
+Install [minisign](#minisign), then run this in a folder of its own. It reads the newest full release's tag from GitHub's `releases/latest` redirect and picks `amd64` or `arm64` for the machine:
 
 ```bash
-V=v0.2.0; ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64); OS=$([ "$(uname -s)" = Darwin ] && echo darwin || echo linux)
+(
+set -euo pipefail
+V=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/Luisotee/agent-mesh/releases/latest | sed 's#.*/tag/##')
+[[ "$V" =~ ^v[0-9][0-9A-Za-z._-]*$ ]] || { echo "unexpected release tag: $V" >&2; exit 1; }
+ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64); OS=$([ "$(uname -s)" = Darwin ] && echo darwin || echo linux)
 B=https://github.com/Luisotee/agent-mesh/releases/download/$V
 curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/release/minisign.pub
 curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/scripts/install-release.sh
 curl -fsSLO $B/agent-mesh_${V}_${OS}_$ARCH.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
-bash install-release.sh agent-mesh_${V}_${OS}_$ARCH.tar.gz --pubkey minisign.pub
+PATH="$HOME/.local/minisign/usr/bin:$PATH" bash install-release.sh agent-mesh_${V}_${OS}_$ARCH.tar.gz --pubkey minisign.pub
+)
 ```
 
-`install-release.sh` verifies the signature over `SHA256SUMS` against the key you pass (`--pubkey`: the key pinned in this repo, never one shipped beside the archive) and this archive's checksum first, then installs the prebuilt tree ([`docs/releases.md`](releases.md)). Without minisign it stops with "minisign is needed to verify the signature". v0.1.0 and v0.1.1 are pre-releases; v0.1.2 and v0.2.0 are full releases. An installed release updates itself from signed releases at a quiet hour (`mesh update` does it now), so you need not re-run this command to upgrade.
+`install-release.sh` verifies the signature over `SHA256SUMS` against the key you pass (`--pubkey`: the key pinned in this repo, never one shipped beside the archive) and this archive's checksum first, then installs the prebuilt tree ([`docs/releases.md`](releases.md)). Without minisign it stops with "minisign is needed to verify the signature". If the signature or checksum fails, stop: don't re-download from another URL or try another minisign; show the error and this section's address. If `minisign` is elsewhere (`brew install minisign`, or a static binary in another folder), put its folder first on `PATH` in the last line instead. If `/tmp` is mounted `noexec`, run `mkdir -p tmp` and prefix the last line with `TMPDIR="$PWD/tmp"` so the archive is extracted and run there. Pre-releases are tagged too and skipped by `releases/latest`. An installed release updates itself from signed releases at a quiet hour (`mesh update` does it now), so you need not re-run this command to upgrade.
 
-**What is signed:** `SHA256SUMS` is signed with the maintainer's minisign key (`release/minisign.pub`) and lists every file of a release, the apps included, so `minisign -Vm SHA256SUMS -p release/minisign.pub` and `sha256sum -c --ignore-missing SHA256SUMS` vouch for any of them. The Android APK is also signed with the app's own release key. The Windows installer and zips are **not code-signed** (SmartScreen warns on the first run).
+**What is signed:** `SHA256SUMS` is signed with the maintainer's minisign key (`release/minisign.pub`) and lists every file of a release, the apps included, so `minisign -Vm SHA256SUMS -p release/minisign.pub` and `sha256sum -c --ignore-missing SHA256SUMS` vouch for any of them. The Android APK is also signed with the app's own release key. The Windows installer and zips are **not code-signed** (SmartScreen warns on the first run), but are listed in `SHA256SUMS` too: verify them as below before running or unzipping them.
 
 ### From a checkout
 
@@ -72,7 +110,22 @@ mesh hello                          # the daemon answers with its version and ca
 systemctl --user is-active agent-mesh   # active
 ```
 
-These need no desktop app. If `mesh` is not found, open a new terminal, and make sure `~/.local/bin` is on your `PATH`. If the service is not `active`, `systemctl --user status agent-mesh` and `journalctl --user -u agent-mesh -e` say why; on WSL the usual cause is systemd being off (below).
+These need no desktop app. If `mesh` is not found, open a new terminal, and make sure `~/.local/bin` is on your `PATH`. If the service is not `active`, `systemctl --user status agent-mesh` and `journalctl --user -u agent-mesh -e` say why; on WSL the usual cause is systemd being off (below). Right after an install, give the daemon a second to open its socket before `mesh hello`; if it asks for `--state`, wait and run it again.
+
+### Uninstall
+
+On Linux, WSL and macOS, run the installer with `--uninstall` (it stops and removes the services, releases, links, rules blocks and hooks it added, and keeps the run state in `~/.local/state/agent-mesh-daemon`):
+
+```bash
+(
+set -euo pipefail
+V=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/Luisotee/agent-mesh/releases/latest | sed 's#.*/tag/##')
+[[ "$V" =~ ^v[0-9][0-9A-Za-z._-]*$ ]] || { echo "unexpected release tag: $V" >&2; exit 1; }
+curl -fsSL https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/install.sh | bash -s -- --uninstall
+)
+```
+
+If you still have the folder and archive from the install, `bash install-release.sh agent-mesh_${V}_${OS}_$ARCH.tar.gz --pubkey minisign.pub -- --uninstall` verifies the archive first and uninstalls the same way. From a checkout: `agent-mesh/install.sh --uninstall`. On Windows: `mesh service uninstall` (it removes the task, the PATH entry, the files and the hooks, keeping `%LOCALAPPDATA%\agent-mesh\state`), or the desktop app's uninstaller.
 
 ### minisign
 
@@ -86,7 +139,7 @@ The release install verifies the download with [minisign](https://jedisct1.githu
 | Alpine | `sudo apk add minisign` |
 | macOS | `brew install minisign` |
 
-Elsewhere, take a binary from the minisign page above, or use the checkout install, which needs Go and no minisign.
+None of those needs `sudo` if you would rather not give it. On Debian and Ubuntu, `mkdir -p ~/.local/minisign && apt-get download minisign && dpkg -x minisign_*.deb ~/.local/minisign` (run in a folder holding no other `minisign_*.deb`) puts the program at `~/.local/minisign/usr/bin/minisign`, which the release command's `PATH` already finds (it needs the `libsodium23` package, which a desktop has). Or take the statically linked Linux or macOS binary from the [minisign releases](https://github.com/jedisct1/minisign/releases) (the `x86_64` or `aarch64` folder for the machine): name it `minisign` in a folder on your `PATH`, or put that folder first on `PATH` in the release command's last line. With no minisign at all, use the checkout install: it needs Go and no minisign.
 
 ### macOS
 
@@ -96,9 +149,26 @@ Where macOS has no equivalent the daemon leaves the feature off and says nothing
 
 ### Windows
 
-On Windows the daemon runs natively, and the desktop app's installer sets it up: run `agent-mesh-Setup-<version>.exe` from the release page (one installer for x64 and Arm machines; it is not code-signed, so SmartScreen asks once: More info, Run anyway). No admin rights are needed. It installs the daemon into `%LOCALAPPDATA%\agent-mesh\lib`, starts it at logon with a per-user scheduled task named `agent-mesh`, puts `mesh` on your `PATH` and gives Claude Code, Antigravity and OpenCode, those that are installed, the same skills, rules block and hooks `install.sh` gives them on Linux. Open a new PowerShell and run `mesh hello`. Install [Git for Windows](https://git-scm.com/download/win) too: every worker is a git worktree, and Claude Code and OpenCode run their shell commands in its Git Bash.
+On Windows the daemon runs natively, and the desktop app's installer sets it up: run `agent-mesh-Setup-<version>.exe` from the [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) (one installer for x64 and Arm machines; it is not code-signed, so SmartScreen asks once: More info, Run anyway). No admin rights are needed. It installs the daemon into `%LOCALAPPDATA%\agent-mesh\lib`, starts it at logon with a per-user scheduled task named `agent-mesh`, puts `mesh` on your `PATH` and gives Claude Code, Antigravity and OpenCode, those that are installed, the same skills, rules block and hooks `install.sh` gives them on Linux. Open a new PowerShell and run `mesh hello`. Install [Git for Windows](https://git-scm.com/download/win) too: every worker is a git worktree, and Claude Code and OpenCode run their shell commands in its Git Bash.
 
-Without the app, take `agent-mesh_<version>_windows_amd64.zip` (or `_arm64`), check it against `SHA256SUMS`, unzip it and run `bin\mesh.exe service install` from the folder. A CLI installed afterwards gets its skills and hooks from the next install (the app's next update, or `mesh service install` again). `mesh service status` shows the task and the daemon, `stop` and `start` end and run it, and `mesh service uninstall` (which the app's uninstaller runs) removes all of it but the state in `%LOCALAPPDATA%\agent-mesh\state`. What works differently on Windows is in [`daemon/README.md`](../daemon/README.md#windows).
+Every file of a release, the installer and zips included, is listed in the signed `SHA256SUMS`, so verify what you run first. Install [minisign](https://jedisct1.github.io/minisign/) (`winget install jedisct1.minisign`), then in PowerShell, in an empty folder:
+
+```powershell
+$V = (curl.exe -fsSLI -o NUL -w "%{url_effective}" https://github.com/Luisotee/agent-mesh/releases/latest) -replace '.*/tag/',''
+if ($V -notmatch '^v[0-9][0-9A-Za-z._-]*$') { throw "unexpected release tag: $V" }
+$B = "https://github.com/Luisotee/agent-mesh/releases/download/$V"
+curl.exe -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/release/minisign.pub
+curl.exe -fsSLO $B/SHA256SUMS
+curl.exe -fsSLO $B/SHA256SUMS.minisig
+$file = "agent-mesh-Setup-$($V -replace '^v','').exe"   # or "agent-mesh_${V}_windows_amd64.zip" (_arm64 on Arm)
+curl.exe -fsSLO "$B/$file"
+minisign -Vm SHA256SUMS -p minisign.pub -x SHA256SUMS.minisig
+$hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+$want = (Select-String -Path SHA256SUMS -SimpleMatch $file | ForEach-Object { ($_.Line -split '\s+')[0] })
+if (-not $want -or $hash -ne $want) { throw "checksum mismatch for $file" }
+```
+
+Without the app, unzip `agent-mesh_<version>_windows_amd64.zip` (or `_arm64`) after it passes the check and run `bin\mesh.exe service install` from the folder. A CLI installed afterwards gets its skills and hooks from the next install (the app's next update, or `mesh service install` again). `mesh service status` shows the task and the daemon, `stop` and `start` end and run it, and `mesh service uninstall` (which the app's uninstaller runs) removes all of it but the state in `%LOCALAPPDATA%\agent-mesh\state`. What works differently on Windows is in [`daemon/README.md`](../daemon/README.md#windows).
 
 ### Windows (WSL)
 

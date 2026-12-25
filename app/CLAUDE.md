@@ -11,7 +11,7 @@ app/scripts/cargo.sh fmt --all
 app/scripts/package.sh [windows …]                 # release builds and packages for Linux and Windows (docs/releases.md, "The desktop app"); signs and publishes nothing
 ```
 
-Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-mesh-app-target`, outside the worktree. No test is written and no check runs one (root `CLAUDE.md`, "The bar"). `unsafe` is denied (`app/Cargo.toml`), and lines may be 200 long (`rustfmt.toml`).
+Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-mesh-app-target`, outside the worktree. Name another build folder `~/.cache/agent-mesh-app-<what>` too: the daemon removes what is unused for days in those (`daemon/README.md`, `build_caches`), and nobody cleans any other. No test is written and no check runs one (root `CLAUDE.md`, "The bar"). `unsafe` is denied (`app/Cargo.toml`), and lines may be 200 long (`rustfmt.toml`).
 
 **Trying it by hand:** a throwaway meshd (`web/README.md`, "Trying it by hand"; keep the state dir's path short, a socket path holds about 107 bytes) and `AGENT_MESH_APP_DATA=<dir>` for the app's own files, with `AGENT_MESH_APP_STATE=<state dir>` to make that daemon the only host. Never the user's real state dir, never `DISPLAY=:0`.
 
@@ -37,6 +37,7 @@ Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-
 - Only what `is_web_link` allows (`http`, `https`, under 2048 characters) is opened in the browser.
 - Never edit `crates/client/src/gen` by hand: `app/scripts/gen.sh`.
 - Licences: this repo is Apache-2.0. Zed's own app crates (its terminal, markdown and ui crates) are GPL: don't copy from or depend on them.
+- **A text the user sees** goes through `t!`, `tn!` or `en!`/`lang::tr` (`crates/client/src/lang.rs`), written as a whole sentence (`docs/languages.md`).
 - A change to these commands, the layout or the conventions updates this file in the same PR.
 
 ## The window (`crates/app`)

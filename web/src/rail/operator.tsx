@@ -8,6 +8,7 @@ import { cliName, hostCliStates } from '@/cli'
 import { VendorIcon } from '@/components/vendor-icon'
 import { useApp, useHostState } from '@/context'
 import type { SettingChanged } from '@/gen/agentmesh/v1/types_pb'
+import { tr } from '@/lang'
 import { refusal } from '@/models'
 import { jsonOf } from '@/prefs'
 import { said } from './changed'
@@ -36,7 +37,7 @@ export function OperatorStart({ at }: { at: HostLists }) {
     const [text, files] = [box.text.trim(), box.files]
     try {
       const { agent, run, note } = await startSetup(host.client)
-      if (note) app.notify(note)
+      if (note) app.notify(tr(note))
       if (!agent) throw new Error('the host started no Operator')
       keep(host, agent, run)
       await promptAgent(host.client, agent.id, withFiles(await upload(host, agent.id, files), text))

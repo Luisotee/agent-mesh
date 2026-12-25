@@ -15,6 +15,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -149,7 +150,7 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 		if code := connect.CodeOf(err); code != connect.CodeFailedPrecondition && code != connect.CodeInvalidArgument {
 			return nil, err // the caller left, or the host is short of memory: a new one would fare no better
 		}
-		note = fmt.Sprintf("The earlier chat with the operator could not be brought back (%s), so this is a new one.", errMessage(err))
+		note = say.Say("The earlier chat with the operator could not be brought back ({reason}), so this is a new one.", errMessage(err))
 	}
 	if first == "" && root != nil {
 		first = root.Kind // the CLI the user had it on, while it can run

@@ -31,6 +31,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reducer"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -2190,7 +2191,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 					return err
 				}
 				if now := out.Reopen.GetModel(); m.Model == "" && m.Tier == "" && now != "" && now != was {
-					out.Notes = append(out.Notes, fmt.Sprintf("Now on %s: %s can't run any more.", now, was))
+					out.Notes = append(out.Notes, say.Say("Now on {model}: {previous} can't run any more.", now, was))
 				}
 				out.Agent = a
 				return tx.PutAgent(a)

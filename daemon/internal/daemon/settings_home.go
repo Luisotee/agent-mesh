@@ -15,6 +15,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -252,12 +253,12 @@ func (d *Daemon) SetHomeSetting(ctx context.Context, req *connect.Request[v1.Set
 		return nil, err
 	}
 	if changed {
-		what := "set to " + settingText(out.Setting)
+		body := say.Say("{key} was set to {value} by device {device} through host {host}. Open Settings to review it.", l.Key, settingText(out.Setting), dev, a.Name)
 		if m.ToDefault {
-			what = "reset to its default"
+			body = say.Say("{key} was reset to its default by device {device} through host {host}. Open Settings to review it.", l.Key, dev, a.Name)
 		}
-		if _, rerr := d.record(ctx, "", &notice.Notice{Kind: notice.Notify, Title: "A home setting was changed from another host: " + l.Key,
-			Body: l.Key + " was " + what + " by device " + dev + " through host " + a.Name + ". Open Settings to review it.",
+		if _, rerr := d.record(ctx, "", &notice.Notice{Kind: notice.Notify, Title: say.Say("A home setting was changed from another host: {key}", l.Key),
+			Body: body,
 			Tab:  notice.TabOverview, ForUser: true, Tag: "setting:" + l.Key, Notify: true}); rerr != nil {
 			d.log.Warn("recording a home setting's change notice", "key", l.Key, "err", rerr)
 		}

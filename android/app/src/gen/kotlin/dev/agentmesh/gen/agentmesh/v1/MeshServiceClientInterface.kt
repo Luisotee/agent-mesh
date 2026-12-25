@@ -468,14 +468,30 @@ public interface MeshServiceClientInterface {
   public suspend fun interruptAgent(request: InterruptAgentRequest, headers: Headers = emptyMap()): ResponseMessage<InterruptAgentResponse>
 
   /**
-   *  Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, or OpenCode's `/undo`
-   *  typed once per prompt back to it). Claude: a copy cut before that prompt, under a new session id, and the agent
-   *  reopened on it, files and commits untouched. OpenCode: its own undo, which may revert files too; the session id
-   *  stays, and the reverted messages are hidden from the chat until a new prompt commits the undo. Sent mesh messages
-   *  stay sent either way. Refused while the agent works (interrupt it first), for a stopped OpenCode agent (resume it
-   *  first) and for a CLI whose conversation the daemon can't rewind. The prompt's text is returned, to edit and send again.
+   *  Go back to before one of an agent's prompts: its conversation, its files, or both. Conversation: a copy of the
+   *  session cut there (Claude Code, agy, Codex) or a fork before it (OpenCode 2), under a new session id, and the agent
+   *  reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
+   *  the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
+   *  moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
+   *  `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
    */
   public suspend fun rewindAgent(request: RewindAgentRequest, headers: Headers = emptyMap()): ResponseMessage<RewindAgentResponse>
+
+  /**
+   *  What going back to before a prompt would change and what would stay. Changes nothing.
+   */
+  public suspend fun previewRewind(request: PreviewRewindRequest, headers: Headers = emptyMap()): ResponseMessage<PreviewRewindResponse>
+
+  /**
+   *  The times an agent was taken back, oldest first.
+   */
+  public suspend fun listRewinds(request: ListRewindsRequest, headers: Headers = emptyMap()): ResponseMessage<ListRewindsResponse>
+
+  /**
+   *  Put back what a `RewindAgent` took: the conversation it left and the files as they were just before. A file changed
+   *  since, outside the agent's turns, is kept unless `include` names it.
+   */
+  public suspend fun undoRewind(request: UndoRewindRequest, headers: Headers = emptyMap()): ResponseMessage<UndoRewindResponse>
 
   /**
    *  Store a file for a prompt to an agent (the chat's paste, drop or file button, or a paste into its terminal) in

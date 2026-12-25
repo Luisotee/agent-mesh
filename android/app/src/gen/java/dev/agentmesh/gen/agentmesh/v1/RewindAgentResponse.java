@@ -17,12 +17,14 @@ public  final class RewindAgentResponse extends
   private RewindAgentResponse() {
     text_ = "";
     sessionId_ = "";
+    left_ = emptyProtobufList();
+    rewindId_ = "";
   }
   public static final int TEXT_FIELD_NUMBER = 1;
   private java.lang.String text_;
   /**
    * <pre>
-   * The prompt's text, to edit and send again.
+   * The prompt's text, to edit and send again (empty when only files went back).
    * </pre>
    *
    * <code>string text = 1 [json_name = "text"];</code>
@@ -34,7 +36,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The prompt's text, to edit and send again.
+   * The prompt's text, to edit and send again (empty when only files went back).
    * </pre>
    *
    * <code>string text = 1 [json_name = "text"];</code>
@@ -47,7 +49,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The prompt's text, to edit and send again.
+   * The prompt's text, to edit and send again (empty when only files went back).
    * </pre>
    *
    * <code>string text = 1 [json_name = "text"];</code>
@@ -61,7 +63,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The prompt's text, to edit and send again.
+   * The prompt's text, to edit and send again (empty when only files went back).
    * </pre>
    *
    * <code>string text = 1 [json_name = "text"];</code>
@@ -72,7 +74,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The prompt's text, to edit and send again.
+   * The prompt's text, to edit and send again (empty when only files went back).
    * </pre>
    *
    * <code>string text = 1 [json_name = "text"];</code>
@@ -89,7 +91,7 @@ public  final class RewindAgentResponse extends
   private java.lang.String sessionId_;
   /**
    * <pre>
-   * The conversation the agent reopens on (OpenCode keeps the one it had).
+   * The conversation the agent goes on with.
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -101,7 +103,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The conversation the agent reopens on (OpenCode keeps the one it had).
+   * The conversation the agent goes on with.
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -114,7 +116,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The conversation the agent reopens on (OpenCode keeps the one it had).
+   * The conversation the agent goes on with.
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -128,7 +130,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The conversation the agent reopens on (OpenCode keeps the one it had).
+   * The conversation the agent goes on with.
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -139,7 +141,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The conversation the agent reopens on (OpenCode keeps the one it had).
+   * The conversation the agent goes on with.
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -149,6 +151,240 @@ public  final class RewindAgentResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     sessionId_ = value.toStringUtf8();
+
+  }
+
+  public static final int FILES_FIELD_NUMBER = 3;
+  private int files_;
+  /**
+   * <pre>
+   * The files written back or deleted.
+   * </pre>
+   *
+   * <code>int32 files = 3 [json_name = "files"];</code>
+   * @return The files.
+   */
+  @java.lang.Override
+  public int getFiles() {
+    return files_;
+  }
+  /**
+   * <pre>
+   * The files written back or deleted.
+   * </pre>
+   *
+   * <code>int32 files = 3 [json_name = "files"];</code>
+   * @param value The files to set.
+   */
+  private void setFiles(int value) {
+    
+    files_ = value;
+  }
+  /**
+   * <pre>
+   * The files written back or deleted.
+   * </pre>
+   *
+   * <code>int32 files = 3 [json_name = "files"];</code>
+   */
+  private void clearFiles() {
+
+    files_ = 0;
+  }
+
+  public static final int LEFT_FIELD_NUMBER = 4;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> left_;
+  /**
+   * <pre>
+   * Files that were to go back and were left alone (ignored or too large now, or in the way).
+   * </pre>
+   *
+   * <code>repeated string left = 4 [json_name = "left"];</code>
+   * @return A list containing the left.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getLeftList() {
+    return left_;
+  }
+  /**
+   * <pre>
+   * Files that were to go back and were left alone (ignored or too large now, or in the way).
+   * </pre>
+   *
+   * <code>repeated string left = 4 [json_name = "left"];</code>
+   * @return The count of left.
+   */
+  @java.lang.Override
+  public int getLeftCount() {
+    return left_.size();
+  }
+  /**
+   * <pre>
+   * Files that were to go back and were left alone (ignored or too large now, or in the way).
+   * </pre>
+   *
+   * <code>repeated string left = 4 [json_name = "left"];</code>
+   * @param index The index of the element to return.
+   * @return The left at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getLeft(int index) {
+    return left_.get(index);
+  }
+  /**
+   * <pre>
+   * Files that were to go back and were left alone (ignored or too large now, or in the way).
+   * </pre>
+   *
+   * <code>repeated string left = 4 [json_name = "left"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the left at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLeftBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        left_.get(index));
+  }
+  private void ensureLeftIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        left_;  if (!tmp.isModifiable()) {
+      left_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * Files that were to go back and were left alone (ignored or too large now, or in the way).
+   * </pre>
+   *
+   * <code>repeated string left = 4 [json_name = "left"];</code>
+   * @param index The index to set the value at.
+   * @param value The left to set.
+   */
+  private void setLeft(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureLeftIsMutable();
+    left_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Files that were to go back and were left alone (ignored or too large now, or in the way).
+   * </pre>
+   *
+   * <code>repeated string left = 4 [json_name = "left"];</code>
+   * @param value The left to add.
+   */
+  private void addLeft(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureLeftIsMutable();
+    left_.add(value);
+  }
+  /**
+   * <pre>
+   * Files that were to go back and were left alone (ignored or too large now, or in the way).
+   * </pre>
+   *
+   * <code>repeated string left = 4 [json_name = "left"];</code>
+   * @param values The left to add.
+   */
+  private void addAllLeft(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureLeftIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, left_);
+  }
+  /**
+   * <pre>
+   * Files that were to go back and were left alone (ignored or too large now, or in the way).
+   * </pre>
+   *
+   * <code>repeated string left = 4 [json_name = "left"];</code>
+   */
+  private void clearLeft() {
+    left_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Files that were to go back and were left alone (ignored or too large now, or in the way).
+   * </pre>
+   *
+   * <code>repeated string left = 4 [json_name = "left"];</code>
+   * @param value The bytes of the left to add.
+   */
+  private void addLeftBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureLeftIsMutable();
+    left_.add(value.toStringUtf8());
+  }
+
+  public static final int REWIND_ID_FIELD_NUMBER = 5;
+  private java.lang.String rewindId_;
+  /**
+   * <pre>
+   * For `UndoRewind`.
+   * </pre>
+   *
+   * <code>string rewind_id = 5 [json_name = "rewindId"];</code>
+   * @return The rewindId.
+   */
+  @java.lang.Override
+  public java.lang.String getRewindId() {
+    return rewindId_;
+  }
+  /**
+   * <pre>
+   * For `UndoRewind`.
+   * </pre>
+   *
+   * <code>string rewind_id = 5 [json_name = "rewindId"];</code>
+   * @return The bytes for rewindId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRewindIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(rewindId_);
+  }
+  /**
+   * <pre>
+   * For `UndoRewind`.
+   * </pre>
+   *
+   * <code>string rewind_id = 5 [json_name = "rewindId"];</code>
+   * @param value The rewindId to set.
+   */
+  private void setRewindId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    rewindId_ = value;
+  }
+  /**
+   * <pre>
+   * For `UndoRewind`.
+   * </pre>
+   *
+   * <code>string rewind_id = 5 [json_name = "rewindId"];</code>
+   */
+  private void clearRewindId() {
+
+    rewindId_ = getDefaultInstance().getRewindId();
+  }
+  /**
+   * <pre>
+   * For `UndoRewind`.
+   * </pre>
+   *
+   * <code>string rewind_id = 5 [json_name = "rewindId"];</code>
+   * @param value The bytes for rewindId to set.
+   */
+  private void setRewindIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    rewindId_ = value.toStringUtf8();
 
   }
 
@@ -251,7 +487,7 @@ public  final class RewindAgentResponse extends
 
     /**
      * <pre>
-     * The prompt's text, to edit and send again.
+     * The prompt's text, to edit and send again (empty when only files went back).
      * </pre>
      *
      * <code>string text = 1 [json_name = "text"];</code>
@@ -263,7 +499,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The prompt's text, to edit and send again.
+     * The prompt's text, to edit and send again (empty when only files went back).
      * </pre>
      *
      * <code>string text = 1 [json_name = "text"];</code>
@@ -276,7 +512,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The prompt's text, to edit and send again.
+     * The prompt's text, to edit and send again (empty when only files went back).
      * </pre>
      *
      * <code>string text = 1 [json_name = "text"];</code>
@@ -291,7 +527,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The prompt's text, to edit and send again.
+     * The prompt's text, to edit and send again (empty when only files went back).
      * </pre>
      *
      * <code>string text = 1 [json_name = "text"];</code>
@@ -304,7 +540,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The prompt's text, to edit and send again.
+     * The prompt's text, to edit and send again (empty when only files went back).
      * </pre>
      *
      * <code>string text = 1 [json_name = "text"];</code>
@@ -320,7 +556,7 @@ public  final class RewindAgentResponse extends
 
     /**
      * <pre>
-     * The conversation the agent reopens on (OpenCode keeps the one it had).
+     * The conversation the agent goes on with.
      * </pre>
      *
      * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -332,7 +568,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The conversation the agent reopens on (OpenCode keeps the one it had).
+     * The conversation the agent goes on with.
      * </pre>
      *
      * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -345,7 +581,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The conversation the agent reopens on (OpenCode keeps the one it had).
+     * The conversation the agent goes on with.
      * </pre>
      *
      * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -360,7 +596,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The conversation the agent reopens on (OpenCode keeps the one it had).
+     * The conversation the agent goes on with.
      * </pre>
      *
      * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -373,7 +609,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The conversation the agent reopens on (OpenCode keeps the one it had).
+     * The conversation the agent goes on with.
      * </pre>
      *
      * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -384,6 +620,243 @@ public  final class RewindAgentResponse extends
         com.google.protobuf.ByteString value) {
       copyOnWrite();
       instance.setSessionIdBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The files written back or deleted.
+     * </pre>
+     *
+     * <code>int32 files = 3 [json_name = "files"];</code>
+     * @return The files.
+     */
+    @java.lang.Override
+    public int getFiles() {
+      return instance.getFiles();
+    }
+    /**
+     * <pre>
+     * The files written back or deleted.
+     * </pre>
+     *
+     * <code>int32 files = 3 [json_name = "files"];</code>
+     * @param value The files to set.
+     * @return This builder for chaining.
+     */
+    public Builder setFiles(int value) {
+      copyOnWrite();
+      instance.setFiles(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The files written back or deleted.
+     * </pre>
+     *
+     * <code>int32 files = 3 [json_name = "files"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearFiles() {
+      copyOnWrite();
+      instance.clearFiles();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Files that were to go back and were left alone (ignored or too large now, or in the way).
+     * </pre>
+     *
+     * <code>repeated string left = 4 [json_name = "left"];</code>
+     * @return A list containing the left.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getLeftList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getLeftList());
+    }
+    /**
+     * <pre>
+     * Files that were to go back and were left alone (ignored or too large now, or in the way).
+     * </pre>
+     *
+     * <code>repeated string left = 4 [json_name = "left"];</code>
+     * @return The count of left.
+     */
+    @java.lang.Override
+    public int getLeftCount() {
+      return instance.getLeftCount();
+    }
+    /**
+     * <pre>
+     * Files that were to go back and were left alone (ignored or too large now, or in the way).
+     * </pre>
+     *
+     * <code>repeated string left = 4 [json_name = "left"];</code>
+     * @param index The index of the element to return.
+     * @return The left at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getLeft(int index) {
+      return instance.getLeft(index);
+    }
+    /**
+     * <pre>
+     * Files that were to go back and were left alone (ignored or too large now, or in the way).
+     * </pre>
+     *
+     * <code>repeated string left = 4 [json_name = "left"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the left at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLeftBytes(int index) {
+      return instance.getLeftBytes(index);
+    }
+    /**
+     * <pre>
+     * Files that were to go back and were left alone (ignored or too large now, or in the way).
+     * </pre>
+     *
+     * <code>repeated string left = 4 [json_name = "left"];</code>
+     * @param index The index to set the value at.
+     * @param value The left to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLeft(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setLeft(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Files that were to go back and were left alone (ignored or too large now, or in the way).
+     * </pre>
+     *
+     * <code>repeated string left = 4 [json_name = "left"];</code>
+     * @param value The left to add.
+     * @return This builder for chaining.
+     */
+    public Builder addLeft(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addLeft(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Files that were to go back and were left alone (ignored or too large now, or in the way).
+     * </pre>
+     *
+     * <code>repeated string left = 4 [json_name = "left"];</code>
+     * @param values The left to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllLeft(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllLeft(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Files that were to go back and were left alone (ignored or too large now, or in the way).
+     * </pre>
+     *
+     * <code>repeated string left = 4 [json_name = "left"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLeft() {
+      copyOnWrite();
+      instance.clearLeft();
+      return this;
+    }
+    /**
+     * <pre>
+     * Files that were to go back and were left alone (ignored or too large now, or in the way).
+     * </pre>
+     *
+     * <code>repeated string left = 4 [json_name = "left"];</code>
+     * @param value The bytes of the left to add.
+     * @return This builder for chaining.
+     */
+    public Builder addLeftBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addLeftBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * For `UndoRewind`.
+     * </pre>
+     *
+     * <code>string rewind_id = 5 [json_name = "rewindId"];</code>
+     * @return The rewindId.
+     */
+    @java.lang.Override
+    public java.lang.String getRewindId() {
+      return instance.getRewindId();
+    }
+    /**
+     * <pre>
+     * For `UndoRewind`.
+     * </pre>
+     *
+     * <code>string rewind_id = 5 [json_name = "rewindId"];</code>
+     * @return The bytes for rewindId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRewindIdBytes() {
+      return instance.getRewindIdBytes();
+    }
+    /**
+     * <pre>
+     * For `UndoRewind`.
+     * </pre>
+     *
+     * <code>string rewind_id = 5 [json_name = "rewindId"];</code>
+     * @param value The rewindId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRewindId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRewindId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For `UndoRewind`.
+     * </pre>
+     *
+     * <code>string rewind_id = 5 [json_name = "rewindId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRewindId() {
+      copyOnWrite();
+      instance.clearRewindId();
+      return this;
+    }
+    /**
+     * <pre>
+     * For `UndoRewind`.
+     * </pre>
+     *
+     * <code>string rewind_id = 5 [json_name = "rewindId"];</code>
+     * @param value The bytes for rewindId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRewindIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRewindIdBytes(value);
       return this;
     }
 
@@ -405,10 +878,13 @@ public  final class RewindAgentResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "text_",
             "sessionId_",
+            "files_",
+            "left_",
+            "rewindId_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0004\u0004\u021a\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

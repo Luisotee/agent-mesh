@@ -19,6 +19,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/update"
@@ -315,7 +316,7 @@ func (d *Daemon) dropEqualPins(ctx context.Context) {
 		if len(remaining) > 0 {
 			lines = append(lines, fmt.Sprintf("still pinned by you (Reset to follow): %s", strings.Join(remaining, ", ")))
 		}
-		d.tellFeed(ctx, "Model chains: equal pins dropped", lines)
+		d.tellFeed(ctx, say.Say("Model chains: equal pins dropped"), lines)
 	}
 }
 
@@ -562,7 +563,7 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 			}
 			return nil
 		})
-		title := fmt.Sprintf("Model chains updated (serial %d: %s)", doc.Serial, doc.Note)
+		title := say.Say("Model chains updated (serial {serial}: {note})", doc.Serial, doc.Note)
 		lines := []string{fmt.Sprintf("now following for: %s", strings.Join(changed, ", "))}
 		if len(dropped) > 0 {
 			lines = append(lines, fmt.Sprintf("dropped from the feed, back to the built-in chains: %s", strings.Join(dropped, ", ")))
@@ -572,7 +573,7 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 		}
 		d.tellFeed(ctx, title, lines)
 	} else if len(pinnedChanged) > 0 {
-		d.tellFeed(ctx, fmt.Sprintf("Model chains updated (serial %d: %s)", doc.Serial, doc.Note),
+		d.tellFeed(ctx, say.Say("Model chains updated (serial {serial}: {note})", doc.Serial, doc.Note),
 			[]string{fmt.Sprintf("pinned by you, not applied: %s", strings.Join(pinnedChanged, ", "))})
 	}
 }
@@ -780,7 +781,7 @@ func (d *Daemon) dropNowEqualPins(ctx context.Context) {
 		d.log.Warn("defaults: dropping now-equal pins on the maintaining host", "err", err)
 		return
 	}
-	d.tellFeed(ctx, "Model chains: pins dropped", []string{fmt.Sprintf("dropped %d pin(s) now equal to the maintainers' chains, so they follow again: %s", len(drops), strings.Join(drops, ", "))})
+	d.tellFeed(ctx, say.Say("Model chains: pins dropped"), []string{fmt.Sprintf("dropped %d pin(s) now equal to the maintainers' chains, so they follow again: %s", len(drops), strings.Join(drops, ", "))})
 }
 
 // isBaseVariant reports whether a variant changes nothing from the base (every held key already holds

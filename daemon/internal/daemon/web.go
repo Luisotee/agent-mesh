@@ -14,6 +14,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 )
 
 // The browser client (`web/dist-web`), served from a directory beside the
@@ -171,8 +172,8 @@ func (d *Daemon) webURL() string {
 // loud because another local process may be holding it: it would serve the page's own origin and could read the token the
 // page keeps (`daemon/README.md`, "Web client"). A dev meshd beside the live one is the harmless cause; the notice says both.
 func (d *Daemon) webSkippedNotice(ctx context.Context) {
-	n := &notice.Notice{Kind: notice.Error, Title: "The web client is not served",
-		Body: "meshd could not listen on " + d.cfg.Web + ". Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.",
+	n := &notice.Notice{Kind: notice.Error, Title: say.Say("The web client is not served"),
+		Body: say.Say("meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.", d.cfg.Web),
 		Tab:  notice.TabOverview, ForUser: true, Tag: "web-listener"}
 	if d.push != nil {
 		d.push.announce(ctx, &v1.Event{}, n)

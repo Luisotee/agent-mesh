@@ -21,6 +21,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -874,7 +875,7 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 		d.syncRulesBlocks(ctx)
 	}
 	if !out.Unchanged {
-		d.tellGuidanceChange(ctx, who, scope, "changed")
+		d.tellGuidanceChange(ctx, who, scope, 0)
 	}
 	return connect.NewResponse(out), nil
 }
@@ -907,14 +908,19 @@ func storedUnchanged(m proto.Message) proto.Message {
 }
 
 // tellGuidanceChange tells the user that an agent changed their guidance (a change of the user's own is not news).
-func (d *Daemon) tellGuidanceChange(ctx context.Context, who gcaller, scope, what string) {
+// revertedTo is the version it went back to, 0 for any other change.
+func (d *Daemon) tellGuidanceChange(ctx context.Context, who gcaller, scope string, revertedTo int64) {
 	if who.agent == nil || d.push == nil {
 		return
 	}
 	a := who.agent
+	title := say.Say("{agent} changed your guidance", a.Name)
+	if revertedTo != 0 {
+		title = say.Say("{agent} reverted (to #{version}) your guidance", a.Name, revertedTo)
+	}
 	d.push.announce(ctx, &v1.Event{RunId: a.RunId, AgentId: a.Id, Time: tsOf(d.now())}, &notice.Notice{
-		Kind: notice.Guidance, Title: a.Name + " " + what + " your guidance",
-		Body:    scope + ": `mesh guidance log --scope " + scope + "` shows the change, `mesh guidance revert` undoes it",
+		Kind: notice.Guidance, Title: title,
+		Body:    say.Say("{scope}: `mesh guidance log --scope {of}` shows the change, `mesh guidance revert` undoes it", scope, scope),
 		AgentID: a.Id, Tab: notice.TabOverview, ForUser: true, Tag: "guidance:" + scope})
 }
 
@@ -1039,7 +1045,7 @@ func (d *Daemon) RevertGuidance(ctx context.Context, req *connect.Request[v1.Rev
 		d.syncRulesBlocks(ctx)
 	}
 	if !out.Unchanged {
-		d.tellGuidanceChange(ctx, who, scope, fmt.Sprintf("reverted (to #%d)", m.Version))
+		d.tellGuidanceChange(ctx, who, scope, m.Version)
 	}
 	return connect.NewResponse(out), nil
 }

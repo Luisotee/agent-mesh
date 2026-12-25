@@ -30,6 +30,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
@@ -1358,9 +1359,9 @@ func (d *Daemon) noticeStuckRoot(ctx context.Context, a *v1.Agent, loop loopRead
 // stuckTitle is the user notification's title for a loop or no progress.
 func stuckTitle(a *v1.Agent, loop loopRead) string {
 	if loop.why != "" {
-		return a.Name + " is making no progress"
+		return say.Say("{agent} is making no progress", a.Name)
 	}
-	return a.Name + " is looping"
+	return say.Say("{agent} is looping", a.Name)
 }
 
 // noticeStuck tells the user about a loop or no progress, once per episode (the progress time it started from).

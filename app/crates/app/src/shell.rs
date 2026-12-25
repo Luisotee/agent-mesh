@@ -13,7 +13,7 @@ use agent_mesh_client::lists::{LOOKS, Lead};
 use agent_mesh_client::prompts::{Answers, Form};
 use agent_mesh_client::proto::{Agent, CliModels, StartSetupResponse};
 use agent_mesh_client::words::repo_name;
-use agent_mesh_client::{Client, Host, HostState};
+use agent_mesh_client::{Client, Host, HostState, lang};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::command::CommandState;
@@ -527,7 +527,7 @@ impl Shell {
             self.nav.run = started.run.map(|r| r.id);
         }
         if !started.note.is_empty() {
-            window.toast(Toast::said(started.note), cx);
+            window.toast(Toast::said(lang::tr(&started.note).into_owned()), cx);
         }
     }
 

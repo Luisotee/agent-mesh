@@ -6,6 +6,7 @@ import { isLead, repoName } from '@/derive'
 import { AgentRole, AgentState, MessageType, RunStatus, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { WorktreeOutcome } from '@/gen/agentmesh/v1/mesh_pb'
 import type { AppModel } from '@/model'
+import { tr } from '@/lang'
 import { refusal } from '@/models'
 import { ask } from './ask'
 import { finding } from './chat/find'
@@ -108,7 +109,7 @@ const startOver = (app: AppModel, at: HostLists, a: Agent): MenuEntry => ({
       const fresh = !!at.host.store.getState().daemon?.capabilities.includes('setup_fresh')
       if (!fresh) await retireAgent(at.host.client, a.id) // an older host: the best it can do
       const { agent, run, note } = await startSetup(at.host.client, '', '', fresh)
-      if (note) app.notify(note)
+      if (note) app.notify(tr(note))
       if (!agent) return
       at.host.store.setState((s) => ({ agents: { ...s.agents, [agent.id]: agent }, runs: run ? { ...s.runs, [run.id]: run } : s.runs }))
       go(agentRoute(at.host.info.id, agent), true)

@@ -1078,18 +1078,47 @@ service MeshService {
     };
   }
 
-  // Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, or OpenCode's `/undo`
-  // typed once per prompt back to it). Claude: a copy cut before that prompt, under a new session id, and the agent
-  // reopened on it, files and commits untouched. OpenCode: its own undo, which may revert files too; the session id
-  // stays, and the reverted messages are hidden from the chat until a new prompt commits the undo. Sent mesh messages
-  // stay sent either way. Refused while the agent works (interrupt it first), for a stopped OpenCode agent (resume it
-  // first) and for a CLI whose conversation the daemon can't rewind. The prompt's text is returned, to edit and send again.
+  // Go back to before one of an agent's prompts: its conversation, its files, or both. Conversation: a copy of the
+  // session cut there (Claude Code, agy, Codex) or a fork before it (OpenCode 2), under a new session id, and the agent
+  // reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
+  // the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
+  // moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
+  // `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
   rpc RewindAgent(RewindAgentRequest) returns (RewindAgentResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_DEVICE]
       write: true
       cli: "rewind"
-      summary: "Take an agent's conversation back to before one of its prompts"
+      summary: "Go back to before one of an agent's prompts: conversation, files or both"
+    };
+  }
+
+  // What going back to before a prompt would change and what would stay. Changes nothing.
+  rpc PreviewRewind(PreviewRewindRequest) returns (PreviewRewindResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "preview-rewind"
+      summary: "What going back to before a prompt would change"
+    };
+  }
+
+  // The times an agent was taken back, oldest first.
+  rpc ListRewinds(ListRewindsRequest) returns (ListRewindsResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "rewinds"
+      summary: "The times an agent was taken back"
+    };
+  }
+
+  // Put back what a `RewindAgent` took: the conversation it left and the files as they were just before. A file changed
+  // since, outside the agent's turns, is kept unless `include` names it.
+  rpc UndoRewind(UndoRewindRequest) returns (UndoRewindResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "undo-rewind"
+      summary: "Put back what going back took"
     };
   }
 
@@ -4938,9 +4967,22 @@ message DiskRun {
   int64 bytes = 4;
 }
 
+// A closed or deleted run's worktree that the daemon does not remove by itself: a person decides on it.
+message KeptWorktree {
+  string run_id = 1;
+  string path = 2;
+  int64 bytes = 3;
+  // When its agent was last active, or, for one nobody knows, when its folder last changed.
+  google.protobuf.Timestamp last_used = 4;
+  // What blocks it: uncommitted files, commits no remote has, or data git ignores.
+  string reason = 5;
+  // The shell command that removes it with everything in it.
+  string remove_command = 6;
+}
+
 // One thing a housekeeping rule removes (or would) or keeps, with its size.
 message HousekeepingItem {
-  // The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+  // The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "build_caches", "journal", "legacy".
   string rule = 1;
   string path = 2;
   int64 bytes = 3;
@@ -4961,6 +5003,8 @@ message DiskResponse {
   // `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
   // pass, never what decides to remove something); 0 when none is set.
   int64 budget_bytes = 6;
+  // The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+  repeated KeptWorktree kept_worktrees = 7;
 }
 
 message RunHousekeepingRequest {

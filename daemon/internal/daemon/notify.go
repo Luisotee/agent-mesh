@@ -3,8 +3,6 @@ package daemon
 import (
 	"context"
 	"errors"
-	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +13,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -69,7 +68,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		}
 		switch ch.To {
 		case v1.AgentState_AGENT_STATE_NEEDS_INPUT:
-			n := at(notice.Input, a.Name+" needs you", "It is stopped at a prompt in its terminal.")
+			n := at(notice.Input, say.Say("{agent} needs you", a.Name), say.Say("It is stopped at a prompt in its terminal."))
 			asks := d.perms.asks(a.Id)
 			if asks != "" {
 				n.Body = asks
@@ -140,11 +139,11 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		case v1.AgentState_AGENT_STATE_LIMITED:
 			p.takeAnswerDue(a.Id) // the typed prompt's turn ended here, not in an answer
 			p.takeTypedPrompt(a.Id)
-			return []*notice.Notice{at(notice.Limited, a.Name+" hit its usage limit", "Its terminal says more.")}
+			return []*notice.Notice{at(notice.Limited, say.Say("{agent} hit its usage limit", a.Name), say.Say("Its terminal says more."))}
 		case v1.AgentState_AGENT_STATE_ERROR:
 			p.takeAnswerDue(a.Id)
 			p.takeTypedPrompt(a.Id)
-			return []*notice.Notice{at(notice.Error, a.Name+" is in error", "Its terminal says more.")}
+			return []*notice.Notice{at(notice.Error, say.Say("{agent} is in error", a.Name), say.Say("Its terminal says more."))}
 		case v1.AgentState_AGENT_STATE_WORKING:
 			if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 				p.runOf(a.RunId).finished = false // the lead has work again: its next finish is news
@@ -168,10 +167,10 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			answered, typed := p.takeAnswerDue(a.Id), p.takeTypedPrompt(a.Id)
 			switch {
 			case answered:
-				out = append(out, &notice.Notice{Kind: notice.Answered, Title: a.Name + " answered you", AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: a.Id})
+				out = append(out, &notice.Notice{Kind: notice.Answered, Title: say.Say("{agent} answered you", a.Name), AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: a.Id})
 			case typed:
-				out = append(out, &notice.Notice{Kind: notice.Answered, Title: a.Name + " is going on",
-					Body: "The prompt it was at was answered; it went on with the work.", AgentID: a.Id, Tab: notice.TabTerminal, ForUser: true, Tag: a.Id})
+				out = append(out, &notice.Notice{Kind: notice.Answered, Title: say.Say("{agent} is going on", a.Name),
+					Body: say.Say("The prompt it was at was answered; it went on with the work."), AgentID: a.Id, Tab: notice.TabTerminal, ForUser: true, Tag: a.Id})
 			}
 			switch {
 			case a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
@@ -189,7 +188,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 				}
 			case a.ParentId == "" && len(out) == 0:
 				// A plain agent (nobody to report to) ended a turn the user did not prompt.
-				out = append(out, &notice.Notice{Kind: notice.Finished, Title: a.Name + " finished", AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: a.Id})
+				out = append(out, &notice.Notice{Kind: notice.Finished, Title: say.Say("{agent} finished", a.Name), AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: a.Id})
 			}
 			return out
 		}
@@ -201,10 +200,10 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		// The daemon's own word to the user (an agent's bug report of agent-mesh, `bugs.go`): an Activity entry and a
 		// notification like any news, so the apps show it beyond the message in the run.
 		if m.GetFrom().GetId() == meshActor.Id && m.ToId == userRecipient && strings.HasPrefix(m.Body, bugReportNotePrefix) {
-			return []*notice.Notice{{Kind: notice.Report, Title: "agent-mesh bug report", Body: notice.Brief(m.Body), AgentID: e.AgentId, Tab: notice.TabChat, ForUser: true, Tag: "bugreport:" + m.Id}}
+			return []*notice.Notice{{Kind: notice.Report, Title: say.Say("agent-mesh bug report"), Body: notice.Brief(m.Body), AgentID: e.AgentId, Tab: notice.TabChat, ForUser: true, Tag: "bugreport:" + m.Id}}
 		}
 		if m.GetFrom().GetId() == meshActor.Id && m.ToId == userRecipient && strings.HasPrefix(m.Body, featureNotePrefix) {
-			return []*notice.Notice{{Kind: notice.Report, Title: "agent-mesh feature request", Body: notice.Brief(m.Body), AgentID: e.AgentId, Tab: notice.TabChat, ForUser: true, Tag: "featurerequest:" + m.Id}}
+			return []*notice.Notice{{Kind: notice.Report, Title: say.Say("agent-mesh feature request"), Body: notice.Brief(m.Body), AgentID: e.AgentId, Tab: notice.TabChat, ForUser: true, Tag: "featurerequest:" + m.Id}}
 		}
 		from := lookup(m.GetFrom().GetId())
 		if from == nil {
@@ -225,15 +224,15 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			n.ForUser = true
 			switch m.Type {
 			case v1.MessageType_MESSAGE_TYPE_QUESTION:
-				n.Kind, n.Title = notice.Question, from.Name+" asks you"
+				n.Kind, n.Title = notice.Question, say.Say("{agent} asks you", from.Name)
 			case v1.MessageType_MESSAGE_TYPE_PLAN:
-				n.Kind, n.Title = notice.Plan, from.Name+" has a plan for you"
+				n.Kind, n.Title = notice.Plan, say.Say("{agent} has a plan for you", from.Name)
 			case v1.MessageType_MESSAGE_TYPE_NOTIFY:
-				n.Kind, n.Title = notice.Notify, from.Name+" says"
+				n.Kind, n.Title = notice.Notify, say.Say("{agent} says", from.Name)
 			default:
-				n.Kind, n.Title = notice.Report, from.Name+" has news for you"
+				n.Kind, n.Title = notice.Report, say.Say("{agent} has news for you", from.Name)
 				if answered {
-					n.Kind, n.Title = notice.Answered, from.Name+" answered you" // it spoke to the user after their prompt
+					n.Kind, n.Title = notice.Answered, say.Say("{agent} answered you", from.Name) // it spoke to the user after their prompt
 				}
 			}
 			return []*notice.Notice{&n}
@@ -248,13 +247,13 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		switch m.Type {
 		case v1.MessageType_MESSAGE_TYPE_PLAN:
 			// A plan is the user's to approve only where the user approves plans: elsewhere the lead decides it.
-			n.Kind, n.Title, n.ForUser = notice.Plan, from.Name+" sent a plan", d.userApprovesPlans(r, run, from.Repo)
+			n.Kind, n.Title, n.ForUser = notice.Plan, say.Say("{agent} sent a plan", from.Name), d.userApprovesPlans(r, run, from.Repo)
 		case v1.MessageType_MESSAGE_TYPE_QUESTION:
-			n.Kind, n.Title = notice.Question, from.Name+" has a question"
+			n.Kind, n.Title = notice.Question, say.Say("{agent} has a question", from.Name)
 		case v1.MessageType_MESSAGE_TYPE_DONE:
-			n.Kind, n.Title = notice.Report, from.Name+" reported done"
+			n.Kind, n.Title = notice.Report, say.Say("{agent} reported done", from.Name)
 		case v1.MessageType_MESSAGE_TYPE_FAILED:
-			n.Kind, n.Title = notice.Failed, from.Name+" failed"
+			n.Kind, n.Title = notice.Failed, say.Say("{agent} failed", from.Name)
 		default:
 			return nil
 		}
@@ -275,16 +274,16 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		n := &notice.Notice{AgentID: a.Id, Tab: notice.TabChat, ForUser: mine, Tag: a.Id}
 		switch {
 		case x.ExitCode == 0 && x.Reason != "lost":
-			n.Kind, n.Title = notice.Exited, a.Name+" finished"
+			n.Kind, n.Title = notice.Exited, say.Say("{agent} finished", a.Name)
 		case x.Reason == "lost":
 			// A machine restart loses the agents; the daemon resumes the lead and the workers (restart.go). It is news
 			// only if the resume fails (`lostAfterRestart`).
 			if d.bootHeld(a.Id) || !stopped(a) {
 				return nil
 			}
-			n.Kind, n.Title = notice.Failed, a.Name+" was lost"
+			n.Kind, n.Title = notice.Failed, say.Say("{agent} was lost", a.Name)
 		default:
-			n.Kind, n.Title = notice.Failed, a.Name+" exited with code "+strconv.Itoa(int(x.ExitCode))
+			n.Kind, n.Title = notice.Failed, say.Say("{agent} exited with code {code}", a.Name, x.ExitCode)
 		}
 		if n.Kind == notice.Failed && a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 			n.NewsOn = a.RunId // the apps keep its project in sight until the user has opened it
@@ -303,14 +302,14 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			body += " (first seen)"
 		}
 		return []*notice.Notice{{
-			Kind: notice.Experiments, Title: a.Name + "'s Claude experiment", Body: body,
+			Kind: notice.Experiments, Title: say.Say("{agent}'s Claude experiment", a.Name), Body: body,
 			AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: "atis:" + a.Id,
 		}}
 	case *v1.Event_DevicePaired:
 		// A new device can drive every agent here: the user hears of each one, wherever it was signed in from
 		// (a browser a phone let in through the relay included).
 		dev := pl.DevicePaired.GetDevice()
-		return []*notice.Notice{{Kind: notice.Notify, Title: "A device was paired", Body: notice.Line(dev.GetName() + " can now reach " + d.hostName + "."),
+		return []*notice.Notice{{Kind: notice.Notify, Title: say.Say("A device was paired"), Body: notice.Line(say.Say("{device} can now reach {host}.", dev.GetName(), d.hostName)),
 			Tab: notice.TabOverview, ForUser: true, Tag: "device-" + dev.GetId()}}
 	case *v1.Event_PullRequestChanged:
 		pr := pl.PullRequestChanged.GetPullRequest()
@@ -331,7 +330,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		if !pr.Held && !d.userMerges(r, run, author.Repo) {
 			return nil
 		}
-		return []*notice.Notice{{Kind: notice.Ready, Title: "PR #" + strconv.Itoa(int(pr.Number)) + " is ready to merge", Body: author.Name + "'s pull request: " + pr.Url, AgentID: author.Id, Tab: notice.TabChat, ForUser: true, Tag: "pr:" + pr.Url}}
+		return []*notice.Notice{{Kind: notice.Ready, Title: say.Say("PR #{number} is ready to merge", pr.Number), Body: say.Say("{agent}'s pull request: {url}", author.Name, pr.Url), AgentID: author.Id, Tab: notice.TabChat, ForUser: true, Tag: "pr:" + pr.Url}}
 	}
 	return nil
 }
@@ -505,7 +504,7 @@ func (d *Daemon) runFinished(r store.Reader, st *runState, runID string, lead *v
 	if run != nil && run.Title != "" {
 		name = run.Title
 	}
-	body := "Its lead is idle and nothing of the run is left to do."
+	body := say.Say("Its lead is idle and nothing of the run is left to do.")
 	// What the user comes back to: how many pull requests the run merged.
 	mergedURLs := map[string]bool{} // one PR may be recorded for a worker and for the one resumed from it
 	for _, a := range agents {
@@ -519,13 +518,10 @@ func (d *Daemon) runFinished(r store.Reader, st *runState, runID string, lead *v
 	}
 	merged := len(mergedURLs)
 	if merged > 0 {
-		noun := "pull requests"
-		if merged == 1 {
-			noun = "pull request"
-		}
-		body = fmt.Sprintf("%d %s merged. %s", merged, noun, body)
+		body = say.N("{n} pull request merged. Its lead is idle and nothing of the run is left to do.",
+			"{n} pull requests merged. Its lead is idle and nothing of the run is left to do.", merged)
 	}
-	return &notice.Notice{Kind: notice.Finished, Title: name + " finished", Body: body, AgentID: lead.Id, Tab: notice.TabChat, ForUser: true, Tag: "run:" + runID, NewsOn: lead.RunId}
+	return &notice.Notice{Kind: notice.Finished, Title: say.Say("{run} finished", name), Body: body, AgentID: lead.Id, Tab: notice.TabChat, ForUser: true, Tag: "run:" + runID, NewsOn: lead.RunId}
 }
 
 // laterThan reports whether a came after b in the store's order: time to the nanosecond, then id.

@@ -22,6 +22,7 @@ mod hosts;
 mod http;
 mod instance;
 pub mod json;
+pub mod lang;
 pub mod launch;
 mod link;
 pub mod lists;

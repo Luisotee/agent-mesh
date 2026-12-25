@@ -150,12 +150,14 @@ type Daemon struct {
 	heldAgedMu sync.Mutex        // guards heldAged
 	heldAged   map[string]string // held group -> the oldest row it was hinted about by the age pass (backlog.go; this life only)
 
+	hkPassed        atomic.Bool // a housekeeping pass ran since the start (disk.go)
 	crossRun        rateLimiter // an agent's messages to other runs, counted (crossrun.go)
 	webappWhysMu    sync.Mutex  // serialises the web app tool and model hold reasons file (webapps.go)
 	webappUsageMu   sync.Mutex  // guards webappUsage and webappBusy: a site's own meter reading (webapp_usage.go)
 	webappUsage     map[string]webappReading
 	webappBusy      map[string]bool
 	collectRun      sync.Map             // agent id -> true: a daemon collection of its answer is running (webapp_collect.go)
+	snapLocks       sync.Map             // agent id -> chan struct{}: who is at its snapshots (snapshots.go)
 	kwrites         rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)
 	leaseHolds      leaseHolds           // the knowledge leases this host holds for guest workers, in memory only (leases.go)
 	homeListMiss    homeListMiss         // the knowledge home's last failed answer for home-held settings, kept briefly (settings_home.go)

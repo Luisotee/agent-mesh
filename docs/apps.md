@@ -2,7 +2,7 @@
 
 Status: the daemon (`daemon/`), the desktop app (`app/`), the browser client (`web/`) and the Android app (`android/`) are built and released. **The desktop app was an Electron one until v0.6.15; the Rust app took its place on 2026-12-24 (the user), without its tabs, live dock and Watch all.** What was settled for the Electron shell alone is gone from this document; `git log` has it.
 
-Mockups of the desktop and Android screens (all themes, the run tree, the live dock, autonomy, plugins, first run and connection states) are on a private design canvas: https://claude.ai/artifact/JhMyJsQPEQjepy4HHg1ua6.
+Mockups of the desktop and Android screens (all themes, the run tree, autonomy, plugins, first run and connection states) are on a private design canvas: https://claude.ai/artifact/JhMyJsQPEQjepy4HHg1ua6.
 
 This is a refactor of agent-mesh, not an add-on: where this plan and `docs/design.md` or `CLAUDE.md` disagree, this plan wins. design.md stays as the record of what the `bin/mesh` era learned, and its lessons apply unless this plan overrules them.
 
@@ -214,6 +214,7 @@ From the peers' inventories (2026-11-25, run m93a9; ask `paseo-research` or `orc
   - Images and drafts built in the desktop (2026-11-27): a pasted, dropped or picked file or image is stored on the host (`AddAttachment`, the run's `attachments/` folder) and the prompt names its path (`[image: …]`, `[file: …]`) for the CLI's file tool; Claude Code and agy only until the others are checked. The strip is one row of thumbnails and file chips, and the composer keeps its field in view in a short window. A file pasted or dropped into an agent's terminal is stored the same way and its path typed (Claude Code takes the path, the other CLIs `@path`), whatever the CLI.
 - Rewind to a message; fork into a new tab or workspace (P, O).
   - Rewind built for Claude Code (2026-11-27): `RewindAgent` reopens the agent on a copy of its conversation cut before a prompt (Esc Esc, or ⋯ › Rewind…); files, commits and sent messages stay.
+  - The daemon side of files too (2026-12-24): its own snapshots around each turn, so every CLI goes back the same way, with a preview and a way back (`daemon/README.md`, `RewindAgent`). The apps still offer the conversation only.
 - A context meter with session cost (P, O).
 - Find in chat, a chat outline, quoting a selection into the composer (P, O).
 

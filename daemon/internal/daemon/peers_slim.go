@@ -110,6 +110,14 @@ func (d *Daemon) peerRemakeable(ctx context.Context, peersDir string, p *v1.Peer
 	if st, err := gitRO(ctx, p.Repo, "stash", "list"); err != nil || st != "" {
 		return "it has a stash, or it can't be read"
 	}
+	if why := ignoredData(ctx, "", p.Repo); why != "" {
+		return why
+	}
+	if pathExists(p.Worktree) {
+		if why := ignoredData(ctx, p.Repo, p.Worktree); why != "" {
+			return why
+		}
+	}
 	wts, err := gitRO(ctx, p.Repo, "worktree", "list", "--porcelain")
 	if err != nil {
 		return "its worktrees can't be read"
