@@ -5031,7 +5031,7 @@ message HousekeepingItem {
   string reason = 5;
 }
 
-// One recorded removal by housekeeping, on this host or the build host.
+// One recorded removal by housekeeping, on this host, the build host or a server an agent used.
 message HousekeepingRecord {
   google.protobuf.Timestamp at = 1;
   // "local" for this host, else the knowledge host's name.
@@ -5039,7 +5039,8 @@ message HousekeepingRecord {
   string rule = 3;
   string path = 4;
   int64 bytes = 5;
-  // What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+  // What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+  // "retire" and "ssh" (an agent's folder on a server).
   string trigger = 6;
 }
 

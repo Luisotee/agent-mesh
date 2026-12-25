@@ -165,6 +165,9 @@ func (p Paths) OffloadDisk() string { return filepath.Join(p.Dir, "offload-disk.
 // HousekeepingLog is the 30-day ledger of removals by local housekeeping and offloaded builds.
 func (p Paths) HousekeepingLog() string { return filepath.Join(p.Dir, "housekeeping.jsonl") }
 
+// RemoteHosts holds which servers agents logged in to, until what they left there is gone.
+func (p Paths) RemoteHosts() string { return filepath.Join(p.Dir, "remote-hosts.json") }
+
 // OffloadDisk is what that file holds.
 type OffloadDisk struct {
 	Host        string    `json:"host"`

@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
@@ -479,58 +478,14 @@ func (d *Daemon) checkGoWatch(ctx context.Context) {
 	d.tellGoWatch(ctx, title, lines)
 }
 
-// tellGoWatch tells the user (one notice) and the root of each open run (one info).
+// tellGoWatch tells the user (one notice). On the maintainers' own host the root of each open run is told too, since a lead
+// can propose the change; elsewhere the chains follow by themselves.
 func (d *Daemon) tellGoWatch(ctx context.Context, title string, lines []string) {
-	suffix := "The maintainers' chains will follow, nothing to do."
-	quiet := true
-	if v, err := d.Setting(d.store.Read(ctx), "defaults.maintain"); err == nil {
-		if on, _ := v.(bool); on {
-			suffix = "Propose a PR to the maintainers' chains file (bump `serial`, sign with scripts/sign-defaults.sh), or a research ask to the user (ORCHESTRATE \"New models\") once decided."
-			quiet = false
-		}
-	}
-	body := "[mesh alert go-models] " + strings.Join(lines, "; ") + ". " + suffix
 	r := d.store.Read(ctx)
-	runs, err := r.ListRuns(false)
-	if err != nil {
-		return
+	if d.settingBool(r, "defaults.maintain") {
+		d.tellOpenLeads(ctx, r, "[mesh alert go-models] "+strings.Join(lines, "; ")+". Propose a PR to the maintainers' chains file (bump `serial`, sign with scripts/sign-defaults.sh), or a research ask to the user (ORCHESTRATE \"New models\") once decided.")
 	}
-	agents, err := r.ListAgents("")
-	if err != nil {
-		return
-	}
-	open := map[string]bool{}
-	firstRun := ""
-	for _, run := range runs {
-		open[run.Id] = true
-		if firstRun == "" {
-			firstRun = run.Id
-		}
-	}
-	for _, a := range agents {
-		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || !open[a.RunId] || stopped(a) {
-			continue
-		}
-		_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
-			cur, err := tx.GetAgent(a.Id)
-			if err != nil || stopped(cur) {
-				return nil
-			}
-			if quiet {
-				_, _ = d.tellQuietTx(tx, cur, nil, body)
-			} else {
-				_, _ = storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, body)
-			}
-			return nil
-		})
-	}
-	n := &notice.Notice{Kind: notice.Notify, Title: title, Body: strings.Join(lines, "; "),
-		Tab: notice.TabOverview, ForUser: true, Tag: "go-models"}
-	if d.push != nil {
-		d.push.announce(ctx, &v1.Event{RunId: firstRun}, n)
-	} else {
-		_, _ = d.record(ctx, firstRun, n)
-	}
+	d.tellHostNotice(ctx, &notice.Notice{Kind: notice.Notify, Title: title, Body: strings.Join(lines, "; "), Tag: "go-models"})
 }
 
 // goWatchLoop checks at start, then every `opencode.go_watch_every` (0: no

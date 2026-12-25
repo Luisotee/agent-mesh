@@ -328,6 +328,44 @@ public  final class SSHSignRequest extends
     breakGlass_ = false;
   }
 
+  public static final int OFFLOAD_FIELD_NUMBER = 8;
+  private boolean offload_;
+  /**
+   * <pre>
+   * The login is `mesh offload`'s, whose own cleaner removes what it leaves: the host is not noted as one the agent used.
+   * </pre>
+   *
+   * <code>bool offload = 8 [json_name = "offload"];</code>
+   * @return The offload.
+   */
+  @java.lang.Override
+  public boolean getOffload() {
+    return offload_;
+  }
+  /**
+   * <pre>
+   * The login is `mesh offload`'s, whose own cleaner removes what it leaves: the host is not noted as one the agent used.
+   * </pre>
+   *
+   * <code>bool offload = 8 [json_name = "offload"];</code>
+   * @param value The offload to set.
+   */
+  private void setOffload(boolean value) {
+    
+    offload_ = value;
+  }
+  /**
+   * <pre>
+   * The login is `mesh offload`'s, whose own cleaner removes what it leaves: the host is not noted as one the agent used.
+   * </pre>
+   *
+   * <code>bool offload = 8 [json_name = "offload"];</code>
+   */
+  private void clearOffload() {
+
+    offload_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SSHSignRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -744,6 +782,46 @@ public  final class SSHSignRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The login is `mesh offload`'s, whose own cleaner removes what it leaves: the host is not noted as one the agent used.
+     * </pre>
+     *
+     * <code>bool offload = 8 [json_name = "offload"];</code>
+     * @return The offload.
+     */
+    @java.lang.Override
+    public boolean getOffload() {
+      return instance.getOffload();
+    }
+    /**
+     * <pre>
+     * The login is `mesh offload`'s, whose own cleaner removes what it leaves: the host is not noted as one the agent used.
+     * </pre>
+     *
+     * <code>bool offload = 8 [json_name = "offload"];</code>
+     * @param value The offload to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOffload(boolean value) {
+      copyOnWrite();
+      instance.setOffload(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The login is `mesh offload`'s, whose own cleaner removes what it leaves: the host is not noted as one the agent used.
+     * </pre>
+     *
+     * <code>bool offload = 8 [json_name = "offload"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOffload() {
+      copyOnWrite();
+      instance.clearOffload();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SSHSignRequest)
   }
   @java.lang.Override
@@ -767,10 +845,11 @@ public  final class SSHSignRequest extends
             "onBehalfOf_",
             "kind_",
             "breakGlass_",
+            "offload_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u0208\u0002\n" +
-              "\u0003\n\u0004\u000b\u0005\u0208\u0006\u0208\u0007\u0007";
+              "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\n\u0003\n\u0004" +
+              "\u000b\u0005\u0208\u0006\u0208\u0007\u0007\b\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -1230,19 +1230,9 @@ func (d *Daemon) diskBudgetPass(ctx context.Context) {
 	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		return tx.PutMeta(diskBudgetMeta, d.now().UTC().Format(time.RFC3339))
 	})
-	runs, _ := r.ListRuns(false)
-	firstRun := ""
-	if len(runs) > 0 {
-		firstRun = runs[0].Id
-	}
-	n := &notice.Notice{Kind: notice.Report, Title: fmt.Sprintf("agent-mesh keeps %s on the disk", humanGB(disk.OwnedBytes)),
+	d.tellHostNotice(ctx, &notice.Notice{Kind: notice.Report, Title: fmt.Sprintf("agent-mesh keeps %s on the disk", humanGB(disk.OwnedBytes)),
 		Body: fmt.Sprintf("That is over the %s target after the daily cleanup, which removes things by age, not by size. The largest: %s. `mesh disk` shows the rest.", humanGB(disk.BudgetBytes), strings.Join(largestOf(disk, 3), "; ")),
-		Tab:  notice.TabOverview, ForUser: true, Tag: "disk-budget"}
-	if d.push != nil {
-		d.push.announce(ctx, &v1.Event{RunId: firstRun}, n)
-	} else {
-		_, _ = d.record(ctx, firstRun, n)
-	}
+		Tag:  "disk-budget"})
 }
 
 // largestOf names the largest things agent-mesh keeps, each run's worktrees on their own, with what releases each.

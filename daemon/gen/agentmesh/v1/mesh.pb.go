@@ -13734,7 +13734,7 @@ func (x *HousekeepingItem) GetReason() string {
 	return ""
 }
 
-// One recorded removal by housekeeping, on this host or the build host.
+// One recorded removal by housekeeping, on this host, the build host or a server an agent used.
 type HousekeepingRecord struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	At    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
@@ -13743,7 +13743,8 @@ type HousekeepingRecord struct {
 	Rule  string `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
 	Path  string `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
 	Bytes int64  `protobuf:"varint,5,opt,name=bytes,proto3" json:"bytes,omitempty"`
-	// What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+	// What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+	// "retire" and "ssh" (an agent's folder on a server).
 	Trigger       string `protobuf:"bytes,6,opt,name=trigger,proto3" json:"trigger,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

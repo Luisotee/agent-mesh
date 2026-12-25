@@ -73,7 +73,8 @@ public interface HousekeepingRecordOrBuilder extends
 
   /**
    * <pre>
-   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+   * "retire" and "ssh" (an agent's folder on a server).
    * </pre>
    *
    * <code>string trigger = 6 [json_name = "trigger"];</code>
@@ -82,7 +83,8 @@ public interface HousekeepingRecordOrBuilder extends
   java.lang.String getTrigger();
   /**
    * <pre>
-   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+   * "retire" and "ssh" (an agent's folder on a server).
    * </pre>
    *
    * <code>string trigger = 6 [json_name = "trigger"];</code>

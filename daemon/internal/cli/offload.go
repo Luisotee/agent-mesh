@@ -232,7 +232,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	if _, err := exec.LookPath("git"); err != nil {
 		return 0, "no git here"
 	}
-	a, info, err := hostConn(env, state, host, false)
+	a, info, err := hostConn(env, state, host, false, true)
 	if err != nil {
 		return 0, "can't reach " + host + " (" + oneLine(err.Error()) + ")"
 	}

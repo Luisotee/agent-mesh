@@ -89,4 +89,14 @@ public interface SSHSignRequestOrBuilder extends
    * @return The breakGlass.
    */
   boolean getBreakGlass();
+
+  /**
+   * <pre>
+   * The login is `mesh offload`'s, whose own cleaner removes what it leaves: the host is not noted as one the agent used.
+   * </pre>
+   *
+   * <code>bool offload = 8 [json_name = "offload"];</code>
+   * @return The offload.
+   */
+  boolean getOffload();
 }

@@ -2080,16 +2080,7 @@ func (d *Daemon) clearLocalHolds(ctx context.Context, model string) {
 
 // announceLocal tells the user of a local engine going down, coming back or failing to stop.
 func (d *Daemon) announceLocal(ctx context.Context, name, kind, title, body string) {
-	firstRun := ""
-	if runs, err := d.store.Read(ctx).ListRuns(false); err == nil && len(runs) > 0 {
-		firstRun = runs[0].Id
-	}
-	n := &notice.Notice{Kind: kind, Title: title, Body: body, Tab: notice.TabOverview, ForUser: true, Tag: "local:" + name}
-	if d.push != nil {
-		d.push.announce(ctx, &v1.Event{RunId: firstRun}, n)
-	} else {
-		_, _ = d.record(ctx, firstRun, n)
-	}
+	d.tellHostNotice(ctx, &notice.Notice{Kind: kind, Title: title, Body: body, Tag: "local:" + name})
 }
 
 // localLaunchEnv sets what a launch on a local model needs, by CLI: for OpenCode and Codex the daemon-only variable

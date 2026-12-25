@@ -131,6 +131,7 @@ func (d *Daemon) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoReq
 		return err
 	}
 	if !local {
+		d.noteRemoteUse(ctx, r, host, true)
 		return d.forwardSudo(ctx, home, &v1.SSHSudoRequest{Host: host, Command: m.Command, OnBehalfOf: who.name, Kind: who.kind}, stream)
 	}
 	if strings.TrimSpace(m.Command) == "" || len(m.Command) > sudoMaxCommand {
@@ -147,6 +148,7 @@ func (d *Daemon) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoReq
 	if err != nil {
 		return err
 	}
+	d.noteRemoteUse(ctx, r, host, true)
 	hostKey, algos, err := d.hostKeyCheck(h)
 	if err != nil {
 		return err

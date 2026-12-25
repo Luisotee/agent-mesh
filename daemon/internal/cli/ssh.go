@@ -106,7 +106,7 @@ func serveHostAgent(a agent.ExtendedAgent) (sock string, stop func(), err error)
 
 // hostConn dials the daemon, asks for the host's public key and returns the agent for it. With breakGlass, only the
 // host's break-glass key is used; without, the daemon answers with it by itself when the home can't be reached.
-func hostConn(env Env, state, host string, breakGlass bool) (*hostAgent, *v1.SSHPublicKeyResponse, error) {
+func hostConn(env Env, state, host string, breakGlass, offload bool) (*hostAgent, *v1.SSHPublicKeyResponse, error) {
 	conn, err := dialAs(env, state)
 	if err != nil {
 		return nil, nil, err
@@ -125,7 +125,7 @@ func hostConn(env Env, state, host string, breakGlass bool) (*hostAgent, *v1.SSH
 	}
 	a := &hostAgent{host: host, pub: pub}
 	a.sign = func(ctx context.Context, data []byte, flags uint32) (*ssh.Signature, error) {
-		r, err := conn.Mesh.SSHSign(ctx, connect.NewRequest(&v1.SSHSignRequest{Host: host, Key: pub.Marshal(), Data: data, Flags: flags, BreakGlass: bg}))
+		r, err := conn.Mesh.SSHSign(ctx, connect.NewRequest(&v1.SSHSignRequest{Host: host, Key: pub.Marshal(), Data: data, Flags: flags, BreakGlass: bg, Offload: offload}))
 		if err != nil {
 			return nil, err
 		}
@@ -415,7 +415,7 @@ func SSH(env Env, args []string) int {
 	if sudo {
 		return runSudo(env, "ssh --sudo", state, host, rest)
 	}
-	a, info, err := hostConn(env, state, host, breakGlass)
+	a, info, err := hostConn(env, state, host, breakGlass, false)
 	if err != nil {
 		fmt.Fprintln(termSafe{env.Stderr}, "mesh ssh:", err)
 		return ExitError
@@ -448,7 +448,7 @@ func WithHost(env Env, args []string) int {
 	if !guardLockout(env, "with-host", state, host, rest) {
 		return ExitError
 	}
-	a, _, err := hostConn(env, state, host, breakGlass)
+	a, _, err := hostConn(env, state, host, breakGlass, false)
 	if err != nil {
 		fmt.Fprintln(termSafe{env.Stderr}, "mesh with-host:", err)
 		return ExitError
