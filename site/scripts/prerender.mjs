@@ -1,6 +1,7 @@
 // Writes each page's HTML into the build, so that its text is there before (and without) any script: English at the
 // root, each other language in a folder of its own, with a sitemap. Then the agent install page (install.md) from
 // docs/install.md.
+import { existsSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { installPage } from "./install-doc.mjs"
 import { render, tags } from "../.ssr/prerender.js"
@@ -31,6 +32,9 @@ for (const tag of tags) {
       out = out.replace('<html lang="en">', `<html lang="${tag}">`).replaceAll('="./', '="../')
       for (const key of Object.keys(english)) out = out.replaceAll(`"${english[key]}"`, () => `"${escape(meta[key])}"`).replaceAll(`>${english[key]}<`, () => `>${escape(meta[key])}<`)
       out = out.replace(`rel="canonical" href="${address("en", path)}"`, `rel="canonical" href="${address(tag, path)}"`).replace(`property="og:url" content="${address("en", path)}"`, `property="og:url" content="${address(tag, path)}"`)
+      // Its own picture for a shared link, where scripts/previews.sh took one.
+      const picture = `site/preview-${tag.toLowerCase()}.png`
+      if (existsSync(new URL(picture, dist))) out = out.replaceAll("/site/preview.png", `/${picture}`)
     }
     const links = alternates(path).map(([t, href]) => `<link rel="alternate" hreflang="${t}" href="${href}" />\n    `).join("")
     out = out.replace("</head>", () => `${links}</head>`).replace("<!--page-->", () => html)
