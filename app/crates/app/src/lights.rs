@@ -14,13 +14,18 @@ use crate::motion::{self, Pose};
 
 /// At most this many run at once, and one from a sender to a receiver: of a burst, the rest are not shown at all. A
 /// light that waited for its turn would tell of a message long read.
-const AT_ONCE: usize = 3;
+pub const AT_ONCE: usize = 3;
 /// The longest a light runs.
 pub const LONGEST: Duration = Duration::from_millis(1500);
 /// A message older than this is one caught up on, not one just sent.
-const OLD_MS: i64 = 10_000;
+pub const OLD_MS: i64 = 10_000;
 const HEAD: f32 = 4.;
 const TAIL: f32 = 30.;
+/// How far the glow about a light between leads reaches.
+const GLOW: f32 = 8.;
+
+/// A straight stretch of a light's way, from its start to its end.
+pub type Leg = (Point<Pixels>, Point<Pixels>);
 
 /// Where a row's icon is in the window, and the row it hangs under.
 #[derive(Clone)]
@@ -99,7 +104,7 @@ impl Lights {
 }
 
 /// The way from `from` to `to`: up from each to the first row above both, straight stretches only.
-fn way(from: &str, to: &str, rows: &HashMap<String, Spot>) -> Vec<(Point<Pixels>, Point<Pixels>)> {
+fn way(from: &str, to: &str, rows: &HashMap<String, Spot>) -> Vec<Leg> {
     let above = |id: &str| {
         let mut chain = vec![id.to_owned()];
         while let Some(parent) = chain.last().and_then(|id| rows.get(id)).and_then(|s| s.parent.clone()) {
@@ -138,29 +143,52 @@ fn way(from: &str, to: &str, rows: &HashMap<String, Spot>) -> Vec<(Point<Pixels>
 
 fn flight(f: &Flight, drawn: &Drawn, color: Hsla, cx: &App) -> Vec<AnyElement> {
     let way = way(&f.from, &f.to, &drawn.rows);
-    let length = |(a, b): &(Point<Pixels>, Point<Pixels>)| f32::from(b.x - a.x).abs() + f32::from(b.y - a.y).abs();
+    along(&way, f.at, drawn.origin, &[Part::Tail(color), Part::Head(color)], cx)
+}
+
+fn length((a, b): &Leg) -> f32 {
+    f32::from(b.x - a.x).abs() + f32::from(b.y - a.y).abs()
+}
+
+/// How long a light takes along `way`.
+pub fn travel(way: &[Leg]) -> Duration {
+    Duration::from_secs_f32((way.iter().map(length).sum::<f32>() / 360.).clamp(0.7, LONGEST.as_secs_f32()))
+}
+
+/// What a light is drawn of, each in its own colour.
+#[derive(Clone, Copy)]
+pub enum Part {
+    Glow(Hsla),
+    Tail(Hsla),
+    Head(Hsla),
+}
+
+/// A light of `parts` that left at `start` along `way`, in a box that begins at `origin`.
+pub fn along(way: &[Leg], start: Instant, origin: Point<Pixels>, parts: &[Part], cx: &App) -> Vec<AnyElement> {
     let whole: f32 = way.iter().map(length).sum();
-    let over = Duration::from_secs_f32((whole / 360.).clamp(0.7, LONGEST.as_secs_f32()));
-    let mut start = f.at;
+    let over = travel(way);
+    // The glow is wider than the head; past a stretch's ends the next one draws it.
+    let wide = if parts.iter().any(|p| matches!(p, Part::Glow(_))) { GLOW } else { HEAD };
+    let mut start = start;
     let mut out = Vec::new();
-    for stretch in &way {
+    for stretch in way {
         let (a, b) = *stretch;
         let took = over.mul_f32(length(stretch) / whole);
         let (dx, dy) = (f32::from(b.x - a.x), f32::from(b.y - a.y));
         let turn = dy.atan2(dx).to_degrees();
         let pose = |x: f32, y: f32| Pose { shift: (x, y), turn, ..Pose::REST };
         if let Some(motion) = motion::line(start, took, pose(0., 0.), pose(dx, dy), cx) {
-            let origin = point(a.x.min(b.x) - px(HEAD), a.y.min(b.y) - px(HEAD));
-            let room = size(px(dx.abs() + 2. * HEAD), px(dy.abs() + 2. * HEAD));
+            let (side, top) = if dx == 0. { (wide, HEAD) } else { (HEAD, wide) };
+            let corner = point(a.x.min(b.x) - px(side), a.y.min(b.y) - px(top));
             out.push(
                 div()
                     .absolute()
-                    .left(origin.x - drawn.origin.x)
-                    .top(origin.y - drawn.origin.y)
-                    .w(room.width)
-                    .h(room.height)
+                    .left(corner.x - origin.x)
+                    .top(corner.y - origin.y)
+                    .w(px(dx.abs() + 2. * side))
+                    .h(px(dy.abs() + 2. * top))
                     .overflow_hidden()
-                    .child(comet(color).absolute().left(a.x - origin.x - px(TAIL + HEAD)).top(a.y - origin.y - px(HEAD)).with_timed_transformation(motion))
+                    .children(parts.iter().map(|part| part.drawn().absolute().left(a.x - corner.x - px(TAIL + GLOW)).top(a.y - corner.y - px(GLOW)).with_timed_transformation(motion)))
                     .into_any_element(),
             );
         }
@@ -169,13 +197,28 @@ fn flight(f: &Flight, drawn: &Drawn, color: Hsla, cx: &App) -> Vec<AnyElement> {
     out
 }
 
-/// A head with a fading tail, pointing right, the head at its middle so it turns about it.
-fn comet(color: Hsla) -> Svg {
-    let (width, height) = (2. * (TAIL + HEAD), 2. * HEAD);
-    let head = TAIL + HEAD;
-    let data = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}"><defs><linearGradient id="t" gradientUnits="userSpaceOnUse" x1="{HEAD}" y1="0" x2="{head}" y2="0"><stop offset="0" stop-opacity="0"/><stop offset="1" stop-opacity="0.6"/></linearGradient></defs><rect x="{HEAD}" y="{}" width="{TAIL}" height="3" fill="url(#t)"/><circle cx="{head}" cy="{HEAD}" r="{HEAD}"/></svg>"#,
-        HEAD - 1.5
-    );
-    svg().data(data.as_bytes()).w(px(width)).h(px(height)).text_color(color)
+impl Part {
+    /// Pointing right, the head at the picture's middle so it turns about it.
+    fn drawn(self) -> Svg {
+        let (width, height) = (2. * (TAIL + GLOW), 2. * GLOW);
+        let head = TAIL + GLOW;
+        let (color, shape) = match self {
+            Self::Glow(color) => (
+                color,
+                format!(
+                    r#"<defs><radialGradient id="g"><stop offset="0.3" stop-opacity="0.55"/><stop offset="1" stop-opacity="0"/></radialGradient></defs><circle cx="{head}" cy="{GLOW}" r="{GLOW}" fill="url(#g)"/>"#
+                ),
+            ),
+            Self::Tail(color) => (
+                color,
+                format!(
+                    r#"<defs><linearGradient id="t" gradientUnits="userSpaceOnUse" x1="{GLOW}" y1="0" x2="{head}" y2="0"><stop offset="0" stop-opacity="0"/><stop offset="1" stop-opacity="0.6"/></linearGradient></defs><rect x="{GLOW}" y="{}" width="{TAIL}" height="3" fill="url(#t)"/>"#,
+                    GLOW - 1.5
+                ),
+            ),
+            Self::Head(color) => (color, format!(r#"<circle cx="{head}" cy="{GLOW}" r="{HEAD}"/>"#)),
+        };
+        let data = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}">{shape}</svg>"#);
+        svg().data(data.as_bytes()).w(px(width)).h(px(height)).text_color(color)
+    }
 }

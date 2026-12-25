@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, btree_map};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::lead_lights::LeadLights;
 use crate::lights::{self, Lights, Spots};
 use crate::motion::{self, Acts};
 use agent_mesh_client::launch::Upload;
@@ -220,6 +221,7 @@ pub struct Shell {
     acts: RefCell<Acts>,
     pub(crate) lights: Lights,
     pub(crate) spots: Spots,
+    pub(crate) lead_lights: LeadLights,
     pub(crate) pan: Entity<crate::pan::Pan>,
     pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
@@ -322,6 +324,7 @@ impl Shell {
             acts: RefCell::default(),
             lights: Lights::default(),
             spots: Spots::default(),
+            lead_lights: LeadLights::default(),
             pan: cx.new(|_| crate::pan::Pan::default()),
             bell: BellState::new(cx.focus_handle()),
             held_lists: Arc::default(),
@@ -493,6 +496,7 @@ impl Shell {
             }
         }
         slot.state = state;
+        self.hear_leads(host, cx);
         if shown && self.nav.page == Page::Chat && self.open_lead().is_none() {
             self.nav.run = None;
             self.nav.agent = None;
@@ -519,7 +523,7 @@ impl Shell {
         acts.since(key)
     }
 
-    fn redraw_after(after: Duration, cx: &mut Context<Self>) {
+    pub(crate) fn redraw_after(after: Duration, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(after).await;
             this.update(cx, |_, cx| cx.notify()).ok();
@@ -756,11 +760,15 @@ impl Render for Shell {
         self.follow_run();
         self.drawn = self.look_up();
         let tone = self.tone();
+        let aside = !self.whereto.bare || self.nav.all_projects || self.nav.page != Page::NewLead;
+        if !aside {
+            self.spots.borrow_mut().rows.clear();
+        }
+        self.settle_lead_lights(window);
         let banner = self.render_unreachable(cx);
         // The box drawn below says where a drop goes.
         self.drop_to = None;
         let strip = self.has_strip();
-        let aside = !self.whereto.bare || self.nav.all_projects || self.nav.page != Page::NewLead;
         let room = f32::from(window.viewport_size().width) - rail::WIDTH - if aside { sidebar::WIDTH } else { 0. } - if strip { right::STRIP } else { 0. };
         if std::mem::replace(&mut self.room, room) != room {
             // What the split shows, and so what is attached, may be another now.
@@ -783,6 +791,7 @@ impl Render for Shell {
             .child(self.render_top_bar(window, cx))
             .child(
                 h_flex()
+                    .relative()
                     .flex_1()
                     .min_h_0()
                     .items_stretch()
@@ -825,7 +834,8 @@ impl Render for Shell {
                                 div().absolute().top_0().bottom_0().right_0().rounded_tr(px(24.)).bg(rail.bg).shadow_lg().occlude().child(div().h_full().bg(tone.tint).rounded_tr(px(24.)).child(panel))
                             })),
                     )
-                    .when(strip, |el| el.child(self.render_strip(cx))),
+                    .when(strip, |el| el.child(self.render_strip(cx)))
+                    .children(self.render_lead_lights(cx)),
             )
             .children(self.render_grouping(cx))
             .child(self.toasts.clone())

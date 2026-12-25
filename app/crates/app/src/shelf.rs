@@ -52,9 +52,33 @@ pub struct Tiles {
     focus: HashMap<String, FocusHandle>,
     pub order: Vec<String>,
     at: HashMap<String, Bounds<Pixels>>,
+    /// Each tile's icon and the tile it is on, for the lights between leads: only what the rail draws now.
+    pub icons: HashMap<String, Icon>,
     /// The tile last dragged, and the one it is over.
     dragged: Option<String>,
     over: Option<String>,
+}
+
+/// Where a tile's icon is in the window, and the top of its tile when another stands on its right.
+#[derive(Clone, Copy)]
+pub struct Icon {
+    pub bounds: Bounds<Pixels>,
+    pub over: Option<Pixels>,
+}
+
+/// Notes where what it lies over is drawn, as the icon of `key`; `over` is how far up its tile begins.
+pub fn note_icon(tiles: &Shared, key: String, over: Option<Pixels>) -> impl IntoElement + use<> {
+    let tiles = tiles.clone();
+    canvas(
+        move |bounds, _, _| {
+            tiles.borrow_mut().icons.insert(key, Icon { bounds, over: over.map(|up| bounds.origin.y - up) });
+        },
+        |_, (), _, _| (),
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
 }
 
 /// The new name of a super project, typed in its frame. The input is made once the frame is there.
