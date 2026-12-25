@@ -103,7 +103,7 @@ public interface SetModeResponseOrBuilder extends
 
   /**
    * <pre>
-   * The effective pace for the run (and repo): `patient`, `frugal`, `normal` or `urgent`.
+   * The effective pace for the run (and repo): `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`).
    * </pre>
    *
    * <code>string pace = 6 [json_name = "pace"];</code>
@@ -112,7 +112,7 @@ public interface SetModeResponseOrBuilder extends
   java.lang.String getPace();
   /**
    * <pre>
-   * The effective pace for the run (and repo): `patient`, `frugal`, `normal` or `urgent`.
+   * The effective pace for the run (and repo): `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`).
    * </pre>
    *
    * <code>string pace = 6 [json_name = "pace"];</code>

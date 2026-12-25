@@ -833,6 +833,44 @@ public  final class PreviewRewindResponse extends
     approximate_ = false;
   }
 
+  public static final int CONVERSATION_FOR_GOOD_FIELD_NUMBER = 11;
+  private boolean conversationForGood_;
+  /**
+   * <pre>
+   * Once taken back, the conversation can't be put back from here (OpenCode 1).
+   * </pre>
+   *
+   * <code>bool conversation_for_good = 11 [json_name = "conversationForGood"];</code>
+   * @return The conversationForGood.
+   */
+  @java.lang.Override
+  public boolean getConversationForGood() {
+    return conversationForGood_;
+  }
+  /**
+   * <pre>
+   * Once taken back, the conversation can't be put back from here (OpenCode 1).
+   * </pre>
+   *
+   * <code>bool conversation_for_good = 11 [json_name = "conversationForGood"];</code>
+   * @param value The conversationForGood to set.
+   */
+  private void setConversationForGood(boolean value) {
+    
+    conversationForGood_ = value;
+  }
+  /**
+   * <pre>
+   * Once taken back, the conversation can't be put back from here (OpenCode 1).
+   * </pre>
+   *
+   * <code>bool conversation_for_good = 11 [json_name = "conversationForGood"];</code>
+   */
+  private void clearConversationForGood() {
+
+    conversationForGood_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.PreviewRewindResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1775,6 +1813,46 @@ public  final class PreviewRewindResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Once taken back, the conversation can't be put back from here (OpenCode 1).
+     * </pre>
+     *
+     * <code>bool conversation_for_good = 11 [json_name = "conversationForGood"];</code>
+     * @return The conversationForGood.
+     */
+    @java.lang.Override
+    public boolean getConversationForGood() {
+      return instance.getConversationForGood();
+    }
+    /**
+     * <pre>
+     * Once taken back, the conversation can't be put back from here (OpenCode 1).
+     * </pre>
+     *
+     * <code>bool conversation_for_good = 11 [json_name = "conversationForGood"];</code>
+     * @param value The conversationForGood to set.
+     * @return This builder for chaining.
+     */
+    public Builder setConversationForGood(boolean value) {
+      copyOnWrite();
+      instance.setConversationForGood(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Once taken back, the conversation can't be put back from here (OpenCode 1).
+     * </pre>
+     *
+     * <code>bool conversation_for_good = 11 [json_name = "conversationForGood"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearConversationForGood() {
+      copyOnWrite();
+      instance.clearConversationForGood();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.PreviewRewindResponse)
   }
   @java.lang.Override
@@ -1803,10 +1881,12 @@ public  final class PreviewRewindResponse extends
             "workers_",
             "working_",
             "approximate_",
+            "conversationForGood_",
           };
           java.lang.String info =
-              "\u0000\n\u0000\u0000\u0001\n\n\u0000\u0004\u0000\u0001\u001b\u0002\u001b\u0003\u0208" +
-              "\u0004\u0208\u0005\u0004\u0006\u0004\u0007\u021a\b\u021a\t\u0007\n\u0007";
+              "\u0000\u000b\u0000\u0000\u0001\u000b\u000b\u0000\u0004\u0000\u0001\u001b\u0002\u001b" +
+              "\u0003\u0208\u0004\u0208\u0005\u0004\u0006\u0004\u0007\u021a\b\u021a\t\u0007\n\u0007" +
+              "\u000b\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

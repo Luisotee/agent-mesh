@@ -7,6 +7,7 @@ use std::time::Duration;
 use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_summary};
 use agent_mesh_client::launch::split_attachments;
 use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, MessageType};
+use agent_mesh_client::state::millis;
 use agent_mesh_client::words::{named, said_at};
 use agent_mesh_client::work::Context as Filled;
 use gpui_kit::assets::IconName;
@@ -75,6 +76,7 @@ impl Shell {
         };
         // A picture that could not be read is asked for again by the next chat that shows it.
         if self.open_chat.as_ref().is_none_or(|c| c.agent != agent.id) {
+            self.going_back = None;
             self.pictures.retain(|_, p| !matches!(p, Picture::Gone(_)));
         }
         let Some(slot) = self.slot() else { return };
@@ -83,6 +85,10 @@ impl Shell {
         let visible = !self.nav.terminal || self.splits();
         if let Some(open) = self.open_chat.as_ref().filter(|c| c.host == host_id && c.agent == agent.id) {
             open.chat.set_visible(visible);
+            if self.rewinds.session != agent.session_id {
+                self.load_rewinds(&agent.id, cx);
+            }
+            self.recheck_go_back(cx);
             return;
         }
         slot.host.load_messages(&agent.run_id, false);
@@ -124,6 +130,7 @@ impl Shell {
             }
         });
         self.open_chat = Some(OpenChat { host: host_id, agent: agent.id.clone(), chat, state, rows, scroller, context: None, _context: context, _watch: task, _follow: follow });
+        self.load_rewinds(&agent.id, cx);
         self.want_choices(target, cx);
     }
 
@@ -160,6 +167,12 @@ impl Shell {
             let last = rows.len();
             list.remeasure_items(last..last + 1, cx);
         });
+        // The message the card is on may be gone: taken back from another device.
+        let card = self.going_back.as_ref().filter(|c| c.agent == agent && !c.busy);
+        if card.is_some_and(|c| !next.items.iter().any(|i| matches!(&i.kind, ItemKind::User(e) if e.id == c.entry))) {
+            self.close_go_back(cx);
+        }
+        self.recheck_go_back(cx);
         cx.notify();
     }
 
@@ -190,11 +203,20 @@ impl Shell {
         }
     }
 
-    pub(crate) fn render_chat(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_chat(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(open) = &self.open_chat else {
             return v_flex().flex_1().min_h_0().into_any_element();
         };
+        if self.going_back.as_ref().is_some_and(|c| c.fade().1) {
+            parts::next_frame(window);
+        }
         let me = cx.entity();
+        // Once the card has taken its room: scrolled before that, the list counts itself at its end and stays there.
+        let card = self.going_back.as_ref().filter(|c| c.scroll.take());
+        if let Some(item) = card.and_then(|c| open.state.items.iter().position(|i| matches!(&i.kind, ItemKind::User(e) if e.id == c.entry))) {
+            let me = me.clone();
+            window.on_next_frame(move |_, cx| me.update(cx, |this, cx| this.show_item(item, cx)));
+        }
         let load = open.chat.watch();
         MessageScroller::new(SharedString::from(format!("chat-{}", open.agent)), open.scroller.clone(), move |ix, window, cx| {
             let _ = &load;
@@ -215,30 +237,70 @@ impl Shell {
         if ix == 0 && open.state.loaded && !open.state.at_start && !open.state.loading_earlier && open.state.error.is_none() {
             open.chat.load_earlier();
         }
+        let row = open.rows.get(ix).cloned().unwrap_or(open.state.items.len()..open.state.items.len());
+        // Where the card would take the chat back to, and where it was last taken back.
+        let chosen = self.going_back.as_ref().and_then(|c| open.state.items.iter().position(|i| matches!(&i.kind, ItemKind::User(e) if e.id == c.entry)).map(|at| (at, c.talks(), c.fade().0)));
+        let went = self.went_back().filter(|r| {
+            let since = |i: &Arc<Item>| i.at > millis(r.time);
+            let first = open.state.items[row.start..].first();
+            !open.state.items[..row.start].iter().any(since) && (first.is_none() || first.is_some_and(since))
+        });
+        let went = went.cloned().map(|r| self.render_went_back(&r, cx));
         let body = match open.rows.get(ix).map(|row| open.state.items[row.clone()].to_vec()) {
             Some(items) if items.first().is_some_and(|i| quiet(i, &open.agent)) => self.render_quiet(&items, cx),
             Some(items) => items.first().map_or_else(|| div().into_any_element(), |item| self.render_item(item, cx)),
             None => self.render_tail(window, cx),
         };
         let found = self.found_item().is_some_and(|item| self.open_chat.as_ref().and_then(|o| o.rows.get(ix)).is_some_and(|row| row.contains(&item)));
-        let column = v_flex().w_full().max_w(px(COLUMN)).when(found, |el| el.rounded(px(12.)).bg(Rail::of(cx).sel)).child(body);
+        let here = chosen.filter(|(at, ..)| row.contains(at)).map(|(_, talk, _)| {
+            let says = if talk { "You\u{2019}ll be back here" } else { "Files go back to here" };
+            self.chat_line(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(self.tone().color).child(says))
+        });
+        // What would go is all but gone already.
+        let faded = chosen.filter(|(at, talk, _)| *talk && row.start > *at).map(|(.., seen)| seen);
+        let column = v_flex()
+            .w_full()
+            .max_w(px(COLUMN))
+            .when(found, |el| el.rounded(px(12.)).bg(Rail::of(cx).sel))
+            .children(went)
+            .children(here)
+            .child(div().w_full().when_some(faded, |el, seen| el.opacity(seen)).child(body));
         h_flex().w_full().justify_center().px(px(28.)).child(column).into_any_element()
     }
 
     /// A row of its own: what was said or asked, or a command's output.
     /// What the user, or another agent, said to the open one: its files as they are, never their lines.
     pub(crate) fn sent_bubble(&mut self, id: &str, message: &str, at: i64, cx: &mut Context<Self>) -> Div {
+        self.bubble(id, message, at, None, cx)
+    }
+
+    /// `prompt` is the transcript entry of a message the user typed, which the chat can go back to before.
+    fn bubble(&mut self, id: &str, message: &str, at: i64, prompt: Option<&str>, cx: &mut Context<Self>) -> Div {
+        let rail = Rail::of(cx);
         let (paths, text) = split_attachments(message);
         let agent = self.open_chat.as_ref().map(|c| c.agent.clone()).unwrap_or_default();
         let files = (!paths.is_empty()).then(|| self.render_sent(&agent, id, &paths, cx));
-        user_bubble(id, &text, at, files, &Rail::of(cx))
+        let chosen = prompt.is_some_and(|p| self.going_back.as_ref().is_some_and(|c| c.entry == p));
+        let color = self.tone().color;
+        let back = prompt.filter(|_| self.chat_agent().is_some_and(|a| a.adopted_pid == 0)).map(|entry| {
+            let entry = entry.to_owned();
+            parts::plain(SharedString::from(format!("back-{id}")), 9., chosen.then_some(color), cx)
+                .flex_none()
+                .accessibility_label("Go back to before this message")
+                .tip("Go back to before this")
+                .size(px(30.))
+                .child(parts::icon(IconName::Undo2, 16.).text_color(if chosen { rail.ink } else { rail.muted }))
+                .on_click(cx.listener(move |this, _, window, cx| this.go_back(Some(&entry), false, window, cx)))
+                .into_any_element()
+        });
+        user_bubble(id, &text, at, files, back, chosen.then_some(color), &rail)
     }
 
     fn render_item(&mut self, item: &Item, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         match &item.kind {
             ItemKind::User(e) => {
-                let bubble = self.sent_bubble(&item.id, &e.text, item.at, cx);
+                let bubble = self.bubble(&item.id, &e.text, item.at, Some(&e.id), cx);
                 self.with_message_menu(&item.id, &split_attachments(&e.text).1, Some(&e.id), bubble, cx)
             }
             ItemKind::Assistant(e) => self.with_message_menu(&item.id, &e.text, None, self.render_reply(&item.id, &e.text, item.at, cx), cx),
@@ -257,8 +319,7 @@ impl Shell {
     /// back to before it.
     fn with_message_menu(&self, id: &str, text: &str, prompt: Option<&str>, message: impl IntoElement, cx: &mut Context<Self>) -> AnyElement {
         let adopted = self.chat_agent().is_none_or(|a| a.adopted_pid != 0);
-        let rewind = prompt.filter(|_| !adopted).map(str::to_owned);
-        let agent = self.open_chat.as_ref().map_or_else(String::new, |c| c.agent.clone());
+        let back = prompt.filter(|_| !adopted).map(str::to_owned);
         let (me, text) = (cx.weak_entity(), text.to_owned());
         div()
             .id(SharedString::from(format!("message-{id}")))
@@ -271,10 +332,10 @@ impl Shell {
                 };
                 let selected = TextSelection::selected_text(window, cx);
                 let menu = menu.item(copy_item("Copy", if selected.is_empty() { text.clone() } else { selected }, cx));
-                let Some(entry) = rewind.clone() else { return menu };
-                let (me, agent) = (me.clone(), agent.clone());
-                menu.item(PopupMenuItem::new("Rewind to here").icon(Icon::new(IconName::Undo2).text_color(Rail::of(cx).need)).on_click(move |_, window, cx| {
-                    let _ = me.update(cx, |this, cx| this.confirm_rewind(agent.clone(), entry.clone(), window, cx));
+                let Some(entry) = back.clone() else { return menu };
+                let me = me.clone();
+                menu.item(PopupMenuItem::new("Go back to here").icon(Icon::new(IconName::Undo2).text_color(Rail::of(cx).need)).on_click(move |_, window, cx| {
+                    let _ = me.update(cx, |this, cx| this.go_back(Some(&entry), false, window, cx));
                 }))
             })
             .into_any_element()
@@ -471,9 +532,10 @@ fn said(id: &str, at: i64, rail: &Rail) -> Option<Stateful<Div>> {
     Some(div().id(SharedString::from(format!("said-{id}"))).flex_none().text_size(px(11.5)).text_color(rail.muted).tip(full).child(short))
 }
 
-/// What the user wrote, on the right, its time beside it.
-pub(crate) fn user_bubble(id: &str, text: &str, at: i64, files: Option<Div>, rail: &Rail) -> Div {
-    h_flex().w_full().justify_end().items_end().gap(px(8.)).py(px(5.)).children(said(id, at, rail)).child(
+/// What the user wrote, on the right, its time beside it. `back` goes before the time, and `ring` marks the one gone
+/// back to before.
+pub(crate) fn user_bubble(id: &str, text: &str, at: i64, files: Option<Div>, back: Option<AnyElement>, ring: Option<Hsla>, rail: &Rail) -> Div {
+    h_flex().w_full().justify_end().items_end().gap(px(8.)).py(px(5.)).children(back).children(said(id, at, rail)).child(
         v_flex()
             .max_w(relative(0.82))
             .items_end()
@@ -483,6 +545,7 @@ pub(crate) fn user_bubble(id: &str, text: &str, at: i64, files: Option<Div>, rai
             .rounded(px(16.))
             .rounded_br(px(5.))
             .bg(rail.mine)
+            .when_some(ring, |el, color| el.border_2().border_color(color))
             .text_size(px(15.))
             .line_height(px(23.))
             .children(files)

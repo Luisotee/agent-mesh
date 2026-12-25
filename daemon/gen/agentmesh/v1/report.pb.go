@@ -2762,7 +2762,7 @@ type RouteModelRequest struct {
 	Question string `protobuf:"bytes,7,opt,name=question,proto3" json:"question,omitempty"`
 	// The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
 	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
-	// The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
+	// The pace to resolve under instead of the repo's or the host's: patient, normal or urgent (`frugal` is accepted as normal).
 	Pace string `protobuf:"bytes,11,opt,name=pace,proto3" json:"pace,omitempty"`
 	// For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or
 	// `<kind>:<model>` from `--author`): a pick of the author's model family is deferred while another entry at

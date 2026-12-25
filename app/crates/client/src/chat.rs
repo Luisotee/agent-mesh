@@ -85,7 +85,7 @@ pub struct Item {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ItemKind {
-    /// What the user typed. `Chat::rewind` goes back to before it by the item's id.
+    /// What the user typed, which the chat can go back to before.
     User(TranscriptEntry),
     /// A line the mesh typed that no message card stands for ("Plan from shop-api", "3 messages", or its first line).
     Mesh {

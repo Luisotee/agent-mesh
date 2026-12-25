@@ -257,6 +257,9 @@ impl Shell {
         let Some(agent) = self.open_chat.as_ref().and_then(|c| self.state().agents.get(&c.agent)).cloned() else {
             return div().into_any_element();
         };
+        if self.going_back.as_ref().is_some_and(|g| g.agent == agent.id) {
+            return self.render_go_back(&agent, cx);
+        }
         let lead = self.nav.page != Page::Operator && self.nav.agent.is_none();
         let input = self.agent_box(&agent, window, cx);
         let target = Target::Agent(agent.id.clone());

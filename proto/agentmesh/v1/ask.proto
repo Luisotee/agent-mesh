@@ -310,7 +310,7 @@ message AskResponse {
   // Where the mode comes from: `run`, `project <repo>` or `host` (the same words as `SetModeResponse.source`).
   // Empty with `mode`.
   string mode_source = 11;
-  // The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+  // The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the caller's run and the asked repo, at pick time.
   string pace = 12;
   // Where the pace comes from: `run`, `project <repo>` or `host`. Empty with `pace`.
   string pace_source = 13;

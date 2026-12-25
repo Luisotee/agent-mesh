@@ -46,8 +46,7 @@ Search tool (seconds to a minute), with its model picked for research, and the a
 (25 to 40 minutes live, its own small daily quota) runs when the caller asks for it (`--deep-research`), and on a routed strong research ask by itself: the walk ranks the app's Deep Research candidate ahead of its chat at the strong level, its model picked by the app's ratings at that level. A held Deep Research tool falls to the chat answer, and the answer says so. A site whose recipe lacks the Search tool, or holds it, is not a candidate, nor is a
 site held, so the CLIs take the ask (a site has no cap of its own unless `webapps.parallel` sets one; the host's agent cap and
 memory floor bound its couriers with the rest). When a courier cannot start for want of room (the agent cap or the memory floor) or the site's own cap is full, a `patient` ask is queued for the app: it starts the courier when a slot frees (up to
-`pace.patient.max_wait`), and a `normal` ask waits up to `webapps.wait` (600 s) before a CLI takes it; `frugal` and `urgent` take a
-CLI at once. A queued ask leaves the queue for a CLI as soon as a free or local model that fits would take it now, so nobody
+`pace.patient.max_wait`); a `normal` or `urgent` ask takes a CLI at once. A queued ask leaves the queue for a CLI as soon as a free or local model that fits would take it now, so nobody
 waits for a site while such a model is idle. The queued ask says so in its notes. A queue is stored: a daemon restart gives each still-queued ask to a CLI. A courier's slot frees when its `done` or `failed` is sent, not when the retire
 pass gets to it.
 
@@ -75,7 +74,7 @@ Nothing about a site reaches an agent's context while it is off.
 The app's limit is a pool like any other. A courier that reads the page's limit message records a hold on the site
 (`mesh webapp-hold`; the page's words are shown by `mesh webapps`, a hold is at most a week, 5 hours when the page names no
 reset), and a courier that finds no browser connected (the PC is off, Chrome closed) holds it for ten minutes. A held
-site, a repo kept from models that train (`repos.no_free_models`) or a training site under `models.training` `avoid`, or a site's own cap (`webapps.parallel`, when set) full make the ask **fall back** for `frugal` and `urgent`: a question goes to a
+site, a repo kept from models that train (`repos.no_free_models`) or a training site under `models.training` `avoid`, or a site's own cap (`webapps.parallel`, when set) full make the ask **fall back** for `normal` and `urgent`: a question goes to a
 researcher, a round gives the app no slot, and a single reviewer's first look gets no extra courier; the response says why. The user is never locked out.
 
 ## What a courier can reach, and what it never sends

@@ -91,7 +91,7 @@ fun ComposerChoice(what: String, value: String, onClick: () -> Unit, modifier: M
 @Composable
 fun ChoiceIcon(icon: ImageVector) = Icon(icon, null, Modifier.size(15.dp))
 
-fun paceIcon(p: Pace): ImageVector = when (p) { Pace.Patient -> Lucide.Hourglass; Pace.Frugal -> Lucide.Coins; Pace.Normal -> Lucide.Gauge; Pace.Urgent -> Lucide.Flame }
+fun paceIcon(p: Pace): ImageVector = when (p) { Pace.Patient -> Lucide.Hourglass; Pace.Normal -> Lucide.Gauge; Pace.Urgent -> Lucide.Flame }
 
 /** Send, or Stop while there is a turn to stop: the round button at the composer's right. */
 @Composable

@@ -677,7 +677,7 @@ public  final class Project extends
   private java.lang.String pace_;
   /**
    * <pre>
-   * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
    * </pre>
    *
    * <code>string pace = 9 [json_name = "pace"];</code>
@@ -689,7 +689,7 @@ public  final class Project extends
   }
   /**
    * <pre>
-   * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
    * </pre>
    *
    * <code>string pace = 9 [json_name = "pace"];</code>
@@ -702,7 +702,7 @@ public  final class Project extends
   }
   /**
    * <pre>
-   * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
    * </pre>
    *
    * <code>string pace = 9 [json_name = "pace"];</code>
@@ -716,7 +716,7 @@ public  final class Project extends
   }
   /**
    * <pre>
-   * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
    * </pre>
    *
    * <code>string pace = 9 [json_name = "pace"];</code>
@@ -727,7 +727,7 @@ public  final class Project extends
   }
   /**
    * <pre>
-   * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
    * </pre>
    *
    * <code>string pace = 9 [json_name = "pace"];</code>
@@ -1513,7 +1513,7 @@ public  final class Project extends
 
     /**
      * <pre>
-     * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+     * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
      * </pre>
      *
      * <code>string pace = 9 [json_name = "pace"];</code>
@@ -1525,7 +1525,7 @@ public  final class Project extends
     }
     /**
      * <pre>
-     * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+     * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
      * </pre>
      *
      * <code>string pace = 9 [json_name = "pace"];</code>
@@ -1538,7 +1538,7 @@ public  final class Project extends
     }
     /**
      * <pre>
-     * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+     * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
      * </pre>
      *
      * <code>string pace = 9 [json_name = "pace"];</code>
@@ -1553,7 +1553,7 @@ public  final class Project extends
     }
     /**
      * <pre>
-     * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+     * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
      * </pre>
      *
      * <code>string pace = 9 [json_name = "pace"];</code>
@@ -1566,7 +1566,7 @@ public  final class Project extends
     }
     /**
      * <pre>
-     * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+     * The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
      * </pre>
      *
      * <code>string pace = 9 [json_name = "pace"];</code>

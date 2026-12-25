@@ -12,7 +12,6 @@ web/src/components/hand-over.tsx
 web/src/components/markdown.tsx
 web/src/components/model-menu.tsx
 web/src/components/notices.tsx
-web/src/components/rewind-dialog.tsx
 web/src/components/state-icon.tsx
 web/src/components/terminal-view.tsx
 web/src/components/ui/button.tsx
@@ -170,7 +169,6 @@ app/crates/app/src/picker.rs
 app/crates/app/src/place.rs
 app/crates/app/src/projects.rs
 app/crates/app/src/rail.rs
-app/crates/app/src/rewind.rs
 app/crates/app/src/right/agents.rs
 app/crates/app/src/right/changes.rs
 app/crates/app/src/right/mod.rs

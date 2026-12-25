@@ -220,4 +220,14 @@ public interface PreviewRewindResponseOrBuilder extends
    * @return The approximate.
    */
   boolean getApproximate();
+
+  /**
+   * <pre>
+   * Once taken back, the conversation can't be put back from here (OpenCode 1).
+   * </pre>
+   *
+   * <code>bool conversation_for_good = 11 [json_name = "conversationForGood"];</code>
+   * @return The conversationForGood.
+   */
+  boolean getConversationForGood();
 }

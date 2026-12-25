@@ -1807,9 +1807,11 @@ type PreviewRewindResponse struct {
 	Working bool `protobuf:"varint,9,opt,name=working,proto3" json:"working,omitempty"`
 	// No snapshot was taken as that prompt was sent (its CLI reports a typed prompt late, or it was sent mid-turn): files
 	// go back to the last one before it.
-	Approximate   bool `protobuf:"varint,10,opt,name=approximate,proto3" json:"approximate,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Approximate bool `protobuf:"varint,10,opt,name=approximate,proto3" json:"approximate,omitempty"`
+	// Once taken back, the conversation can't be put back from here (OpenCode 1).
+	ConversationForGood bool `protobuf:"varint,11,opt,name=conversation_for_good,json=conversationForGood,proto3" json:"conversation_for_good,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *PreviewRewindResponse) Reset() {
@@ -1908,6 +1910,13 @@ func (x *PreviewRewindResponse) GetWorking() bool {
 func (x *PreviewRewindResponse) GetApproximate() bool {
 	if x != nil {
 		return x.Approximate
+	}
+	return false
+}
+
+func (x *PreviewRewindResponse) GetConversationForGood() bool {
+	if x != nil {
+		return x.ConversationForGood
 	}
 	return false
 }
@@ -2585,7 +2594,7 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\x14PreviewRewindRequest\x12\x14\n" +
 	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x19\n" +
 	"\bentry_id\x18\x02 \x01(\tR\aentryId\x12*\n" +
-	"\x02at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\x8d\x03\n" +
+	"\x02at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xc1\x03\n" +
 	"\x15PreviewRewindResponse\x12.\n" +
 	"\x05files\x18\x01 \x03(\v2\x18.agentmesh.v1.RewindFileR\x05files\x12,\n" +
 	"\x04kept\x18\x02 \x03(\v2\x18.agentmesh.v1.RewindFileR\x04kept\x12+\n" +
@@ -2597,7 +2606,8 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\aworkers\x18\b \x03(\tR\aworkers\x12\x18\n" +
 	"\aworking\x18\t \x01(\bR\aworking\x12 \n" +
 	"\vapproximate\x18\n" +
-	" \x01(\bR\vapproximate\"\xaa\x02\n" +
+	" \x01(\bR\vapproximate\x122\n" +
+	"\x15conversation_for_good\x18\v \x01(\bR\x13conversationForGood\"\xaa\x02\n" +
 	"\x06Rewind\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12.\n" +
