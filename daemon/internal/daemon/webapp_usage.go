@@ -98,10 +98,13 @@ func (d *Daemon) refreshWebappUsage(w *webappRecipe) {
 	defer cancel()
 	ctx, cancel2 := context.WithTimeout(ctx, webappUsageTimeout)
 	defer cancel2()
+	started := d.nowTime()
 	rd := d.readWebappUsage(ctx, w)
 	rd.FetchedAt = d.nowTime()
 	d.webappUsageMu.Lock()
-	d.webappUsage[w.Name] = rd
+	if cur := d.webappUsage[w.Name]; len(rd.Windows) > 0 || !cur.FetchedAt.After(started) {
+		d.webappUsage[w.Name] = rd // a failed read never replaces one that worked meanwhile (webappUsageNow)
+	}
 	d.webappBusy[w.Name] = false
 	d.webappUsageMu.Unlock()
 }

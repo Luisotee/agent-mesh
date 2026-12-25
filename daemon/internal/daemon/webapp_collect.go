@@ -502,7 +502,7 @@ func (d *Daemon) collectSubmittedCourier(ctx context.Context, agentID string) {
 				return
 			}
 		case "limit":
-			d.limitCourierCollect(ctx, r, w, a, rec, signal)
+			d.limitCourierCollect(ctx, r, w, a, rec, d.webappUsageNow(ctx, w), signal)
 			return
 		case "stalled":
 			// The research never started, so the page has no report to extract: the signal says what became of its button.
@@ -717,10 +717,6 @@ func (d *Daemon) finishCourierCollect(ctx context.Context, w *webappRecipe, bin 
 				break
 			}
 		}
-		if d.webappLimitReply(ctx, w, body) {
-			d.limitCourierCollect(ctx, d.store.Read(ctx), w, a, rec, "the app says: "+cutLine(strings.Join(strings.Fields(body), " "), 200))
-			return
-		}
 		if errReply := webappAppError(body); errReply != "" {
 			d.failCourierCollect(ctx, a, rec, "the app returned its own error instead of an answer: "+errReply)
 			return
@@ -736,6 +732,14 @@ func (d *Daemon) finishCourierCollect(ctx context.Context, w *webappRecipe, bin 
 	}
 	if why != "" {
 		d.handBackCourier(ctx, a, rec, why)
+		return
+	}
+	rd, limited := d.webappLimitReply(ctx, w, reportBody(text))
+	if ctx.Err() != nil {
+		return // the daemon is stopping: the record stays, and the next start reads the page again
+	}
+	if limited {
+		d.limitCourierCollect(ctx, d.store.Read(ctx), w, a, rec, rd, "the app says: "+cutLine(strings.Join(strings.Fields(reportBody(text)), " "), 200))
 		return
 	}
 	// The report's charts (and the browsed-sources file) go to this collection's own folder under the run's
@@ -875,33 +879,40 @@ const (
 	webappDoubtHold = 30 * time.Minute
 	// webappSpent is the used percentage at which the meter confirms that a site is at its limit: an app with quota left can still have answered.
 	webappSpent = 100
+	// webappNearSpent is the used percentage under which a window still has room, whatever its reset time says.
+	webappNearSpent = 90
 )
 
 // webappLimitReply is whether a finished reply is the app's limit notice in words the wait script does not know: short,
 // with one of the recipe's limit words, and the site's meter (read now) is spent. The words alone prove nothing: a
 // short answer about usage limits has them too.
-func (d *Daemon) webappLimitReply(ctx context.Context, w *webappRecipe, body string) bool {
+func (d *Daemon) webappLimitReply(ctx context.Context, w *webappRecipe, body string) (webappReading, bool) {
 	low := strings.ToLower(strings.Join(strings.Fields(body), " "))
 	if len(low) >= 600 || !slices.ContainsFunc(w.LimitText, func(s string) bool { return strings.Contains(low, strings.ToLower(s)) }) {
-		return false
+		return webappReading{}, false
 	}
-	return slices.ContainsFunc(d.webappUsageNow(ctx, w).Windows, func(u webappWindow) bool { return u.Used >= webappSpent })
+	rd := d.webappUsageNow(ctx, w)
+	return rd, rd.usedTo(webappSpent)
+}
+
+// usedTo is whether a window of the reading is used to a percentage or more.
+func (rd webappReading) usedTo(percent float64) bool {
+	return slices.ContainsFunc(rd.Windows, func(u webappWindow) bool { return u.Used >= percent })
 }
 
 // limitCourierCollect holds the limited thing (the Deep Research tool, else the picked model when known, else the
 // site) and fails the courier, as COURIER.md has a model do today. The hold uses the recipe's default length, or
-// the app's own meter when it shows the reset; it is short when that meter still shows room.
-func (d *Daemon) limitCourierCollect(ctx context.Context, r store.Reader, w *webappRecipe, a *v1.Agent, rec courierCollect, signal string) {
-	rd := d.webappUsageNow(ctx, w)
+// the app's own meter when it shows the reset; it is short when that meter (`rd`, read now) still shows room.
+func (d *Daemon) limitCourierCollect(ctx context.Context, r store.Reader, w *webappRecipe, a *v1.Agent, rec courierCollect, rd webappReading, signal string) {
 	if ctx.Err() != nil {
 		return // the daemon is stopping: the record stays, and the next start looks at the page again
 	}
 	now := d.nowTime()
 	until := now.Add(w.holdFor())
 	meter := d.webappUsageHold(r, rd, now)
-	doubt := len(rd.Windows) > 0 && meter.IsZero()
+	doubt := len(rd.Windows) > 0 && meter.IsZero() && !rd.usedTo(webappNearSpent) && w.holdFor() > webappDoubtHold
 	switch {
-	case doubt && w.holdFor() > webappDoubtHold:
+	case doubt:
 		until = now.Add(webappDoubtHold)
 	case meter.After(until):
 		until = meter

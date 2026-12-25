@@ -60,19 +60,30 @@ const probe = () =>
     const want = bare(prompt);
     // The app's own limit notice: a short text that opens by telling the reader so. Words like "usage limit" anywhere
     // else (our question, an answer about limits, a chat's title) are no limit. "Almost at your limit" is none either.
-    const NOTICE = /^(?:(?:i['’]m )?sorry[,.!]?\s+(?:but\s+)?)?(?:you(?:['’]ve| have)\s+(?:already\s+)?(?:reached|hit|exceeded|used up|run out of)\b[^.!?]{0,80}\b(?:limit|quota)|you(?:['’]re| are)\s+(?:at|over|out of)\b[^.!?]{0,60}\b(?:limit|quota)|(?:(?:your|the|ai|usage|daily|weekly|chat)\s+)*(?:limit|quota)\s+(?:has been\s+|was\s+)?(?:reached|exceeded)|you can(?:['’]t|not)\b[^!?]{0,160}\b(?:come back|try again) (?:later|tomorrow))/i;
+    const NOTICE = /^(?:(?:i['’]m )?sorry[,.!]?\s+(?:but\s+)?)?(?:you(?:['’]ve| have)\s+(?:already\s+)?(?:reached|hit|exceeded|used up|run out of)\b(?:[^.!?]|\.\d){0,80}\b(?:limit|quota)|you(?:['’]re| are)\s+(?:at|over|out of)\b(?:[^.!?]|\.\d){0,60}\b(?:limit|quota)|(?:(?:your|the|ai|usage|daily|weekly|chat)\s+)*(?:limit|quota)\s+(?:has been\s+|was\s+)?(?:reached|exceeded)|you can(?:['’]t|not)\b[^!?]{0,160}\b(?:come back|try again) (?:later|tomorrow))/i;
     const notice = (s) => {
       const line = s.replace(/\s+/g, ' ').trim();
       return line.length < 400 && NOTICE.test(line) ? line.slice(0, 200) : '';
     };
-    // Outside the conversation, the chat list and the prompt box: a banner or a dialog.
+    // Outside the conversation, the chat list and the prompt box: a banner or a dialog, its words often split over
+    // several elements (a bold name, a link). The innermost element that holds the whole notice counts.
+    const SKIP = 'script, style, user-query, model-response, deep-research-immersive-panel, rich-textarea, nav, [role="navigation"], conversations-list';
     const banner = () => {
-      for (const e of document.body.querySelectorAll('*')) {
-        const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ');
-        const said = notice(own);
-        if (said && e.getClientRects().length && !e.closest('script, style, user-query, model-response, rich-textarea, nav, [role="navigation"], conversations-list')) return said;
-      }
-      return '';
+      let found = '';
+      const read = (e) => {
+        if (e.matches(SKIP)) return null; // whatever holds one of these is no banner
+        let text = '';
+        for (const n of e.childNodes) {
+          const part = n.nodeType === 3 ? n.textContent : n.nodeType === 1 ? read(n) : '';
+          if (found) return null;
+          text = part === null || text === null || text.length > 2000 ? null : text + part;
+        }
+        const said = text === null ? '' : notice(text);
+        if (said && e.getClientRects().length && !document.title.includes(said)) found = said; // the title is the chat's name
+        return text;
+      };
+      read(document.body);
+      return found;
     };
     // A user turn's own text is its lines: around them the page adds a "You said <shortened prompt>" heading. Read by
     // textContent, as innerText is empty for a turn the browser skips rendering (a background tab, an off-screen turn).
@@ -94,7 +105,7 @@ const probe = () =>
       url: location.href,
       users,
       responses,
-      writing: [...document.querySelectorAll('button')].some((b) => /^Stop response$/.test((b.textContent.trim() || b.getAttribute('aria-label') || '').trim())),
+      writing: [...document.querySelectorAll('button')].some((b) => [b.textContent, b.getAttribute('aria-label')].some((l) => /^Stop response$/.test((l || '').trim()))),
       banner: banner(),
       sig: users.map((u) => u.len + ':' + (u.mine ? 1 : 0)).join(',') + '|' + responses.map((r) => r.len + ':' + (r.ended ? 1 : 0)).join(','),
     };
@@ -132,9 +143,9 @@ while (true) {
 
   // A limit is the app refusing our question: nothing is being written, and the whole reply is the app's own notice
   // (or there is no reply and a banner says it), unchanged for LIMIT_MS. An answer in progress is never one: its
-  // first lines about "usage limits" once passed for a limit (2026-12-25). With our turn hidden, only a reply past
-  // the turns counted before our send is looked at, never an earlier question's.
-  const reply = answer || (ours < 0 && before !== null && p.responses.length > before ? p.responses[p.responses.length - 1] : null);
+  // first lines about "usage limits" once passed for a limit (2026-12-25). With our turn hidden, only a new
+  // chat's reply is looked at: in a follow-up it can be an earlier question's.
+  const reply = answer || (ours < 0 && before === 0 && p.responses.length > 0 ? p.responses[p.responses.length - 1] : null);
   const refusal = p.writing ? '' : reply && !reply.empty ? reply.notice : p.banner;
   if (refusal !== W.refusal) {
     W.refusal = refusal;
