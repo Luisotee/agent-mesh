@@ -16,12 +16,12 @@ import (
 
 type savedSpeedCalls struct {
 	Cursors map[string]savedCursor
-	Calls   map[string][]savedCallPoint
 }
 
 type savedCursor struct {
 	claude.CallCursor
-	Mark transcript.Mark
+	Mark  transcript.Mark
+	Calls map[string][]savedCallPoint
 }
 
 type savedCallPoint struct {
@@ -29,7 +29,8 @@ type savedCallPoint struct {
 	Dur time.Duration
 }
 
-// load takes up what the last daemon read, leaving out the cursor of a transcript that is no longer the same file.
+// load takes up what the last daemon read, leaving out both the cursor and the calls of a transcript that is no longer
+// the same file.
 func (st *speedState) load(path string) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -40,31 +41,46 @@ func (st *speedState) load(path string) {
 		return
 	}
 	for p, c := range s.Cursors {
-		if mark, ok := markOf(p, c.Offset); ok && mark == c.Mark {
-			st.cursors[p], st.marks[p] = c.CallCursor, c.Mark
+		mark, ok := markOf(p, c.Offset)
+		if !ok || mark != c.Mark {
+			continue
 		}
-	}
-	for k, pts := range s.Calls {
-		for _, c := range pts {
-			st.claude[k] = append(st.claude[k], callPoint{end: c.End, dur: c.Dur})
+		st.cursors[p], st.marks[p] = c.CallCursor, c.Mark
+		if len(c.Calls) == 0 {
+			continue
 		}
+		byModel := make(map[string][]callPoint, len(c.Calls))
+		for k, pts := range c.Calls {
+			out := make([]callPoint, len(pts))
+			for i, pt := range pts {
+				out[i] = callPoint{end: pt.End, dur: pt.Dur}
+			}
+			byModel[k] = out
+		}
+		st.fileCalls[p] = byModel
 	}
 }
 
 // save keeps what this pass read; best effort, a daemon without it reads the day again.
 func (st *speedState) save(path string) error {
-	s := savedSpeedCalls{Cursors: make(map[string]savedCursor, len(st.cursors)), Calls: make(map[string][]savedCallPoint, len(st.claude))}
+	s := savedSpeedCalls{Cursors: make(map[string]savedCursor, len(st.cursors))}
 	for p, c := range st.cursors {
-		if mark, ok := st.marks[p]; ok {
-			s.Cursors[p] = savedCursor{CallCursor: c, Mark: mark}
+		mark, ok := st.marks[p]
+		if !ok {
+			continue
 		}
-	}
-	for k, pts := range st.claude {
-		out := make([]savedCallPoint, len(pts))
-		for i, c := range pts {
-			out[i] = savedCallPoint{End: c.end, Dur: c.dur}
+		sc := savedCursor{CallCursor: c, Mark: mark}
+		if byModel := st.fileCalls[p]; len(byModel) > 0 {
+			sc.Calls = make(map[string][]savedCallPoint, len(byModel))
+			for k, pts := range byModel {
+				out := make([]savedCallPoint, len(pts))
+				for i, pt := range pts {
+					out[i] = savedCallPoint{End: pt.end, Dur: pt.dur}
+				}
+				sc.Calls[k] = out
+			}
 		}
-		s.Calls[k] = out
+		s.Cursors[p] = sc
 	}
 	var b bytes.Buffer
 	if err := gob.NewEncoder(&b).Encode(s); err != nil {

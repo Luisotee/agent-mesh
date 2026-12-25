@@ -69,7 +69,12 @@ func SessionCalls(env map[string]string, sessionID string) []Call {
 	s := kept.(*sessionRead)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.stat == nil || !os.SameFile(s.stat, stat) || stat.Size() < s.at {
+	grown := s.stat != nil && os.SameFile(s.stat, stat) &&
+		(stat.Size() > s.stat.Size() || stat.Size() == s.stat.Size() && stat.ModTime().Equal(s.stat.ModTime()))
+	if grown && stat.Size() == s.stat.Size() && stat.ModTime().Equal(s.stat.ModTime()) {
+		return slices.Clone(s.calls)
+	}
+	if !grown {
 		s.at, s.calls = 0, nil
 	}
 	s.stat = stat

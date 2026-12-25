@@ -108,15 +108,16 @@ type callPoint struct {
 
 // speedState is the pass's own memory between runs (one goroutine, so no lock).
 type speedState struct {
-	started  bool
-	seq      int64
-	agents   map[string]*speedAgent
-	samples  []speedSample
-	outcomes []*speedOutcome
-	cursors  map[string]claude.CallCursor
-	marks    map[string]transcript.Mark // of each cursor, for speed_saved.go
-	claude   map[string][]callPoint
-	oc       map[string][]callPoint
+	started   bool
+	seq       int64
+	agents    map[string]*speedAgent
+	samples   []speedSample
+	outcomes  []*speedOutcome
+	cursors   map[string]claude.CallCursor
+	marks     map[string]transcript.Mark // of each cursor, for speed_saved.go
+	fileCalls map[string]map[string][]callPoint
+	claude    map[string][]callPoint
+	oc        map[string][]callPoint
 }
 
 // speedCallKey is what the call times of a model are kept under. Claude's transcripts carry full ids
@@ -142,7 +143,7 @@ func speedCallKey(cli, model string) string {
 // speedLoop runs the pass every speedEvery until the daemon stops.
 func (d *Daemon) speedLoop(ctx context.Context) {
 	st := &speedState{agents: map[string]*speedAgent{}, cursors: map[string]claude.CallCursor{}, marks: map[string]transcript.Mark{},
-		claude: map[string][]callPoint{}, oc: map[string][]callPoint{}}
+		fileCalls: map[string]map[string][]callPoint{}, claude: map[string][]callPoint{}, oc: map[string][]callPoint{}}
 	select {
 	case <-ctx.Done():
 		return
@@ -390,6 +391,9 @@ func (d *Daemon) speedCalls(st *speedState, now time.Time) {
 			if info.Size() == st.cursors[f].Offset {
 				continue // read to its end
 			}
+			if info.Size() < st.cursors[f].Offset {
+				delete(st.fileCalls, f)
+			}
 			calls, cur, err := claude.CallTimes(f, st.cursors[f])
 			if err != nil {
 				continue
@@ -403,15 +407,26 @@ func (d *Daemon) speedCalls(st *speedState, now time.Time) {
 					delete(st.marks, f)
 				}
 			}
-			for _, c := range calls {
-				k := speedCallKey(claude.Kind, c.Model)
-				st.claude[k] = append(st.claude[k], callPoint{end: c.End, dur: c.End.Sub(c.Start)})
+			if len(calls) > 0 {
+				if st.fileCalls[f] == nil {
+					st.fileCalls[f] = map[string][]callPoint{}
+				}
+				for _, c := range calls {
+					k := speedCallKey(claude.Kind, c.Model)
+					st.fileCalls[f][k] = append(st.fileCalls[f][k], callPoint{end: c.End, dur: c.End.Sub(c.Start)})
+				}
 			}
 		}
 		for f := range st.cursors {
 			if !seen[f] {
 				delete(st.cursors, f)
 				delete(st.marks, f)
+				delete(st.fileCalls, f)
+			}
+		}
+		for f := range st.fileCalls {
+			if !seen[f] {
+				delete(st.fileCalls, f)
 			}
 		}
 	}
@@ -422,17 +437,24 @@ func (d *Daemon) speedCalls(st *speedState, now time.Time) {
 		}
 	}
 	st.oc = oc
-	for k, pts := range st.claude {
-		keep := pts[:0]
-		for _, p := range pts {
-			if p.end.After(day) {
-				keep = append(keep, p)
+	st.claude = map[string][]callPoint{}
+	for f, byModel := range st.fileCalls {
+		for k, pts := range byModel {
+			keep := pts[:0]
+			for _, p := range pts {
+				if p.end.After(day) {
+					keep = append(keep, p)
+				}
+			}
+			if len(keep) == 0 {
+				delete(byModel, k)
+			} else {
+				byModel[k] = keep
+				st.claude[k] = append(st.claude[k], keep...)
 			}
 		}
-		if len(keep) == 0 {
-			delete(st.claude, k)
-		} else {
-			st.claude[k] = keep
+		if len(byModel) == 0 {
+			delete(st.fileCalls, f)
 		}
 	}
 	if moved {
