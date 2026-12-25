@@ -678,7 +678,7 @@ public  final class CompleteRequest extends
   private java.lang.String pace_;
   /**
    * <pre>
-   * The pace for this call only: patient, frugal, normal or urgent.
+   * The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -690,7 +690,7 @@ public  final class CompleteRequest extends
   }
   /**
    * <pre>
-   * The pace for this call only: patient, frugal, normal or urgent.
+   * The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -703,7 +703,7 @@ public  final class CompleteRequest extends
   }
   /**
    * <pre>
-   * The pace for this call only: patient, frugal, normal or urgent.
+   * The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -717,7 +717,7 @@ public  final class CompleteRequest extends
   }
   /**
    * <pre>
-   * The pace for this call only: patient, frugal, normal or urgent.
+   * The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -728,7 +728,7 @@ public  final class CompleteRequest extends
   }
   /**
    * <pre>
-   * The pace for this call only: patient, frugal, normal or urgent.
+   * The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1791,7 +1791,7 @@ public  final class CompleteRequest extends
 
     /**
      * <pre>
-     * The pace for this call only: patient, frugal, normal or urgent.
+     * The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1803,7 +1803,7 @@ public  final class CompleteRequest extends
     }
     /**
      * <pre>
-     * The pace for this call only: patient, frugal, normal or urgent.
+     * The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1816,7 +1816,7 @@ public  final class CompleteRequest extends
     }
     /**
      * <pre>
-     * The pace for this call only: patient, frugal, normal or urgent.
+     * The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1831,7 +1831,7 @@ public  final class CompleteRequest extends
     }
     /**
      * <pre>
-     * The pace for this call only: patient, frugal, normal or urgent.
+     * The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1844,7 +1844,7 @@ public  final class CompleteRequest extends
     }
     /**
      * <pre>
-     * The pace for this call only: patient, frugal, normal or urgent.
+     * The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>

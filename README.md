@@ -96,7 +96,7 @@ Each line links to its doc.
 | A reserve kept, work moved on a limit | ✅ | ❌ | stops when spent | ❌ | ❌ | ❌ | ❌ |
 | Model and effort picked per task | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Economy, balanced or quality mode | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Patient, frugal or urgent pace (cost-first with waiting, cheap-first never waiting, or speed) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Patient, normal or urgent pace (cost-first with waiting, local and free first without waiting, or speed) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Cost per task | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | Meeting recording, interpreted by an agent | ✅ | voice only | dictation | ❌ | dictation | ❌ | ❌ |
 | Your servers, notes and secrets known to agents | ✅ | partly | ❌ | ❌ | partly | ❌ | ❌ |

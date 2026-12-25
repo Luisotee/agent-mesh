@@ -21,13 +21,10 @@ import (
 const webappSlotPoll = 20 * time.Second
 
 // webappWait is how long a routed ask waits for a courier slot of a site whose couriers are all out: patient pace until
-// `pace.patient.max_wait`, normal up to `webapps.wait`; frugal and urgent take a CLI at once (zero, no wait).
+// `pace.patient.max_wait`; normal and urgent take a CLI at once (zero, no wait).
 func (d *Daemon) webappWait(r store.Reader, pace string) time.Duration {
-	switch pace {
-	case routing.PacePatient:
+	if pace == routing.PacePatient {
 		return d.secondsLeaf(r, "pace.patient.max_wait")
-	case routing.PaceNormal:
-		return d.secondsLeaf(r, "webapps.wait")
 	}
 	return 0
 }

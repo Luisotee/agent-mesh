@@ -22,8 +22,7 @@ import (
 // The mode is how the host spends its plans (band, effort and review depth), as a table (`mode.<m>.*` in the
 // settings): `economy` takes the low end of the fitting band and one effort step lower on good-enough work,
 // `balanced` (the default) takes the band as it comes, and `quality` takes the high end. Beside it the pace says
-// which pools a pick takes and whether it waits (`pace.<p>.*`): `patient`, `frugal`, `normal` (the default) and
-// `urgent`.
+// which pools a pick takes and whether it waits (`pace.<p>.*`): `patient`, `normal` (the default) and `urgent`.
 // Each axis resolves the same way: a run's own value beats its repo's (`mode.projects` / `pace.projects`), which
 // beats the host's (`mode` / `pace`). No mode touches the lead, planning or the security pass, and the daemon
 // enforces both only on picks nobody named: an explicit --kind, --model, --tier or reviewer list always wins. The
@@ -34,7 +33,6 @@ const (
 	modeBalanced = "balanced"
 	modeQuality  = "quality"
 	pacePatient  = "patient"
-	paceFrugal   = "frugal"
 	paceNormal   = "normal"
 	paceUrgent   = "urgent"
 )
@@ -290,8 +288,7 @@ var modeGuidance = map[string]string{
 // paceGuidance is what each pace means, told in the brief.
 var paceGuidance = map[string]string{
 	pacePatient: "cost-first: default picks take a local model that fits the job first, then a free one, wait for a fitting local engine's slot (busy, loading or GPU-held) or a free quota's reset, whichever comes back first, instead of going paid on any CLI (asks, `mesh llm` and review rounds wait too; `pace.patient.max_wait` caps the wait for a reset; a spawn lands on a free wait and parks as LIMITED, and one held for only a local slot is refused with the engine's reason until it frees). A waiting patient run gets the local slot before any other pace: its slot is kept for it for 30 minutes, an idle agent of another pace gives it up. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
-	paceFrugal:  "cost-first, never waits: default picks take a fitting local model first, then a free one, then the rest in their order, and never hold the work back: a fitting local engine that is busy or loading or a free quota at its limit is skipped and the pick goes on (usually to a paid model). A local slot a patient run waits for is left to it. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
-	paceNormal:  "no lean either way: default picks take the fitting models as they come, with no waiting; a free OpenCode model is passed over while a patient or frugal run is active on the same account (patient and frugal use free pools up to their own limits).",
+	paceNormal:  "cost-first, never waits (the default): default picks take a fitting local model first, then a free one, then the rest in their order, and never hold the work back: a fitting local engine that is busy or loading or a free quota at its limit is skipped and the pick goes on (usually to a paid model). A local slot a patient run waits for is left to it. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
 	paceUrgent:  "speed-first: default picks take the paid cloud model measured fastest to finish this kind of job (from past tasks; `pace.urgent.families` is the order where there is too little data) first among models of the same fit, at the band and effort the mode takes, falling back to the normal ranking with a note when none is free. It never waits for a reset and respects the quota reserve (`mesh reserve off` lifts it for this run); a named model still wins.",
 }
 

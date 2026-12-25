@@ -1569,7 +1569,7 @@ service MeshService {
     };
   }
 
-  // Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
+  // Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of a run, or of a repo with `repo`.
   rpc SetMode(SetModeRequest) returns (SetModeResponse) {
     option (action) = {
       actors: [
@@ -3613,7 +3613,7 @@ message SpawnAgentResponse {
   // Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
   // work a worker's build was taken as.
   string note = 10;
-  // The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+  // The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the run and repo the spawn ran in, at pick time.
   string pace = 11;
   // Where the pace comes from: `run`, `project <repo>` or `host`. Empty with `pace`.
   string pace_source = 12;
@@ -5494,7 +5494,7 @@ message SetModeRequest {
   string run_id = 3;
   // Set (or read) this repo's mode instead of a run's, for every run: its top folder, or a bare name in `repos.dir`.
   string repo = 4 [(path) = true, (repo_name) = true];
-  // `patient`, `frugal`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+  // `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`) sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
   // it alone (reads, or sets only `mode`).
   string pace = 5;
 }
@@ -5509,7 +5509,7 @@ message SetModeResponse {
   // The repo's own mode, empty when it has none.
   string project_mode = 4;
   string summary = 5;
-  // The effective pace for the run (and repo): `patient`, `frugal`, `normal` or `urgent`.
+  // The effective pace for the run (and repo): `patient`, `normal` or `urgent` (`frugal` is accepted as `normal`).
   string pace = 6;
   // Where the pace comes from: `run`, `project <repo>` or `host`.
   string pace_source = 7;
@@ -5785,7 +5785,7 @@ message Project {
   google.protobuf.Timestamp last_used = 7;
   // The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
   string mode = 8;
-  // The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+  // The repo's own pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`), empty when it follows the host's `pace` (`SetMode`).
   string pace = 9;
 }
 
@@ -6131,7 +6131,7 @@ message CompleteRequest {
     (path) = true,
     (repo_name) = true
   ];
-  // The pace for this call only: patient, frugal, normal or urgent.
+  // The pace for this call only: patient, normal or urgent (`frugal` is accepted as normal).
   string pace = 11;
   // At most this many output tokens; 0 is the model's own limit.
   int32 max_output_tokens = 12;

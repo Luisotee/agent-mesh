@@ -77,8 +77,7 @@ pub struct Picker {
 type InForce = (String, Option<String>, String, (String, String), (u64, u64));
 
 const MODES: [(&str, &str, IconName); 3] = [("economy", "Economy", IconName::Leaf), ("balanced", "Balanced", IconName::Scale), ("quality", "Quality", IconName::Gem)];
-const PACES: [(&str, &str, IconName); 4] =
-    [("patient", "Patient", IconName::Hourglass), ("frugal", "Frugal", IconName::Coins), ("normal", "Normal", IconName::Gauge), ("urgent", "Urgent", IconName::Flame)];
+const PACES: [(&str, &str, IconName); 3] = [("patient", "Patient", IconName::Hourglass), ("normal", "Normal", IconName::Gauge), ("urgent", "Urgent", IconName::Flame)];
 
 /// A chip of the composer: an icon, the value, and a caret.
 fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name: &'static str, cx: &App) -> gpui_kit::component::button::Button {
@@ -403,6 +402,9 @@ impl Shell {
             Some(id) => self.state().runs.get(id).map_or_else(Default::default, |r| (r.mode.clone(), r.pace.clone())),
             None => (self.picker.draft.mode.clone(), self.picker.draft.pace.clone()),
         };
+        if pace == "frugal" {
+            pace = "normal".to_owned(); // an older host's name for normal
+        }
         if mode.is_empty() || pace.is_empty() {
             let (all_mode, all_pace) = self.in_force(run.as_deref(), repo, (&mode, &pace), cx);
             if mode.is_empty() {
