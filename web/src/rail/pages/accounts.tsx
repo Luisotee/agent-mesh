@@ -14,13 +14,13 @@ import { ask } from '../ask'
 import { IconButton } from '../parts/bits'
 import { openForm } from './form'
 import { Blank, Btn, Column, Exactly, CopyButton, Group, More, Page, Problem, Row, RowsSkeleton, Section, Tag, tell, usePageHost, useAct, useRead, useReadOnly, useUnreached } from './kit'
-import { t } from '@/lang'
+import { t, tn } from '@/lang'
 
 const TerminalView = lazy(() => import('@/components/terminal-view').then((t) => ({ default: t.TerminalView })))
 
 /** What logs a CLI in by hand, for the account it is signed in to itself. */
-const LOGIN: Record<string, string> = { claude: 'claude auth login', agy: 'agy login', opencode: 'opencode auth login', copilot: 'copilot login', codex: 'codex login', cursor: 'cursor-agent login', grok: 'grok login' }
-const nameOf = (a: Account) => (a.id ? a.name : 'Your own login')
+const LOGIN: Record<string, string> = { claude: 'claude auth login', agy: 'agy login', opencode: 'opencode auth login', copilot: 'copilot login', codex: 'codex login', cursor: 'cursor-agent login', grok: 'grok login' } // lang:ok: commands
+const nameOf = (a: Account) => (a.id ? a.name : t('Your own login'))
 
 interface Login { title: string; url: string; terminal: string }
 
@@ -43,31 +43,33 @@ export function AccountsPage() {
     setLogin({ title: `${cliName(a.cli)}: ${nameOf(a)}`, url: r.url, terminal: r.terminalId })
   })
   const setKey = (a: Account) => openForm({
-    title: `Key of “${a.name}”`, about: 'Kept on the computer and never shown again.', verb: 'Save',
-    fields: [{ key: 'key', label: 'API key', kind: 'secret' }, ...(a.cli === 'opencode' ? [{ kind: 'note' as const, text: 'Make one at', link: { label: 'opencode.ai/auth', url: 'https://opencode.ai/auth' } }] : [])],
-    run: (v) => (v.text('key') ? written(() => setAccountKey(host.client, a.cli, a.id, v.text('key'))) : Promise.reject(new Error('Enter the key.'))),
+    title: t('Key of “{name}”', { name: a.name }), about: t('Kept on the computer and never shown again.'), verb: t('Save'),
+    fields: [{ key: 'key', label: t('API key'), kind: 'secret' }, ...(a.cli === 'opencode' ? [{ kind: 'note' as const, text: t('Make one at'), link: { label: 'opencode.ai/auth', url: 'https://opencode.ai/auth' } }] : [])], // lang:ok: a web address
+    run: (v) => (v.text('key') ? written(() => setAccountKey(host.client, a.cli, a.id, v.text('key'))) : Promise.reject(new Error(t('Enter the key.')))),
   })
   const add = (cli: string) => openForm({
-    title: `Add a ${cliName(cli)} account`, verb: 'Add',
+    title: t('Add a {cli} account', { cli: cliName(cli) }), verb: t('Add'),
     fields: [
-      { key: 'name', label: 'Name', kind: 'line', value: nextAccountName(accounts, cli) },
-      { key: 'paid', label: 'Paid plan', kind: 'switch' },
-      ...(cli === 'agy' ? [{ kind: 'note' as const, text: 'agent-mesh never switches Antigravity accounts by itself: Google suspends accounts that do.', link: { label: 'Google’s forum', url: 'https://discuss.ai.google.dev/t/185460' } }] : []),
+      { key: 'name', label: t('Name'), kind: 'line', value: nextAccountName(accounts, cli) },
+      { key: 'paid', label: t('Paid plan'), kind: 'switch' },
+      ...(cli === 'agy' ? [{ kind: 'note' as const, text: t('agent-mesh never switches Antigravity accounts by itself: Google suspends accounts that do.'), link: { label: t('Google’s forum'), url: 'https://discuss.ai.google.dev/t/185460' } }] : []),
     ],
     run: async (v) => {
-      if (!v.text('name')) throw new Error('Enter a name.')
+      if (!v.text('name')) throw new Error(t('Enter a name.'))
       const r = await addAccount(host.client, { cli, name: v.text('name'), paid: v.on('paid'), method: cli === 'opencode' ? 'key' : 'home', provider: cli === 'opencode' ? 'opencode-go' : '' })
       await host.reloadAccounts()
       // The next step is the same for everyone: its key, or its login.
       if (r.account) setTimeout(() => (r.account!.method === 'key' ? setKey(r.account!) : signIn(r.account!)))
     },
   })
-  const rename = (a: Account) => ask({ title: `Rename “${a.name}”`, action: 'Rename', line: { label: 'Name', value: a.name }, run: (name) => written(() => updateAccount(host.client, { cli: a.cli, id: a.id, name })) })
+  const rename = (a: Account) => ask({ title: t('Rename “{name}”', { name: a.name }), action: t('Rename'), line: { label: t('Name'), value: a.name }, run: (name) => written(() => updateAccount(host.client, { cli: a.cli, id: a.id, name })) })
   const remove = (a: Account) => {
     const bound = Object.values(host.store.getState().agents).filter((x) => x.state !== AgentState.RETIRED && x.kind === a.cli && x.account === a.id)
     ask({
-      title: `Remove “${a.name}”?`, action: bound.length > 0 ? 'Move and remove' : 'Remove', danger: true,
-      text: `Its login or key is deleted from the computer.${bound.length > 0 ? ` ${bound.map((x) => x.name).join(', ')} ${bound.length === 1 ? 'goes' : 'go'} on with your own login.` : ''}`,
+      title: t('Remove “{name}”?', { name: a.name }), action: bound.length > 0 ? t('Move and remove') : t('Remove'), danger: true,
+      text: bound.length > 0
+        ? tn('Its login or key is deleted from the computer. {names} goes on with your own login.', 'Its login or key is deleted from the computer. {names} go on with your own login.', bound.length, { names: bound.map((x) => x.name).join(', ') })
+        : t('Its login or key is deleted from the computer.'),
       run: async () => {
         for (const x of bound) await switchAgent(host.client, x.id, { account: 'default' })
         await written(() => removeAccount(host.client, a.cli, a.id))
@@ -95,7 +97,7 @@ export function AccountsPage() {
             const mine = accounts.filter((a) => a.cli === cli)
             const added = mine.filter((a) => a.id)
             return (
-              <Section key={cli} name={cliName(cli)} action={!readOnly && <Btn icon={Plus} aria-label={`Add a ${cliName(cli)} account`} disabled={busy} onClick={() => add(cli)}>{t('Add')}</Btn>}>
+              <Section key={cli} name={cliName(cli)} action={!readOnly && <Btn icon={Plus} aria-label={t('Add a {cli} account', { cli: cliName(cli) })} disabled={busy} onClick={() => add(cli)}>{t('Add')}</Btn>}>
                 <Group>
                   {mine.map((a) => {
                     const place = added.indexOf(a)
@@ -116,8 +118,9 @@ export function AccountsPage() {
         </Column>
       ))}
       <Dialog open={!!how} onOpenChange={(o) => !o && setHow('')}>
-        <DialogContent title={`Log in to ${cliName(how)}`} description={`Run this in a terminal on ${host.info.name}:`}>
-          <div className="flex items-center gap-2"><Exactly>{LOGIN[how] ?? `${how} login`}</Exactly><CopyButton text={LOGIN[how] ?? `${how} login`} of="command" /></div>
+        <DialogContent title={t('Log in to {cli}', { cli: cliName(how) })} description={t('Run this in a terminal on {name}:', { name: host.info.name })}>
+          {/* lang:ok: a command */}
+          <div className="flex items-center gap-2"><Exactly>{LOGIN[how] ?? `${how} login`}</Exactly><CopyButton text={LOGIN[how] ?? `${how} login`} of={t('command')} /></div>
         </DialogContent>
       </Dialog>
     </Page>
@@ -127,21 +130,21 @@ export function AccountsPage() {
 function AccountRow({ account: a, used, place, count, busy, readOnly, onMove, onSign, onRename, onPlan, onRemove }: { account: Account; used?: number; place: number; count: number; busy: boolean; readOnly: boolean; onMove: (to: number) => void; onSign: () => void; onRename: () => void; onPlan: () => void; onRemove: () => void }) {
   const own = a.id === ''
   const name = nameOf(a)
-  const [verb, icon] = own ? ['How to log in', Terminal] as const : a.method === 'key' ? ['Set key', KeyRound] as const : ['Log in', LogIn] as const
+  const [verb, icon] = own ? [t('How to log in'), Terminal] as const : a.method === 'key' ? [t('Set key'), KeyRound] as const : [t('Log in'), LogIn] as const
   return (
     <Row
       mark={<VendorIcon decorative kind={a.cli} vendor={modelVendor(a.cli)} className="size-[18px]" />}
       name={name}
       chips={<>
         {a.auth === AccountAuth.IN ? <Tag tone="done">{t('signed in')}</Tag> : a.auth === AccountAuth.OUT ? <Tag tone="need">{t('not signed in')}</Tag> : null}
-        {!own && <Tag>{a.paid ? 'paid' : 'free'}</Tag>}
-        {a.inUse > 0 && <Tag>{a.inUse} {a.inUse === 1 ? 'agent' : 'agents'}</Tag>}
+        {!own && <Tag>{a.paid ? t('paid') : t('free')}</Tag>}
+        {a.inUse > 0 && <Tag>{tn('{n} agent', '{n} agents', a.inUse)}</Tag>}
       </>}
-      lines={[used !== undefined && `${used}% used`]}
+      lines={[used !== undefined && t('{used}% used', { used })]}
       actions={!readOnly && <>
-        {!own && count > 1 && <><IconButton icon={ArrowUp} label={`Move ${name} up`} disabled={busy || place === 0} onClick={() => onMove(place - 1)} /><IconButton icon={ArrowDown} label={`Move ${name} down`} disabled={busy || place === count - 1} onClick={() => onMove(place + 1)} /></>}
-        <Btn icon={icon} aria-label={`${verb}: ${cliName(a.cli)} ${name}`} disabled={busy} onClick={onSign}>{verb}</Btn>
-        {!own && <More of={name} entries={[{ label: 'Rename', onSelect: onRename }, { label: a.paid ? 'Mark as free' : 'Mark as paid', onSelect: onPlan }, { label: 'Remove', destructive: true, onSelect: onRemove }]} />}
+        {!own && count > 1 && <><IconButton icon={ArrowUp} label={t('Move {name} up', { name })} disabled={busy || place === 0} onClick={() => onMove(place - 1)} /><IconButton icon={ArrowDown} label={t('Move {name} down', { name })} disabled={busy || place === count - 1} onClick={() => onMove(place + 1)} /></>}
+        <Btn icon={icon} aria-label={`${verb}: ${cliName(a.cli)} ${name}`} // lang:ok: translated parts, a name disabled={busy} onClick={onSign}>{verb}</Btn>
+        {!own && <More of={name} entries={[{ label: t('Rename'), onSelect: onRename }, { label: a.paid ? t('Mark as free') : t('Mark as paid'), onSelect: onPlan }, { label: t('Remove'), destructive: true, onSelect: onRemove }]} />}
       </>}
     />
   )
