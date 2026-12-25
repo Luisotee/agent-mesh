@@ -8733,6 +8733,9 @@ pub struct AgentWait {
     /// The id of the agent `from` names, when it is one of this host: a client shows its title.
     #[prost(string, tag = "6")]
     pub from_id: ::prost::alloc::string::String,
+    /// `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+    #[prost(bool, tag = "7")]
+    pub reported: bool,
 }
 /// A point of the context meter where the daemon acts: `tokens` is where, `label` says what happens there in words, `setting`
 /// is the host setting that holds it, or the CLI's own (`CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`) when the mesh follows it.

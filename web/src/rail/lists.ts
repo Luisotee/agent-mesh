@@ -1,4 +1,4 @@
-import { runsAJob, waitsForMore } from '@/active'
+import { runsAJob, waitsForMore, worksForLead } from '@/active'
 import { exitKind, heldForLead, isLead, isStandbyPlanner, repoName } from '@/derive'
 import { AgentWaitKind, type AgentWait, type PendingPermission, type Waiting as WaitingRow } from '@/gen/agentmesh/v1/mesh_pb'
 import type { PullRequest } from '@/gen/agentmesh/v1/pr_pb'
@@ -187,7 +187,7 @@ function viewsOf(s: HostState): Record<string, View> {
   const add = (key: string, id: string) => busy.set(key, (busy.get(key) ?? new Set()).add(id))
   for (const a of Object.values(s.agents)) {
     if (isHelper(a) && isAlive(a) && a.state !== AgentState.IDLE) helpers.set(a.parentId, (helpers.get(a.parentId) ?? 0) + 1)
-    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && runsAJob(s.agentWaits[a.id]))) {
+    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && worksForLead(s.agentWaits[a.id]))) {
       // The agents of another run it leads have the lead as their parent.
       add(a.runId, a.id)
       add(a.parentId, a.id)

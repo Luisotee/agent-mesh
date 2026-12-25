@@ -744,9 +744,14 @@ impl HostState {
         replace_map(&mut self.settings, list.into_iter().map(|s| (s.key.clone(), s)));
     }
 
-    pub(crate) fn set_agent_waits(&mut self, rows: Vec<AgentWaitRow>) {
+    /// The host's answer, `asked` being what was known when it was asked: a turn that ended since is not in it, and the
+    /// host is asked again for that one.
+    pub(crate) fn set_agent_waits(&mut self, rows: Vec<AgentWaitRow>, asked: &Map<AgentWait>) {
         self.waits_read = true;
-        replace_map(&mut self.agent_waits, rows.into_iter().filter_map(|r| Some((r.agent_id, r.wait?))));
+        let unknown = |w: Option<&Arc<AgentWait>>| w.is_some_and(|w| w.kind() == AgentWaitKind::Unspecified);
+        let ended: Vec<String> = self.agent_waits.iter().filter(|(id, w)| unknown(Some(w)) && !unknown(asked.get(*id))).map(|(id, _)| id.clone()).collect();
+        let next: BTreeMap<String, AgentWait> = rows.into_iter().filter_map(|r| Some((r.agent_id, r.wait?))).chain(ended.into_iter().map(|id| (id, AgentWait::default()))).collect();
+        replace_map(&mut self.agent_waits, next);
     }
 
     /// The host could not say them: an agent whose turn ended meanwhile is idle, as far as anyone knows.

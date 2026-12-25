@@ -87,8 +87,10 @@ func (w *waitReader) work(a *v1.Agent) *v1.AgentWait {
 			return there
 		}
 	}
+	said := d.messageWait(w.ctx, w.r, a, w.messages(a.RunId))
+	reported := said.Kind == v1.AgentWaitKind_AGENT_WAIT_KIND_REPORTED
 	if cmd, ok := d.shownBackgroundCommand(w.ctx, a); ok {
-		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND, Detail: cmd}
+		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND, Detail: cmd, Reported: reported}
 	}
 	if w.still && d.knownDialog(a) || !w.still && d.atDialog(w.ctx, a) {
 		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG}
@@ -97,9 +99,8 @@ func (w *waitReader) work(a *v1.Agent) *v1.AgentWait {
 		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_CONTINUING}
 	}
 	if d.shownSubagent(w.ctx, a, w.still) {
-		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_SUBAGENT}
+		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_SUBAGENT, Reported: reported}
 	}
-	said := d.messageWait(w.ctx, w.r, a, w.messages(a.RunId))
 	switch said.Kind {
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED, v1.AgentWaitKind_AGENT_WAIT_KIND_ANSWER:
 		return said
@@ -149,7 +150,7 @@ func (w *waitReader) continuing(a *v1.Agent) bool {
 	if a.RemoteId != "" {
 		return false
 	}
-	if p := a.PendingReopen; p != nil && p.RequestedAt != nil && w.recent(p.RequestedAt.AsTime(), continuingFor) {
+	if w.reopening(a) {
 		return true
 	}
 	if _, gaveUp := w.d.givenUpOf(a); gaveUp {
@@ -162,6 +163,12 @@ func (w *waitReader) continuing(a *v1.Agent) bool {
 	}
 	typed, err := w.r.QueuedPrompts(a.Id)
 	return err == nil && slices.ContainsFunc(typed, func(p *v1.QueuedPrompt) bool { return w.recent(p.CreatedAt.AsTime(), continuingFor) })
+}
+
+// reopening says whether the agent was asked to be brought back a moment ago.
+func (w *waitReader) reopening(a *v1.Agent) bool {
+	p := a.PendingReopen
+	return p != nil && p.RequestedAt != nil && w.recent(p.RequestedAt.AsTime(), continuingFor)
 }
 
 // ask is the wait on an ask of the agent's that the daemon collects (a round, peers, research) or keeps in a queue. One
@@ -268,17 +275,20 @@ func (w *waitReader) add(run string, agents []*v1.Agent) {
 // would have to be, or to ask. One at a prompt, in error, gone quiet, or with a wait on a person or on a merge is not:
 // its parent was told, or is the one to act.
 func (w *waitReader) goesOn(c *v1.Agent, parent string) bool {
+	if w.reopening(c) {
+		return true
+	}
 	switch c.State {
 	case v1.AgentState_AGENT_STATE_STARTING:
 		return !w.d.knownDialog(c)
 	case v1.AgentState_AGENT_STATE_WORKING:
 		return true
 	case v1.AgentState_AGENT_STATE_LIMITED:
-		// The daemon brings it back, as long as it has a conversation to come back to.
+		// The daemon brings it back, as long as it has a conversation to come back to (only its own host knows a mirror's).
 		if w.auto == "" {
 			w.auto = w.d.limitsAuto(w.r)
 		}
-		return w.auto != "off" && c.SessionId != "" && !policyRefusal(c.StateDetail)
+		return w.auto != "off" && (c.SessionId != "" || c.RemoteId != "") && !policyRefusal(c.StateDetail)
 	case v1.AgentState_AGENT_STATE_IDLE:
 	default:
 		return false
@@ -287,6 +297,10 @@ func (w *waitReader) goesOn(c *v1.Agent, parent string) bool {
 	switch wait.GetKind() {
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG:
 		return false
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_NEXT_TASK:
+		return false // it comes after another agent's task: that one counts, unless it needs the parent
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND, v1.AgentWaitKind_AGENT_WAIT_KIND_SUBAGENT:
+		return !wait.Reported // a server left running after the report, say
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED:
 		if isCourier(c) {
 			return true // the web app's answer, which the daemon collects
@@ -400,7 +414,11 @@ func (d *Daemon) shownSubagent(ctx context.Context, a *v1.Agent, still bool) boo
 	if still || last.activity.Equal(activity) && now.Sub(last.at) < subagentReadTTL {
 		return last.running && last.activity.Equal(activity)
 	}
-	last = subagentRead{at: now, activity: activity, running: d.taskToolRunning(ctx, a)}
+	running, err := d.taskToolRunning(ctx, a)
+	if err != nil {
+		return last.running && last.activity.Equal(activity) // not known: the next look says
+	}
+	last = subagentRead{at: now, activity: activity, running: running}
 	d.subagents.Store(a.Id, last)
 	return last.running
 }
@@ -409,9 +427,11 @@ func (d *Daemon) shownSubagent(ctx context.Context, a *v1.Agent, still bool) boo
 
 // mirrorWaits holds what the hosts of the agents that run elsewhere last said they wait on, by the mirror's id.
 type mirrorWaits struct {
-	mu   sync.Mutex
-	next map[string]time.Time // by guest run: when its host is asked again
-	said map[string]mirrorSaid
+	mu    sync.Mutex
+	next  map[string]time.Time // by guest run: when its host is asked again
+	busy  map[string]bool      // by guest run: its host is being asked
+	said  map[string]mirrorSaid
+	moved map[string]time.Time // when a mirror's state last changed: an answer asked for before that is of an older turn
 }
 
 type mirrorSaid struct {
@@ -438,22 +458,40 @@ func (d *Daemon) mirrorWait(a *v1.Agent, now time.Time) *v1.AgentWait {
 	return s.wait
 }
 
-// due says whether a guest run's host is to be asked now, and sets the next time.
+// change forgets what a mirror was said to wait on, as its state has changed, and has its host asked again at once.
+func (m *mirrorWaits) change(run, mirror string, now time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.moved == nil {
+		m.moved = map[string]time.Time{}
+	}
+	m.moved[mirror] = now
+	delete(m.said, mirror)
+	delete(m.next, run)
+}
+
+// due says whether a guest run's host is to be asked now, and sets the next time. The caller calls `end` when it has.
 func (m *mirrorWaits) due(run string, now time.Time) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if now.Before(m.next[run]) {
+	if m.busy[run] || now.Before(m.next[run]) {
 		return false
 	}
 	if m.next == nil {
-		m.next = map[string]time.Time{}
+		m.next, m.busy = map[string]time.Time{}, map[string]bool{}
 	}
-	m.next[run] = now.Add(mirrorWaitsEvery)
+	m.next[run], m.busy[run] = now.Add(mirrorWaitsEvery), true
 	return true
 }
 
-// take keeps a host's answer for the mirrors of a guest run; one it says nothing of has no wait.
-func (m *mirrorWaits) take(rows []*v1.AgentWaitRow, byRemote map[string]*v1.Agent, now time.Time) {
+func (m *mirrorWaits) end(run string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.busy, run)
+}
+
+// take keeps a host's answer, asked for at `asked`, for the mirrors of a guest run; one it says nothing of has no wait.
+func (m *mirrorWaits) take(rows []*v1.AgentWaitRow, byRemote map[string]*v1.Agent, asked, now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.said == nil {
@@ -463,7 +501,7 @@ func (m *mirrorWaits) take(rows []*v1.AgentWaitRow, byRemote map[string]*v1.Agen
 		delete(m.said, mirror.Id)
 	}
 	for _, row := range rows {
-		if mirror := byRemote[row.AgentId]; mirror != nil && row.Wait != nil {
+		if mirror := byRemote[row.AgentId]; mirror != nil && row.Wait != nil && !m.moved[mirror.Id].After(asked) {
 			wait := proto.Clone(row.Wait).(*v1.AgentWait)
 			wait.FromId = ""
 			if from := byRemote[row.Wait.FromId]; from != nil {

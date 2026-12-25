@@ -329,6 +329,44 @@ public  final class AgentWait extends
 
   }
 
+  public static final int REPORTED_FIELD_NUMBER = 7;
+  private boolean reported_;
+  /**
+   * <pre>
+   * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+   * </pre>
+   *
+   * <code>bool reported = 7 [json_name = "reported"];</code>
+   * @return The reported.
+   */
+  @java.lang.Override
+  public boolean getReported() {
+    return reported_;
+  }
+  /**
+   * <pre>
+   * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+   * </pre>
+   *
+   * <code>bool reported = 7 [json_name = "reported"];</code>
+   * @param value The reported to set.
+   */
+  private void setReported(boolean value) {
+    
+    reported_ = value;
+  }
+  /**
+   * <pre>
+   * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+   * </pre>
+   *
+   * <code>bool reported = 7 [json_name = "reported"];</code>
+   */
+  private void clearReported() {
+
+    reported_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.AgentWait parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -747,6 +785,46 @@ public  final class AgentWait extends
       return this;
     }
 
+    /**
+     * <pre>
+     * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+     * </pre>
+     *
+     * <code>bool reported = 7 [json_name = "reported"];</code>
+     * @return The reported.
+     */
+    @java.lang.Override
+    public boolean getReported() {
+      return instance.getReported();
+    }
+    /**
+     * <pre>
+     * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+     * </pre>
+     *
+     * <code>bool reported = 7 [json_name = "reported"];</code>
+     * @param value The reported to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReported(boolean value) {
+      copyOnWrite();
+      instance.setReported(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+     * </pre>
+     *
+     * <code>bool reported = 7 [json_name = "reported"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReported() {
+      copyOnWrite();
+      instance.clearReported();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AgentWait)
   }
   @java.lang.Override
@@ -770,10 +848,11 @@ public  final class AgentWait extends
             "until_",
             "count_",
             "fromId_",
+            "reported_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\f\u0002\u0208" +
-              "\u0003\u0208\u0004\u1009\u0000\u0005\u0004\u0006\u0208";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+              "\u0003\u0208\u0004\u1009\u0000\u0005\u0004\u0006\u0208\u0007\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

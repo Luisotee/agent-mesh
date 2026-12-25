@@ -102,11 +102,12 @@ export function hostRefresher(
       return
     }
     waitsLoading = true
+    const asked = st.agentWaits
     try {
       const res = await listAgentWaits(client as MeshClient)
       if (stopped) return
       waitsComplained = false
-      store.setState(setAgentWaits(res.waits, store.getState()))
+      store.setState(setAgentWaits(res.waits, store.getState(), asked))
     } catch (e) {
       // An older host doesn't know the action; said once. The words stay as they were.
       if (!waitsComplained) log(`couldn't list what the idle agents wait on: ${e instanceof Error ? e.message : String(e)}`)

@@ -93,8 +93,12 @@ func renderOverview(m proto.Message, w io.Writer) {
 			agent(a)
 		}
 	}
-	var waiting, idle []*v1.OverviewAgent
+	var user, waiting, idle []*v1.OverviewAgent
 	for _, a := range o.Idle {
+		if k := a.Wait.GetKind(); k == v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG || k == v1.AgentWaitKind_AGENT_WAIT_KIND_ANSWER && a.Wait.From == "user" {
+			user = append(user, a)
+			continue
+		}
 		switch a.Wait.GetKind() {
 		case v1.AgentWaitKind_AGENT_WAIT_KIND_UNSPECIFIED, v1.AgentWaitKind_AGENT_WAIT_KIND_REPORTED, v1.AgentWaitKind_AGENT_WAIT_KIND_MESSAGE:
 			idle = append(idle, a)
@@ -102,8 +106,14 @@ func renderOverview(m proto.Message, w io.Writer) {
 			waiting = append(waiting, a)
 		}
 	}
+	if len(user) > 0 {
+		section("WAITING FOR YOU")
+		for _, a := range user {
+			agent(a)
+		}
+	}
 	if len(waiting) > 0 {
-		section("WAITING FOR SOMETHING ELSE") // than the user, whose own come first
+		section("WAITING FOR SOMETHING ELSE")
 		for _, a := range waiting {
 			agent(a)
 		}

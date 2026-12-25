@@ -50,6 +50,8 @@ func stageOf(a *v1.Agent, f stageFacts) (v1.AgentStage, string) {
 		// A command it started runs before there is a pull request: still building (a gate run mid-build is no review step).
 		// A wait it declared is no sign of that: it may wait for a message.
 		return v1.AgentStage_AGENT_STAGE_BUILDING, "running checks"
+	case f.wait.GetKind() == v1.AgentWaitKind_AGENT_WAIT_KIND_SUBAGENT:
+		return v1.AgentStage_AGENT_STAGE_BUILDING, "a subagent is working"
 	case a.State == v1.AgentState_AGENT_STATE_WORKING:
 		return v1.AgentStage_AGENT_STAGE_BUILDING, a.StateDetail
 	}

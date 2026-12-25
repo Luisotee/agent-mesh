@@ -3802,6 +3802,8 @@ message AgentWait {
   int32 count = 5;
   // The id of the agent `from` names, when it is one of this host: a client shows its title.
   string from_id = 6;
+  // `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+  bool reported = 7;
 }
 
 // A point of the context meter where the daemon acts: `tokens` is where, `label` says what happens there in words, `setting`

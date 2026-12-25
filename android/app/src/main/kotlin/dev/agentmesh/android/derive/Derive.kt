@@ -199,7 +199,7 @@ private val REPORTS = setOf(MessageType.MESSAGE_TYPE_DONE, MessageType.MESSAGE_T
 
 /**
  * How many of [agents] (a run's) a lead is waiting on: 0 unless [lead] is a run's lead and idle. One counts while it works
- * or starts, or is idle on a background command (a gate); a quiet one, or one that waits, for its lead, a person, a time, a message or an
+ * or starts, or is idle on a background command (a gate) with its report still to come; a quiet one, or one that waits, for its lead, a person, a time, a message or an
  * answer, is not at work. An idle lead with this above 0 is not paused: it waits on its workers (the desktop's `workersBusy`).
  */
 fun workersBusy(lead: Agent, agents: Collection<Agent>, waits: Map<String, AgentWait>): Int {
@@ -207,7 +207,7 @@ fun workersBusy(lead: Agent, agents: Collection<Agent>, waits: Map<String, Agent
     return agents.count { a ->
         // The agents of another run it leads have it as their parent.
         a.id != lead.id && (a.runId == lead.runId || a.parentId == lead.id) &&
-            (a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING || worksInBackground(a, waits[a.id]))
+            (a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING || worksInBackground(a, waits[a.id]) && waits[a.id]?.reported != true)
     }
 }
 

@@ -5033,7 +5033,9 @@ type AgentWait struct {
 	// How many agents, for `AGENTS`.
 	Count int32 `protobuf:"varint,5,opt,name=count,proto3" json:"count,omitempty"`
 	// The id of the agent `from` names, when it is one of this host: a client shows its title.
-	FromId        string `protobuf:"bytes,6,opt,name=from_id,json=fromId,proto3" json:"from_id,omitempty"`
+	FromId string `protobuf:"bytes,6,opt,name=from_id,json=fromId,proto3" json:"from_id,omitempty"`
+	// `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+	Reported      bool `protobuf:"varint,7,opt,name=reported,proto3" json:"reported,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5108,6 +5110,13 @@ func (x *AgentWait) GetFromId() string {
 		return x.FromId
 	}
 	return ""
+}
+
+func (x *AgentWait) GetReported() bool {
+	if x != nil {
+		return x.Reported
+	}
+	return false
 }
 
 // A point of the context meter where the daemon acts: `tokens` is where, `label` says what happens there in words, `setting`
@@ -21976,14 +21985,15 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05waits\x18\x01 \x03(\v2\x1a.agentmesh.v1.AgentWaitRowR\x05waits\"V\n" +
 	"\fAgentWaitRow\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12+\n" +
-	"\x04wait\x18\x02 \x01(\v2\x17.agentmesh.v1.AgentWaitR\x04wait\"\xc9\x01\n" +
+	"\x04wait\x18\x02 \x01(\v2\x17.agentmesh.v1.AgentWaitR\x04wait\"\xe5\x01\n" +
 	"\tAgentWait\x12/\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1b.agentmesh.v1.AgentWaitKindR\x04kind\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\x12\x12\n" +
 	"\x04from\x18\x03 \x01(\tR\x04from\x120\n" +
 	"\x05until\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\x12\x14\n" +
 	"\x05count\x18\x05 \x01(\x05R\x05count\x12\x17\n" +
-	"\afrom_id\x18\x06 \x01(\tR\x06fromId\"U\n" +
+	"\afrom_id\x18\x06 \x01(\tR\x06fromId\x12\x1a\n" +
+	"\breported\x18\a \x01(\bR\breported\"U\n" +
 	"\vContextMark\x12\x16\n" +
 	"\x06tokens\x18\x01 \x01(\x03R\x06tokens\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x18\n" +

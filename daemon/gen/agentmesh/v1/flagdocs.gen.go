@@ -144,6 +144,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.AgentWait.count":                                "How many agents, for `AGENTS`.",
 	"agentmesh.v1.AgentWait.from":                                 "A name (the parent's) or `user`.",
 	"agentmesh.v1.AgentWait.from_id":                              "The id of the agent `from` names, when it is one of this host: a client shows its title.",
+	"agentmesh.v1.AgentWait.reported":                             "`BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.",
 	"agentmesh.v1.AgyTierPick.group":                              "The `agy_rows` row `left` is read from (the tightest that covers the picked model): its group and label, both empty when none matched. A client marks that row as the one this tier draws on.",
 	"agentmesh.v1.AgyTierPick.left":                               "Percent left of the picked model's tightest quota, when has_left is true.",
 	"agentmesh.v1.AgyUsageRow.at_reserve":                         "At or past its reserve (quota_stop for a short window, quota_stop_weekly for a weekly one).",

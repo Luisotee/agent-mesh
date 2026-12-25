@@ -1,4 +1,4 @@
-import { runsAJob } from './active'
+import { worksForLead } from './active'
 import { t, tn } from './lang'
 import { compareMessages } from './order'
 import { AgentPhase, AgentRole, AgentState, MessageType, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
@@ -33,7 +33,7 @@ export function workersBusy(lead: Pick<Agent, 'id' | 'runId' | 'role' | 'plain' 
   for (const a of Object.values(agents)) {
     // The agents of another run it leads have it as their parent.
     if (a.id === lead.id || (a.runId !== lead.runId && a.parentId !== lead.id)) continue
-    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && runsAJob(waits[a.id]))) n++
+    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && worksForLead(waits[a.id]))) n++
   }
   const said = waits[lead.id]
   return Math.max(n, said?.kind === AgentWaitKind.AGENTS ? said.count : 0)

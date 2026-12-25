@@ -93,4 +93,14 @@ public interface AgentWaitOrBuilder extends
    */
   com.google.protobuf.ByteString
       getFromIdBytes();
+
+  /**
+   * <pre>
+   * `BACKGROUND` and `SUBAGENT`: the agent has reported on its task, so its lead does not wait for what still runs.
+   * </pre>
+   *
+   * <code>bool reported = 7 [json_name = "reported"];</code>
+   * @return The reported.
+   */
+  boolean getReported();
 }

@@ -411,10 +411,13 @@ fun withPermissions(s: HostState, list: List<PendingPermission>): HostState = s.
 /**
  * The host's answer to `ListAgentWaits`, which replaces the last one; a wait that did not change keeps its object, so a
  * row that shows it is not redrawn (`AgentWait` is a generated message with value equality, so this only skips the copy).
+ * [asked] is what was known when the host was asked: a turn that ended since is not in the answer, and the host is asked
+ * again for that one.
  */
-fun withAgentWaits(s: HostState, rows: List<AgentWaitRow>): HostState {
+fun withAgentWaits(s: HostState, rows: List<AgentWaitRow>, asked: Map<String, AgentWait>): HostState {
     val next = LinkedHashMap<String, AgentWait>(rows.size)
     for (r in rows) if (r.hasWait()) next[r.agentId] = s.agentWaits[r.agentId]?.takeIf { it == r.wait } ?: r.wait
+    for ((id, w) in s.agentWaits) if (w.kind == AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED && asked[id]?.kind != w.kind) next[id] = w
     if (next.keys == s.agentWaits.keys && next.all { (k, v) -> s.agentWaits[k] === v }) return if (s.waitsRead) s else s.copy(waitsRead = true)
     return s.copy(agentWaits = next, waitsRead = true)
 }

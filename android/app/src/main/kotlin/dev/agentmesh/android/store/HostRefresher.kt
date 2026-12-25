@@ -174,10 +174,11 @@ class HostRefresher(
         }
         try {
             val api = api() ?: return
+            val asked = state().agentWaits
             val rows = api.listAgentWaits()
             if (stopped || epoch.get() != e0) return
             waitsComplained.set(false)
-            update { withAgentWaits(it, rows) }
+            update { withAgentWaits(it, rows, asked) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

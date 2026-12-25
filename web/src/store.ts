@@ -523,8 +523,8 @@ function waitsAfter(s: HostState, a: Agent, to: AgentState): Record<string, Agen
 /** The host could not say them: an agent whose turn ended meanwhile is idle, as far as anyone knows. */
 export const agentWaitsFailed = (s: HostState): Partial<HostState> => ({ waitsRead: false, agentWaits: without(s.agentWaits, (id) => s.agentWaits[id]!.kind === AgentWaitKind.UNSPECIFIED) })
 
-/** The host's answer to ListAgentWaits, which replaces the last one; a wait that did not change keeps its object, so a row that shows it is not redrawn. */
-export function setAgentWaits(rows: AgentWaitRow[], s: HostState): Partial<HostState> {
+/** The host's answer to ListAgentWaits, which replaces the last one; a wait that did not change keeps its object, so a row that shows it is not redrawn. `asked`: what was known when the host was asked; a turn that ended since is not in the answer, and the host is asked again for that one. */
+export function setAgentWaits(rows: AgentWaitRow[], s: HostState, asked: Record<string, AgentWait>): Partial<HostState> {
   const last = s.agentWaits
   const next: Record<string, AgentWait> = {}
   for (const r of rows) {
@@ -532,6 +532,7 @@ export function setAgentWaits(rows: AgentWaitRow[], s: HostState): Partial<HostS
     const had = last[r.agentId]
     next[r.agentId] = had && equals(AgentWaitSchema, had, r.wait) ? had : r.wait
   }
+  for (const [id, w] of Object.entries(last)) if (w.kind === AgentWaitKind.UNSPECIFIED && asked[id] !== w) next[id] = w
   const keys = Object.keys(next)
   if (keys.length === Object.keys(last).length && keys.every((k) => next[k] === last[k])) return s.waitsRead ? {} : { waitsRead: true }
   return { waitsRead: true, agentWaits: next }
