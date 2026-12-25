@@ -12,7 +12,7 @@ use gpui_kit::component::Disableable as _;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::*;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::kit::{self, Field, FormSpec, Load, Row};
 use super::{Ctx, Screen, empty, page, unavailable};
@@ -236,14 +236,14 @@ impl View {
         let edit = kit::button("write-dirs", t!("Edit"), Some(IconName::Pencil), cx).accessibility_label(t!("Edit write folders")).on_click(cx.listener({
             let dirs = dirs.clone();
             let repo = repo.to_owned();
-            move |this, _, window, cx| this.edit_dirs(all.clone(), repo.clone(), &dirs, window, cx)
+            move |this, _, window, cx| this.edit_dirs(repo.clone(), &dirs, window, cx)
         }));
         let write = Row::new(IconName::FolderPen, t!("Also writes to"), cx).line(if dirs.is_empty() { t!("Only its own folder").to_owned() } else { dirs.join(", ") }).action(edit).build(cx);
         kit::section(t!("Reach"), None, None, vec![free, write], cx)
     }
 
     /// Writes under the repo's full path only: an entry by name is other projects' too.
-    fn edit_dirs(&mut self, all: Map<String, Value>, repo: String, dirs: &[String], window: &mut Window, cx: &mut Context<Self>) {
+    fn edit_dirs(&mut self, repo: String, dirs: &[String], window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.ctx.host.clone() else { return };
         let form = FormSpec {
             title: t!("Also writes to").into(),
@@ -251,25 +251,31 @@ impl View {
             verb: t!("Save"),
             fields: vec![Field::text("dirs", t!("One on each line"), 4, dirs.join("\n"))],
         };
-        let (save_host, save_all, save_repo, had_dirs) = (host.clone(), all.clone(), repo.clone(), !dirs.is_empty());
-        let save = move |v: &kit::Values| {
-            let mut next = save_all.clone();
-            next.retain(|k, _| k.starts_with('~') || !at_path(k, &save_repo));
-            let dirs = v.lines("dirs");
+        let build = |host: &agent_mesh_client::Host, repo: &str, dirs: &[String]| {
+            let mut next = host.state().settings.get(WRITE).map(value).and_then(|v| v.as_object().cloned()).unwrap_or_default();
+            next.retain(|k, _| k.starts_with('~') || !at_path(k, repo));
             // None still has to be said when another entry would cover the repo.
-            if !dirs.is_empty() || next.keys().any(|k| names(k, &save_repo)) {
-                next.insert(save_repo.clone(), json!(dirs));
+            if !dirs.is_empty() || next.keys().any(|k| names(k, repo)) {
+                next.insert(repo.to_owned(), json!(dirs));
             }
+            Value::Object(next)
+        };
+        let (save_host, save_repo, had_dirs) = (host.clone(), repo.clone(), !dirs.is_empty());
+        let save = move |v: &kit::Values| {
+            let dirs = v.lines("dirs");
             if had_dirs && dirs.is_empty() {
-                return kit::sent(async move { Ok(Some(next)) });
+                return kit::sent(async move { Ok(true) });
             }
-            let call = save_host.api().set_setting(SetSettingRequest { key: WRITE.to_owned(), value: Some(to_value(&Value::Object(next))), ..Default::default() });
-            kit::sent(async move { call.await.map(|_| None) })
+            let next = build(&save_host, &save_repo, &dirs);
+            let call = save_host.api().set_setting(SetSettingRequest { key: WRITE.to_owned(), value: Some(to_value(&next)), ..Default::default() });
+            kit::sent(async move { call.await.map(|_| false) })
         };
         let current = dirs.join(", ");
-        kit::open_form(form, window, cx, save, move |pending, window, cx| {
-            let Some(next) = pending else { return };
-            let host = host.clone();
+        kit::open_form(form, window, cx, save, move |confirm_clear, window, cx| {
+            if !confirm_clear {
+                return;
+            }
+            let (host, repo) = (host.clone(), repo.clone());
             kit::confirm(
                 t!("Clear write folders?").to_owned(),
                 t!("Removes “{current}” so agents write only in this project’s folder.", current = current),
@@ -277,7 +283,8 @@ impl View {
                 window,
                 cx,
                 move |window, cx| {
-                    kit::go(host.api().set_setting(SetSettingRequest { key: WRITE.to_owned(), value: Some(to_value(&Value::Object(next.clone()))), ..Default::default() }), window, cx, |_, _, _| {});
+                    let next = build(&host, &repo, &[]);
+                    kit::go(host.api().set_setting(SetSettingRequest { key: WRITE.to_owned(), value: Some(to_value(&next)), ..Default::default() }), window, cx, |_, _, _| {});
                 },
             );
         });

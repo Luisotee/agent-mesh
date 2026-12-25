@@ -211,7 +211,11 @@ private fun AccessDialog(
     if (confirmingRemove && rule != null) {
         ConfirmDialog(
             t("Remove access for {project}?", "project" to projectLabel(rule)),
-            t("Agents in this project will no longer use “{account}”.", "account" to account.name),
+            if (rule.projectId == OTHERS) {
+                t("Projects with no rule of their own will no longer use “{account}”.", "account" to account.name)
+            } else {
+                t("Removes its rule for “{account}”. A project named on no account then uses those of every other project.", "account" to account.name)
+            },
             t("Remove"),
             onConfirm = { confirmingRemove = false; save(true) },
             onDismiss = { confirmingRemove = false },

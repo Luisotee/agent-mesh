@@ -113,9 +113,12 @@ pub fn value_preview(control: &Control, v: &Value) -> String {
         _ => to_text(control, v),
     };
     let one_line: String = raw.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut chars = one_line.chars();
-    let head: String = chars.by_ref().take(79).collect();
-    if chars.next().is_some() { format!("{head}…") } else { head }
+    if one_line.chars().count() > 80 {
+        let head: String = one_line.chars().take(79).collect();
+        format!("{head}…")
+    } else {
+        one_line
+    }
 }
 
 /// A value as the text of its field.

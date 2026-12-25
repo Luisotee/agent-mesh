@@ -156,7 +156,9 @@ function Account({ host, account: a, list, locked, onConnect, onDone }: { host: 
   })
   const remove = (x: ConnectorAccess) => ask({
     title: t('Remove access for {project}?', { project: projectName(x) }),
-    text: t('Agents in this project will no longer use “{account}”.', { account: a.name }),
+    text: x.projectId === OTHERS
+      ? t('Projects with no rule of their own will no longer use “{account}”.', { account: a.name })
+      : t('Removes its rule for “{account}”. A project named on no account then uses those of every other project.', { account: a.name }),
     action: t('Remove'), danger: true,
     run: () => setConnectorAccess(host.client, { account: ref(a), projectIds: [x.projectId], remove: true }).then((r) => onDone(r.note)),
   })

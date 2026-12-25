@@ -318,23 +318,22 @@ impl View {
             let (me, host, account, x) = (cx.weak_entity(), host.clone(), account.clone(), x.clone());
             row = row.action(kit::more(SharedString::from(format!("rule-{}-{i}", account.id)), &project_name(&x), cx, move |menu, _, _| {
                 let (to, a, r) = (me.clone(), account.clone(), x.clone());
-                let (done, h, a2, r2, acct_name, proj_name) = (Self::after(me.clone()), host.clone(), account_ref(&account), x.project_id.clone(), account.name.clone(), project_name(&x));
+                let (done, h, a2, r2, acct_name, proj_name, is_others) =
+                    (Self::after(me.clone()), host.clone(), account_ref(&account), x.project_id.clone(), account.name.clone(), project_name(&x), x.project_id == OTHERS);
                 menu.item(PopupMenuItem::new(t!("Edit access…")).on_click(move |_, window, cx| {
                     let _ = to.update(cx, |this, cx| this.access(&a, Some(&r), window, cx));
                 }))
                 .item(PopupMenuItem::new(t!("Remove")).on_click(move |_, window, cx| {
                     let (h, a2, r2, done) = (h.clone(), a2.clone(), r2.clone(), done.clone());
-                    kit::confirm(
-                        t!("Remove access for {project}?", project = proj_name),
-                        t!("Agents in this project will no longer use “{account}”.", account = acct_name),
-                        t!("Remove"),
-                        window,
-                        cx,
-                        move |window, cx| {
-                            let call = h.api().set_connector_access(SetConnectorAccessRequest { account: a2.clone(), project_ids: vec![r2.clone()], remove: true, ..Default::default() });
-                            kit::go(async move { Ok(call.await?.note) }, window, cx, done.clone());
-                        },
-                    );
+                    let text = if is_others {
+                        t!("Projects with no rule of their own will no longer use “{account}”.", account = acct_name)
+                    } else {
+                        t!("Removes its rule for “{account}”. A project named on no account then uses those of every other project.", account = acct_name)
+                    };
+                    kit::confirm(t!("Remove access for {project}?", project = proj_name), text, t!("Remove"), window, cx, move |window, cx| {
+                        let call = h.api().set_connector_access(SetConnectorAccessRequest { account: a2.clone(), project_ids: vec![r2.clone()], remove: true, ..Default::default() });
+                        kit::go(async move { Ok(call.await?.note) }, window, cx, done.clone());
+                    });
                 }))
             }));
         }
