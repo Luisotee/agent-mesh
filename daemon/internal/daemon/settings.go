@@ -79,6 +79,7 @@ func (d *Daemon) settingOf(r store.Reader, l settings.Leaf, rec *store.SettingRe
 	if err := json.Unmarshal([]byte(rec.Value), &v); err != nil {
 		return nil, err
 	}
+	v = normalizePaceSetting(l.Key, v)
 	if out.Value, err = structpb.NewValue(v); err != nil {
 		return nil, err
 	}
@@ -97,6 +98,31 @@ func (d *Daemon) readSetting(r store.Reader, l settings.Leaf) (*v1.Setting, erro
 		return nil, err
 	}
 	return d.settingOf(r, l, &rec)
+}
+
+// normalizePaceSetting presents the old `frugal` pace as `normal` in the `pace` leaf and the values of `pace.projects`,
+// so a stored value is read and shown as its current name.
+func normalizePaceSetting(key string, v any) any {
+	switch key {
+	case "pace":
+		if s, ok := v.(string); ok && s == "frugal" {
+			return "normal"
+		}
+	case "pace.projects":
+		m, ok := v.(map[string]any)
+		if !ok {
+			return v
+		}
+		out := make(map[string]any, len(m))
+		for k, x := range m {
+			if s, ok := x.(string); ok && s == "frugal" {
+				x = "normal"
+			}
+			out[k] = x
+		}
+		return out
+	}
+	return v
 }
 
 // planIDKey reports whether key is a `plans.<kind>.id` leaf, and its kind.
@@ -247,7 +273,7 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if req.Msg.Value == nil {
 		return nil, invalid("%s: no value given (a JSON null is a value; use unset to reset)", l.Key)
 	}
-	v, err := settings.Check(l, req.Msg.Value.AsInterface())
+	v, err := settings.Check(l, normalizePaceSetting(l.Key, req.Msg.Value.AsInterface()))
 	if err != nil {
 		return nil, invalid("%v", err)
 	}

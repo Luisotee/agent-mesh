@@ -395,12 +395,15 @@ func checkAxisProjects(v any, key string, normal func(string) string, choices []
 }
 
 // Paces are the values of the `pace` setting, a run's pace and a repo's.
-var Paces = []string{"patient", "frugal", "normal", "urgent"}
+var Paces = []string{"patient", "normal", "urgent"}
 
-// NormalPace is a stored or named pace in its current name: "" when the value is none of those.
+// NormalPace is a stored or named pace in its current name: the old `frugal` reads as `normal`. "" when the value is
+// none of those.
 func NormalPace(s string) string {
 	switch s {
-	case "patient", "frugal", "normal", "urgent":
+	case "frugal":
+		return "normal"
+	case "patient", "normal", "urgent":
 		return s
 	}
 	return ""
@@ -573,9 +576,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "rewind.keep_days", Label: "Days recorded files are kept", Group: GroupAgents, Advanced: true, Type: Int, Default: 30.0,
 			Summary: "how far back an agent's files can be taken; older records are dropped by disk housekeeping"},
 		Leaf{Key: "webapps.parallel", Label: "Cap on a web chat app's couriers at once (0: none)", Group: GroupAgents, Advanced: true, Type: Int, Default: 0.0,
-			Summary: "0 (the default): the site has no cap of its own, and the host's agent cap and memory floor bound its couriers with the other agents. A number caps the site's couriers: past it a patient or normal ask waits for a free slot (`webapps.wait`, `pace.patient.max_wait`), a frugal or urgent one goes to the usual agents (the site's own chat limits are why a cap may be set)"},
-		Leaf{Key: "webapps.wait", Label: "Web app wait for a free courier slot", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 600.0,
-			Summary: "how long a normal-pace ask waits for a free courier slot of a web chat app before a CLI takes it (a patient ask waits as long as `pace.patient.max_wait`)"})
+			Summary: "0 (the default): the site has no cap of its own, and the host's agent cap and memory floor bound its couriers with the other agents. A number caps the site's couriers: past it a patient ask waits for a free slot (up to `pace.patient.max_wait`), while a normal or urgent one goes to the usual agents (the site's own chat limits are why a cap may be set)"})
 	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Advanced: true, Type: JSON, Default: map[string]any{},
 		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})
@@ -713,12 +714,12 @@ func DefaultLeaves() []Leaf {
 			Summary:  "a repo's own mode: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `economy`, `balanced` or `quality` (the old `standard` and `budget` still read as `balanced` and `economy`); it beats `mode` and is beaten by a run's own (`mesh mode --repo <repo> <mode>` edits it). It is what the repo's new runs start with: a run already open keeps what it had",
 			Validate: checkModeProjects},
 		Leaf{Key: "pace", Label: "Pace", Group: GroupAgents, Type: String, Default: "normal", Choices: Paces,
-			Summary: "how the host times its plans, for every run and repo that sets none of its own (a run sets its own with `mesh mode --pace`, a repo with `mesh mode --repo --pace`, or `pace.projects`): `patient` is cost-first, taking a fitting local model first and then a free one on every job, waiting for a fitting local engine's slot or a free quota's reset (whichever comes back first) instead of going paid (`pace.patient.max_wait` caps the wait for a reset); `frugal` is cost-first and never waits for a quota's reset, taking a fitting local model first, then a free one and then the rest in order: a free pool at its limit and a local engine whose slot an agent holds are skipped, while a sleeping local engine is started and waited for as on every pace (a load that fails gives the pick to the next model, with a notice; `pace.patient.max_wait` does not apply to frugal); `normal` takes the fitting models as they come, except that a free OpenCode model is passed over while a patient or frugal run is active on the same OpenCode account; `urgent` is speed-first, sorting paid cloud models by their measured time to finish this kind of job (from past tasks; `pace.urgent.families` is the order for a model with too little data) inside the same band and effort. Pace never lowers a job's level and never touches the lead, planning or the security pass"},
+			Summary: "how the host times its plans, for every run and repo that sets none of its own (a run sets its own with `mesh mode --pace`, a repo with `mesh mode --repo --pace`, or `pace.projects`): `patient` is cost-first, taking a fitting local model first and then a free one on every job, waiting for a fitting local engine's slot or a free quota's reset (whichever comes back first) instead of going paid (`pace.patient.max_wait` caps the wait for a reset); `normal` (the default) is cost-first and never waits for a quota's reset, taking a fitting local model first, then a free one and then the rest in order: a free pool at its limit and a local engine whose slot an agent holds are skipped, while a sleeping local engine is started and waited for as on every pace (a load that fails gives the pick to the next model, with a notice; `pace.patient.max_wait` does not apply); `urgent` is speed-first, sorting paid cloud models by their measured time to finish this kind of job (from past tasks; `pace.urgent.families` is the order for a model with too little data) inside the same band and effort. Pace never lowers a job's level and never touches the lead, planning or the security pass. The old name `frugal` still reads as `normal`"},
 		Leaf{Key: "pace.projects", Label: "Pace by project", Group: GroupProjects, Advanced: true, Type: JSON, Default: map[string]any{},
-			Summary:  "a repo's own pace: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `patient`, `frugal`, `normal` or `urgent`; it beats `pace` and is beaten by a run's own (`mesh mode --repo <repo> --pace <pace>` edits it). It is what the repo's new runs start with: a run already open keeps what it had",
+			Summary:  "a repo's own pace: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `patient`, `normal` or `urgent` (the old `frugal` still reads as `normal`); it beats `pace` and is beaten by a run's own (`mesh mode --repo <repo> --pace <pace>` edits it). It is what the repo's new runs start with: a run already open keeps what it had",
 			Validate: checkPaceProjects},
 		Leaf{Key: "pace.patient.max_wait", Label: "Patient pace wait for free quota", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 86400.0,
-			Summary: "how long patient pace will wait for a free model's quota to reset before it goes paid instead, in seconds (default 24 h; 0 never waits for a reset); past it the paid entries come back, unless a fitting local engine's slot is being waited for, which has no cap: it ends when the slot frees, and a free model that comes back first is taken. Patient pace only: frugal never waits for a reset"},
+			Summary: "how long patient pace will wait for a free model's quota to reset before it goes paid instead, in seconds (default 24 h; 0 never waits for a reset); past it the paid entries come back, unless a fitting local engine's slot is being waited for, which has no cap: it ends when the slot frees, and a free model that comes back first is taken. Patient pace only: normal and urgent never wait for a reset"},
 		Leaf{Key: "pace.urgent.families", Label: "Urgent pace fallback families", Group: GroupAgents, Advanced: true, Type: Strings, Default: []any{"anthropic"},
 			Summary: "the model families urgent pace sorts first among models of the same fit that have too few finished tasks to be measured (default `anthropic`); a measured model is ranked by its time to finish the kind of job, local and free (`-free`) models come after every paid one, and when no such model is free urgent falls back to the normal ranking at the same fit"},
 		Leaf{Key: "mode.economy.band", Label: "Economy mode band", Group: GroupAgents, Advanced: true, Type: String, Default: "low", Choices: []string{"low", "fit", "high"},

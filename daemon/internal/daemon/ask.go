@@ -948,6 +948,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	stored, err := d.store.Read(ctx).GetAsk(askIDFor(actor, m.Meta))
 	if peak.ok() && queuedRun(ctx) && err == nil && stored.Status == v1.AskStatus_ASK_STATUS_QUEUED {
 		d.peakUntil.Store(stored.Id, d.nextLook(peak, relay != nil))
+		d.keepRoundSlot(stored.Id, stored.RunId, stored.Repo, peak)
 		return nil, errPeakWait
 	}
 	if errors.Is(err, store.ErrNotFound) {
@@ -995,6 +996,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 				ask.Id = askIDFor(actor, m.Meta)
 			}
 			d.peakUntil.Store(ask.Id, d.nextLook(peak, relay != nil))
+			d.keepRoundSlot(ask.Id, ask.RunId, ask.Repo, peak)
 		}
 		return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
 			return d.workerCeiling(r, actor, m.Meta, pr, top, ask.Size, relay != nil, false)
@@ -1823,7 +1825,7 @@ func (d *Daemon) webappPickAsk(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		}
 	}
 	// A courier that cannot start for want of room (the agent cap or the memory floor, ResourceExhausted) or a
-	// site's own full cap waits for a slot when the pace allows (patient, normal); frugal and urgent take a CLI.
+	// site's own full cap waits for a slot when the patient pace allows; normal and urgent take a CLI.
 	pace := d.resolvePace(r, d.leanNow(ctx, r, d.leanFor(r, actor.RunId, top)).pace)
 	limit := d.webappWait(r, pace)
 	if limit > 0 && d.webappCapFull(r, w) && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {

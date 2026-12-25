@@ -64,6 +64,17 @@ func (d *Daemon) roundPeak(r store.Reader, reviewers string, picks []reviewerPic
 	return out
 }
 
+// keepRoundSlot keeps a local slot for a patient review round queued for it between its looks (patientPickWait), so a
+// normal pick leaves it alone (localHeldForPatient) until the round runs or the reservation expires. Any other wait
+// clears an earlier reservation.
+func (d *Daemon) keepRoundSlot(askID, runID, repo string, peak peakChoice) {
+	if peak.patient != "" && d.isLocal(peak.kind, peak.model) {
+		d.patientWait.Store(queuedSlotKey(askID), patientReminder{local: peak.model, run: runID, repo: repo, at: d.now(), notified: true})
+		return
+	}
+	d.patientWait.Delete(queuedSlotKey(askID))
+}
+
 // nextLook is when a queued round is looked at again: at the end of what it waits for, and after patientRoundPoll at
 // the latest, since another model that fits may be free before then (a peak window's own model is not started early:
 // the round only picks again). A relay's step keeps its own time.
@@ -326,6 +337,7 @@ func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
 	if ctx.Err() != nil || errors.Is(err, errPeakWait) {
 		return // the daemon is stopping (the next one takes it up), or the window is still open
 	}
+	d.patientWait.Delete(queuedSlotKey(a.Id)) // the round started: the slot is an agent's now
 	if err != nil {
 		var ce *connect.Error
 		why := err.Error()

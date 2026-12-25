@@ -144,13 +144,6 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 		} else if w.waiting() && ln.pace == routing.PacePatient {
 			return w.local, false // a patient round waits for this local slot (roundPeak queues it, patientPickWait)
 		}
-	} else if pace == routing.PaceNormal {
-		// A free pool left to a cost-first run on its OpenCode account is passed over here too; a slot with no
-		// other model falls through to its next entry.
-		chain = d.normalYieldChain(r, kind, chain, "", ln.run, d.now())
-		if len(chain) == 0 {
-			return "", true
-		}
 	}
 	if chain = d.orderYieldChain(r, kind, chain, ln.run); len(chain) == 0 {
 		return "", true // only local models were left, and a run before this one in `local.order` keeps them

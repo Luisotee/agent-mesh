@@ -1,14 +1,12 @@
 package daemon
 
-// Pace: cost-first paces' rules for local and free models and their waits (the ranking half is routing.Rank; the
+// Pace: the cost-first paces' rules for local and free models and their waits (the ranking half is routing.Rank; the
 // resolver is mode.go). Patient never lowers a job's level, and takes the models that fit the job in this order: a
 // local model, then a free one, never a paid one while a fitting free entry is only held (a wait that ends at its
 // reset, or at `pace.patient.max_wait`). It waits for a fitting local engine's slot (uncapped) or a free reset within
-// the cap. Frugal ranks the same way but never waits: a busy local engine or a free pool at its limit is skipped and
-// the pick goes on to the rest (usually a paid model) without holding the work back. Normal picks take the
-// fitting models in their chain's order, except that a free OpenCode model is passed over while a run on a cost-first
-// pace is active on the same OpenCode account (`freeYielded`); urgent is unchanged. Patient and frugal use free pools
-// up to their own limits, so whichever run gets there first uses the quota.
+// the cap. Normal (the default) ranks the same way but never waits: a busy local engine or a free pool at its limit is
+// skipped and the pick goes on to the rest (usually a paid model) without holding the work back. Patient and normal
+// use free pools up to their own limits, so whichever run gets there first uses the quota; urgent is unchanged.
 
 import (
 	"context"
@@ -90,71 +88,12 @@ func medianCap(tokens []int64) int64 {
 	return sorted[len(sorted)/2]
 }
 
-// freeYielded reports whether a normal pick passes over a free, non-local OpenCode model because a run on a cost-first
-// pace (patient or frugal) is active on every account the model could be tried on. An account is claimed by an agent
-// of another open run (not a paired host's mirror) on that OpenCode account whose run is on a cost-first pace and
-// that is active: working, waiting on input, or seen in the last `patientActiveWindow`. With no run known every
-// active run is another. A model with no account unclaimed is not yielded; with no such run normal still uses free
-// models.
-func (d *Daemon) freeYielded(r store.Reader, kind, model string, accounts []string, runID string, now time.Time) bool {
-	if kind != opencode.Kind || model == "" || len(accounts) == 0 || d.isLocal(kind, model) || !d.planFree(kind, model) || goModel(kind, model) {
-		return false
-	}
-	runs, err := r.ListRuns(false)
-	if err != nil {
-		return true // cannot tell: leave the pool to them
-	}
-	open := make(map[string]bool, len(runs))
-	for _, run := range runs {
-		open[run.Id] = true
-	}
-	agents, err := r.ListAgents("")
-	if err != nil {
-		return true
-	}
-	claimed := make(map[string]bool, len(accounts))
-	for _, a := range agents {
-		if a.RunId == runID || !open[a.RunId] || a.RemoteId != "" || stopped(a) || a.Kind != opencode.Kind {
-			continue
-		}
-		active := a.State == v1.AgentState_AGENT_STATE_WORKING || a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT ||
-			(a.LastActivity != nil && now.Sub(a.LastActivity.AsTime()) < patientActiveWindow)
-		if !active {
-			continue
-		}
-		if p, _ := d.paceFor(r, a.RunId, a.Repo); routing.CostFirst(p) {
-			claimed[a.Account] = true
-		}
-	}
-	for _, account := range accounts {
-		if !claimed[account] {
-			return false
-		}
-	}
-	return true
-}
-
-// normalYieldChain drops from a normal pick's chain the free entries `freeYielded` passes over for the run and pin
-// given; a chain left empty is returned empty so the caller decides (no free model is picked while a cost-first run
-// holds the account).
-func (d *Daemon) normalYieldChain(r store.Reader, kind string, chain []string, pin, runID string, now time.Time) []string {
-	kept := make([]string, 0, len(chain))
-	for _, m := range chain {
-		if d.freeYielded(r, kind, m, d.accountTryOrder(r, kind, m, pin), runID, now) ||
-			(d.isLocal(kind, m) && (d.localHeldForPatient(r, m, runID) || d.localKeptOff(r, runID, "") != "")) {
-			continue
-		}
-		kept = append(kept, m)
-	}
-	return kept
-}
-
 // paceWait is what patientChain found when it had to hold a pick back: the local model whose slot is waited for with
 // the reason its engine gave.
 type paceWait struct {
 	local string
 	why   string
-	// yielded are the local models a frugal pick left to a patient run waiting for their slot (localHeldForPatient).
+	// yielded are the local models a normal pick left to a patient run waiting for their slot (localHeldForPatient).
 	yielded []string
 }
 
@@ -169,7 +108,7 @@ func (w paceWait) waiting() bool { return w.local != "" }
 // one is back within `pace.patient.max_wait`. A wait for a local slot alone returns an empty chain with the wait
 // (nothing launchable is left to walk), and the spawn is refused with the engine's reason. Past the cap, or with no
 // fitting local or free entry at all, the chain is returned whole: nothing is ever locked out, and a job's level is
-// never lowered. Without wait (frugal pace) nothing is ever waited for: a busy or loading local model is dropped, a
+// never lowered. Without wait (normal pace) nothing is ever waited for: a busy or loading local model is dropped, a
 // free entry at its limit stays in its place (the walk skips a held entry), and the fitting usable local and free
 // entries come first with the rest after them, whole chain when that would be empty.
 func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin string, pj *patientJob, wait bool, runID string) ([]string, paceWait) {
@@ -209,7 +148,7 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 			switch {
 			case why != "":
 				// a busy, loading or not-yet-answering engine: patient waits for its slot, while an off one or
-				// none is never waited for, and frugal drops a busy one (it goes on to the rest)
+				// none is never waited for, and normal drops a busy one (it goes on to the rest)
 				if wait && fit && d.localWaitable(m) {
 					waitLocal = append(waitLocal, m)
 					if w.local == "" {
@@ -392,11 +331,11 @@ func (d *Daemon) waitedNote(a *v1.Ask) string {
 		d.now().Sub(a.CreatedAt.AsTime()).Round(time.Minute))
 }
 
-// leanNow is ln for this start: a patient ask whose wait is over (withWaitOver) picks as a frugal one does, cost-first
+// leanNow is ln for this start: a patient ask whose wait is over (withWaitOver) picks as a normal one does, cost-first
 // with nothing waited for.
 func (d *Daemon) leanNow(ctx context.Context, r store.Reader, ln lean) lean {
 	if ctx.Value(waitOverCtxKey{}) != nil && d.resolvePace(r, ln.pace) == routing.PacePatient {
-		ln.pace = routing.PaceFrugal
+		ln.pace = routing.PaceNormal
 	}
 	return ln
 }
@@ -465,7 +404,7 @@ func (e *patientWaitErr) Error() string { return e.text }
 // patientReminder is a patient wait for a local slot: a refused spawn or approval (keyed by its run) or a running
 // agent that finds no slot for its next move (keyed `agent:<id>`). It is also the reservation of the slot: for
 // `patientActiveWindow` after the wait last showed, a pick of another pace leaves that slot alone
-// (localHeldForPatient), so the patient run, told or not, gets it before a frugal or normal one.
+// (localHeldForPatient), so the patient run, told or not, gets it before a normal one.
 type patientReminder struct {
 	local    string
 	run      string
@@ -478,7 +417,7 @@ func patientRefusal(w paceWait) error {
 	return connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{
 		rem: patientReminder{local: w.local},
 		why: "patient pace: " + w.why,
-		text: fmt.Sprintf("patient pace: %s; waiting rather than going paid, and the slot is kept for this run for %d minutes, ahead of frugal and normal picks. "+
+		text: fmt.Sprintf("patient pace: %s; waiting rather than going paid, and the slot is kept for this run for %d minutes, ahead of normal picks. "+
 			"Try again when it is back (spawn or approve again), name a model, or set the run's pace to normal (`mesh mode --pace normal`)", w.why, int(patientActiveWindow/time.Minute)),
 	})
 }
@@ -579,12 +518,12 @@ func (d *Daemon) patientReminderPass(ctx context.Context) {
 	})
 }
 
-// patientAgentChain is patientChain for a running agent's next move, and the normal pace's free yield: an agent of a
-// cost-first run never goes paid inside a patient wait, and a normal agent passes over a free OpenCode model a
-// cost-first run holds on the same account. patient is true when the pace changed the chain (a local slot or a free
-// entry moved ahead, or one was dropped): the walk then starts from the top, so a freed local slot ahead of the
-// agent's own model is taken. An unchanged chain keeps the walk from the agent's own model. A patient agent that
-// finds only a local slot to wait for keeps that slot reserved (patientWait). Other paces get the chain back.
+// patientAgentChain applies a cost-first pace to a running agent's next move: an agent of a cost-first run never goes
+// paid inside a patient wait, and a normal agent skips a busy local engine or a spent free pool instead of waiting.
+// patient is true when the pace changed the chain (a local slot or a free entry moved ahead, or one was dropped): the
+// walk then starts from the top, so a freed local slot ahead of the agent's own model is taken. An unchanged chain
+// keeps the walk from the agent's own model. A patient agent that finds only a local slot to wait for keeps that slot
+// reserved (patientWait). Urgent gets the chain back, only `local.order` holding it back.
 func (d *Daemon) patientAgentChain(r store.Reader, a *v1.Agent, chain []string, pin string) (kept []string, patient bool) {
 	p, _ := d.paceFor(r, a.RunId, a.Repo)
 	if routing.CostFirst(p) {
@@ -593,10 +532,6 @@ func (d *Daemon) patientAgentChain(r store.Reader, a *v1.Agent, chain []string, 
 		if w.waiting() {
 			d.patientWait.Store(agentWaitKey(a), patientReminder{local: w.local, run: a.RunId, repo: a.Repo, at: d.now(), notified: true})
 		}
-		return kept, !sameChain(kept, chain)
-	}
-	if p == routing.PaceNormal {
-		kept = d.normalYieldChain(r, a.Kind, chain, pin, a.RunId, d.now())
 		return kept, !sameChain(kept, chain)
 	}
 	kept = d.orderYieldChain(r, a.Kind, chain, a.RunId) // urgent: only the order holds a run back
@@ -618,7 +553,7 @@ func sameChain(a, b []string) bool {
 
 // slotPass takes the local slot a patient run got from an idle agent of another pace: an engine with a patient
 // agent on it that holds more agents than slots has its idle non-patient ones moved, under `limits.auto` `switch`,
-// frugal after the rest, one at a time and no more than the excess, to the next entry of their chain (the local entry
+// urgent before normal, one at a time and no more than the excess, to the next entry of their chain (the local entry
 // is taken, so it is passed over). Nothing moves for an engine nobody patient uses, nor mid-turn.
 func (d *Daemon) slotPass(ctx context.Context, auto string) {
 	if auto != "switch" {
@@ -663,8 +598,8 @@ func (d *Daemon) slotPass(ctx context.Context, auto string) {
 		if !patientHere {
 			continue
 		}
-		frugal := func(a *v1.Agent) bool { p, _ := d.paceFor(r, a.RunId, a.Repo); return p == routing.PaceFrugal }
-		sort.SliceStable(idle, func(i, j int) bool { return !frugal(idle[i]) && frugal(idle[j]) })
+		normal := func(a *v1.Agent) bool { p, _ := d.paceFor(r, a.RunId, a.Repo); return p == routing.PaceNormal }
+		sort.SliceStable(idle, func(i, j int) bool { return !normal(idle[i]) && normal(idle[j]) })
 		for _, a := range idle {
 			if excess <= 0 || ctx.Err() != nil {
 				break
