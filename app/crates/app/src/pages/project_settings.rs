@@ -252,7 +252,7 @@ impl View {
             fields: vec![Field::text("dirs", t!("One on each line"), 4, dirs.join("\n"))],
         };
         let build = |host: &agent_mesh_client::Host, repo: &str, dirs: &[String]| {
-            let mut next = host.state().settings.get(WRITE).map(value).and_then(|v| v.as_object().cloned()).unwrap_or_default();
+            let mut next = host.state().settings.get(WRITE).map(|s| value(s)).and_then(|v| v.as_object().cloned()).unwrap_or_default();
             next.retain(|k, _| k.starts_with('~') || !at_path(k, repo));
             // None still has to be said when another entry would cover the repo.
             if !dirs.is_empty() || next.keys().any(|k| names(k, repo)) {
