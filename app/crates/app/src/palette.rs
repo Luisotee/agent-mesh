@@ -316,6 +316,7 @@ fn row(mark: impl IntoElement, name: String) -> Div {
 /// The palette's list and what each of its rows does, by section and row.
 fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx: &App) -> (Command, Vec<Vec<Go>>) {
     let this = me.read(cx);
+    let query = search.read(cx).query(cx).to_lowercase();
     let (mut projects, mut leads) = (CommandGroup::new().label(t!("Projects")), CommandGroup::new().label(t!("Leads")));
     let (mut agents, mut agent_goes) = (CommandGroup::new().label(t!("Agents")), Vec::new());
     let (mut project_goes, mut lead_goes) = (Vec::new(), Vec::new());
@@ -326,7 +327,11 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
         for lead in this.ranked(&entry, &entry.leads) {
             let title = if lead.run.title.is_empty() { t!("New run") } else { &lead.run.title };
             let (text, glyph, color) = (format!("{title} · {}", entry.name), this.lead_icon(&lead.run.id), this.tone_of(&entry).color);
-            leads = leads.item(CommandItem::new().label(text.clone()).child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(glyph, 16.).text_color(color)), text.clone())));
+            // A renamed run is still found by a title it had, and says which.
+            let was = (!query.is_empty() && !text.to_lowercase().contains(&query)).then(|| lead.run.past_titles.iter().rev().find(|p| p.to_lowercase().contains(&query))).flatten();
+            let shown = was.map_or_else(|| text.clone(), |was| format!("{text} · {}", t!("was: {title}", title = was)));
+            let item = CommandItem::new().label(text).keywords(lead.run.past_titles.clone());
+            leads = leads.item(item.child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(glyph, 16.).text_color(color)), shown.clone())));
             lead_goes.push(Go::Lead(entry.key.clone(), lead.run.id.clone()));
             for a in lead.agents().filter(|a| lead.agent.as_ref().is_none_or(|l| l.id != a.id)) {
                 let (text, glyph) = (format!("{} · {title}", short_name(a)), look::role_icon(a));

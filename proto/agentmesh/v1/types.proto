@@ -52,7 +52,8 @@ message Run {
   // follows the repo's own pace, else the host's `pace` setting.
   string pace = 15;
   // Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
-  // "ai" (a small model wrote it) or "user" (a rename: never replaced).
+  // "ai" (a small model wrote it), "lead" (the run's lead wrote it, with its headline) or "user" (a person's name: never
+  // replaced).
   string title_source = 13;
   // The language the user speaks to this run's agents when they dictate (an ISO-639-1 code such as `pt`, or `auto` to
   // let the service detect it); empty follows the host's `transcribe.dictation_language`. An agent's own `language`
@@ -71,6 +72,8 @@ message Run {
   int64 news_seq = 19;
   // The newest event of the run the user has read, on any of their devices (`MarkRead`).
   int64 read_seq = 20;
+  // The titles the run had before (at most 5, oldest first), so a search still finds a run that was renamed.
+  repeated string past_titles = 21;
 }
 
 // What a take-over waits for before the run changes lead.
@@ -724,6 +727,8 @@ message ModeChanged {
 message RunRenamed {
   string title = 1;
   string previous = 2;
+  // The run's `past_titles` after the rename.
+  repeated string past_titles = 3;
 }
 
 // A permission prompt of an agent's CLI was held for its parent, or ended. The list of pending prompts is in the

@@ -17,6 +17,7 @@ public  final class SetRunHeadlineRequest extends
   private SetRunHeadlineRequest() {
     runId_ = "";
     text_ = "";
+    title_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -177,6 +178,78 @@ public  final class SetRunHeadlineRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     text_ = value.toStringUtf8();
+
+  }
+
+  public static final int TITLE_FIELD_NUMBER = 4;
+  private java.lang.String title_;
+  /**
+   * <pre>
+   * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+   * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+   * </pre>
+   *
+   * <code>string title = 4 [json_name = "title"];</code>
+   * @return The title.
+   */
+  @java.lang.Override
+  public java.lang.String getTitle() {
+    return title_;
+  }
+  /**
+   * <pre>
+   * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+   * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+   * </pre>
+   *
+   * <code>string title = 4 [json_name = "title"];</code>
+   * @return The bytes for title.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTitleBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(title_);
+  }
+  /**
+   * <pre>
+   * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+   * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+   * </pre>
+   *
+   * <code>string title = 4 [json_name = "title"];</code>
+   * @param value The title to set.
+   */
+  private void setTitle(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    title_ = value;
+  }
+  /**
+   * <pre>
+   * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+   * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+   * </pre>
+   *
+   * <code>string title = 4 [json_name = "title"];</code>
+   */
+  private void clearTitle() {
+
+    title_ = getDefaultInstance().getTitle();
+  }
+  /**
+   * <pre>
+   * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+   * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+   * </pre>
+   *
+   * <code>string title = 4 [json_name = "title"];</code>
+   * @param value The bytes for title to set.
+   */
+  private void setTitleBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    title_ = value.toStringUtf8();
 
   }
 
@@ -442,6 +515,80 @@ public  final class SetRunHeadlineRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+     * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+     * </pre>
+     *
+     * <code>string title = 4 [json_name = "title"];</code>
+     * @return The title.
+     */
+    @java.lang.Override
+    public java.lang.String getTitle() {
+      return instance.getTitle();
+    }
+    /**
+     * <pre>
+     * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+     * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+     * </pre>
+     *
+     * <code>string title = 4 [json_name = "title"];</code>
+     * @return The bytes for title.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTitleBytes() {
+      return instance.getTitleBytes();
+    }
+    /**
+     * <pre>
+     * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+     * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+     * </pre>
+     *
+     * <code>string title = 4 [json_name = "title"];</code>
+     * @param value The title to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitle(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTitle(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+     * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+     * </pre>
+     *
+     * <code>string title = 4 [json_name = "title"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTitle() {
+      copyOnWrite();
+      instance.clearTitle();
+      return this;
+    }
+    /**
+     * <pre>
+     * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+     * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+     * </pre>
+     *
+     * <code>string title = 4 [json_name = "title"];</code>
+     * @param value The bytes for title to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitleBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTitleBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SetRunHeadlineRequest)
   }
   @java.lang.Override
@@ -462,10 +609,11 @@ public  final class SetRunHeadlineRequest extends
             "meta_",
             "runId_",
             "text_",
+            "title_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -233,7 +233,7 @@ type Daemon struct {
 	nextStream    uint64
 	bgWG          sync.WaitGroup
 	sizeEst       sizeEstimates // pool sizes estimated from the current window, by reading (cost_plans.go)
-	titled        sync.Map      // run id -> true: a run an AI title was tried for in this process
+	titling       sync.Map      // run id -> true: its title is being looked at
 	archiveTold   sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
 	idleClosed    sync.Map      // run id -> true: a run closeIdleRunsPass closed and nobody reopened: its stop is no `run_finished`
 	archiveRetry  sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then

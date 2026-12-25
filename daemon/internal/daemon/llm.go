@@ -196,6 +196,9 @@ type llmCall struct {
 	attempts                     int
 	trusted                      bool   // a device or a root: the callers allowed the backends that can read files
 	who                          string // the caller, as a call it keeps waiting is told
+	// background: a call of the daemon's own that nobody waits for (a run's title): a local engine only when nothing else
+	// takes it and it is up, and no model that may train on prompts unless `models.training` accepts that.
+	background bool
 	// waitOver: a patient call's wait reached `pace.patient.max_wait`, so the paid routes come back (never locked out).
 	waitOver  bool
 	reasoning int64 // the reasoning tokens its attempts reported
@@ -436,6 +439,9 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 			// The job a spawn of this work runs as (build_ui, review_risky, …), as the ranked path below takes it.
 			eff, _ = d.jobEffortAt(ctx, r, c.kind, c.model, catalogEffortJob(routing.Kind(c.job), level), lvl, "", "", "", c.ln.mode)
 		}
+		if why := d.backgroundSkip(r, c, c.kind, c.model, c.model); why != "" {
+			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, false
+		}
 		if why := d.localUnavailableFor(r, c.runID, c.model, "", c.pace == routing.PacePatient, true, true); why != "" {
 			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, d.localWaitable(c.model)
 		}
@@ -487,6 +493,10 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 				continue // one engine call, whichever CLI lists it
 			}
 			seenLocal[cand.ID] = true
+		}
+		if reason := d.backgroundSkip(r, c, cand.CLI, cand.ID, cand.Model); reason != "" {
+			why = append(why, name+": "+reason)
+			continue
 		}
 		if off, reason := d.kindFiltered(r, cand.CLI, "ask"); off && narrow == "" {
 			why = append(why, name+": "+reason)
@@ -543,7 +553,32 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 			}
 		}
 	}
+	if c.background {
+		sort.SliceStable(out, func(i, j int) bool {
+			return !d.isLocal(out[i].kind, out[i].model) && d.isLocal(out[j].kind, out[j].model)
+		})
+	}
 	return out, why, waitable
+}
+
+// backgroundSkip is why a call of the daemon's own leaves a model out ("" when it may take it).
+func (d *Daemon) backgroundSkip(r store.Reader, c *llmCall, kind, model, name string) string {
+	if !c.background {
+		return ""
+	}
+	if listed := d.freeModelsOff(r, c.repo); listed != "" && (d.lanLocal(model) || kind == opencode.Kind && d.checkNotFree(c.repo, listed, model) != nil) {
+		return name + ": " + listed + " keeps its code from free models and other machines (`repos.no_free_models`)"
+	}
+	if d.isLocal(kind, model) {
+		if _, v, ok := d.localSpec(model); !ok || !v.up {
+			return "its engine is not up, and a background call never wakes one"
+		}
+		return ""
+	}
+	if f := d.factsFor(r, model); !d.trainingAccept(r) && (f.unreadable || f.hasTrain && f.trains || !f.hasTrain && openCodeModel(kind, model)) {
+		return name + " may train on prompts (`models.training` has not accepted that)"
+	}
+	return ""
 }
 
 // llmAttempt is one model a call asked, and how it ended.

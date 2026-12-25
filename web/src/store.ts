@@ -325,7 +325,7 @@ function applyEvent(s: HostState, e: Event): HostState {
       return { ...next, storeEpoch: s.storeEpoch + 1 }
     case 'runRenamed': {
       const r = s.runs[e.runId]
-      return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, title: p.value.title } } } : next
+      return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, title: p.value.title, pastTitles: p.value.pastTitles } } } : next
     }
     // Another lead took the run, gave it back, or asks to (`mesh hand-over`); its agents' new parent comes with the next list (refresh.ts).
     case 'runLeadChanged':

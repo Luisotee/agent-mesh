@@ -297,7 +297,10 @@ impl HostState {
             Payload::ReadMarked(p) => self.marked_read(&e.run_id, p.seq),
             // Another lead took the run, gave it back, or asks to.
             Payload::RunLeadChanged(p) => self.put_run(p.run.as_ref()),
-            Payload::RunRenamed(p) => run(self, &|r| r.title.clone_from(&p.title)),
+            Payload::RunRenamed(p) => run(self, &|r| {
+                r.title.clone_from(&p.title);
+                r.past_titles.clone_from(&p.past_titles);
+            }),
             Payload::RunHeadlineChanged(p) => run(self, &|r| {
                 r.headline.clone_from(&p.headline);
                 r.headline_at = e.time.or(r.headline_at);

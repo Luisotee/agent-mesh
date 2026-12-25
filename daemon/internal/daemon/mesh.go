@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -352,7 +353,11 @@ func (d *Daemon) StartRun(ctx context.Context, req *connect.Request[v1.StartRunR
 	out := &v1.StartRunResponse{ModelNotice: notice}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceStartRunProcedure, out, func(t *store.Tx) error {
 		title := strings.TrimSpace(req.Msg.Title)
-		if title == "" {
+		// A greeting names nothing: the apps show such a run as new until it has a subject.
+		hello := req.Msg.AutoTitle && greeting.MatchString(title)
+		if hello {
+			title = ""
+		} else if title == "" {
 			title = "untitled"
 		}
 		var run *v1.Run
@@ -430,6 +435,15 @@ func (d *Daemon) RenameRun(ctx context.Context, req *connect.Request[v1.RenameRu
 	if r := []rune(title); len(r) > maxRunTitle {
 		title = string(r[:maxRunTitle])
 	}
+	// A person's name is kept for good; a lead's own may still follow the conversation.
+	actor, source := auth.ActorFrom(ctx), "user"
+	if IsAgent(actor.Class) {
+		if !req.Msg.ForUser {
+			source = "lead"
+		} else if a, err := d.store.Read(ctx).GetAgent(actor.Id); err != nil || !d.userSpoke(a) {
+			return nil, failedPrecondition("--for-user is taken only while a turn the user began is running")
+		}
+	}
 	out := &v1.RenameRunResponse{}
 	_, err = d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRenameRunProcedure, out, func(t *store.Tx) error {
 		run, err := t.GetRun(runID)
@@ -440,19 +454,70 @@ func (d *Daemon) RenameRun(ctx context.Context, req *connect.Request[v1.RenameRu
 			return err
 		}
 		out.Run = run
-		return applyRunTitle(t, run, title, "user")
+		if source == "lead" {
+			if why, err := d.leadTitle(t, run, title); err != nil || why != "" {
+				if err == nil {
+					err = failedPrecondition("%s", why)
+				}
+				return err
+			}
+			return nil
+		}
+		return applyRunTitle(t, run, title, source)
 	})
 	return connect.NewResponse(out), err
 }
 
-// applyRunTitle sets a run's title and who set it (`Run.title_source`: "ai" or "user"): a lead whose line is its run's
-// title follows, and the rename is an event. The same title from the same source changes nothing.
+// leadTitle gives a run the title its lead wrote; why says why it was not taken ("" when it was): a person's name is
+// kept, and the lead's own for `titles.retitle_every`, so the list does not move under the user.
+func (d *Daemon) leadTitle(t *store.Tx, run *v1.Run, title string) (why string, err error) {
+	// A title typed at the start has no source, and is the user's as much as a rename.
+	if run.TitleSource == "user" || run.TitleSource == "" && !unnamed(run.Title) {
+		return fmt.Sprintf("title not taken: the user named this run %q", run.Title), nil
+	}
+	if strings.EqualFold(run.Title, title) && run.TitleSource == "lead" {
+		return "", nil
+	}
+	st := readTitleState(t.Reader, run.Id)
+	secs, err := d.settingInt(t.Reader, "titles.retitle_every")
+	if err != nil {
+		return "", err
+	}
+	if wait := time.Unix(st.LeadAt, 0).Add(time.Duration(secs) * time.Second).Sub(t.Now()); run.TitleSource == "lead" && wait > 0 {
+		return fmt.Sprintf("title not taken: you gave %q less than %s ago. If the user asked for this name: `mesh rename-run --title \"…\" --for-user`",
+			run.Title, ago(time.Duration(secs)*time.Second)), nil
+	}
+	agents, err := t.Reader.ListAgents(run.Id)
+	if err != nil {
+		return "", err
+	}
+	head, err := t.Reader.LastSeq()
+	if err != nil {
+		return "", err
+	}
+	st.LeadAt, st.At, st.Seq, st.Msg, st.Workers, st.Settled = t.Now().Unix(), t.Now().Unix(), head, st.Count, titleWorkers(agents), true
+	if err := putTitleState(t, run.Id, st); err != nil {
+		return "", err
+	}
+	return "", applyRunTitle(t, run, title, "lead")
+}
+
+// unnamed says a title names nothing: a run started with none.
+func unnamed(title string) bool { return title == "" || title == "untitled" }
+
+// applyRunTitle sets a run's title and who set it (`Run.title_source`): the title it had is kept for search, a lead
+// whose line is its run's title follows, and the rename is an event. The same title from the same source changes
+// nothing.
 func applyRunTitle(t *store.Tx, run *v1.Run, title, source string) error {
 	if run.Title == title && run.TitleSource == source {
 		return nil
 	}
 	prev := run.Title
 	run.Title, run.TitleSource = title, source
+	if prev != title && prev != "" && prev != "untitled" && !greeting.MatchString(prev) {
+		past := slices.DeleteFunc(run.PastTitles, func(s string) bool { return s == prev || s == title })
+		run.PastTitles = append(past, prev)[max(0, len(past)+1-maxPastTitles):]
+	}
 	if err := t.UpdateRun(run); err != nil {
 		return err
 	}
@@ -471,7 +536,7 @@ func applyRunTitle(t *store.Tx, run *v1.Run, title, source string) error {
 			}
 		}
 	}
-	_, err = t.AppendEvent(&v1.Event{RunId: run.Id, Payload: &v1.Event_RunRenamed{RunRenamed: &v1.RunRenamed{Title: title, Previous: prev}}})
+	_, err = t.AppendEvent(&v1.Event{RunId: run.Id, Payload: &v1.Event_RunRenamed{RunRenamed: &v1.RunRenamed{Title: title, Previous: prev, PastTitles: run.PastTitles}}})
 	return err
 }
 

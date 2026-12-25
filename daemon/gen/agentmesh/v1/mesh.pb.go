@@ -1703,10 +1703,13 @@ func (x *StartRunRequest) GetAutoTitle() bool {
 }
 
 type RenameRunRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	RunId         string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	RunId string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Title string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// For a run's root: the user asked for this name, so it is kept as theirs and never replaced. Taken only while a turn
+	// the user began is running.
+	ForUser       bool `protobuf:"varint,4,opt,name=for_user,json=forUser,proto3" json:"for_user,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1760,6 +1763,13 @@ func (x *RenameRunRequest) GetTitle() string {
 		return x.Title
 	}
 	return ""
+}
+
+func (x *RenameRunRequest) GetForUser() bool {
+	if x != nil {
+		return x.ForUser
+	}
+	return false
 }
 
 type RenameRunResponse struct {
@@ -2146,7 +2156,10 @@ type SetRunHeadlineRequest struct {
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
 	RunId string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// One to three lines, at most 400 characters (longer is cut).
-	Text          string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+	// status. A title the user gave is kept, and so is a lead's own for 6 hours.
+	Title         string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2202,9 +2215,18 @@ func (x *SetRunHeadlineRequest) GetText() string {
 	return ""
 }
 
+func (x *SetRunHeadlineRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
 type SetRunHeadlineResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Run           *Run                   `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Run   *Run                   `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	// What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+	TitleNote     string `protobuf:"bytes,2,opt,name=title_note,json=titleNote,proto3" json:"title_note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2244,6 +2266,13 @@ func (x *SetRunHeadlineResponse) GetRun() *Run {
 		return x.Run
 	}
 	return nil
+}
+
+func (x *SetRunHeadlineResponse) GetTitleNote() string {
+	if x != nil {
+		return x.TitleNote
+	}
+	return ""
 }
 
 type RecordDecisionRequest struct {
@@ -21932,11 +21961,12 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x125\n" +
 	"\bautonomy\x18\x03 \x01(\v2\x19.agentmesh.v1.RunAutonomyR\bautonomy\x12\x1d\n" +
 	"\n" +
-	"auto_title\x18\x04 \x01(\bR\tautoTitle\"n\n" +
+	"auto_title\x18\x04 \x01(\bR\tautoTitle\"\x89\x01\n" +
 	"\x10RenameRunRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\"8\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x19\n" +
+	"\bfor_user\x18\x04 \x01(\bR\aforUser\"8\n" +
 	"\x11RenameRunResponse\x12#\n" +
 	"\x03run\x18\x01 \x01(\v2\x11.agentmesh.v1.RunR\x03run\"l\n" +
 	"\x11NoteWorkerRequest\x12-\n" +
@@ -21958,13 +21988,16 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\blanguage\x18\x04 \x01(\tR\blanguage\"e\n" +
 	"\x13SetLanguageResponse\x12#\n" +
 	"\x03run\x18\x01 \x01(\v2\x11.agentmesh.v1.RunR\x03run\x12)\n" +
-	"\x05agent\x18\x02 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\"q\n" +
+	"\x05agent\x18\x02 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\"\x87\x01\n" +
 	"\x15SetRunHeadlineRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"=\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\"\\\n" +
 	"\x16SetRunHeadlineResponse\x12#\n" +
-	"\x03run\x18\x01 \x01(\v2\x11.agentmesh.v1.RunR\x03run\"q\n" +
+	"\x03run\x18\x01 \x01(\v2\x11.agentmesh.v1.RunR\x03run\x12\x1d\n" +
+	"\n" +
+	"title_note\x18\x02 \x01(\tR\ttitleNote\"q\n" +
 	"\x15RecordDecisionRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
