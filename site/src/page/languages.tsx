@@ -28,7 +28,7 @@ export function LanguageMenu({ privacy }: { privacy?: boolean }) {
       <Button
         variant="outline"
         popoverTarget="languages"
-        className="h-9 min-w-0 shrink gap-1.5 rounded-full pr-2.5 pl-3 text-sm [anchor-name:--languages] has-[+:popover-open]:bg-muted max-sm:gap-1 max-sm:pr-2 max-sm:pl-2.5 focus-visible:border-border focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid [&:has(+:popover-open)>svg:last-child]:rotate-180"
+        className="h-9 min-w-0 shrink gap-1.5 rounded-full pr-2.5 pl-3 text-sm [anchor-name:--languages] has-[+:popover-open]:bg-muted max-sm:gap-1 max-sm:pr-2 max-sm:pl-2.5 focus-visible:border-border focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid not-supports-[selector(:popover-open)]:hidden [&:has(+:popover-open)>svg:last-child]:rotate-180"
       >
         <Globe aria-hidden />
         <span className="sr-only">{t("Language")}: </span>
