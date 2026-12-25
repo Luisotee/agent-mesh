@@ -1098,6 +1098,11 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, effort, "approving "+a.Name, isReviewer(a)); err != nil {
 			return err
 		}
+		if reopen && d.isLocal(a.Kind, model) {
+			if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
+				return err
+			}
+		}
 		body := "approved"
 		if skipped {
 			body += ": you had not sent a plan, so your plan phase is skipped. Make the change, verify it, open the PR and report `done`."
@@ -1468,8 +1473,8 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			if !d.goAllowed(tx.Reader, model) {
 				return d.goRefusal(tx.Reader, model)
 			}
-			if why := d.localDownReason(model); why != "" {
-				return failedPrecondition("%s can't move to %s: %s", a.Name, model, why)
+			if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
+				return err
 			}
 			// A repo set against free models (freemodels.go) is moved onto none, named or by the `free` family.
 			if off := d.freeOffAgent(tx.Reader, a); off != "" {
@@ -1683,6 +1688,11 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		// (prompt file, tab group, submitted chat) before it touches the page again.
 		if isCourier(a) {
 			if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, d.courierResumeNote(tx.Reader, a)); err != nil {
+				return err
+			}
+		}
+		if d.isLocal(a.Kind, model) {
+			if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
 				return err
 			}
 		}
@@ -2605,6 +2615,11 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			if _, err := tellTx(tx, a, told); err != nil {
 				return nil, err
 			}
+		}
+	}
+	if d.isLocal(a.Kind, model) {
+		if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true); err != nil {
+			return nil, err
 		}
 	}
 	rv, err := requestReopen(tx, a, model, effort, deny, "resumed", spec.why)

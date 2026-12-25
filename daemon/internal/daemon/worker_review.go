@@ -112,6 +112,14 @@ func (d *Daemon) selfWorker(r store.Reader, actor *v1.Actor) *v1.Agent {
 // reviewTop is the repo a review is of: a worker naming its own worktree, or nothing, means the
 // repo that worktree was made from, so the reviewers are named after it and their worktrees come from it.
 // A super-project worker naming the group's scratch repo (or nothing) gets the member repo the PR URL names.
+// canonicalRepo resolves a linked worktree to its main checkout; any other path is returned as it is.
+func canonicalRepo(ctx context.Context, dir string) string {
+	if main := repoOfWorktree(ctx, dir); main != "" {
+		return main
+	}
+	return dir
+}
+
 func (d *Daemon) reviewTop(ctx context.Context, actor *v1.Actor, repo, review string) (string, error) {
 	r := d.store.Read(ctx)
 	self := d.selfWorker(r, actor)
@@ -120,7 +128,7 @@ func (d *Daemon) reviewTop(ctx context.Context, actor *v1.Actor, repo, review st
 			if d.isGroupFolder(self.Repo) {
 				return d.groupReviewTop(ctx, r, self.Repo, review)
 			}
-			return self.Repo, nil
+			return canonicalRepo(ctx, self.Repo), nil
 		}
 		return "", invalid("name the repo (--repo) the pull request is in")
 	}
@@ -134,14 +142,12 @@ func (d *Daemon) reviewTop(ctx context.Context, actor *v1.Actor, repo, review st
 			if group {
 				return d.groupReviewTop(ctx, r, self.Repo, review)
 			}
-			return self.Repo, nil
+			return canonicalRepo(ctx, self.Repo), nil
 		}
 		// A linked worktree of a repo is the repo itself for a review: canonicalize it to its main checkout so
 		// a group worker naming a member worktree (or any worker naming another worktree of its own repo) is
 		// checked and fetched in that repo, not in the worktree path.
-		if main := repoOfWorktree(ctx, top); main != "" {
-			top = main
-		}
+		top = canonicalRepo(ctx, top)
 		if group && sameDir(top, self.Repo) {
 			return d.groupReviewTop(ctx, r, self.Repo, review)
 		}
@@ -257,12 +263,14 @@ func (d *Daemon) workerRepoGuard(ctx context.Context, r store.Reader, actor *v1.
 	if self.Repo != "" && !sameDir(top, self.Repo) {
 		// A top is the worker's own repo, or a member of its super project, only when its git common dir is
 		// that repo's: any git repo nested in a worktree or elsewhere is another repo the worker controls.
-		main := repoOfWorktree(ctx, top)
-		mine := sameDir(top, self.Repo) || (main != "" && sameDir(main, self.Repo))
+		// Resolve self.Repo too: a worker spawned from its lead's worktree has that worktree recorded as Repo.
+		main := canonicalRepo(ctx, top)
+		selfMain := canonicalRepo(ctx, self.Repo)
+		mine := sameDir(top, self.Repo) || sameDir(main, selfMain)
 		if !mine && d.isGroupFolder(self.Repo) {
 			if members, err := d.groupMembers(r, filepath.Base(self.Repo)); err == nil {
 				mine = slices.ContainsFunc(members, func(m string) bool {
-					return sameDir(top, m) || (main != "" && sameDir(main, m))
+					return sameDir(top, m) || sameDir(main, canonicalRepo(ctx, m))
 				})
 			}
 		}
@@ -348,7 +356,7 @@ func (d *Daemon) branchIsItsOwn(ctx context.Context, r store.Reader, self *v1.Ag
 	if pr.HeadRef != self.Branch {
 		return d.movedBranchIsItsOwn(ctx, r, self, top, pr)
 	}
-	return sameDir(top, self.Repo) || !d.branchOwnedByOthers(ctx, r, self, top, pr)
+	return sameDir(canonicalRepo(ctx, top), canonicalRepo(ctx, self.Repo)) || !d.branchOwnedByOthers(ctx, r, self, top, pr)
 }
 
 // movedBranchIsItsOwn reports whether the PR is the worker's own though its head is not the branch it was

@@ -681,6 +681,10 @@ func (d *Daemon) finishCourierCollect(ctx context.Context, w *webappRecipe, bin 
 			break
 		}
 		if idx := strings.Index(s, "error:"); idx >= 0 && !strings.Contains(s, "verdict=") {
+			if strings.Contains(s[idx:], "the app returned its own error") {
+				d.failCourierCollect(ctx, a, rec, firstLine(strings.TrimSpace(strings.TrimPrefix(s[idx:], "error:"))))
+				return
+			}
 			why = "the extract script said: " + firstLine(s[idx:])
 			break
 		}
@@ -708,6 +712,10 @@ func (d *Daemon) finishCourierCollect(ctx context.Context, w *webappRecipe, bin 
 				why = "the extract read our own prompt back"
 				break
 			}
+		}
+		if errReply := webappAppError(body); errReply != "" {
+			d.failCourierCollect(ctx, a, rec, "the app returned its own error instead of an answer: "+errReply)
+			return
 		}
 		text, verdict = string(b), reportVerdict(string(b))
 		if !strings.HasPrefix(strings.ToUpper(verdict), "PARTIAL") || attempt >= 2 {
@@ -811,6 +819,19 @@ func moveFile(src, dst string) {
 	if os.WriteFile(dst, b, 0o600) == nil {
 		os.Remove(src)
 	}
+}
+
+// webappAppErrorRE matches a response that is ONLY a web app's own short error reply (anchored whole string: a real
+// answer that quotes such a sentence does not match).
+var webappAppErrorRE = regexp.MustCompile(`(?i)^(?:i seem to be encountering an error\.?(?: can i try something else for you\??)?|something went wrong\.?(?: please try again(?: later)?\.?)?|an error occurred\.?(?: please try again(?: later)?\.?)?|there was an error\.?(?: please try again(?: later)?\.?)?|there was a problem generating your response\.?(?: please try again(?: later)?\.?)?|unable to process your request\.?(?: please try again(?: later)?\.?)?|sorry, i encountered an error\.?(?: please try again(?: later)?\.?)?)$`)
+
+// webappAppError returns the error line when body is short and consists solely of the app's own error reply, else "".
+func webappAppError(body string) string {
+	t := strings.Join(strings.Fields(strings.TrimSpace(body)), " ")
+	if t == "" || len(t) >= 200 || !webappAppErrorRE.MatchString(t) {
+		return ""
+	}
+	return t
 }
 
 // reportBody is a report.md's text after its Mode/Verdict/Chat header lines (the first blank line on).

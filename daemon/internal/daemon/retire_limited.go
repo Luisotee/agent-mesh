@@ -158,11 +158,12 @@ func (d *Daemon) retireLimited(ctx context.Context, agentID string, grace, far t
 		if holdsWaitingInStore(tx.Reader, a, all, tx.Now()) {
 			return nil
 		}
-		retired, err = d.retireTx(tx, a, "at its usage limit until "+until.UTC().Format(time.RFC3339))
+		_, gone, _ := parentRetired(tx.Reader, a) // an asker or reviewer of a retired parent is never woken
+		retired, err = d.retireAgentTx(tx, a, "at its usage limit until "+until.UTC().Format(time.RFC3339), !gone)
 		if err != nil || !retired {
 			return err
 		}
-		if _, gone, _ := parentRetired(tx.Reader, a); !gone { // an asker or reviewer of a retired parent is never woken
+		if !gone {
 			a.StateDetail = limitRetiredDetail(until)
 		}
 		return tx.PutAgent(a)
@@ -305,17 +306,24 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 		if err != nil {
 			// Not tried again every pass: it stays retired, to resume by hand.
 			d.log.Warn("wake at a usage limit refused", "agent", a0.Name, "err", err)
-			return d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+			var told *v1.Message
+			werr := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 				cur, gerr := tx.GetAgent(agentID)
 				if gerr != nil || cur.PendingReopen != nil || !strings.HasPrefix(cur.StateDetail, limitRetiredPrefix) {
 					return gerr
 				}
 				cur.StateDetail = ""
-				if _, terr := d.noteParentTx(tx, cur, "moved", fmt.Sprintf("%s's usage limit is over but it is not woken (%v). Resume it by hand: `mesh resume %s`.", cur.Name, err, cur.Name), false); terr != nil {
+				var terr error
+				if told, terr = d.noteParentTx(tx, cur, "moved", fmt.Sprintf("%s's usage limit is over but it is not woken (%v). Resume it by hand: `mesh resume %s`.", cur.Name, err, cur.Name), false); terr != nil {
 					return terr
+				}
+				if serr := settleSingleMember(tx, cur, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "retired", "limit ended but could not be woken: "+lineOf(err.Error())); serr != nil {
+					return serr
 				}
 				return tx.PutAgent(cur)
 			})
+			d.ringMsg(told)
+			return werr
 		}
 		defer func() { done(woken == "") }()
 	}
@@ -355,6 +363,9 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 			a.StateDetail = ""
 			if told, err = d.noteParentTx(tx, a, "moved", fmt.Sprintf("%s's usage limit is over but it is not woken (%s). Resume it by hand: `mesh resume %s`.", a.Name, errMessage(err), a.Name), false); err != nil {
 				return err
+			}
+			if serr := settleSingleMember(tx, a, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "retired", "limit ended but could not be woken: "+lineOf(errMessage(gaveUp))); serr != nil {
+				return serr
 			}
 			return tx.PutAgent(a)
 		}

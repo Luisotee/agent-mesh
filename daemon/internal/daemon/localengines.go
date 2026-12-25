@@ -21,8 +21,12 @@ import (
 	"sync/atomic"
 	"time"
 
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
@@ -33,7 +37,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // Local engines: a model server this host runs itself (Basalt, llama-server, Ollama, LM Studio, vLLM), named in
@@ -672,7 +675,8 @@ func (d *Daemon) localAgentsBusyAs(r store.Reader, v localView, except string, p
 	return len(d.localAgentsOn(r, v, except, patient))
 }
 
-// localAgentsOn are the agents localAgentsBusyAs counts.
+// localAgentsOn are the agents localAgentsBusyAs counts, including any agent whose pending reopen targets a local
+// model (a just-resumed or switched agent holds its slot before its new process has started).
 func (d *Daemon) localAgentsOn(r store.Reader, v localView, except string, patient bool) []*v1.Agent {
 	agents, err := r.ListAgents("")
 	if err != nil {
@@ -681,19 +685,30 @@ func (d *Daemon) localAgentsOn(r store.Reader, v localView, except string, patie
 	var on []*v1.Agent
 	snap := d.orderSnapshot(r)
 	for _, a := range agents {
-		if a.Id == except || !d.isLocal(a.Kind, a.Model) || stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED {
+		if a.Id == except {
 			continue
 		}
-		if d.courierCollecting(r, a) {
+		model := a.Model
+		pending := a.PendingReopen != nil
+		if pending && a.PendingReopen.Model != "" {
+			model = a.PendingReopen.Model
+		}
+		if !d.isLocal(a.Kind, model) {
+			continue
+		}
+		if !pending && (stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED) {
+			continue
+		}
+		if !pending && d.courierCollecting(r, a) {
 			continue // the daemon collects its answer by script: no model, no slot (webapp_collect.go)
 		}
-		if patient && a.State == v1.AgentState_AGENT_STATE_IDLE && !d.agentPatient(r, a) {
+		if !pending && patient && a.State == v1.AgentState_AGENT_STATE_IDLE && !d.agentPatient(r, a) {
 			continue
 		}
-		if a.State == v1.AgentState_AGENT_STATE_IDLE && snap.yields(a.RunId) != "" {
+		if !pending && a.State == v1.AgentState_AGENT_STATE_IDLE && snap.yields(a.RunId) != "" {
 			continue // an idle agent of a run that gives way (`local.order`) holds no slot against the run that comes first
 		}
-		if _, ok := v.models[localServedID(a.Model)]; ok {
+		if _, ok := v.models[localServedID(model)]; ok {
 			on = append(on, a)
 		}
 	}
@@ -1789,6 +1804,9 @@ func (d *Daemon) localLaunchEnv(r store.Reader, a *v1.Agent, kind, model string,
 	if !headless || !v.spec.OnHost() {
 		d.bindLocalAgent(a.Id, model, v.spec.OnHost())
 	}
+	if !headless && engineSlots(v) <= 1 {
+		env[adapter.LocalSoloEnv] = "1"
+	}
 	switch kind {
 	case claude.Kind:
 		claudeGatewayEnv(env, v.spec.Root(), "local", spec.ServedID, int64(spec.Context))
@@ -1950,6 +1968,54 @@ func (d *Daemon) localDownReason(model string) string {
 		return ""
 	}
 	return d.localReason(model, nil)
+}
+
+// localSlotCheck enforces the local engine's slot cap (`max_agents`), `local.order`, GPU reservations and `local.skip`
+// on any start, resume, switch or approval onto a local model. waitable reports whether the refusal can clear on its
+// own (a busy slot, `local.order`, a GPU hold) so a single ask may queue for it.
+func (d *Daemon) localSlotCheck(r store.Reader, runID, repo, model, except string, patient bool) (why string, waitable bool) {
+	if !isLocalModel(model) {
+		return "", false
+	}
+	if down := d.localDownReason(model); down != "" {
+		return down, false
+	}
+	if kept := d.localKeptOff(r, runID, repo); kept != "" {
+		// `local.skip` is the project's own opt-out, not a wait; `local.order` and a GPU hold clear when the holder ends.
+		return kept, d.localSkipped(r, runID, repo) == ""
+	}
+	if busy := d.localUnavailableBut(r, model, except, patient, false); busy != "" {
+		return busy, true
+	}
+	return "", false
+}
+
+// localSlotError checks localSlotCheck and returns the error for a spawn (waitable -> CodeResourceExhausted wrapping
+// patientWaitErr so `orQueue` queues single asks while `mesh spawn` shows a clear refusal) or for a resume/switch/
+// approve (asPrecondition -> CodeFailedPrecondition, so SendMessage to a stopped agent keeps the message and reports
+// ResumeError). When waitable, it also records an `orderWait` claim so lower-ranked idle agents yield.
+func (d *Daemon) localSlotError(r store.Reader, runID, repo, kind, model, except, what string, patient, asPrecondition bool) error {
+	if !d.isLocal(kind, model) {
+		return nil
+	}
+	why, waitable := d.localSlotCheck(r, runID, repo, model, except, patient)
+	if why == "" {
+		return nil
+	}
+	if waitable {
+		d.orderWait(r, runID, model)
+	}
+	if asPrecondition {
+		return failedPrecondition("%s can't run on %s: %s (retire or switch the holder, pick another model, or raise `max_agents`)", what, model, why)
+	}
+	if waitable {
+		return connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{
+			rem:  patientReminder{local: model, run: runID, repo: repo},
+			why:  why,
+			text: fmt.Sprintf("%s can't start on %s: %s (wait for it to finish, retire or switch the holder, pick another model, or raise `max_agents`)", what, model, why),
+		})
+	}
+	return failedPrecondition("%s can't start on %s: %s", what, model, why)
 }
 
 // localReason is why no engine serving a local model can take it, one reason per engine; "" when one can. busy, when

@@ -873,6 +873,9 @@ func (d *Daemon) alertExitTx(tx *store.Tx, a *v1.Agent, lastSaid, words, printed
 	if a.LastActivity != nil {
 		since = a.LastActivity.AsTime()
 	}
+	if err := settleSingleMember(tx, a, v1.AskMemberStatus_ASK_MEMBER_STATUS_LOST, "lost", how); err != nil {
+		return nil, err
+	}
 	return d.alertParentTx(tx, a, "exited", text, since, false)
 }
 
