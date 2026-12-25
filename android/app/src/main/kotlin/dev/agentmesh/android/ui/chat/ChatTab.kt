@@ -922,7 +922,7 @@ private fun PromptComposer(
                         CheckItem("File", false, "attach-file", Lucide.File) { attachMenu = false; files.launch(arrayOf("*/*")) }
                     }
                 }
-                VoiceButton(runtime, enabled = connected, agentId = agent.id, runId = agent.runId, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
+                key(agent.id) { VoiceButton(runtime, enabled = connected, draft = { draft.text.toString() }, agentId = agent.id, runId = agent.runId, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it }) }
                 // A box that is empty while the agent works has Stop where Send is; typing turns it back into Send.
                 if (asStop) SendButton(true, "Stop the agent", ::stop, !stopping && connected, "stop")
                 else SendButton(false, if (nowFirst) "Send now" else if (working) "Send when its turn ends" else "Send", { send(now = nowFirst, byButton = true) }, !blank, "send")

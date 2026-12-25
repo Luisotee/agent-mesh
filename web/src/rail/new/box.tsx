@@ -88,7 +88,7 @@ export function MessageBox({ box, host, kind, label, placeholder, chips, send, o
       <div role="toolbar" aria-label="Message tools" className={cn('flex flex-wrap items-center gap-0.5 p-2 pt-0', !chips && 'justify-end')}>
         {chips && <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] max-md:basis-full">{chips}</div>}
         <span className="flex items-center gap-0.5 max-md:ml-auto">
-          <VoiceButton host={host} runId={runId} language={language} onText={(t) => box.setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
+          <VoiceButton key={runId} draft={box.text} host={host} runId={runId} language={language} onText={(t) => box.setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
           <IconButton icon={Paperclip} label={noFiles || 'Attach files'} disabled={!!noFiles} onClick={() => input.current?.click()} />
           {send}
         </span>

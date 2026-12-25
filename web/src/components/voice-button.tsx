@@ -1,3 +1,4 @@
+import { ConnectError } from '@connectrpc/connect'
 import { Loader2, Mic, RotateCw, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,7 @@ import { captureProblem, clock, recordingBusy, startVoice, transcribeVoice, type
  * (the sidebar's Record button) holds the microphone, so the mic waits for it. It sits at the composer's right, beside Send, and
  * is always there, with text in the composer or not.
  */
-export function VoiceButton({ host, disabled, agentId, runId, language, onText }: {
+export function VoiceButton({ host, disabled, agentId, runId, language, draft, onText }: {
   host: HostRuntime
   disabled?: boolean
   /** The chat it dictates to: the host uses that agent's language, else its run's, else its dictation default. */
@@ -24,6 +25,8 @@ export function VoiceButton({ host, disabled, agentId, runId, language, onText }
   /** A language chosen for a chat not started yet (a draft), which has no agent to carry it. */
   language?: string
   onText: (text: string) => void
+  /** What the composer holds: a message waiting for a limit to end is not sent by itself once this has changed. */
+  draft: string
 }) {
   const app = useApp()
   const [phase, setPhase] = useState<'idle' | 'recording' | 'sending' | 'failed'>('idle')
@@ -32,6 +35,20 @@ export function VoiceButton({ host, disabled, agentId, runId, language, onText }
   const failed = useRef<{ blob: Blob; name: string }>(undefined)
   // Raised by Cancel: the answer of a call started before it is dropped.
   const sent = useRef(0)
+  // When the services' limit ends (ms since the epoch), and what the composer held when it was hit.
+  const [retry, setRetry] = useState<{ at: number; draft: string }>()
+  const drafted = useRef(draft)
+  drafted.current = draft
+  const again = useRef<() => void>(undefined)
+  again.current = () => {
+    if (failed.current && retry && drafted.current === retry.draft) void send(failed.current)
+    else setRetry(undefined)
+  }
+  useEffect(() => {
+    if (phase !== 'failed' || !retry) return
+    const id = setTimeout(() => again.current?.(), Math.max(0, retry.at - Date.now()))
+    return () => clearTimeout(id)
+  }, [phase, retry])
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
@@ -85,6 +102,7 @@ export function VoiceButton({ host, disabled, agentId, runId, language, onText }
 
   async function send(audio: { blob: Blob; name: string }) {
     failed.current = undefined
+    setRetry(undefined)
     setPhase('sending')
     const turn = sent.current
     const current = () => alive.current && turn === sent.current
@@ -98,6 +116,8 @@ export function VoiceButton({ host, disabled, agentId, runId, language, onText }
       if (!current()) return
       app.notify(refusal(e), 'error')
       failed.current = audio
+      const limit = Number(ConnectError.from(e).metadata.get('Mesh-Limited-By-Service'))
+      if (limit > 0) setRetry({ at: Date.now() + limit * 1000, draft: drafted.current })
       setPhase('failed')
     }
   }
@@ -129,7 +149,7 @@ export function VoiceButton({ host, disabled, agentId, runId, language, onText }
   if (phase === 'sending') {
     return (
       <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums" role="status">
-        <Loader2 className="size-4 animate-spin" /> {t('Transcribing…')} {ms >= 3000 && clock(ms)}
+        <Loader2 className="size-4 animate-spin" /> {ms >= 10_000 ? t('Still working: a speech model on your computer can take a minute.') : t('Transcribing…')} {ms >= 3000 && clock(ms)}
         <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={t('Stop writing it out')} onClick={cancel}>
           <X />
         </Button>
@@ -142,6 +162,7 @@ export function VoiceButton({ host, disabled, agentId, runId, language, onText }
         <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 px-2" disabled={disabled} onClick={() => failed.current && void send(failed.current)}>
           <RotateCw className="size-3" /> {t('Retry')}
         </Button>
+        {retry && <span className="text-xs text-muted-foreground" role="status">{t('Sends again at {time}', { time: new Date(retry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}</span>}
         <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={t('Throw the voice message away')} onClick={cancel}>
           <X />
         </Button>

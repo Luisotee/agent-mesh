@@ -2,7 +2,7 @@
 
 use crate::parts::Tip as _;
 use crate::toast::Toasting as _;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use agent_mesh_client::{Host, LONGEST_VOICE, Voice, VoiceMessage, t};
 use gpui_kit::assets::IconName;
@@ -48,6 +48,8 @@ pub struct Unsent {
     message: VoiceMessage,
     agent: String,
     run: String,
+    /// When the services' limit ends and it is sent again by itself.
+    again: Option<std::time::SystemTime>,
 }
 
 impl Dictation {
@@ -65,7 +67,7 @@ impl Shell {
     pub(crate) fn render_mic(&mut self, key: &str, agent: &str, input: &Entity<TextareaState>, cx: &mut Context<Self>) -> AnyElement {
         match &self.dictation {
             Dictation::Writing { key: k, since, .. } if k == key => return Self::render_writing(*since, cx),
-            Dictation::Failed(unsent) if unsent.key == key => return Self::render_unsent(input, cx),
+            Dictation::Failed(unsent) if unsent.key == key => return Self::render_unsent(unsent.again, input, cx),
             _ => {}
         }
         let rail = Rail::of(cx);
@@ -102,7 +104,7 @@ impl Shell {
     fn render_writing(since: Instant, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let waited = since.elapsed().as_secs();
-        let label = t!("Transcribing…");
+        let label = if waited >= 10 { t!("Still working: a speech model on your computer can take a minute.") } else { t!("Transcribing…") };
         h_flex()
             .gap(px(6.))
             .items_center()
@@ -116,7 +118,7 @@ impl Shell {
             .into_any_element()
     }
 
-    fn render_unsent(input: &Entity<TextareaState>, cx: &mut Context<Self>) -> AnyElement {
+    fn render_unsent(again: Option<SystemTime>, input: &Entity<TextareaState>, cx: &mut Context<Self>) -> AnyElement {
         let input = input.clone();
         h_flex()
             .gap(px(4.))
@@ -125,6 +127,10 @@ impl Shell {
                 let Dictation::Failed(unsent) = std::mem::take(&mut this.dictation) else { return };
                 this.write_out(*unsent, input.clone(), window, cx);
             })))
+            .children(again.map(|at| {
+                let minutes = at.duration_since(SystemTime::now()).unwrap_or_default().as_secs().div_ceil(60);
+                div().text_size(px(12.)).text_color(Rail::of(cx).muted).child(t!("Sends again in {minutes} min", minutes = minutes))
+            }))
             .child(parts::plain("voice-discard", 10., None, cx).accessibility_label(t!("Throw the voice message away")).tip(t!("Throw the voice message away")).h(px(34.)).child(parts::icon(IconName::X, 16.)).on_click(cx.listener(|this, _, _, cx| {
                 this.dictation = Dictation::Off;
                 cx.notify();
@@ -145,8 +151,13 @@ impl Shell {
                         input.update(cx, |input, cx| input.insert(text, window, cx));
                     }
                     Err(e) => {
-                        this.dictation = Dictation::Failed(Box::new(unsent));
                         window.toast(kit::failed(&e.message), cx);
+                        let wait = Duration::from_secs(e.retry_after);
+                        let again = (!wait.is_zero()).then(|| SystemTime::now() + wait);
+                        if again.is_some() {
+                            this.send_again_later(wait, input, window, cx);
+                        }
+                        this.dictation = Dictation::Failed(Box::new(Unsent { again, ..unsent }));
                     }
                 }
                 cx.notify();
@@ -166,6 +177,31 @@ impl Shell {
                     break;
                 }
             }
+        })
+        .detach();
+    }
+
+    /// Sends the failed message again once the limit is over, if the user is still in that chat and has neither
+    /// discarded it nor typed something else.
+    fn send_again_later(&mut self, wait: Duration, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
+        let place = |this: &Self| (this.nav.host.clone(), this.nav.run.clone(), this.nav.agent.clone());
+        let (was, held) = (place(self), input.read(cx).value());
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(wait).await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let due = matches!(&this.dictation, Dictation::Failed(u) if u.again.is_some_and(|at| at <= SystemTime::now()));
+                if !due {
+                    return;
+                }
+                let Dictation::Failed(mut unsent) = std::mem::take(&mut this.dictation) else { return };
+                unsent.again = None;
+                if place(this) == was && input.read(cx).value() == held {
+                    this.write_out(*unsent, input, window, cx);
+                } else {
+                    this.dictation = Dictation::Failed(unsent);
+                }
+                cx.notify();
+            });
         })
         .detach();
     }
@@ -209,7 +245,7 @@ impl Shell {
             // This task also ends the limit's: it is dropped with `_limit` only now.
             drop(_limit);
             let _ = this.update_in(cx, |this, window, cx| match message {
-                Ok(message) => this.write_out(Unsent { key, host, message, agent, run }, input, window, cx),
+                Ok(message) => this.write_out(Unsent { key, host, message, agent, run, again: None }, input, window, cx),
                 Err(e) => {
                     this.dictation = Dictation::Off;
                     window.toast(kit::failed(&e.message), cx);
