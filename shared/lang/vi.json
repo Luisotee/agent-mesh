@@ -3022,6 +3022,7 @@
   "starting": "Khởi động",
   "stopped": "đã dừng",
   "sudo on {host}": "sudo trên {host}",
+  "summary": "Tóm tắt",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh thất bại: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "nhiệm vụ",

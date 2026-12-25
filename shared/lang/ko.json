@@ -3020,6 +3020,7 @@
   "starting": "시작 중",
   "stopped": "중지됨",
   "sudo on {host}": "{host}에서 sudo",
+  "summary": "요약",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh 실패: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "작업",

@@ -3041,6 +3041,7 @@
   "starting": "iniciando",
   "stopped": "parado",
   "sudo on {host}": "sudo em {host}",
+  "summary": "resumo",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh falhou: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "tarefa",

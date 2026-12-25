@@ -3010,6 +3010,7 @@
   "ssh to {host}": "{host} への SSH",
   "starting": "起動中",
   "sudo on {host}": "{host} での sudo",
+  "summary": "サマリー",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh が失敗しました: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "タスク",

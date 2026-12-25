@@ -3022,6 +3022,7 @@
   "starting": "啟動中",
   "stopped": "已停止",
   "sudo on {host}": "在 {host} 上使用 sudo",
+  "summary": "摘要",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh 失敗：{output}",
   "tailnet {address}": "tailnet {address}",
   "task": "任務指派",

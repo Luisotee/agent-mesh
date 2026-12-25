@@ -3043,6 +3043,7 @@
   "starting": "Startet",
   "stopped": "Gestoppt",
   "sudo on {host}": "sudo auf {host}",
+  "summary": "Fazit",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh fehlgeschlagen: {output}",
   "tailnet {address}": "Tailnet {address}",
   "task": "Aufgabe",
