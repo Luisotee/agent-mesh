@@ -17,7 +17,7 @@ import { href, up } from '../router'
 import { HostedSignIn } from '../sign-in'
 import { openForm, type FormField } from './form'
 import { ago, Beside, Btn, Column, CopyButton, DetailHead, Entries, Entry, Fact, Group, More, Nothing, Page, Problem, Row, RowsSkeleton, Section, Tag, tell, useAct, useRead } from './kit'
-import { t, tr } from '@/lang'
+import { t, tr, dateLocale } from '@/lang'
 
 const DOCS = 'https://github.com/Luisotee/agent-mesh/blob/main/docs'
 const HOSTED_RELAY = 'https://relay.agent-mesh.luisotee.com'
@@ -118,7 +118,7 @@ const Log = ({ host }: { host: HostRuntime }) => {
   return (
     <ol className="max-h-96 overflow-y-auto rounded-[10px] bg-background px-3 py-2 font-mono text-[12.5px]">
       {log.length === 0 && <li className="text-muted-foreground">{t('Nothing yet')}</li>}
-      {log.map((l, i) => <li key={i} className="flex gap-3 py-0.5"><time className="shrink-0 text-muted-foreground">{new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time><span className="min-w-0 break-words">{l.text}</span></li>)}
+      {log.map((l, i) => <li key={i} className="flex gap-3 py-0.5"><time className="shrink-0 text-muted-foreground">{new Date(l.at).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time><span className="min-w-0 break-words">{l.text}</span></li>)}
     </ol>
   )
 }

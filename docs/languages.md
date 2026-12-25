@@ -35,6 +35,8 @@ Each part's `check.sh` runs `scripts/lang.py check <part>`: a visible text outsi
 
 `shared/lang/<tag>.json`, one for all four: `texts` (English, or `English|context`, to its translation, or to a plural's forms by category, stored under the English plural, `{n} agents wait`) and `patterns` (the same for `en` and `say` templates, which an app matches back against the text it was given; a template with no placeholder goes in `texts`, and a text the daemon cut short matches nothing and shows in English).
 
+Dates and numbers follow the app's language: `Intl` in the browser (`dateLocale`), and in the desktop app `lang::date`, whose table `node app/scripts/gen-dates.mjs` writes from Node's `Intl`.
+
 ## Filling them
 
 Models translate; no step waits for a person to read the result. It needs a running agent-mesh (`mesh llm`).

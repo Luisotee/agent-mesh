@@ -1,6 +1,6 @@
 import { UsageGapReason, type AgyUsageRow, type ClaudeUsage, type CliUsageWindow, type GetUsageResponse, type GoUsageWindow, type ModelHold } from './gen/agentmesh/v1/mesh_pb'
 import { vendorOfKind, type Vendor } from './vendor'
-import { en, t, tr } from '@/lang'
+import { en, t, tr, dateLocale } from '@/lang'
 
 /** What `mesh usage` shows, as the rows of the sidebar footer's quota bars. Nothing here asks the host for anything. */
 
@@ -486,7 +486,7 @@ export function resetText(at: Date | undefined, now = new Date()): string {
   if (min < 60) return t('resets in {n} min', { n: min })
   if (min < 24 * 60) return t('resets in {h} h {min} min', { h: Math.floor(min / 60), min: min % 60 })
   const day: Intl.DateTimeFormatOptions = min < 6 * 24 * 60 ? { weekday: 'short' } : { month: 'short', day: 'numeric' }
-  return t('resets {when}', { when: at.toLocaleString([], { ...day, hour: '2-digit', minute: '2-digit' }) })
+  return t('resets {when}', { when: at.toLocaleString(dateLocale(), { ...day, hour: '2-digit', minute: '2-digit' }) })
 }
 
 /** When a held model is free again ("free in 2 h 10 min"), or the host's own line when it sent no time. */
@@ -496,7 +496,7 @@ export function holdText(h: HoldRow, now = new Date()): string {
   if (min <= 0) return t('free now')
   if (min < 60) return t('free in {n} min', { n: min })
   if (min < 24 * 60) return t('free in {h} h {min} min', { h: Math.floor(min / 60), min: min % 60 })
-  return t('free {when}', { when: h.until.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
+  return t('free {when}', { when: h.until.toLocaleString(dateLocale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
 }
 
 /** A hold's model in words: the id, or "every model" for the kind's wildcard. */

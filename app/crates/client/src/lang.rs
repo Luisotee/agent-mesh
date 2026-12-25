@@ -14,6 +14,8 @@ use icu_locale_core::Locale;
 use icu_plurals::{PluralCategory, PluralRules};
 use serde::Deserialize;
 
+use crate::dates::DATES;
+
 macro_rules! carried {
     ($($tag:literal $name:literal,)*) => {
         /// The languages beside English, each with its own name for a picker.
@@ -150,6 +152,38 @@ fn parse(tag: &str, json: &str) -> Option<Catalog> {
 /// The length of a template without its placeholders.
 fn literal_len(template: &str) -> usize {
     template.split(['{', '}']).step_by(2).map(str::len).sum()
+}
+
+/// The ways the app writes a date.
+#[derive(Clone, Copy)]
+pub enum Date {
+    /// "28 Dec"
+    Day,
+    /// "28 Dec, 07:53"
+    DayTime,
+    /// "28 Dec 2031, 07:53"
+    YearTime,
+    /// "Sunday, 28 December 2031, 07:53"
+    Full,
+}
+
+/// `at` as the language spoken writes it (`dates.rs`).
+pub fn date(at: &jiff::ZonedDateTime, style: Date) -> String {
+    let english = match style {
+        Date::Day => "%-d %b",
+        Date::DayTime => "%-d %b, %H:%M",
+        Date::YearTime => "%-d %b %Y, %H:%M",
+        Date::Full => "%A, %-d %B %Y, %H:%M",
+    };
+    let Some((_, months, weekdays)) = tag().and_then(|tag| DATES.iter().find(|(t, ..)| *t == tag)) else { return at.strftime(english).to_string() };
+    let weekday = usize::try_from(at.weekday().to_monday_zero_offset()).ok().and_then(|d| weekdays.get(d)).copied().unwrap_or_default();
+    let month = usize::try_from(at.month() - 1).ok().and_then(|m| months[style as usize].get(m)).copied().unwrap_or_default();
+    month
+        .replace("{w}", weekday)
+        .replace("{d}", &at.day().to_string())
+        .replace("{y}", &at.year().to_string())
+        .replace("{H}", &format!("{:02}", at.hour()))
+        .replace("{M}", &format!("{:02}", at.minute()))
 }
 
 /// The tag of the language spoken; none for English.

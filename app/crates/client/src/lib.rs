@@ -15,6 +15,7 @@ mod chime;
 mod client;
 pub mod compose;
 mod connection;
+mod dates;
 mod error;
 mod events;
 mod host;

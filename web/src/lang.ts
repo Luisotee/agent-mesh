@@ -79,6 +79,9 @@ let patterns: { names: string[]; match: RegExp; to: Value }[] = []
 /** The language in use, for `Intl` and `<html lang>`. */
 export const currentLanguage = () => language
 
+/** For a date or a time that keeps the browser's own format while the page is in English. */
+export const dateLocale = () => (language === 'en' ? undefined : language)
+
 /** The catalog in use: what the service worker keeps a copy of (`web/push.ts`). */
 export const currentCatalog = () => catalog
 
