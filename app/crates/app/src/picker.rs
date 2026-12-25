@@ -77,8 +77,7 @@ pub struct Picker {
 type InForce = (String, Option<String>, String, (String, String), (u64, u64));
 
 const MODES: [(&str, &str, IconName); 3] = [("economy", "Economy", IconName::Leaf), ("balanced", "Balanced", IconName::Scale), ("quality", "Quality", IconName::Gem)];
-const PACES: [(&str, &str, IconName); 3] =
-    [("patient", "Patient", IconName::Hourglass), ("normal", "Normal", IconName::Gauge), ("urgent", "Urgent", IconName::Flame)];
+const PACES: [(&str, &str, IconName); 3] = [("patient", "Patient", IconName::Hourglass), ("normal", "Normal", IconName::Gauge), ("urgent", "Urgent", IconName::Flame)];
 
 /// A chip of the composer: an icon, the value, and a caret.
 fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name: &'static str, cx: &App) -> gpui_kit::component::button::Button {

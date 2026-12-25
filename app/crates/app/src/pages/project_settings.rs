@@ -137,7 +137,13 @@ impl View {
         let body = if let Some(set) = &self.mode.value {
             let (mode, pace) = (set.project_mode.clone(), set.project_pace.clone());
             let mode_at = if mode.is_empty() { "inherit" } else { &mode };
-            let pace_at = if pace == "frugal" { "normal" } else if pace.is_empty() { "inherit" } else { &pace };
+            let pace_at = if pace == "frugal" {
+                "normal"
+            } else if pace.is_empty() {
+                "inherit"
+            } else {
+                &pace
+            };
             let (r1, r2) = (repo.to_owned(), repo.to_owned());
             vec![
                 self.choice(

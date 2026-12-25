@@ -164,14 +164,7 @@ impl Render for Card {
                     ))
                     .child(Self::part(
                         "Pace",
-                        self.segments(
-                            "pace",
-                            &[("patient", "Patient"), ("normal", "Normal"), ("urgent", "Urgent")],
-                            &pace,
-                            tone,
-                            |this, v, window, cx| this.set_mode("", v, window, cx),
-                            cx,
-                        ),
+                        self.segments("pace", &[("patient", "Patient"), ("normal", "Normal"), ("urgent", "Urgent")], &pace, tone, |this, v, window, cx| this.set_mode("", v, window, cx), cx),
                         cx,
                     ))
                     .into_any_element()
