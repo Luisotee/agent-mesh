@@ -3151,6 +3151,10 @@ message LocalEngineModel {
   int64 context = 2;
   // Whether it reads images.
   bool images = 3;
+  // Whether this model is currently loaded in memory (always true on a single-model UP engine; per-model on a router server).
+  bool loaded = 4;
+  // The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+  string catalog_model = 5;
 }
 
 // A local model engine on this host (`local.engines`), or one found and not yet added.
@@ -3180,6 +3184,14 @@ message LocalEngine {
   repeated LocalHold holds = 13;
   // While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
   string kept_for = 14;
+  // The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+  string gpu_pool = 15;
+  // Names of other engines in the same GPU pool that cannot run at the same time as this one.
+  repeated string excludes = 16;
+  // While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+  string swapping_to = 17;
+  // Observed VRAM footprint in MiB (0 when unknown).
+  int64 vram_mib = 18;
 }
 
 // LocalHold is a hold on a local engine's GPU (`mesh local-hold`).

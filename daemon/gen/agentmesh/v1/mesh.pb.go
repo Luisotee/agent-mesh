@@ -985,7 +985,11 @@ type LocalEngineModel struct {
 	// Its context window in tokens; 0 when unknown.
 	Context int64 `protobuf:"varint,2,opt,name=context,proto3" json:"context,omitempty"`
 	// Whether it reads images.
-	Images        bool `protobuf:"varint,3,opt,name=images,proto3" json:"images,omitempty"`
+	Images bool `protobuf:"varint,3,opt,name=images,proto3" json:"images,omitempty"`
+	// Whether this model is currently loaded in memory (always true on a single-model UP engine; per-model on a router server).
+	Loaded bool `protobuf:"varint,4,opt,name=loaded,proto3" json:"loaded,omitempty"`
+	// The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+	CatalogModel  string `protobuf:"bytes,5,opt,name=catalog_model,json=catalogModel,proto3" json:"catalog_model,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1041,6 +1045,20 @@ func (x *LocalEngineModel) GetImages() bool {
 	return false
 }
 
+func (x *LocalEngineModel) GetLoaded() bool {
+	if x != nil {
+		return x.Loaded
+	}
+	return false
+}
+
+func (x *LocalEngineModel) GetCatalogModel() string {
+	if x != nil {
+		return x.CatalogModel
+	}
+	return ""
+}
+
 // A local model engine on this host (`local.engines`), or one found and not yet added.
 type LocalEngine struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1068,7 +1086,15 @@ type LocalEngine struct {
 	// The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
 	Holds []*LocalHold `protobuf:"bytes,13,rep,name=holds,proto3" json:"holds,omitempty"`
 	// While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
-	KeptFor       string `protobuf:"bytes,14,opt,name=kept_for,json=keptFor,proto3" json:"kept_for,omitempty"`
+	KeptFor string `protobuf:"bytes,14,opt,name=kept_for,json=keptFor,proto3" json:"kept_for,omitempty"`
+	// The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+	GpuPool string `protobuf:"bytes,15,opt,name=gpu_pool,json=gpuPool,proto3" json:"gpu_pool,omitempty"`
+	// Names of other engines in the same GPU pool that cannot run at the same time as this one.
+	Excludes []string `protobuf:"bytes,16,rep,name=excludes,proto3" json:"excludes,omitempty"`
+	// While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+	SwappingTo string `protobuf:"bytes,17,opt,name=swapping_to,json=swappingTo,proto3" json:"swapping_to,omitempty"`
+	// Observed VRAM footprint in MiB (0 when unknown).
+	VramMib       int64 `protobuf:"varint,18,opt,name=vram_mib,json=vramMib,proto3" json:"vram_mib,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1199,6 +1225,34 @@ func (x *LocalEngine) GetKeptFor() string {
 		return x.KeptFor
 	}
 	return ""
+}
+
+func (x *LocalEngine) GetGpuPool() string {
+	if x != nil {
+		return x.GpuPool
+	}
+	return ""
+}
+
+func (x *LocalEngine) GetExcludes() []string {
+	if x != nil {
+		return x.Excludes
+	}
+	return nil
+}
+
+func (x *LocalEngine) GetSwappingTo() string {
+	if x != nil {
+		return x.SwappingTo
+	}
+	return ""
+}
+
+func (x *LocalEngine) GetVramMib() int64 {
+	if x != nil {
+		return x.VramMib
+	}
+	return 0
 }
 
 // LocalHold is a hold on a local engine's GPU (`mesh local-hold`).
@@ -21686,11 +21740,13 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x10vapid_public_key\x18\x0f \x01(\tR\x0evapidPublicKey\x12,\n" +
 	"\x12relay_client_token\x18\x10 \x01(\tR\x10relayClientToken\x120\n" +
 	"\bcli_info\x18\x11 \x03(\v2\x15.agentmesh.v1.CliInfoR\acliInfo\x12>\n" +
-	"\rlocal_engines\x18\x12 \x03(\v2\x19.agentmesh.v1.LocalEngineR\flocalEngines\"T\n" +
+	"\rlocal_engines\x18\x12 \x03(\v2\x19.agentmesh.v1.LocalEngineR\flocalEngines\"\x91\x01\n" +
 	"\x10LocalEngineModel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\acontext\x18\x02 \x01(\x03R\acontext\x12\x16\n" +
-	"\x06images\x18\x03 \x01(\bR\x06images\"\xd6\x03\n" +
+	"\x06images\x18\x03 \x01(\bR\x06images\x12\x16\n" +
+	"\x06loaded\x18\x04 \x01(\bR\x06loaded\x12#\n" +
+	"\rcatalog_model\x18\x05 \x01(\tR\fcatalogModel\"\xc9\x04\n" +
 	"\vLocalEngine\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x124\n" +
@@ -21707,7 +21763,12 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"idleAgents\x12&\n" +
 	"\x0fcalls_in_flight\x18\f \x01(\x05R\rcallsInFlight\x12-\n" +
 	"\x05holds\x18\r \x03(\v2\x17.agentmesh.v1.LocalHoldR\x05holds\x12\x19\n" +
-	"\bkept_for\x18\x0e \x01(\tR\akeptFor\"\xc2\x04\n" +
+	"\bkept_for\x18\x0e \x01(\tR\akeptFor\x12\x19\n" +
+	"\bgpu_pool\x18\x0f \x01(\tR\agpuPool\x12\x1a\n" +
+	"\bexcludes\x18\x10 \x03(\tR\bexcludes\x12\x1f\n" +
+	"\vswapping_to\x18\x11 \x01(\tR\n" +
+	"swappingTo\x12\x19\n" +
+	"\bvram_mib\x18\x12 \x01(\x03R\avramMib\"\xc2\x04\n" +
 	"\tLocalHold\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06engine\x18\x02 \x01(\tR\x06engine\x12\x10\n" +

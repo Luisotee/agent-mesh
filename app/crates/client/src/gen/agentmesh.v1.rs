@@ -7871,6 +7871,12 @@ pub struct LocalEngineModel {
     /// Whether it reads images.
     #[prost(bool, tag = "3")]
     pub images: bool,
+    /// Whether this model is currently loaded in memory (always true on a single-model UP engine; per-model on a router server).
+    #[prost(bool, tag = "4")]
+    pub loaded: bool,
+    /// The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+    #[prost(string, tag = "5")]
+    pub catalog_model: ::prost::alloc::string::String,
 }
 /// A local model engine on this host (`local.engines`), or one found and not yet added.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -7914,6 +7920,18 @@ pub struct LocalEngine {
     /// While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
     #[prost(string, tag = "14")]
     pub kept_for: ::prost::alloc::string::String,
+    /// The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+    #[prost(string, tag = "15")]
+    pub gpu_pool: ::prost::alloc::string::String,
+    /// Names of other engines in the same GPU pool that cannot run at the same time as this one.
+    #[prost(string, repeated, tag = "16")]
+    pub excludes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+    #[prost(string, tag = "17")]
+    pub swapping_to: ::prost::alloc::string::String,
+    /// Observed VRAM footprint in MiB (0 when unknown).
+    #[prost(int64, tag = "18")]
+    pub vram_mib: i64,
 }
 /// LocalHold is a hold on a local engine's GPU (`mesh local-hold`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

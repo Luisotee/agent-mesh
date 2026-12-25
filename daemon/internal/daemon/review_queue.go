@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -245,6 +246,31 @@ func (d *Daemon) startQueuedRounds(ctx context.Context) {
 		}
 		return true
 	})
+	// Drain same-model work before swapping the GPU, while always respecting `local.order` first and age within a tier.
+	if len(queued) > 1 {
+		snap := d.orderSnapshot(r)
+		hotFor := func(id string) bool {
+			if v, ok := d.localWaits.Load(id); ok {
+				if w := v.(localWait); w.local != "" {
+					return d.isModelHot(w.local)
+				}
+			}
+			return false
+		}
+		sort.SliceStable(queued, func(i, j int) bool {
+			a, b := queued[i], queued[j]
+			if snap != nil {
+				if snap.below(b.RunId, a.RunId) {
+					return true
+				}
+				if snap.below(a.RunId, b.RunId) {
+					return false
+				}
+			}
+			hi, hj := hotFor(a.Id), hotFor(b.Id)
+			return hi && !hj
+		})
+	}
 	full, taken := false, map[string]bool{} // no room for a round; engines an older queued question waits for
 	for _, a := range queued {
 		if ctx.Err() != nil {

@@ -123,7 +123,9 @@ type Candidate struct {
 	Rating        Level
 	Effort, Raise string
 	Free          bool
-	Local         bool // served by the host itself (`models.pins` `local`): free, private, no vendor pool
+	Local         bool // served by the host itself (`local.engines`): free, private on loopback, no vendor pool
+	Hot           bool // local model currently resident in VRAM (0 s swap/load cost)
+	LocalPrefer   bool // local model explicitly preferred via `local.prefer`
 	// Waiting is why a local route can't start now though it comes back by itself (a busy, loading or GPU-held
 	// engine): kept in a patient ranking so a pick waits for it instead of taking a paid route ranked below it.
 	// A pick never starts on a waiting route; "" for every route of another pace.
@@ -317,12 +319,28 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 			if c, ok := costLess(job, a, b, 1, level); ok {
 				return c
 			}
+			if a.Local && b.Local {
+				if a.LocalPrefer != b.LocalPrefer {
+					return a.LocalPrefer
+				}
+				if a.Hot != b.Hot {
+					return a.Hot
+				}
+			}
 			if ae, be := a.Rating == level, b.Rating == level; ae != be {
 				return ae
 			}
 		default:
 			if c, ok := costLess(job, a, b, job.LevelWorth, level); ok {
 				return c
+			}
+		}
+		if a.Local && b.Local {
+			if a.LocalPrefer != b.LocalPrefer {
+				return a.LocalPrefer
+			}
+			if a.Hot != b.Hot {
+				return a.Hot
 			}
 		}
 		if job.NarrowFirst && a.Breadth != b.Breadth {

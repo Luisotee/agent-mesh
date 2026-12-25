@@ -90,18 +90,27 @@ func (d *Daemon) localCallers(engine string) []string {
 	return slices.Clone(d.rt.llm.local[engine])
 }
 
-// claimLocalCall takes one of an engine's slots for a call of `who`, if its agents and calls leave one; release gives
-// it back.
-func (d *Daemon) claimLocalCall(r store.Reader, engine, who string) (release func(), ok bool) {
+// claimLocalCall takes one of an engine's slots for a call of `who`, if its agents, calls and GPU-pool peers leave
+// one; release gives it back.
+func (d *Daemon) claimLocalCall(r store.Reader, runID, engine, who string, bypassCooldown bool) (release func(), ok bool) {
+	views := d.localViews()
 	var view localView
 	found := false
-	for _, v := range d.localViews() {
+	for _, v := range views {
 		if v.name == engine {
 			view, found = v, true
 		}
 	}
 	if !found || view.off || view.drain {
 		return nil, false
+	}
+	var peers []localView
+	if !view.up {
+		gpus := d.cachedHostGPUs(context.Background(), views)
+		if why, _ := d.poolSwapBlock(r, view, views, gpus, "", runID, bypassCooldown); why != "" {
+			return nil, false
+		}
+		peers = poolPeers(engine, views, gpus)
 	}
 	agents := d.localAgentsBusy(r, view) + outsideBusy(view)
 	d.markLocalUse(engine) // a call about to run: a counter growth at the next probe is the mesh's
@@ -110,6 +119,11 @@ func (d *Daemon) claimLocalCall(r store.Reader, engine, who string) (release fun
 	defer l.mu.Unlock()
 	if agents+len(l.local[engine]) >= engineSlots(view) {
 		return nil, false
+	}
+	for _, p := range peers {
+		if len(l.local[p.name]) > 0 {
+			return nil, false // another one-shot call already claimed an engine in the same GPU pool
+		}
 	}
 	if l.local == nil {
 		l.local = map[string][]string{}
@@ -421,8 +435,8 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 			// The job a spawn of this work runs as (build_ui, review_risky, …), as the ranked path below takes it.
 			eff, _ = d.jobEffortAt(ctx, r, c.kind, c.model, catalogEffortJob(routing.Kind(c.job), level), lvl, "", "", "", c.ln.mode)
 		}
-		if why := d.localUnavailableAs(r, c.model, "", c.pace == routing.PacePatient); why != "" {
-			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, true
+		if why := d.localUnavailableFor(r, c.runID, c.model, "", c.pace == routing.PacePatient, true, true); why != "" {
+			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, d.localWaitable(c.model)
 		}
 		if why := d.oneShotQuota(r, c, c.kind, c.model, eff); why != "" {
 			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, true
@@ -652,7 +666,7 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 				}
 				var release func()
 				if b.engine != "" {
-					rel, ok := d.claimLocalCall(r, b.engine, c.who)
+					rel, ok := d.claimLocalCall(r, c.runID, b.engine, c.who, c.named)
 					if !ok {
 						notePassed(cand.label, "engine "+b.engine+" has no free slot")
 						waitable = true

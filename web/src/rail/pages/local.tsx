@@ -11,7 +11,7 @@ import { jsonOf } from '@/prefs'
 import { IconButton } from '../parts/bits'
 import { Toggle } from '../parts/form'
 import { useLists } from '../use'
-import { Btn, Group, MenuButton, Nothing, Row, Section, Tag, useAct, useReadOnly } from './kit'
+import { Btn, Group, MenuButton, Nothing, Pick, Row, Section, Tag, useAct, useReadOnly } from './kit'
 import { en, t, tr } from '@/lang'
 
 const names = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
@@ -27,6 +27,16 @@ export function LocalModels({ host }: { host: HostRuntime }) {
   const set = (key: string, v: JsonValue) => act(() => setSetting(host.client, key, v))
   const off = names(jsonOf(settings['local.off']))
   const order = names(jsonOf(settings['local.order']))
+  const preferRaw = jsonOf(settings['local.prefer'])
+  const prefer = typeof preferRaw === 'string' ? preferRaw : ''
+  const localModels: string[] = []
+  for (const e of engines) {
+    if (e.state === S.FOUND) continue
+    for (const m of e.models) {
+      const id = m.catalogModel || m.id
+      if (id && !localModels.includes(id)) localModels.push(id)
+    }
+  }
   const add = (e: LocalEngine) => {
     const now = jsonOf(settings['local.engines'])
     set('local.engines', { ...(now && typeof now === 'object' && !Array.isArray(now) ? (now as Record<string, JsonValue>) : {}), [e.name]: { url: e.url } })
@@ -46,9 +56,10 @@ export function LocalModels({ host }: { host: HostRuntime }) {
               key={e.name}
               mark={<VendorIcon decorative vendor="local" className="size-[18px]" />}
               name={e.name}
-              chips={<><Tag tone={e.state === S.DOWN ? 'need' : undefined}>{tr(STATE[e.state] ?? en('unknown'))}</Tag>{e.slots > 0 && <Tag>{t('{busy} of {slots} agents', { busy: e.busy, slots: e.slots })}</Tag>}</>}
+              chips={<><Tag tone={e.state === S.DOWN ? 'need' : undefined}>{tr(STATE[e.state] ?? en('unknown'))}</Tag>{e.slots > 0 && <Tag>{t('{busy} of {slots} agents', { busy: e.busy, slots: e.slots })}</Tag>}{e.swappingTo && <Tag>{t('Swapping to {name}', { name: e.swappingTo })}</Tag>}</>}
               lines={[
-                e.models.map((m) => [m.id, m.context > 0n && `${m.context >= 1000n ? `${m.context / 1000n}k` : m.context}`, m.images && t('images')].filter(Boolean).join(' ')).join(', '),
+                e.models.map((m) => [m.id, m.loaded && e.models.length > 1 && t('loaded'), m.context > 0n && `${m.context >= 1000n ? `${m.context / 1000n}k` : m.context}`, m.images && t('images')].filter(Boolean).join(' ')).join(', '),
+                e.excludes.length > 0 && t('Shares GPU with {names}', { names: e.excludes.join(', ') }),
                 ...e.holds.map((h) => t('In use: {by}', { by: [h.holder, h.why].filter(Boolean).join(', ') })),
                 e.keptFor && t('Others wait for {who}', { who: e.keptFor }),
                 e.state !== S.DOWN && e.state !== S.UP && e.reason,
@@ -58,6 +69,25 @@ export function LocalModels({ host }: { host: HostRuntime }) {
             />
           ))}
         </Group>
+        {localModels.length >= 2 && (
+          <Group>
+            <Row
+              mark={<VendorIcon decorative vendor="local" className="size-[18px]" />}
+              name={t('Default local model')}
+              actions={
+                <Pick
+                  label={t('Default local model')}
+                  value={prefer || t('Automatic')}
+                  disabled={busy || readOnly}
+                  entries={[
+                    { label: t('Automatic'), onSelect: () => set('local.prefer', '') },
+                    ...localModels.map((id) => ({ label: id, onSelect: () => set('local.prefer', id) })),
+                  ]}
+                />
+              }
+            />
+          </Group>
+        )}
       </Section>
       <Section
         name={t('First on local models')}
@@ -79,6 +109,25 @@ export function LocalModels({ host }: { host: HostRuntime }) {
             />
           ))}
         </Group>
+        {localModels.length >= 2 && (
+          <Group>
+            <Row
+              mark={<VendorIcon decorative vendor="local" className="size-[18px]" />}
+              name={t('Default local model')}
+              actions={
+                <Pick
+                  label={t('Default local model')}
+                  value={prefer || t('Automatic')}
+                  disabled={busy || readOnly}
+                  entries={[
+                    { label: t('Automatic'), onSelect: () => set('local.prefer', '') },
+                    ...localModels.map((id) => ({ label: id, onSelect: () => set('local.prefer', id) })),
+                  ]}
+                />
+              }
+            />
+          </Group>
+        )}
       </Section>
     </>
   )
