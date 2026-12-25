@@ -254,8 +254,8 @@ function Tail({ open: o, c, asked, toTerminal }: { open: Open; c: Chat; asked: M
       {c.sending.map((x) => <Bubble key={x.id} host={host} agentId={a.id} body={x.body} faint />)}
       {c.heldPrompts.map((h) => <HeldRow key={h.id} host={host} agentId={a.id} h={h} c={c} />)}
       {c.queued.map((q) => <QueuedRow key={q.id} host={host} agentId={a.id} q={q} readOnly={c.readOnly} />)}
-      {c.loaded && working && <p role="status" className="flex items-center gap-2.5 rounded-[14px] bg-soft px-4 py-3 text-[14px] text-muted-foreground md:ml-[45px]"><SquareTerminal aria-hidden className="size-4 shrink-0" /><span className="min-w-0 truncate">{note || words}</span></p>}
-      {c.loaded && !working && (a.state === AgentState.UNKNOWN || (a.state === AgentState.IDLE && !lead)) && c.prompts.length === 0 && <p role="status" className="rounded-[14px] border border-dashed px-4 py-3 text-[14px] text-muted-foreground md:ml-[45px]">{words}</p>}
+      {c.loaded && working && <p role="status" className="flex items-center gap-2.5 rounded-[14px] bg-soft px-4 py-3 text-[14px] text-muted-foreground md:ml-[45px]"><SquareTerminal aria-hidden className="size-4 shrink-0" /><span className="min-w-0 truncate">{note || tr(words)}</span></p>}
+      {c.loaded && !working && (a.state === AgentState.UNKNOWN || (a.state === AgentState.IDLE && !lead)) && c.prompts.length === 0 && <p role="status" className="rounded-[14px] border border-dashed px-4 py-3 text-[14px] text-muted-foreground md:ml-[45px]">{tr(words)}</p>}
     </div>
   )
 }

@@ -1,11 +1,5 @@
 # Files whose texts are not marked yet (scripts/lang.py). The list only shrinks.
-web/src/rail/app.tsx
-web/src/rail/ask.tsx
-web/src/rail/changed.ts
 web/src/rail/entries.ts
-web/src/rail/lists.ts
-web/src/rail/look.ts
-web/src/rail/menus.ts
 web/src/rail/operator.tsx
 web/src/rail/pages/about.tsx
 web/src/rail/pages/accounts.tsx
@@ -31,10 +25,6 @@ web/src/rail/pages/services.tsx
 web/src/rail/pages/settings.tsx
 web/src/rail/pages/shell.tsx
 web/src/rail/parts/chips.tsx
-web/src/rail/recording.tsx
-web/src/rail/sign-in.tsx
-web/src/rail/theme.ts
-web/src/rail/words.ts
 site/src/analytics.ts
 site/src/app/parts.tsx
 site/src/components/copy-command.tsx

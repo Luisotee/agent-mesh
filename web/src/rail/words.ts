@@ -5,12 +5,14 @@ import { AgentPhase, AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v
 import type { HostState } from '@/store'
 import type { ToolCall } from '@/transcript'
 import { isAlive, shortName, waitUntil, type Lead, type Lists } from './lists'
+import { currentLanguage, en, t, tn, tr } from '@/lang'
 
 /** What the host's records are called (`app/crates/client/src/words.rs`, `chat.rs`). */
 
 const DAY = 20 * 3_600_000
-const clock = (at: Date) => at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-const day = (at: Date, year = false) => at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) })
+const locale = () => (currentLanguage() === 'en' ? 'en-GB' : currentLanguage())
+const clock = (at: Date) => at.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+const day = (at: Date, year = false) => at.toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) })
 
 /** The clock within a day either way, else the day. */
 export const shortTime = (ms: number): string => (ms <= 0 ? '' : Math.abs(ms - Date.now()) < DAY ? clock(new Date(ms)) : day(new Date(ms)))
@@ -25,11 +27,11 @@ export function saidAt(ms: number): string {
 
 export function roleName(a: Agent): string {
   switch (a.role) {
-    case AgentRole.RESEARCHER: return 'Researcher'
-    case AgentRole.REVIEWER: return 'Reviewer'
-    case AgentRole.ASKER: return 'Asker'
-    case AgentRole.ROOT: return a.plain ? 'Agent' : 'Lead'
-    default: return a.phase === AgentPhase.PLANNING ? 'Planner' : 'Builder'
+    case AgentRole.RESEARCHER: return t('Researcher')
+    case AgentRole.REVIEWER: return t('Reviewer')
+    case AgentRole.ASKER: return t('Asker')
+    case AgentRole.ROOT: return a.plain ? t('Agent') : t('Lead')
+    default: return a.phase === AgentPhase.PLANNING ? t('Planner') : t('Builder')
   }
 }
 
@@ -38,38 +40,38 @@ export function doing(s: HostState, lists: Lists, a: Agent): string {
   const view = lists.views[a.id]
   const wait = s.agentWaits[a.id]
   const on = (who: string) => {
-    if (who === 'user') return 'Waiting on you'
+    if (who === 'user') return en('Waiting on you')
     const o = Object.values(s.agents).find((x) => x.id === who || x.name === who)
-    return o ? (isLead(o) ? 'Waiting on the lead' : `Waiting on ${shortName(o)}`) : who ? `Waiting on ${who}` : 'Waiting'
+    return o ? (isLead(o) ? en('Waiting on the lead') : en('Waiting on {who}', { who: shortName(o) })) : who ? en('Waiting on {who}', { who }) : en('Waiting')
   }
-  if (view?.stage === 'needs') return 'Needs you'
+  if (view?.stage === 'needs') return en('Needs you')
   // Its builder carries the plan out; it is there for questions about it.
-  if (a.state === AgentState.IDLE && isStandbyPlanner(a, s.agents)) return 'Planned'
+  if (a.state === AgentState.IDLE && isStandbyPlanner(a, s.agents)) return en('Planned')
   if (!isAlive(a) && !a.pendingReopen) return lastWord(s, lists, a)[0]
-  if (view?.stage === 'failed') return 'Failed'
-  if (a.state === AgentState.LIMITED) return 'At a limit'
-  if (a.state === AgentState.STARTING) return 'Starting'
-  if (view?.stage === 'done' || a.state === AgentState.EXITED || a.state === AgentState.RETIRED) return 'Finished'
-  if (a.state === AgentState.UNKNOWN) return 'Quiet'
+  if (view?.stage === 'failed') return en('Failed')
+  if (a.state === AgentState.LIMITED) return en('At a limit')
+  if (a.state === AgentState.STARTING) return en('Starting')
+  if (view?.stage === 'done' || a.state === AgentState.EXITED || a.state === AgentState.RETIRED) return en('Finished')
+  if (a.state === AgentState.UNKNOWN) return en('Quiet')
   if (a.state === AgentState.IDLE) {
-    if (view && view.workers > 0) return `Waiting on ${view.workers} ${view.workers === 1 ? 'agent' : 'agents'}`
+    if (view && view.workers > 0) return view.workers === 1 ? en('Waiting on {n} agent', { n: view.workers }) : en('Waiting on {n} agents', { n: view.workers })
     switch (wait?.kind) {
-      case AgentWaitKind.DIALOG: return 'Needs you'
-      case AgentWaitKind.BACKGROUND: return view?.stage === 'checks' ? 'Checks' : 'Waiting on a job'
-      case AgentWaitKind.DECLARED: return waitUntil(wait) ? `Continues ${shortTime(waitUntil(wait)!)}` : on(wait.from)
+      case AgentWaitKind.DIALOG: return en('Needs you')
+      case AgentWaitKind.BACKGROUND: return view?.stage === 'checks' ? en('Checks') : en('Waiting on a job')
+      case AgentWaitKind.DECLARED: return waitUntil(wait) ? en('Continues {time}', { time: shortTime(waitUntil(wait)!) }) : on(wait.from)
       case AgentWaitKind.ANSWER: return on(wait.from)
-      case AgentWaitKind.REPORTED: return 'Finished'
-      default: return 'Idle'
+      case AgentWaitKind.REPORTED: return en('Finished')
+      default: return en('Idle')
     }
   }
-  if (a.role === AgentRole.ASKER) return 'Answering'
-  if (a.role === AgentRole.RESEARCHER) return 'Researching'
-  if (a.role === AgentRole.REVIEWER) return 'Reviewing'
-  if (view?.stage === 'planning') return 'Planning'
-  if (a.role === AgentRole.ROOT) return 'Working'
-  if (view?.stage === 'review') return 'Reviewing'
-  if (view?.stage === 'checks') return 'Checks'
-  return s.pullRequests[a.id]?.pullRequests.some((p) => p.state === 'open') ? 'Fixing' : 'Building'
+  if (a.role === AgentRole.ASKER) return en('Answering')
+  if (a.role === AgentRole.RESEARCHER) return en('Researching')
+  if (a.role === AgentRole.REVIEWER) return en('Reviewing')
+  if (view?.stage === 'planning') return en('Planning')
+  if (a.role === AgentRole.ROOT) return en('Working')
+  if (view?.stage === 'review') return en('Reviewing')
+  if (view?.stage === 'checks') return en('Checks')
+  return s.pullRequests[a.id]?.pullRequests.some((p) => p.state === 'open') ? en('Fixing') : en('Building')
 }
 
 /** The line under a lead's title: what it asks, when it goes on, or what it says it is doing. */
@@ -77,11 +79,11 @@ export function leadLine(s: HostState, lists: Lists, l: Lead): string {
   const a = l.agent
   if (!a) return ''
   const asked = s.permissions.find((p) => p.agentId === a.id && p.forUser)
-  if (asked?.kind === PermissionKind.QUESTION) return asked.questions[0] ? `Asks: ${asked.questions[0].question}` : 'Asks you'
-  if (asked?.kind === PermissionKind.PLAN) return 'Plan to approve'
-  if (asked) return 'Needs you'
+  if (asked?.kind === PermissionKind.QUESTION) return asked.questions[0] ? t('Asks: {question}', { question: asked.questions[0].question }) : t('Asks you')
+  if (asked?.kind === PermissionKind.PLAN) return t('Plan to approve')
+  if (asked) return t('Needs you')
   if (lists.views[a.id]?.bucket === 'working' && l.run.headline) return l.run.headline
-  return doing(s, lists, a)
+  return tr(doing(s, lists, a))
 }
 
 /** How a finished agent's work ended, and whether it ended well. */
@@ -89,46 +91,81 @@ export function lastWord(s: HostState, lists: Lists, a: Agent): [string, boolean
   const prs = s.pullRequests[a.id]?.pullRequests ?? []
   const view = lists.views[a.id]
   const exit = a.state === AgentState.EXITED ? exitKind(a) : undefined
-  if (prs.some((p) => p.state === 'merged')) return ['Merged', true]
-  if (view?.stage === 'failed' || exit === 'failed') return ['Failed', false]
-  if (a.stateDetail.startsWith('retired at its usage limit')) return ['At a limit', false]
+  if (prs.some((p) => p.state === 'merged')) return [en('Merged'), true]
+  if (view?.stage === 'failed' || exit === 'failed') return [en('Failed'), false]
+  if (a.stateDetail.startsWith('retired at its usage limit')) return [en('At a limit'), false]
   // Its plan was handed to the agent that builds it.
-  if (a.phase === AgentPhase.PLANNING && a.executorId) return ['Planned', true]
-  if (exit === 'stopped' || view?.cutShort) return ['Stopped', false]
-  if (prs.some((p) => p.state === 'open')) return ['Pull request open', true]
-  return [a.role === AgentRole.ASKER ? 'Answered' : a.role === AgentRole.REVIEWER ? 'Reviewed' : a.role === AgentRole.RESEARCHER ? 'Researched' : 'Finished', true]
+  if (a.phase === AgentPhase.PLANNING && a.executorId) return [en('Planned'), true]
+  if (exit === 'stopped' || view?.cutShort) return [en('Stopped'), false]
+  if (prs.some((p) => p.state === 'open')) return [en('Pull request open'), true]
+  return [a.role === AgentRole.ASKER ? en('Answered') : a.role === AgentRole.REVIEWER ? en('Reviewed') : a.role === AgentRole.RESEARCHER ? en('Researched') : en('Finished'), true]
 }
 
 /** How many agents ended, those that failed apart: "3 done, 1 failed". */
-export const endedWords = (ended: number, failed: number): string => [ended > failed && `${ended - failed} done`, failed > 0 && `${failed} failed`].filter(Boolean).join(', ')
+export function endedWords(ended: number, failed: number): string {
+  const done = ended - failed
+  if (done > 0 && failed > 0) return t('{done} done, {failed} failed', { done, failed })
+  if (done > 0) return t('{n} done', { n: done })
+  if (failed > 0) return t('{n} failed', { n: failed })
+  return ''
+}
 
-export const leadTitle = (l: Lead, lists: Lists): string => (l.run.setup ? 'Operator' : l.run.title || (l.agent && lists.views[l.agent.id]?.name) || 'New run')
+export const leadTitle = (l: Lead, lists: Lists): string => (l.run.setup ? t('Operator') : l.run.title || (l.agent && lists.views[l.agent.id]?.name) || t('New run'))
 
 type Deed = 'run' | 'read' | 'edit' | 'search' | 'web' | 'ask' | 'plan' | 'question' | 'other'
 const TOOLS: Record<Exclude<Deed, 'other'>, string> = {
+  // lang:ok: tool names
   run: 'bash bashoutput shell exec_command run_command run_terminal_command write_stdin',
+  // lang:ok: tool names
   read: 'read view_file read_file view_image list list_dir',
+  // lang:ok: tool names
   edit: 'edit write multiedit notebookedit apply_patch patch strreplace write_to_file replace_file_content multi_replace_file_content',
+  // lang:ok: tool names
   search: 'grep glob grep_search find_by_name codebase_search',
+  // lang:ok: tool names
   web: 'webfetch websearch web_search read_url_content search_web',
+  // lang:ok: tool names
   ask: 'task agent sendmessage',
+  // lang:ok: tool names
   plan: 'todowrite todo_write updatetodos update_todo taskcreate taskupdate update_plan exitplanmode',
+  // lang:ok: tool names
   question: 'askuserquestion question ask_question request_user_input',
 }
 const DEEDS = new Map(Object.entries(TOOLS).flatMap(([deed, tools]) => tools.split(' ').map((t) => [t, deed as Deed])))
 const deedOf = (tool: string): Deed => DEEDS.get(tool.toLowerCase()) ?? 'other'
 const NOW: Record<Deed, string> = {
-  run: 'Running a command', read: 'Reading files', edit: 'Editing files', search: 'Searching the code', web: 'Looking online',
-  ask: 'Working with agents', plan: 'Updating the plan', question: 'Asking you', other: 'Using a tool',
+  run: en('Running a command'), read: en('Reading files'), edit: en('Editing files'), search: en('Searching the code'), web: en('Looking online'),
+  ask: en('Working with agents'), plan: en('Updating the plan'), question: en('Asking you'), other: en('Using a tool'),
 }
-const DONE: Record<Deed, [string, string]> = {
-  run: ['ran a command', 'ran # commands'], read: ['read a file', 'read # files'], edit: ['made an edit', 'made # edits'], search: ['searched the code', 'searched the code # times'],
-  web: ['looked online', 'looked online # times'], ask: ['asked an agent', 'asked agents # times'], plan: ['updated the plan', 'updated the plan # times'],
-  question: ['asked you a question', 'asked you # questions'], other: ['used a tool', 'used # tools'],
+function donePhrase(deed: Deed, n: number): string {
+  switch (deed) {
+    case 'run': return tn('ran a command', 'ran {n} commands', n)
+    case 'read': return tn('read a file', 'read {n} files', n)
+    case 'edit': return tn('made an edit', 'made {n} edits', n)
+    case 'search': return tn('searched the code', 'searched the code {n} times', n)
+    case 'web': return tn('looked online', 'looked online {n} times', n)
+    case 'ask': return tn('asked an agent', 'asked agents {n} times', n)
+    case 'plan': return tn('updated the plan', 'updated the plan {n} times', n)
+    case 'question': return tn('asked you a question', 'asked you {n} questions', n)
+    case 'other': return tn('used a tool', 'used {n} tools', n)
+  }
+}
+function doneOnce(deed: Deed): string {
+  switch (deed) {
+    case 'run': return t('Ran a command')
+    case 'read': return t('Read a file')
+    case 'edit': return t('Made an edit')
+    case 'search': return t('Searched the code')
+    case 'web': return t('Looked online')
+    case 'ask': return t('Asked an agent')
+    case 'plan': return t('Updated the plan')
+    case 'question': return t('Asked you a question')
+    case 'other': return t('Used a tool')
+  }
 }
 
 /** What an agent does while it is in a tool. */
-export const toolNow = (tool: string): string => NOW[deedOf(tool)]
+export const toolNow = (tool: string): string => tr(NOW[deedOf(tool)])
 /** The host's note of what an agent is in: a tool's bare name in words, anything else as it is. */
 export const noteLine = (detail: string): string => (DEEDS.has(detail.toLowerCase()) ? toolNow(detail) : detail)
 
@@ -136,19 +173,24 @@ export const noteLine = (detail: string): string => (DEEDS.has(detail.toLowerCas
 export function toolsLine(calls: ToolCall[]): string {
   const counts = new Map<Deed, number>()
   for (const c of calls) counts.set(deedOf(c.tool), (counts.get(deedOf(c.tool)) ?? 0) + 1)
-  const text = [...counts].map(([d, n]) => (n === 1 ? DONE[d][0] : DONE[d][1].replace('#', String(n)))).join(', ')
+  const text = [...counts].map(([d, n]) => donePhrase(d, n)).join(', ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 export const toolLine = (c: ToolCall): string => toolsLine([c])
 
-const VERB: Partial<Record<Deed, string>> = { run: 'Ran', read: 'Read', edit: 'Edited', search: 'Searched', web: 'Looked up', ask: 'Asked' }
 /** One use of a tool with what it was used on: "Ran go test ./...", "Edited lists.ts". */
 export function deedLine(tool: string, input: string): string {
   const deed = deedOf(tool)
-  const once = DONE[deed][0].replace(/^./, (c) => c.toUpperCase())
   const what = input.split('\n').map((l) => l.trim()).find(Boolean)?.slice(0, 160) ?? ''
-  const verb = VERB[deed]
-  if (!verb || !what || /^[{[]/.test(what)) return once
-  // A path is known by its end.
-  return `${verb} ${deed === 'read' || deed === 'edit' ? what.split(/[/\\]/).pop() : what}`
+  if (!what || /^[{[]/.test(what)) return doneOnce(deed)
+  const target = deed === 'read' || deed === 'edit' ? what.split(/[/\\]/).pop() ?? what : what
+  switch (deed) {
+    case 'run': return t('Ran {what}', { what: target })
+    case 'read': return t('Read {what}', { what: target })
+    case 'edit': return t('Edited {what}', { what: target })
+    case 'search': return t('Searched {what}', { what: target })
+    case 'web': return t('Looked up {what}', { what: target })
+    case 'ask': return t('Asked {what}', { what: target })
+    default: return doneOnce(deed)
+  }
 }
