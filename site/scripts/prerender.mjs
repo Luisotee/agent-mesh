@@ -1,6 +1,7 @@
 // Writes each page's HTML into the build, so that its text is there before (and without) any script: English at the
 // root, each other language in a folder of its own, with a sitemap. Then the agent install page (install.md) from
 // docs/install.md.
+import { createHash } from "node:crypto"
 import { existsSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { installPage } from "./install-doc.mjs"
@@ -15,6 +16,13 @@ const alternates = (path) => (tags.length < 2 ? [] : [...tags.map((t) => [t, add
 
 const shells = { "index.html": await readFile(new URL("index.html", dist), "utf8"), "privacy.html": await readFile(new URL("privacy.html", dist), "utf8") }
 for (const [name, shell] of Object.entries(shells)) if (!shell.includes("<!--page-->")) throw new Error(`${name} has no place for the page`)
+// Browsers keep enter.js for hours, and the page and it change together: its address carries what it holds.
+const enter = createHash("sha256").update(await readFile(new URL("site/enter.js", dist))).digest("hex").slice(0, 10)
+for (const name of Object.keys(shells)) {
+  const versioned = shells[name].replace(/(<script src="[^"]*\/enter\.js)"/, `$1?v=${enter}"`)
+  if (versioned === shells[name]) throw new Error(`${name} does not load enter.js`)
+  shells[name] = versioned
+}
 const catalog = async (tag) => (tag === "en" ? {} : JSON.parse(await readFile(new URL(`../../shared/lang/${tag}.json`, import.meta.url), "utf8")))
 const english = render("en", {}).meta
 
@@ -29,9 +37,7 @@ for (const tag of tags) {
     let out = shells[name]
     if (tag === "en") {
       // public/site/enter.js sends a visitor of the English pages on to their language: these are the ones there are.
-      const script = /<script src="[^"]*\/enter\.js"/
-      if (!script.test(out)) throw new Error(`${name} does not load enter.js`)
-      out = out.replace(script, (found) => `${found} data-languages="${tags}"`)
+      out = out.replace(/<script src="[^"]*\/enter\.js\?v=\w+"/, (found) => `${found} data-languages="${tags}"`)
     } else {
       // The shell is English: its head is rewritten, and its files are one folder up.
       out = out.replace('<html lang="en">', `<html lang="${tag}">`).replaceAll('="./', '="../')
