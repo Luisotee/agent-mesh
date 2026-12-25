@@ -17,6 +17,7 @@ import { TerminalSession, type TermState } from '@/terminal/session'
 import { activeTheme, monoStack, onThemeChange } from '@/theme'
 import { useCoarsePointer } from '@/viewport'
 import { cn } from '@/lib/utils'
+import { t } from '@/lang'
 
 const encoder = new TextEncoder()
 
@@ -28,24 +29,30 @@ export function clampSize(cols: number, rows: number): { cols: number; rows: num
 
 export function sharedSize(host: { cols: number; rows: number } | undefined, local: { cols: number; rows: number }): string {
   if (!host || (host.cols >= local.cols && host.rows >= local.rows)) return ''
-  return `${host.cols}×${host.rows}, as another client has it`
+  return t('{cols}×{rows}, as another client has it', { cols: host.cols, rows: host.rows })
 }
 
 export function termStatus(s: TermState): string {
   switch (s.kind) {
     case 'connecting':
-      return 'Connecting…'
+      return t('Connecting…')
     case 'replaying':
-      return 'Catching up…'
+      return t('Catching up…')
     case 'live':
-      return s.input ? 'Live' : 'Live, read only'
+      return s.input ? t('Live') : t('Live, read only')
     case 'reconnecting':
-      return `Reconnecting (${s.error})`
+      return t('Reconnecting ({error})', { error: s.error })
     case 'exited':
-      return s.signal ? `Exited on signal ${s.signal}` : `Exited with code ${s.exitCode}`
+      return s.signal ? t('Exited on signal {signal}', { signal: s.signal }) : t('Exited with code {code}', { code: s.exitCode })
     case 'closed':
-      return `Closed: ${s.message}`
+      return t('Closed: {message}', { message: s.message })
   }
+}
+
+function statusLine(s: TermState, shared: string, sending: boolean): string {
+  const base = termStatus(s)
+  const withShared = shared && s.kind === 'live' ? t('{status} ({shared})', { status: base, shared }) : base
+  return sending ? t('{status}, storing a file…', { status: withShared }) : withShared
 }
 
 /**
@@ -77,14 +84,14 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
   const files = useRef<(files: File[]) => void>(undefined)
   files.current = (list) => {
     if (!agentId) return
-    if (!(state.kind === 'live' && state.input)) return app.notify('This terminal takes no typing, so a file can\'t be pasted into it.', 'error')
+    if (!(state.kind === 'live' && state.input)) return app.notify(t('This terminal takes no typing, so a file can\'t be pasted into it.'), 'error')
     void (async () => {
       setSending(true)
       try {
         for (const f of list) {
           const problem = attachProblem(f)
           if (problem) {
-            app.notify(`${f.name || 'The file'}: ${problem}`, 'error')
+            app.notify(t('{name}: {problem}', { name: f.name || t('The file'), problem }), 'error')
             continue
           }
           const res = await addAttachment(host.client, agentId, attachName(f), new Uint8Array(await f.arrayBuffer()))
@@ -107,7 +114,7 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const t = new Terminal({
+    const xt = new Terminal({
       fontFamily: monoStack(activeTheme),
       fontSize: 13,
       cursorBlink: true,
@@ -117,18 +124,18 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
     })
     const f = new FitAddon()
     const s = new SearchAddon()
-    t.loadAddon(f)
-    t.loadAddon(s)
-    t.loadAddon(new WebLinksAddon((_e, url) => window.platform.openExternal(url)))
-    t.open(el)
-    term.current = t
+    xt.loadAddon(f)
+    xt.loadAddon(s)
+    xt.loadAddon(new WebLinksAddon((_e, url) => window.platform.openExternal(url)))
+    xt.open(el)
+    term.current = xt
     // Paste and copy keys: xterm would send Ctrl+V and Ctrl+C to the program. Returning false leaves the key to the browser, whose paste
     // event xterm then takes (`terminalKey` says which keys, and where).
-    t.attachCustomKeyEventHandler((e) => {
-      const what = terminalKey(e, { shell: !!shellId || !!loginId, selection: t.hasSelection() })
+    xt.attachCustomKeyEventHandler((e) => {
+      const what = terminalKey(e, { shell: !!shellId || !!loginId, selection: xt.hasSelection() })
       if (what === 'copy') {
         e.preventDefault()
-        void app.copyText(t.getSelection(), 'the selection')
+        void app.copyText(xt.getSelection(), t('the selection'))
       }
       return what === undefined
     })
@@ -136,12 +143,12 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
     const onPaste = (e: ClipboardEvent) => {
       const list = pastedFiles(e.clipboardData)
       // Only what is typed into the terminal: the find box takes its own paste.
-      if (list.length === 0 || !agentId || !t.element?.contains(e.target as Node)) return
+      if (list.length === 0 || !agentId || !xt.element?.contains(e.target as Node)) return
       e.preventDefault()
       e.stopPropagation()
       files.current?.(list)
     }
-    const hasFiles = (e: DragEvent) => !!agentId && !!e.dataTransfer?.types.includes('Files') && !!t.element?.contains(e.target as Node)
+    const hasFiles = (e: DragEvent) => !!agentId && !!e.dataTransfer?.types.includes('Files') && !!xt.element?.contains(e.target as Node)
     const onDragOver = (e: DragEvent) => {
       if (hasFiles(e)) e.preventDefault()
     }
@@ -166,11 +173,11 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
       },
       socket: (path, onEvent) => host.openSocket(path, onEvent),
       sink: {
-        write: (d) => t.write(d),
-        reset: () => t.reset(),
+        write: (d) => xt.write(d),
+        reset: () => xt.reset(),
         size: () => {
-          tell(t.cols, t.rows)
-          return { cols: t.cols, rows: t.rows }
+          tell(xt.cols, xt.rows)
+          return { cols: xt.cols, rows: xt.rows }
         },
       },
       onState: (s) => {
@@ -180,15 +187,15 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
       // Looked at when the host says its size, not when this window changes: until the host answers a resize it still has the old size.
       onHostSize: (cols, rows) => setShared(sharedSize({ cols, rows }, sent)),
     })
-    t.onData((d) => {
+    xt.onData((d) => {
       if (ctrlRef.current && /^[a-zA-Z]$/.test(d)) {
         d = String.fromCharCode(d.toUpperCase().charCodeAt(0) & 0x1f)
         setCtrl(false)
       }
       session.input(encoder.encode(d))
     })
-    t.onBinary((d) => session.input(Uint8Array.from(d, (ch) => ch.charCodeAt(0))))
-    t.onResize(({ cols, rows }) => {
+    xt.onBinary((d) => session.input(Uint8Array.from(d, (ch) => ch.charCodeAt(0))))
+    xt.onResize(({ cols, rows }) => {
       session.resize(cols, rows)
       if (canType) tell(cols, rows)
     })
@@ -218,8 +225,8 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
     ro.observe(el)
     // Another theme repaints this terminal in its colours and font.
     const offTheme = onThemeChange((th) => {
-      t.options.theme = th.terminal
-      t.options.fontFamily = monoStack(th)
+      xt.options.theme = th.terminal
+      xt.options.fontFamily = monoStack(th)
       refit()
     })
     return () => {
@@ -230,7 +237,7 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
       clearTimeout(settle)
       ro.disconnect()
       session.dispose()
-      t.dispose()
+      xt.dispose()
       term.current = null
       search.current = null
       refitRef.current = undefined
@@ -251,9 +258,9 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
   }
 
   return (
-    <section ref={root} aria-label="Terminal" className="flex min-h-0 flex-1 flex-col gap-2" hidden={!active}>
+    <section ref={root} aria-label={t('Terminal')} className="flex min-h-0 flex-1 flex-col gap-2" hidden={!active}>
       <div className="flex items-center gap-2 text-xs">
-        <span role="status" data-testid="terminal-status" className="text-muted-foreground">{termStatus(state)}{shared && state.kind === 'live' ? ` (${shared})` : ''}{sending ? ', storing a file…' : ''}</span>
+        <span role="status" data-testid="terminal-status" className="text-muted-foreground">{statusLine(state, shared, sending)}</span>
         <span className="flex-1" />
         {searching ? (
           <form
@@ -263,14 +270,14 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
               find(false)
             }}
           >
-            <Input autoFocus aria-label="Search the terminal" className="h-7 w-48" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <Button size="icon" variant="ghost" className="size-7" aria-label="Previous match" onClick={() => find(true)}><ChevronUp /></Button>
-            <Button size="icon" variant="ghost" className="size-7" aria-label="Next match" type="submit"><ChevronDown /></Button>
+            <Input autoFocus aria-label={t('Search the terminal')} className="h-7 w-48" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <Button size="icon" variant="ghost" className="size-7" aria-label={t('Previous match')} onClick={() => find(true)}><ChevronUp /></Button>
+            <Button size="icon" variant="ghost" className="size-7" aria-label={t('Next match')} type="submit"><ChevronDown /></Button>
             <Button
               size="icon"
               variant="ghost"
               className="size-7"
-              aria-label="Close search"
+              aria-label={t('Close search')}
               onClick={() => {
                 setSearching(false)
                 search.current?.clearDecorations()
@@ -281,7 +288,7 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
             </Button>
           </form>
         ) : (
-          <Button size="sm" variant="ghost" onClick={() => setSearching(true)}><Search /> Search</Button>
+          <Button size="sm" variant="ghost" onClick={() => setSearching(true)}><Search /> {t('Search')}</Button>
         )}
       </div>
       <div ref={box} data-testid="terminal" className="min-h-0 flex-1 overflow-hidden rounded-md border bg-surface p-2" />
@@ -292,18 +299,20 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
 
 /** The keys a phone's keyboard lacks and a terminal needs, shown where the main pointer is a finger. */
 const KEYS: ReadonlyArray<readonly [label: string, data: string, name: string]> = [
-  ['Esc', '\x1b', 'Escape'],
-  ['Tab', '\t', 'Tab'],
-  ['↑', '\x1b[A', 'Up'],
+  ['Esc', '\x1b', 'Escape'], // lang:ok: key names
+  ['Tab', '\t', 'Tab'], // lang:ok: key names
+  ['↑', '\x1b[A', 'Up'], // lang:ok: key names
+  // lang:ok: key names
   ['↓', '\x1b[B', 'Down'],
-  ['←', '\x1b[D', 'Left'],
-  ['→', '\x1b[C', 'Right'],
+  ['←', '\x1b[D', 'Left'], // lang:ok: key names
+  ['→', '\x1b[C', 'Right'], // lang:ok: key names
 ]
 
 function KeyBar({ ctrl, setCtrl, send }: { ctrl: boolean; setCtrl: (on: boolean) => void; send: (data: string) => void }) {
   const key = 'h-10 min-w-11 flex-1 px-2'
   return (
-    <div role="toolbar" aria-label="Terminal keys" className="flex shrink-0 gap-1">
+    <div role="toolbar" aria-label={t('Terminal keys')} className="flex shrink-0 gap-1">
+      {/* lang:ok: key name */}
       <Button variant={ctrl ? 'default' : 'secondary'} aria-pressed={ctrl} className={cn(key)} onMouseDown={(e) => e.preventDefault()} onClick={() => setCtrl(!ctrl)}>Ctrl</Button>
       {KEYS.map(([label, data, name]) => (
         // The keys never take the focus from the terminal, so the on-screen keyboard stays up.

@@ -1,6 +1,7 @@
 import type { GetAgentChangesResponse, IgnoredEntry, PlanItem } from './gen/agentmesh/v1/mesh_pb'
 import type { Agent } from './gen/agentmesh/v1/types_pb'
 import { AgentRole } from './gen/agentmesh/v1/types_pb'
+import { t, tn, tr } from '@/lang'
 
 /** What the side panel says of an agent's work: its plan, its context, and what its worktree holds. Nothing here asks the host for anything. */
 
@@ -14,11 +15,11 @@ const k = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n % 1_000_
 
 /** The context a conversation holds, against the model's window: "128k of 200k tokens (64%)"; nothing while the host doesn't know. */
 export function contextMeter(tokens: bigint | number, window: bigint | number): { pct: number; text: string } | undefined {
-  const t = Number(tokens)
+  const used = Number(tokens)
   const w = Number(window)
-  if (!(t > 0) || !(w > 0)) return undefined
-  const pct = Math.min(100, Math.round((t / w) * 100))
-  return { pct, text: `${k(t)} of ${k(w)} tokens (${pct}%)` }
+  if (!(used > 0) || !(w > 0)) return undefined
+  const pct = Math.min(100, Math.round((used / w) * 100))
+  return { pct, text: t('{used} of {window} tokens ({pct}%)', { used: k(used), window: k(w), pct }) }
 }
 
 /** A size as the meter says it: 84k, 1.2M. */
@@ -37,22 +38,20 @@ export function contextTone(tokens: number, window: number, marks: number[]): 'o
   return tokens >= first ? 'warn' : 'ok'
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-
 /** One line for what the worktree holds: "2 files uncommitted · 1 commit not pushed", or that it is all on a remote. */
 export function changeSummary(c: GetAgentChangesResponse): string {
-  if (!c.available) return c.reason || 'Nothing to read.'
+  if (!c.available) return tr(c.reason) || t('Nothing to read.')
   const parts: string[] = []
-  if (c.uncommitted > 0) parts.push(`${plural(c.uncommitted, 'file')} uncommitted`)
-  if (c.unpushed > 0) parts.push(`${plural(c.unpushed, 'commit')} not pushed`)
-  if (parts.length === 0) parts.push(c.commits > 0 || c.files.length > 0 ? 'everything is committed and pushed' : 'no changes yet')
+  if (c.uncommitted > 0) parts.push(tn('{n} file uncommitted', '{n} files uncommitted', c.uncommitted))
+  if (c.unpushed > 0) parts.push(tn('{n} commit not pushed', '{n} commits not pushed', c.unpushed))
+  if (parts.length === 0) parts.push(c.commits > 0 || c.files.length > 0 ? t('everything is committed and pushed') : t('no changes yet'))
   return parts.join(' · ')
 }
 
 const size = (n: bigint | number, partial: boolean): string => {
   const b = Number(n)
   const text = b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(1)} GB` : b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : b >= 1 << 10 ? `${Math.round(b / (1 << 10))} KB` : `${b} B`
-  return partial ? `at least ${text}` : text
+  return partial ? t('at least {size}', { size: text }) : text
 }
 
 /** The git-ignored files archiving would delete, one line each ("node_modules/ (212.4 MB)") and how many more the host did not list. */
@@ -68,9 +67,9 @@ export function ignoredLines(c: GetAgentChangesResponse): { lines: { path: strin
  */
 export function archiveAdvice(c: GetAgentChangesResponse | undefined): { blocked?: string; warn?: string } {
   if (!c) return {}
-  if (!c.available) return { blocked: `Its work can't be read (${c.reason || 'git would not say'}), so nothing is archived on a guess.` }
-  if (c.uncommitted > 0) return { blocked: `${plural(c.uncommitted, 'file')} ${c.uncommitted === 1 ? 'has' : 'have'} uncommitted changes. Commit or discard ${c.uncommitted === 1 ? 'it' : 'them'} first: archiving never deletes uncommitted work.` }
-  if (c.unpushed > 0) return { warn: `${plural(c.unpushed, 'commit')} on its branch ${c.unpushed === 1 ? 'is' : 'are'} on no remote. The branch is kept, on this machine only: push it first if it matters.` }
+  if (!c.available) return { blocked: t('Its work can\'t be read ({why}), so nothing is archived on a guess.', { why: tr(c.reason) || t('git would not say') }) }
+  if (c.uncommitted > 0) return { blocked: tn('{n} file has uncommitted changes. Commit or discard it first: archiving never deletes uncommitted work.', '{n} files have uncommitted changes. Commit or discard them first: archiving never deletes uncommitted work.', c.uncommitted) }
+  if (c.unpushed > 0) return { warn: tn('{n} commit on its branch is on no remote. The branch is kept, on this machine only: push it first if it matters.', '{n} commits on its branch are on no remote. The branch is kept, on this machine only: push it first if it matters.', c.unpushed) }
   return {}
 }
 

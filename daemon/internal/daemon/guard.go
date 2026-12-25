@@ -124,9 +124,10 @@ func capShared(ctx context.Context) []string {
 // host already over it. The memory floor still counts.
 const capReplaces = "*"
 
-// withCapReplacing marks ctx for a launch that takes another agent's place in `caps.agents` (capReplaces).
-func withCapReplacing(ctx context.Context) context.Context {
-	return withCapShared(ctx, []string{capReplaces})
+// withCapReplacing marks ctx for a launch that takes the place of a running agent (its predecessor, which retires as
+// it takes over): in `caps.agents` (capReplaces) and on its local engine (seatFromCtxKey).
+func withCapReplacing(ctx context.Context, predecessor string) context.Context {
+	return context.WithValue(withCapShared(ctx, []string{capReplaces}), seatFromCtxKey{}, predecessor)
 }
 
 // capGuard refuses a launch that would add an agent process past the cap (`caps.agents`; agents still starting

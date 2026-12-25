@@ -5,6 +5,7 @@ use crate::parts::Tip as _;
 use agent_mesh_client::launch::attachments_refused;
 use agent_mesh_client::lists::has_stopped;
 use agent_mesh_client::proto::{Agent, AgentPhase, AgentRole, AgentState, InterruptAgentRequest, ResumeAgentRequest};
+use agent_mesh_client::{lang, t};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputEvent, TextareaState};
@@ -118,8 +119,8 @@ impl Shell {
                 .pt(px(6.))
                 .text_color(Rail::of(cx).needtx)
                 .child(parts::icon(IconName::TriangleAlert, 16.).mt(px(6.)))
-                .child(div().flex_1().min_w_0().pt(px(4.)).child(why))
-                .child(tool("close-failed", IconName::X, "Close the error", cx).on_click(cx.listener(move |this, _, _, cx| {
+                .child(div().flex_1().min_w_0().pt(px(4.)).child(lang::tr(&why).into_owned()))
+                .child(tool("close-failed", IconName::X, t!("Close the error"), cx).on_click(cx.listener(move |this, _, _, cx| {
                     this.failed.remove(&key);
                     cx.notify();
                 })))
@@ -148,7 +149,7 @@ impl Shell {
         self.failed.remove(&agent);
         // A command is the whole message: the lines of files ahead of it would make it text.
         if text.starts_with('/') && self.has_files(&agent) {
-            self.failed.insert(agent, "A command takes no files: take them off first.".into());
+            self.failed.insert(agent, t!("A command takes no files: take them off first.").into());
             cx.notify();
             return;
         }
@@ -169,7 +170,7 @@ impl Shell {
                 let _ = this.update_in(cx, |this, window, cx| {
                     input.update(cx, |input, cx| input.set_value(text, window, cx));
                     this.give_back(&agent, tiles);
-                    this.failed.insert(agent, format!("Not sent: {}", kit::reason(&e.message)));
+                    this.failed.insert(agent, t!("Not sent: {why}", why = kit::reason(&e.message)));
                     cx.notify();
                 });
             }
@@ -193,8 +194,8 @@ impl Shell {
                 this.stopping.remove(&agent);
                 match answer {
                     Ok(a) if a.stopped => {}
-                    Ok(_) => _ = this.unstopped.insert(agent, "Esc is sent, but it hasn\u{2019}t stopped yet: see its terminal.".into()),
-                    Err(e) => _ = this.unstopped.insert(agent, format!("Not stopped: {}", kit::reason(&e.message))),
+                    Ok(_) => _ = this.unstopped.insert(agent, t!("Esc is sent, but it hasn\u{2019}t stopped yet: see its terminal.").into()),
+                    Err(e) => _ = this.unstopped.insert(agent, t!("Not stopped: {why}", why = kit::reason(&e.message))),
                 }
                 cx.notify();
             });
@@ -208,7 +209,7 @@ impl Shell {
         let call = slot.host.api().resume_agent(ResumeAgentRequest { agent: agent.to_owned(), ..Default::default() });
         kit::act(call, window, cx, |_, answer, window, cx| {
             if !answer.notes.is_empty() {
-                window.toast(Toast::said(answer.notes.join(" ")), cx);
+                window.toast(Toast::said(answer.notes.iter().map(|note| lang::tr(note)).collect::<Vec<_>>().join(" ")), cx);
             }
         });
     }
@@ -219,12 +220,12 @@ impl Shell {
         let line = || h_flex().w_full().items_center().gap(px(10.)).px(px(6.)).pt(px(8.)).text_size(px(14.));
         if has_stopped(agent) {
             let id = agent.id.clone();
-            let button = kit::button("resume", "Resume", Some(IconName::Play), cx).on_click(cx.listener(move |this, _, window, cx| this.resume(&id, window, cx)));
-            let says = "It has stopped. A message brings it back where it was.";
+            let button = kit::button("resume", t!("Resume"), Some(IconName::Play), cx).on_click(cx.listener(move |this, _, window, cx| this.resume(&id, window, cx)));
+            let says = t!("It has stopped. A message brings it back where it was.");
             return Some(line().text_color(rail.muted).child(div().flex_1().min_w_0().child(says)).child(button).into_any_element());
         }
         if self.stopping.contains(&agent.id) {
-            return Some(line().text_color(rail.muted).child("Stopping\u{2026}").into_any_element());
+            return Some(line().text_color(rail.muted).child(t!("Stopping\u{2026}")).into_any_element());
         }
         if !can_stop(agent) {
             self.unstopped.remove(&agent.id);
@@ -238,14 +239,14 @@ impl Shell {
         let operator = self.nav.page == Page::Operator;
         let lead = !operator && self.nav.agent.is_none();
         let placeholder = match (operator, lead) {
-            (true, _) => "Message the operator",
-            (_, true) => "Message the lead",
+            (true, _) => t!("Message the operator"),
+            (_, true) => t!("Message the lead"),
             _ => match agent.role() {
-                AgentRole::Reviewer => "Message this reviewer",
-                AgentRole::Asker => "Message this asker",
-                AgentRole::Researcher => "Message this researcher",
-                _ if agent.phase() == AgentPhase::Planning => "Message this planner",
-                _ => "Message this builder",
+                AgentRole::Reviewer => t!("Message this reviewer"),
+                AgentRole::Asker => t!("Message this asker"),
+                AgentRole::Researcher => t!("Message this researcher"),
+                _ if agent.phase() == AgentPhase::Planning => t!("Message this planner"),
+                _ => t!("Message this builder"),
             },
         };
         self.composer(&agent.id, placeholder, window, cx)
@@ -281,22 +282,22 @@ impl Shell {
             .children(filled)
             .child(mic)
             .when(attachable, |el| {
-                let button = tool("attach", IconName::Paperclip, "Attach a file", cx);
+                let button = tool("attach", IconName::Paperclip, t!("Attach a file"), cx);
                 el.child(self.attach_button(files.clone(), button, cx))
             })
             .child(if stop {
                 let id = agent.id.clone();
                 parts::plain("stop", 10., Some(rail.soft), cx)
-                    .accessibility_label("Stop")
-                    .tip(if key.is_empty() { "Stop its turn".to_owned() } else { format!("Stop its turn ({key})") })
+                    .accessibility_label(t!("Stop"))
+                    .tip(if key.is_empty() { t!("Stop its turn").to_owned() } else { t!("Stop its turn ({key})", key = key) })
                     .size(px(34.))
                     .disabled(self.stopping.contains(&agent.id))
                     .on_click(cx.listener(move |this, _, _, cx| this.stop_turn(id.clone(), cx)))
                     .child(div().size(px(12.)).rounded(px(3.)).bg(rail.fg))
             } else {
                 parts::plain("send", 10., Some(rail.accent), cx)
-                    .accessibility_label("Send")
-                    .tip("Send (Enter)")
+                    .accessibility_label(t!("Send"))
+                    .tip(t!("Send (Enter)"))
                     .size(px(34.))
                     .on_click(cx.listener(move |this, _, window, cx| this.send_draft(&send, false, window, cx)))
                     .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg))

@@ -720,7 +720,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			}
 			// Whatever the message is and whoever it is for (a root too): it may resume or reopen the agent, which
 			// reads OpenCode's model costs for `repos.no_free_models` (checkKept).
-			d.warmOpenCodeModels(ctx, to.Kind)
+			d.warmKept(ctx, to)
 			if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK && req.Msg.To != "parent" && to.Role != v1.AgentRole_AGENT_ROLE_ROOT {
 				d.warmUsage(ctx, r, to.Kind, to.Account, agyResolveKey{model: to.Model, effort: to.Effort})
 			}
@@ -831,8 +831,8 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				if run, rerr := r2.GetRun(cur.RunId); rerr == nil && run.Status == v1.RunStatus_RUN_STATUS_OPEN {
 					okReserve := true
 					if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK && cur.Role != v1.AgentRole_AGENT_ROLE_ROOT {
-						model, effort, _ := target(cur)
-						okReserve = d.reserveCheck(r2, cur.RunId, cur.Kind, cur.Account, model, effort, "", d.reviewWork(r2, cur, req.Msg.Body)) == nil
+						on := d.comesBackOn(r2, cur)
+						okReserve = d.reserveCheck(r2, cur.RunId, cur.Kind, on.account, on.model, on.effort, "", d.reviewWork(r2, cur, req.Msg.Body)) == nil
 					}
 					if okReserve &&
 						d.hasProcessOnSessionOrWorktree(r2, cur) == nil &&
@@ -930,7 +930,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				if asked, err = d.collectingRef(t.Reader, self, to); err != nil {
 					return err
 				}
-				if asked == nil && req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE {
+				if asked == nil && (req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE || req.Msg.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
 					reporter = self
 				}
 			}
@@ -972,8 +972,8 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			return invalid("--re names the task a report answers: only a plan, question, done or failed to your parent takes it")
 		}
 		if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK && to.Role != v1.AgentRole_AGENT_ROLE_ROOT && !req.Msg.Plan {
-			model, effort, _ := target(to)
-			if err := d.reserveCheck(t.Reader, to.RunId, to.Kind, to.Account, model, effort, "sending a task to "+to.Name, d.reviewWork(t.Reader, to, req.Msg.Body)); err != nil {
+			on := d.comesBackOn(t.Reader, to)
+			if err := d.reserveCheck(t.Reader, to.RunId, to.Kind, on.account, on.model, on.effort, "sending a task to "+to.Name, d.reviewWork(t.Reader, to, req.Msg.Body)); err != nil {
 				return err
 			}
 		}
@@ -1220,7 +1220,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return err
 			}
 		} else if reporter != nil {
-			if err := recordSingleAnswer(t, reporter, to); err != nil {
+			if err := recordSingleReport(t, reporter, to, req.Msg.Type, req.Msg.Body); err != nil {
 				return err
 			}
 		}

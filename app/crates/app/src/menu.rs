@@ -5,6 +5,7 @@ use crate::parts::Tip as _;
 use crate::toast::Toasting as _;
 use agent_mesh_client::lists::has_stopped;
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState, MessageType, RenameRunRequest, RetireAgentRequest, SendMessageRequest, SetLanguageRequest, StartSetupRequest};
+use agent_mesh_client::{en, lang, t};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -18,8 +19,17 @@ use crate::shell::Shell;
 use crate::theme::Rail;
 use agent_mesh_client::words::short_name;
 
-const LANGUAGES: [(&str, &str); 9] =
-    [("en", "English"), ("pt", "Portuguese"), ("es", "Spanish"), ("fr", "French"), ("de", "German"), ("it", "Italian"), ("ja", "Japanese"), ("zh", "Chinese"), ("auto", "Auto-detect")];
+const LANGUAGES: [(&str, &str); 9] = [
+    ("en", en!("English")),
+    ("pt", en!("Portuguese")),
+    ("es", en!("Spanish")),
+    ("fr", en!("French")),
+    ("de", en!("German")),
+    ("it", en!("Italian")),
+    ("ja", en!("Japanese")),
+    ("zh", en!("Chinese")),
+    ("auto", en!("Auto-detect")),
+];
 
 impl Shell {
     pub(crate) fn render_more(&mut self, agent: &Agent, lead: bool, cx: &mut Context<Self>) -> AnyElement {
@@ -31,8 +41,8 @@ impl Shell {
         let split = self.splits();
         let (adopted, stopped, limited) = (agent.adopted_pid != 0, has_stopped(agent), agent.state() == AgentState::Limited);
         parts::plain("more", 10., Some(rail.soft), cx)
-            .accessibility_label("More")
-            .tip("More")
+            .accessibility_label(t!("More"))
+            .tip(t!("More"))
             .size(px(38.))
             .child(parts::icon(IconName::Ellipsis, 18.).text_color(rail.fg))
             .dropdown_menu(move |menu, window, cx| {
@@ -43,10 +53,10 @@ impl Shell {
                 let menu = menu
                     .separator()
                     .item(entry(Act::Split, cx).checked(split))
-                    .submenu_with_icon(Some(Icon::new(IconName::Languages).text_color(Rail::of(cx).muted)), "Message language", window, cx, move |menu, _, _| {
+                    .submenu_with_icon(Some(Icon::new(IconName::Languages).text_color(Rail::of(cx).muted)), t!("Message language"), window, cx, move |menu, _, _| {
                         LANGUAGES.iter().fold(menu, |menu, &(code, name)| {
                             let (me, id) = (languages_me.clone(), languages_id.clone());
-                            menu.item(PopupMenuItem::new(name).checked(current == code).on_click(move |_, window, cx| {
+                            menu.item(PopupMenuItem::new(lang::tr(name).into_owned()).checked(current == code).on_click(move |_, window, cx| {
                                 let _ = me.update(cx, |this, cx| {
                                     let Some(slot) = this.slot() else { return };
                                     let call = slot.host.api().set_language(SetLanguageRequest { agent: id.clone(), language: code.to_owned(), ..Default::default() });
@@ -69,8 +79,8 @@ impl Shell {
         let rail = Rail::of(cx);
         let agent = agent.to_owned();
         parts::plain("clear", 10., Some(rail.soft), cx)
-            .accessibility_label("Start over")
-            .tip("Start over")
+            .accessibility_label(t!("Start over"))
+            .tip(t!("Start over"))
             .size(px(38.))
             .child(parts::icon(IconName::Eraser, 18.).text_color(rail.fg))
             .on_click(cx.listener(move |this, _, window, cx| this.ask_start_over(agent.clone(), window, cx)))
@@ -81,7 +91,7 @@ impl Shell {
         let me = cx.weak_entity();
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (me, agent) = (me.clone(), agent.clone());
-            dialog.title("Start the operator over?").description("This chat ends and a new one starts.").confirm().ok_text("Start over").on_ok(move |_, window, cx| {
+            dialog.title(t!("Start the operator over?")).description(t!("This chat ends and a new one starts.")).confirm().ok_text(t!("Start over")).on_ok(move |_, window, cx| {
                 let _ = me.update(cx, |this, cx| this.restart_operator(agent.clone(), window, cx));
                 true
             })
@@ -90,17 +100,24 @@ impl Shell {
 
     fn restart_operator(&mut self, agent: String, window: &mut Window, cx: &mut Context<Self>) {
         let Some(api) = self.slot().map(|s| s.host.api().clone()) else { return };
+        let fresh = self.host_can("setup_fresh");
         self.operator_starting = true;
         cx.spawn_in(window, async move |this, cx| {
             let answer = async {
-                api.retire_agent(RetireAgentRequest { agent, ..Default::default() }).await?;
-                api.start_setup(StartSetupRequest::default()).await
+                if !fresh {
+                    // An older host: the best it can do.
+                    api.retire_agent(RetireAgentRequest { agent, ..Default::default() }).await?;
+                }
+                api.start_setup(StartSetupRequest { fresh, ..Default::default() }).await
             }
             .await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.operator_starting = false;
                 match answer {
-                    Ok(started) => this.adopt_setup(started.run.map(|r| r.id)),
+                    Ok(started) => {
+                        this.say_note(&started.note, window, cx);
+                        this.adopt_setup(started);
+                    }
                     Err(e) => window.toast(kit::failed(&e.message), cx),
                 }
                 cx.notify();
@@ -126,20 +143,20 @@ impl Shell {
         let tiers: Vec<(String, String)> = tiers.into_iter().map(|t| (t.to_owned(), t.to_owned())).collect();
         let task = move |v: &kit::Values| worker && v.raw("type") == "task";
         let form = FormSpec {
-            title: format!("Message {}", short_name(agent)),
+            title: t!("Message {name}", name = short_name(agent)),
             about: "",
-            verb: "Send",
+            verb: t!("Send"),
             fields: vec![
-                Field::segments("type", "Kind", &[("task", "Task"), ("answer", "Answer"), ("info", "Info")], "task"),
-                Field::switch("plan", "Plan first", false).when(task),
-                Field::pick("tier", "Planning tier", tiers).at(at).when(move |v| task(v) && v.on("plan")),
-                Field::text("body", "Message", 5, ""),
+                Field::segments("type", t!("Kind"), &[("task", t!("Task")), ("answer", t!("Answer")), ("info", t!("Info"))], "task"),
+                Field::switch("plan", t!("Plan first"), false).when(task),
+                Field::pick("tier", t!("Planning tier"), tiers).at(at).when(move |v| task(v) && v.on("plan")),
+                Field::text("body", t!("Message"), 5, ""),
             ],
         };
         let save = move |v: &kit::Values| {
             let body = v.text("body");
             if body.is_empty() {
-                return Err("Write the message first".into());
+                return Err(t!("Write the message first").into());
             }
             let kind = match v.raw("type") {
                 "answer" => MessageType::Answer,
@@ -153,7 +170,7 @@ impl Shell {
         kit::open_form(form, window, cx, save, |answer, window, cx| {
             // It is stored either way: the form is closed, so that a second Send can't store it twice.
             if !answer.resume_error.is_empty() {
-                window.toast(kit::failed(&format!("Sent, but it couldn\u{2019}t be brought back: {}", answer.resume_error)), cx);
+                window.toast(kit::failed(&t!("Sent, but it couldn\u{2019}t be brought back: {why}", why = answer.resume_error)), cx);
             }
         });
     }
@@ -164,7 +181,7 @@ impl Shell {
         let me = cx.weak_entity();
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (me, run, input) = (me.clone(), run.clone(), input.clone());
-            dialog.title("Rename").description(Input::new(&input).aria_label("Title")).confirm().ok_text("Rename").on_ok(move |_, window, cx| {
+            dialog.title(t!("Rename")).description(Input::new(&input).aria_label(t!("Title"))).confirm().ok_text(t!("Rename")).on_ok(move |_, window, cx| {
                 let title = input.read(cx).value().trim().to_owned();
                 if title.is_empty() {
                     return false;

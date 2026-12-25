@@ -7,6 +7,7 @@ import { createHostedApi } from './web/hosted'
 // The hosted web client's entry (hosted.html, `pnpm build:hosted`): the same app as web-main.tsx, whose hosts are
 // reached through their relay by the WebAssembly client (web/hosted.ts), not the origin that served the page.
 watchInstall()
+// lang:ok: font descriptors
 const fonts = Promise.all(['15px "Onest Variable"', '700 15px "Onest Variable"', '13px "JetBrains Mono Variable"'].map((f) => document.fonts.load(f)))
 void Promise.race([fonts, new Promise((r) => setTimeout(r, 1000))])
   .catch(() => {})

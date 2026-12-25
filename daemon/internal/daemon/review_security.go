@@ -278,7 +278,7 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 			return reviewerPick{}, k + " is " + reason
 		}
 		if model != "" {
-			return d.pinnedPick(r, k, model, top, off, runID, false, false)
+			return d.pinnedPick(r, k, model, top, off, runID, false)
 		}
 		if ok, why := d.kindAvailableJob(r, k, tier, top, off, "review_risky", runID); !ok {
 			if why != "" {

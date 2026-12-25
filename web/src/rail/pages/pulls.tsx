@@ -8,6 +8,7 @@ import type { HostRuntime } from '@/model'
 import { useLists } from '../use'
 import { openForm } from './form'
 import { Blank, Btn, Column, Group, Page, Row, RowsSkeleton, Section, Tag, useAct, usePageHost, useReadOnly, useUnreached } from './kit'
+import { t } from '@/lang'
 
 const isOpen = (p: PullRequest) => p.state !== 'merged' && p.state !== 'closed'
 export interface Pull { p: PullRequest; agentId: string; agent: string }
@@ -34,18 +35,18 @@ function List({ host, runs }: { host: HostRuntime; runs?: string[] }) {
   const synced = useHostState(host, (s) => s.synced)
   const byAgent = useHostState(host, (s) => s.pullRequests)
   const agents = useHostState(host, (s) => s.agents)
-  const problem = useHostState(host, (s) => (s.githubProblem === '' ? '' : s.githubProblem === 'no_gh' ? 'The host has no GitHub CLI (gh), so pull requests can’t be read' : 'The host’s GitHub CLI is not logged in: run gh auth login there'))
+  const problem = useHostState(host, (s) => (s.githubProblem === '' ? '' : s.githubProblem === 'no_gh' ? t('The host has no GitHub CLI (gh), so pull requests can’t be read') : t('The host’s GitHub CLI is not logged in: run gh auth login there')))
   if (unreached) return <>{unreached}</>
   if (!synced) return <Column><RowsSkeleton /></Column>
   const all = Object.values(byAgent)
     .filter((a) => !runs || runs.includes(agents[a.agentId]?.runId ?? ''))
     .flatMap((a) => a.pullRequests.map((p): Pull => ({ p, agentId: a.agentId, agent: a.agentName })))
     .sort((a, b) => Number(b.p.number - a.p.number))
-  if (all.length === 0) return <Blank icon={GitPullRequest}>{problem || 'No pull request from the runs here'}</Blank>
+  if (all.length === 0) return <Blank icon={GitPullRequest}>{problem || t('No pull request from the runs here')}</Blank>
   return (
     <Column>
       {problem && <p className="rounded-[14px] bg-needbg px-4 py-3 text-[15px]">{problem}</p>}
-      {([['Open', all.filter((x) => isOpen(x.p))], ['Merged and closed', all.filter((x) => !isOpen(x.p))]] as const).map(([title, list]) => list.length > 0 && (
+      {([[t('Open', 'state'), all.filter((x) => isOpen(x.p))], [t('Merged and closed'), all.filter((x) => !isOpen(x.p))]] as const).map(([title, list]) => list.length > 0 && (
         <Section key={title} name={title} count={list.length}><Group>{list.map((x) => <PullRow key={`${x.agentId}/${x.p.url || x.p.number}`} host={host} {...x} />)}</Group></Section>
       ))}
     </Column>
@@ -61,12 +62,12 @@ export function PullRow({ host, p, agentId, agent }: { host: HostRuntime } & Pul
   const repo = p.url.split('/').at(-3) ?? ''
   const checks = p.checks.toLowerCase()
   const comment = () => openForm({
-    title: `Comment for ${agent}`, verb: 'Send', fields: [{ key: 'body', label: 'What to change', kind: 'text', rows: 6 }],
+    title: t('Comment for {agent}', { agent }), verb: t('Send'), fields: [{ key: 'body', label: t('What to change'), kind: 'text', rows: 6 }],
     // A comment goes to the agent that wrote the pull request, as a task: it works in the same conversation, on the same branch.
     run: async (v) => {
-      if (!v.text('body')) throw new Error('Write a comment.')
-      await sendMessage(host.client, agentId, MessageType.TASK, `Comment on ${p.url || `PR #${p.number}`}:\n\n${v.text('body')}`)
-      app.notify('Comment sent')
+      if (!v.text('body')) throw new Error(t('Write a comment.'))
+      await sendMessage(host.client, agentId, MessageType.TASK, `Comment on ${p.url || `PR #${p.number}`}:\n\n${v.text('body')}`) /* lang:ok: read by the agent */
+      app.notify(t('Comment sent'))
     },
   })
   return (
@@ -74,17 +75,18 @@ export function PullRow({ host, p, agentId, agent }: { host: HostRuntime } & Pul
       mark={<Icon aria-hidden className={cn(p.state === 'merged' ? 'text-state-done' : p.state === 'closed' && 'text-destructive')} />}
       name={`#${p.number} ${p.headRef || repo}`} lines={[[repo, agent].filter(Boolean).join(', ')]}
       chips={<>
-        {p.draft && <Tag>draft</Tag>}
-        {checks && checks !== 'none' && <Tag tone={checks.includes('fail') ? 'failed' : /pass|success/.test(checks) ? 'done' : undefined}>checks {checks}</Tag>}
+        {p.draft && <Tag>{t('draft')}</Tag>}
+        {checks && checks !== 'none' && <Tag tone={checks.includes('fail') ? 'failed' : /pass|success/.test(checks) ? 'done' : undefined}>{t('checks {checks}', { checks })}</Tag>}
         {p.reviewClass && p.reviewClass !== 'normal' && <Tag>{p.reviewClass}</Tag>}
-        {p.held && <Tag tone="need">held</Tag>}
+        {p.held && <Tag tone="need">{t('held')}</Tag>}
       </>}
       actions={<>
         {!locked && isOpen(p) && <>
-          <Btn icon={MessageSquare} aria-label={`Comment on pull request ${p.number}`} onClick={comment}>Comment</Btn>
-          <Btn icon={p.held ? Play : Pause} disabled={busy} aria-label={`${p.held ? 'Release' : 'Hold'} pull request ${p.number}`} onClick={() => act(() => holdPullRequest(host.client, p.url, p.held))}>{p.held ? 'Release' : 'Hold'}</Btn>
+          <Btn icon={MessageSquare} aria-label={t('Comment on pull request {n}', { n: p.number })} onClick={comment}>{t('Comment')}</Btn>
+          <Btn icon={p.held ? Play : Pause} disabled={busy} aria-label={p.held ? t('Release pull request {n}', { n: p.number }) : t('Hold pull request {n}', { n: p.number })} onClick={() => act(() => holdPullRequest(host.client, p.url, p.held))}>{p.held ? t('Release') : t('Hold')}</Btn>
         </>}
-        {/^https:\/\//.test(p.url) && <a href={p.url} target="_blank" rel="noreferrer" aria-label={`Open pull request ${p.number} on GitHub`} className="inline-flex h-[34px] items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><ExternalLink aria-hidden className="size-4" />GitHub</a>}
+        {/* lang:ok: a product name */}
+        {/^https:\/\//.test(p.url) && <a href={p.url} target="_blank" rel="noreferrer" aria-label={t('Open pull request {n} on GitHub', { n: p.number })} className="inline-flex h-[34px] items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><ExternalLink aria-hidden className="size-4" />GitHub</a>}
       </>}
     />
   )

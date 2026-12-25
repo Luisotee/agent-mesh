@@ -642,8 +642,6 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 	available := func(k string) (bool, string) {
 		return d.kindAvailableJob(r, k, tier, top, off, revJob, ln.run)
 	}
-	// asked: the entries are the caller's own list (`--reviewers kind:model`), not a slot's of the settings.
-	asked := mode != "auto" && mode != "" && mode != "all"
 	// entry resolves a named entry of a slot or a list: `@profile` through the route it names, `kind:model` as
 	// named, a kind to its pick.
 	entry := func(e string) (reviewerPick, bool, string) {
@@ -653,7 +651,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			return p, why == "", why
 		}
 		if model != "" {
-			p, why := d.pinnedPick(r, k, model, top, off, ln.run, ln.pace == routing.PacePatient, asked)
+			p, why := d.pinnedPick(r, k, model, top, off, ln.run, ln.pace == routing.PacePatient)
 			return p, why == "", why
 		}
 		p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, ln)

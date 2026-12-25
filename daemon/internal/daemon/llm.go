@@ -331,7 +331,7 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 	c.pace = d.resolvePace(r, c.ln.pace)
 	if c.model != "" {
 		c.named = true
-		if k, mm := splitSlot(c.model); k != "" && c.kind == "" && !isLocalModel(c.model) {
+		if k, mm, ok := strings.Cut(c.model, ":"); ok && k != "" && mm != "" && c.kind == "" && !isLocalModel(c.model) {
 			c.kind, c.model = k, mm
 		}
 		if isLocalModel(c.model) {
@@ -340,6 +340,11 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 			}
 		} else if c.kind == "" || c.kind == "local" {
 			return nil, invalid("name the CLI of model %q (--kind, or --model <cli>:<model>), or a local model as local/<id>", c.model)
+		} else if _, err := d.rt.adapters.Get(c.kind); err != nil {
+			return nil, invalid("unknown CLI %q for model %q (--kind, or --model <cli>:<model>)", c.kind, c.model)
+		}
+		if !d.goAllowed(r, c.model) {
+			return nil, d.goRefusal(c.model)
 		}
 		if ok, why := d.pickAllowed(r, c.kind, c.model); !ok {
 			return nil, invalid("%s %s: %s", c.kind, c.model, why)
@@ -369,11 +374,22 @@ func (d *Daemon) oneShotQuota(r store.Reader, c *llmCall, kind, model, effort st
 	if !c.trusted && (kind == codex.Kind || kind == cursor.Kind || kind == agy.Kind) {
 		return "its CLI may read this host's files in a one-shot turn (agy: not verified live), so only a device or a root may call it"
 	}
+	if !d.goAllowed(r, model) {
+		return lineOf(d.goRefusal(model).Error())
+	}
+	if d.isLocal(kind, model) {
+		if c.pace != routing.PacePatient && d.localHeldForPatient(r, model, c.runID) {
+			return "local slot held for a waiting patient run"
+		}
+		if why := d.localKeptOff(r, c.runID, c.repo); why != "" {
+			return why // `local.order`, a reservation, or `local.skip`
+		}
+	}
 	if len(d.modelsWithQuota(r, kind, effort, []string{model}, c.runID, c.pace)) == 0 {
 		return "held or at its limit"
 	}
 	if d.isLocal(kind, model) {
-		return d.localKeptOff(r, c.runID, c.repo) // `local.order`, a reservation, or `local.skip`
+		return ""
 	}
 	if until, _, err := d.modelHoldFor(r, kind, "", model, d.now()); err != nil || !until.IsZero() {
 		return "held on its default login (one-shot calls use each CLI's default login)"

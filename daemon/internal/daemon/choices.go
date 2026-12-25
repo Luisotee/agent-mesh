@@ -531,7 +531,7 @@ func (d *Daemon) choicePool(r store.Reader, kind, id, catKey string, l choiceLis
 // choiceWhyNot is why a pick of the model would be refused now, in the switch's own words, or "".
 func (d *Daemon) choiceWhyNot(r store.Reader, kind, id, repo, freeOff string) string {
 	if !d.goAllowed(r, id) {
-		return errMessage(d.goRefusal(r, id))
+		return errMessage(d.goRefusal(id))
 	}
 	if why := d.localDownReason(id); why != "" {
 		return why

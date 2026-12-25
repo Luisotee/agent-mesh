@@ -15,6 +15,7 @@ export interface Chord {
 /** Whether `Mod` means Cmd (macOS) rather than Ctrl. */
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
+// lang:ok: key names
 const NAMED = new Set(['Enter', 'Tab', 'Space', 'Escape', 'Backspace', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Plus'])
 
 /** Characters of the keys that give another character with Shift, by physical key. */
@@ -40,7 +41,10 @@ export function parseChord(text: string, mac = isMac): Chord | undefined {
 
 /** The key a keyboard event is, in the chord's vocabulary. */
 export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey'>): string {
+  // lang:ok: key names
+  // lang:ok: key names
   if (e.key === ' ') return 'Space'
+  // lang:ok: key names
   if (e.key === '+') return 'Plus'
   // A letter key that doesn't type a Latin letter (Option+K types ˚ on a Mac, a Russian layout types Cyrillic, a dead key
   // types nothing): it is still that physical key.
@@ -61,6 +65,7 @@ export function matches(e: Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey' | 'ct
   return e.ctrlKey === c.ctrl && e.altKey === c.alt && e.shiftKey === c.shift && e.metaKey === c.meta && keyOf(e) === c.key
 }
 
+// lang:ok: key names
 const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'OS'])
 
 /** The chord text a pressed combination is, or undefined while only modifiers are down. Uses `Mod` for the platform's own. */
@@ -68,10 +73,15 @@ export function chordFromEvent(e: Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey
   if (MODIFIER_KEYS.has(e.key)) return undefined
   const mods: string[] = []
   const main = mac ? e.metaKey : e.ctrlKey
+  // lang:ok: chord tokens
   if (main) mods.push('Mod')
+  // lang:ok: chord tokens
   if (mac ? e.ctrlKey : false) mods.push('Ctrl')
+  // lang:ok: chord tokens
   if (!mac ? e.metaKey : false) mods.push('Meta')
+  // lang:ok: chord tokens
   if (e.altKey) mods.push('Alt')
+  // lang:ok: chord tokens
   if (e.shiftKey) mods.push('Shift')
   return [...mods, keyOf(e)].join('+')
 }
@@ -80,6 +90,7 @@ export function chordFromEvent(e: Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey
 export function displayChord(text: string, mac = isMac): string {
   return text
     .split('+')
+    // lang:ok: chord tokens
     .map((p) => (p === 'Mod' ? (mac ? 'Cmd' : 'Ctrl') : p === 'Plus' ? '+' : p))
     .join('+')
 }

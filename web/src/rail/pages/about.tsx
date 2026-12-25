@@ -6,19 +6,20 @@ import type { HostRuntime } from '@/model'
 import { ask } from '../ask'
 import { InstallRow } from './install'
 import { Btn, Column, Group, Page, Row, Section, Tag, useReadOnly } from './kit'
+import { en, t, tr } from '@/lang'
 
 /** This page's own version and commit, stamped by the build (`vite.config.ts`). */
 declare const __BUILD__: string
 
 const REPO = 'https://github.com/Luisotee/agent-mesh'
-const LINKS = [['Documentation', `${REPO}/blob/main/docs/README.md`, BookOpen], ['Release notes', `${REPO}/releases`, FileText], ['Report a problem', `${REPO}/issues`, MessageCircle], ['Source code', REPO, Globe]] as const
+const LINKS = [[en('Documentation'), `${REPO}/blob/main/docs/README.md`, BookOpen], [en('Release notes'), `${REPO}/releases`, FileText], [en('Report a problem'), `${REPO}/issues`, MessageCircle], [en('Source code'), REPO, Globe]] as const
 
 /** Brings a computer to a newer version; the agents on it keep running. */
 export const askUpdate = (host: HostRuntime, version: string, onStarted?: () => void) => ask({
-  title: `Update ${host.info.name} to ${version}?`, text: 'Its daemon restarts and this page reconnects. Agents keep running.', action: 'Update',
+  title: t('Update {name} to {version}?', { name: host.info.name, version }), text: t('Its daemon restarts and this page reconnects. Agents keep running.'), action: t('Update'),
   run: async () => {
     const r = await updateDaemon(host.client, { force: true })
-    if (!r.installing) throw new Error(r.lastError || r.message || 'The host did not start the update.')
+    if (!r.installing) throw new Error(r.lastError || r.message || t('The host did not start the update.'))
     onStarted?.()
   },
 })
@@ -30,14 +31,14 @@ export function AboutPage() {
   return (
     <Page id="about">
       <Column>
-        <Section name="This page">
+        <Section name={t('This page')}>
           <Group>
-            <Row icon={Waypoints} name="agent-mesh" chips={__BUILD__ && <Tag>{__BUILD__}</Tag>} lines={[hosted ? 'In your browser, through a relay that can’t read what passes' : `Served by ${hosts[0]?.info.name}`]} actions={hosted && <a href="/?home" className="inline-flex h-[34px] items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><House aria-hidden className="size-4" />Website</a>} />
+            <Row icon={Waypoints} name="agent-mesh" chips={__BUILD__ && <Tag>{__BUILD__}</Tag>} lines={[hosted ? t('In your browser, through a relay that can’t read what passes') : t('Served by {name}', { name: hosts[0]?.info.name ?? '' })]} actions={hosted && <a href="/?home" className="inline-flex h-[34px] items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><House aria-hidden className="size-4" />{t('Website')}</a>} />
             <InstallRow />
           </Group>
         </Section>
-        <Section name="Hosts" count={hosts.length}><Group>{hosts.map((h) => <HostRow key={h.info.id} host={h} />)}</Group></Section>
-        <Section name="More"><Group>{LINKS.map(([name, url, icon]) => <Row key={name} icon={icon} name={<a href={url} target="_blank" rel="noreferrer" className="hover:underline">{name}</a>} actions={<ExternalLink aria-hidden className="mr-2 size-4 text-muted-foreground" />} />)}</Group></Section>
+        <Section name={t('Hosts')} count={hosts.length}><Group>{hosts.map((h) => <HostRow key={h.info.id} host={h} />)}</Group></Section>
+        <Section name={t('More')}><Group>{LINKS.map(([name, url, icon]) => <Row key={name} icon={icon} name={<a href={url} target="_blank" rel="noreferrer" className="hover:underline">{tr(name)}</a>} actions={<ExternalLink aria-hidden className="mr-2 size-4 text-muted-foreground" />} />)}</Group></Section>
       </Column>
     </Page>
   )
@@ -53,9 +54,9 @@ function HostRow({ host }: { host: HostRuntime }) {
   return (
     <Row
       icon={Server} name={host.info.name} chips={running && <Tag>{running}</Tag>}
-      lines={[at ? `Updating to ${to}` : conn === 'connecting' ? 'Connecting' : conn !== 'ready' ? '' : latest ? `${latest} is out` : 'Up to date']}
-      wrong={!at && conn !== 'ready' && conn !== 'connecting' ? 'Can’t be reached' : undefined}
-      actions={!at && latest && conn === 'ready' && !readOnly && <Btn icon={Download} onClick={() => askUpdate(host, latest, () => setTo(latest))}>Update</Btn>}
+      lines={[at ? t('Updating to {version}', { version: to }) : conn === 'connecting' ? t('Connecting') : conn !== 'ready' ? '' : latest ? t('{version} is out', { version: latest }) : t('Up to date')]}
+      wrong={!at && conn !== 'ready' && conn !== 'connecting' ? t('Can’t be reached') : undefined}
+      actions={!at && latest && conn === 'ready' && !readOnly && <Btn icon={Download} onClick={() => askUpdate(host, latest, () => setTo(latest))}>{t('Update')}</Btn>}
     />
   )
 }

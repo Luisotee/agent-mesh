@@ -159,8 +159,8 @@ func (d *Daemon) startQueuedQuestion(ctx context.Context, a *v1.Ask, caller *v1.
 			if recent {
 				return // refused a moment ago
 			}
-		} else if pace, _ := d.paceFor(r, a.RunId, a.Repo); recent && (taken[w.local] || pace == routing.PacePatient &&
-			(d.localUnavailableAs(r, w.local, "", true) != "" || d.localKeptOff(r, a.RunId, "") != "")) {
+		} else if pace, _ := d.paceFor(r, a.RunId, a.Repo); recent && (taken[w.local] ||
+			d.localUnavailableBut(r, w.local, "", pace == routing.PacePatient, false) != "" || d.localKeptOff(r, a.RunId, a.Repo) != "") {
 			taken[w.local] = true
 			d.patientWait.Store(queuedSlotKey(a.Id), patientReminder{local: w.local, run: a.RunId, repo: a.Repo, at: d.now(), notified: true})
 			return

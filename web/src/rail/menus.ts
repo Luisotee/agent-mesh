@@ -11,6 +11,7 @@ import { pinsOf, SHOWN, type Lead, type Project } from './lists'
 import { isQuiet } from './look'
 import { go, newRoute } from './router'
 import type { HostLists } from './use'
+import { t } from '@/lang'
 
 const NONE: string[] = []
 /** What a project is hidden by on this device: its folder, or `group:<name>`. */
@@ -33,31 +34,31 @@ export function useProjectMenu(at: HostLists, p: Project): { entries: MenuEntry[
   const rename = () =>
     p.group && matchMedia('(min-width: 768px)').matches
       ? shelf.setState({ naming: p.key })
-      : ask({ title: `Rename ${p.name}`, action: 'Rename', line: { label: 'Name', value: p.name }, run: (name) => setLook(host, p, { name }) })
+      : ask({ title: t('Rename {name}', { name: p.name }), action: t('Rename'), line: { label: t('Name'), value: p.name }, run: (name) => setLook(host, p, { name }) })
   const within = p.within
-  const out = within && (() => ask({ title: `Take ${p.name} out of ${within.name}?`, text: within.parts.length === 2 ? `${within.name} then has one project left, so it is no longer a super project. The leads stay as they are.` : `Its own leads stay with it. A lead across ${within.name} that already runs keeps it.`, action: 'Take out', run: () => takeOut(host, p.repo) }))
+  const out = within && (() => ask({ title: t('Take {name} out of {group}?', { name: p.name, group: within.name }), text: within.parts.length === 2 ? t('{group} then has one project left, so it is no longer a super project. The leads stay as they are.', { group: within.name }) : t('Its own leads stay with it. A lead across {group} that already runs keeps it.', { group: within.name }), action: t('Take out'), run: () => takeOut(host, p.repo) }))
   const folded = useFolded(p)
   const entries: MenuEntry[] = [
-    { label: p.group ? `New lead across ${p.name}` : 'New lead', hint: 'N', onSelect: start },
-    ...(p.group ? [{ label: 'Add projects…', hint: 'G', onSelect: together! }] : within ? [{ label: `Take out of ${within.name}`, hint: 'Del', onSelect: out! }] : together ? [{ label: 'Group with…', hint: 'G', onSelect: together }] : []),
+    { label: p.group ? t('New lead across {name}', { name: p.name }) : t('New lead'), hint: 'N', onSelect: start },
+    ...(p.group ? [{ label: t('Add projects…'), hint: 'G', onSelect: together! }] : within ? [{ label: t('Take out of {group}', { group: within.name }), hint: 'Del', /* lang:ok: key name */ onSelect: out! }] : together ? [{ label: t('Group with…'), hint: 'G', onSelect: together }] : []),
     'separator',
-    ...(p.repo || p.group ? [{ label: 'Rename', hint: 'F2', onSelect: rename }] : []),
-    ...(p.group ? [{ label: folded ? 'Unfold' : 'Fold', hint: folded ? '→' : '←', onSelect: () => fold(p, !folded) }] : []),
+    ...(p.repo || p.group ? [{ label: t('Rename'), hint: 'F2', onSelect: rename }] : []),
+    ...(p.group ? [{ label: folded ? t('Unfold') : t('Fold'), hint: folded ? '→' : '←', onSelect: () => fold(p, !folded) }] : []),
     ...(repos.length > 0 && !within
       ? [
           p.shown
-            ? { label: 'Unpin', onSelect: () => (app.unpin(p.hostId, repos), void save(pinsOf(store.getState()).filter((r) => !repos.includes(r)))) }
-            : { label: 'Pin to the top', onSelect: () => (app.toggleHidden(p.hostId, key, false), void save([...pinsOf(store.getState()), ...repos])) },
+            ? { label: t('Unpin'), onSelect: () => (app.unpin(p.hostId, repos), void save(pinsOf(store.getState()).filter((r) => !repos.includes(r)))) }
+            : { label: t('Pin to the top'), onSelect: () => (app.toggleHidden(p.hostId, key, false), void save([...pinsOf(store.getState()), ...repos])) },
         ]
       : []),
-    ...(!within && (off || !isQuiet(p)) ? [{ label: off ? 'Show' : 'Hide', onSelect: () => app.toggleHidden(p.hostId, key) }] : []),
-    ...(p.repo ? [{ label: 'Copy path', onSelect: () => void app.copyText(p.repo, 'path') }] : []),
+    ...(!within && (off || !isQuiet(p)) ? [{ label: off ? t('Show') : t('Hide'), onSelect: () => app.toggleHidden(p.hostId, key) }] : []),
+    ...(p.repo ? [{ label: t('Copy path'), onSelect: () => void app.copyText(p.repo, t('path')) }] : []),
     'separator',
-    { label: 'Project shell', onSelect: () => go({ at: 'page', page: 'shell', sub: p.key }) },
-    { label: 'Pull requests', onSelect: () => go({ at: 'page', page: 'pulls', sub: p.key }) },
-    { label: 'Project settings', onSelect: settings },
+    { label: t('Project shell'), onSelect: () => go({ at: 'page', page: 'shell', sub: p.key }) },
+    { label: t('Pull requests'), onSelect: () => go({ at: 'page', page: 'pulls', sub: p.key }) },
+    { label: t('Project settings'), onSelect: settings },
     ...(p.group
-      ? (['separator', { label: 'Split up', destructive: true, onSelect: () => ask({ title: `Split up ${p.name}?`, text: 'Its projects stand on their own again, with their leads. Nothing is deleted.', action: 'Split up', danger: true, run: () => splitUp(host, p.group!) }) }] satisfies MenuEntry[])
+      ? (['separator', { label: t('Split up'), destructive: true, onSelect: () => ask({ title: t('Split up {name}?', { name: p.name }), text: t('Its projects stand on their own again, with their leads. Nothing is deleted.'), action: t('Split up'), danger: true, run: () => splitUp(host, p.group!) }) }] satisfies MenuEntry[])
       : []),
   ]
   /** The menu's keys, on the focused tile. */

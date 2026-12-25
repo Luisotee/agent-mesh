@@ -1,5 +1,6 @@
 import { MARKS } from '@/vendor-marks'
 import { VENDOR_NAME, vendorOf, type Vendor } from '@/vendor'
+import { tr } from '@/lang'
 import { cn } from '@/lib/utils'
 
 /** Each vendor's brand colour, a theme token per theme (the monochrome brands use the theme's text colour). */
@@ -37,7 +38,7 @@ export function VendorIcon({ kind = '', model = '', vendor, className, decorativ
   const v = vendor ?? vendorOf(kind, model)
   // Grok Build (`cursor`) is xAI's; OpenAI's is only ever Codex's.
   const mark = v === 'other' ? '' : MARKS[v === 'cursor' ? 'xai' : v === 'openai' ? 'codex' : v]
-  const label = v === 'other' && kind ? kind : VENDOR_NAME[v]
+  const label = v === 'other' && kind ? kind : tr(VENDOR_NAME[v])
   if (mark) {
     return (
       <svg {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })} viewBox="0 0 24 24" fill="currentColor" className={cn('size-3.5 shrink-0', COLOR[v], className)}>
