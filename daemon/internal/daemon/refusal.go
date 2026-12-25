@@ -57,8 +57,8 @@ const (
 	// refusalTold (meta, per agent) holds the refusal its agent was told about and how often: at most refusalTellMax times.
 	refusalTold    = "refusal_told:"
 	refusalTellMax = 2
-	// refusalLook is how long after a prompt went into a running turn the agent's tool calls look for a call it cut: the cut
-	// comes seconds later, once the running command has gone to the background.
+	// refusalLook is how long after a prompt went into a running turn a call may still be cut by it: the cut comes seconds later,
+	// once the running command has gone to the background or ended.
 	refusalLook = 20 * time.Second
 	// standingRefusal (meta, per agent) is a person's refusal that they haven't lifted, as JSON; personWord when a person
 	// last wrote to the agent (milliseconds), which lifts what was refused before.
@@ -430,7 +430,7 @@ func (c refusedCall) cutByMessage(acts []time.Time) bool {
 		return false
 	}
 	came := c.next.Time.AsTime()
-	return !came.After(c.at.Add(personSame)) && actedIn(acts, c.at.Add(-personBefore), came.Add(personSame))
+	return !came.After(c.at.Add(personSame)) && actedIn(acts, c.at.Add(-refusalLook), came.Add(personSame))
 }
 
 // stopMark reports whether an entry is what Claude Code writes where a person stopped a turn: an event, or in older records
@@ -556,7 +556,7 @@ func toldMessage(at time.Time) string {
 // stopWords open a sentence that tells an agent to stop or not to do something, in the languages people write to agents most.
 // A message with one is left to speak for itself. In another language the record's own words send the agent back to it.
 var stopWords = strings.Fields(`stop wait hold halt pause cancel abort don't dont do_not never leave no nope
-	pare para parem espera espere esperem não nao nunca cancela cancele deixa deixe chega
+	pare parem espera espere esperem não nao nunca cancela cancele deixa deixe chega
 	detente detén alto cancelar deja dejen
 	arrête arrêtez arrete attends attendez non annule annulez laisse laissez ne
 	stopp halte warte warten nicht nein abbrechen lass
@@ -569,6 +569,10 @@ func saysStop(text string) bool {
 		words := strings.Fields(s)
 		for len(words) > 0 && slices.Contains([]string{"please", "ok", "okay", "and", "but", "so", "actually", "hey", "just", "por", "favor", "mas", "e"}, words[0]) {
 			words = words[1:]
+		}
+		// "Para" is "stop" on its own or before one of these, and "for" before anything else.
+		if len(words) > 0 && words[0] == "para" && (len(words) == 1 || slices.Contains([]string{"de", "com", "con", "tudo", "todo", "isso", "eso", "agora", "ahora", "aí", "ai", "ahí"}, words[1])) {
+			return true
 		}
 		if len(words) > 0 && slices.Contains(stopWords, words[0]) {
 			return true
@@ -610,7 +614,7 @@ func (d *Daemon) refusalFromHook(ctx context.Context, a *v1.Agent, payload []byt
 // refusalAtStop is the record that keeps a Claude agent's turn going, once per call, when it ends the turn on a call that a
 // person's message cut; "" lets the turn end. stop_hook_active is Claude Code's word that a hook kept this turn going already.
 func (d *Daemon) refusalAtStop(ctx context.Context, a *v1.Agent, payload []byte, fired time.Time) string {
-	if _, due := d.refusalDue.LoadAndDelete(a.Id); !due || busyNoticeSubagent(a.Kind, payload) || d.now().Sub(fired) > busyHookMaxAge {
+	if _, due := d.refusalDue.Load(a.Id); !due || busyNoticeSubagent(a.Kind, payload) || d.now().Sub(fired) > busyHookMaxAge {
 		return ""
 	}
 	var p struct {
