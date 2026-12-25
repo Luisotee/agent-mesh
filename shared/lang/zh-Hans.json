@@ -474,6 +474,7 @@
   "Context: {text}{points}\nThe CLI also compacts it on its own when it nears full.": "上下文：{text}{points}\n接近占满时，CLI 也会自行压缩。",
   "Context: {value}": "上下文：{value}",
   "Continue": "继续",
+  "Continues {time}": "将于 {time} 继续",
   "Continuing": "继续进行中",
   "Control server": "控制服务器",
   "Conversation": "对话",
@@ -682,6 +683,7 @@
   "Every task takes the same road to merged": "每项工作都走同一条路直到 merge",
   "Exited on signal {signal}": "因信号 {signal} 退出",
   "Exited with code {code}": "已退出，代码 {code}",
+  "Exited: {detail}": "已退出：{detail}",
   "Experiment": "实验",
   "Expired: make another one": "已过期：请重新生成",
   "Extra high": "超高",
@@ -1271,6 +1273,9 @@
   "Needs a login": "需要登录",
   "Needs login": "需要登录",
   "Needs you": "需要你处理",
+  "Needs you ({count})": "需要你处理（{count}）",
+  "Needs you ({count}): {detail}": "需要你处理（{count}）：{detail}",
+  "Needs you: {detail}": "需要你处理：{detail}",
   "New": "新消息",
   "New agents in the live dock": "实时停靠栏中的新智能体",
   "New empty project": "新建空项目",
@@ -3417,11 +3422,15 @@
   },
   "{n} d": "{n} 天",
   "{n} d ago": "{n} 天前",
-  "{n} done": "{n} 个已完成",
+  "{n} done": {
+   "other": "{n} 个已完成"
+  },
   "{n} events since the headline": {
    "other": "标题之后有 {n} 个事件"
   },
-  "{n} failed": "{n} 个失败",
+  "{n} failed": {
+   "other": "{n} 个失败"
+  },
   "{n} files": {
    "other": "{n} 个文件"
   },
@@ -3470,7 +3479,9 @@
   "{n} leads working": {
    "other": "{n} 个主智能体工作中"
   },
-  "{n} lost": "丢失 {n} 段",
+  "{n} lost": {
+   "other": "丢失 {n} 段"
+  },
   "{n} merged": {
    "other": "{n} 个已 merge"
   },
@@ -3483,14 +3494,18 @@
   "{n} more could not be read.": {
    "other": "另有 {n} 个无法读取。"
   },
-  "{n} more files": "另有 {n} 个文件",
+  "{n} more files": {
+   "other": "另有 {n} 个文件"
+  },
   "{n} more lines": {
    "other": "还有 {n} 行"
   },
   "{n} need you": {
    "other": "{n} 个需要你处理"
   },
-  "{n} new": "{n} 条新消息",
+  "{n} new": {
+   "other": "{n} 条新消息"
+  },
   "{n} not committed": "{n} 个未 commit",
   "{n} not pushed": "{n} 个未推送",
   "{n} of your messages and the replies go.": {
@@ -3522,7 +3537,9 @@
   "{n} services": {
    "other": "{n} 个服务"
   },
-  "{n} set": "已设置 {n} 项",
+  "{n} set": {
+   "other": "已设置 {n} 项"
+  },
   "{n} skills": {
    "other": "{n} 个技能"
   },
@@ -3634,7 +3651,8 @@
   "{words}, closed": "{words}，已收起",
   "{words}, open": "{words}，已展开",
   "… cut here": "… 此处已截断",
-  "⇤Tab": "⇤Tab"
+  "⇤Tab": "⇤Tab",
+  "≈ {count} tokens": "≈ {count} 个 token"
  },
  "patterns": {
   "#{number} merged": "#{number} 已 merge",
@@ -3660,6 +3678,7 @@
   "Connect {account} again": "重新连接 {account}",
   "Continues {time}": "将于 {time} 继续",
   "Ended in an error: {detail}": "因错误结束：{detail}",
+  "Exited with code {code}": "已退出，代码 {code}",
   "Exited: {detail}": "已退出：{detail}",
   "It answers again at {url}: new work may pick its models, and agents that waited for it go back to it.": "它在 {url} 重新有响应：新工作可以选用它的模型，之前等待它的智能体会切回它。",
   "It {state}, and at most every {minutes} min after that. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.": "它{state}，此后最多每 {minutes} 分钟一次。在它恢复响应之前，选择模型时会跳过它的模型，使用这些模型的智能体会改用其模型链中的下一个模型（`limits.auto`）；请在运行它的机器上检查服务器。",
@@ -3673,6 +3692,7 @@
   "Needs you ({count})": "需要你处理（{count}）",
   "Needs you ({count}): {detail}": "需要你处理（{count}）：{detail}",
   "Needs you: {detail}": "需要你处理：{detail}",
+  "Next task queued: {task}": "下一个任务已排队：{task}",
   "Not done: {what}": "未执行：{what}",
   "Now on {model}: {previous} can't run any more.": "现在使用 {model}：{previous} 已无法运行。",
   "OpenCode Go models failed a check on Claude Code {version}": "OpenCode Go 模型在 Claude Code {version} 上未通过检查",
@@ -3692,6 +3712,16 @@
   "The local engine {engine} is not answering": "本地引擎 {engine} 无响应",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "本任务的主智能体已从 {cli}/{model} 切换到 {new}，原因：{why}。新的主智能体（{agent}）接手本任务。",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "小模型持续失败：{reason}。请在设置中检查 `titles.model`。",
+  "Waiting for an answer: {question}": "等待回答：{question}",
+  "Waiting in a queue: {question}": "排队等待中：{question}",
+  "Waiting on {n} agent": {
+   "other": "正在等待 {n} 个智能体"
+  },
+  "Waiting on {n} agents": {
+   "other": "正在等待 {n} 个智能体"
+  },
+  "Waiting on {who}": "正在等待 {who}",
+  "Waiting: {detail}": "等待中：{detail}",
   "deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy": "应你的智能体请求，在这台主机上删除了密钥 {secret}；“知识”面板会显示其策略",
   "meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.": "meshd 无法监听 {address}。可能是另一个 meshd 占用了它；如果不是你的 meshd，那就是本机上的其他程序占用了它：请勿在浏览器中登录该地址。",
   "meshd stopped while it made the call you approved ({tool}, for {agent}): it may have run, and is not tried again.": "meshd 在执行你批准的调用（{tool}，来自 {agent}）时停止了：该调用可能已经执行，不会重试。",
@@ -3744,6 +3774,7 @@
   "{agent}'s Claude experiment": "{agent} 的 Claude 实验",
   "{agent}'s pull request: {url}": "{agent} 的 PR：{url}",
   "{count} helpers working": "{count} 个辅助智能体工作中",
+  "{count} tokens": "{count} 个 token",
   "{device} can now reach {host}.": "{device} 现在可以访问 {host}。",
   "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` shows the change, `mesh knowledge revert` undoes it": "{entry} {name}：`mesh knowledge log --entry {kind} --name {of}` 查看改动，`mesh knowledge revert` 撤销改动",
   "{failures}. Agents skip them until the daemon's next check passes.": "{failures}。智能体会跳过这些模型，直到守护进程下次检查通过。",
@@ -3753,6 +3784,9 @@
   "{key} was set to {value} by device {device} through host {host}. Open Settings to review it.": "设备 {device} 通过主机 {host} 将 {key} 设置为 {value}。请打开“设置”查看。",
   "{lead} {did} this call as you let leads do (`connectors.leads_approve`). Because: {why}": "{lead} {did} 了这次调用，因为你允许主智能体这样做（`connectors.leads_approve`）。原因：{why}",
   "{note}. Its agents can't start a turn until then; they go on by themselves after it.": "{note}。在此之前，它的智能体无法开始新一轮对话；登录后会自动继续。",
+  "{n} pull request merged. Its lead is idle and nothing of the run is left to do.": {
+   "other": "已 merge {n} 个 PR。主智能体处于空闲状态，任务已没有待办事项。"
+  },
   "{n} pull requests merged. Its lead is idle and nothing of the run is left to do.": {
    "other": "已 merge {n} 个 PR。主智能体处于空闲状态，任务已没有待办事项。"
   },

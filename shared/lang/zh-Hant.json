@@ -474,6 +474,7 @@
   "Context: {text}{points}\nThe CLI also compacts it on its own when it nears full.": "上下文：{text}{points}\nCLI 也會在快滿時自行壓縮。",
   "Context: {value}": "上下文：{value}",
   "Continue": "繼續",
+  "Continues {time}": "將於 {time} 繼續",
   "Continuing": "繼續中",
   "Control server": "控制伺服器",
   "Conversation": "對話",
@@ -683,6 +684,7 @@
   "Every task takes the same road to merged": "每項工作都走同一條路到 merge",
   "Exited on signal {signal}": "因訊號 {signal} 結束",
   "Exited with code {code}": "已結束，結束代碼 {code}",
+  "Exited: {detail}": "已結束：{detail}",
   "Experiment": "實驗",
   "Expired: make another one": "已過期：請重新產生",
   "Extra high": "極高",
@@ -1275,6 +1277,9 @@
   "Needs a login": "需要登入",
   "Needs login": "需要登入",
   "Needs you": "需要你處理",
+  "Needs you ({count})": "需要你處理（{count}）",
+  "Needs you ({count}): {detail}": "需要你處理（{count}）：{detail}",
+  "Needs you: {detail}": "需要你處理：{detail}",
   "New": "新通知",
   "New agents in the live dock": "即時停靠區中的新代理程式",
   "New empty project": "新的空白專案",
@@ -3421,11 +3426,15 @@
   },
   "{n} d": "{n} 天",
   "{n} d ago": "{n} 天前",
-  "{n} done": "{n} 個完成",
+  "{n} done": {
+   "other": "{n} 已完成"
+  },
   "{n} events since the headline": {
    "other": "標題之後有 {n} 個事件"
   },
-  "{n} failed": "{n} 個失敗",
+  "{n} failed": {
+   "other": "{n} 失敗"
+  },
   "{n} files": {
    "other": "{n} 個檔案"
   },
@@ -3474,7 +3483,9 @@
   "{n} leads working": {
    "other": "{n} 個主導代理程式工作中"
   },
-  "{n} lost": "遺失 {n} 段",
+  "{n} lost": {
+   "other": "遺失 {n} 段"
+  },
   "{n} merged": {
    "other": "{n} 個已 merge"
   },
@@ -3487,14 +3498,18 @@
   "{n} more could not be read.": {
    "other": "另有 {n} 個無法讀取。"
   },
-  "{n} more files": "還有 {n} 個檔案未列出",
+  "{n} more files": {
+   "other": "還有 {n} 個檔案"
+  },
   "{n} more lines": {
    "other": "還有 {n} 行"
   },
   "{n} need you": {
    "other": "{n} 個需要你處理"
   },
-  "{n} new": "{n} 則新訊息",
+  "{n} new": {
+   "other": "{n} 則新訊息"
+  },
   "{n} not committed": "{n} 個未 commit",
   "{n} not pushed": "{n} 個未推送",
   "{n} of your messages and the replies go.": {
@@ -3526,7 +3541,9 @@
   "{n} services": {
    "other": "{n} 個服務"
   },
-  "{n} set": "已設定 {n} 項",
+  "{n} set": {
+   "other": "已設定 {n} 項"
+  },
   "{n} skills": {
    "other": "{n} 個技能"
   },
@@ -3638,7 +3655,8 @@
   "{words}, closed": "{words}，已收合",
   "{words}, open": "{words}，已展開",
   "… cut here": "…此處截斷",
-  "⇤Tab": "⇤Tab"
+  "⇤Tab": "⇤Tab",
+  "≈ {count} tokens": "≈ {count} 個 token"
  },
  "patterns": {
   "#{number} merged": "#{number} 已 merge",
@@ -3664,6 +3682,7 @@
   "Connect {account} again": "重新連接 {account}",
   "Continues {time}": "將於 {time} 繼續",
   "Ended in an error: {detail}": "因錯誤而結束：{detail}",
+  "Exited with code {code}": "已結束，結束代碼 {code}",
   "Exited: {detail}": "已結束：{detail}",
   "It answers again at {url}: new work may pick its models, and agents that waited for it go back to it.": "它已在 {url} 重新回應：新工作可以選用它的模型，先前等待它的代理程式會改回使用它。",
   "It {state}, and at most every {minutes} min after that. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.": "它{state}，之後最長每 {minutes} 分鐘一次。在它恢復回應前，挑選模型時會略過它的模型，使用這些模型的代理程式會改用模型鏈中的下一個模型（`limits.auto`）；請檢查執行它的機器上的伺服器。",
@@ -3677,6 +3696,7 @@
   "Needs you ({count})": "需要你處理（{count}）",
   "Needs you ({count}): {detail}": "需要你處理（{count}）：{detail}",
   "Needs you: {detail}": "需要你處理：{detail}",
+  "Next task queued: {task}": "下一個任務排隊中：{task}",
   "Not done: {what}": "未執行：{what}",
   "Now on {model}: {previous} can't run any more.": "現在改用 {model}：{previous} 已無法再執行。",
   "OpenCode Go models failed a check on Claude Code {version}": "OpenCode Go 模型未通過 Claude Code {version} 的檢查",
@@ -3696,6 +3716,16 @@
   "The local engine {engine} is not answering": "本機引擎 {engine} 沒有回應",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "此任務的主導代理程式已從 {cli}/{model} 改為 {new}，原因：{why}。新的主導代理程式（{agent}）接手這項任務。",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "小型模型持續失敗：{reason}。請到設定檢查 `titles.model`。",
+  "Waiting for an answer: {question}": "等待回答：{question}",
+  "Waiting in a queue: {question}": "排隊等待中：{question}",
+  "Waiting on {n} agent": {
+   "other": "等待 {n} 個代理程式"
+  },
+  "Waiting on {n} agents": {
+   "other": "等待 {n} 個代理程式"
+  },
+  "Waiting on {who}": "等待 {who}",
+  "Waiting: {detail}": "等待中：{detail}",
   "deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy": "應你的代理程式要求，已在這台主機上刪除密鑰 {secret}；「知識」面板會顯示其政策",
   "meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.": "meshd 無法監聽 {address}。可能是另一個 meshd 占用了它；如果不是你的任何 meshd，就是這台機器上的其他程式占用：請勿在該位址的瀏覽器頁面登入。",
   "meshd stopped while it made the call you approved ({tool}, for {agent}): it may have run, and is not tried again.": "meshd 在執行你核准的呼叫（{tool}，代 {agent} 執行）時停止了：該呼叫可能已執行，且不會重試。",
@@ -3748,6 +3778,7 @@
   "{agent}'s Claude experiment": "{agent} 的 Claude 實驗功能",
   "{agent}'s pull request: {url}": "{agent} 的 PR：{url}",
   "{count} helpers working": "{count} 個輔助代理程式工作中",
+  "{count} tokens": "{count} 個 token",
   "{device} can now reach {host}.": "{device} 現在可以連到 {host}。",
   "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` shows the change, `mesh knowledge revert` undoes it": "{entry} {name}：`mesh knowledge log --entry {kind} --name {of}` 可查看變更，`mesh knowledge revert` 可復原",
   "{failures}. Agents skip them until the daemon's next check passes.": "{failures}。在背景程式下次檢查通過前，代理程式會略過這些模型。",
@@ -3757,6 +3788,9 @@
   "{key} was set to {value} by device {device} through host {host}. Open Settings to review it.": "裝置 {device} 透過主機 {host} 將 {key} 設為 {value}。請開啟「設定」檢查。",
   "{lead} {did} this call as you let leads do (`connectors.leads_approve`). Because: {why}": "{lead} 依你給主導代理程式的權限（`connectors.leads_approve`），{did}這次呼叫。原因：{why}",
   "{note}. Its agents can't start a turn until then; they go on by themselves after it.": "{note}。在此之前，它的代理程式無法開始新回合；登入後會自行繼續。",
+  "{n} pull request merged. Its lead is idle and nothing of the run is left to do.": {
+   "other": "已 merge {n} 個 PR。它的主導代理程式目前閒置，任務已沒有待辦事項。"
+  },
   "{n} pull requests merged. Its lead is idle and nothing of the run is left to do.": {
    "other": "已 merge {n} 個 PR。它的主導代理程式目前閒置，任務已沒有待辦事項。"
   },

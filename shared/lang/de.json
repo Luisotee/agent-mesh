@@ -477,6 +477,7 @@
   "Context: {text}{points}\nThe CLI also compacts it on its own when it nears full.": "Kontext: {text}{points}\nDie CLI komprimiert ihn auch selbst, wenn er fast voll ist.",
   "Context: {value}": "Kontext: {value}",
   "Continue": "Weiter",
+  "Continues {time}": "Geht weiter {time}",
   "Continuing": "Setzt fort",
   "Control server": "Control-Server",
   "Conversation": "Konversation",
@@ -686,6 +687,7 @@
   "Every task takes the same road to merged": "Jede Aufgabe geht denselben Weg bis zum Merge",
   "Exited on signal {signal}": "Beendet mit Signal {signal}",
   "Exited with code {code}": "Beendet mit Code {code}",
+  "Exited: {detail}": "Beendet: {detail}",
   "Experiment": "Experiment",
   "Expired: make another one": "Abgelaufen: Erstelle einen neuen",
   "Extra high": "Sehr hoch",
@@ -1283,6 +1285,9 @@
   "Needs a login": "Login erforderlich",
   "Needs login": "Anmeldung nötig",
   "Needs you": "Braucht dich",
+  "Needs you ({count})": "Braucht dich ({count})",
+  "Needs you ({count}): {detail}": "Braucht dich ({count}): {detail}",
+  "Needs you: {detail}": "Braucht dich: {detail}",
   "New": "Neu",
   "New agents in the live dock": "Neue Agents im Live-Dock",
   "New empty project": "Neues leeres Projekt",
@@ -2797,7 +2802,7 @@
   "and {count} more": "und {count} weitere",
   "and {n} more": "und {n} weitere",
   "another repo": "anderes Repo",
-  "answer": "antworten",
+  "answer": "Antwort",
   "approved: {grant} on {host}": "genehmigt: {grant} auf {host}",
   "as {name}": "als {name}",
   "as {variable}": "als {variable}",
@@ -3467,12 +3472,18 @@
   },
   "{n} d": "{n} T.",
   "{n} d ago": "vor {n} T.",
-  "{n} done": "{n} fertig",
+  "{n} done": {
+   "one": "{n} fertig",
+   "other": "{n} fertig"
+  },
   "{n} events since the headline": {
    "one": "{n} Ereignis seit der Zusammenfassung",
    "other": "{n} Ereignisse seit der Zusammenfassung"
   },
-  "{n} failed": "{n} fehlgeschlagen",
+  "{n} failed": {
+   "one": "{n} fehlgeschlagen",
+   "other": "{n} fehlgeschlagen"
+  },
   "{n} files": {
    "one": "{n} Datei",
    "other": "{n} Dateien"
@@ -3536,7 +3547,10 @@
    "one": "{n} Lead arbeitet",
    "other": "{n} Leads arbeiten"
   },
-  "{n} lost": "{n} verloren",
+  "{n} lost": {
+   "one": "{n} verloren",
+   "other": "{n} verloren"
+  },
   "{n} merged": {
    "one": "{n} merged",
    "other": "{n} merged"
@@ -3552,7 +3566,10 @@
    "one": "Ein weiterer konnte nicht gelesen werden.",
    "other": "{n} weitere konnten nicht gelesen werden."
   },
-  "{n} more files": "{n} weitere Dateien",
+  "{n} more files": {
+   "one": "{n} weitere Datei",
+   "other": "{n} weitere Dateien"
+  },
   "{n} more lines": {
    "one": "{n} weitere Zeile",
    "other": "{n} weitere Zeilen"
@@ -3561,7 +3578,10 @@
    "one": "{n} braucht dich",
    "other": "{n} brauchen dich"
   },
-  "{n} new": "{n} neu",
+  "{n} new": {
+   "one": "1 neue Nachricht",
+   "other": "{n} neue Nachrichten"
+  },
   "{n} not committed": "{n} nicht committet",
   "{n} not pushed": "{n} nicht gepusht",
   "{n} of your messages and the replies go.": {
@@ -3602,7 +3622,10 @@
    "one": "{n} Dienst",
    "other": "{n} Dienste"
   },
-  "{n} set": "{n} festgelegt",
+  "{n} set": {
+   "one": "{n} festgelegt",
+   "other": "{n} festgelegt"
+  },
   "{n} skills": {
    "one": "{n} Skill",
    "other": "{n} Skills"
@@ -3719,7 +3742,8 @@
   "{words}, closed": "{words}, zugeklappt",
   "{words}, open": "{words}, offen",
   "… cut here": "… hier gekürzt",
-  "⇤Tab": "⇤Tab"
+  "⇤Tab": "⇤Tab",
+  "≈ {count} tokens": "≈ {count} Tokens"
  },
  "patterns": {
   "#{number} merged": "#{number} gemergt",
@@ -3745,6 +3769,7 @@
   "Connect {account} again": "{account} erneut verbinden",
   "Continues {time}": "Geht weiter {time}",
   "Ended in an error: {detail}": "Mit Fehler beendet: {detail}",
+  "Exited with code {code}": "Beendet mit Code {code}",
   "Exited: {detail}": "Beendet: {detail}",
   "It answers again at {url}: new work may pick its models, and agents that waited for it go back to it.": "Sie antwortet wieder unter {url}: Neue Aufgaben können ihre Modelle wählen, und Agents, die auf sie gewartet haben, wechseln zu ihr zurück.",
   "It {state}, and at most every {minutes} min after that. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.": "Sie {state}, danach höchstens alle {minutes} min. Bei der Modellwahl werden ihre Modelle übersprungen, und Agents darauf wechseln zum nächsten Modell ihrer Kette (`limits.auto`), bis sie wieder antwortet; prüfe den Server auf dem Rechner, auf dem er läuft.",
@@ -3758,6 +3783,7 @@
   "Needs you ({count})": "Braucht dich ({count})",
   "Needs you ({count}): {detail}": "Braucht dich ({count}): {detail}",
   "Needs you: {detail}": "Braucht dich: {detail}",
+  "Next task queued: {task}": "Nächste Aufgabe: {task}",
   "Not done: {what}": "Nicht ausgeführt: {what}",
   "Now on {model}: {previous} can't run any more.": "Jetzt mit {model}: {previous} kann nicht mehr ausgeführt werden.",
   "OpenCode Go models failed a check on Claude Code {version}": "OpenCode-Go-Modelle haben einen Check mit Claude Code {version} nicht bestanden",
@@ -3777,6 +3803,18 @@
   "The local engine {engine} is not answering": "Die lokale Engine {engine} antwortet nicht",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "Der Lead des Laufs wurde von {cli}/{model} auf {new} umgestellt. Grund: {why}. Der neue Lead ({agent}) übernimmt diesen Lauf.",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "Das kleine Modell schlägt immer wieder fehl: {reason}. Prüfe `titles.model` in den Einstellungen.",
+  "Waiting for an answer: {question}": "Wartet auf Antwort: {question}",
+  "Waiting in a queue: {question}": "In Warteschlange: {question}",
+  "Waiting on {n} agent": {
+   "one": "Wartet auf {n} Agent",
+   "other": "Wartet auf {n} Agenten"
+  },
+  "Waiting on {n} agents": {
+   "one": "Wartet auf {n} Agent",
+   "other": "Wartet auf {n} Agenten"
+  },
+  "Waiting on {who}": "Wartet auf {who}",
+  "Waiting: {detail}": "Wartet: {detail}",
   "deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy": "hat das Secret {secret} auf Wunsch deines Agents auf diesem Host gelöscht; der Bereich „Wissen“ zeigt seine Richtlinie",
   "meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.": "meshd konnte {address} nicht öffnen. Vielleicht hat ein anderer meshd die Adresse belegt; falls nicht von dir, dann ein anderes Programm auf diesem Rechner. Melde dich unter dieser Adresse in keinem Browser an.",
   "meshd stopped while it made the call you approved ({tool}, for {agent}): it may have run, and is not tried again.": "meshd wurde beendet, während der von dir genehmigte Aufruf lief ({tool}, für {agent}): Er wurde möglicherweise ausgeführt und wird nicht wiederholt.",
@@ -3829,6 +3867,7 @@
   "{agent}'s Claude experiment": "Claude-Experiment von {agent}",
   "{agent}'s pull request: {url}": "PR von {agent}: {url}",
   "{count} helpers working": "{count} Helfer arbeiten",
+  "{count} tokens": "{count} Tokens",
   "{device} can now reach {host}.": "{device} kann jetzt {host} erreichen.",
   "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` shows the change, `mesh knowledge revert` undoes it": "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` zeigt die Änderung, `mesh knowledge revert` macht sie rückgängig",
   "{failures}. Agents skip them until the daemon's next check passes.": "{failures}. Agents überspringen sie, bis der nächste Check des Daemons erfolgreich ist.",
@@ -3838,6 +3877,10 @@
   "{key} was set to {value} by device {device} through host {host}. Open Settings to review it.": "{key} wurde von Gerät {device} über Host {host} auf {value} gesetzt. Öffne die Einstellungen, um das zu prüfen.",
   "{lead} {did} this call as you let leads do (`connectors.leads_approve`). Because: {why}": "{lead} {did} diesen Aufruf, da du das Leads erlaubst (`connectors.leads_approve`). Begründung: {why}",
   "{note}. Its agents can't start a turn until then; they go on by themselves after it.": "{note}. Bis dahin können seine Agents keinen Turn starten; danach machen sie von selbst weiter.",
+  "{n} pull request merged. Its lead is idle and nothing of the run is left to do.": {
+   "one": "{n} Pull Request gemergt. Der Lead ist bereit, und im Lauf ist nichts mehr zu tun.",
+   "other": "{n} Pull Requests gemergt. Der Lead ist bereit, und im Lauf ist nichts mehr zu tun."
+  },
   "{n} pull requests merged. Its lead is idle and nothing of the run is left to do.": {
    "one": "{n} Pull Request gemergt. Der Lead ist bereit, und im Lauf ist nichts mehr zu tun.",
    "other": "{n} Pull Requests gemergt. Der Lead ist bereit, und im Lauf ist nichts mehr zu tun."

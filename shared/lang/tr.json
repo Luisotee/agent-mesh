@@ -477,6 +477,7 @@
   "Context: {text}{points}\nThe CLI also compacts it on its own when it nears full.": "Bağlam: {text}{points}\nCLI ayrıca dolmaya yaklaştığında bunu kendiliğinden sıkıştırır.",
   "Context: {value}": "Bağlam: {value}",
   "Continue": "Devam",
+  "Continues {time}": "{time}'de devam eder",
   "Continuing": "Devam ediyor",
   "Control server": "Kontrol sunucusu",
   "Conversation": "Konuşma",
@@ -686,6 +687,7 @@
   "Every task takes the same road to merged": "Her görev merge'e aynı yoldan gider",
   "Exited on signal {signal}": "{signal} sinyaliyle çıkıldı",
   "Exited with code {code}": "{code} koduyla çıkıldı",
+  "Exited: {detail}": "Çıkıldı: {detail}",
   "Experiment": "Deney",
   "Expired: make another one": "Süresi doldu: yenisini oluşturun",
   "Extra high": "Çok yüksek",
@@ -1282,6 +1284,9 @@
   "Needs a login": "Giriş gerekli",
   "Needs login": "Oturum açılmalı",
   "Needs you": "Size ihtiyacı var",
+  "Needs you ({count})": "Size ihtiyacı var ({count})",
+  "Needs you ({count}): {detail}": "Size ihtiyacı var ({count}): {detail}",
+  "Needs you: {detail}": "Size ihtiyacı var: {detail}",
   "New": "Yeni",
   "New agents in the live dock": "Canlı yuvada yeni ajanlar",
   "New empty project": "Yeni boş proje",
@@ -3466,12 +3471,18 @@
   },
   "{n} d": "{n} g",
   "{n} d ago": "{n} g önce",
-  "{n} done": "{n} tamamlandı",
+  "{n} done": {
+   "one": "{n} tamamlandı",
+   "other": "{n} tamamlandı"
+  },
   "{n} events since the headline": {
    "one": "Başlıktan bu yana {n} olay",
    "other": "Başlıktan bu yana {n} olay"
   },
-  "{n} failed": "{n} başarısız",
+  "{n} failed": {
+   "one": "{n} başarısız",
+   "other": "{n} başarısız"
+  },
   "{n} files": {
    "one": "{n} dosya",
    "other": "{n} dosya"
@@ -3535,7 +3546,10 @@
    "one": "{n} lider çalışıyor",
    "other": "{n} lider çalışıyor"
   },
-  "{n} lost": "{n} kayıp",
+  "{n} lost": {
+   "one": "{n} kayboldu",
+   "other": "{n} kayboldu"
+  },
   "{n} merged": {
    "one": "{n} merge edildi",
    "other": "{n} merge edildi"
@@ -3551,7 +3565,10 @@
    "one": "Bir tane daha okunamadı.",
    "other": "{n} tane daha okunamadı."
   },
-  "{n} more files": "{n} dosya daha",
+  "{n} more files": {
+   "one": "{n} dosya daha",
+   "other": "{n} dosya daha"
+  },
   "{n} more lines": {
    "one": "{n} satır daha",
    "other": "{n} satır daha"
@@ -3560,7 +3577,10 @@
    "one": "{n} tanesinin size ihtiyacı var",
    "other": "{n} tanesinin size ihtiyacı var"
   },
-  "{n} new": "{n} yeni",
+  "{n} new": {
+   "one": "1 yeni",
+   "other": "{n} yeni"
+  },
   "{n} not committed": "{n} commit edilmedi",
   "{n} not pushed": "{n} push edilmedi",
   "{n} of your messages and the replies go.": {
@@ -3601,7 +3621,10 @@
    "one": "{n} hizmet",
    "other": "{n} hizmet"
   },
-  "{n} set": "{n} ayarlı",
+  "{n} set": {
+   "one": "{n} ayarlı",
+   "other": "{n} ayarlı"
+  },
   "{n} skills": {
    "one": "{n} beceri",
    "other": "{n} beceri"
@@ -3718,7 +3741,8 @@
   "{words}, closed": "{words}, kapalı",
   "{words}, open": "{words}, açık",
   "… cut here": "… burada kesildi",
-  "⇤Tab": "⇤Tab"
+  "⇤Tab": "⇤Tab",
+  "≈ {count} tokens": "≈ {count} token"
  },
  "patterns": {
   "#{number} merged": "#{number} merge edildi",
@@ -3744,6 +3768,7 @@
   "Connect {account} again": "{account} hesabını yeniden bağlayın",
   "Continues {time}": "{time}'de devam eder",
   "Ended in an error: {detail}": "Hatayla sona erdi: {detail}",
+  "Exited with code {code}": "{code} koduyla çıkıldı",
   "Exited: {detail}": "Çıkıldı: {detail}",
   "It answers again at {url}: new work may pick its models, and agents that waited for it go back to it.": "{url} adresinden yeniden yanıt veriyor: yeni işler onun modellerini seçebilir ve onu bekleyen ajanlar ona geri döner.",
   "It {state}, and at most every {minutes} min after that. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.": "Motor {state}, bundan sonra da en fazla {minutes} dakikada bir. Yeniden yanıt verene kadar seçimlerde modelleri atlanır ve bu modelleri kullanan ajanlar zincirlerindeki (`limits.auto`) sonraki modele geçer; sunucuyu çalıştığı makinede kontrol edin.",
@@ -3757,6 +3782,7 @@
   "Needs you ({count})": "Size ihtiyacı var ({count})",
   "Needs you ({count}): {detail}": "Size ihtiyacı var ({count}): {detail}",
   "Needs you: {detail}": "Size ihtiyacı var: {detail}",
+  "Next task queued: {task}": "Sıradaki görev kuyrukta: {task}",
   "Not done: {what}": "Yapılmadı: {what}",
   "Now on {model}: {previous} can't run any more.": "Artık {model} kullanılıyor: {previous} bundan böyle çalışamıyor.",
   "OpenCode Go models failed a check on Claude Code {version}": "OpenCode Go modelleri Claude Code {version} üzerinde bir denetimden geçemedi",
@@ -3776,6 +3802,18 @@
   "The local engine {engine} is not answering": "{engine} yerel motoru yanıt vermiyor",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "Çalıştırmanın lideri {cli}/{model} modelinden şuna geçti: {new}. Neden: {why}. Bu çalıştırmayı yeni lider ({agent}) devralıyor.",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "Küçük model sürekli hata veriyor: {reason}. Ayarlar'da `titles.model` değerini kontrol edin.",
+  "Waiting for an answer: {question}": "Yanıt bekliyor: {question}",
+  "Waiting in a queue: {question}": "Kuyrukta bekliyor: {question}",
+  "Waiting on {n} agent": {
+   "one": "{n} ajanı bekliyor",
+   "other": "{n} ajanı bekliyor"
+  },
+  "Waiting on {n} agents": {
+   "one": "{n} ajanı bekliyor",
+   "other": "{n} ajanı bekliyor"
+  },
+  "Waiting on {who}": "{who} bekliyor",
+  "Waiting: {detail}": "Bekliyor: {detail}",
   "deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy": "bu ana makinede ajanınızın isteği üzerine {secret} sırrını sildi; sırrın politikası Bilgi birikimi panelinde gösterilir",
   "meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.": "meshd {address} adresini dinleyemedi. Adresi başka bir meshd tutuyor olabilir; size ait hiçbir meshd tutmuyorsa bu makinedeki başka bir program tutuyordur: bu adreste bir tarayıcıdan oturum açmayın.",
   "meshd stopped while it made the call you approved ({tool}, for {agent}): it may have run, and is not tried again.": "meshd, onayladığınız çağrıyı yaparken durdu ({tool}, ajan: {agent}): çağrı gerçekleşmiş olabilir ve yeniden denenmeyecek.",
@@ -3827,6 +3865,7 @@
   "{agent}'s Claude experiment": "{agent} için Claude deneyi",
   "{agent}'s pull request: {url}": "{agent} ajanının PR'ı: {url}",
   "{count} helpers working": "{count} yardımcı çalışıyor",
+  "{count} tokens": "{count} token",
   "{device} can now reach {host}.": "{device} artık {host} ana makinesine erişebilir.",
   "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` shows the change, `mesh knowledge revert` undoes it": "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` değişikliği gösterir, `mesh knowledge revert` geri alır",
   "{failures}. Agents skip them until the daemon's next check passes.": "{failures}. Arka plan programının bir sonraki denetimi başarılı olana kadar ajanlar bunları atlar.",
@@ -3836,6 +3875,10 @@
   "{key} was set to {value} by device {device} through host {host}. Open Settings to review it.": "{key} ayarı, {host} ana makinesi üzerinden {device} cihazı tarafından {value} olarak belirlendi. İncelemek için Ayarlar'ı açın.",
   "{lead} {did} this call as you let leads do (`connectors.leads_approve`). Because: {why}": "Liderlerin yapmasına izin verdiğiniz için (`connectors.leads_approve`) bu çağrıyı {lead} {did}. Gerekçe: {why}",
   "{note}. Its agents can't start a turn until then; they go on by themselves after it.": "{note}. Ajanları o zamana kadar yeni bir tur başlatamaz; sonrasında kendiliklerinden devam ederler.",
+  "{n} pull request merged. Its lead is idle and nothing of the run is left to do.": {
+   "one": "{n} PR merge edildi. Lideri boşta ve çalıştırmada yapılacak bir şey kalmadı.",
+   "other": "{n} PR merge edildi. Lideri boşta ve çalıştırmada yapılacak bir şey kalmadı."
+  },
   "{n} pull requests merged. Its lead is idle and nothing of the run is left to do.": {
    "one": "{n} PR merge edildi. Lideri boşta ve çalıştırmada yapılacak bir şey kalmadı.",
    "other": "{n} PR merge edildi. Lideri boşta ve çalıştırmada yapılacak bir şey kalmadı."

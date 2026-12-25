@@ -480,6 +480,7 @@
   "Context: {text}{points}\nThe CLI also compacts it on its own when it nears full.": "Kontext: {text}{points}\nCLI ho také samo zhustí, když bude téměř plný.",
   "Context: {value}": "Kontext: {value}",
   "Continue": "Pokračovat",
+  "Continues {time}": "Pokračuje {time}",
   "Continuing": "Pokračuje",
   "Control server": "Řídící server",
   "Conversation": "Konverzace",
@@ -689,6 +690,7 @@
   "Every task takes the same road to merged": "Každý úkol jde k merge stejnou cestou",
   "Exited on signal {signal}": "Ukončeno signálem {signal}",
   "Exited with code {code}": "Ukončeno s kódem {code}",
+  "Exited: {detail}": "Ukončeno: {detail}",
   "Experiment": "Experiment",
   "Expired: make another one": "Platnost vypršela: vytvořte nový",
   "Extra high": "Velmi vysoké",
@@ -1290,6 +1292,9 @@
   "Needs a login": "Vyžaduje přihlášení",
   "Needs login": "Vyžaduje přihlášení",
   "Needs you": "Vyžaduje vás",
+  "Needs you ({count})": "Vyžaduje vás ({count})",
+  "Needs you ({count}): {detail}": "Vyžaduje vás ({count}): {detail}",
+  "Needs you: {detail}": "Vyžaduje vás: {detail}",
   "New": "Nové",
   "New agents in the live dock": "Noví agenti v živém docku",
   "New empty project": "Nový prázdný projekt",
@@ -3512,13 +3517,21 @@
   },
   "{n} d": "{n} d",
   "{n} d ago": "před {n} d",
-  "{n} done": "{n} dokončeno",
+  "{n} done": {
+   "one": "{n} dokončen",
+   "few": "{n} dokončeni",
+   "other": "{n} dokončeno"
+  },
   "{n} events since the headline": {
    "one": "{n} událost od shrnutí",
    "few": "{n} události od shrnutí",
    "other": "{n} událostí od shrnutí"
   },
-  "{n} failed": "Selhalo: {n}",
+  "{n} failed": {
+   "one": "{n} selhalo",
+   "few": "{n} selhala",
+   "other": "{n} selhalo"
+  },
   "{n} files": {
    "one": "{n} soubor",
    "few": "{n} soubory",
@@ -3597,7 +3610,11 @@
    "few": "{n} vedoucí agenti pracují",
    "other": "{n} vedoucích agentů pracuje"
   },
-  "{n} lost": "ztraceno: {n}",
+  "{n} lost": {
+   "one": "{n} ztracena",
+   "few": "{n} ztraceny",
+   "other": "{n} ztraceno"
+  },
   "{n} merged": {
    "one": "{n} zmergovaný",
    "few": "{n} zmergované",
@@ -3616,7 +3633,11 @@
    "few": "Další {n} se nepodařilo načíst.",
    "other": "Dalších {n} se nepodařilo načíst."
   },
-  "{n} more files": "Další soubory: {n}",
+  "{n} more files": {
+   "one": "{n} další soubor",
+   "few": "{n} další soubory",
+   "other": "{n} dalších souborů"
+  },
   "{n} more lines": {
    "one": "{n} další řádek",
    "few": "{n} další řádky",
@@ -3627,7 +3648,11 @@
    "few": "{n} vyžadují vás",
    "other": "{n} vyžaduje vás"
   },
-  "{n} new": "{n} nových",
+  "{n} new": {
+   "one": "1 nová",
+   "few": "{n} nové",
+   "other": "{n} nových"
+  },
   "{n} not committed": "Bez commitu: {n}",
   "{n} not pushed": "Bez push: {n}",
   "{n} of your messages and the replies go.": {
@@ -3677,7 +3702,11 @@
    "few": "{n} služby",
    "other": "{n} služeb"
   },
-  "{n} set": "{n} nastaveno",
+  "{n} set": {
+   "one": "{n} nastavena",
+   "few": "{n} nastaveny",
+   "other": "{n} nastaveno"
+  },
   "{n} skills": {
    "one": "{n} skill",
    "few": "{n} skilly",
@@ -3799,7 +3828,8 @@
   "{words}, closed": "{words}, sbaleno",
   "{words}, open": "{words}, rozbaleno",
   "… cut here": "… zde zkráceno",
-  "⇤Tab": "⇤Tab"
+  "⇤Tab": "⇤Tab",
+  "≈ {count} tokens": "≈ {count} tokenů"
  },
  "patterns": {
   "#{number} merged": "#{number} zmergováno",
@@ -3825,6 +3855,7 @@
   "Connect {account} again": "Připojte účet {account} znovu",
   "Continues {time}": "Pokračuje {time}",
   "Ended in an error: {detail}": "Skončilo chybou: {detail}",
+  "Exited with code {code}": "Ukončeno s kódem {code}",
   "Exited: {detail}": "Ukončeno: {detail}",
   "It answers again at {url}: new work may pick its models, and agents that waited for it go back to it.": "Znovu odpovídá na adrese {url}: nová práce může vybírat jeho modely a agenti, kteří na něj čekali, se k němu vracejí.",
   "It {state}, and at most every {minutes} min after that. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.": "Engine {state}, a to nejvýše každých {minutes} min poté. Dokud znovu neodpoví, výběr přeskakuje jeho modely a agenti na nich přecházejí na další model svého řetězce (`limits.auto`); zkontrolujte server na počítači, kde běží.",
@@ -3838,6 +3869,7 @@
   "Needs you ({count})": "Vyžaduje vás ({count})",
   "Needs you ({count}): {detail}": "Vyžaduje vás ({count}): {detail}",
   "Needs you: {detail}": "Vyžaduje vás: {detail}",
+  "Next task queued: {task}": "Další úkol ve frontě: {task}",
   "Not done: {what}": "Neprovedeno: {what}",
   "Now on {model}: {previous} can't run any more.": "Nyní na modelu {model}: {previous} už nelze spustit.",
   "OpenCode Go models failed a check on Claude Code {version}": "Modely OpenCode Go neprošly kontrolou na Claude Code {version}",
@@ -3857,6 +3889,20 @@
   "The local engine {engine} is not answering": "Lokální engine {engine} neodpovídá",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "Vedení běhu přešlo z {cli}/{model} na {new}, protože {why}. Tento běh přebírá nový vedoucí agent ({agent}).",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "Malý model opakovaně selhává: {reason}. Zkontrolujte `titles.model` v Nastavení.",
+  "Waiting for an answer: {question}": "Čeká na odpověď: {question}",
+  "Waiting in a queue: {question}": "Čeká ve frontě: {question}",
+  "Waiting on {n} agent": {
+   "one": "Čeká na {n} agenta",
+   "few": "Čeká na {n} agenty",
+   "other": "Čeká na {n} agentů"
+  },
+  "Waiting on {n} agents": {
+   "one": "Čeká na {n} agenta",
+   "few": "Čeká na {n} agenty",
+   "other": "Čeká na {n} agentů"
+  },
+  "Waiting on {who}": "Čeká na {who}",
+  "Waiting: {detail}": "Čeká: {detail}",
   "deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy": "na žádost vašeho agenta byl na tomto hostiteli smazán tajný údaj {secret}; jeho pravidla najdete v panelu Znalosti",
   "meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.": "meshd nemohl naslouchat na {address}. Adresu možná drží jiný meshd; pokud žádný váš, drží ji jiný program na tomto počítači: na této adrese nepřihlašujte prohlížeč.",
   "meshd stopped while it made the call you approved ({tool}, for {agent}): it may have run, and is not tried again.": "meshd se zastavil během vámi schváleného volání ({tool}, pro agenta {agent}): volání možná proběhlo a nebude se opakovat.",
@@ -3909,6 +3955,7 @@
   "{agent}'s Claude experiment": "Experiment Claude u agenta {agent}",
   "{agent}'s pull request: {url}": "PR od agenta {agent}: {url}",
   "{count} helpers working": "pomocníci pracují: {count}",
+  "{count} tokens": "Tokeny: {count}",
   "{device} can now reach {host}.": "Zařízení {device} se teď může připojit k {host}.",
   "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` shows the change, `mesh knowledge revert` undoes it": "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` ukáže změnu, `mesh knowledge revert` ji vrátí zpět",
   "{failures}. Agents skip them until the daemon's next check passes.": "{failures}. Agenti je budou přeskakovat, dokud neprojdou další kontrolou démona.",
@@ -3918,6 +3965,11 @@
   "{key} was set to {value} by device {device} through host {host}. Open Settings to review it.": "{key}: nastavena hodnota {value} zařízením {device} přes hostitele {host}. Zkontrolujte to v Nastavení.",
   "{lead} {did} this call as you let leads do (`connectors.leads_approve`). Because: {why}": "{lead} {did} toto volání, protože to vedoucím agentům dovolujete (`connectors.leads_approve`). Důvod: {why}",
   "{note}. Its agents can't start a turn until then; they go on by themselves after it.": "{note}. Do té doby jeho agenti nemohou zahájit další tah; potom budou sami pokračovat.",
+  "{n} pull request merged. Its lead is idle and nothing of the run is left to do.": {
+   "one": "Proveden merge {n} pull requestu. Vedoucí agent je neaktivní a v běhu už nezbývá nic udělat.",
+   "few": "Proveden merge {n} pull requestů. Vedoucí agent je neaktivní a v běhu už nezbývá nic udělat.",
+   "other": "Proveden merge {n} pull requestů. Vedoucí agent je neaktivní a v běhu už nezbývá nic udělat."
+  },
   "{n} pull requests merged. Its lead is idle and nothing of the run is left to do.": {
    "one": "Proveden merge {n} pull requestu. Vedoucí agent je neaktivní a v běhu už nezbývá nic udělat.",
    "few": "Proveden merge {n} pull requestů. Vedoucí agent je neaktivní a v běhu už nezbývá nic udělat.",

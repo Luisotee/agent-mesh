@@ -480,6 +480,7 @@
   "Context: {text}{points}\nThe CLI also compacts it on its own when it nears full.": "Context: {text}{points}\nCLI îl compactează și singur când se apropie de umplere.",
   "Context: {value}": "Context: {value}",
   "Continue": "Continuați",
+  "Continues {time}": "Continuă {time}",
   "Continuing": "Continuă",
   "Control server": "Server de control",
   "Conversation": "Conversație",
@@ -689,6 +690,7 @@
   "Every task takes the same road to merged": "Fiecare sarcină parcurge același drum până la merge",
   "Exited on signal {signal}": "Ieșit cu semnalul {signal}",
   "Exited with code {code}": "Ieșit cu codul {code}",
+  "Exited: {detail}": "Închis: {detail}",
   "Experiment": "Experiment",
   "Expired: make another one": "Expirat: creați altul",
   "Extra high": "Foarte ridicat",
@@ -1290,6 +1292,9 @@
   "Needs a login": "Necesită conectare",
   "Needs login": "Necesită autentificare",
   "Needs you": "Necesită intervenția dvs.",
+  "Needs you ({count})": "Necesită intervenția dvs. ({count})",
+  "Needs you ({count}): {detail}": "Necesită intervenția dvs. ({count}): {detail}",
+  "Needs you: {detail}": "Necesită intervenția dvs.: {detail}",
   "New": "Noi",
   "New agents in the live dock": "Agenți noi în dock-ul live",
   "New empty project": "Proiect nou gol",
@@ -3512,13 +3517,21 @@
   },
   "{n} d": "{n} z",
   "{n} d ago": "acum {n} z",
-  "{n} done": "{n} gata",
+  "{n} done": {
+   "one": "{n} finalizat",
+   "few": "{n} finalizați",
+   "other": "{n} de finalizați"
+  },
   "{n} events since the headline": {
    "one": "{n} eveniment de la rezumat",
    "few": "{n} evenimente de la rezumat",
    "other": "{n} de evenimente de la rezumat"
   },
-  "{n} failed": "Eșuate: {n}",
+  "{n} failed": {
+   "one": "1 eșuat",
+   "few": "{n} eșuate",
+   "other": "{n} de eșuate"
+  },
   "{n} files": {
    "one": "{n} fișier",
    "few": "{n} fișiere",
@@ -3597,7 +3610,11 @@
    "few": "{n} coordonatori lucrează",
    "other": "{n} de coordonatori lucrează"
   },
-  "{n} lost": "{n} pierdute",
+  "{n} lost": {
+   "one": "{n} pierdută",
+   "few": "{n} pierdute",
+   "other": "{n} de pierdute"
+  },
   "{n} merged": {
    "one": "{n} cu merge",
    "few": "{n} cu merge",
@@ -3616,7 +3633,11 @@
    "few": "Încă {n} nu au putut fi citiți.",
    "other": "Încă {n} nu au putut fi citiți."
   },
-  "{n} more files": "Alte fișiere: {n}",
+  "{n} more files": {
+   "one": "încă {n} fișier",
+   "few": "încă {n} fișiere",
+   "other": "încă {n} de fișiere"
+  },
   "{n} more lines": {
    "one": "Încă {n} linie",
    "few": "Încă {n} linii",
@@ -3627,7 +3648,11 @@
    "few": "{n} necesită intervenția dvs.",
    "other": "{n} necesită intervenția dvs."
   },
-  "{n} new": "{n} noi",
+  "{n} new": {
+   "one": "1 nou",
+   "few": "{n} noi",
+   "other": "{n} de noi"
+  },
   "{n} not committed": "Fără commit: {n}",
   "{n} not pushed": "Fără push: {n}",
   "{n} of your messages and the replies go.": {
@@ -3677,7 +3702,11 @@
    "few": "{n} servicii",
    "other": "{n} de servicii"
   },
-  "{n} set": "{n} setate",
+  "{n} set": {
+   "one": "{n} setată",
+   "few": "{n} setate",
+   "other": "{n} de setate"
+  },
   "{n} skills": {
    "one": "{n} competență",
    "few": "{n} competențe",
@@ -3799,7 +3828,8 @@
   "{words}, closed": "{words}, închis",
   "{words}, open": "{words}, deschis",
   "… cut here": "… tăiat aici",
-  "⇤Tab": "⇤Tab"
+  "⇤Tab": "⇤Tab",
+  "≈ {count} tokens": "≈ {count} tokeni"
  },
  "patterns": {
   "#{number} merged": "#{number}: merge efectuat",
@@ -3825,6 +3855,7 @@
   "Connect {account} again": "Conectați din nou {account}",
   "Continues {time}": "Continuă {time}",
   "Ended in an error: {detail}": "Încheiat cu o eroare: {detail}",
+  "Exited with code {code}": "Ieșit cu codul {code}",
   "Exited: {detail}": "Închis: {detail}",
   "It answers again at {url}: new work may pick its models, and agents that waited for it go back to it.": "Răspunde din nou la {url}: sarcinile noi pot alege modelele sale, iar agenții care îl așteptau revin la el.",
   "It {state}, and at most every {minutes} min after that. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.": "Acesta {state} și, după aceea, cel mult la fiecare {minutes} min. Alegerile ignoră modelele sale, iar agenții care le folosesc trec la următorul model din lanțul lor (`limits.auto`) până când răspunde din nou; verificați serverul de pe mașina care îl rulează.",
@@ -3838,6 +3869,7 @@
   "Needs you ({count})": "Necesită intervenția dvs. ({count})",
   "Needs you ({count}): {detail}": "Necesită intervenția dvs. ({count}): {detail}",
   "Needs you: {detail}": "Necesită intervenția dvs.: {detail}",
+  "Next task queued: {task}": "Următoarea sarcină în coadă: {task}",
   "Not done: {what}": "Neefectuat: {what}",
   "Now on {model}: {previous} can't run any more.": "Acum folosește {model}: {previous} nu mai poate rula.",
   "OpenCode Go models failed a check on Claude Code {version}": "Modelele OpenCode Go au eșuat o verificare pe Claude Code {version}",
@@ -3857,6 +3889,20 @@
   "The local engine {engine} is not answering": "Motorul local {engine} nu răspunde",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "Coordonatorul rulării a trecut de la {cli}/{model} la {new} deoarece {why}. Noul coordonator ({agent}) preia această rulare.",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "Modelul mic eșuează în mod repetat: {reason}. Verificați `titles.model` în Setări.",
+  "Waiting for an answer: {question}": "Așteaptă un răspuns: {question}",
+  "Waiting in a queue: {question}": "În coadă: {question}",
+  "Waiting on {n} agent": {
+   "one": "Așteaptă {n} agent",
+   "few": "Așteaptă {n} agenți",
+   "other": "Așteaptă {n} de agenți"
+  },
+  "Waiting on {n} agents": {
+   "one": "Așteaptă {n} agent",
+   "few": "Așteaptă {n} agenți",
+   "other": "Așteaptă {n} de agenți"
+  },
+  "Waiting on {who}": "Așteaptă după {who}",
+  "Waiting: {detail}": "În așteptare: {detail}",
   "deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy": "a șters secretul {secret} la cererea agentului dvs. pe această gazdă; panoul Knowledge îi arată politica",
   "meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.": "meshd nu a putut asculta pe {address}. Este posibil ca alt meshd să o ocupe; dacă niciunul dintre ale dvs. nu o face, o face alt program de pe acest calculator: nu vă autentificați în browser la acea adresă.",
   "meshd stopped while it made the call you approved ({tool}, for {agent}): it may have run, and is not tried again.": "meshd s-a oprit în timp ce efectua apelul aprobat de dvs. ({tool}, pentru {agent}): este posibil să fi fost executat și nu se mai încearcă din nou.",
@@ -3909,6 +3955,7 @@
   "{agent}'s Claude experiment": "Experimentul Claude al agentului {agent}",
   "{agent}'s pull request: {url}": "PR-ul agentului {agent}: {url}",
   "{count} helpers working": "{count} asistenți lucrează",
+  "{count} tokens": "{count} tokeni",
   "{device} can now reach {host}.": "{device} poate accesa acum {host}.",
   "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` shows the change, `mesh knowledge revert` undoes it": "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` arată modificarea, `mesh knowledge revert` o anulează",
   "{failures}. Agents skip them until the daemon's next check passes.": "{failures}. Agenții le ignoră până când următoarea verificare a daemonului trece.",
@@ -3918,6 +3965,11 @@
   "{key} was set to {value} by device {device} through host {host}. Open Settings to review it.": "{key} a fost setat la {value} de dispozitivul {device} prin gazda {host}. Deschideți Setări pentru a-l verifica.",
   "{lead} {did} this call as you let leads do (`connectors.leads_approve`). Because: {why}": "{lead} {did} acest apel, așa cum le permiteți coordonatorilor (`connectors.leads_approve`). Motivul: {why}",
   "{note}. Its agents can't start a turn until then; they go on by themselves after it.": "{note}. Agenții săi nu pot începe o tură până atunci; după aceea continuă singuri.",
+  "{n} pull request merged. Its lead is idle and nothing of the run is left to do.": {
+   "one": "{n} PR a primit merge. Coordonatorul său este inactiv și nu mai e nimic de făcut în rulare.",
+   "few": "{n} PR-uri au primit merge. Coordonatorul lor este inactiv și nu mai e nimic de făcut în rulare.",
+   "other": "{n} de PR-uri au primit merge. Coordonatorul lor este inactiv și nu mai e nimic de făcut în rulare."
+  },
   "{n} pull requests merged. Its lead is idle and nothing of the run is left to do.": {
    "one": "{n} PR a primit merge. Coordonatorul său este inactiv și nu mai e nimic de făcut în rulare.",
    "few": "{n} PR-uri au primit merge. Coordonatorul lor este inactiv și nu mai e nimic de făcut în rulare.",

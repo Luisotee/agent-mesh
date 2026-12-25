@@ -477,6 +477,7 @@
   "Context: {text}{points}\nThe CLI also compacts it on its own when it nears full.": "Контекст: {text}{points}\nCLI също го компактира сам, когато е почти пълен.",
   "Context: {value}": "Контекст: {value}",
   "Continue": "Продължи",
+  "Continues {time}": "Продължава {time}",
   "Continuing": "Продължава",
   "Control server": "Контролен сървър",
   "Conversation": "Разговор",
@@ -684,6 +685,7 @@
   "Every task takes the same road to merged": "Всяка задача минава по един и същ път до merge",
   "Exited on signal {signal}": "Приключи със сигнал {signal}",
   "Exited with code {code}": "Приключи с код {code}",
+  "Exited: {detail}": "Приключи: {detail}",
   "Experiment": "Експеримент",
   "Expired: make another one": "Срокът изтече: създайте нов",
   "Extra high": "Много високо",
@@ -1281,6 +1283,9 @@
   "Needs a login": "Изисква вход",
   "Needs login": "Изисква вход",
   "Needs you": "Нуждае се от вас",
+  "Needs you ({count})": "Нуждае се от вас ({count})",
+  "Needs you ({count}): {detail}": "Нуждае се от вас ({count}): {detail}",
+  "Needs you: {detail}": "Нуждае се от вас: {detail}",
   "New": "Нови",
   "New agents in the live dock": "Нови агенти в панела на живо",
   "New empty project": "Нов празен проект",
@@ -2795,7 +2800,7 @@
   "and {count} more": "и още {count}",
   "and {n} more": "и още {n}",
   "another repo": "друго репо",
-  "answer": "отговаря",
+  "answer": "отговор",
   "approved: {grant} on {host}": "одобрено: {grant} на {host}",
   "as {name}": "като {name}",
   "as {variable}": "като {variable}",
@@ -3465,12 +3470,18 @@
   },
   "{n} d": "{n} д",
   "{n} d ago": "преди {n} д",
-  "{n} done": "{n} завършени",
+  "{n} done": {
+   "one": "{n} завършен",
+   "other": "{n} завършени"
+  },
   "{n} events since the headline": {
    "one": "{n} събитие след обобщението",
    "other": "{n} събития след обобщението"
   },
-  "{n} failed": "{n} неуспешни",
+  "{n} failed": {
+   "one": "{n} неуспешно",
+   "other": "{n} неуспешни"
+  },
   "{n} files": {
    "one": "{n} файл",
    "other": "{n} файла"
@@ -3534,7 +3545,10 @@
    "one": "{n} водещ агент работи",
    "other": "{n} водещи агенти работят"
   },
-  "{n} lost": "Изгубени: {n}",
+  "{n} lost": {
+   "one": "{n} изгубена",
+   "other": "{n} изгубени"
+  },
   "{n} merged": {
    "one": "{n} merged",
    "other": "{n} merged"
@@ -3550,7 +3564,10 @@
    "one": "Още един не можа да бъде прочетен.",
    "other": "Още {n} не можаха да бъдат прочетени."
   },
-  "{n} more files": "Още {n} файла",
+  "{n} more files": {
+   "one": "Още {n} файл",
+   "other": "Още {n} файла"
+  },
   "{n} more lines": {
    "one": "Още {n} ред",
    "other": "Още {n} реда"
@@ -3559,7 +3576,10 @@
    "one": "{n} се нуждае от вас",
    "other": "{n} се нуждаят от вас"
   },
-  "{n} new": "{n} нови",
+  "{n} new": {
+   "one": "1 ново съобщение",
+   "other": "{n} нови съобщения"
+  },
   "{n} not committed": "{n} без commit",
   "{n} not pushed": "{n} неизпратени",
   "{n} of your messages and the replies go.": {
@@ -3600,7 +3620,10 @@
    "one": "{n} услуга",
    "other": "{n} услуги"
   },
-  "{n} set": "Зададени: {n}",
+  "{n} set": {
+   "one": "{n} зададено",
+   "other": "{n} зададени"
+  },
   "{n} skills": {
    "one": "{n} умение",
    "other": "{n} умения"
@@ -3717,7 +3740,8 @@
   "{words}, closed": "{words}, затворено",
   "{words}, open": "{words}, отворено",
   "… cut here": "… съкратено тук",
-  "⇤Tab": "⇤Tab"
+  "⇤Tab": "⇤Tab",
+  "≈ {count} tokens": "≈ {count} токена"
  },
  "patterns": {
   "#{number} merged": "Merge на #{number}",
@@ -3743,6 +3767,7 @@
   "Connect {account} again": "Свържете {account} отново",
   "Continues {time}": "Продължава {time}",
   "Ended in an error: {detail}": "Приключи с грешка: {detail}",
+  "Exited with code {code}": "Приключи с код {code}",
   "Exited: {detail}": "Приключи: {detail}",
   "It answers again at {url}: new work may pick its models, and agents that waited for it go back to it.": "Отново отговаря на {url}: новите задачи могат да избират моделите му, а агентите, които го чакаха, се връщат към него.",
   "It {state}, and at most every {minutes} min after that. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.": "Енджинът {state}, а след това най-много на всеки {minutes} мин. При избор моделите му се пропускат, а агентите на тях преминават към следващия модел от веригата си (`limits.auto`), докато не отговори отново; проверете сървъра на машината, на която работи.",
@@ -3756,6 +3781,7 @@
   "Needs you ({count})": "Нуждае се от вас ({count})",
   "Needs you ({count}): {detail}": "Нуждае се от вас ({count}): {detail}",
   "Needs you: {detail}": "Нуждае се от вас: {detail}",
+  "Next task queued: {task}": "Следваща задача в опашката: {task}",
   "Not done: {what}": "Неизпълнено: {what}",
   "Now on {model}: {previous} can't run any more.": "Вече е на {model}: {previous} не може да работи повече.",
   "OpenCode Go models failed a check on Claude Code {version}": "Модели на OpenCode Go не преминаха проверка в Claude Code {version}",
@@ -3775,6 +3801,18 @@
   "The local engine {engine} is not answering": "Локалният енджин {engine} не отговаря",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "Водещият агент на изпълнението премина от {cli}/{model} към {new}, защото {why}. Новият водещ агент ({agent}) поема това изпълнение.",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "Малкият модел продължава да дава грешка: {reason}. Проверете `titles.model` в Настройки.",
+  "Waiting for an answer: {question}": "Изчаква отговор: {question}",
+  "Waiting in a queue: {question}": "Изчаква в опашка: {question}",
+  "Waiting on {n} agent": {
+   "one": "Изчаква {n} агент",
+   "other": "Изчаква {n} агента"
+  },
+  "Waiting on {n} agents": {
+   "one": "Изчаква {n} агент",
+   "other": "Изчаква {n} агента"
+  },
+  "Waiting on {who}": "Изчаква {who}",
+  "Waiting: {detail}": "Изчаква: {detail}",
   "deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy": "изтри тайната {secret} по заявка на вашия агент на този хост; панелът Знания показва политиката ѝ",
   "meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.": "meshd не успя да се закачи на {address}. Възможно е друг meshd да го заема; ако нито един ваш процес не го ползва, значи го заема друга програма на тази машина: не се вписвайте в уеб интерфейса от браузър на този адрес.",
   "meshd stopped while it made the call you approved ({tool}, for {agent}): it may have run, and is not tried again.": "meshd спря, докато изпълняваше одобреното от вас извикване ({tool}, за {agent}): то може да е изпълнено и няма да се опитва отново.",
@@ -3827,6 +3865,7 @@
   "{agent}'s Claude experiment": "Експеримент на Claude при {agent}",
   "{agent}'s pull request: {url}": "PR на {agent}: {url}",
   "{count} helpers working": "работещи помощници: {count}",
+  "{count} tokens": "{count} токена",
   "{device} can now reach {host}.": "{device} вече има достъп до {host}.",
   "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` shows the change, `mesh knowledge revert` undoes it": "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` показва промяната, `mesh knowledge revert` я отменя",
   "{failures}. Agents skip them until the daemon's next check passes.": "{failures}. Агентите ги пропускат, докато следващата проверка на фоновата програма не премине успешно.",
@@ -3836,6 +3875,10 @@
   "{key} was set to {value} by device {device} through host {host}. Open Settings to review it.": "{key} беше зададена на {value} от устройството {device} през хоста {host}. Отворете Настройки, за да я прегледате.",
   "{lead} {did} this call as you let leads do (`connectors.leads_approve`). Because: {why}": "{lead} {did} това извикване, както позволявате на водещите агенти (`connectors.leads_approve`). Причина: {why}",
   "{note}. Its agents can't start a turn until then; they go on by themselves after it.": "{note}. Дотогава агентите му не могат да започнат ход; след това продължават сами.",
+  "{n} pull request merged. Its lead is idle and nothing of the run is left to do.": {
+   "one": "Слят е {n} PR. Водещият агент е неактивен и в изпълнението не остава нищо за правене.",
+   "other": "Слети са {n} PR. Водещият агент е неактивен и в изпълнението не остава нищо за правене."
+  },
   "{n} pull requests merged. Its lead is idle and nothing of the run is left to do.": {
    "one": "Слят е {n} PR. Водещият агент е неактивен и в изпълнението не остава нищо за правене.",
    "other": "Слети са {n} PR. Водещият агент е неактивен и в изпълнението не остава нищо за правене."

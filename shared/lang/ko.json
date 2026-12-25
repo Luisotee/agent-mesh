@@ -473,6 +473,7 @@
   "Context: {text}{points}\nThe CLI also compacts it on its own when it nears full.": "컨텍스트: {text}{points}\n거의 가득 차면 CLI가 알아서 압축하기도 해요.",
   "Context: {value}": "컨텍스트: {value}",
   "Continue": "계속",
+  "Continues {time}": "{time}에 계속",
   "Continuing": "계속 진행 중",
   "Control server": "제어 서버",
   "Conversation": "대화",
@@ -682,6 +683,7 @@
   "Every task takes the same road to merged": "모든 작업은 같은 길을 거쳐 merge돼요",
   "Exited on signal {signal}": "시그널 {signal}(으)로 종료됨",
   "Exited with code {code}": "코드 {code}(으)로 종료됨",
+  "Exited: {detail}": "종료됨: {detail}",
   "Experiment": "실험",
   "Expired: make another one": "만료됨: 새로 만드세요",
   "Extra high": "매우 높음",
@@ -1273,6 +1275,9 @@
   "Needs a login": "로그인 필요",
   "Needs login": "로그인 필요",
   "Needs you": "확인 필요",
+  "Needs you ({count})": "확인 필요 ({count})",
+  "Needs you ({count}): {detail}": "확인 필요 ({count}): {detail}",
+  "Needs you: {detail}": "확인 필요: {detail}",
   "New": "새 알림",
   "New agents in the live dock": "라이브 독의 새 에이전트",
   "New empty project": "새 빈 프로젝트",
@@ -3419,11 +3424,15 @@
   },
   "{n} d": "{n}일",
   "{n} d ago": "{n}일 전",
-  "{n} done": "{n}개 완료",
+  "{n} done": {
+   "other": "{n}개 완료"
+  },
   "{n} events since the headline": {
    "other": "헤드라인 이후 이벤트 {n}개"
   },
-  "{n} failed": "{n}개 실패",
+  "{n} failed": {
+   "other": "{n}개 실패"
+  },
   "{n} files": {
    "other": "파일 {n}개"
   },
@@ -3472,7 +3481,9 @@
   "{n} leads working": {
    "other": "리드 {n}개 작업 중"
   },
-  "{n} lost": "{n}개 손실",
+  "{n} lost": {
+   "other": "{n}개 유실"
+  },
   "{n} merged": {
    "other": "{n}개 merge됨"
   },
@@ -3485,14 +3496,18 @@
   "{n} more could not be read.": {
    "other": "{n}개를 더 읽지 못했어요."
   },
-  "{n} more files": "파일 {n}개 더 있음",
+  "{n} more files": {
+   "other": "파일 {n}개 더 있음"
+  },
   "{n} more lines": {
    "other": "{n}줄 더 보기"
   },
   "{n} need you": {
    "other": "{n}개 확인 필요"
   },
-  "{n} new": "새 항목 {n}개",
+  "{n} new": {
+   "other": "새 메시지 {n}개"
+  },
   "{n} not committed": "commit 안 됨 {n}개",
   "{n} not pushed": "push 안 됨 {n}개",
   "{n} of your messages and the replies go.": {
@@ -3524,7 +3539,9 @@
   "{n} services": {
    "other": "서비스 {n}개"
   },
-  "{n} set": "{n}개 설정됨",
+  "{n} set": {
+   "other": "{n}개 설정됨"
+  },
   "{n} skills": {
    "other": "스킬 {n}개"
   },
@@ -3636,7 +3653,8 @@
   "{words}, closed": "{words}, 접힘",
   "{words}, open": "{words}, 펼쳐짐",
   "… cut here": "… 여기서 잘림",
-  "⇤Tab": "⇤Tab"
+  "⇤Tab": "⇤Tab",
+  "≈ {count} tokens": "≈ {count} 토큰"
  },
  "patterns": {
   "#{number} merged": "#{number} merge 완료",
@@ -3662,6 +3680,7 @@
   "Connect {account} again": "{account} 다시 연결",
   "Continues {time}": "{time}에 계속",
   "Ended in an error: {detail}": "오류로 종료됨: {detail}",
+  "Exited with code {code}": "코드 {code}(으)로 종료됨",
   "Exited: {detail}": "종료됨: {detail}",
   "It answers again at {url}: new work may pick its models, and agents that waited for it go back to it.": "{url}에서 다시 응답해요. 새 작업이 이 엔진의 모델을 선택할 수 있고, 엔진을 기다리던 에이전트는 다시 이 엔진을 사용해요.",
   "It {state}, and at most every {minutes} min after that. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.": "상태: {state}. 그 후에는 최대 {minutes}분 간격이에요. 다시 응답할 때까지 모델 선택에서 이 엔진의 모델은 건너뛰고, 그 모델을 쓰던 에이전트는 체인의 다음 모델로 옮겨 가요(`limits.auto`). 서버를 실행하는 컴퓨터에서 서버를 확인하세요.",
@@ -3675,6 +3694,7 @@
   "Needs you ({count})": "확인 필요 ({count})",
   "Needs you ({count}): {detail}": "확인 필요 ({count}): {detail}",
   "Needs you: {detail}": "확인 필요: {detail}",
+  "Next task queued: {task}": "다음 작업 전송 예정: {task}",
   "Not done: {what}": "실행 안 됨: {what}",
   "Now on {model}: {previous} can't run any more.": "이제 {model} 모델을 사용해요. {previous} 모델은 더 이상 실행할 수 없어요.",
   "OpenCode Go models failed a check on Claude Code {version}": "OpenCode Go 모델이 Claude Code {version} 검사에 실패했어요",
@@ -3694,6 +3714,16 @@
   "The local engine {engine} is not answering": "로컬 엔진 {engine} 응답 없음",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "실행의 리드가 {cli}/{model}에서 {new}(으)로 옮겨졌어요. 이유: {why}. 새 리드({agent})가 이 실행을 이어받아요.",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "소형 모델이 계속 실패해요: {reason}. 설정에서 `titles.model`을 확인해 주세요.",
+  "Waiting for an answer: {question}": "답변 대기 중: {question}",
+  "Waiting in a queue: {question}": "대기열에서 대기 중: {question}",
+  "Waiting on {n} agent": {
+   "other": "에이전트 {n}개 대기 중"
+  },
+  "Waiting on {n} agents": {
+   "other": "에이전트 {n}개 대기 중"
+  },
+  "Waiting on {who}": "{who} 대기 중",
+  "Waiting: {detail}": "대기 중: {detail}",
   "deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy": "이 호스트에서 사용자 에이전트의 요청으로 비밀 값 {secret}을(를) 삭제했어요. 지식 패널에서 정책을 볼 수 있어요",
   "meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.": "meshd가 {address}에서 수신 대기하지 못했어요. 다른 meshd가 사용 중일 수 있어요. 직접 실행한 meshd가 없다면 이 컴퓨터의 다른 프로그램이 사용 중인 것이니, 브라우저에서 이 주소로 로그인하지 마세요.",
   "meshd stopped while it made the call you approved ({tool}, for {agent}): it may have run, and is not tried again.": "승인하신 호출({tool}, 요청: {agent})을 실행하던 중 meshd가 중지됐어요. 이미 실행됐을 수 있으며, 다시 시도하지 않아요.",
@@ -3746,6 +3776,7 @@
   "{agent}'s Claude experiment": "{agent}의 Claude 실험",
   "{agent}'s pull request: {url}": "{agent}의 PR: {url}",
   "{count} helpers working": "도우미 {count}개 작업 중",
+  "{count} tokens": "{count} 토큰",
   "{device} can now reach {host}.": "이제 {device}에서 {host}에 접속할 수 있어요.",
   "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` shows the change, `mesh knowledge revert` undoes it": "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}`로 변경 내용을 보고, `mesh knowledge revert`로 되돌릴 수 있어요",
   "{failures}. Agents skip them until the daemon's next check passes.": "{failures}. 데몬의 다음 검사를 통과할 때까지 에이전트는 이 모델들을 건너뛰어요.",
@@ -3755,6 +3786,9 @@
   "{key} was set to {value} by device {device} through host {host}. Open Settings to review it.": "기기 {device}에서 호스트 {host}을(를) 통해 {key}을(를) {value}(으)로 설정했어요. 설정을 열어 검토하세요.",
   "{lead} {did} this call as you let leads do (`connectors.leads_approve`). Because: {why}": "리드에게 허용한 설정(`connectors.leads_approve`)에 따라 {lead} 리드가 이 호출을 처리했어요({did}). 이유: {why}",
   "{note}. Its agents can't start a turn until then; they go on by themselves after it.": "{note}. 로그인할 때까지 해당 에이전트는 턴을 시작할 수 없고, 로그인하면 알아서 이어서 진행해요.",
+  "{n} pull request merged. Its lead is idle and nothing of the run is left to do.": {
+   "other": "PR {n}개가 merge됐어요. 리드는 유휴 상태이고 이 실행에 남은 작업이 없어요."
+  },
   "{n} pull requests merged. Its lead is idle and nothing of the run is left to do.": {
    "other": "PR {n}개가 merge됐어요. 리드는 유휴 상태이고 이 실행에 남은 작업이 없어요."
   },

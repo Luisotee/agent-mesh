@@ -482,6 +482,7 @@
   "Context: {text}{points}\nThe CLI also compacts it on its own when it nears full.": "Контекст: {text}{points}\nCLI також сам стискає його, коли він майже заповнений.",
   "Context: {value}": "Контекст: {value}",
   "Continue": "Продовжити",
+  "Continues {time}": "Продовжиться о {time}",
   "Continuing": "Продовжує",
   "Control server": "Сервер керування",
   "Conversation": "Розмова",
@@ -690,6 +691,7 @@
   "Every task takes the same road to merged": "Кожне завдання проходить однаковий шлях до merge",
   "Exited on signal {signal}": "Завершено за сигналом {signal}",
   "Exited with code {code}": "Завершено з кодом {code}",
+  "Exited: {detail}": "Процес вийшов: {detail}",
   "Experiment": "Експеримент",
   "Expired: make another one": "Термін дії минув: створіть інше",
   "Extra high": "Дуже високий",
@@ -1294,6 +1296,9 @@
   "Needs a login": "Потрібен вхід",
   "Needs login": "Потрібен вхід",
   "Needs you": "Потрібна дія",
+  "Needs you ({count})": "Потрібна ваша дія ({count})",
+  "Needs you ({count}): {detail}": "Потрібна ваша дія ({count}): {detail}",
+  "Needs you: {detail}": "Потрібна ваша дія: {detail}",
   "New": "Нові",
   "New agents in the live dock": "Нові агенти в живій панелі",
   "New empty project": "Новий порожній проєкт",
@@ -2820,7 +2825,7 @@
   "and {count} more": "і ще {count}",
   "and {n} more": "і ще {n}",
   "another repo": "інший репозиторій",
-  "answer": "відповісти",
+  "answer": "відповідь",
   "approved: {grant} on {host}": "схвалено: {grant} на {host}",
   "as {name}": "як {name}",
   "as {variable}": "як {variable}",
@@ -3554,14 +3559,24 @@
   },
   "{n} d": "{n} д",
   "{n} d ago": "{n} дн тому",
-  "{n} done": "{n} виконано",
+  "{n} done": {
+   "one": "{n} завершено",
+   "few": "{n} завершено",
+   "many": "{n} завершено",
+   "other": "{n} завершено"
+  },
   "{n} events since the headline": {
    "one": "{n} подія після заголовка",
    "few": "{n} події після заголовка",
    "many": "{n} подій після заголовка",
    "other": "{n} події після заголовка"
   },
-  "{n} failed": "{n} невдалих",
+  "{n} failed": {
+   "one": "{n} з помилкою",
+   "few": "{n} з помилкою",
+   "many": "{n} з помилкою",
+   "other": "{n} з помилкою"
+  },
   "{n} files": {
    "one": "{n} файл",
    "few": "{n} файли",
@@ -3655,7 +3670,12 @@
    "many": "{n} керівників: працюють",
    "other": "{n} керівників: працюють"
   },
-  "{n} lost": "{n} втрачено",
+  "{n} lost": {
+   "one": "{n} втрачено",
+   "few": "{n} втрачено",
+   "many": "{n} втрачено",
+   "other": "{n} втрачено"
+  },
   "{n} merged": {
    "one": "{n} злито",
    "few": "{n} злито",
@@ -3677,7 +3697,12 @@
    "many": "Ще {n} не вдалося прочитати.",
    "other": "Ще {n} не вдалося прочитати."
   },
-  "{n} more files": "Ще {n} файлів",
+  "{n} more files": {
+   "one": "Ще {n} файл",
+   "few": "Ще {n} файли",
+   "many": "Ще {n} файлів",
+   "other": "Ще {n} файлу"
+  },
   "{n} more lines": {
    "one": "Ще {n} рядок",
    "few": "Ще {n} рядки",
@@ -3690,7 +3715,12 @@
    "many": "{n} потребують вашої дії",
    "other": "{n} потребує вашої дії"
   },
-  "{n} new": "Нових: {n}",
+  "{n} new": {
+   "one": "{n} нове",
+   "few": "{n} нові",
+   "many": "{n} нових",
+   "other": "{n} нового"
+  },
   "{n} not committed": "{n} без commit",
   "{n} not pushed": "{n} не надіслано",
   "{n} of your messages and the replies go.": {
@@ -3749,7 +3779,12 @@
    "many": "{n} сервісів",
    "other": "{n} сервісів"
   },
-  "{n} set": "Задано: {n}",
+  "{n} set": {
+   "one": "{n} задано",
+   "few": "{n} задано",
+   "many": "{n} задано",
+   "other": "{n} задано"
+  },
   "{n} skills": {
    "one": "{n} навичка",
    "few": "{n} навички",
@@ -3876,7 +3911,8 @@
   "{words}, closed": "{words}, закрито",
   "{words}, open": "{words}, відкрито",
   "… cut here": "… обрізано тут",
-  "⇤Tab": "⇤Tab"
+  "⇤Tab": "⇤Tab",
+  "≈ {count} tokens": "≈ {count} токенів"
  },
  "patterns": {
   "#{number} merged": "№{number} злито",
@@ -3902,6 +3938,7 @@
   "Connect {account} again": "Підключіть {account} знову",
   "Continues {time}": "Продовжиться о {time}",
   "Ended in an error: {detail}": "Завершився з помилкою: {detail}",
+  "Exited with code {code}": "Завершено з кодом {code}",
   "Exited: {detail}": "Процес вийшов: {detail}",
   "It answers again at {url}: new work may pick its models, and agents that waited for it go back to it.": "Він знову відповідає на адресі {url}: нові завдання можуть обирати його моделі, а агенти, що чекали на нього, повертаються до нього.",
   "It {state}, and at most every {minutes} min after that. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.": "Він {state}, а далі щонайбільше кожні {minutes} хв. Вибір пропускає його моделі, а агенти на них переходять до наступної моделі у своєму ланцюжку (`limits.auto`), доки він знову не відповість; перевірте сервер на машині, де він запущений.",
@@ -3915,6 +3952,7 @@
   "Needs you ({count})": "Потрібна ваша дія ({count})",
   "Needs you ({count}): {detail}": "Потрібна ваша дія ({count}): {detail}",
   "Needs you: {detail}": "Потрібна ваша дія: {detail}",
+  "Next task queued: {task}": "Наступне завдання в черзі: {task}",
   "Not done: {what}": "Не виконано: {what}",
   "Now on {model}: {previous} can't run any more.": "Тепер на {model}: {previous} більше не може працювати.",
   "OpenCode Go models failed a check on Claude Code {version}": "Моделі OpenCode Go не пройшли перевірку на Claude Code {version}",
@@ -3934,6 +3972,22 @@
   "The local engine {engine} is not answering": "Локальний рушій {engine} не відповідає",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "Керівник запуску перейшов із {cli}/{model} на {new}, тому що {why}. Новий керівник ({agent}) бере на себе цей запуск.",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "Мала модель постійно дає збій: {reason}. Перевірте `titles.model` у налаштуваннях.",
+  "Waiting for an answer: {question}": "Очікує на відповідь: {question}",
+  "Waiting in a queue: {question}": "Очікує в черзі: {question}",
+  "Waiting on {n} agent": {
+   "one": "Очікує на {n} агента",
+   "few": "Очікує на {n} агентів",
+   "many": "Очікує на {n} агентів",
+   "other": "Очікує на {n} агентів"
+  },
+  "Waiting on {n} agents": {
+   "one": "Очікує на {n} агента",
+   "few": "Очікує на {n} агентів",
+   "many": "Очікує на {n} агентів",
+   "other": "Очікує на {n} агентів"
+  },
+  "Waiting on {who}": "Очікує на {who}",
+  "Waiting: {detail}": "Очікує: {detail}",
   "deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy": "видалив секрет {secret} на запит вашого агента на цьому хості; на панелі Knowledge показано його політику",
   "meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.": "meshd не може слухати {address}. Можливо, його займає інший meshd; якщо це не ваш процес, його займає інша програма на цій машині: не входьте у браузері за цією адресою.",
   "meshd stopped while it made the call you approved ({tool}, for {agent}): it may have run, and is not tried again.": "meshd зупинився, коли виконував схвалений вами виклик ({tool}, для {agent}): він міг виконатися, і повторної спроби не буде.",
@@ -3986,6 +4040,7 @@
   "{agent}'s Claude experiment": "Експеримент Claude агента {agent}",
   "{agent}'s pull request: {url}": "Pull request агента {agent}: {url}",
   "{count} helpers working": "{count} помічників працюють",
+  "{count} tokens": "{count} токенів",
   "{device} can now reach {host}.": "{device} тепер має доступ до {host}.",
   "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` shows the change, `mesh knowledge revert` undoes it": "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` показує зміну, `mesh knowledge revert` скасовує її",
   "{failures}. Agents skip them until the daemon's next check passes.": "{failures}. Агенти пропускатимуть їх, доки наступна перевірка фонової програми не пройде.",
@@ -3995,6 +4050,12 @@
   "{key} was set to {value} by device {device} through host {host}. Open Settings to review it.": "{key} було встановлено на {value} пристроєм {device} через хост {host}. Відкрийте Settings, щоб переглянути його.",
   "{lead} {did} this call as you let leads do (`connectors.leads_approve`). Because: {why}": "{lead} {did} цей виклик, оскільки ви дозволили це керівникам (`connectors.leads_approve`). Причина: {why}",
   "{note}. Its agents can't start a turn until then; they go on by themselves after it.": "{note}. Поки що його агенти не зможуть розпочати хід; після цього самі продовжать.",
+  "{n} pull request merged. Its lead is idle and nothing of the run is left to do.": {
+   "one": "{n} pull request merged. Його керівник простоює, і в запуску більше нічого робити.",
+   "few": "{n} pull requests merged. Його керівник простоює, і в запуску більше нічого робити.",
+   "many": "{n} pull requests merged. Його керівник простоює, і в запуску більше нічого робити.",
+   "other": "{n} pull requests merged. Його керівник простоює, і в запуску більше нічого робити."
+  },
   "{n} pull requests merged. Its lead is idle and nothing of the run is left to do.": {
    "one": "{n} pull request merged. Його керівник простоює, і в запуску більше нічого робити.",
    "few": "{n} pull requests merged. Його керівник простоює, і в запуску більше нічого робити.",

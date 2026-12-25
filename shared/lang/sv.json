@@ -477,6 +477,7 @@
   "Context: {text}{points}\nThe CLI also compacts it on its own when it nears full.": "Kontext: {text}{points}\nCLI komprimerar den också på egen hand när den nästan är full.",
   "Context: {value}": "Kontext: {value}",
   "Continue": "Fortsätt",
+  "Continues {time}": "Fortsätter {time}",
   "Continuing": "Fortsätter",
   "Control server": "Kontrollserver",
   "Conversation": "Konversation",
@@ -685,6 +686,7 @@
   "Every task takes the same road to merged": "Varje uppgift går samma väg till merge",
   "Exited on signal {signal}": "Avslutades med signal {signal}",
   "Exited with code {code}": "Avslutades med kod {code}",
+  "Exited: {detail}": "Avslutades: {detail}",
   "Experiment": "Experiment",
   "Expired: make another one": "Har gått ut: skapa en ny",
   "Extra high": "Extra hög",
@@ -1282,6 +1284,9 @@
   "Needs a login": "Kräver inloggning",
   "Needs login": "Kräver inloggning",
   "Needs you": "Behöver dig",
+  "Needs you ({count})": "Behöver dig ({count})",
+  "Needs you ({count}): {detail}": "Behöver dig ({count}): {detail}",
+  "Needs you: {detail}": "Behöver dig: {detail}",
   "New": "Nytt",
   "New agents in the live dock": "Nya agenter i livedockan",
   "New empty project": "Nytt tomt projekt",
@@ -3465,12 +3470,18 @@
   },
   "{n} d": "{n} d",
   "{n} d ago": "för {n} d sedan",
-  "{n} done": "{n} klara",
+  "{n} done": {
+   "one": "{n} klar",
+   "other": "{n} klara"
+  },
   "{n} events since the headline": {
    "one": "{n} händelse sedan rubriken",
    "other": "{n} händelser sedan rubriken"
   },
-  "{n} failed": "{n} misslyckades",
+  "{n} failed": {
+   "one": "{n} misslyckades",
+   "other": "{n} misslyckades"
+  },
   "{n} files": {
    "one": "{n} fil",
    "other": "{n} filer"
@@ -3534,7 +3545,10 @@
    "one": "{n} huvudagent arbetar",
    "other": "{n} huvudagenter arbetar"
   },
-  "{n} lost": "{n} saknas",
+  "{n} lost": {
+   "one": "{n} förlorad",
+   "other": "{n} förlorade"
+  },
   "{n} merged": {
    "one": "{n} merged",
    "other": "{n} merged"
@@ -3550,7 +3564,10 @@
    "one": "En till kunde inte läsas.",
    "other": "{n} till kunde inte läsas."
   },
-  "{n} more files": "{n} fler filer",
+  "{n} more files": {
+   "one": "{n} fil till",
+   "other": "{n} filer till"
+  },
   "{n} more lines": {
    "one": "{n} rad till",
    "other": "{n} rader till"
@@ -3559,7 +3576,10 @@
    "one": "{n} behöver dig",
    "other": "{n} behöver dig"
   },
-  "{n} new": "{n} nya",
+  "{n} new": {
+   "one": "1 nytt",
+   "other": "{n} nya"
+  },
   "{n} not committed": "{n} inte committade",
   "{n} not pushed": "{n} inte pushade",
   "{n} of your messages and the replies go.": {
@@ -3600,7 +3620,10 @@
    "one": "{n} tjänst",
    "other": "{n} tjänster"
   },
-  "{n} set": "{n} inställda",
+  "{n} set": {
+   "one": "{n} angiven",
+   "other": "{n} angivna"
+  },
   "{n} skills": {
    "one": "{n} färdighet",
    "other": "{n} färdigheter"
@@ -3717,7 +3740,8 @@
   "{words}, closed": "{words}, hopfälld",
   "{words}, open": "{words}, utfälld",
   "… cut here": "… avkortat här",
-  "⇤Tab": "⇤Tab"
+  "⇤Tab": "⇤Tab",
+  "≈ {count} tokens": "≈ {count} tokens"
  },
  "patterns": {
   "#{number} merged": "#{number} mergad",
@@ -3743,6 +3767,7 @@
   "Connect {account} again": "Anslut {account} igen",
   "Continues {time}": "Fortsätter {time}",
   "Ended in an error: {detail}": "Slutade med ett fel: {detail}",
+  "Exited with code {code}": "Avslutades med kod {code}",
   "Exited: {detail}": "Avslutades: {detail}",
   "It answers again at {url}: new work may pick its models, and agents that waited for it go back to it.": "Den svarar igen på {url}: nytt arbete kan välja dess modeller, och agenter som väntade på den går tillbaka till den.",
   "It {state}, and at most every {minutes} min after that. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.": "Den {state}, och därefter högst var {minutes}:e minut. Modellval hoppar över dess modeller och agenter på dem går över till nästa modell i sin kedja (`limits.auto`) tills den svarar igen; kontrollera servern på datorn som kör den.",
@@ -3756,6 +3781,7 @@
   "Needs you ({count})": "Behöver dig ({count})",
   "Needs you ({count}): {detail}": "Behöver dig ({count}): {detail}",
   "Needs you: {detail}": "Behöver dig: {detail}",
+  "Next task queued: {task}": "Nästa uppgift köad: {task}",
   "Not done: {what}": "Inte gjort: {what}",
   "Now on {model}: {previous} can't run any more.": "Nu på {model}: {previous} kan inte köras längre.",
   "OpenCode Go models failed a check on Claude Code {version}": "OpenCode Go-modeller klarade inte en kontroll på Claude Code {version}",
@@ -3775,6 +3801,18 @@
   "The local engine {engine} is not answering": "Den lokala motorn {engine} svarar inte",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "Körningens huvudagent flyttades från {cli}/{model} till {new} eftersom {why}. Den nya huvudagenten ({agent}) tar över körningen.",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "Den lilla modellen misslyckas gång på gång: {reason}. Kontrollera `titles.model` i Inställningar.",
+  "Waiting for an answer: {question}": "Väntar på svar: {question}",
+  "Waiting in a queue: {question}": "Väntar i en kö: {question}",
+  "Waiting on {n} agent": {
+   "one": "Väntar på {n} agent",
+   "other": "Väntar på {n} agenter"
+  },
+  "Waiting on {n} agents": {
+   "one": "Väntar på {n} agent",
+   "other": "Väntar på {n} agenter"
+  },
+  "Waiting on {who}": "Väntar på {who}",
+  "Waiting: {detail}": "Väntar: {detail}",
   "deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy": "raderade hemligheten {secret} på din agents begäran på den här värden; panelen Kunskap visar dess policy",
   "meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.": "meshd kunde inte lyssna på {address}. En annan meshd kan vara upptagen med adressen; om inget av ditt gör det är det ett annat program på den här datorn: logga inte in i en webbläsare på den adressen.",
   "meshd stopped while it made the call you approved ({tool}, for {agent}): it may have run, and is not tried again.": "meshd stoppades medan det utförde anropet du godkände ({tool}, för {agent}): det kan ha körts och försöks inte igen.",
@@ -3827,6 +3865,7 @@
   "{agent}'s Claude experiment": "Claude-experiment hos {agent}",
   "{agent}'s pull request: {url}": "Pull request från {agent}: {url}",
   "{count} helpers working": "{count} hjälpare arbetar",
+  "{count} tokens": "{count} token",
   "{device} can now reach {host}.": "{device} kan nu nå {host}.",
   "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` shows the change, `mesh knowledge revert` undoes it": "{entry} {name}: `mesh knowledge log --entry {kind} --name {of}` visar ändringen, `mesh knowledge revert` ångrar den",
   "{failures}. Agents skip them until the daemon's next check passes.": "{failures}. Agenter hoppar över dem tills bakgrundsprogrammets nästa kontroll går igenom.",
@@ -3836,6 +3875,10 @@
   "{key} was set to {value} by device {device} through host {host}. Open Settings to review it.": "{key} ändrades till {value} av enheten {device} via värden {host}. Öppna Inställningar för att granska den.",
   "{lead} {did} this call as you let leads do (`connectors.leads_approve`). Because: {why}": "{lead} {did} det här anropet, vilket du låter huvudagenter göra (`connectors.leads_approve`). Motivering: {why}",
   "{note}. Its agents can't start a turn until then; they go on by themselves after it.": "{note}. Dess agenter kan inte påbörja en tur förrän då; de fortsätter av sig själva efteråt.",
+  "{n} pull request merged. Its lead is idle and nothing of the run is left to do.": {
+   "one": "{n} pull request har mergats. Huvudagenten är inaktiv och inget återstår att göra i körningen.",
+   "other": "{n} pull requests har mergats. Huvudagenten är inaktiv och inget återstår att göra i körningen."
+  },
   "{n} pull requests merged. Its lead is idle and nothing of the run is left to do.": {
    "one": "{n} pull request har mergats. Huvudagenten är inaktiv och inget återstår att göra i körningen.",
    "other": "{n} pull requests har mergats. Huvudagenten är inaktiv och inget återstår att göra i körningen."
