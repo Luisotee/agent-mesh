@@ -13,6 +13,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import dev.agentmesh.android.MainActivity
 import dev.agentmesh.android.R
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 
 /** Where a notification's tap (or a link) goes: an agent's screen on a host, on one of its tabs. */
 data class DeepLink(val hostId: String, val agentId: String, val tab: Tab)
@@ -34,17 +36,17 @@ class Notifier(private val context: Context) {
 
     init {
         val sys = context.getSystemService(NotificationManager::class.java)
-        sys.createNotificationChannel(NotificationChannel(CH_WAITING, "Waiting on you", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Plans to approve, questions to answer, agents stopped at a prompt"
+        sys.createNotificationChannel(NotificationChannel(CH_WAITING, t("Waiting on you"), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = t("Plans to approve, questions to answer, agents stopped at a prompt")
         })
-        sys.createNotificationChannel(NotificationChannel(CH_REPORTS, "Reports", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Agents that finished, failed or died"
+        sys.createNotificationChannel(NotificationChannel(CH_REPORTS, t("Reports"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = t("Agents that finished, failed or died")
         })
-        sys.createNotificationChannel(NotificationChannel(CH_RECORDING, "Recording", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Shown while a recording captures the microphone"
+        sys.createNotificationChannel(NotificationChannel(CH_RECORDING, t("Recording"), NotificationManager.IMPORTANCE_LOW).apply {
+            description = t("Shown while a recording captures the microphone")
         })
-        sys.createNotificationChannel(NotificationChannel(CH_CONNECTION, "Connection", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Shown while the app keeps your hosts connected in the background"
+        sys.createNotificationChannel(NotificationChannel(CH_CONNECTION, t("Connection"), NotificationManager.IMPORTANCE_LOW).apply {
+            description = t("Shown while the app keeps your hosts connected in the background")
         })
     }
 
@@ -74,21 +76,23 @@ class Notifier(private val context: Context) {
                 .putExtra(EXTRA_HOST, hostId).putExtra(EXTRA_AGENT, n.agentId).putExtra(EXTRA_TAB, n.tab.name),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val title = tr(n.title)
+        val body = tr(n.body)
         val b = NotificationCompat.Builder(context, if (waiting) CH_WAITING else CH_REPORTS)
             .setSmallIcon(R.drawable.ic_stat_mesh)
-            .setContentTitle(n.title)
-            .setContentText(n.body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(n.body))
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
             .setCategory(if (waiting) Notification.CATEGORY_MESSAGE else Notification.CATEGORY_STATUS)
         if (hostName != null) b.setSubText(hostName)
         when (n.kind) {
-            NoticeKind.Plan -> b.addAction(0, "Approve", action(nid, ACTION_APPROVE, hostId, n.agentId, mutable = false))
+            NoticeKind.Plan -> b.addAction(0, t("Approve"), action(nid, ACTION_APPROVE, hostId, n.agentId, mutable = false))
             NoticeKind.Question -> {
-                val reply = androidx.core.app.RemoteInput.Builder(KEY_REPLY).setLabel("Your answer").build()
-                b.addAction(NotificationCompat.Action.Builder(0, "Reply", action(nid, ACTION_REPLY, hostId, n.agentId, mutable = true)).addRemoteInput(reply).build())
+                val reply = androidx.core.app.RemoteInput.Builder(KEY_REPLY).setLabel(t("Your answer")).build()
+                b.addAction(NotificationCompat.Action.Builder(0, t("Reply"), action(nid, ACTION_REPLY, hostId, n.agentId, mutable = true)).addRemoteInput(reply).build())
             }
             else -> {}
         }
@@ -130,7 +134,7 @@ class Notifier(private val context: Context) {
         if (!allowed()) return
         notifySafely(
             tag(hostId), id(hostId, "recording"),
-            NotificationCompat.Builder(context, CH_WAITING).setSmallIcon(R.drawable.ic_stat_mesh).setContentTitle("The recording had a problem").setContentText(text)
+            NotificationCompat.Builder(context, CH_WAITING).setSmallIcon(R.drawable.ic_stat_mesh).setContentTitle(t("The recording had a problem")).setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build(),
         )

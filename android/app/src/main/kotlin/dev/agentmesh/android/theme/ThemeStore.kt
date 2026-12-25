@@ -42,8 +42,8 @@ class ThemeStore(private val context: Context) {
     }
 
     companion object {
-        const val SYSTEM = "System"
-        const val HOST = "Host"
+        const val SYSTEM = "System" /* lang:ok: a stored key, drawn with tr */
+        const val HOST = "Host" /* lang:ok: a stored key, drawn with tr */
         private const val KEY = "theme"
     }
 }

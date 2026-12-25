@@ -1,5 +1,7 @@
 package dev.agentmesh.android.chat
 
+import dev.agentmesh.android.lang.t
+
 /**
  * Files in a prompt: the composer stores each on the agent's host (`AddAttachment`), and the prompt names the path on a line
  * of its own, `[image: <path>]` for an image and `[file: <path>]` for any other file, which the CLI reads with its file
@@ -15,7 +17,7 @@ class Attached(val path: String, val name: String)
  * Copilot's is not checked yet. The desktop's `imagesUnsupported`.
  */
 fun attachmentsUnsupported(kind: String): String =
-    if (kind == "claude" || kind == "agy" || kind == "opencode") "" else "Attachments aren't available for $kind yet: its CLI reading a file isn't checked."
+    if (kind == "claude" || kind == "agy" || kind == "opencode") "" else t("Attachments aren't available for {kind} yet: its CLI reading a file isn't checked.", "kind" to kind)
 
 /** The images the host knows by their bytes, by type, with the extension it wants. */
 val IMAGE_TYPES = mapOf("image/png" to ".png", "image/jpeg" to ".jpg", "image/gif" to ".gif", "image/webp" to ".webp")
@@ -28,8 +30,8 @@ fun isImagePath(path: String): Boolean = IMAGE_EXT.containsMatchIn(path)
 
 /** Why a file can't go in a prompt, or "" when it can. */
 fun attachProblem(size: Long): String = when {
-    size > MAX_ATTACHMENT -> "A file is at most 10 MB."
-    size <= 0 -> "That file is empty."
+    size > MAX_ATTACHMENT -> t("A file is at most 10 MB.")
+    size <= 0 -> t("That file is empty.")
     else -> ""
 }
 

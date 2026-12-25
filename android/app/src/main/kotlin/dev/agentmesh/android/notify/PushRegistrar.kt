@@ -2,6 +2,7 @@ package dev.agentmesh.android.notify
 
 import android.content.Context
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.hosts.SecretBox
 import dev.agentmesh.android.store.ConnState
 import kotlinx.coroutines.CancellationException
@@ -94,7 +95,7 @@ class PushRegistrar(
         when {
             rt.state.value.conn is ConnState.Ready -> register(rt)
             // A cold start keeps the endpoint from last time: what is missing is the connection.
-            store.get(rt.hostId) != null && rt.hostId !in _status.value -> set(rt.hostId, PushStatus("Waiting for the host", ok = false))
+            store.get(rt.hostId) != null && rt.hostId !in _status.value -> set(rt.hostId, PushStatus(t("Waiting for the host"), ok = false))
         }
     }
 
@@ -110,7 +111,7 @@ class PushRegistrar(
         if (!enabled.value) return
         // A process woken for this endpoint may not have built its runtimes yet: connecting waits for the host's.
         val rt = runtimes.value[hostId] ?: return connect(hostId)
-        set(hostId, PushStatus("Waiting for the host", ok = false))
+        set(hostId, PushStatus(t("Waiting for the host"), ok = false))
         if (rt.state.value.conn !is ConnState.Ready) {
             // Registers once it is connected (watch): connect this host alone.
             connect(hostId)
@@ -124,7 +125,7 @@ class PushRegistrar(
     }
 
     private suspend fun register(rt: HostRuntime) {
-        if (store.get(rt.hostId) == null) return set(rt.hostId, PushStatus("Waiting for the distributor", ok = false))
+        if (store.get(rt.hostId) == null) return set(rt.hostId, PushStatus(t("Waiting for the distributor"), ok = false))
         turn(rt.hostId).withLock {
             // Read again after waiting: push may have gone off, or the endpoint changed, meanwhile.
             val e = store.get(rt.hostId)
@@ -132,11 +133,11 @@ class PushRegistrar(
             val api = rt.api() ?: return
             val st = try {
                 api.registerPush(e.url, e.p256dh, e.auth, emptyList())
-                PushStatus("Registered with the host", ok = true)
+                PushStatus(t("Registered with the host"), ok = true)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                PushStatus("The host refused it: ${ex.message ?: ex.javaClass.simpleName}", ok = false)
+                PushStatus(t("The host refused it: {why}", "why" to (ex.message ?: ex.javaClass.simpleName)), ok = false)
             }
             if (store.get(rt.hostId) == e) set(rt.hostId, st)
         }
@@ -154,7 +155,7 @@ class PushRegistrar(
 
     /** Asks the host for a test push now. Returns the error to show, or null when the push service took it. */
     suspend fun test(hostId: String): String? {
-        val api = runtimes.value[hostId]?.api() ?: return "Not connected to the host"
+        val api = runtimes.value[hostId]?.api() ?: return t("Not connected to the host")
         return try {
             api.testPush()
             null

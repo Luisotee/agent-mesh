@@ -12,6 +12,8 @@ import androidx.core.app.ServiceCompat
 import dev.agentmesh.android.MainActivity
 import dev.agentmesh.android.MeshApp
 import dev.agentmesh.android.R
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
 import dev.agentmesh.android.store.ConnState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +38,7 @@ class ConnectionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val container = (application as MeshApp).container
         container.connectAll()
-        ServiceCompat.startForeground(this, ID, build(this, "Connecting…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        ServiceCompat.startForeground(this, ID, build(this, t("Connecting…")), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         // Started again on every foregrounding: one watcher only.
         watching?.cancel()
         watching = scope.launch {
@@ -48,9 +50,9 @@ class ConnectionService : Service() {
             combine(connected, container.hosts.hosts, container.prefs.background) { up, hosts, on -> Triple(up, hosts.size, on) }.collect { (up, total, on) ->
                 if (!on || total == 0) { stopSelf(); return@collect }
                 val text = when {
-                    up == total -> "Connected to ${plural(total)}"
-                    up == 0 -> "Connecting to ${plural(total)}…"
-                    else -> "$up of ${plural(total)} connected"
+                    up == total -> tn("Connected to {n} host", "Connected to {n} hosts", total)
+                    up == 0 -> tn("Connecting to {n} host…", "Connecting to {n} hosts…", total)
+                    else -> tn("{up} of {n} host connected", "{up} of {n} hosts connected", total, "up" to up)
                 }
                 getSystemService(android.app.NotificationManager::class.java).notify(ID, build(this@ConnectionService, text))
             }
@@ -62,8 +64,6 @@ class ConnectionService : Service() {
         scope.coroutineContext[Job]?.cancel()
         super.onDestroy()
     }
-
-    private fun plural(n: Int) = if (n == 1) "1 host" else "$n hosts"
 
     companion object {
         private const val ID = 1

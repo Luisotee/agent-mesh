@@ -1,5 +1,7 @@
 package dev.agentmesh.android.store
 
+import dev.agentmesh.android.lang.t
+
 import dev.agentmesh.android.net.MeshApi
 import dev.agentmesh.gen.agentmesh.v1.Run
 import kotlinx.coroutines.CoroutineScope
@@ -66,7 +68,7 @@ class MessageLoader(
         if (!running.add(runId)) { again.add(runId); return }
         var restart = false
         try {
-            val client = api() ?: error("not connected")
+            val client = api() ?: error(t("not connected"))
             var after = listedTo[runId].orEmpty()
             while (true) {
                 val page = client.listMessages(runId, after)

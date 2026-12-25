@@ -13,6 +13,8 @@ import dev.agentmesh.android.MainActivity
 import dev.agentmesh.android.MeshApp
 import dev.agentmesh.android.R
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
 import dev.agentmesh.android.notify.Notifier
 import dev.agentmesh.gen.agentmesh.v1.RecordingTrack
 import kotlinx.coroutines.CancellationException
@@ -59,7 +61,7 @@ class RecordingService : Service() {
         try {
             ServiceCompat.startForeground(this, ID, notification(this, startedAt, finishing = false), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } catch (e: Exception) { // the microphone permission revoked since the tap, or the system refusing a start from the background
-            RecordingHub.end("The recording could not start: ${say(e)}")
+            RecordingHub.end(t("The recording could not start: {why}", "why" to say(e)))
             stopSelf()
             return START_NOT_STICKY
         }
@@ -85,15 +87,15 @@ class RecordingService : Service() {
     private suspend fun record(hostId: String, title: String, startedAt: Long) {
         val runtime = (application as MeshApp).container.runtimes.value[hostId]
         if (runtime == null) {
-            RecordingHub.end("That host is gone.")
+            RecordingHub.end(t("That host is gone."))
             return
         }
         val api = try { runtime.awaitApi() } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            RecordingHub.end(say(e).ifEmpty { "Not connected to the host." })
+            RecordingHub.end(say(e).ifEmpty { t("Not connected to the host.") })
             return
         }
         val id = try { api.startRecording(title.trim(), listOf(RecordingTrack.RECORDING_TRACK_MIC)) } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            RecordingHub.end(say(e).ifEmpty { "The host refused the recording." })
+            RecordingHub.end(say(e).ifEmpty { t("The host refused the recording.") })
             return
         }
         RecordingHub.update { RecState(RecState.Phase.Recording, hostId, startedAt) }
@@ -120,7 +122,7 @@ class RecordingService : Service() {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    error = "The microphone could not be used: ${say(e)}"
+                    error = t("The microphone could not be used: {why}", "why" to say(e))
                     break
                 }
                 // The segment ends at ten minutes (the next starts at once) or at Stop.
@@ -146,13 +148,13 @@ class RecordingService : Service() {
                     uploader.cancel()
                     val left = RecordingHub.state.value.pending
                     RecordingHub.update { it.copy(pending = 0, failed = it.failed + left) }
-                    if (error.isEmpty()) error = "Not connected to the host: $left part${if (left == 1) "" else "s"} of the recording could not be sent."
+                    if (error.isEmpty()) error = tn("Not connected to the host: {n} part of the recording could not be sent.", "Not connected to the host: {n} parts of the recording could not be sent.", left)
                 }
                 try {
                     // Nothing was captured (the microphone refused, or Stop at once): there is nothing to transcribe, so the host forgets it.
                     if (sent == 0) api.discardRecording(id) else api.finishRecording(id)
                 } catch (e: Exception) {
-                    if (error.isEmpty()) error = "The recording was sent but the host did not finish it: ${say(e)}. Finish it from the host's recordings."
+                    if (error.isEmpty()) error = t("The recording was sent but the host did not finish it: {why}. Finish it from the host's recordings.", "why" to say(e))
                 }
                 dir.deleteRecursively()
                 val failedParts = RecordingHub.state.value.failed
@@ -196,7 +198,7 @@ class RecordingService : Service() {
         /** What went wrong with a recording, whole, for the dialog and the notification; empty when nothing did. */
         fun problemText(error: String, failedParts: Int): String = when {
             error.isNotEmpty() -> error
-            failedParts > 0 -> "$failedParts part${if (failedParts == 1) "" else "s"} of the recording could not be sent: its transcript has a gap there."
+            failedParts > 0 -> tn("{n} part of the recording could not be sent: its transcript has a gap there.", "{n} parts of the recording could not be sent: its transcript has a gap there.", failedParts)
             else -> ""
         }
 
@@ -206,12 +208,12 @@ class RecordingService : Service() {
             )
             return NotificationCompat.Builder(context, Notifier.CH_RECORDING)
                 .setSmallIcon(R.drawable.ic_stat_mesh)
-                .setContentTitle(if (finishing) "Sending the recording…" else "Recording")
+                .setContentTitle(if (finishing) t("Sending the recording…") else t("Recording"))
                 .setOngoing(true).setSilent(true)
                 .setWhen(startedAt).setUsesChronometer(!finishing).setShowWhen(!finishing)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-                .apply { if (!finishing) addAction(0, "Stop", stop) }
+                .apply { if (!finishing) addAction(0, t("Stop"), stop) }
                 .build()
         }
 

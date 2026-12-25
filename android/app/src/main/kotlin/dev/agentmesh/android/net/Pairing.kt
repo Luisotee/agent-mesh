@@ -1,5 +1,7 @@
 package dev.agentmesh.android.net
 
+import dev.agentmesh.android.lang.t
+
 import java.net.URLDecoder
 
 /** A pairing code that can't be used, and why: shown to the user as it is. */
@@ -44,27 +46,30 @@ object PairingLink {
     }
 
     fun parse(text: String): PairingPayload {
-        val link = find(text) ?: throw PairingException("That isn't a pairing link: it should start with agentmesh://pair")
+        val link = find(text) ?: throw PairingException(t("That isn't a pairing link: it should start with agentmesh://pair"))
         val q = query(link)
         val v = q["v"]
-        if (v != "1") throw PairingException(if (v == null) "The pairing link has no version" else "This pairing link is from a newer version of agent-mesh (v$v): update the app")
+        if (v != "1") throw PairingException(if (v == null) t("The pairing link has no version") else t("This pairing link is from a newer version of agent-mesh (v{version}): update the app", "version" to v))
         val hostId = q["h"].orEmpty().trim()
         val token = q["t"].orEmpty().trim()
-        if (hostId.isEmpty() || token.isEmpty()) throw PairingException("The pairing link is incomplete (no host or token)")
+        if (hostId.isEmpty() || token.isEmpty()) throw PairingException(t("The pairing link is incomplete (no host or token)"))
         val fp = q["fp"].orEmpty()
-        if (!Fingerprint.isValid(fp)) throw PairingException("The pairing link has no valid certificate fingerprint")
-        if (!isPreambleWord(hostId)) throw PairingException("The pairing link's host id has characters that can't be right (spaces or control characters)")
+        if (!Fingerprint.isValid(fp)) throw PairingException(t("The pairing link has no valid certificate fingerprint"))
+        if (!isPreambleWord(hostId)) throw PairingException(t("The pairing link's host id has characters that can't be right (spaces or control characters)"))
         val rawDirect = q["d"]?.trim()?.takeIf { it.isNotEmpty() }
         val direct = rawDirect?.takeIf { it.startsWith("https://", ignoreCase = true) }
-        val skipped = listOfNotNull(rawDirect?.takeIf { direct == null }?.let { "the direct address $it (this app needs https:// for a host it pins)" })
+        val skipped = listOfNotNull(rawDirect?.takeIf { direct == null })
         val rtcp = q["rtcp"]?.trim()?.takeIf { splitHostPort(it) != null }
         val rt = q["rt"]?.trim()?.takeIf { it.isNotEmpty() }
-        if (rt != null && !isPreambleWord(rt)) throw PairingException("The pairing link's relay token has characters that can't be right (spaces or control characters)")
+        if (rt != null && !isPreambleWord(rt)) throw PairingException(t("The pairing link's relay token has characters that can't be right (spaces or control characters)"))
         val payload = PairingPayload(
             hostId = hostId, hostName = q["hn"].orEmpty().trim(), pinSha256 = Fingerprint.normalize(fp), token = token,
             directUrl = direct, relayTcp = if (rt != null) rtcp else null, relayClientToken = if (rtcp != null) rt else null, deviceName = q["n"].orEmpty().trim(), skipped = skipped,
         )
-        if (payload.routes().isEmpty()) throw PairingException("The pairing link names no address this app can use (it needs an https:// address or a relay)" + skipped.joinToString("") { ": it offered $it" })
+        if (payload.routes().isEmpty()) throw PairingException(
+            if (skipped.isEmpty()) t("The pairing link names no address this app can use (it needs an https:// address or a relay)")
+            else t("The pairing link names no address this app can use (it needs an https:// address or a relay): it offered the direct address {address} (this app needs https:// for a host it pins)", "address" to skipped.first())
+        )
         return payload
     }
 
