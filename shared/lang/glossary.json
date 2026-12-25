@@ -1,0 +1,250 @@
+{
+ "keep": [
+  "agent-mesh",
+  "meshd",
+  "mesh",
+  "Claude Code",
+  "Claude",
+  "Antigravity",
+  "OpenCode",
+  "OpenCode Go",
+  "Codex",
+  "Cursor",
+  "Copilot",
+  "Grok",
+  "Opus",
+  "Sonnet",
+  "Haiku",
+  "Fable",
+  "Gemini",
+  "GitHub",
+  "Git",
+  "Tailscale",
+  "SSH",
+  "CLI",
+  "worktree",
+  "branch",
+  "commit",
+  "merge",
+  "PR"
+ ],
+ "styles": {
+  "zh-Hans": "Plain, direct interface Chinese; address the user as 你.",
+  "zh-Hant": "Plain, direct interface Chinese as used in Taiwan; address the user as 你.",
+  "ja": "です・ます in sentences; buttons and labels as nouns or verb stems, without です.",
+  "ko": "해요체 in sentences; buttons and labels as nouns.",
+  "vi": "Plain, neutral; address the user as bạn.",
+  "id": "Plain, neutral; address the user as Anda.",
+  "pt-BR": "Address the user as você. Buttons in the infinitive (Excluir, Aprovar). Sentence case.",
+  "es": "Neutral international Spanish; address the user as tú. Buttons in the infinitive. Sentence case.",
+  "fr": "Address the user as vous. Buttons in the infinitive. Sentence case.",
+  "de": "Address the user as du. Buttons in the infinitive. Short compounds.",
+  "it": "Address the user as tu. Sentence case.",
+  "nl": "Address the user as je. Sentence case.",
+  "sv": "Address the user as du. Sentence case.",
+  "ru": "Address the user as вы. Buttons in the infinitive. Sentence case.",
+  "pl": "Direct, neutral; avoid forms that assume the user's gender. Sentence case.",
+  "uk": "Address the user as ви. Buttons in the infinitive. Sentence case.",
+  "cs": "Address the user as vy. Avoid forms that assume the user's gender.",
+  "sk": "Address the user as vy. Avoid forms that assume the user's gender.",
+  "hu": "Informal, direct (tegező). Sentence case.",
+  "ro": "Address the user with the polite plural. Sentence case.",
+  "bg": "Address the user as вие. Sentence case.",
+  "el": "Address the user in the polite plural. Sentence case.",
+  "tr": "Address the user as siz. Sentence case."
+ },
+ "terms": {
+  "agent": {
+   "means": "an AI coding program working on a task",
+   "pt-BR": "agente",
+   "de": "Agent",
+   "ja": "エージェント"
+  },
+  "lead": {
+   "means": "the agent that plans and supervises the other agents of a run",
+   "pt-BR": "líder",
+   "de": "Lead",
+   "ja": "リード"
+  },
+  "worker": {
+   "means": "an agent that does one part of the work for the lead",
+   "pt-BR": "worker",
+   "de": "Worker",
+   "ja": "ワーカー"
+  },
+  "run": {
+   "means": "noun: one piece of work, a lead and its workers",
+   "pt-BR": "execução",
+   "de": "Lauf",
+   "ja": "実行"
+  },
+  "host": {
+   "means": "a computer that runs agent-mesh, which the apps connect to",
+   "pt-BR": "host",
+   "de": "Host",
+   "ja": "ホスト"
+  },
+  "super project": {
+   "means": "several repositories grouped under one name, worked on together",
+   "pt-BR": "superprojeto",
+   "de": "Superprojekt",
+   "ja": "スーパープロジェクト"
+  },
+  "plan": {
+   "means": "what an agent proposes to do, waiting for approval",
+   "pt-BR": "plano",
+   "de": "Plan",
+   "ja": "プラン"
+  },
+  "subscription plan": {
+   "means": "a paid plan of an AI provider, such as a monthly tier",
+   "pt-BR": "assinatura",
+   "de": "Abo",
+   "ja": "料金プラン"
+  },
+  "review": {
+   "means": "another agent reading a change before it is merged",
+   "pt-BR": "revisão",
+   "de": "Review",
+   "ja": "レビュー"
+  },
+  "limit": {
+   "means": "a usage quota of a subscription, which pauses agents until it resets",
+   "pt-BR": "limite",
+   "de": "Limit",
+   "ja": "利用上限"
+  },
+  "Needs you": {
+   "means": "state: the agent cannot go on until the user answers or approves",
+   "pt-BR": "Precisa de você",
+   "de": "Braucht dich",
+   "ja": "要対応"
+  },
+  "Working": {
+   "means": "state: busy right now",
+   "pt-BR": "Trabalhando",
+   "de": "Arbeitet",
+   "ja": "作業中"
+  },
+  "Planning": {
+   "means": "state: writing its plan",
+   "pt-BR": "Planejando",
+   "de": "Plant",
+   "ja": "プラン作成中"
+  },
+  "Planned": {
+   "means": "state of a planner: its plan is written, it stays for questions",
+   "pt-BR": "Planejado",
+   "de": "Plan fertig",
+   "ja": "プラン作成済み"
+  },
+  "Building": {
+   "means": "state: writing the code",
+   "pt-BR": "Implementando",
+   "de": "Programmiert",
+   "ja": "実装中"
+  },
+  "Reviewing": {
+   "means": "state: reading another agent's change",
+   "pt-BR": "Revisando",
+   "de": "Reviewt",
+   "ja": "レビュー中"
+  },
+  "Checks": {
+   "means": "state: automated checks (lint, build) are running",
+   "pt-BR": "Verificações",
+   "de": "Checks",
+   "ja": "チェック中"
+  },
+  "Fixing": {
+   "means": "state: correcting what was found after the pull request was opened",
+   "pt-BR": "Corrigindo",
+   "de": "Korrigiert",
+   "ja": "修正中"
+  },
+  "Answering": {
+   "means": "state: answering a question another agent asked",
+   "pt-BR": "Respondendo",
+   "de": "Antwortet",
+   "ja": "回答中"
+  },
+  "Researching": {
+   "means": "state: looking things up for a report",
+   "pt-BR": "Pesquisando",
+   "de": "Recherchiert",
+   "ja": "調査中"
+  },
+  "Starting": {
+   "means": "state: being launched",
+   "pt-BR": "Iniciando",
+   "de": "Startet",
+   "ja": "起動中"
+  },
+  "Waiting": {
+   "means": "state: paused until something happens",
+   "pt-BR": "Aguardando",
+   "de": "Wartet",
+   "ja": "待機中"
+  },
+  "Waiting on you": {
+   "means": "state: paused until the user does something",
+   "pt-BR": "Aguardando você",
+   "de": "Wartet auf dich",
+   "ja": "あなたの対応待ち"
+  },
+  "Idle": {
+   "means": "state: alive, with nothing to do",
+   "pt-BR": "Ocioso",
+   "de": "Bereit",
+   "ja": "アイドル"
+  },
+  "Quiet": {
+   "means": "state: nothing heard from it for a while, it may or may not be working",
+   "pt-BR": "Sem sinal",
+   "de": "Still",
+   "ja": "応答なし"
+  },
+  "Stopped": {
+   "means": "state: someone ended its process; it can be resumed",
+   "pt-BR": "Parado",
+   "de": "Gestoppt",
+   "ja": "停止"
+  },
+  "Finished": {
+   "means": "state: its work is done",
+   "pt-BR": "Concluído",
+   "de": "Fertig",
+   "ja": "完了"
+  },
+  "Failed": {
+   "means": "state: ended without doing its work",
+   "pt-BR": "Falhou",
+   "de": "Fehlgeschlagen",
+   "ja": "失敗"
+  },
+  "At a limit": {
+   "means": "state: paused because the subscription's usage quota is used up",
+   "pt-BR": "No limite",
+   "de": "Am Limit",
+   "ja": "上限到達"
+  },
+  "Queued": {
+   "means": "a message that will be sent to the agent later",
+   "pt-BR": "Na fila",
+   "de": "In Warteschlange",
+   "ja": "送信待ち"
+  },
+  "Held": {
+   "means": "kept back on purpose, not sent or merged yet",
+   "pt-BR": "Retido",
+   "de": "Zurückgehalten",
+   "ja": "保留中"
+  },
+  "Ready to merge": {
+   "means": "state of a pull request that passed everything",
+   "pt-BR": "Pronto para merge",
+   "de": "Bereit zum Merge",
+   "ja": "merge 可能"
+  }
+ }
+}

@@ -5,6 +5,10 @@
     scripts/lang.py texts [<part>]                  # every marked text, as JSON
     scripts/lang.py mark <file>...                  # wrap the plain cases in web, app and android files; the rest is left
     scripts/lang.py todo                            # rewrite shared/lang/todo.txt: the files not converted yet
+    scripts/lang.py translate <tag>...|all          # models fill the catalogs: [--texts <texts.json>] [--out <dir>]
+    scripts/lang.py glossary <tag>...               # models propose the glossary's words for a language
+    scripts/lang.py missing [<tag>...]              # what a catalog lacks; exit 1 when anything does
+  `translate` and `glossary` take --draft and --check: what `mesh llm` picks each with ("--kind claude --tier strong").
 
 A text is marked where it is written: `t!("…")` (Rust), `t('…')` / `t("…")` (TypeScript, Kotlin); `tn` for plurals;
 `en` for a text that code compares or hands on, which stays English and is translated where it is drawn (`tr`); in the
@@ -614,8 +618,37 @@ def main(argv: list[str]) -> int:
     elif command == "todo" and not rest:
         write_todo()
         return 0
+    elif command in ("translate", "glossary", "missing"):
+        return models(command, rest)
     print(__doc__, file=sys.stderr)
     return 2
+
+
+def models(command: str, rest: list[str]) -> int:
+    sys.modules.setdefault("lang", sys.modules[__name__])
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import lang_translate
+
+    opts = {"--draft": "--tier light", "--check": "--tier strong", "--texts": "", "--out": ""}
+    tags: list[str] = []
+    args = iter(rest)
+    for a in args:
+        if a in opts:
+            opts[a] = next(args, "")
+        else:
+            tags.append(a)
+    if tags == ["all"] or (command == "missing" and not tags):
+        tags = list(lang_translate.TAGS)
+    if not tags or any(t not in lang_translate.TAGS for t in tags):
+        print(f"lang.py: name languages among {', '.join(lang_translate.TAGS)}", file=sys.stderr)
+        return 2
+    if command == "glossary":
+        return lang_translate.glossary(tags, opts["--draft"], opts["--check"])
+    texts = [Text(**t) for t in json.loads(Path(opts["--texts"]).read_text(encoding="utf-8"))] if opts["--texts"] else all_texts(list(PARTS))
+    if command == "missing":
+        return lang_translate.missing(tags, texts)
+    out = Path(opts["--out"]) if opts["--out"] else LANG
+    return lang_translate.translate(tags, texts, out, opts["--draft"], opts["--check"], prune=not opts["--texts"] and not listed())
 
 
 if __name__ == "__main__":
