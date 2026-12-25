@@ -20,6 +20,7 @@ use crate::parts;
 use crate::shelf::{change_look, rename_form};
 use crate::shell::Shell;
 use crate::theme::{self, Rail};
+use agent_mesh_client::t;
 
 const FREE: &str = "repos.no_free_models";
 const WRITE: &str = "projects.write_dirs";
@@ -121,7 +122,7 @@ impl View {
             Open::Repo(repo) => repo.clone(),
             Open::Group(name) => format!("group:{name}"),
         };
-        let button = kit::button("project-guidance", "Open", Some(IconName::Compass), cx).accessibility_label("Open the project's guidance").on_click(cx.listener(move |this, _, window, cx| {
+        let button = kit::button("project-guidance", "Open", Some(IconName::Compass), cx).accessibility_label(t!("Open the project's guidance")).on_click(cx.listener(move |this, _, window, cx| {
             let (shell, of) = (this.ctx.shell.clone(), of.clone());
             window.defer(cx, move |window, cx| {
                 let _ = shell.update(cx, |shell, cx| {
@@ -212,7 +213,7 @@ impl View {
         let allowed = keeping.is_empty();
         let r = repo.to_owned();
         let toggle =
-            Switch::new("free-models").accessibility_label("Models that train on your data").checked(allowed).disabled(by_hand.is_some()).on_click(cx.listener(move |this, on: &bool, window, cx| {
+            Switch::new("free-models").accessibility_label(t!("Models that train on your data")).checked(allowed).disabled(by_hand.is_some()).on_click(cx.listener(move |this, on: &bool, window, cx| {
                 let mut next: Vec<String> = kept.iter().filter(|e| !at_path(e, &r)).cloned().collect();
                 if !on {
                     next.push(r.clone());
@@ -230,7 +231,7 @@ impl View {
         let mut keys: Vec<&String> = all.keys().filter(|k| names(k, repo)).collect();
         keys.sort();
         let dirs = keys.first().and_then(|k| all.get(*k)).map(strings).unwrap_or_default();
-        let edit = kit::button("write-dirs", "Edit", Some(IconName::Pencil), cx).accessibility_label("Edit write folders").on_click(cx.listener({
+        let edit = kit::button("write-dirs", "Edit", Some(IconName::Pencil), cx).accessibility_label(t!("Edit write folders")).on_click(cx.listener({
             let dirs = dirs.clone();
             let repo = repo.to_owned();
             move |this, _, window, cx| this.edit_dirs(all.clone(), repo.clone(), &dirs, window, cx)
@@ -349,7 +350,7 @@ impl View {
         if let Open::Repo(repo) = open {
             let list = strings(&self.setting(SHOWN));
             let (repo, on) = (repo.clone(), list.contains(repo));
-            let keep = Switch::new("keep-shown").accessibility_label("Keep in the rail").checked(on).on_click(cx.listener(move |this, on: &bool, window, cx| {
+            let keep = Switch::new("keep-shown").accessibility_label(t!("Keep in the rail")).checked(on).on_click(cx.listener(move |this, on: &bool, window, cx| {
                 let mut next: Vec<String> = list.iter().filter(|r| **r != repo).cloned().collect();
                 if *on {
                     next.push(repo.clone());
