@@ -31,7 +31,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
-	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
@@ -171,6 +170,8 @@ type localFound struct {
 // localRuntime is what the daemon knows of the host's engines: their specs (synced from the settings on every probe
 // and on a change), their state, and the engines found on the machine that `local.engines` does not name.
 type localRuntime struct {
+	// mu is held only to read or change these fields. Under it take no other lock but localHold.mu (localViews), and
+	// call nothing that takes mu again.
 	mu         sync.Mutex
 	engines    map[string]*localEngineRT
 	off        map[string]bool
@@ -193,14 +194,21 @@ type localRuntime struct {
 	// an agent's lock and before mu.
 	seatMu sync.Mutex
 	seats  map[string]bool
-	// GPU pool coordination and verified served-id aliases (localgpu.go).
+	// GPU pool coordination (localgpu.go).
 	poolSwapping  map[string][]string   // engine being started → the peers stopped for it
 	poolSwappedAt map[string]time.Time  // engine → when it last took its GPU from another model
 	swapWaiters   map[string]swapWaiter // sleeping engine → the work that waits for its GPU
 	lastGPUs      []gpuMem
 	lastGPUsAt    time.Time
-	aliases       map[string][]string
-	aliasToCanon  map[string]string
+	// aliases are the verified served-id aliases (syncLocalAliases), outside mu: engineServes is asked everywhere, under
+	// mu too. A stored value is never changed, only replaced.
+	aliases atomic.Pointer[localAliases]
+}
+
+// localAliases are the lookup tables between a model's canonical id and the ids engines serve it by.
+type localAliases struct {
+	served map[string][]string // canonical id → its verified aliases
+	key    map[string]string   // canonical id or alias, in lower case → the catalog key
 }
 
 // localView is a copy of an engine's state, for a reader outside the lock.
@@ -2140,16 +2148,9 @@ func (d *Daemon) localBareModel(ctx context.Context, a *v1.Agent, model string) 
 	return model
 }
 
-// localEnginesInfo is the engines Hello reports to a device: each configured one with its state and models, then the
-// ones found on the machine that `local.engines` does not name.
-func (d *Daemon) localEnginesInfo(ctx context.Context) []*v1.LocalEngine {
-	if a := auth.ActorFrom(ctx); a == nil || IsAgent(a.Class) {
-		return nil // an agent is never told a server address
-	}
-	return d.localEnginesInfoAll(ctx)
-}
-
-// localEnginesInfoAll is localEnginesInfo for any caller (the hold calls strip the address for an agent).
+// localEnginesInfoAll is every engine for the apps: each configured one with its state and models, then the ones found
+// on the machine that `local.engines` does not name. It holds server addresses: Hello gives it to no agent, and the
+// hold calls strip the address for one.
 func (d *Daemon) localEnginesInfoAll(ctx context.Context) []*v1.LocalEngine {
 	r := d.store.Read(ctx)
 	now := d.now()
