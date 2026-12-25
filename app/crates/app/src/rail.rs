@@ -11,8 +11,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::entries::{Act, Target, item};
+use crate::lead_lights;
 use crate::look::{self, Entry};
 use crate::parts::{self, Avatar, LeadAt, Room, Tip as _};
+use crate::shelf;
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 use agent_mesh_client::{lang, t};
@@ -132,7 +134,7 @@ impl Shell {
     }
 
     /// A project's tile, or a folded super project's with what its repos are at.
-    fn render_tile(&self, e: &Entry<'_>, fit: Fit, open: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
+    fn render_tile(&self, e: &Entry<'_>, fit: Fit, /* Another tile stands on its right. */ walled: bool, open: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         self.tiles.borrow_mut().order.push(e.key.clone());
         let of: Vec<&Entry<'_>> = e.all().collect();
@@ -161,7 +163,7 @@ impl Shell {
                     .gap(px(5.))
                     .pt(px(if half { 7. } else { 9. }))
                     .pb(px(if half { 5. } else { 6. }))
-                    .child(div().relative().child(parts::mark(fit.icon(), &self.marks_of(e), cx)).children(dot))
+                    .child(div().relative().child(parts::mark(fit.icon(), &self.marks_of(e), cx)).child(shelf::note_icon(&self.tiles, e.key.clone(), walled.then_some(px(9.)))).children(dot))
                     .children(of.iter().any(|e| !e.leads.is_empty()).then(|| self.lead_badges(&of, fit.badges(), cx)))
                     .child(caption(name, fit.caption(), if on { tone.color } else { rail.muted }, if on { 700. } else { 600. })),
             );
@@ -222,9 +224,10 @@ impl Shell {
             Some(said) if !naming => head.tip(said),
             _ => head,
         };
+        let head = head.child(shelf::note_icon(&self.tiles, e.key.clone(), None));
         let head = head.context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)));
         let fit = if e.members.len() > crate::shelf::FEW { Fit::Half } else { Fit::Framed };
-        let repos: Vec<AnyElement> = e.members.iter().map(|m| self.render_tile(m, fit, open, cx)).collect();
+        let repos: Vec<AnyElement> = e.members.iter().enumerate().map(|(i, m)| self.render_tile(m, fit, fit == Fit::Half && i % 2 == 0 && i + 1 < e.members.len(), open, cx)).collect();
         // The frame's own edge is the tiles' too.
         let repos = h_flex().w(px(TILE)).ml(px(-2.)).flex_wrap().items_start().children(repos);
         let shelf = Self::frame(format!("shelf-{}", e.key)).w_full().mb(px(5.)).bg(rail.soft.opacity(0.6)).child(head).child(repos);
@@ -288,8 +291,13 @@ impl Shell {
             );
 
         let open = open.filter(|_| !operator_open && !app_screen && !self.nav.all_projects);
-        self.tiles.borrow_mut().order.clear();
-        let tiles: Vec<AnyElement> = shown.iter().map(|e| if e.group.is_some() && !self.is_folded(e) { self.render_shelf(e, open, cx) } else { self.render_tile(e, Fit::Alone, open, cx) }).collect();
+        {
+            let mut tiles = self.tiles.borrow_mut();
+            tiles.order.clear();
+            tiles.icons.clear();
+        }
+        let tiles: Vec<AnyElement> =
+            shown.iter().map(|e| if e.group.is_some() && !self.is_folded(e) { self.render_shelf(e, open, cx) } else { self.render_tile(e, Fit::Alone, false, open, cx) }).collect();
 
         v_flex()
             .id("rail")
@@ -301,6 +309,7 @@ impl Shell {
             .pt(px(4.))
             .pb(px(12.))
             .overflow_y_scroll()
+            .track_scroll(&self.lead_lights.rail)
             .on_hover(cx.listener(|this, over, _, cx| {
                 this.on_rail = *over;
                 cx.notify();
@@ -331,7 +340,18 @@ impl Shell {
                                 .gap(px(7.))
                                 .pt(px(11.))
                                 .pb(px(9.))
-                                .child(div().size(px(44.)).rounded(px(14.)).bg(rail.soft).flex().items_center().justify_center().child(parts::icon(IconName::LayoutGrid, 21.).text_color(rail.muted)))
+                                .child(
+                                    div()
+                                        .relative()
+                                        .size(px(44.))
+                                        .rounded(px(14.))
+                                        .bg(rail.soft)
+                                        .child(shelf::note_icon(&self.tiles, lead_lights::MORE.to_owned(), None))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .child(parts::icon(IconName::LayoutGrid, 21.).text_color(rail.muted)),
+                                )
                                 .child(caption(label, CAPTION, rail.muted, 600.)),
                         ),
                 )

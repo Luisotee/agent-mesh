@@ -6,6 +6,7 @@ import { isAlive, leadAgents, type Lead, type Project } from '../lists'
 import { leadAt, leadIcon, projectIcon, statusOf, teamWorks, toneStyle } from '../look'
 import { LeadBadges } from '../parts/activity'
 import { Count, Disc, GroupTile, NewDot, Tile, Working } from '../parts/disc'
+import { LeadSaid, MORE } from '../parts/lead-lights'
 import { useStarting } from '../new/starts'
 import { href, projectRoute, type Route } from '../router'
 import type { HostLists } from '../use'
@@ -45,7 +46,7 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
         const one = (x: Project, mark: ReactNode) => {
           const picked = x.key === open
           return (
-            <a key={x.key} href={href(projectRoute(x))} ref={picked ? here : undefined} style={toneStyle(x, projects)} aria-current={picked ? 'page' : undefined} className={tab(picked)}>
+            <a key={x.key} href={href(projectRoute(x))} data-project={x.key} ref={picked ? here : undefined} style={toneStyle(x, projects)} aria-current={picked ? 'page' : undefined} className={tab(picked)}>
               {mark}
               <span className={cn(name, picked ? 'text-tone' : 'text-muted-foreground')}>{x.name}</span>
             </a>
@@ -61,7 +62,7 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
           </div>
         )
       })}
-      <a href={href({ at: 'all' })} aria-current={route.at === 'all' ? 'page' : undefined} className={tab(route.at === 'all')}>
+      <a href={href({ at: 'all' })} data-project={MORE} aria-current={route.at === 'all' ? 'page' : undefined} className={tab(route.at === 'all')}>
         <span className="grid size-[52px] place-items-center rounded-[15px] bg-soft text-muted-foreground"><LayoutGrid aria-hidden className="size-6" /></span>
         <span className={cn(name, 'text-muted-foreground')}>{others.length > 0 ? t('{n} more', { n: others.length }) : t('All')}</span>
       </a>
@@ -124,7 +125,7 @@ function Row({ at, project, lead, projects }: { at: HostLists; project?: Project
   const agents = waiting > 0 ? tn('{n} agent waiting', '{n} agents waiting', waiting) : working > 0 ? tn('{n} agent at work', '{n} agents at work', working) : ''
   return (
     <li style={toneStyle(project, projects)}>
-      <a href={href({ at: 'agent', host: lead.hostId, agent: a.id })} className="flex items-center gap-4 px-4 py-2.5 active:bg-soft">
+      <a href={href({ at: 'agent', host: lead.hostId, agent: a.id })} data-lead={a.id} className="flex items-center gap-4 px-4 py-2.5 active:bg-soft">
         <Disc icon={leadIcon(lead, project)} size={56} lead lit={teamWorks(lead, at.lists)} status={{ ...status, badge }} says={doing(s, at.lists, a)} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
@@ -138,6 +139,7 @@ function Row({ at, project, lead, projects }: { at: HostLists; project?: Project
           <span className="mt-0.5 flex min-w-0 gap-2 text-[13px]">
             <span className="truncate font-semibold text-tone">{project?.name ?? at.host.info.name}</span>
             {agents && isAlive(a) && <span className="shrink-0 text-muted-foreground">{agents}</span>}
+            <LeadSaid agent={a.id} className="max-w-[55%] px-[7px] text-[11px] leading-[18px]" />
           </span>
         </span>
       </a>

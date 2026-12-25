@@ -145,10 +145,13 @@ fun LeadLineRow(l: LeadItem, tab: ProjectTab, many: Boolean, canAct: Boolean, no
                         LineText(l, Modifier.weight(1f))
                         if (l.asks > 0) NeedCount(l.asks) else if (l.fresh) Box(Modifier.padding(horizontal = 6.dp).size(11.dp).background(r.drawn, CircleShape).semantics { contentDescription = "New" })
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(tab.name + if (many) " on ${tab.hostName}" else "", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = tone.color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val words = busyWords(l)
-                        if (words.isNotEmpty()) Text(words, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(tab.name + if (many) " on ${tab.hostName}" else "", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = tone.color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val words = busyWords(l)
+                            if (words.isNotEmpty()) Text(words, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        l.row.leader?.let { LeadSaid(it.id) }
                     }
                 }
             },
@@ -209,7 +212,10 @@ fun LeadCard(l: LeadItem, tone: Tone, canAct: Boolean, a: HomeActions, waits: Ma
                         if (own) l.line.text else l.row.ledBy?.let { "Led by ${shortName(it)}" } ?: if (l.row.withoutLead && lead?.let(::hasFailed) != true) "No lead" else lead?.let { leadWords(it, waits[it.id], l.busy, l.who) } ?: "No agent yet",
                         style = MaterialTheme.typography.bodyMedium, color = if (own) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    if (lead != null) ModelMark(lead)
+                    if (lead != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ModelMark(lead, Modifier.weight(1f))
+                        LeadSaid(lead.id)
+                    }
                 }
             },
         ) { Text(l.row.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
