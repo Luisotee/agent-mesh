@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -279,7 +282,8 @@ func (d *Daemon) saveCanaryState(ctx context.Context, st canaryState) {
 	}
 }
 
-// claudeCanaryAlert tells the lead of each open run with a Claude agent which Go models failed this version, once.
+// claudeCanaryAlert tells the user, once per version, which Go models failed it while a live agent runs Claude Code. Picks skip
+// them by themselves, so no lead is told.
 func (d *Daemon) claudeCanaryAlert(ctx context.Context, version string, tried []string, results map[string]canaryResult) {
 	var failed []string
 	for _, m := range tried {
@@ -290,50 +294,16 @@ func (d *Daemon) claudeCanaryAlert(ctx context.Context, version string, tried []
 	if len(failed) == 0 {
 		return
 	}
-	now := d.now()
-	r := d.store.Read(ctx)
-	agents, err := r.ListAgents("")
-	if err != nil {
+	agents, err := d.store.Read(ctx).ListAgents("")
+	if err != nil || !slices.ContainsFunc(agents, func(a *v1.Agent) bool { return !stopped(a) && a.Kind == claude.Kind }) {
 		return
 	}
-	leads := map[string]*v1.Agent{}
-	usesClaude := map[string]bool{}
-	for _, a := range agents {
-		if stopped(a) {
-			continue
-		}
-		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-			leads[a.RunId] = a
-		} else if a.Kind == claude.Kind {
-			usesClaude[a.RunId] = true
-		}
+	now := d.now()
+	if !d.claimReserveAlert("", canaryAlertKey+"-"+version, now, now.Add(24*time.Hour)) {
+		return
 	}
-	key := canaryAlertKey + "-" + version
-	body := fmt.Sprintf("[mesh alert canary claude %s] Claude Code %s failed the Go canary on %s: %s. "+
-		"Go picks skip the failed models until the hold lapses, when the daemon tries them again. Nothing for you to send.",
-		version, version, strings.Join(failed, ", "), canaryDetails(failed, results))
-	for runID, lead := range leads {
-		if !usesClaude[runID] || !d.claimReserveAlert(runID, key, now, now.Add(24*time.Hour)) {
-			continue
-		}
-		var delivered bool
-		err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
-			cur, err := tx.GetAgent(lead.Id)
-			if err != nil || stopped(cur) {
-				return nil
-			}
-			if _, err := d.tellQuietTx(tx, cur, nil, body); err != nil {
-				return err
-			}
-			delivered = true
-			return nil
-		})
-		if err != nil || !delivered {
-			d.unclaimReserveAlert(runID, key)
-			continue
-		}
-		d.deliverSoon(lead.Id)
-	}
+	d.tellHostNotice(ctx, &notice.Notice{Kind: notice.Notify, Title: say.Say("OpenCode Go models failed a check on Claude Code {version}", version),
+		Body: canaryDetails(failed, results) + ". Agents skip them until the daemon's next check passes.", Tag: "claude-canary"})
 }
 
 func canaryDetails(models []string, results map[string]canaryResult) string {

@@ -243,7 +243,7 @@ Askers and peers already start on OpenCode's free models, then Sonnet (`roles.as
 
 ### 9.7 A canary after Claude Code updates — built
 
-`canary.go` runs one tiny turn on each Go model through Claude Code after its version changes (`claude --version`), in a throwaway `CLAUDE_CONFIG_DIR`, and checks the exit, the answer and the reported `contextWindow`. A failed model is held from Claude routing until `canary.claude.retry` (1h), the run's leads are told once per version, and a model passes again on a later run. It is gated by `canary.claude.enabled` and waits while the Go meter is locked. A Claude kind with no Go models in its chains probes nothing.
+`canary.go` runs one tiny turn on each Go model through Claude Code after its version changes (`claude --version`), in a throwaway `CLAUDE_CONFIG_DIR`, and checks the exit, the answer and the reported `contextWindow`. A failed model is held from Claude routing until `canary.claude.retry` (1h), the user is told once per version, and a model passes again on a later run. It is gated by `canary.claude.enabled` and waits while the Go meter is locked. A Claude kind with no Go models in its chains probes nothing.
 
 The experiment found the window behaviour changed between 2.1.177 and 2.1.332: the canary re-runs the window probe (with and without `CLAUDE_CODE_MAX_CONTEXT_TOKENS`) after each update, so a new assumption is caught.
 
