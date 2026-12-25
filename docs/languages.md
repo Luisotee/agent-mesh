@@ -1,8 +1,8 @@
 # Languages
 
-The interfaces (the desktop app, the browser client, the Android app, the landing page) speak the device's language when they carry it, and English otherwise. **The catalogs are still empty**: the mechanism is in, and texts are being marked (`shared/lang/todo.txt` lists the files still to do).
+The interfaces (the desktop app, the browser client, the Android app, the landing page) speak the device's language when they carry it, and English otherwise. A text a catalog lacks shows in English.
 
-Carried when done: English and Simplified Chinese, Traditional Chinese, Japanese, Korean, Vietnamese, Indonesian, Brazilian Portuguese, Spanish, French, German, Italian, Dutch, Swedish, Russian, Polish, Ukrainian, Czech, Slovak, Hungarian, Romanian, Bulgarian, Greek and Turkish. Right-to-left languages and Thai are not: our layouts do not mirror yet, and the desktop toolkit cannot wrap Thai.
+Carried: English and Simplified Chinese, Traditional Chinese, Japanese, Korean, Vietnamese, Indonesian, Brazilian Portuguese, Spanish, French, German, Italian, Dutch, Swedish, Russian, Polish, Ukrainian, Czech, Slovak, Hungarian, Romanian, Bulgarian, Greek and Turkish. Right-to-left languages and Thai are not: our layouts do not mirror yet, and the desktop toolkit cannot wrap Thai.
 
 ## Writing a text
 
