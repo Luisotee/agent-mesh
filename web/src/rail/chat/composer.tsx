@@ -389,7 +389,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
             {run && !agent.plain && !operator && <RunRules host={host} runId={run.id} disabled={readOnly || gone} />}
           </div>
           <ContextRing host={host} agent={agent} active={active} />
-          <VoiceButton host={host} agentId={agent.id} runId={agent.runId} disabled={!!why} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
+          <VoiceButton key={agent.id} draft={text} host={host} agentId={agent.id} runId={agent.runId} disabled={!!why} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
           <IconButton icon={Paperclip} className="max-md:w-10" label={noImages || t('Attach files')} disabled={!!why || !!noImages} onClick={() => fileInput.current?.click()} />
           {working && canStop && !why && !ready ? (
             <button type="button" disabled={stopping} aria-label={t("Stop")} title={keys.interrupt ? t('Stop its turn ({key})', { key: keys.interrupt }) : t('Stop its turn')} onClick={() => void stop()} className="ml-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-soft transition-[background-color,scale] hover:bg-hover active:scale-95 disabled:opacity-50 coarse:size-11">

@@ -342,6 +342,9 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		if strings.HasPrefix(l.Key, "local.") {
 			d.pokeLocal() // the engines follow their settings at once: one turned off is stopped (localengines.go)
 		}
+		if strings.HasPrefix(l.Key, "transcribe.local.") {
+			d.pokeLocalTranscribe()
+		}
 		if changed && l.Feed {
 			d.tellMaintainerOfFeedChange(ctx, l.Key)
 		}
@@ -612,6 +615,9 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		if strings.HasPrefix(l.Key, "local.") {
 			d.pokeLocal() // the engines follow their settings at once: one turned off is stopped (localengines.go)
 		}
+		if strings.HasPrefix(l.Key, "transcribe.local.") {
+			d.pokeLocalTranscribe()
+		}
 	}
 	if err == nil && l.Key == "knowledge.home" {
 		d.removeKnowledgeCache()
@@ -631,6 +637,8 @@ var keptDeviceOnlySettings = map[string]bool{
 	"transcribe.key_secret":         true,
 	"transcribe.cloudflare_account": true,
 	"transcribe.fallbacks":          true, // fallbacks name other services, URLs and key secrets for the user's audio
+	"transcribe.local.command":      true, // runs a local program with the user's audio on the host
+	"transcribe.local.model":        true, // which model is downloaded and loaded on the user's audio
 	"knowledge.home":                true, // which host keeps the knowledge store: pointing it at another host gives that host every secret
 	"secrets.leads_approve":         true, // whether a lead may approve released-code uses of every env and file secret
 	"connectors.leads_approve":      true, // whether a lead may send, share and delete as the user in their connected services
@@ -708,6 +716,7 @@ var setupExceptionSettings = map[string]bool{
 var hostOnlySettings = map[string]bool{
 	"push.allow_private_endpoints": true,
 	"editor.command":               true,
+	"transcribe.local.command":     true, // runs a local program on the host
 	"relay.hosted":                 true,
 	"relay.url":                    true,
 	"relay.tcp":                    true,

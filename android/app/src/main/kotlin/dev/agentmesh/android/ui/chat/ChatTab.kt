@@ -122,6 +122,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -925,7 +926,7 @@ private fun PromptComposer(
                         CheckItem(t("File"), false, "attach-file", Lucide.File) { attachMenu = false; files.launch(arrayOf("*/*")) }
                     }
                 }
-                VoiceButton(runtime, enabled = connected, agentId = agent.id, runId = agent.runId, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
+                key(agent.id) { VoiceButton(runtime, enabled = connected, draft = { draft.text.toString() }, agentId = agent.id, runId = agent.runId, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it }) }
                 // A box that is empty while the agent works has Stop where Send is; typing turns it back into Send.
                 if (asStop) SendButton(true, t("Stop the agent"), ::stop, !stopping && connected, "stop")
                 else SendButton(false, if (nowFirst) t("Send now") else if (working) t("Send when its turn ends") else t("Send"), { send(now = nowFirst, byButton = true) }, !blank, "send")
