@@ -439,12 +439,18 @@ func (d *Daemon) hkDeps(ctx context.Context, apply bool) []*v1.HousekeepingItem 
 		folders := depFolders(ctx, p)
 		if w.orphan && len(folders) > 0 {
 			// Its agent's row is gone, and with it when it was last used: the files say it.
-			if inUse, _ := live.inUse(p); inUse || readTree(ctx, p, due).fresh {
+			if readTree(ctx, p, due).fresh {
 				continue
 			}
 		}
+		busy, _ := live.inUse(p)
 		for _, abs := range folders {
 			size := dirSize(ctx, abs)
+			// A job outlives the agent that started it: its worktree is idle, and the job still reads its environment.
+			if busy || live.runsFrom(abs) {
+				items = append(items, keepItem("deps", abs, size, "a process still uses it"))
+				continue
+			}
 			if why := clonedWork(ctx, p, abs); why != "" {
 				items = append(items, keepItem("deps", abs, size, why))
 				continue

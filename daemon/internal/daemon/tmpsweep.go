@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -60,7 +61,7 @@ func claudeTempName(uid int) string { return "claude-" + strconv.Itoa(uid) }
 // names it, is in use and is never removed.
 type livePaths struct {
 	known bool
-	paths []string // open files, working directories and executables
+	paths []string // open and mapped files, working directories and executables
 	cwds  []string
 	cmds  []string   // command lines, NUL separated
 	procs []liveProc // a command line and the paths its own process has open
@@ -92,6 +93,12 @@ func (l livePaths) inUse(dir string) (bool, bool) {
 		}
 	}
 	return false, true
+}
+
+// runsFrom reports whether a process's command line names something in dir. A Python environment's interpreter is a link to
+// one elsewhere, so a program that runs from it may have nothing in it open.
+func (l livePaths) runsFrom(dir string) bool {
+	return slices.ContainsFunc(l.cmds, func(cmd string) bool { return strings.Contains(cmd, dir+string(os.PathSeparator)) })
 }
 
 // conversationID is how a Claude Code conversation is named: a per-directory scratch folder's child, and its transcript.
