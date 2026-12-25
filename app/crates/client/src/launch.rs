@@ -472,11 +472,6 @@ pub fn attachments_refused(kind: &str) -> Option<String> {
     (!matches!(kind, "claude" | "agy" | "opencode")).then(|| format!("Attachments aren't available for {kind} yet: its CLI reading a file isn't checked."))
 }
 
-/// Why an agent's conversation can't be taken back to an earlier prompt (`rewind_agent`).
-pub fn rewind_refused(kind: &str) -> Option<String> {
-    (!matches!(kind, "claude" | "agy" | "opencode")).then(|| format!("Rewind isn't available for {kind}: use its terminal."))
-}
-
 /// What to type into an agent's terminal for a stored file: Claude takes the path itself, the other CLIs `@path`.
 pub fn terminal_attachment(kind: &str, path: &str) -> String {
     let windows = path.starts_with("\\\\") || matches!(path.as_bytes(), [d, b':', b'\\' | b'/', ..] if d.is_ascii_alphabetic());

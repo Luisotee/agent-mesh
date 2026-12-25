@@ -1,5 +1,17 @@
 package dev.agentmesh.android.ui.chat
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalFocusManager
+import dev.agentmesh.android.store.toMillis
+import dev.agentmesh.gen.agentmesh.v1.Rewind
+import dev.agentmesh.gen.agentmesh.v1.RewindWhat
 import dev.agentmesh.android.chat.Deed
 import dev.agentmesh.android.ui.Menu
 import android.content.Context
@@ -355,6 +367,40 @@ fun ChatTab(
     LaunchedEffect(stick, last?.id) { if (stick || reanchor(entries, seenLast)) seenLast = last?.id }
     val unseen = unseenCount(entries, seenLast, stick)
     val reduced = LocalReducedMotion.current
+    // Going back: the message the card is on (its entry's id), and what goes.
+    var going by rememberSaveable(agentId) { mutableStateOf<String?>(null) }
+    var what by rememberSaveable(agentId) { mutableStateOf(RewindWhat.REWIND_WHAT_CONVERSATION) }
+    val mine = remember(blocks) { blocks.filterIsInstance<Block.User>() }
+    val chosen = going?.let { id -> mine.firstOrNull { it.id == id } }
+    val canGoBack = !readOnly && agent.adoptedPid == 0
+    // While it goes back, the card stays and keeps its message.
+    val rewinding = remember(agentId) { mutableStateOf(false) }
+    var preview by remember(going) { mutableStateOf<Preview?>(null) }
+    val talks = what != RewindWhat.REWIND_WHAT_FILES
+    val chosenAt = chosen?.let { c -> entries.indexOfFirst { it.id == c.id } } ?: -1
+    val focus = LocalFocusManager.current
+    fun closeGoBack() { going = null; stick = true; scope.launch { list.scrollToItem(tail); list.scrollBy(1_000_000f) } }
+    BackHandler(enabled = chosen != null) { if (!rewinding.value) closeGoBack() }
+    // Its message in view, again once the card has its whole height.
+    LaunchedEffect(chosen?.id, preview, what) {
+        if (chosenAt < 0) return@LaunchedEffect
+        stick = false
+        withFrameNanos {}
+        list.scrollToItem(chosenAt + 1)
+    }
+    var rewinds by remember(agentId) { mutableStateOf(emptyList<Rewind>()) }
+    var rewound by remember(agentId) { mutableStateOf(0) }
+    LaunchedEffect(agentId, agent.sessionId, connected, rewound) {
+        if (!connected) return@LaunchedEffect
+        // A host that keeps none, or is too old to, leaves the chat without the line.
+        try { rewinds = runtime.connectedApi().listRewinds(agentId) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {}
+    }
+    val went = rewinds.lastOrNull { !it.undone }
+    // The line stands before the first thing said after it went back, else under the last of it (or alone, where nothing is left).
+    val wentBefore = went?.let { w -> entries.indexOfFirst { ((it as? Entry.Chat)?.block?.at ?: 0L) > w.time.toMillis() } } ?: -1
+    val wentUnder = if (went != null && wentBefore < 0) entries.lastIndex else -1
+    fun afterRewind() { rewound++; sync.sync() }
+    val wentLine: @Composable () -> Unit = { went?.let { w -> WentBack(runtime, w, screen.clockSkewMs, now, scope, note = { queueNote = it }, onDone = ::afterRewind) } }
     Column(modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize().testTag("chat"), state = list, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -390,17 +436,26 @@ fun ChatTab(
                 }
             }
             itemsIndexed(entries, key = { _, e -> e.id }, contentType = { _, e -> if (e is Entry.Card) "card" else "chat" }) { i, e ->
-                Box(motionItem(glide = false)) {
+                // What going back would take is all but gone already.
+                val seen by animateFloatAsState(if (talks && chosenAt >= 0 && i > chosenAt) 0.28f else 1f, if (reduced) snap() else tween(200), label = "goes")
+                Column(motionItem(glide = false).alpha(seen)) {
+                    if (i == wentBefore) wentLine()
+                    if (i == chosenAt) MarkedLine { Text(if (talks) "You\u2019ll be back here" else "Files go back to here", style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = LocalTone.current.color) }
                     // The agent's disc, name and time head what it says and does, up to the user's next word.
                     val head = speaks(e) && (i == 0 || !speaks(entries[i - 1]) || (e as? Entry.Chat)?.block is Block.Assistant && ((entries[i - 1] as? Entry.Chat)?.block !is Block.Assistant))
                     AgentSide(agent, head = head, speaks = speaks(e), atMs = (e as? Entry.Chat)?.block?.at?.takeIf { it > 0 }?.minus(screen.clockSkewMs) ?: 0L, now = now) {
                         when (e) {
-                            is Entry.Chat -> ChatBlock(e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null)
+                            is Entry.Chat -> ChatBlock(
+                                e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null,
+                                onBack = if (canGoBack) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt,
+                            )
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
                         }
                     }
+                    if (i == wentUnder) wentLine()
                 }
             }
+            if (went != null && entries.isEmpty()) item(key = "went") { wentLine() }
             if (prompts.isNotEmpty()) item(key = "prompts", contentType = "prompts") { PromptCards(runtime, prompts, canAct = !readOnly) }
             // What the lead's agents wait for, answered here as well.
             items(asks, key = { "ask:${it.first.kind}:${it.first.key}" }, contentType = { "ask" }) { (w, held) -> Box(motionItem(glide = false)) { RunAsk(runtime, w, held, canAct = !readOnly) { a, tab -> onOpenAgent(a.id, tab) } } }
@@ -428,7 +483,19 @@ fun ChatTab(
         }
         if (queueNote.isNotEmpty()) Text(queueNote, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("queued-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         // Sending is following the end again, as on the desktop: the bubble just sent is in view (the tail effect scrolls to it).
-        PromptComposer(runtime, agent, readOnly, connected, draftState, scope, attachments, onSending = { stick = true }, openTerminal = openTerminal, onOpenAgent = { onOpenAgent(it, Tab.Chat) })
+        val choosing = chosen != null && canGoBack
+        // The composer stays while the card has its place: a voice recording and an open upload end with it.
+        Box(if (choosing) Modifier.height(0.dp).clipToBounds().clearAndSetSemantics {} else Modifier) {
+            PromptComposer(runtime, agent, readOnly, connected, draftState, scope, attachments, onSending = { stick = true }, openTerminal = openTerminal, onOpenAgent = { onOpenAgent(it, Tab.Chat) })
+        }
+        if (chosen != null && canGoBack) {
+            GoBackCard(
+                runtime, agent, connected, gone = mine.size - mine.indexOf(chosen), chosen = chosen, preview = preview, onPreview = { preview = it },
+                what = what, onWhat = { what = it }, rewinding = rewinding, skewMs = screen.clockSkewMs, now = now, scope = scope,
+                // The message comes back into the box, to edit and send again.
+                onText = { draftState.fillPrompt(it, attachments) }, note = { queueNote = it }, onClose = ::closeGoBack, onDone = ::afterRewind, openTerminal = openTerminal,
+            )
+        }
     }
 }
 
@@ -449,7 +516,7 @@ private fun heldText(held: String): String = when (held) {
  * Puts a taken-back prompt back: its words in the box (never over what was typed meanwhile, which stays above them) and
  * its `[file:]`/`[image:]` lines as the staged attachments again, not as text, as the desktop's `composerFill` does.
  */
-private fun TextFieldState.fillPrompt(prompt: String, staged: androidx.compose.runtime.MutableState<List<Attached>>) {
+internal fun TextFieldState.fillPrompt(prompt: String, staged: androidx.compose.runtime.MutableState<List<Attached>>) {
     val (paths, words) = splitRefs(prompt)
     if (paths.isNotEmpty()) staged.value = staged.value + attachedOf(paths.distinct().filter { p -> staged.value.none { it.path == p } })
     if (words.isNotBlank()) fill(words)
@@ -950,11 +1017,12 @@ private fun CommandPopup(items: List<AgentCommand>, active: Int, onPick: (AgentC
  * press would otherwise be taken by the menu).
  */
 @Composable
-private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quote: ((String) -> Unit)?, whenSaid: String?, onSelect: () -> Unit) {
+private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quote: ((String) -> Unit)?, whenSaid: String?, onBack: (() -> Unit)? = null, onSelect: () -> Unit) {
     val context = LocalContext.current
     Menu(open, onDismiss) {
         if (whenSaid != null) Text(whenSaid, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("msg-when"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         DropdownMenuItem(text = { Text("Copy") }, onClick = { onDismiss(); copyToClipboard(context, text, "message") }, modifier = Modifier.testTag("msg-copy"))
+        if (onBack != null) DropdownMenuItem(text = { Text("Go back to here") }, onClick = { onDismiss(); onBack() }, modifier = Modifier.testTag("msg-go-back"))
         if (quote != null) DropdownMenuItem(text = { Text("Quote in reply") }, onClick = { onDismiss(); quote(text) }, modifier = Modifier.testTag("msg-quote"))
         DropdownMenuItem(text = { Text("Select text") }, onClick = { onDismiss(); onSelect() }, modifier = Modifier.testTag("msg-select"))
     }
@@ -987,7 +1055,11 @@ private fun AgentSide(agent: Agent, head: Boolean, speaks: Boolean, atMs: Long, 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean, waitingTools: Set<String>, skewMs: Long, agentKey: String = "", fetchThumb: (suspend (String) -> ByteArray?)? = null) {
+private fun ChatBlock(
+    block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean, waitingTools: Set<String>, skewMs: Long, agentKey: String = "", fetchThumb: (suspend (String) -> ByteArray?)? = null,
+    /** For a message the user typed: opens going back to before it. */
+    onBack: (() -> Unit)? = null, chosen: Boolean = false,
+) {
     var menu by remember { mutableStateOf(false) }
     var select by remember { mutableStateOf(false) }
     // When it was said, by this device's clock (the host's differs by `skewMs`); a long press shows it in full. Nothing for a block with no time.
@@ -997,19 +1069,22 @@ private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, r
         // The user's words: a bubble on the right in the project's colour, its corner toward the reader squared off.
         is Block.User -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             val (paths, rest) = remember(block.entry.text) { splitRefs(block.entry.text) }
-            Row(Modifier.fillMaxWidth(0.86f), horizontalArrangement = Arrangement.End) {
-                Box {
+            Row(Modifier.fillMaxWidth(if (onBack == null) 0.86f else 1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.testTag("chat-back")) {
+                    Icon(Lucide.Undo2, "Go back to before this message", Modifier.size(18.dp), tint = if (chosen) LocalTone.current.color else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Box(Modifier.weight(1f, fill = false)) {
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (paths.isNotEmpty()) RefChips(paths, agentKey = agentKey, fetchThumb = fetchThumb)
                         if (rest.isNotEmpty()) Surface(
-                            shape = BUBBLE, color = bubble,
+                            shape = BUBBLE, color = bubble, border = if (chosen) BorderStroke(2.dp, LocalTone.current.color) else null,
                             modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-user"),
                         ) {
                             Maybe(select) { Text(rest, Modifier.padding(horizontal = 16.dp, vertical = 11.dp), style = MaterialTheme.typography.bodyLarge) }
                         }
                         if (block.entry.truncated) Text("… cut here", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull) { select = true }
+                    MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull, onBack) { select = true }
                 }
             }
         }

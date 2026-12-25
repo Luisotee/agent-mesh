@@ -34,6 +34,15 @@ import dev.agentmesh.gen.agentmesh.v1.ListHostsRequest
 import dev.agentmesh.gen.agentmesh.v1.InstallPluginRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse
+import dev.agentmesh.gen.agentmesh.v1.ListRewindsRequest
+import dev.agentmesh.gen.agentmesh.v1.PreviewRewindRequest
+import dev.agentmesh.gen.agentmesh.v1.PreviewRewindResponse
+import dev.agentmesh.gen.agentmesh.v1.Rewind
+import dev.agentmesh.gen.agentmesh.v1.RewindAgentRequest
+import dev.agentmesh.gen.agentmesh.v1.RewindAgentResponse
+import dev.agentmesh.gen.agentmesh.v1.RewindWhat
+import dev.agentmesh.gen.agentmesh.v1.UndoRewindRequest
+import dev.agentmesh.gen.agentmesh.v1.UndoRewindResponse
 import dev.agentmesh.gen.agentmesh.v1.InterruptAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.ListBacklogRequest
 import dev.agentmesh.gen.agentmesh.v1.ListRunsRequest
@@ -212,7 +221,7 @@ val UI_ACTIONS = listOf(
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "listPlaces", "checkPlace", "startProject", "listProjectStarts", "endProjectStart", "markRead", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
-    "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
+    "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "previewRewind", "rewindAgent", "listRewinds", "undoRewind", "openShell", "listShells", "closeShell",
     "listAccounts", "addAccount", "updateAccount", "removeAccount", "loginAccount", "setAccountKey",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent", "handOverRun",
     "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "setSecretPolicy", "decideSecretUse", "revokeSecretGrant", "listConnectors", "connectConnector", "finishConnector", "disconnectConnector", "renameConnectorAccount", "setConnectorAccess", "listConnectorRequests", "decideConnectorRequest", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
@@ -378,6 +387,18 @@ interface MeshApi {
 
     /** Interrupts the agent's turn, as Esc does in its terminal; true once it was seen back at its prompt. */
     suspend fun interruptAgent(agent: String): Boolean
+
+    /** What going back to before a prompt (a transcript entry's id and time) would change. Changes nothing. */
+    suspend fun previewRewind(agent: String, entry: String, at: Timestamp?): PreviewRewindResponse
+
+    /** Takes an agent back to before a prompt: its conversation, whose text comes back, its files, or both; [include]: files also changed outside its turns. */
+    suspend fun rewindAgent(agent: String, entry: String, what: RewindWhat, at: Timestamp?, include: List<String>): RewindAgentResponse
+
+    /** The times an agent was taken back, oldest first. */
+    suspend fun listRewinds(agent: String): List<Rewind>
+
+    /** Puts back what a rewind took. */
+    suspend fun undoRewind(agent: String, rewind: String): UndoRewindResponse
 
     /**
      * Reopens the agent's conversation on another tier, a model, or an effort alone; the host's refusal says why not.
@@ -796,6 +817,24 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun interruptAgent(agent: String): Boolean =
         service.interruptAgent(InterruptAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok().stopped
+
+    override suspend fun previewRewind(agent: String, entry: String, at: Timestamp?): PreviewRewindResponse {
+        val req = PreviewRewindRequest.newBuilder().setAgent(agent).setEntryId(entry)
+        if (at != null) req.setAt(at)
+        return service.previewRewind(req.build()).ok()
+    }
+
+    override suspend fun rewindAgent(agent: String, entry: String, what: RewindWhat, at: Timestamp?, include: List<String>): RewindAgentResponse {
+        val req = RewindAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setEntryId(entry).setWhat(what).addAllInclude(include)
+        if (at != null) req.setAt(at)
+        return service.rewindAgent(req.build()).ok()
+    }
+
+    override suspend fun listRewinds(agent: String): List<Rewind> =
+        service.listRewinds(ListRewindsRequest.newBuilder().setAgent(agent).build()).ok().rewindsList
+
+    override suspend fun undoRewind(agent: String, rewind: String): UndoRewindResponse =
+        service.undoRewind(UndoRewindRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setRewindId(rewind).build()).ok()
 
     override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String, profile: String, kind: String, account: String, now: Boolean): SwitchAgentResponse =
         service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setModel(model).setEffort(effort).setProfile(profile).setKind(kind).setAccount(account).setNow(now).build()).ok()
