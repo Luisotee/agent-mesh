@@ -660,7 +660,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.HousekeepingItem.action":                        "\"remove\" (applied, or planned in a plan), \"convert\" (a peer's clone made blobless), \"run\" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), \"keep\" (not removed, with the reason).",
 	"agentmesh.v1.HousekeepingItem.rule":                          "The rule: \"worktrees\", \"orphan_worktrees\", \"branches\", \"deps\", \"agent_dirs\", \"run_files\", \"db_backups\", \"database\", \"peers\", \"peer_clones\", \"go_cache\", \"audit_cache\", \"pnpm\", \"gradle\", \"build_caches\", \"journal\", \"legacy\".",
 	"agentmesh.v1.HousekeepingRecord.host":                        "\"local\" for this host, else the knowledge host's name.",
-	"agentmesh.v1.HousekeepingRecord.trigger":                     "What triggered the cleanup: \"schedule\", \"disk_pressure\", \"manual\", \"offload\", \"release\", \"retire\", \"ssh\".",
+	"agentmesh.v1.HousekeepingRecord.trigger":                     "What triggered the cleanup: \"schedule\", \"disk_pressure\", \"manual\", \"offload\" (a release's cleaning included).",
 	"agentmesh.v1.IgnoredEntry.bytes":                             "Bytes in it (files only), counted up to a limit.",
 	"agentmesh.v1.IgnoredEntry.partial":                           "The count stopped at the limit: there is more.",
 	"agentmesh.v1.ImportPeersRequest.from":                        "bin/mesh's peers.json; default `~/.local/state/agent-mesh/peers.json`. It is only read.",

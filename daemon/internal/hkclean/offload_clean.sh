@@ -3,10 +3,25 @@
 # the disk is and what that user holds, and cleans what agent-mesh's builds left in that user's home and owned temp dirs.
 # Variables prepended by the caller: go_days, go_gb, app_days, app_max_gb, gradle_days, tmp_hours (0 turns one off),
 # line (percent used for disk pressure), mode (pre|post|force).
+mkdir -p "$HOME/.cache/agent-mesh-offload"
+# `mesh offload` sends the user's settings; a release (mode=force) sends none and uses the last ones it left here.
+limits="$HOME/.cache/agent-mesh-offload/.limits"
+if [ -n "${go_days:-}" ]; then
+  printf 'go_days=%d go_gb=%d app_days=%d app_max_gb=%d gradle_days=%d tmp_hours=%d line=%d\n' \
+    "$go_days" "$go_gb" "$app_days" "$app_max_gb" "$gradle_days" "$tmp_hours" "$line" >"$limits.$$" && mv -f "$limits.$$" "$limits"
+elif [ -f "$limits" ]; then
+  # shellcheck disable=SC1090
+  . "$limits"
+fi
 : "${go_days:=5}" "${go_gb:=10}" "${app_days:=3}" "${app_max_gb:=16}" "${gradle_days:=14}" "${tmp_hours:=1}" "${line:=80}" "${mode:=post}"
 base="$HOME/.cache/agent-mesh-offload"
 
 used() { df -P "$HOME" | awk 'NR == 2 { sub(/%/, "", $5); print $5 }'; }
+
+# True when a Gradle command or daemon of this user runs. Told by the program: this script's own command line names Gradle too.
+gradle_running() {
+  pgrep -u "$(id -u)" -f '^([^ ]*/)?(java .*[Gg]radle|((ba|da)?sh )?[^ ]*gradlew?( |$))' >/dev/null 2>&1
+}
 
 # True when a remote release build is still running (even if it started hours ago).
 release_running() {
@@ -172,6 +187,13 @@ clean_apps() {
   add_freed build_caches "$((before - after))"
 }
 
+# True when the release run $1 built and its files still wait to be fetched and signed (scripts/release.sh takes `out` away
+# after the signing): they stay for app_days, 0 for good.
+release_waits() {
+  [ -d "$1/out" ] && [ "$(cat "$1/rc" 2>/dev/null)" = 0 ] || return 1
+  [ "$app_days" -eq 0 ] || ! unused_days "$1/out" "$app_days"
+}
+
 clean_release() {
   local root="$HOME/agent-mesh-release" p pid before after
   [ -d "$root" ] || return 0
@@ -185,6 +207,7 @@ clean_release() {
       if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then continue; fi
     fi
     for sub in src out tmp; do
+      if [ "$sub" = out ] && release_waits "$p"; then continue; fi
       if [ -d "$p/$sub" ] && unused_mins "$p/$sub" "$grace_min"; then
         rm -rf -- "${p:?}/${sub:?}"
       fi
@@ -201,6 +224,7 @@ clean_release() {
       pid="$(cat "$p/pid" 2>/dev/null || true)"
       if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then continue; fi
     fi
+    if release_waits "$p"; then continue; fi
     kept=$((kept + 1))
     if [ "$kept" -gt 2 ] && unused_mins "$p" "$grace_min"; then
       rm -rf -- "$p"
@@ -247,7 +271,7 @@ clean_go() {
 clean_gradle() {
   [ "$gradle_days" -gt 0 ] || return 0
   if release_running; then return 0; fi
-  if pgrep -u "$(id -u)" -f 'GradleWrapperMain|gradlew|gradle' >/dev/null 2>&1; then return 0; fi
+  if gradle_running; then return 0; fi
   local age="$gradle_days" g sub entry before=0 after=0 seen=""
   if [ "$pressured" -eq 1 ] && [ "$age" -gt 1 ]; then age=1; fi
   local homes=("$HOME/.gradle" "$HOME/.local/opt/gradle-home")
@@ -351,7 +375,7 @@ clean_tmp() {
   done
   if [ -d /tmp/robolectric-nativeruntime-assets ] && [ ! -L /tmp/robolectric-nativeruntime-assets ] &&
      [ "$(stat -c %u /tmp/robolectric-nativeruntime-assets 2>/dev/null || echo -1)" = "$uid" ] &&
-     ! release_running && ! pgrep -u "$uid" -f 'GradleWrapperMain|gradlew|gradle|java' >/dev/null 2>&1; then
+     ! release_running && ! gradle_running && ! pgrep -u "$uid" -x java >/dev/null 2>&1; then
     local rob_min=1440
     [ "$pressured" -eq 1 ] && rob_min=10
     if unused_mins /tmp/robolectric-nativeruntime-assets "$rob_min"; then
@@ -433,12 +457,13 @@ if [ "$need_clean" -eq 1 ]; then
     clean </dev/null >/dev/null 2>&1
   else
     export go_days go_gb app_days app_max_gb gradle_days tmp_hours line mode base
-    export -f used release_running unused_days unused_mins dir_kb add_freed clean_profile evict_profile clean_apps clean_release clean_go clean_gradle clean_slot clean_offload clean_tmp clean_scratch clean
+    export -f used gradle_running release_running unused_days unused_mins dir_kb add_freed release_waits clean_profile evict_profile clean_apps clean_release clean_go clean_gradle clean_slot clean_offload clean_tmp clean_scratch clean
     setsid nohup nice -n 19 bash -c clean </dev/null >/dev/null 2>&1 &
   fi
 fi
 echo "disk $(used) $(cat "$base/.size" 2>/dev/null || echo 0)"
-if [ -s "$base/.freed" ]; then
+# A release throws this output away: what it freed waits for the next `mesh offload`, which records it.
+if [ "$mode" != force ] && [ -s "$base/.freed" ]; then
   if mv -f "$base/.freed" "$base/.freed.emit" 2>/dev/null; then
     cat "$base/.freed.emit"
     rm -f -- "$base/.freed.emit"

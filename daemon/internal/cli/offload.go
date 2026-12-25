@@ -337,7 +337,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	if err != nil || rc != 0 {
 		return 0, "can't use " + host + " (" + exitWhy(rc, err) + ")"
 	}
-	keepDiskReading(env, state, host, user, refs.String(), keep.Line, "offload")
+	keepDiskReading(env, state, host, user, refs.String(), 0, "offload") // the reading after the run warns
 	have := []string{}
 	for _, s := range strings.Fields(refs.String()) {
 		if len(have) < 100 && regexp.MustCompile(`^[0-9a-f]{40,64}$`).MatchString(s) {
@@ -404,7 +404,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	if sha == head {
 		wantGates = "1"
 	}
-	script := "set -e; cd " + dir + "; base_dir=\"$PWD\"; mkdir -p runs\n" +
+	script := "command -v flock >/dev/null 2>&1 || exit 193; set -e; cd " + dir + "; base_dir=\"$PWD\"; mkdir -p runs\n" +
 		"slot=\"\"\n" +
 		"for n in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31; do\n" +
 		"  exec 8>>\"$base_dir/runs/.slot-$n.lock\"\n" +
@@ -424,27 +424,24 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		"  rm -rf \"$slot_tmp\" 2>/dev/null || true\n" +
 		"  if [ \"$slot\" = \"0\" ]; then\n" +
 		"    chmod -R u+w \"$slot_dir\" 2>/dev/null || true\n" +
-		"    git -C \"$slot_dir\" clean -fdx -q 2>/dev/null || true\n" +
+		"    git -C \"$slot_dir\" clean -ffdx -q 2>/dev/null || true\n" +
 		"  else\n" +
 		"    ( exec 7>>\"$base_dir/.repo.lock\" && flock 7; git -C \"$base_dir/repo.git\" worktree remove --force \"$slot_dir\" 2>/dev/null || rm -rf \"$slot_dir\" )\n" +
 		"  fi\n" +
 		"}\n" +
 		"trap cleanup_slot EXIT\n" +
-		"( exec 7>>\"$base_dir/.repo.lock\" && flock 7\n" +
-		"  if [ -d \"$slot_dir\" ] && git -C \"$slot_dir\" rev-parse --git-dir >/dev/null 2>&1; then\n" +
-		"    chmod -R u+w \"$slot_dir\" 2>/dev/null || true\n" +
-		"    git -C \"$slot_dir\" checkout -q --detach --force " + sha + "\n" +
-		"    git -C \"$slot_dir\" clean -fdx -q\n" +
-		"  else\n" +
+		// A slot that can't be checked out as it is (a killed git left its index.lock) is made again. No `set -e` in here: it is off
+		// inside a list, so every step that must work says so.
+		"( exec 7>>\"$base_dir/.repo.lock\" && flock 7 || exit 1\n" +
+		"  chmod -R u+w \"$slot_dir\" 2>/dev/null\n" +
+		"  if ! { [ -e \"$slot_dir/.git\" ] && git -C \"$slot_dir\" checkout -q --detach --force " + sha + " && git -C \"$slot_dir\" clean -ffdx -q; } 2>/dev/null; then\n" +
 		"    rm -rf \"$slot_dir\"\n" +
 		"    git -C \"$base_dir/repo.git\" worktree prune\n" +
-		"    git -C \"$base_dir/repo.git\" worktree add -q --force --detach \"$slot_dir\" " + sha + "\n" +
+		"    git -C \"$base_dir/repo.git\" worktree add -q --force --detach \"$slot_dir\" " + sha + " || exit 1\n" +
 		"  fi\n" +
-		"  git -C \"$base_dir/repo.git\" update-ref -d " + ref + " 2>/dev/null || true\n" +
-		"  gd=$(git -C \"$slot_dir\" rev-parse --absolute-git-dir)\n" +
-		"  rm -f \"$gd\"/gate-*.done\n" +
-		")\n" +
-		"rm -rf \"$slot_tmp\"; mkdir -p \"$slot_tmp\"\n" +
+		"  git -C \"$base_dir/repo.git\" update-ref -d " + ref + " 2>/dev/null\n" +
+		"  gd=$(git -C \"$slot_dir\" rev-parse --absolute-git-dir) && rm -f \"$gd\"/gate-*.done\n" +
+		") && rm -rf \"$slot_tmp\" && mkdir -p \"$slot_tmp\" || exit 194\n" +
 		"export TMPDIR=\"$slot_tmp\" GOTMPDIR=\"$slot_tmp\" TEMP=\"$slot_tmp\" TMP=\"$slot_tmp\"\n" +
 		"cd \"$slot_dir\" && cd -- " + shQuote("./"+sub) + " || exit 196\n" +
 		"command -v " + shQuote(command[0]) + " >/dev/null 2>&1 || exit 197\n" +
@@ -462,6 +459,10 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	switch {
 	case err != nil || code == 255:
 		return 0, "the connection to " + host + " was lost"
+	case code == 193:
+		return 0, "flock is not on " + host
+	case code == 194:
+		return 0, "can't make the run's worktree on " + host
 	case code == 195:
 		return 0, "all offload slots on " + host + " are busy"
 	case code == 196:

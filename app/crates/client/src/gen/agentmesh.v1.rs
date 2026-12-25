@@ -10383,7 +10383,7 @@ pub struct HousekeepingItem {
     #[prost(string, tag = "5")]
     pub reason: ::prost::alloc::string::String,
 }
-/// One recorded removal by housekeeping, on this host, the build host, or an SSH server.
+/// One recorded removal by housekeeping, on this host or the build host.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct HousekeepingRecord {
     #[prost(message, optional, tag = "1")]
@@ -10397,7 +10397,7 @@ pub struct HousekeepingRecord {
     pub path: ::prost::alloc::string::String,
     #[prost(int64, tag = "5")]
     pub bytes: i64,
-    /// What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload", "release", "retire", "ssh".
+    /// What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
     #[prost(string, tag = "6")]
     pub trigger: ::prost::alloc::string::String,
 }

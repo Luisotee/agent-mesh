@@ -6883,7 +6883,7 @@ export const HousekeepingItemSchema: GenMessage<HousekeepingItem> = /*@__PURE__*
   messageDesc(file_agentmesh_v1_mesh, 186);
 
 /**
- * One recorded removal by housekeeping, on this host, the build host, or an SSH server.
+ * One recorded removal by housekeeping, on this host or the build host.
  *
  * @generated from message agentmesh.v1.HousekeepingRecord
  */
@@ -6916,7 +6916,7 @@ export type HousekeepingRecord = Message<"agentmesh.v1.HousekeepingRecord"> & {
   bytes: bigint;
 
   /**
-   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload", "release", "retire", "ssh".
+   * What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
    *
    * @generated from field: string trigger = 6;
    */
