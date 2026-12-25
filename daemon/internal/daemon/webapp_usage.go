@@ -70,16 +70,41 @@ func (d *Daemon) webappUsageRead(w *webappRecipe) webappReading {
 	return rd
 }
 
+// webappUsageNow reads the site's meter now and waits for it (webappUsageTimeout at most): for a collector's own
+// goroutine that must know, never for a request. No windows when the site has no meter or the read failed.
+func (d *Daemon) webappUsageNow(ctx context.Context, w *webappRecipe) webappReading {
+	if w.Usage == "none" || w.Usage == "" {
+		return webappReading{}
+	}
+	ctx, cancel := context.WithTimeout(ctx, webappUsageTimeout)
+	defer cancel()
+	rd := d.readWebappUsage(ctx, w)
+	rd.FetchedAt = d.nowTime()
+	if len(rd.Windows) > 0 {
+		d.webappUsageMu.Lock()
+		if d.webappUsage == nil {
+			d.webappUsage = map[string]webappReading{}
+			d.webappBusy = map[string]bool{}
+		}
+		d.webappUsage[w.Name] = rd
+		d.webappUsageMu.Unlock()
+	}
+	return rd
+}
+
 // refreshWebappUsage reads a site's meter once and caches it. A failed read caches its reason, so a view shows why.
 func (d *Daemon) refreshWebappUsage(w *webappRecipe) {
 	ctx, cancel := d.stopCtx()
 	defer cancel()
 	ctx, cancel2 := context.WithTimeout(ctx, webappUsageTimeout)
 	defer cancel2()
+	started := d.nowTime()
 	rd := d.readWebappUsage(ctx, w)
 	rd.FetchedAt = d.nowTime()
 	d.webappUsageMu.Lock()
-	d.webappUsage[w.Name] = rd
+	if cur := d.webappUsage[w.Name]; len(rd.Windows) > 0 || !cur.FetchedAt.After(started) {
+		d.webappUsage[w.Name] = rd // a failed read never replaces one that worked meanwhile (webappUsageNow)
+	}
 	d.webappBusy[w.Name] = false
 	d.webappUsageMu.Unlock()
 }

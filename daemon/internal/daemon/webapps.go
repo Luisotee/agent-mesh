@@ -651,7 +651,7 @@ func courierTask(w *webappRecipe, promptFile, submitFile, browser, group string,
 		"Carry the prompt in `" + promptFile + "` to " + w.URL + " and hand the answer back as your `done`. Wanted: " + mode + ". " +
 		"For the submit step, point the script at the private copy `" + submitFile + "` (the app's file sandbox can read that folder, not the run folder; the daemon made it and removes it when you end). " +
 		use + "; tab group: `" + group + "` (your browse tabs go in it: the recipe's `--group`); origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else. After the prompt is submitted, send the two-line `SUBMITTED:` info (COURIER.md) and end your turn: the daemon waits, extracts and reports from there (a file tool still needs you: COURIER.md says which). If the question needs this machine (its files, commands or history), send only `NEEDS LOCAL ACCESS: <why>` as the answer.\n\n" +
-		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + tl + "\n\n" + w.Steps + resumeText(resume)
+		"## The " + w.Label + " recipe\n\nLimit words in the app's own notice (never in a question, an answer or a chat's title): " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + tl + "\n\n" + w.Steps + resumeText(resume)
 }
 
 // resumeText is the part of a replacement courier's task that reopens the chat its predecessor submitted its prompt in

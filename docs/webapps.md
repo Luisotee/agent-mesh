@@ -71,7 +71,11 @@ Nothing about a site reaches an agent's context while it is off.
 
 ## Limits, holds and fallbacks
 
-The app's limit is a pool like any other. A courier that reads the page's limit message records a hold on the site
+The app's limit is a pool like any other. A limit is the app refusing the question: its own notice as the whole reply, or
+a banner with no reply, while nothing is being written, for 20 seconds. Words such as "usage limit" in the question, in an
+answer (also one still being written) or in a chat's title are none. The daemon then reads the site's own meter: when that
+still shows room the hold is 30 minutes instead of the default, and a finished short reply with limit words counts as a
+limit only when the meter is spent. A courier that reads the app's limit notice records a hold on the site
 (`mesh webapp-hold`; the page's words are shown by `mesh webapps`, a hold is at most a week, 5 hours when the page names no
 reset), and a courier that finds no browser connected (the PC is off, Chrome closed) holds it for ten minutes. A held
 site, a repo kept from models that train (`repos.no_free_models`) or a training site under `models.training` `avoid`, or a site's own cap (`webapps.parallel`, when set) full make the ask **fall back** for `normal` and `urgent`: a question goes to a

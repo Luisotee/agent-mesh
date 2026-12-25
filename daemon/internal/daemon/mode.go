@@ -707,10 +707,12 @@ func (d *Daemon) leanFor(r store.Reader, runID, repo string) lean {
 	return lean{mode: mode, band: d.modeBand(r, mode), pace: pace, run: runID}
 }
 
-// urgentLean is the lean of a security or risky pick: no mode or cost-first pace shapes it, only urgent pace does, and
-// only the order of the models that fit.
+// urgentLean is the lean of a security or risky pick: urgent pace shapes it (only the order of the models that fit), and
+// every other pace is the default one, as for the lead (such a pick waits for nothing). The pace is always named: an
+// empty one is filled further down from the repo or the host, which made a run set to normal on an urgent repo or host
+// pick as urgent.
 func (d *Daemon) urgentLean(r store.Reader, runID, repo string) lean {
-	ln := lean{run: runID}
+	ln := lean{pace: paceNormal, run: runID}
 	if p, _ := d.paceFor(r, runID, repo); p == paceUrgent {
 		ln.pace = p
 	}
