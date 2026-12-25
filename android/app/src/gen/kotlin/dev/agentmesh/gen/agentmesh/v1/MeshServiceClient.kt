@@ -1222,12 +1222,12 @@ public class MeshServiceClient(
 
 
   /**
-   *  Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, or OpenCode's `/undo`
-   *  typed once per prompt back to it). Claude: a copy cut before that prompt, under a new session id, and the agent
-   *  reopened on it, files and commits untouched. OpenCode: its own undo, which may revert files too; the session id
-   *  stays, and the reverted messages are hidden from the chat until a new prompt commits the undo. Sent mesh messages
-   *  stay sent either way. Refused while the agent works (interrupt it first), for a stopped OpenCode agent (resume it
-   *  first) and for a CLI whose conversation the daemon can't rewind. The prompt's text is returned, to edit and send again.
+   *  Go back to before one of an agent's prompts: its conversation, its files, or both. Conversation: a copy of the
+   *  session cut there (Claude Code, agy, Codex) or a fork before it (OpenCode 2), under a new session id, and the agent
+   *  reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
+   *  the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
+   *  moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
+   *  `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
    */
   override suspend fun rewindAgent(request: RewindAgentRequest, headers: Headers): ResponseMessage<RewindAgentResponse> = client.unary(
     request,
@@ -1236,6 +1236,52 @@ public class MeshServiceClient(
     "agentmesh.v1.MeshService/RewindAgent",
       dev.agentmesh.gen.agentmesh.v1.RewindAgentRequest::class,
       dev.agentmesh.gen.agentmesh.v1.RewindAgentResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  What going back to before a prompt would change and what would stay. Changes nothing.
+   */
+  override suspend fun previewRewind(request: PreviewRewindRequest, headers: Headers): ResponseMessage<PreviewRewindResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/PreviewRewind",
+      dev.agentmesh.gen.agentmesh.v1.PreviewRewindRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.PreviewRewindResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The times an agent was taken back, oldest first.
+   */
+  override suspend fun listRewinds(request: ListRewindsRequest, headers: Headers): ResponseMessage<ListRewindsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListRewinds",
+      dev.agentmesh.gen.agentmesh.v1.ListRewindsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListRewindsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Put back what a `RewindAgent` took: the conversation it left and the files as they were just before. A file changed
+   *  since, outside the agent's turns, is kept unless `include` names it.
+   */
+  override suspend fun undoRewind(request: UndoRewindRequest, headers: Headers): ResponseMessage<UndoRewindResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/UndoRewind",
+      dev.agentmesh.gen.agentmesh.v1.UndoRewindRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.UndoRewindResponse::class,
       StreamType.UNARY,
     ),
   )

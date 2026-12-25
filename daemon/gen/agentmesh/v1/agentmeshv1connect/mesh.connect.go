@@ -225,6 +225,13 @@ const (
 	MeshServiceInterruptAgentProcedure = "/agentmesh.v1.MeshService/InterruptAgent"
 	// MeshServiceRewindAgentProcedure is the fully-qualified name of the MeshService's RewindAgent RPC.
 	MeshServiceRewindAgentProcedure = "/agentmesh.v1.MeshService/RewindAgent"
+	// MeshServicePreviewRewindProcedure is the fully-qualified name of the MeshService's PreviewRewind
+	// RPC.
+	MeshServicePreviewRewindProcedure = "/agentmesh.v1.MeshService/PreviewRewind"
+	// MeshServiceListRewindsProcedure is the fully-qualified name of the MeshService's ListRewinds RPC.
+	MeshServiceListRewindsProcedure = "/agentmesh.v1.MeshService/ListRewinds"
+	// MeshServiceUndoRewindProcedure is the fully-qualified name of the MeshService's UndoRewind RPC.
+	MeshServiceUndoRewindProcedure = "/agentmesh.v1.MeshService/UndoRewind"
 	// MeshServiceAddAttachmentProcedure is the fully-qualified name of the MeshService's AddAttachment
 	// RPC.
 	MeshServiceAddAttachmentProcedure = "/agentmesh.v1.MeshService/AddAttachment"
@@ -850,13 +857,20 @@ type MeshServiceClient interface {
 	// root may interrupt an agent of its own run, on any CLI, and its next message starts new work: where Esc would count
 	// as the user's stop (Claude), or no key is known, the agent's process is stopped and its conversation resumed.
 	InterruptAgent(context.Context, *connect.Request[v1.InterruptAgentRequest]) (*connect.Response[v1.InterruptAgentResponse], error)
-	// Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, or OpenCode's `/undo`
-	// typed once per prompt back to it). Claude: a copy cut before that prompt, under a new session id, and the agent
-	// reopened on it, files and commits untouched. OpenCode: its own undo, which may revert files too; the session id
-	// stays, and the reverted messages are hidden from the chat until a new prompt commits the undo. Sent mesh messages
-	// stay sent either way. Refused while the agent works (interrupt it first), for a stopped OpenCode agent (resume it
-	// first) and for a CLI whose conversation the daemon can't rewind. The prompt's text is returned, to edit and send again.
+	// Go back to before one of an agent's prompts: its conversation, its files, or both. Conversation: a copy of the
+	// session cut there (Claude Code, agy, Codex) or a fork before it (OpenCode 2), under a new session id, and the agent
+	// reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
+	// the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
+	// moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
+	// `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
 	RewindAgent(context.Context, *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error)
+	// What going back to before a prompt would change and what would stay. Changes nothing.
+	PreviewRewind(context.Context, *connect.Request[v1.PreviewRewindRequest]) (*connect.Response[v1.PreviewRewindResponse], error)
+	// The times an agent was taken back, oldest first.
+	ListRewinds(context.Context, *connect.Request[v1.ListRewindsRequest]) (*connect.Response[v1.ListRewindsResponse], error)
+	// Put back what a `RewindAgent` took: the conversation it left and the files as they were just before. A file changed
+	// since, outside the agent's turns, is kept unless `include` names it.
+	UndoRewind(context.Context, *connect.Request[v1.UndoRewindRequest]) (*connect.Response[v1.UndoRewindResponse], error)
 	// Store a file for a prompt to an agent (the chat's paste, drop or file button, or a paste into its terminal) in
 	// its run's folder on the host, which may be another machine: the path returned goes in the prompt, and the CLI
 	// reads the file with its own file tool. Any file, at most 10 MB; one named like an image (PNG, JPEG, GIF or
@@ -1740,6 +1754,24 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceRewindAgentProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("RewindAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		previewRewind: connect.NewClient[v1.PreviewRewindRequest, v1.PreviewRewindResponse](
+			httpClient,
+			baseURL+MeshServicePreviewRewindProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("PreviewRewind")),
+			connect.WithClientOptions(opts...),
+		),
+		listRewinds: connect.NewClient[v1.ListRewindsRequest, v1.ListRewindsResponse](
+			httpClient,
+			baseURL+MeshServiceListRewindsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListRewinds")),
+			connect.WithClientOptions(opts...),
+		),
+		undoRewind: connect.NewClient[v1.UndoRewindRequest, v1.UndoRewindResponse](
+			httpClient,
+			baseURL+MeshServiceUndoRewindProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("UndoRewind")),
 			connect.WithClientOptions(opts...),
 		),
 		addAttachment: connect.NewClient[v1.AddAttachmentRequest, v1.AddAttachmentResponse](
@@ -2699,6 +2731,9 @@ type meshServiceClient struct {
 	sendPromptAnyway       *connect.Client[v1.SendPromptAnywayRequest, v1.SendPromptAnywayResponse]
 	interruptAgent         *connect.Client[v1.InterruptAgentRequest, v1.InterruptAgentResponse]
 	rewindAgent            *connect.Client[v1.RewindAgentRequest, v1.RewindAgentResponse]
+	previewRewind          *connect.Client[v1.PreviewRewindRequest, v1.PreviewRewindResponse]
+	listRewinds            *connect.Client[v1.ListRewindsRequest, v1.ListRewindsResponse]
+	undoRewind             *connect.Client[v1.UndoRewindRequest, v1.UndoRewindResponse]
 	addAttachment          *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
 	getAttachment          *connect.Client[v1.GetAttachmentRequest, v1.GetAttachmentResponse]
 	transcribeAudio        *connect.Client[v1.TranscribeAudioRequest, v1.TranscribeAudioResponse]
@@ -3225,6 +3260,21 @@ func (c *meshServiceClient) InterruptAgent(ctx context.Context, req *connect.Req
 // RewindAgent calls agentmesh.v1.MeshService.RewindAgent.
 func (c *meshServiceClient) RewindAgent(ctx context.Context, req *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error) {
 	return c.rewindAgent.CallUnary(ctx, req)
+}
+
+// PreviewRewind calls agentmesh.v1.MeshService.PreviewRewind.
+func (c *meshServiceClient) PreviewRewind(ctx context.Context, req *connect.Request[v1.PreviewRewindRequest]) (*connect.Response[v1.PreviewRewindResponse], error) {
+	return c.previewRewind.CallUnary(ctx, req)
+}
+
+// ListRewinds calls agentmesh.v1.MeshService.ListRewinds.
+func (c *meshServiceClient) ListRewinds(ctx context.Context, req *connect.Request[v1.ListRewindsRequest]) (*connect.Response[v1.ListRewindsResponse], error) {
+	return c.listRewinds.CallUnary(ctx, req)
+}
+
+// UndoRewind calls agentmesh.v1.MeshService.UndoRewind.
+func (c *meshServiceClient) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRewindRequest]) (*connect.Response[v1.UndoRewindResponse], error) {
+	return c.undoRewind.CallUnary(ctx, req)
 }
 
 // AddAttachment calls agentmesh.v1.MeshService.AddAttachment.
@@ -4196,13 +4246,20 @@ type MeshServiceHandler interface {
 	// root may interrupt an agent of its own run, on any CLI, and its next message starts new work: where Esc would count
 	// as the user's stop (Claude), or no key is known, the agent's process is stopped and its conversation resumed.
 	InterruptAgent(context.Context, *connect.Request[v1.InterruptAgentRequest]) (*connect.Response[v1.InterruptAgentResponse], error)
-	// Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, or OpenCode's `/undo`
-	// typed once per prompt back to it). Claude: a copy cut before that prompt, under a new session id, and the agent
-	// reopened on it, files and commits untouched. OpenCode: its own undo, which may revert files too; the session id
-	// stays, and the reverted messages are hidden from the chat until a new prompt commits the undo. Sent mesh messages
-	// stay sent either way. Refused while the agent works (interrupt it first), for a stopped OpenCode agent (resume it
-	// first) and for a CLI whose conversation the daemon can't rewind. The prompt's text is returned, to edit and send again.
+	// Go back to before one of an agent's prompts: its conversation, its files, or both. Conversation: a copy of the
+	// session cut there (Claude Code, agy, Codex) or a fork before it (OpenCode 2), under a new session id, and the agent
+	// reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
+	// the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
+	// moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
+	// `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
 	RewindAgent(context.Context, *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error)
+	// What going back to before a prompt would change and what would stay. Changes nothing.
+	PreviewRewind(context.Context, *connect.Request[v1.PreviewRewindRequest]) (*connect.Response[v1.PreviewRewindResponse], error)
+	// The times an agent was taken back, oldest first.
+	ListRewinds(context.Context, *connect.Request[v1.ListRewindsRequest]) (*connect.Response[v1.ListRewindsResponse], error)
+	// Put back what a `RewindAgent` took: the conversation it left and the files as they were just before. A file changed
+	// since, outside the agent's turns, is kept unless `include` names it.
+	UndoRewind(context.Context, *connect.Request[v1.UndoRewindRequest]) (*connect.Response[v1.UndoRewindResponse], error)
 	// Store a file for a prompt to an agent (the chat's paste, drop or file button, or a paste into its terminal) in
 	// its run's folder on the host, which may be another machine: the path returned goes in the prompt, and the CLI
 	// reads the file with its own file tool. Any file, at most 10 MB; one named like an image (PNG, JPEG, GIF or
@@ -5082,6 +5139,24 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceRewindAgentProcedure,
 		svc.RewindAgent,
 		connect.WithSchema(meshServiceMethods.ByName("RewindAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServicePreviewRewindHandler := connect.NewUnaryHandler(
+		MeshServicePreviewRewindProcedure,
+		svc.PreviewRewind,
+		connect.WithSchema(meshServiceMethods.ByName("PreviewRewind")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListRewindsHandler := connect.NewUnaryHandler(
+		MeshServiceListRewindsProcedure,
+		svc.ListRewinds,
+		connect.WithSchema(meshServiceMethods.ByName("ListRewinds")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceUndoRewindHandler := connect.NewUnaryHandler(
+		MeshServiceUndoRewindProcedure,
+		svc.UndoRewind,
+		connect.WithSchema(meshServiceMethods.ByName("UndoRewind")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceAddAttachmentHandler := connect.NewUnaryHandler(
@@ -6114,6 +6189,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceInterruptAgentHandler.ServeHTTP(w, r)
 		case MeshServiceRewindAgentProcedure:
 			meshServiceRewindAgentHandler.ServeHTTP(w, r)
+		case MeshServicePreviewRewindProcedure:
+			meshServicePreviewRewindHandler.ServeHTTP(w, r)
+		case MeshServiceListRewindsProcedure:
+			meshServiceListRewindsHandler.ServeHTTP(w, r)
+		case MeshServiceUndoRewindProcedure:
+			meshServiceUndoRewindHandler.ServeHTTP(w, r)
 		case MeshServiceAddAttachmentProcedure:
 			meshServiceAddAttachmentHandler.ServeHTTP(w, r)
 		case MeshServiceGetAttachmentProcedure:
@@ -6717,6 +6798,18 @@ func (UnimplementedMeshServiceHandler) InterruptAgent(context.Context, *connect.
 
 func (UnimplementedMeshServiceHandler) RewindAgent(context.Context, *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RewindAgent is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) PreviewRewind(context.Context, *connect.Request[v1.PreviewRewindRequest]) (*connect.Response[v1.PreviewRewindResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.PreviewRewind is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListRewinds(context.Context, *connect.Request[v1.ListRewindsRequest]) (*connect.Response[v1.ListRewindsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListRewinds is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) UndoRewind(context.Context, *connect.Request[v1.UndoRewindRequest]) (*connect.Response[v1.UndoRewindResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.UndoRewind is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error) {

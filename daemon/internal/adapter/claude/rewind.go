@@ -107,7 +107,7 @@ func CutSession(path, uuid, newID string) (text string, err error) {
 		out.WriteByte('\n')
 	}
 	if !answered {
-		return "", ErrFirstPrompt
+		return text, ErrFirstPrompt
 	}
 	dst := filepath.Join(filepath.Dir(path), newID+".jsonl")
 	if err := fsutil.WriteAtomic(dst, out.Bytes(), 0o600); err != nil {

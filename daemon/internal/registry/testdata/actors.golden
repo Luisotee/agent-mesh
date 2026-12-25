@@ -137,7 +137,6 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/RetireAgent
   /agentmesh.v1.MeshService/RevertGuidance
   /agentmesh.v1.MeshService/RevokeSecretGrant
-  /agentmesh.v1.MeshService/RewindAgent
   /agentmesh.v1.MeshService/RingAgent
   /agentmesh.v1.MeshService/RouteModel
   /agentmesh.v1.MeshService/RunHousekeeping
@@ -429,6 +428,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListPullRequestClasses
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRecordings
+  /agentmesh.v1.MeshService/ListRewinds
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListScheduleRuns
   /agentmesh.v1.MeshService/ListSchedules
@@ -448,6 +448,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/OpenView
   /agentmesh.v1.MeshService/PairBrowser
   /agentmesh.v1.MeshService/PingHost
+  /agentmesh.v1.MeshService/PreviewRewind
   /agentmesh.v1.MeshService/PromptAgent
   /agentmesh.v1.MeshService/ProposeDefaults
   /agentmesh.v1.MeshService/ReadTranscript
@@ -527,6 +528,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/TailnetStatus
   /agentmesh.v1.MeshService/TestPush
   /agentmesh.v1.MeshService/TranscribeAudio
+  /agentmesh.v1.MeshService/UndoRewind
   /agentmesh.v1.MeshService/UnregisterPush
   /agentmesh.v1.MeshService/UpdateAccount
   /agentmesh.v1.MeshService/UpdateDaemon
