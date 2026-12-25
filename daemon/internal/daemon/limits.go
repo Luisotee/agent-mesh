@@ -1198,7 +1198,7 @@ func (d *Daemon) limitPass(ctx context.Context) {
 				continue
 			}
 		}
-		if a.Kind == opencode.Kind && !warmedOpenCode && auto != "off" {
+		if (a.Kind == opencode.Kind || goModel(a.Kind, a.Model)) && !warmedOpenCode && auto != "off" {
 			d.warmOpenCodeModels(ctx, opencode.Kind)
 			warmedOpenCode = true
 		}
@@ -1617,7 +1617,7 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 		case held.IsZero():
 			// Back on the model it had: not when that is a free one and its repo has since been set against them
 			// (freemodels.go). It stays at its limit, and its parent is told once why, and what to do.
-			m, e, moved, kerr := d.keepOrMove(tx.Reader, a, model, effort)
+			on, kerr := d.keepOrMove(tx.Reader, a, model, effort)
 			if kerr != nil {
 				since := time.Time{}
 				if a.LastActivity != nil {
@@ -1635,10 +1635,11 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 				return nil
 			}
 			why = "limit reset"
-			if moved != "" {
-				body = "Your usage limit has reset. " + movedNote(model, m, moved) + ". Continue exactly where you stopped."
+			if on.moved() {
+				body = "Your usage limit has reset. " + movedNote(on) + ". Continue exactly where you stopped."
+				why += "; " + movedWhy(on)
 				movedTo(a)
-				model, effort = m, e
+				model, effort, account = on.model, on.effort, on.account
 			} else {
 				body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. "+
 					"Continue exactly where you stopped.", model)

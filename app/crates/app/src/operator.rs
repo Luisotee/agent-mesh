@@ -134,6 +134,8 @@ impl Shell {
             let mut there = None;
             let answer = async {
                 let started = start.await?;
+                // Said now: an upload or a send that fails below must not lose it.
+                let _ = this.update_in(cx, |this, window, cx| this.say_note(&started.note, window, cx));
                 let agent = started.agent.as_ref().map(|a| a.id.clone()).unwrap_or_default();
                 there = Some(agent.clone());
                 let mut paths = Vec::new();
@@ -147,7 +149,7 @@ impl Shell {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.operator_starting = false;
                 match answer {
-                    Ok(started) => this.adopt_setup(started, window, cx),
+                    Ok(started) => this.adopt_setup(started),
                     Err(e) => {
                         let key = there.clone().unwrap_or_else(|| "operator".to_owned());
                         match this.composers.get(&key).map(|c| c.input.clone()) {

@@ -192,6 +192,7 @@ func (d *Daemon) wakeLimitedPass(ctx context.Context) {
 			continue
 		}
 		if key := a.Kind + "\x00" + a.Account; !warmed[key] {
+			d.warmKept(ctx, a)
 			d.warmUsage(ctx, r, a.Kind, a.Account) // a fresh reading lifts a hold the plan has since reset early
 			warmed[key] = true
 			r = d.store.Read(ctx)
@@ -237,14 +238,15 @@ func (d *Daemon) limitWake(r store.Reader, a *v1.Agent, now time.Time, auto stri
 	switch {
 	case !allHeld.IsZero():
 	case held.IsZero():
-		m, e, moved, err := d.keepOrMove(r, a, model, effort)
+		on, err := d.keepOrMove(r, a, model, effort)
 		if w.kept = err; err != nil {
 			break
 		}
 		w.ok, w.why = true, "limit reset"
-		if moved != "" {
-			w.model, w.effort, w.moved = m, e, true
-			w.body = "Your usage limit has reset. " + movedNote(model, m, moved) + ". Continue exactly where you stopped."
+		if on.moved() {
+			w.model, w.effort, w.account, w.moved = on.model, on.effort, on.account, true
+			w.why += "; " + movedWhy(on)
+			w.body = "Your usage limit has reset. " + movedNote(on) + ". Continue exactly where you stopped."
 		} else {
 			w.body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. "+
 				"Continue exactly where you stopped.", model)
@@ -371,7 +373,7 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 			return err
 		}
 		account := a.Account
-		if w.account != "" {
+		if w.account != "" || w.moved {
 			account = w.account // applied by the reopen once its launch succeeds
 		}
 		if w.moved {

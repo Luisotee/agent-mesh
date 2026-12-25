@@ -528,12 +528,16 @@ impl Shell {
     }
 
     /// The setup run that just started: taken only while the operator is still the page.
-    pub(crate) fn adopt_setup(&mut self, started: StartSetupResponse, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn adopt_setup(&mut self, started: StartSetupResponse) {
         if self.nav.page == Page::Operator {
             self.nav.run = started.run.map(|r| r.id);
         }
-        if !started.note.is_empty() {
-            window.toast(Toast::said(lang::tr(&started.note).into_owned()), cx);
+    }
+
+    /// Shows what the host says of a start: the operator is on another model, or in a new chat.
+    pub(crate) fn say_note(&mut self, note: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if !note.is_empty() {
+            window.toast(Toast::said(lang::tr(note).into_owned()), cx);
         }
     }
 

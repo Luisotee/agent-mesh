@@ -70,12 +70,16 @@ func (d *Daemon) goRefusal(model string) error {
 	if why := d.openCodeDelisted("", model); why != "" {
 		return invalid("%s: pick another model", why)
 	}
+	if _, read := d.openCodeCosts(); !read && !d.goModelPriced(model) {
+		return invalid("The price of %s isn't known yet (`opencode models` gave no list), so it can't be checked against `opencode.go_models`: try again, or pick another model", model)
+	}
 	return invalid("Not in `opencode.go_models`: %s is an OpenCode Go model this host doesn't allow. Pick another model, or add it there", model)
 }
 
 // openCodeDelisted says that OpenCode's own catalogs (Zen and Go) no longer have a model, as when a free one's time is
-// over; "" while they do, or when that isn't known: no listing read yet, or none of the provider's models in it, a model of another provider, or an added
-// account, whose listing is its own.
+// over. "" while they do, and when that isn't known: no listing read yet, a model of another provider, an added account
+// (its listing is its own), or a listing cut short by a login that is gone. That shows only in what is left: Go lists
+// nothing then, and Zen only what is free, so a model that isn't named free counts as dropped only beside a paid one.
 func (d *Daemon) openCodeDelisted(account, model string) string {
 	if account != "" || model == opencode.FreeFamily || !strings.HasPrefix(model, opencodeGoPrefix) && !strings.HasPrefix(model, "opencode/") {
 		return ""
@@ -87,11 +91,11 @@ func (d *Daemon) openCodeDelisted(account, model string) string {
 	}
 	provider, _, _ := strings.Cut(model, "/")
 	for m := range d.rt.openCode.listed {
-		if strings.HasPrefix(m, provider+"/") {
+		if strings.HasPrefix(m, provider+"/") && (strings.HasSuffix(model, "-free") || d.rt.openCode.costs[m] == opencode.CostPaid) {
 			return "OpenCode no longer lists " + model
 		}
 	}
-	return "" // none of that provider's: a login that is gone, not a model
+	return ""
 }
 
 // allowGoChain drops the Go models the host doesn't allow from a chain, so a pick falls through to the next model.

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -73,8 +74,8 @@ func (d *Daemon) requireHostOrSetup(ctx context.Context) error {
 
 // StartSetup starts the setup agent, or returns the one that runs (a retired or exited one is resumed). With `fresh` the
 // one there is retired and a new conversation starts instead, always. The run and the scratch repo are made once; calling
-// it again, from another app or the CLI, lands on the same agent. One that can't be resumed gives way to a new one, so
-// the user is never left without an operator while any CLI here can run one.
+// it again, from another app or the CLI, lands on the same agent. One whose chat can never come back (setupLost) gives way
+// to a new one; any other refusal of the resume is returned, and nobody loses a chat over it.
 func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSetupRequest]) (*connect.Response[v1.StartSetupResponse], error) {
 	if d.rt.cfg.Share == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this daemon has no share folder, so the setup agent has no instructions (meshd --share)"))
@@ -137,19 +138,27 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 			}
 			return connect.NewResponse(&v1.StartSetupResponse{Agent: root, Run: run, AlreadyRunning: true}), nil
 		}
-		// A CLI that was removed or logged out would only fail at the launch, after the answer.
-		var err error
-		if why := d.cliSkipReason(root.Kind); why != "" {
-			err = failedPrecondition("%s is %s", cliLabel(root.Kind), why)
-		} else {
-			var res *connect.Response[v1.ResumeAgentResponse]
-			if res, err = d.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Meta: req.Msg.Meta, Agent: root.Id, RunId: run.Id})); err == nil {
-				return connect.NewResponse(&v1.StartSetupResponse{Agent: res.Msg.Agent, Run: run, Note: strings.Join(res.Msg.Notes, " ")}), nil
+		res, err := d.resumeSetup(ctx, req.Msg.Meta, root)
+		if err == nil {
+			note := ""
+			if was, now := root.Model, res.Reopen.GetModel(); now != "" && now != was {
+				note = backOn(was, now)
 			}
+			return connect.NewResponse(&v1.StartSetupResponse{Agent: res.Agent, Run: run, Note: note}), nil
 		}
-		if code := connect.CodeOf(err); code != connect.CodeFailedPrecondition && code != connect.CodeInvalidArgument {
-			return nil, err // the caller left, or the host is short of memory: a new one would fare no better
+		now, gerr := d.store.Read(ctx).GetAgent(root.Id)
+		if gerr != nil {
+			return nil, err
 		}
+		if !stopped(now) { // a message brought it back meanwhile
+			return connect.NewResponse(&v1.StartSetupResponse{Agent: now, Run: run, AlreadyRunning: true}), nil
+		}
+		// Its chat is the user's: only one that can never come back gives way. Anything else (its CLI logged out, its
+		// engine down, a limit, no memory) passes, or is the user's to mend, and a new chat is one `fresh` away.
+		if code := connect.CodeOf(err); ctx.Err() != nil || code == connect.CodeResourceExhausted || !setupLost(ctx, now) {
+			return nil, err
+		}
+		root = now
 		note = say.Say("The earlier chat with the operator could not be brought back ({reason}), so this is a new one.", errMessage(err))
 	}
 	if first == "" && root != nil {
@@ -169,6 +178,37 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 	}
 	return connect.NewResponse(&v1.StartSetupResponse{Agent: agent, Run: run, Note: note}), nil
 }
+
+// resumeSetup resumes the setup agent; a CLI that was removed or logged out is said now, not at a launch after the answer.
+func (d *Daemon) resumeSetup(ctx context.Context, meta *v1.RequestMeta, a *v1.Agent) (*v1.ResumeAgentResponse, error) {
+	if why := d.cliSkipReason(a.Kind); why != "" {
+		return nil, failedPrecondition("the operator can't come back: %s is %s", cliLabel(a.Kind), why)
+	}
+	res, err := d.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Meta: meta, Agent: a.Id, RunId: a.RunId}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+// setupLost reports whether a setup agent's chat can never come back: it has none, or its worktree is gone and so is the
+// branch it would be made from again.
+func setupLost(ctx context.Context, a *v1.Agent) bool {
+	if a.SessionId == "" {
+		return true
+	}
+	if a.Worktree == "" || pathExists(a.Worktree) {
+		return false
+	}
+	if !pathExists(a.Repo) {
+		return true
+	}
+	out, err := git(ctx, a.Repo, "branch", "--list", a.Branch)
+	return err == nil && strings.TrimSpace(out) == ""
+}
+
+// setupLaunchTime bounds the start of a new setup agent, which goes on when the app that asked goes away.
+const setupLaunchTime = 5 * time.Minute
 
 // setupOrder is the CLIs a new setup agent is tried on: `first` when it can run, then the others in setupKinds' order
 // (installed and not known logged out), or `first` alone when the user named it.
@@ -191,6 +231,19 @@ func (d *Daemon) setupOrder(first string, only bool) []string {
 func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v1.Run, old *v1.Agent, kinds []string, tier string) (*v1.Agent, error) {
 	if len(kinds) == 0 {
 		return nil, d.setupNoCLI()
+	}
+	// From here the old chat is on its way out: an app that disconnects must not leave the user between the two.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), setupLaunchTime)
+	defer cancel()
+	stopping, release := d.stopCtx()
+	defer release()
+	defer context.AfterFunc(stopping, cancel)()
+	if old != nil {
+		cur, err := d.store.Read(ctx).GetAgent(old.Id) // a message may have brought it back meanwhile
+		if err != nil {
+			return nil, err
+		}
+		old = cur
 	}
 	repo, err := d.setupRepo(ctx)
 	if err != nil {
@@ -244,6 +297,8 @@ func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v
 		}
 	}
 	if ran {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute) // its own time: the starts may have used theirs up
+		defer cancel()
 		if _, err := d.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: old.Id, RunId: run.Id})); err != nil {
 			d.log.Warn("bringing the operator back after no new one started", "err", err)
 		}

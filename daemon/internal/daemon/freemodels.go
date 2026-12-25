@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -234,38 +236,107 @@ func (d *Daemon) dropFree(repo, listed string, chain []string) ([]string, error)
 	return kept, nil
 }
 
-// keepOrMove is the model a stopped agent comes back on when nobody named one: its own, or, when that one can't run any
-// more (OpenCode dropped it, `opencode.go_models` or `models.avoid` refuses it, its repo is off free models), the pick of
-// its tier on the same CLI. `why` says why it moved, "" when it didn't. It stays refused with nothing to move to, on a
-// local model whose engine is down (that passes, and the work was kept on this machine), and for a helper with no tier.
-func (d *Daemon) keepOrMove(r store.Reader, a *v1.Agent, model, effort string) (m, e, why string, err error) {
-	err = d.checkKept(r, a, model)
-	if err == nil && a.Kind == opencode.Kind {
-		if gone := d.openCodeDelisted(a.Account, model); gone != "" {
+// keptOn is where a stopped agent comes back (keepOrMove): on what it had, or, with a `why`, on its tier's pick.
+type keptOn struct {
+	model, effort, account string
+	was, why               string // the model it had, and why that one can't run any more; "" when it didn't move
+}
+
+func (k keptOn) moved() bool { return k.why != "" }
+
+// keepOrMove is where a stopped agent comes back when nobody named a model: on its own, or, when that one is known not
+// to run any more (OpenCode dropped it, `opencode.go_models` or `models.avoid` refuses it, its repo is off free models),
+// on the pick of its tier on the same CLI. It stays refused with nothing to move to now, on a local model (its engine
+// comes back, and the work was kept on this machine), for a helper with no tier, and while OpenCode's listing, which
+// says what a model costs, was not read. It writes nothing: the caller records a move (movedTx) once it goes through.
+func (d *Daemon) keepOrMove(r store.Reader, a *v1.Agent, model, effort string) (keptOn, error) {
+	why := ""
+	err := d.checkKept(r, a, model)
+	if err != nil {
+		why = errMessage(err)
+	}
+	if gone := d.openCodeDelisted(a.Account, model); gone != "" {
+		why = gone
+		if err == nil {
 			err = failedPrecondition("%s runs on a model that is gone: %s", a.Name, gone)
 		}
 	}
 	if err == nil {
-		return model, effort, "", nil
+		return keptOn{model: model, effort: effort, account: a.Account}, nil
 	}
-	if model == "" || isLocalModel(model) {
-		return "", "", "", err
+	if model == "" || isLocalModel(model) || !d.refusalKnown(r, a, model) {
+		return keptOn{}, err
 	}
 	tier := phaseRoute(a)
 	if tier == "" {
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT && a.Role != v1.AgentRole_AGENT_ROLE_WORKER {
-			return "", "", "", err
+			return keptOn{}, err
 		}
 		tier = "mid" // it ran on a named model
 	}
-	m, e, perr := d.pickFor(r, a, tier, "", "", a.Name)
-	if perr != nil || m == model || d.checkKept(r, a, m) != nil || d.openCodeDelisted(a.Account, m) != "" {
-		return "", "", "", err
+	pin := d.stayPin(r, a, a.Kind)
+	if pin == "" && a.AccountPinned {
+		pin = a.Account
 	}
-	if why = d.openCodeDelisted(a.Account, model); why == "" {
-		why = errMessage(err)
+	to := keptOn{was: model, why: why}
+	var perr error
+	if to.model, to.effort, to.account, perr = d.pickForJobOn(r, a, tier, "", "", "", a.Name, a.Job, pin); perr == nil {
+		on := proto.Clone(a).(*v1.Agent)
+		on.Account = to.account
+		perr = d.checkKept(r, on, to.model)
 	}
-	return m, e, why, nil
+	if perr == nil && a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+		perr = d.reserveCheck(r, a.RunId, a.Kind, to.account, to.model, to.effort, "resuming "+a.Name, isReviewer(a))
+	}
+	if perr != nil {
+		return keptOn{}, failedPrecondition("%s (its %s tier has no other that may run now)", errMessage(err), tier)
+	}
+	if to.model == model || d.openCodeDelisted(to.account, to.model) != "" {
+		return keptOn{}, err
+	}
+	return to, nil
+}
+
+// refusalKnown reports whether a refusal of the model an agent had (checkKept) is a fact, not a listing, a price or a
+// setting that could not be read: only a fact moves the agent.
+func (d *Daemon) refusalKnown(r store.Reader, a *v1.Agent, model string) bool {
+	if d.openCodeDelisted(a.Account, model) != "" {
+		return true
+	}
+	if !openCodeModel(a.Kind, model) {
+		return !d.factsFor(r, model).unreadable
+	}
+	costs, read := d.openCodeCosts()
+	switch {
+	case !read || d.factsFor(r, model).unreadable:
+		return false
+	case !d.goAllowed(r, model):
+		return d.goModelPriced(model)
+	}
+	if ok, _ := d.pickAllowed(r, a.Kind, model); !ok {
+		return true
+	}
+	return costs[model] == opencode.CostZero // refused as a free one
+}
+
+// comesBackOn is keepOrMove for a check made ahead of the resume: on a refusal, which the resume itself reports, the
+// model the agent had.
+func (d *Daemon) comesBackOn(r store.Reader, a *v1.Agent) keptOn {
+	model, effort, _ := target(a)
+	if stopped(a) {
+		if on, err := d.keepOrMove(r, a, model, effort); err == nil {
+			return on
+		}
+	}
+	return keptOn{model: model, effort: effort, account: a.Account}
+}
+
+// warmKept reads what keepOrMove goes by, outside any write: OpenCode's listing, for its agents and for one of another
+// CLI on a Go model.
+func (d *Daemon) warmKept(ctx context.Context, a *v1.Agent) {
+	if a.Kind == opencode.Kind || goModel(a.Kind, a.Model) {
+		d.warmOpenCodeModels(ctx, opencode.Kind)
+	}
 }
 
 // movedTo records that an agent whose model could not be kept is on routing's pick now.
@@ -280,9 +351,31 @@ func movedTo(a *v1.Agent) {
 	a.Pinned, a.PinWhy, a.PinBy = false, "", ""
 }
 
+// movedTx records a move that goes through: the agent reads it in its chat, as the user does, and its lead is told why
+// its model changed. Called last, past every check that may still refuse the resume.
+func (d *Daemon) movedTx(tx *store.Tx, a *v1.Agent, k keptOn) error {
+	movedTo(a)
+	if _, err := d.tellQuietTx(tx, a, nil, movedNote(k)); err != nil {
+		return err
+	}
+	told, err := d.noteParentTx(tx, a, "moved", fmt.Sprintf("%s is back on %s, in the same conversation: %s", a.Name, k.model, movedWhy(k)), true)
+	if told != nil {
+		tx.AfterCommit(func() { d.ringMsg(told) })
+	}
+	return err
+}
+
 // movedNote is what an agent moved by keepOrMove reads, and the user in its chat.
-func movedNote(was, now, why string) string {
-	return fmt.Sprintf("Your previous model (%s) can't run any more; you are now on %s, in the same conversation. Reason: %s", was, now, why)
+func movedNote(k keptOn) string {
+	return fmt.Sprintf("Your previous model (%s) can't run any more; you are now on %s, in the same conversation. Reason: %s", k.was, k.model, k.why)
+}
+
+// movedWhy is the same for its lead.
+func movedWhy(k keptOn) string { return fmt.Sprintf("%s can't run any more (%s)", k.was, k.why) }
+
+// backOn is the same for whoever resumed it, a text the apps show translated.
+func backOn(was, now string) string {
+	return say.Say("Now on {model}: {previous} can't run any more.", now, was)
 }
 
 // checkKept refuses an OpenCode agent in a repo set against free models going on to run on `model` without a new
