@@ -30,10 +30,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.record.MicRecorder
 import dev.agentmesh.android.record.RecordingHub
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,7 +47,7 @@ private const val MAX_VOICE_MS = 15 * 60_000L
 /**
  * The composer's mic: tap to record a voice message, tap again to stop; the host's transcription service turns it into text,
  * which [onText] puts in the box to edit and send. The audio is sent on and dropped, never kept by the host, and the file
- * here is deleted at once. A recording (the host row's Record) holds the microphone, so the mic waits for it.
+ * here is deleted at once; a message that could not be written out stays in memory to be retried or thrown away. A recording (the host row's Record) holds the microphone, so the mic waits for it.
  */
 @Composable
 fun VoiceButton(
@@ -61,6 +63,8 @@ fun VoiceButton(
     var phase by remember { mutableStateOf(VoicePhase.Idle) }
     var startedAt by remember { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(0L) }
+    var failed by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
+    var sending by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(Unit) { onDispose { recorder.cancel(); RecordingHub.voice.value = false } } // leaving the chat drops a message not sent
 
     fun begin() {
@@ -68,10 +72,26 @@ fun VoiceButton(
             recorder.start(File(context.cacheDir, "voice.${recorder.extension}"))
             startedAt = System.currentTimeMillis()
             now = startedAt
+            failed = null
             phase = VoicePhase.Recording
             RecordingHub.voice.value = true
         } catch (e: Exception) {
             onError("The microphone could not be used: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    suspend fun send(name: String, bytes: ByteArray) {
+        failed = null
+        try {
+            val text = runtime.connectedApi().transcribeAudio(name, bytes, language, agentId, runId).trim()
+            if (text.isEmpty()) onError(t("No speech was heard.")) else onText(text)
+            phase = VoicePhase.Idle
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            onError(say(e))
+            failed = name to bytes
+            phase = VoicePhase.Failed
         }
     }
 
@@ -83,27 +103,43 @@ fun VoiceButton(
             onError("Nothing was recorded.")
             return
         }
+        startedAt = System.currentTimeMillis()
+        now = startedAt
         phase = VoicePhase.Sending
-        scope.launch {
-            try {
-                val bytes = withContext(Dispatchers.IO) { file.readBytes() }
-                require(bytes.size <= MAX_VOICE) { "That message is too long to send: keep it under 15 minutes." }
-                val text = runtime.connectedApi().transcribeAudio(file.name, bytes, language, agentId, runId).trim()
-                if (text.isEmpty()) onError("No speech was heard.") else onText(text)
+        sending = scope.launch {
+            val bytes = try {
+                withContext(Dispatchers.IO) { file.readBytes() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 onError(say(e))
+                phase = VoicePhase.Idle
+                return@launch
             } finally {
                 file.delete()
-                phase = VoicePhase.Idle
             }
+            if (bytes.size > MAX_VOICE) {
+                onError(t("That message is too long to send: keep it under 15 minutes."))
+                phase = VoicePhase.Idle
+                return@launch
+            }
+            send(file.name, bytes)
         }
     }
 
+    fun retry() {
+        val (name, bytes) = failed ?: return
+        startedAt = System.currentTimeMillis()
+        now = startedAt
+        phase = VoicePhase.Sending
+        sending = scope.launch { send(name, bytes) }
+    }
+
     fun cancel() {
+        sending?.cancel()
         recorder.cancel()
         RecordingHub.voice.value = false
+        failed = null
         phase = VoicePhase.Idle
     }
 
@@ -112,6 +148,10 @@ fun VoiceButton(
     }
 
     LaunchedEffect(phase) {
+        while (phase == VoicePhase.Sending) {
+            delay(500)
+            now = System.currentTimeMillis()
+        }
         if (phase != VoicePhase.Recording) return@LaunchedEffect
         while (System.currentTimeMillis() - startedAt < MAX_VOICE_MS) {
             delay(500)
@@ -129,7 +169,20 @@ fun VoiceButton(
                 Icon(dev.agentmesh.android.ui.Lucide.X, "Throw the voice message away", Modifier.size(16.dp))
             }
         }
-        VoicePhase.Sending -> CircularProgressIndicator(modifier.padding(14.dp).size(20.dp).testTag("voice-sending"), strokeWidth = 2.dp)
+        VoicePhase.Sending -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.padding(end = 8.dp).size(20.dp).testTag("voice-sending"), strokeWidth = 2.dp)
+            val waited = now - startedAt
+            Text(t("Transcribing…") + if (waited >= 3000) " " + clock(waited) else "", style = MaterialTheme.typography.labelSmall)
+            IconButton(onClick = ::cancel, Modifier.size(48.dp)) {
+                Icon(dev.agentmesh.android.ui.Lucide.X, t("Stop writing it out"), Modifier.size(16.dp))
+            }
+        }
+        VoicePhase.Failed -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = ::retry, enabled = enabled) { Text(t("Retry")) }
+            IconButton(onClick = ::cancel, Modifier.size(48.dp)) {
+                Icon(dev.agentmesh.android.ui.Lucide.X, t("Throw the voice message away"), Modifier.size(16.dp))
+            }
+        }
         // At the composer's right, beside Send: always there, with text in the box or not.
         VoicePhase.Idle -> IconButton(
             onClick = {
@@ -147,7 +200,7 @@ fun VoiceButton(
     }
 }
 
-private enum class VoicePhase { Idle, Recording, Sending }
+private enum class VoicePhase { Idle, Recording, Sending, Failed }
 
 /** `12:34`, or `1:02:03` past an hour. */
 fun clock(ms: Long): String {

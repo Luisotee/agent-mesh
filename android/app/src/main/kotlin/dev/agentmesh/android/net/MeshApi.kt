@@ -704,7 +704,7 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
                 host = connection.baseUrl,
                 serializationStrategy = GoogleJavaLiteProtobufStrategy(),
                 networkProtocol = NetworkProtocol.CONNECT,
-                timeoutOracle = simpleTimeouts(unaryTimeout = 3.minutes, streamTimeout = null),
+                timeoutOracle = simpleTimeouts(unaryTimeout = 5.minutes, streamTimeout = null),
             ),
         ),
     )

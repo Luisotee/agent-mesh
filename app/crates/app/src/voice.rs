@@ -2,7 +2,9 @@
 
 use crate::parts::Tip as _;
 use crate::toast::Toasting as _;
-use agent_mesh_client::{Host, LONGEST_VOICE, Voice};
+use std::time::{Duration, Instant};
+
+use agent_mesh_client::{Host, LONGEST_VOICE, Voice, VoiceMessage, t};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::h_flex;
@@ -28,33 +30,49 @@ pub enum Dictation {
         /// Ends a message that has reached its longest.
         _limit: Task<()>,
     },
-    /// The host is writing it out.
-    Writing(String),
+    /// The host is writing it out. Dropping `_call` stops waiting for it.
+    Writing {
+        key: String,
+        since: Instant,
+        _call: Task<()>,
+    },
+    /// It could not be written out: the message stays in memory to be sent again or thrown away.
+    Failed(Box<Unsent>),
+}
+
+/// A voice message and whom it was for.
+#[derive(Clone)]
+pub struct Unsent {
+    key: String,
+    host: Host,
+    message: VoiceMessage,
+    agent: String,
+    run: String,
 }
 
 impl Dictation {
     fn key(&self) -> Option<&str> {
         match self {
-            Self::Off => None,
-            Self::Opening(key) | Self::Writing(key) | Self::Recording { key, .. } => Some(key),
+            // A failed message does not hold the microphones: a new one replaces it.
+            Self::Off | Self::Failed(_) => None,
+            Self::Opening(key) | Self::Writing { key, .. } | Self::Recording { key, .. } => Some(key),
         }
     }
 }
 
 impl Shell {
     /// The microphone of the box `key`, whose message is for `agent`.
-    pub(crate) fn render_mic(&mut self, key: &str, agent: &str, input: &Entity<TextareaState>, cx: &mut Context<Self>) -> Button {
+    pub(crate) fn render_mic(&mut self, key: &str, agent: &str, input: &Entity<TextareaState>, cx: &mut Context<Self>) -> AnyElement {
+        match &self.dictation {
+            Dictation::Writing { key: k, since, .. } if k == key => return Self::render_writing(*since, cx),
+            Dictation::Failed(unsent) if unsent.key == key => return Self::render_unsent(input, cx),
+            _ => {}
+        }
         let rail = Rail::of(cx);
         let here = self.dictation.key() == Some(key);
         let recording = here && matches!(self.dictation, Dictation::Recording { .. });
         let busy = !self.dictation.key().is_none_or(|_| recording);
-        let name = if recording {
-            "Stop recording"
-        } else if here {
-            "Writing it out"
-        } else {
-            "Voice message"
-        };
+        let name = if recording { t!("Stop recording") } else { t!("Voice message") };
         let (key, agent, input) = (key.to_owned(), agent.to_owned(), input.clone());
         // While it records, the stop says what it stops: a red pill, not one more square among the round buttons.
         let face = if recording {
@@ -65,7 +83,7 @@ impl Shell {
                 .text_color(rail.onneed)
                 .font_weight(FontWeight::BOLD)
                 .child(parts::icon(IconName::Square, 14.).text_color(rail.onneed))
-                .child("Stop recording")
+                .child(t!("Stop recording"))
         } else {
             h_flex().w(px(34.)).justify_center().child(parts::icon(IconName::Mic, 18.).text_color(rail.muted))
         };
@@ -78,6 +96,78 @@ impl Shell {
                 }
             },
         ))
+        .into_any_element()
+    }
+
+    fn render_writing(since: Instant, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let waited = since.elapsed().as_secs();
+        let label = t!("Transcribing…");
+        h_flex()
+            .gap(px(6.))
+            .items_center()
+            .text_color(rail.muted)
+            .text_size(px(12.))
+            .child(if waited >= 3 { format!("{label} {}:{:02}", waited / 60, waited % 60) } else { label.to_string() })
+            .child(parts::plain("voice-cancel", 10., None, cx).accessibility_label(t!("Stop writing it out")).tip(t!("Stop writing it out")).h(px(34.)).child(parts::icon(IconName::X, 16.)).on_click(cx.listener(|this, _, _, cx| {
+                this.dictation = Dictation::Off;
+                cx.notify();
+            })))
+            .into_any_element()
+    }
+
+    fn render_unsent(input: &Entity<TextareaState>, cx: &mut Context<Self>) -> AnyElement {
+        let input = input.clone();
+        h_flex()
+            .gap(px(4.))
+            .items_center()
+            .child(parts::plain("voice-retry", 10., None, cx).h(px(34.)).child(t!("Retry")).on_click(cx.listener(move |this, _, window, cx| {
+                let Dictation::Failed(unsent) = std::mem::take(&mut this.dictation) else { return };
+                this.write_out(*unsent, input.clone(), window, cx);
+            })))
+            .child(parts::plain("voice-discard", 10., None, cx).accessibility_label(t!("Throw the voice message away")).tip(t!("Throw the voice message away")).h(px(34.)).child(parts::icon(IconName::X, 16.)).on_click(cx.listener(|this, _, _, cx| {
+                this.dictation = Dictation::Off;
+                cx.notify();
+            })))
+            .into_any_element()
+    }
+
+    /// Sends a recorded message to be written out, and puts the text where the caret is.
+    fn write_out(&mut self, unsent: Unsent, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
+        let call = unsent.host.transcribe(unsent.message.clone(), "", &unsent.agent, &unsent.run);
+        let key = unsent.key.clone();
+        let task = cx.spawn_in(window, async move |this, cx| {
+            let text = call.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                match text {
+                    Ok(text) => {
+                        this.dictation = Dictation::Off;
+                        input.update(cx, |input, cx| input.insert(text, window, cx));
+                    }
+                    Err(e) => {
+                        this.dictation = Dictation::Failed(Box::new(unsent));
+                        window.toast(kit::failed(&e.message), cx);
+                    }
+                }
+                cx.notify();
+            });
+        });
+        self.dictation = Dictation::Writing { key, since: Instant::now(), _call: task };
+        cx.notify();
+        // Redraws the time it has taken.
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let writing = this.update(cx, |this, cx| {
+                    cx.notify();
+                    matches!(this.dictation, Dictation::Writing { .. })
+                });
+                if !writing.unwrap_or(false) {
+                    break;
+                }
+            }
+        })
+        .detach();
     }
 
     fn start_voice(&mut self, key: String, agent: String, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
@@ -111,22 +201,20 @@ impl Shell {
         let Dictation::Recording { key, voice, host, _limit } = std::mem::take(&mut self.dictation) else { return };
         let run = self.nav.run.clone().unwrap_or_default();
         let agent = agent.to_owned();
-        self.dictation = Dictation::Writing(key);
+        // Held as `Opening` until the recorder hands the message over, so no second one starts meanwhile.
+        self.dictation = Dictation::Opening(key.clone());
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
-            let text = match voice.stop().await {
-                Ok(message) => host.transcribe(message, "", &agent, &run).await,
-                Err(e) => Err(e),
-            };
+            let message = voice.stop().await;
             // This task also ends the limit's: it is dropped with `_limit` only now.
             drop(_limit);
-            let _ = this.update_in(cx, |this, window, cx| {
-                this.dictation = Dictation::Off;
-                match text {
-                    Ok(text) => input.update(cx, |input, cx| input.insert(text, window, cx)),
-                    Err(e) => window.toast(kit::failed(&e.message), cx),
+            let _ = this.update_in(cx, |this, window, cx| match message {
+                Ok(message) => this.write_out(Unsent { key, host, message, agent, run }, input, window, cx),
+                Err(e) => {
+                    this.dictation = Dictation::Off;
+                    window.toast(kit::failed(&e.message), cx);
+                    cx.notify();
                 }
-                cx.notify();
             });
         })
         .detach();

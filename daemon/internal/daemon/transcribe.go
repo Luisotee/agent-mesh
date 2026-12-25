@@ -771,11 +771,18 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts 
 			if !hasLocal {
 				return nil, ferr
 			}
-			lt := &transcribeTarget{provider: "local", model: spec.modelLabel, language: opts.language,
+			language := opts.language
+			if language == "auto" {
+				language = ""
+			}
+			lt := &transcribeTarget{provider: "local", model: spec.modelLabel, language: language,
 				prompt: d.transcriptionPrompt(ctx, r), hasLocal: true, localSpec: spec}
 			run := &transcribeRun{d: d, ctx: ctx, name: name, data: data, opts: opts}
 			out, _ = run.tryChain([]*transcribeTarget{lt}, false)
 			if out == nil {
+				for _, f := range run.failures(false) {
+					d.log.Warn("local transcription fallback failed", "reason", f.reason)
+				}
 				return nil, ferr // the home's error stands: it keeps its limit/refusal meaning for the caller
 			}
 			if opts.diarize {
@@ -1460,7 +1467,8 @@ func (r *transcribeRun) attemptTarget(t *transcribeTarget, format string, diariz
 			r.d.log.Info("transcription answered", "provider", t.provider, "model", model, "fallback", t.index > 0)
 			return out, nil
 		}
-		return nil, &transcribeFailure{key: attemptKey{t, diarize}, label: label, memLow: res.memLow, code: res.code, reason: res.reason}
+		return nil, &transcribeFailure{key: attemptKey{t, diarize}, label: label, memLow: res.memLow, configErr: res.code == connect.CodeFailedPrecondition,
+			code: res.code, reason: res.reason}
 	}
 	out, res := transcribeOnce(r.ctx, t, r.name, r.data, format, r.opts.clips, diarize)
 	if res != nil && !diarize && format == "verbose_json" && !res.limited && res.status == http.StatusBadRequest && transcribeProviderUsesFormats(t.provider) {
