@@ -658,7 +658,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() {
 		t := time.NewTicker(d.rt.cfg.SpoolEvery)
 		defer t.Stop()
-		var pruned, retired, readersArchived, limited, stuckChecked, accounted, reserved, contextTick, sampled, prChecked, prWatched, retitled time.Time
+		var pruned, retired, readersArchived, limited, stuckChecked, accounted, reserved, contextTick, sampled, prChecked, prWatched, lastTitlePass time.Time
 		pruned = d.housekeepingStart(ctx)
 		accountEvery := d.rt.cfg.AccountEvery
 		if accountEvery == 0 {
@@ -668,7 +668,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 		if reserveEvery == 0 {
 			reserveEvery = reserveAlertEvery
 		}
-		var retiring, archivingReaders, limiting, stalling, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, dismissing, sampling, watchingPRs, retitling, leading atomic.Bool
+		var retiring, archivingReaders, limiting, stalling, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, dismissing, sampling, watchingPRs, titlingPass, leading atomic.Bool
 		sampled = d.now() // the first capacity pass is one interval after start, not at once
 		prWatched = sampled
 		retireEvery := d.rt.cfg.RetireEvery
@@ -767,11 +767,11 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					d.goBG(func() { d.claudeCanaryPass(ctx) })
 				})
 			}
-			if now := d.now(); now.Sub(retitled) >= titlePassEvery && retitling.CompareAndSwap(false, true) {
-				retitled = now
+			if now := d.now(); now.Sub(lastTitlePass) >= titlePassEvery && titlingPass.CompareAndSwap(false, true) {
+				lastTitlePass = now
 				// Off this loop: it runs a headless model turn per due run (titles.go).
 				d.goBG(func() {
-					defer retitling.Store(false)
+					defer titlingPass.Store(false)
 					d.titlePass(ctx)
 				})
 			}
