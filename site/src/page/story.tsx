@@ -6,6 +6,7 @@ import { Link } from "@/components/link"
 import { buttonVariants } from "@/components/ui/button"
 import { WEB_APP, doc } from "@/content"
 import { LEAD, PLAN, TASKS, ember, opus, sonnet } from "@/facts"
+import { en, t, tn, tr, tx } from "@/lang"
 import { cn } from "@/lib/utils"
 
 interface Stage extends Shown {
@@ -19,13 +20,14 @@ interface Stage extends Shown {
 const { charge, retry, calendar, cancel } = TASKS
 
 const ROADS: Job[] = [
-  { title: charge.title, word: "Merged", doing: "#214 merged", at: 5 },
-  { title: cancel.title, word: "Checks", doing: "#215, checks running", at: 3 },
-  { title: calendar.title, word: "Reviewing", doing: "Review of #216", at: 2 },
-  { title: retry.title, word: "Building", doing: "Sending the payment key with each try", at: 1 },
+  { title: charge.title, word: en("Merged"), doing: en("#{number} merged", { number: 214 }), at: 5 },
+  { title: cancel.title, word: en("Checks"), doing: en("#{number}, checks running", { number: 215 }), at: 3 },
+  { title: calendar.title, word: en("Reviewing"), doing: en("Review of #{number}", { number: 216 }), at: 2 },
+  { title: retry.title, word: en("Building"), doing: en("Sending the payment key with each try"), at: 1 },
 ]
 
-const STAGES: Stage[] = [
+/** The stages, made where they are drawn: their words are in the page's language. */
+const stages = (): Stage[] => [
   {
     id: "ask",
     ground: "#ffffff",
@@ -33,12 +35,11 @@ const STAGES: Stage[] = [
     part: (
       <>
         <Mine at="09:12">
-          Some members get charged twice when their connection drops while booking. Find out why and fix it. The calendar is also hard to use on a phone, and people should be able to cancel from their
-          email.
+          {t("Some members get charged twice when their connection drops while booking. Find out why and fix it. The calendar is also hard to use on a phone, and people should be able to cancel from their email.")}
         </Mine>
         <Said at="09:13">
-          <p>I'll split this into four tasks.</p>
-          <p>The double charge goes first: it's about money.</p>
+          <p>{t("I'll split this into four tasks.")}</p>
+          <p>{t("The double charge goes first: it's about money.")}</p>
         </Said>
       </>
     ),
@@ -46,21 +47,22 @@ const STAGES: Stage[] = [
   {
     id: "pick",
     ground: "#b9ec93",
-    title: "Hard work gets a strong model, easy work a cheaper one",
+    title: t("Hard work gets a strong model, easy work a cheaper one"),
     text: (
       <>
-        Each task goes to a model rated good enough for it, on your own machine or on the plans you already pay for. The ratings come from published tests, user reports and our own reviews.{" "}
-        <Link href={doc("model-routing.md")}>Why these models</Link>
+        {t("Each task goes to a model rated good enough for it, on your own machine or on the plans you already pay for. The ratings come from published tests, user reports and our own reviews.")}{" "}
+        <Link href={doc("model-routing.md")}>{t("Why these models")}</Link>
       </>
     ),
     side: true,
     zoom: "lg:[zoom:1.5]",
     part: (
       <>
-        <LeadRow name={LEAD} now="Waiting on 4 agents" />
+        <LeadRow name={tr(LEAD)} now={tn("Waiting on {n} agent", "Waiting on {n} agents", 4)} />
         <Tree>
-          {[charge, retry, calendar, cancel].map((t) => (
-            <AgentRow key={t.title} name={t.title} doing={t === charge ? "Planning" : "Building"} model={t.model} />
+          {[charge, retry, calendar, cancel].map((task) => (
+            // lang:ok
+            <AgentRow key={task.title} name={tr(task.title)} doing={task === charge ? "Planning" : "Building"} model={task.model} />
           ))}
         </Tree>
       </>
@@ -69,38 +71,43 @@ const STAGES: Stage[] = [
   {
     id: "plan",
     ground: "#ffb199",
-    title: "The risky part is planned first",
-    text: "The lead reads the plan and approves it before anything is edited, so nothing waits for you. You can ask to see plans first.",
+    title: t("The risky part is planned first"),
+    text: t("The lead reads the plan and approves it before anything is edited, so nothing waits for you. You can ask to see plans first."),
     part: (
       <div className="grid grid-cols-1 gap-2">
-        <Note icon={Map} name={charge.title} verb="plan" />
+        <Note icon={Map} name={tr(charge.title)} verb={t("plan")} />
         <ol className="ml-[45px] grid list-decimal gap-1 pr-1 pb-1 pl-5 text-[14px] leading-[21px] text-app-muted">
           {PLAN.map((s) => (
-            <li key={s}>{s}</li>
+            <li key={s}>{tr(s)}</li>
           ))}
         </ol>
         <Said at="09:31">
-          <p>That's the cause and the right fix. Approved.</p>
+          <p>{t("That's the cause and the right fix. Approved.")}</p>
         </Said>
-        <Note icon={Reply} name={`To ${charge.title}`} verb="answer" />
+        <Note icon={Reply} name={t("To {name}", { name: tr(charge.title) })} verb={t("answer")} />
       </div>
     ),
   },
   {
     id: "review",
     ground: "#d5c8ff",
-    title: "The bigger the risk, the more eyes on it",
-    text: "Money gets two reviewers in turn. A link that skips the login gets a security review. A typo gets none. Reviewers come from another vendor when one is at least as good at it.",
+    title: t("The bigger the risk, the more eyes on it"),
+    text: t("Money gets two reviewers in turn. A link that skips the login gets a security review. A typo gets none. Reviewers come from another vendor when one is at least as good at it."),
     side: true,
     zoom: "lg:[zoom:1.45]",
     part: (
       <Tree>
-        <AgentRow name={charge.title} doing="Waiting" model={opus}>
-          <AgentRow small name="First review" doing="Reviewed" model={ember} />
-          <AgentRow small name="Second review" doing="Reviewing" model={sonnet} />
+        {/* lang:ok */}
+        <AgentRow name={tr(charge.title)} doing="Waiting" model={opus}>
+          {/* lang:ok */}
+          <AgentRow small name={t("First review")} doing="Reviewed" model={ember} />
+          {/* lang:ok */}
+          <AgentRow small name={t("Second review")} doing="Reviewing" model={sonnet} />
         </AgentRow>
-        <AgentRow name={cancel.title} doing="Waiting" model={cancel.model}>
-          <AgentRow small name="Security review" doing="Reviewing" model={sonnet} />
+        {/* lang:ok */}
+        <AgentRow name={tr(cancel.title)} doing="Waiting" model={cancel.model}>
+          {/* lang:ok */}
+          <AgentRow small name={t("Security review")} doing="Reviewing" model={sonnet} />
         </AgentRow>
       </Tree>
     ),
@@ -108,8 +115,8 @@ const STAGES: Stage[] = [
   {
     id: "road",
     ground: "#c9f0e6",
-    title: "Every task takes the same road to merged",
-    text: "Plan, build, review, checks, merge. The tasks run side by side, each in its own copy of the repo.",
+    title: t("Every task takes the same road to merged"),
+    text: t("Plan, build, review, checks, merge. The tasks run side by side, each in its own copy of the repo."),
     side: true,
     zoom: "lg:[zoom:1.4]",
     part: <Tasks jobs={ROADS} />,
@@ -117,16 +124,16 @@ const STAGES: Stage[] = [
   {
     id: "report",
     ground: "#a8e6ff",
-    title: "You read one report",
-    text: "What was wrong, what changed, what the reviews caught, and what is left for you.",
+    title: t("You read one report"),
+    text: t("What was wrong, what changed, what the reviews caught, and what is left for you."),
     zoom: "lg:[zoom:1.25]",
     part: (
       <Said at="11:48">
-        <p>All four are merged.</p>
-        <p>A booking that is sent twice is now paid once.</p>
-        <p>The second reviewer saw that closing the tab lost the payment key. That is fixed too.</p>
+        <p>{t("All four are merged.")}</p>
+        <p>{t("A booking that is sent twice is now paid once.")}</p>
+        <p>{t("The second reviewer saw that closing the tab lost the payment key. That is fixed too.")}</p>
         <p>
-          <strong>For you:</strong> the members already charged twice are listed in #214. The refunds are yours to make.
+          {tx("{who} the members already charged twice are listed in #214. The refunds are yours to make.", { who: <strong>{t("For you:")}</strong> })}
         </p>
       </Said>
     ),
@@ -158,6 +165,7 @@ function useStage(story: RefObject<HTMLDivElement | null>) {
 export function Story() {
   const story = useRef<HTMLDivElement>(null)
   const at = useStage(story)
+  const STAGES = stages()
   return (
     <div ref={story} className="relative transition-[background-color] duration-500 ease-out lg:motion-safe:bg-(--ground)" style={{ "--ground": STAGES[at].ground } as React.CSSProperties}>
       <div aria-hidden className="pointer-events-none absolute inset-y-0 right-[max(4rem,calc(50vw-40rem))] hidden w-[min(42vw,37rem)] lg:motion-safe:block">
@@ -214,21 +222,23 @@ function Step({ stage }: { stage: Stage }) {
 function Opening() {
   return (
     <div className="max-w-[36rem] max-sm:px-1">
-      <h1 className="text-[2.6rem] leading-[1.05] font-bold tracking-[-0.03em] sm:text-6xl xl:text-[4.25rem]">
-        <Typed text="Some members get charged twice. Find out why and fix it." />
+      <h1 className="text-[2.6rem] leading-[1.05] font-bold tracking-[-0.03em] sm:text-6xl xl:text-[4.25rem] [&:lang(ja)]:text-4xl sm:[&:lang(ja)]:text-5xl xl:[&:lang(ja)]:text-[3.4rem]">
+        <Typed text={t("Some members get charged twice. Find out why and fix it.")} />
       </h1>
-      <p className="mt-7 text-xl leading-snug font-bold tracking-tight text-balance sm:text-2xl">Write that to <span className="whitespace-nowrap">agent-mesh</span>, and get back a reviewed fix.</p>
-      <p className="mt-3 text-lg leading-relaxed sm:text-xl">One coding agent checks its own work and stops when its plan runs out. <span className="whitespace-nowrap">agent-mesh</span> runs the ones you pay for as a team: another reviews, another takes over.</p>
+      {/* lang:ok */}
+      <p className="mt-7 text-xl leading-snug font-bold tracking-tight text-balance sm:text-2xl">{tx("Write that to {name}, and get back a reviewed fix.", { name: <span className="whitespace-nowrap">agent-mesh</span> })}</p>
+      {/* lang:ok */}
+      <p className="mt-3 text-lg leading-relaxed sm:text-xl">{tx("One coding agent checks its own work and stops when its plan runs out. {name} runs the ones you pay for as a team: another reviews, another takes over.", { name: <span className="whitespace-nowrap">agent-mesh</span> })}</p>
       <div className="mt-8 flex flex-wrap gap-2.5">
         <a href="#install" data-count="install" className={cn(buttonVariants({ size: "lg" }), "h-12 rounded-full px-6 text-lg")}>
-          Install
+          {t("Install")}
         </a>
         <a href={WEB_APP} data-count="open in the browser" className={cn(buttonVariants({ size: "lg", variant: "secondary" }), "h-12 rounded-full bg-muted px-6 text-lg")}>
-          Open the web app
+          {t("Open the web app")}
         </a>
       </div>
       <p className="mt-4 max-w-[52ch] text-base leading-relaxed text-muted-foreground">
-        Free and open source. Runs on your computer and your plans, and <Link href="#know-first">agents work without asking</Link>.
+        {tx("Free and open source. Runs on your computer and your plans, and {link}.", { link: <Link href="#know-first">{t("agents work without asking")}</Link> })}
       </p>
     </div>
   )

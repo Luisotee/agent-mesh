@@ -28,7 +28,7 @@ import { Find, finding } from './find'
 import { ChatLine, GoBackCard, useRewinds, WentBack, type Prompt } from './go-back'
 import { Bubble, ItemView, group } from './items'
 import { say, useChat, type Chat } from './state'
-import { en, t, tr } from '@/lang'
+import { en, t, tn, tr } from '@/lang'
 
 export interface Open { at: HostLists; project?: Project; lead?: Lead; agent: Agent }
 
@@ -206,7 +206,7 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
         </div>
         {c.away && (
           <button type="button" onClick={c.toEnd} className="absolute bottom-3 left-1/2 flex h-10 -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full bg-popover px-4 text-sm font-semibold shadow-lg shadow-black/30 coarse:h-11">
-            <ArrowDown aria-hidden className="size-4" /> {c.unseen > 0 ? t('{n} new', { n: c.unseen }) : t('To the end')}
+            <ArrowDown aria-hidden className="size-4" /> {c.unseen > 0 ? tn('1 new', '{n} new', c.unseen) : t('To the end')}
           </button>
         )}
       </div>

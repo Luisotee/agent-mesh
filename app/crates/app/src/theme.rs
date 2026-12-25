@@ -4,9 +4,11 @@
 use std::cell::Cell;
 use std::time::Duration;
 
+use agent_mesh_client::lang;
+use gpui_kit::base::Root;
 use gpui_kit::component::input::CursorBlink;
-use gpui_kit::component::{Theme, ThemeMode};
-use gpui_kit::{App, Global, Hsla, SharedString, hsla, px, rgb, rgba};
+use gpui_kit::component::{Theme, ThemeMode, set_locale};
+use gpui_kit::{App, FontFallbacks, Global, Hsla, SharedString, Styled as _, Window, hsla, px, rgb, rgba};
 use serde_json::{Map, Value};
 
 pub const FONT: &str = "Onest"; // lang:ok font name
@@ -325,4 +327,28 @@ pub fn apply(name: &str, cx: &mut App) {
         c.link = rail.fg;
     });
     cx.refresh_windows();
+}
+
+/// Tells the toolkit the app's language: for its own words (Cut, Copy, a dialog's buttons; those it lacks stay in
+/// English) and the fonts that draw Han and Hangul as that language writes them. The text engine picks those by the
+/// system's language, which may not be the one picked here; set on the window's root, so dialogs and menus get them.
+pub fn speak(window: &mut Window, cx: &mut App) {
+    let tag = lang::tag();
+    set_locale(match tag.as_deref() {
+        Some("zh-Hans") => "zh-CN",
+        Some("zh-Hant") => "zh-TW",
+        tag => tag.unwrap_or("en"),
+    });
+    let families: &[&str] = match tag.as_deref() {
+        Some("ja") => &["Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic UI"],               // lang:ok font names
+        Some("ko") => &["Noto Sans CJK KR", "Noto Sans KR", "Malgun Gothic"],              // lang:ok font names
+        Some("zh-Hant") => &["Noto Sans CJK TC", "Noto Sans TC", "Microsoft JhengHei UI"], // lang:ok font names
+        Some("zh-Hans") => &["Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei UI"],    // lang:ok font names
+        _ => &[],
+    };
+    let Some(Some(root)) = window.root::<Root>() else { return };
+    root.update(cx, |root, cx| {
+        root.style().text.font_fallbacks = (!families.is_empty()).then(|| FontFallbacks::from_fonts(families.iter().map(|f| (*f).to_owned()).collect()));
+        cx.notify();
+    });
 }

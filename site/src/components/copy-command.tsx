@@ -1,13 +1,14 @@
 import { Check, Copy } from "lucide-react"
 import { Fragment, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { t } from "@/lang"
 import { cn } from "@/lib/utils"
 
 /** A command or prompt and the button that copies it. */
 export function CopyCommand({
   command,
   className,
-  label = "Copy the command",
+  label,
   prose = false,
 }: {
   command: string
@@ -45,12 +46,12 @@ export function CopyCommand({
           </span>
         ))}
       </code>
-      <Button data-count="copy" variant="ghost" size="icon-lg" onClick={copy} aria-label={label} className="hover:bg-current/10 hover:text-inherit">
+      <Button data-count="copy" variant="ghost" size="icon-lg" onClick={copy} aria-label={label ?? t("Copy the command")} className="hover:bg-current/10 hover:text-inherit">
         {copied ? <Check /> : <Copy />}
       </Button>
       {/* Said aloud: the icon changing says it to the eye alone. */}
       <span role="status" className="sr-only">
-        {copied ? "Copied" : ""}
+        {copied ? t("Copied") : ""}
       </span>
     </div>
   )

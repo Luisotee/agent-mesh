@@ -1,11 +1,1 @@
 # Files whose texts are not marked yet (scripts/lang.py). The list only shrinks.
-site/src/analytics.ts
-site/src/app/parts.tsx
-site/src/components/copy-command.tsx
-site/src/components/logo.tsx
-site/src/components/ui/button.tsx
-site/src/content.ts
-site/src/facts.ts
-site/src/page/page.tsx
-site/src/page/story.tsx
-site/src/page/super.tsx

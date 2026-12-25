@@ -8,6 +8,7 @@ The desktop app, in Rust (GPUI with GPUI Kit), a client of the daemon. Two crate
 app/scripts/cargo.sh clippy -p agent-mesh-client   # any cargo command: one build at a time per machine, in the `agent-mesh-gpui` docker image when there is no C compiler
 app/scripts/gen.sh                                 # crates/client/src/gen from ../proto after a .proto change (pure Rust, no buf)
 app/scripts/cargo.sh fmt --all
+node app/scripts/gen-dates.mjs                   # crates/client/src/dates.rs (dates per language) after a language is added
 app/scripts/package.sh [windows …]                 # release builds and packages for Linux and Windows (docs/releases.md, "The desktop app"); signs and publishes nothing
 ```
 

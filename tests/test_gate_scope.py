@@ -71,6 +71,7 @@ def change(repo, path):
         ("daemon/share/protocol/PROTOCOL.md", ["daemon"]),
         ("install.sh", ["daemon"]),
         ("web/src/x.ts", ["web"]),
+        ("web/src/lang.ts", ["web", "site"]),
         ("site/src/x.ts", ["site"]),
         ("docs/privacy.md", ["daemon", "site"]),
         ("docs/install.md", ["daemon", "site"]),

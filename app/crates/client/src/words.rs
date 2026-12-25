@@ -2,6 +2,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::lang;
 use crate::lists::{Exit, Stage, exit_of, is_alive, is_lead, is_standby_planner};
 use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, Message};
 use crate::state::HostState;
@@ -274,7 +275,8 @@ pub fn wait_sentence(w: &AgentWait) -> String {
 pub fn short_time(ms: i64) -> String {
     let (Ok(at), now) = (jiff::Timestamp::from_millisecond(ms), jiff::Timestamp::now()) else { return String::new() };
     let near = (at.as_millisecond() - now.as_millisecond()).abs() < 20 * 3_600_000;
-    at.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime(if near { "%H:%M" } else { "%-d %b" }).to_string()
+    let at = at.to_zoned_datetime(jiff::tz::TimeZone::system());
+    if near { at.strftime("%H:%M").to_string() } else { lang::date(&at, lang::Date::Day) }
 }
 
 /// When a message was said, in this computer's zone: what stands beside it ("14:05", with the day when it isn't today),
@@ -283,14 +285,8 @@ pub fn said_at(ms: i64) -> Option<(String, String)> {
     let zone = jiff::tz::TimeZone::system();
     let at = jiff::Timestamp::from_millisecond(ms).ok().filter(|_| ms > 0)?.to_zoned_datetime(zone.clone());
     let today = jiff::Timestamp::now().to_zoned_datetime(zone).date();
-    let short = if at.date() == today {
-        "%H:%M"
-    } else if at.year() == today.year() {
-        "%-d %b, %H:%M"
-    } else {
-        "%-d %b %Y, %H:%M"
-    };
-    Some((at.strftime(short).to_string(), at.strftime("%A, %-d %B %Y, %H:%M").to_string()))
+    let short = if at.date() == today { at.strftime("%H:%M").to_string() } else { lang::date(&at, if at.year() == today.year() { lang::Date::DayTime } else { lang::Date::YearTime }) };
+    Some((short, lang::date(&at, lang::Date::Full)))
 }
 
 /// A word on how a finished agent's work ended, and whether it ended well.

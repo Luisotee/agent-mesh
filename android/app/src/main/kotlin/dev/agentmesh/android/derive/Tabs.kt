@@ -1,6 +1,7 @@
 package dev.agentmesh.android.derive
 
 import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.bestDatePattern
 import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.lang.t
 
@@ -276,6 +277,6 @@ fun shortWhen(atMs: Long, nowMs: Long, zone: java.time.ZoneId = java.time.ZoneId
     if (atMs <= 0) return ""
     val at = java.time.Instant.ofEpochMilli(atMs).atZone(zone)
     val days = java.time.temporal.ChronoUnit.DAYS.between(at.toLocalDate(), java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate())
-    val pattern = when { days <= 0 -> return java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale).apply { timeZone = java.util.TimeZone.getTimeZone(zone) }.format(java.util.Date(atMs)); days == 1L -> return t("Yesterday"); days < 7 -> "EEE" /* lang:ok: a date format pattern */; else -> "d MMM" /* lang:ok: a date format pattern */ }
+    val pattern = when { days <= 0 -> return java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale).apply { timeZone = java.util.TimeZone.getTimeZone(zone) }.format(java.util.Date(atMs)); days == 1L -> return t("Yesterday"); days < 7 -> bestDatePattern(locale, "EEE" /* lang:ok: a date skeleton */, "EEE" /* lang:ok: a date format pattern */); else -> bestDatePattern(locale, "MMMd" /* lang:ok: a date skeleton */, "d MMM" /* lang:ok: a date format pattern */) }
     return at.format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale))
 }

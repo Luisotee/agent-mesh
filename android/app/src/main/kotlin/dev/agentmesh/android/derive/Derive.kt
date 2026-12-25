@@ -1,5 +1,6 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.bestDatePattern
 import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tn
@@ -145,7 +146,7 @@ fun waitSentence(w: AgentWait, who: String = w.from): String {
             val time = end?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale).format(it) }
             // Another day than today says which, so a deadline tomorrow does not read as one already past.
             val until = if (end != null && time != null && end.time > System.currentTimeMillis()) {
-                val day = java.text.SimpleDateFormat("MMM d" /* lang:ok: a date format pattern */, locale).format(end)
+                val day = java.text.SimpleDateFormat(bestDatePattern(locale, "MMMd" /* lang:ok: a date skeleton */, "MMM d" /* lang:ok: a date format pattern */), locale).format(end)
                 val sameDay = java.text.SimpleDateFormat("yyyy-MM-dd" /* lang:ok: a date format pattern */, java.util.Locale.ROOT).format(end) ==
                     java.text.SimpleDateFormat("yyyy-MM-dd" /* lang:ok: a date format pattern */, java.util.Locale.ROOT).format(java.util.Date())
                 if (sameDay) time else "$day $time"
@@ -443,8 +444,21 @@ private val DOORBELL_FROM = Regex("""^([A-Za-z][A-Za-z ]*?) from (.+?)(?: \(ref 
 fun tidyDoorbell(text: String): String {
     val body = DOORBELL.find(text.trim())?.groupValues?.get(1)?.trim() ?: return text
     // Two or more messages ring together: "3 messages (ref t: task from x, plan from y): run `mesh inbox`".
-    DOORBELL_MANY.find(body)?.let { return t("{count} messages", "count" to it.groupValues[1]) }
+    DOORBELL_MANY.find(body)?.let { return tn("{n} messages", "{n} messages", it.groupValues[1].toInt()) }
     val m = DOORBELL_FROM.find(body) ?: return body
-    val kind = m.groupValues[1].trim().replaceFirstChar { it.uppercase() }
-    return t("{kind} from {from}", "kind" to kind, "from" to m.groupValues[2].trim())
+    return doorbellHeading(m.groupValues[1].trim(), m.groupValues[2].trim())
+}
+
+/** "Plan from restocked-at": a whole sentence for each kind of message, as each language words it its own way. */
+private fun doorbellHeading(kind: String, from: String): String = when (kind.lowercase()) {
+    "task" -> t("Task from {from}", "from" to from)
+    "plan" -> t("Plan from {from}", "from" to from)
+    "question" -> t("Question from {from}", "from" to from)
+    "answer" -> t("Answer from {from}", "from" to from)
+    "done" -> t("Done from {from}", "from" to from)
+    "failed" -> t("Failed from {from}", "from" to from)
+    "info" -> t("Info from {from}", "from" to from)
+    "wait" -> t("Wait from {from}", "from" to from)
+    "notify" -> t("Notify from {from}", "from" to from)
+    else -> "${kind.replaceFirstChar { it.uppercase() }} from $from" // lang:ok: a kind this app doesn't know
 }

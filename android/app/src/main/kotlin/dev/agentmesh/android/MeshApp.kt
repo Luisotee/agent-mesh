@@ -12,6 +12,7 @@ import dev.agentmesh.android.derive.shownTitle
 import dev.agentmesh.android.hosts.HostRepository
 import dev.agentmesh.android.hosts.KeystoreSecretBox
 import dev.agentmesh.android.lang.loadLanguage
+import dev.agentmesh.android.lang.tr
 import dev.agentmesh.android.net.ConnectMeshApi
 import dev.agentmesh.android.net.DefaultRouteConnector
 import dev.agentmesh.android.net.RouteConnector
@@ -176,7 +177,7 @@ class AppContainer(
         if (!prefs.push.value) return
         val host = hosts.get(hostId) ?: return
         if (host.daemonId != null && p.daemon != host.daemonId) return
-        if (p.isTest) return notifier.showInfo(hostId, p.title, p.body)
+        if (p.isTest) return notifier.showInfo(hostId, tr(p.title), tr(p.body))
         // The plan or question it announced is answered elsewhere: clear it. Nothing to connect for it.
         if (p.isCancel) return notifier.cancel(hostId, p.agent)
         p.toNotice()?.let { show(hostId, it) }

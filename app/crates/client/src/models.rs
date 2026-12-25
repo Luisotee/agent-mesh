@@ -2,6 +2,7 @@
 
 use serde_json::Value;
 
+use crate::lang;
 use crate::proto::{Account, Agent, CliModels, ModelChoice, ModelMove};
 use crate::{en, t};
 
@@ -371,8 +372,8 @@ pub fn refusal_word(why: &str) -> String {
         if clock.as_bytes().get(2) == Some(&b':') {
             return t!("Held until {clock}", clock = clock);
         }
-        return match after.get(..10).and_then(|d| d.parse::<jiff::civil::Date>().ok()) {
-            Some(day) => t!("Held until {day}", day = day.strftime("%-d %b")),
+        return match after.get(..10).and_then(|d| d.parse::<jiff::civil::Date>().ok()).and_then(|d| d.to_zoned_datetime(jiff::tz::TimeZone::UTC).ok()) {
+            Some(day) => t!("Held until {day}", day = lang::date(&day, lang::Date::Day)),
             None => t!("Held").to_owned(),
         };
     }

@@ -4,8 +4,10 @@ import text from "../../../docs/privacy.md?raw"
 import { Link } from "@/components/link"
 import { Logo } from "@/components/logo"
 import { doc } from "@/content"
+import { PAGES, currentLanguage, home, privacyOf, t, tr, tx } from "@/lang"
+import { Languages } from "./languages"
 
-const PIECE = /(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\)|`[^`]+`|https:\/\/[^\s)]*[^\s).,])/
+const PIECE = /(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\)|`[^`]+`|https:\/\/[A-Za-z0-9._~:/?#[\]@!$&'*+,;=%-]*[A-Za-z0-9_~/#@&=+%-])/
 
 function inline(paragraph: string) {
   // With a capturing group, the pieces that matched are the odd ones.
@@ -22,21 +24,25 @@ function inline(paragraph: string) {
   })
 }
 
-const [title, ...paragraphs] = text.split("\n---\n")[1].trim().split(/\n{2,}/)
+const [title, ...paragraphs] = text.split("\n---\n")[1].trim().split(/\n{2,}/) // as scripts/lang.py reads them
 
 export function Privacy() {
   return (
     <main className="mx-auto max-w-[42rem] px-5 pt-6 pb-24 text-lg leading-relaxed">
       {/* "?home": the installed web app would otherwise be sent on to the client. */}
-      <a href="/?home" className="inline-block rounded-xs outline-offset-4 focus-visible:outline-2">
+      <a href={`${home()}?home`} className="inline-block rounded-xs outline-offset-4 focus-visible:outline-2">
         <Logo className="text-lg" />
       </a>
-      <h1 className="mt-14 text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">{title.replace(/\*\*/g, "")}</h1>
+      <h1 className="mt-14 text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">{tr(title).replace(/\*\*/g, "")}</h1>
+      {currentLanguage() !== "en" && (
+        <p className="mt-6">{tx("This is a translation. The {link} is the one that counts.", { link: <Link href={privacyOf("en")}>{t("English text")}</Link> })}</p>
+      )}
       {paragraphs.map((p) => (
         <p key={p} className="mt-6">
-          {inline(p)}
+          {inline(tr(p))}
         </p>
       ))}
+      <Languages of={PAGES.map(([tag, name]) => ({ tag, name, href: privacyOf(tag) }))} />
     </main>
   )
 }

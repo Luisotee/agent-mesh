@@ -2,7 +2,7 @@ import { worksForLead } from './active'
 import { compareMessages } from './order'
 import { AgentPhase, AgentRole, AgentState, MessageType, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
 import { AgentWaitKind, WaitingKind, type AgentWait, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
-import { en, t, tn, tr } from '@/lang'
+import { en, t, tn, tr, dateLocale } from '@/lang'
 
 export interface TreeNode {
   agent: Agent
@@ -80,10 +80,10 @@ export function waitSentence(w: AgentWait, who = w.from): string {
       return w.detail ? t('Waiting on its background job: {detail}', { detail: cut(w.detail) }) : t('Waiting on a background job')
     case AgentWaitKind.DECLARED: {
       const end = w.until ? new Date(Number(w.until.seconds) * 1000) : undefined
-      const time = end?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      const time = end?.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })
       // Another day than today says which, so a deadline tomorrow does not read as one already past.
       // The host ends a wait at its deadline; a deadline past by the time the client reads (between polls) says nothing.
-      const until = end && time && end.getTime() > Date.now() ? (end.toDateString() === new Date().toDateString() ? time : `${end.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`) : ''
+      const until = end && time && end.getTime() > Date.now() ? (end.toDateString() === new Date().toDateString() ? time : `${end.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })} ${time}`) : ''
       return w.detail
         ? until ? t('Waiting: {detail}, until {until}', { detail: cut(w.detail), until }) : t('Waiting: {detail}', { detail: cut(w.detail) })
         : until ? t('Waiting, until {until}', { until }) : t('Waiting')

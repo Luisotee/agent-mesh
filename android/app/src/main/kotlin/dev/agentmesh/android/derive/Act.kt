@@ -1,6 +1,7 @@
 package dev.agentmesh.android.derive
 
 import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.tn
 import dev.agentmesh.android.lang.tr
 
 import dev.agentmesh.gen.agentmesh.v1.Agent
@@ -63,14 +64,21 @@ fun stepOf(a: Agent): Int? {
 }
 
 /** A lead as its project's tile shows it, the most pressing first. */
-enum class LeadMark(private val one: String, private val many: String = one) {
-    Need(en("needs you"), en("need you")), Failed(en("failed")), Working(en("working")),
+enum class LeadMark {
+    Need, Failed, Working,
     /** Nothing to do: before those that go on by themselves, so that it isn't lost in the number after the badges. */
-    Idle(en("idle")),
-    Held(en("at a limit")), Waiting(en("waiting for something else"));
+    Idle,
+    Held, Waiting;
 
-    /** After "1 lead" or "3 leads". */
-    fun said(n: Int): String = tr(if (n == 1) one else many)
+    /** How many of a project's leads are so, in words. */
+    fun said(n: Int): String = when (this) {
+        Need -> tn("{n} lead needs you", "{n} leads need you", n)
+        Failed -> tn("{n} lead failed", "{n} leads failed", n)
+        Working -> tn("{n} lead working", "{n} leads working", n)
+        Idle -> tn("{n} lead idle", "{n} leads idle", n)
+        Held -> tn("{n} lead at a limit", "{n} leads at a limit", n)
+        Waiting -> tn("{n} lead waiting for something else", "{n} leads waiting for something else", n)
+    }
 }
 
 fun leadMark(l: LeadItem): LeadMark {

@@ -16,6 +16,7 @@ use crate::files::Tile;
 use crate::look;
 use crate::pages::Screen;
 use crate::shell::{Nav, Shell};
+use crate::theme;
 use crate::tray::{Ask, Tray};
 use crate::{APP_ID, NAME};
 
@@ -193,6 +194,7 @@ impl Background {
             this.keep_drafts();
         })
         .detach();
+        let _ = handle.update(cx, |_, window, cx| theme::speak(window, cx));
         for act in take(&mut self.then) {
             let _ = handle.update(cx, |_, window, cx| shell.update(cx, |shell, cx| act(shell, window, cx)));
         }

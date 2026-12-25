@@ -872,14 +872,30 @@ fn blocks<'a>(entries: impl Iterator<Item = &'a TranscriptEntry>) -> Vec<Item> {
     out
 }
 
+/// "Plan from restocked-at": a whole sentence for each kind of message, as each language words it its own way.
+fn heading(kind: &str, from: &str) -> String {
+    match kind {
+        "task" => t!("Task from {from}", from = from),
+        "plan" => t!("Plan from {from}", from = from),
+        "question" => t!("Question from {from}", from = from),
+        "answer" => t!("Answer from {from}", from = from),
+        "done" => t!("Done from {from}", from = from),
+        "failed" => t!("Failed from {from}", from = from),
+        "info" => t!("Info from {from}", from = from),
+        "wait" => t!("Wait from {from}", from = from),
+        "notify" => t!("Notify from {from}", from = from),
+        _ => capitalized(&format!("{kind} from {from}")), // lang:ok: a kind this app doesn't know
+    }
+}
+
 /// A doorbell the host typed for stored messages ("📬 [mesh] task from x (ref t): run `mesh inbox`") as a short line:
 /// "Task from x", "3 messages". `None` for any other line the mesh typed, which announces no message.
 fn doorbell(text: &str) -> Option<String> {
     let (what, _) = text.trim().strip_prefix("📬 [mesh] ")?.split_once(" (ref ")?;
     let words: Vec<&str> = what.split(' ').collect();
     match words.as_slice() {
-        [n, "messages"] if n.bytes().all(|b| b.is_ascii_digit()) => Some(what.to_owned()),
-        [_, "from", _] => Some(capitalized(what)),
+        [n, "messages"] => n.parse::<u32>().ok().map(|n| tn!("{n} messages", "{n} messages", n)),
+        [kind, "from", from] => Some(heading(kind, from)),
         _ => None,
     }
 }

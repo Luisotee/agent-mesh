@@ -85,6 +85,7 @@ import java.util.Date
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.bestDatePattern
 import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tr
@@ -297,7 +298,7 @@ private fun ProjectMode(name: String, value: String, canAct: Boolean, pace: Bool
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(if (pace) t("{project} project's pace", "project" to name) else t("{project} project's default", "project" to name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(t("All its runs without their own {what}", "what" to if (pace) t("pace") else t("mode")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (pace) t("All its runs without their own pace") else t("All its runs without their own mode"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box {
             TextButton(onClick = { open = true }, enabled = canAct, modifier = Modifier.testTag("project-$what")) { Text(options.first { it.first == value }.second) }
@@ -387,7 +388,8 @@ private fun HeldModels(holds: List<HoldRow>, accounts: List<Account>, lifting: S
                         if (h.account.isNotEmpty()) t("{model}, {account}", "model" to holdModel(h), "account" to accountName(accounts, h.kind, h.account)) else holdModel(h),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    val dayAndTime = SimpleDateFormat("EEE d MMM HH:mm" /* lang:ok: a date format pattern */, languageLocale())
+                    val locale = languageLocale()
+                    val dayAndTime = SimpleDateFormat(bestDatePattern(locale, "EEEMMMdHm" /* lang:ok: a date skeleton */, "EEE d MMM HH:mm" /* lang:ok: a date format pattern */), locale)
                     Text(holdText(h, System.currentTimeMillis()) { ms -> dayAndTime.format(Date(ms)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { lift(h) }, enabled = lifting.isEmpty(), modifier = Modifier.testTag("lift-hold")) { Text(t("Lift")) }

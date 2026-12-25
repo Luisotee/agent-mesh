@@ -174,7 +174,23 @@ export const isDoorbell = (text: string) => DOORBELL.test(text.trim())
 export function doorbellLine(text: string): string | undefined {
   const m = /^📬 \[mesh\] (?:(\S+) from (\S+)|(\d+) messages) \(ref /.exec(text.trim())
   if (!m) return undefined
-  return m[1] ? t('{kind} from {who}', { kind: `${m[1].charAt(0).toUpperCase()}${m[1].slice(1)}`, who: m[2] ?? '' }) : tn('{n} messages', '{n} messages', Number(m[3]))
+  return m[1] ? heading(m[1], m[2] ?? '') : tn('{n} messages', '{n} messages', Number(m[3]))
+}
+
+/** "Plan from restocked-at": a whole sentence for each kind of message, as each language words it its own way. */
+function heading(kind: string, from: string): string {
+  switch (kind) {
+    case 'task': return t('Task from {from}', { from })
+    case 'plan': return t('Plan from {from}', { from })
+    case 'question': return t('Question from {from}', { from })
+    case 'answer': return t('Answer from {from}', { from })
+    case 'done': return t('Done from {from}', { from })
+    case 'failed': return t('Failed from {from}', { from })
+    case 'info': return t('Info from {from}', { from })
+    case 'wait': return t('Wait from {from}', { from })
+    case 'notify': return t('Notify from {from}', { from })
+    default: return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} from ${from}` // lang:ok: a kind this app doesn't know
+  }
 }
 
 /** What the chat's timeline shows: the conversation's blocks and, where they were sent, the agent's mesh messages. */

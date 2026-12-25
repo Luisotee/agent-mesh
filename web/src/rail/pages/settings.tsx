@@ -25,7 +25,7 @@ import { openForm } from './form'
 import { Beside, Blank, Btn, Column, Entries, Entry, Group, MenuButton, Page, Pick, Row, RowsSkeleton, Section, tell, usePageHost, useReadOnly, useUnreached } from './kit'
 import { LocalModels } from './local'
 import { PushRow } from './push'
-import { en, t, tr } from '@/lang'
+import { chooseLanguage, chosenLanguage, en, LANGUAGES, t, tn, tr, currentLanguage } from '@/lang'
 
 /** Settings that do nothing in a browser: a window's own, and the second key of the search, which its row shows. */
 const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray', 'local.prefer'])
@@ -95,24 +95,28 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </Entries>
     </>
   )
+  // The search finds the language too, though no host lists it.
+  const asks = searching && ['language' /* lang:ok: a search word */, t('Language').toLowerCase()].some((w) => w.includes(query.trim().toLowerCase()))
+  const language = asks && !found.some((s) => [...s.shown, ...s.advanced].some((x) => x.key === 'app.theme'))
   // On a phone a search shows its finds in the place of the groups.
   const sections = searching ? found : all.filter((s) => s.group === at)
   const detail = (
     <Column key={searching ? 'search' : at}>
       {searching && <Input type="search" aria-label={t("Search settings")} value={query} onChange={(e) => setQuery(e.target.value)} className="md:hidden" />}
       {!searching && at === LOCAL && <LocalModels host={host} />}
+      {language && <Language />}
       {sections.map((s) => <Part key={s.group} host={host} {...s} searching={searching} />)}
-      {searching && found.length === 0 && <Blank icon={Search}>{t('No setting matches')}</Blank>}
+      {searching && found.length === 0 && !language && <Blank icon={Search}>{t('No setting matches')}</Blank>}
     </Column>
   )
   return (
     <Page id="settings" hosts within={searching ? { name: t('Settings'), up: () => setQuery('') } : picked ? { name: tr(picked), up: () => up({ at: 'page', page: 'settings' }) } : undefined}>
-      {unreached ?? (listed.length === 0 ? <Column><RowsSkeleton rows={6} label={t("Reading the settings")} /></Column> : (
+      {unreached ? <Column><Language />{unreached}</Column> : listed.length === 0 ? <Column><Language /><RowsSkeleton rows={6} label={t("Reading the settings")} /></Column> : (
         // A pick in the list ends a search.
         <div className="contents" onClickCapture={(e) => searching && e.target instanceof Element && e.target.closest('a[href^="#/settings/settings"]') && setQuery('')}>
           <Beside list={list} open={searching || !!picked}>{detail}</Beside>
         </div>
-      ))}
+      )}
     </Page>
   )
 }
@@ -127,6 +131,7 @@ function Part({ host, group, shown, advanced, clis, searching }: { host: HostRun
   if ((perProject || group === 'Notifications') && !by.has(-1)) by.set(-1, [])
   return (
     <>
+      {theme && <Language />}
       {theme && <Themes host={host} setting={theme} />}
       {[...by].sort(([a], [b]) => a - b).map(([cut, rows]) => (
         <Section key={cut} name={cut < 0 ? tr(group) : tr(TOPICS[cut]![0])}>
@@ -283,7 +288,7 @@ function ControlOf({ host, setting: s, name, say, disabled }: { host: HostRuntim
       return <Chord host={host} id={s.key} name={name} value={typeof now === 'string' ? now : ''} bare={!!control.bare} save={(v) => void set(v)} clear={() => ask({ title: t('Clear {name}?', { name }), text: clearReason(s, displayChord(typeof now === 'string' ? now : '')), action: t('Clear'), danger: true, run: () => setSetting(host.client, s.key, '') })} say={say} disabled={disabled} />
     default: { // lang:ok: code
       const text = toText(control, now)
-      const shown = control.kind === 'json' ? t('Edit') : control.kind === 'lines' ? (Array.isArray(now) && now.length > 0 ? (now.length === 1 ? String(now[0]) : t('{n} set', { n: now.length })) : t('None')) : text || t('Not set')
+      const shown = control.kind === 'json' ? t('Edit') : control.kind === 'lines' ? (Array.isArray(now) && now.length > 0 ? (now.length === 1 ? String(now[0]) : tn('{n} set', '{n} set', now.length)) : t('None')) : text || t('Not set')
       const edit = () => openForm({
         title: name, about: s.schema?.summary && tr(s.schema.summary), verb: t('Save'),
         fields: [control.kind === 'lines' ? { key: 'v', label: t('One on each line, the first one first'), kind: 'text', rows: 6, value: text } : control.kind === 'json' ? { key: 'v', label: 'JSON' /* lang:ok: a format name */, kind: 'text', rows: 8, value: text, mono: true } : { key: 'v', label: t('Value'), kind: 'line', value: text, number: control.kind === 'number' && control.min >= 0 }],
@@ -361,6 +366,30 @@ function Themes({ host, setting: s }: { host: HostRuntime; setting: Setting }) {
           </button>
         ))}
       </div>
+    </Section>
+  )
+}
+
+/** The page's language. It is this browser's own, never a host's: one host serves devices that differ. */
+const REPORT = 'https://github.com/Luisotee/agent-mesh/issues/new?template=translation.md&title=' // lang:ok: a link
+
+function Language() {
+  const at = chosenLanguage()
+  const name = (tag: string | null) => LANGUAGES.find(([own]) => own === tag)?.[1] ?? t('System language')
+  const entries = [null, ...LANGUAGES.map(([tag]) => tag)].map((tag) => ({ label: name(tag), checked: tag === at, onSelect: () => chooseLanguage(tag) }))
+  return (
+    <Section name={t('Language')}>
+      <Group>
+        <Line name={t('In this browser')}>
+          <Pick label={t('Language')} value={name(at)} entries={entries} />
+        </Line>
+      </Group>
+      {currentLanguage() !== 'en' && (
+        <p className="px-1 text-sm text-muted-foreground">
+          {t('Translated by models and checked by a second one.')}{' '}
+          <a href={`${REPORT}${encodeURIComponent(`Translation (${currentLanguage()}): `)}`} target="_blank" rel="noreferrer" className="underline hover:text-foreground">{t('Found a wrong text? Tell us.')}</a>
+        </p>
+      )}
     </Section>
   )
 }

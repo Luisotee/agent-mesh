@@ -5,6 +5,11 @@
     scripts/lang.py texts [<part>]                  # every marked text, as JSON
     scripts/lang.py mark <file>...                  # wrap the plain cases in web, app and android files; the rest is left
     scripts/lang.py todo                            # rewrite shared/lang/todo.txt: the files not converted yet
+    scripts/lang.py translate <tag>...|all          # models fill the catalogs: [--texts <texts.json>] [--out <dir>]
+    scripts/lang.py glossary <tag>...               # models propose the glossary's words for a language
+    scripts/lang.py missing [<tag>...]              # what a catalog lacks; exit 1 when anything does
+    scripts/lang.py fixed [<tag>...]                # copy the corrections of shared/lang/fixed/ into the catalogs
+  `translate` and `glossary` take --draft and --check: what `mesh llm` picks each with ("--kind claude --tier strong").
 
 A text is marked where it is written: `t!("…")` (Rust), `t('…')` / `t("…")` (TypeScript, Kotlin); `tn` for plurals;
 `en` for a text that code compares or hands on, which stays English and is translated where it is drawn (`tr`); in the
@@ -35,7 +40,7 @@ PARTS = {
 }
 SKIP = re.compile(r"(^|/)(gen|codegen|target|node_modules)/|\.test\.tsx?$|_test\.go$|test-setup\.ts$|\.d\.ts$")
 # The modules that hold the mechanism name the functions they define.
-MODULES = {"web/src/lang.ts", "app/crates/client/src/lang.rs", "android/app/src/main/kotlin/dev/agentmesh/android/lang/Lang.kt", "daemon/internal/say/say.go"}
+MODULES = {"web/src/lang.ts", "site/src/lang.tsx", "app/crates/client/src/lang.rs", "android/app/src/main/kotlin/dev/agentmesh/android/lang/Lang.kt", "daemon/internal/say/say.go"}
 
 
 @dataclass
@@ -206,7 +211,7 @@ class Source:
 MARK = {
     ".rs": re.compile(r"(?<![\w.])(t|tn|en)!\(\s*(?=(.?))"),
     ".ts": re.compile(r"(?<![\w.$])(t|tn|en)\(\s*(?=(.?))"),
-    ".tsx": re.compile(r"(?<![\w.$])(t|tn|en)\(\s*(?=(.?))"),
+    ".tsx": re.compile(r"(?<![\w.$])(t|tn|tx|en)\(\s*(?=(.?))"),
     ".kt": re.compile(r"(?<![\w.])(?<!fun )(t|tn|en)\(\s*(?=(.?))"),
     ".go": re.compile(r"(?<![\w.])say\.(Say|N)\(\s*(?=(.?))"),
 }
@@ -385,7 +390,7 @@ def at_start(src: Source) -> list[int]:
     lines = []
     for m in re.finditer(rf"^{head}(?s:.*?)(?=^[^\s\]\}})]|\Z)", src.code, re.M):
         body = m.group(0)
-        call = re.search(r"(?<![\w.$])tn?\(", body)
+        call = re.search(r"(?<![\w.$])t[nx]?\(", body)
         if call and not re.search(r"=>|\bfunction\b|\bget\(\)|\bby lazy\b", body[:call.start()]):
             lines.append(src.code.count("\n", 0, m.start() + call.start()) + 1)
     return lines
@@ -511,6 +516,9 @@ def grown() -> list[str]:
 
 
 PLACEHOLDER = re.compile(r"\{\w+\}")
+# A Markdown link's target, a bare address and a `code` span: a translation carries each as the English has it.
+# ASCII-only URL chars so a CJK/Korean particle or full-width stop right after a URL or `https://` is not eaten into it.
+TARGETS = re.compile(r"\]\(([^)]*)\)|(https?://[A-Za-z0-9._~:/?#\[\]@!$&'*+,;=%-]*[A-Za-z0-9_~/#@&=+%-])|`([^`]+)`")
 ADJACENT = re.compile(r"\{\w+\}\{\w+\}")
 
 
@@ -519,6 +527,8 @@ def bad_translation(english: str, translated: str) -> str | None:
         return "is empty"
     if sorted(PLACEHOLDER.findall(english)) != sorted(PLACEHOLDER.findall(translated)):
         return "lost or added a placeholder"
+    if sorted(TARGETS.findall(english)) != sorted(TARGETS.findall(translated)):
+        return "changed a link or a piece of code"
     for mark in ("<", ">", "http", "www.", "]("):
         if mark in translated and mark not in english:
             return f"has markup or a link ({mark!r})"
@@ -547,6 +557,10 @@ def catalog_faults() -> list[str]:
                         why = bad_translation(english.replace("{n}", ""), form.replace("{n}", ""))
                     if why:
                         faults.append(f"{path.relative_to(ROOT).as_posix()}: {english!r} {why}")
+        if path.parent.name == "fixed":
+            used = json.loads((LANG / path.name).read_text(encoding="utf-8")) if (LANG / path.name).exists() else {}
+            faults += [f"{path.relative_to(ROOT).as_posix()}: {key!r} is not in the catalog yet: run scripts/lang.py fixed"
+                       for section in ("texts", "patterns") for key, value in data.get(section, {}).items() if used.get(section, {}).get(key) != value]
     return faults
 
 
@@ -575,9 +589,19 @@ def check(part: str, one: str | None) -> int:
     return 1 if faults else 0
 
 
+def privacy_texts() -> list[Text]:
+    """The paragraphs under the line of docs/privacy.md, as site/src/page/privacy.tsx splits them."""
+    rel = "docs/privacy.md"
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    body = text.split("\n---\n")[1].strip()
+    return [Text(p, None, False, rel, text[: text.index(p)].count("\n") + 1) for p in re.split(r"\n{2,}", body)]
+
+
 def all_texts(parts: list[str]) -> list[Text]:
     out = []
     for part in parts:
+        if part == "site":
+            out += privacy_texts()
         for path in files(part):
             rel = path.relative_to(ROOT).as_posix()
             src = read(path)
@@ -614,8 +638,39 @@ def main(argv: list[str]) -> int:
     elif command == "todo" and not rest:
         write_todo()
         return 0
+    elif command in ("translate", "glossary", "missing", "fixed"):
+        return models(command, rest)
     print(__doc__, file=sys.stderr)
     return 2
+
+
+def models(command: str, rest: list[str]) -> int:
+    sys.modules.setdefault("lang", sys.modules[__name__])
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import lang_translate
+
+    opts = {"--draft": "--tier light", "--check": "", "--texts": "", "--out": ""}
+    tags: list[str] = []
+    args = iter(rest)
+    for a in args:
+        if a in opts:
+            opts[a] = next(args, "")
+        else:
+            tags.append(a)
+    if tags == ["all"] or (command in ("missing", "fixed") and not tags):
+        tags = list(lang_translate.TAGS)
+    if not tags or any(t not in lang_translate.TAGS for t in tags):
+        print(f"lang.py: name languages among {', '.join(lang_translate.TAGS)}", file=sys.stderr)
+        return 2
+    if command == "glossary":
+        return lang_translate.glossary(tags, opts["--draft"], opts["--check"])
+    if command == "fixed":
+        return lang_translate.fixed(tags)
+    texts = [Text(**t) for t in json.loads(Path(opts["--texts"]).read_text(encoding="utf-8"))] if opts["--texts"] else all_texts(list(PARTS))
+    if command == "missing":
+        return lang_translate.missing(tags, texts)
+    out = Path(opts["--out"]) if opts["--out"] else LANG
+    return lang_translate.translate(tags, texts, out, opts["--draft"], opts["--check"], prune=not opts["--texts"] and not listed())
 
 
 if __name__ == "__main__":

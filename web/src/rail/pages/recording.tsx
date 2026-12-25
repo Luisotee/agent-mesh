@@ -54,7 +54,7 @@ function Recorder({ host }: { host: HostRuntime }) {
   if (snap.phase === 'recording' || snap.phase === 'finishing') {
     const finishing = snap.phase === 'finishing'
     const elsewhere = to && to.info.id !== host.info.id ? to : undefined
-    const words = [elsewhere && t('To {name}', { name: elsewhere.info.name }), snap.pending > 0 && tn('{n} part to send', '{n} parts to send', snap.pending), snap.failed > 0 && t('{n} lost', { n: snap.failed })].filter(Boolean).join(', ')
+    const words = [elsewhere && t('To {name}', { name: elsewhere.info.name }), snap.pending > 0 && tn('{n} part to send', '{n} parts to send', snap.pending), snap.failed > 0 && tn('{n} lost', '{n} lost', snap.failed)].filter(Boolean).join(', ')
     return (
       <div className={card}>
         <div className="flex items-center gap-3.5">

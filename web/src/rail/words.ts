@@ -120,8 +120,8 @@ export function lastWord(s: HostState, lists: Lists, a: Agent): [string, boolean
 export function endedWords(ended: number, failed: number): string {
   const done = ended - failed
   if (done > 0 && failed > 0) return t('{done} done, {failed} failed', { done, failed })
-  if (done > 0) return t('{n} done', { n: done })
-  if (failed > 0) return t('{n} failed', { n: failed })
+  if (done > 0) return tn('{n} done', '{n} done', done)
+  if (failed > 0) return tn('{n} failed', '{n} failed', failed)
   return ''
 }
 

@@ -10,10 +10,62 @@
 type Value = string | Partial<Record<Intl.LDMLPluralRule, string>>
 export type Args = Record<string, string | number>
 
-interface Catalog {
+export interface Catalog {
   texts?: Record<string, Value>
   /** Templates of texts made elsewhere (`en`, the daemon's `say`), matched back where they are drawn. */
   patterns?: Record<string, Value>
+}
+
+/** The languages a picker offers, each by its own name. */
+export const LANGUAGES: readonly (readonly [string, string])[] = [
+  ['en', 'English'],
+  ['zh-Hans', '简体中文'],
+  ['zh-Hant', '繁體中文'],
+  ['ja', '日本語'],
+  ['ko', '한국어'],
+  ['vi', 'Tiếng Việt'],
+  ['id', 'Bahasa Indonesia'],
+  ['pt-BR', 'Português (Brasil)'],
+  ['es', 'Español'],
+  ['fr', 'Français'],
+  ['de', 'Deutsch'],
+  ['it', 'Italiano'],
+  ['nl', 'Nederlands'],
+  ['sv', 'Svenska'],
+  ['ru', 'Русский'],
+  ['pl', 'Polski'],
+  ['uk', 'Українська'],
+  ['cs', 'Čeština'],
+  ['sk', 'Slovenčina'],
+  ['hu', 'Magyar'],
+  ['ro', 'Română'],
+  ['bg', 'Български'],
+  ['el', 'Ελληνικά'],
+  ['tr', 'Türkçe'],
+]
+
+/** Where this browser's own choice is kept: the language is the device's, not a host's. */
+const CHOICE = 'agent-mesh.language'
+
+/** The language picked in this browser, or null when it follows the browser's. */
+export function chosenLanguage(): string | null {
+  try {
+    const tag = localStorage.getItem(CHOICE)
+    return LANGUAGES.some(([t]) => t === tag) ? tag : null
+  } catch {
+    return null // storage is blocked: the browser's language
+  }
+}
+
+/** Keep `tag` (null: the browser's language again) and draw the page in it, which takes a reload. */
+export function chooseLanguage(tag: string | null): void {
+  try {
+    if (tag === null) localStorage.removeItem(CHOICE)
+    else localStorage.setItem(CHOICE, tag)
+  } catch {
+    return // storage is blocked: a reload would change nothing
+  }
+  location.reload()
 }
 
 // One language is fetched, when it is used.
@@ -27,8 +79,14 @@ let patterns: { names: string[]; match: RegExp; to: Value }[] = []
 /** The language in use, for `Intl` and `<html lang>`. */
 export const currentLanguage = () => language
 
+/** For a date or a time that keeps the browser's own format while the page is in English. */
+export const dateLocale = () => (language === 'en' ? undefined : language)
+
+/** The catalog in use: what the service worker keeps a copy of (`web/push.ts`). */
+export const currentCatalog = () => catalog
+
 /** The app's language for a browser's (`pt-PT`, `zh-TW`, `de-AT`), when the app carries it. */
-function supported(tag: string, carried: string[]): string | undefined {
+export function supported(tag: string, carried: string[]): string | undefined {
   const [first = '', ...rest] = tag.split('-')
   const base = first.toLowerCase()
   if (base === 'zh') {
@@ -39,27 +97,37 @@ function supported(tag: string, carried: string[]): string | undefined {
   return carried.find((c) => c.split('-')[0] === (base === 'in' ? 'id' : base))
 }
 
-/** Load the browser's language, else stay English. Called before the page is drawn. */
+const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1, -'.json'.length)
+
+/** The catalog of a carried language, fetched; undefined when it is not carried or the fetch fails. */
+export async function catalogOf(tag: string): Promise<Catalog | undefined> {
+  const load = Object.entries(files).find(([path]) => nameOf(path) === tag)?.[1]
+  try {
+    return await load?.()
+  } catch {
+    return undefined // the file of an older build is gone after an update
+  }
+}
+
+/** Load the picked language, else the browser's, else stay English. Called before the page is drawn. */
 export async function loadLanguage(): Promise<void> {
-  const carried = new Map(Object.keys(files).map((path) => [path.slice(path.lastIndexOf('/') + 1, -'.json'.length), files[path]!]))
-  const tags = [...carried.keys()]
+  const tags = Object.keys(files).map(nameOf)
   let found: string | undefined
-  for (const wanted of navigator.languages) {
+  const picked = chosenLanguage()
+  for (const wanted of picked ? [picked] : navigator.languages) {
     // A browser that reads English before anything else wants English.
     if (/^en\b/i.test(wanted)) break
     found = supported(wanted, tags)
     if (found) break
   }
-  const load = found === undefined ? undefined : carried.get(found)
-  if (!found || !load) return
-  try {
-    use(found, await load())
-  } catch {
-    // The file of an older build is gone after an update: English until the next load.
-  }
+  if (!found) return
+  const next = await catalogOf(found)
+  // None is English until the next load.
+  if (next) use(found, next)
 }
 
-function use(tag: string, next: Catalog) {
+/** Speak `tag` from here on; `use('en', {})` is English again. The site's prerender draws one language after another. */
+export function use(tag: string, next: Catalog) {
   language = tag
   catalog = next
   patterns = Object.entries(next.patterns ?? {})
@@ -72,12 +140,12 @@ function use(tag: string, next: Catalog) {
         .join('')
       return { names, match: new RegExp(`^${source}$`), to }
     })
-  document.documentElement.lang = tag
+  if (typeof document !== 'undefined') document.documentElement.lang = tag
 }
 
 const literal = (template: string) => template.replace(/\{\w+\}/g, '').length
 const fill = (template: string, args?: Args) => (args ? template.replace(/\{(\w+)\}/g, (all, name: string) => (name in args ? String(args[name]) : all)) : template)
-const form = (value: Value | undefined, n: number) => (typeof value === 'object' ? (value[new Intl.PluralRules(language).select(n)] ?? value.other) : value)
+const form = (value: Value | undefined, n: number) => (value && typeof value === 'object' ? (value[new Intl.PluralRules(language).select(n)] ?? value.other) : value)
 
 /** The translation the catalog holds for `text`, in the meaning `context` names, else in its plain one. */
 function exact(text: string, context?: string): string | undefined {

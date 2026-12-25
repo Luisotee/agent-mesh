@@ -186,7 +186,7 @@ function Work({ host, agent }: { host: HostRuntime; agent: Agent }) {
             {f.uncommitted && <Tag>{t('not committed')}</Tag>}
           </li>
         ))}
-        {(more > 0 || c.truncated) && <Nothing>{c.truncated ? t('More files than are listed') : t('{n} more files', { n: more })}</Nothing>}
+        {(more > 0 || c.truncated) && <Nothing>{c.truncated ? t('More files than are listed') : tn('{n} more file', '{n} more files', more)}</Nothing>}
       </Group>
     </Section>
   )

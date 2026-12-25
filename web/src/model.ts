@@ -18,7 +18,7 @@ import { LAYOUT_KEY, readKept } from './layout'
 import { leaderOf } from './leads'
 import type { Shell, ShellChange, ViewRequest } from './gen/agentmesh/v1/mesh_pb'
 import type { RewindWhat } from '@/gen/agentmesh/v1/chat_pb'
-import { t } from '@/lang'
+import { t, tr } from '@/lang'
 
 /** A host the app is connected to (or trying to be): its state, its client, its connection. */
 export interface HostRuntime {
@@ -94,7 +94,7 @@ export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 's
         // The host marks the notices that notify (its `app.notify.*` settings); this only shows them.
         const n = noticeFor(f.value, Date.now(), before.clockSkewMs)
         if (n) {
-          api.shell.notify({ tag: `${info.id}:${n.tag}`, title: n.title, body: n.body, sound: appPrefs(before.settings).notifySound, hostId: info.id, agentId: n.agentId, tab: n.tab })
+          api.shell.notify({ tag: `${info.id}:${n.tag}`, title: tr(n.title), body: tr(n.body), sound: appPrefs(before.settings).notifySound, hostId: info.id, agentId: n.agentId, tab: n.tab })
         }
       }
       if (f.case === 'snapshot') {

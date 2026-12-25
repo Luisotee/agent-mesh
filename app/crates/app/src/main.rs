@@ -98,6 +98,7 @@ fn main() {
     let text = std::env::args().skip(1).rev().find(|a| PairingLink::parse(a).is_ok());
     let link = text.as_deref().and_then(|t| PairingLink::parse(t).ok());
     let started = Config::from_env(VERSION).and_then(|config| {
+        lang::restore(&config.data_dir);
         // One app at a time: a second start hands over its link and ends.
         if config.already_runs(text.as_deref()) {
             return Ok(None);
