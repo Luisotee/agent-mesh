@@ -266,12 +266,12 @@ remote_build() {
     [ -d repo.git ] || git clone --quiet --mirror '$origin' repo.git
     git -C repo.git fetch --quiet --prune origin
     if [ ! -f ~/$run/started ]; then
-      rm -rf ~/$run/src ~/$run/out ~/$run/rc ~/$run/log
+      rm -rf ~/$run/src ~/$run/out ~/$run/tmp ~/$run/rc ~/$run/log
       git -C repo.git worktree prune
       git -C repo.git worktree add --quiet --detach ~/$run/src $full
-      mkdir -p ~/$run/out
+      mkdir -p ~/$run/out ~/$run/tmp
       date +%s > ~/$run/started
-      setsid nohup bash -lc 'echo \$\$ > ~/$run/pid; cd ~/$run/src && scripts/release.sh $flags --allow-dirty; echo \$? > ~/$run/rc' > ~/$run/log 2>&1 < /dev/null &
+      setsid nohup bash -lc 'echo \$\$ > ~/$run/pid; export TMPDIR=~/$run/tmp GOTMPDIR=~/$run/tmp TEMP=~/$run/tmp TMP=~/$run/tmp; cd ~/$run/src && scripts/release.sh $flags --allow-dirty; echo \$? > ~/$run/rc' > ~/$run/log 2>&1 < /dev/null &
     fi"
   local off=0 chunk rc
   chunk="$(mktemp)"
@@ -286,9 +286,17 @@ remote_build() {
     sleep 30
   done
   rm -f "$chunk" "$chunk.n"
-  [[ "$state" != DEAD ]] || { echo "release.sh: the build on $remote ended without a result (the host rebooted or the build was killed): see ~/$run/log there, remove ~/$run to rebuild" >&2; exit 1; }
+  if [[ "$state" == DEAD ]]; then
+    remote_host_clean
+    echo "release.sh: the build on $remote ended without a result (the host rebooted or the build was killed): see ~/$run/log there, remove ~/$run to rebuild" >&2
+    exit 1
+  fi
   rc="${state#DONE }"
-  [[ "$rc" == 0 ]] || { echo "release.sh: the build on $remote failed ($rc): see ~/$run/log there (remove ~/$run to rebuild)" >&2; exit 1; }
+  if [[ "$rc" != 0 ]]; then
+    remote_host_clean
+    echo "release.sh: the build on $remote failed ($rc): see ~/$run/log there (remove ~/$run to rebuild)" >&2
+    exit 1
+  fi
   echo "fetching the build from $remote..."
   local tarball m
   local -a members
@@ -310,10 +318,20 @@ remote_build() {
     esac
   done
 }
+# remote_host_clean: runs the shared build-host cleaner on the remote host (force mode, non-fatal) after a release build ends.
+remote_host_clean() {
+  local script="$repo/daemon/internal/hkclean/offload_clean.sh"
+  [[ -f "$script" ]] || return 0
+  {
+    printf 'mode=force\n'
+    cat "$script"
+  } | mesh ssh --host "$remote" -- "$(ruser_cmd "bash -s")" >/dev/null 2>&1 || true
+}
 # remote_cleanup: the build host's copy goes only once everything that needs it (the local signing) has worked, so a re-run
 # after a failed signing fetches the files again.
 remote_cleanup() {
-  rsh "rm -rf ~/$run/src ~/$run/out; git -C ~/agent-mesh-release/repo.git worktree prune" || true
+  rsh "rm -rf ~/$run/src ~/$run/out ~/$run/tmp; git -C ~/agent-mesh-release/repo.git worktree prune" || true
+  remote_host_clean
 }
 if [[ -n "$remote" ]]; then
   remote_build

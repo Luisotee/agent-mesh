@@ -162,6 +162,9 @@ func (p Paths) Agent(id string) string { return filepath.Join(p.Dir, "agents", i
 // OffloadDisk is the last reading `mesh offload` took of the build host's disk.
 func (p Paths) OffloadDisk() string { return filepath.Join(p.Dir, "offload-disk.json") }
 
+// HousekeepingLog is the 30-day ledger of removals by local housekeeping and offloaded builds.
+func (p Paths) HousekeepingLog() string { return filepath.Join(p.Dir, "housekeeping.jsonl") }
+
 // OffloadDisk is what that file holds.
 type OffloadDisk struct {
 	Host        string    `json:"host"`

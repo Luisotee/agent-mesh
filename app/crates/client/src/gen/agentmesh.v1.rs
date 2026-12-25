@@ -10313,6 +10313,9 @@ pub struct DiskRequest {
     /// Also run every housekeeping rule as a dry run and list what it would remove (`items`).
     #[prost(bool, tag = "1")]
     pub plan: bool,
+    /// Also return the recent removals ledger (`removed`), newest first.
+    #[prost(bool, tag = "2")]
+    pub log: bool,
 }
 /// One part of what agent-mesh keeps on the disk.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -10380,6 +10383,24 @@ pub struct HousekeepingItem {
     #[prost(string, tag = "5")]
     pub reason: ::prost::alloc::string::String,
 }
+/// One recorded removal by housekeeping, on this host, the build host, or an SSH server.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct HousekeepingRecord {
+    #[prost(message, optional, tag = "1")]
+    pub at: ::core::option::Option<::prost_types::Timestamp>,
+    /// "local" for this host, else the knowledge host's name.
+    #[prost(string, tag = "2")]
+    pub host: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub rule: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub path: ::prost::alloc::string::String,
+    #[prost(int64, tag = "5")]
+    pub bytes: i64,
+    /// What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload", "release", "retire", "ssh".
+    #[prost(string, tag = "6")]
+    pub trigger: ::prost::alloc::string::String,
+}
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct DiskResponse {
     #[prost(message, repeated, tag = "1")]
@@ -10402,6 +10423,12 @@ pub struct DiskResponse {
     /// The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
     #[prost(message, repeated, tag = "7")]
     pub kept_worktrees: ::prost::alloc::vec::Vec<KeptWorktree>,
+    /// Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+    #[prost(message, repeated, tag = "8")]
+    pub removed: ::prost::alloc::vec::Vec<HousekeepingRecord>,
+    /// Bytes freed in the last 7 days, by host ("local" or host name).
+    #[prost(btree_map = "string, int64", tag = "9")]
+    pub freed_7d_by_host: ::prost::alloc::collections::BTreeMap<::prost::alloc::string::String, i64>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RunHousekeepingRequest {

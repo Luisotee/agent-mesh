@@ -19,4 +19,14 @@ public interface DiskRequestOrBuilder extends
    * @return The plan.
    */
   boolean getPlan();
+
+  /**
+   * <pre>
+   * Also return the recent removals ledger (`removed`), newest first.
+   * </pre>
+   *
+   * <code>bool log = 2 [json_name = "log"];</code>
+   * @return The log.
+   */
+  boolean getLog();
 }

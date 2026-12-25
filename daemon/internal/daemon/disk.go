@@ -109,7 +109,7 @@ func (d *Daemon) diskAlertPass(ctx context.Context) {
 		if w.key == "" && d.hkPassed.Load() {
 			d.goBG(func() {
 				d.tmpSweepPass(ctx)
-				d.housekeepingPass(ctx)
+				d.housekeepingPassTrigger(ctx, "disk_pressure")
 			})
 		}
 	}
