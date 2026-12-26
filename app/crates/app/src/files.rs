@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use agent_mesh_client::Code;
 use agent_mesh_client::launch::{MAX_ATTACHMENT, Upload, attachment_name, attachments_refused, is_image, split_attachments, with_attachments};
@@ -17,6 +18,7 @@ use gpui_kit::*;
 
 use crate::pages::kit;
 use crate::parts::{self, Tip as _};
+use crate::picture::{self, Large, Shown};
 use crate::shell::Shell;
 use crate::theme::Rail;
 use crate::toast::Toast;
@@ -25,8 +27,10 @@ use agent_mesh_client::{en, t};
 
 const NOT_READY: &str = en!("A file isn't ready: wait for it, try it again or take it off.");
 
-/// How many sent pictures are held before they are read again.
-const PICTURES: usize = 100;
+/// How many sent pictures are held; the one drawn longest ago goes first, and is read again when it shows.
+const PICTURES: usize = 60;
+/// One drawn this lately may still be on the screen.
+const ON_SCREEN: Duration = Duration::from_secs(5);
 
 /// The widths of a sent file that isn't a picture and of a picture being read, the space between two, and how long a line
 /// of them gets: two files side by side, which the bubble has room for beside an open panel.
@@ -54,7 +58,8 @@ pub struct Tile {
     size: u64,
     /// Where it comes from; `None` for one that is only on the host.
     pub(crate) upload: Option<Upload>,
-    picture: Option<ImageSource>,
+    /// Once it is read.
+    picture: Option<Shown>,
     pub(crate) kept: Kept,
 }
 
@@ -78,7 +83,8 @@ impl Tile {
 /// A picture the host holds, as far as it is read.
 pub enum Picture {
     Reading,
-    Shown(Arc<Image>),
+    /// And when it was last drawn.
+    Shown(Shown, Instant),
     Gone(SharedString),
 }
 
@@ -132,14 +138,6 @@ pub(crate) fn size_words(bytes: u64) -> String {
         b if b < 1 << 20 => format!("{} KB", b >> 10),
         b => format!("{:.1} MB", b as f64 / f64::from(1 << 20)),
     }
-}
-
-/// The size a sent picture is shown at: its own, within the bubble's bounds.
-fn fitted(image: &Image) -> Size<Pixels> {
-    let own = image::ImageReader::new(std::io::Cursor::new(&image.bytes)).with_guessed_format().ok().and_then(|r| r.into_dimensions().ok());
-    let (w, h) = own.map_or((300., 200.), |(w, h)| (w.max(1) as f32, h.max(1) as f32));
-    let scale = (300. / w).min(240. / h).min(1.);
-    size(px(w * scale), px(h * scale))
 }
 
 fn downloads() -> PathBuf {
@@ -209,14 +207,6 @@ impl Shell {
                 continue;
             }
             let name = upload.name();
-            let picture = match &upload {
-                _ if !is_image(&name) => None,
-                Upload::File(path) => Some(ImageSource::from(path.clone())),
-                Upload::Data { data, .. } => name
-                    .rsplit_once('.')
-                    .and_then(|(_, e)| ImageFormat::from_mime_type(&format!("image/{}", if e == "jpg" { "jpeg" } else { e })))
-                    .map(|format| ImageSource::Image(Arc::new(Image::from_bytes(format, data.to_vec())))),
-            };
             let wrong = match size {
                 0 => Some(t!("That file is empty or can't be read.")),
                 s if s > MAX_ATTACHMENT as u64 => Some(t!("A file is at most 10 MB.")),
@@ -225,14 +215,57 @@ impl Shell {
             self.file_count += 1;
             let id = self.file_count;
             let kept = wrong.map_or(Kept::Waiting, |why| Kept::Failed(why.into()));
+            if wrong.is_none() && is_image(&name) {
+                self.read_tile(into.key.clone(), id, upload.clone(), cx);
+            }
             // One the check refuses has nothing to try again.
             let upload = wrong.is_none().then_some(upload);
-            self.files.entry(into.key.clone()).or_default().push(Tile { id, name: name.into(), size, upload, picture, kept });
+            self.files.entry(into.key.clone()).or_default().push(Tile { id, name: name.into(), size, upload, picture: None, kept });
             if wrong.is_none() {
                 self.send_up(into, id, cx);
             }
         }
         cx.notify();
+    }
+
+    /// Reads the picture of a box's file.
+    fn read_tile(&self, key: String, id: u64, upload: Upload, cx: &mut Context<Self>) {
+        let svg = cx.svg_renderer();
+        let read = cx.background_spawn(async move {
+            let bytes = match upload {
+                Upload::File(path) => std::fs::read(path).ok()?,
+                Upload::Data { data, .. } => data.to_vec(),
+            };
+            // By what it holds: a name may have the wrong ending.
+            let format = ImageFormat::from_mime_type(image::guess_format(&bytes).ok()?.to_mime_type())?;
+            Shown::read(Image::from_bytes(format, bytes), svg)
+        });
+        cx.spawn(async move |this, cx| {
+            let Some(shown) = read.await else { return };
+            let _ = this.update(cx, |this, cx| {
+                let Some(tile) = this.tile(&key, id) else { return };
+                tile.picture = Some(shown.clone());
+                if let Kept::Stored(path) = &tile.kept {
+                    let path = path.clone();
+                    this.keep_picture(path, Picture::Shown(shown, Instant::now()), cx);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Holds a sent picture. Over the bound the ones drawn longest ago go, but none that may still be on the screen: it would be
+    /// read again at once, in another's place.
+    fn keep_picture(&mut self, path: String, picture: Picture, cx: &mut Context<Self>) {
+        self.pictures.insert(path, picture);
+        let mut shown: Vec<(Instant, String)> = self.pictures.iter().filter_map(|(path, p)| if let Picture::Shown(_, at) = p { Some((*at, path.clone())) } else { None }).collect();
+        shown.sort();
+        let over = shown.len().saturating_sub(PICTURES);
+        for (_, path) in shown.into_iter().take(over).filter(|(at, _)| at.elapsed() > ON_SCREEN) {
+            self.pictures.remove(&path);
+        }
+        picture::sweep(cx);
     }
 
     fn tile(&mut self, key: &str, id: u64) -> Option<&mut Tile> {
@@ -252,16 +285,18 @@ impl Shell {
             let answer = call.await;
             let _ = this.update(cx, |this, cx| {
                 let Some(tile) = this.files.get_mut(&key).and_then(|f| f.iter_mut().find(|t| t.id == id)) else { return };
+                let mut pasted = None;
                 tile.kept = match answer {
                     Ok(path) => {
                         // The bubble shows what was pasted without reading it back.
-                        if let Some(ImageSource::Image(image)) = &tile.picture {
-                            this.pictures.insert(path.clone(), Picture::Shown(image.clone()));
-                        }
+                        pasted = tile.picture.clone().map(|shown| (path.clone(), shown));
                         Kept::Stored(path)
                     }
                     Err(e) => Kept::Failed(kit::reason(&e.message).into()),
                 };
+                if let Some((path, shown)) = pasted {
+                    this.keep_picture(path, Picture::Shown(shown, Instant::now()), cx);
+                }
                 // What the box said of a file not ready is over once they all are.
                 if this.files.get(&key).is_some_and(|f| f.iter().all(|t| matches!(t.kept, Kept::Stored(_)))) && this.failed.get(&key).is_some_and(|why| why == NOT_READY) {
                     this.failed.remove(&key);
@@ -314,7 +349,7 @@ impl Shell {
             .map(|path| {
                 self.file_count += 1;
                 let picture = match self.pictures.get(path) {
-                    Some(Picture::Shown(image)) => Some(ImageSource::Image(image.clone())),
+                    Some(Picture::Shown(shown, _)) => Some(shown.clone()),
                     _ => None,
                 };
                 Tile { id: self.file_count, name: attachment_name(path).into(), size: 0, upload: None, picture, kept: Kept::Stored(path.to_owned()) }
@@ -336,7 +371,7 @@ impl Shell {
             }
             let face = match &tile.picture {
                 // Square by its own word: `img` takes the picture's shape otherwise, and a tall one spills out of its box.
-                Some(picture) => div().size(px(72.)).child(img(picture.clone()).size_full().aspect_square().rounded(px(10.)).object_fit(ObjectFit::Cover)),
+                Some(picture) => div().size(px(72.)).child(img(ImageSource::Render(picture.small.image.clone())).size_full().aspect_square().rounded(px(10.)).object_fit(ObjectFit::Cover)),
                 None => file_face(tile.name.clone(), size_words(tile.size), &rail),
             };
             let (again, off) = (into.clone(), into.key.clone());
@@ -378,6 +413,7 @@ impl Shell {
                                 if let Some(files) = this.files.get_mut(&off) {
                                     files.retain(|t| t.id != id);
                                 }
+                                picture::sweep(cx);
                                 this.failed.remove(&off);
                                 cx.notify();
                             }))
@@ -391,26 +427,30 @@ impl Shell {
 
     /// Reads a sent picture from the host, once.
     fn read_picture(&mut self, agent: &str, path: &str, cx: &mut Context<Self>) {
-        if self.pictures.contains_key(path) {
+        if let Some(picture) = self.pictures.get_mut(path) {
+            if let Picture::Shown(_, at) = picture {
+                *at = Instant::now();
+            }
             return;
         }
         let Some(api) = self.slot().map(|s| s.host.api().clone()) else { return };
-        if self.pictures.len() >= PICTURES {
-            self.pictures.clear();
-        }
-        self.pictures.insert(path.to_owned(), Picture::Reading);
+        self.keep_picture(path.to_owned(), Picture::Reading, cx);
+        let svg = cx.svg_renderer();
         let call = api.get_attachment(GetAttachmentRequest { agent: agent.to_owned(), path: path.to_owned() });
         let path = path.to_owned();
         cx.spawn(async move |this, cx| {
             let read = match call.await {
                 Ok(r) => match ImageFormat::from_mime_type(&r.mime_type) {
-                    Some(format) => Picture::Shown(Arc::new(Image::from_bytes(format, r.data.to_vec()))),
+                    Some(format) => cx
+                        .background_spawn(async move { Shown::read(Image::from_bytes(format, r.data.to_vec()), svg) })
+                        .await
+                        .map_or_else(|| Picture::Gone(t!("Not a picture").into()), |shown| Picture::Shown(shown, Instant::now())),
                     None => Picture::Gone(t!("Not a picture").into()),
                 },
                 Err(e) => Picture::Gone(kit::reason(&e.message).into()),
             };
             let _ = this.update(cx, |this, cx| {
-                this.pictures.insert(path, read);
+                this.keep_picture(path, read, cx);
                 this.remeasure_all(cx);
                 cx.notify();
             });
@@ -434,16 +474,19 @@ impl Shell {
             };
             let (agent, path) = (agent.to_owned(), path.to_owned());
             let image = match picture {
-                Some(Picture::Shown(image)) => Some(image.clone()),
+                Some(Picture::Shown(shown, _)) => Some(shown.file.clone()),
                 _ => None,
             };
             widths.push(match picture {
-                Some(Picture::Shown(image)) => f32::from(fitted(image).width),
+                Some(Picture::Shown(shown, _)) => f32::from(shown.small.size.width),
                 Some(Picture::Reading) => READING,
                 _ => FACE,
             });
             let face = match picture {
-                Some(Picture::Shown(image)) => div().child(img(ImageSource::Image(image.clone())).w(fitted(image).width).h(fitted(image).height).rounded(px(10.))),
+                Some(Picture::Shown(shown, _)) => {
+                    let small = &shown.small;
+                    div().child(img(ImageSource::Render(small.image.clone())).w(small.size.width).h(small.size.height).rounded(px(10.)))
+                }
                 Some(Picture::Reading) => h_flex().w(px(READING)).h(px(100.)).items_center().justify_center().child(Spinner::new()),
                 Some(Picture::Gone(why)) => file_face(name.clone(), why.to_string(), &rail),
                 None => file_face(name.clone(), t!("Save as…").into(), &rail),
@@ -480,12 +523,13 @@ impl Shell {
 
     fn open_picture(&mut self, image: Arc<Image>, name: SharedString, agent: &str, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         let (me, agent, path) = (cx.weak_entity(), agent.to_owned(), path.to_owned());
+        let large = Large::open(image, cx);
         window.open_dialog(cx, move |dialog, window, cx| {
             let size = window.viewport_size();
             let (me, agent, path) = (me.clone(), agent.clone(), path.clone());
             let rail = Rail::of(cx);
             dialog.title(name.clone()).w(size.width * 0.8).child(
-                v_flex().w_full().items_center().gap(px(10.)).child(img(ImageSource::Image(image.clone())).max_w_full().max_h(size.height * 0.65).object_fit(ObjectFit::Contain)).child(
+                v_flex().w_full().items_center().gap(px(10.)).child(large.clone()).child(
                     parts::plain("save-picture", 10., Some(rail.soft), cx)
                         .accessibility_label(t!("Save as…"))
                         .on_click(move |_, window, cx| {

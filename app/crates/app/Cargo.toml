@@ -23,12 +23,16 @@ libghostty-vt = "=0.2.2"
 qrcodegen = "1.8"
 serde_json = "1"
 gpui-kit = { version = "=1.1.0", features = ["syntect"] }
+# The highlighter GPUI Kit uses, on Oniguruma: with its default engine the compiled patterns of one language, and a cache of them for
+# each thread, hold 100 to 200 MB for good.
+syntect = { version = "5.3", default-features = false, features = ["regex-onig"] }
 # A pasted bitmap or TIFF is made the PNG a CLI reads.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
 tokio = { version = "1", default-features = false, features = ["sync"] }
 
 # `async-io`, as GPUI's own D-Bus: zbus with `tokio` would want a runtime on every thread.
 [target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
 ksni = { version = "=0.3.8", default-features = false, features = ["async-io", "blocking"] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
