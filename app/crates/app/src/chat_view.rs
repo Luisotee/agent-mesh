@@ -7,6 +7,7 @@ use std::time::Duration;
 use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_summary};
 use agent_mesh_client::launch::split_attachments;
 use agent_mesh_client::prompts::answers_from_result;
+use agent_mesh_client::proto::PermissionAnswer;
 use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, MessageType, TranscriptEntry};
 use agent_mesh_client::state::millis;
 use agent_mesh_client::words::{named, said_at};
@@ -96,6 +97,10 @@ impl Shell {
         }
         slot.host.load_messages(&agent.run_id, false);
         slot.host.load_prompts(&agent.id);
+        // A lead's chat says what was answered in the runs it leads too.
+        for run in std::iter::once(&agent.run_id).chain(self.state().runs.values().filter(|r| r.lead_id == agent.id).map(|r| &r.id)) {
+            slot.host.load_answers(run);
+        }
         // No event says the conversation grew: the host is asked while it is open.
         let (host, of) = (slot.host.clone(), agent.id.clone());
         let context = cx.spawn(async move |this, cx| {
@@ -317,6 +322,7 @@ impl Shell {
             ItemKind::Assistant(e) => self.with_message_menu(&item.id, &e.text, None, self.render_reply(&item.id, e, item.at, cx), cx),
             ItemKind::Output(e) => div().my(px(4.)).p(px(12.)).rounded(px(10.)).bg(rail.soft).font_family(MONO).text_size(px(12.5)).child(e.text.clone()).into_any_element(),
             // While it waits, the card under the chat asks: the row would say it twice.
+            ItemKind::Answered { answer, name } => render_answer(answer, name, &rail),
             ItemKind::Asked(call) if call.result.is_none() && self.asks(&call.call.tool_use_id) => div().into_any_element(),
             ItemKind::Asked(call) => render_asked(call, &rail),
             ItemKind::Message(m) => {
@@ -505,7 +511,7 @@ fn quiet(item: &Item, agent: &str) -> bool {
         ItemKind::Mesh { .. } | ItemKind::Event(_) | ItemKind::Tools(_) => true,
         // What the user sent from a device is theirs, and reads as such.
         ItemKind::Message(m) => !m.from.as_ref().is_some_and(|f| f.class() == ActorClass::Device && f.id != agent),
-        ItemKind::User(_) | ItemKind::Assistant(_) | ItemKind::Output(_) | ItemKind::Asked(_) => false,
+        ItemKind::User(_) | ItemKind::Assistant(_) | ItemKind::Output(_) | ItemKind::Asked(_) | ItemKind::Answered { .. } => false,
     }
 }
 
@@ -579,6 +585,68 @@ fn note(icon: IconName, text: String, color: Hsla) -> AnyElement {
 }
 
 /// A question the record shows as asked, with what was answered.
+/// What the daemon says for a denial nothing was typed for.
+const NO_REASONS: [&str; 2] = [
+    "The user said no.",                                                                                     // lang:ok: sent to the agent
+    "The user dismissed the question without answering. Carry on without it, or ask in your reply instead.", // lang:ok: sent to the agent
+];
+
+/// "You allowed Checkout review"; `name` is empty in the asking agent's own chat.
+fn answer_head(a: &PermissionAnswer, name: &str) -> String {
+    let allow = a.decision == "allow";
+    let you = a.by.as_ref().is_some_and(|by| by.class() == ActorClass::Device);
+    match (a.kind.as_str(), allow, you) {
+        ("question", false, true) => t!("You dismissed {name}’s question", name = name),
+        ("question", false, false) => t!("The lead dismissed {name}’s question", name = name),
+        ("question", true, true) => t!("You answered {name}", name = name),
+        ("question", true, false) => t!("The lead answered {name}", name = name),
+        ("plan", true, true) if name.is_empty() => t!("You approved the plan").to_owned(),
+        ("plan", true, false) if name.is_empty() => t!("The lead approved the plan").to_owned(),
+        ("plan", false, true) if name.is_empty() => t!("You sent the plan back").to_owned(),
+        ("plan", false, false) if name.is_empty() => t!("The lead sent the plan back").to_owned(),
+        ("plan", true, true) => t!("You approved {name}’s plan", name = name),
+        ("plan", true, false) => t!("The lead approved {name}’s plan", name = name),
+        ("plan", false, true) => t!("You sent {name}’s plan back", name = name),
+        ("plan", false, false) => t!("The lead sent {name}’s plan back", name = name),
+        (_, true, true) if name.is_empty() => t!("You allowed").to_owned(),
+        (_, true, false) if name.is_empty() => t!("The lead allowed").to_owned(),
+        (_, false, true) if name.is_empty() => t!("You denied").to_owned(),
+        (_, false, false) if name.is_empty() => t!("The lead denied").to_owned(),
+        (_, true, true) => t!("You allowed {name}", name = name),
+        (_, true, false) => t!("The lead allowed {name}", name = name),
+        (_, false, true) => t!("You denied {name}", name = name),
+        (_, false, false) => t!("The lead denied {name}", name = name),
+    }
+}
+
+fn render_answer(a: &PermissionAnswer, name: &str, rail: &Rail) -> AnyElement {
+    let icon = match a.kind.as_str() {
+        "question" => IconName::MessageCircleQuestionMark,
+        _ if a.decision == "allow" => IconName::Check,
+        _ => IconName::X,
+    };
+    let head = answer_head(a, name);
+    let said = if a.summary.is_empty() { head.clone() } else { format!("{head}: {}", a.summary) };
+    let reason = (!a.reason.is_empty() && !NO_REASONS.contains(&a.reason.as_str())).then(|| if a.kind == "question" { a.reason.clone() } else { t!("“{reason}”", reason = a.reason) });
+    h_flex()
+        .ml(px(45.))
+        .my(px(4.))
+        .gap(px(10.))
+        .items_start()
+        .text_size(px(13.))
+        .line_height(px(20.))
+        .text_color(rail.muted)
+        .child(parts::icon(icon, 16.).mt(px(2.)).text_color(rail.muted))
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(StyledText::new(said).with_highlights([(0..head.len(), HighlightStyle { color: Some(rail.fg), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() })]))
+                .children(reason),
+        )
+        .into_any_element()
+}
+
 fn render_asked(call: &ToolCall, rail: &Rail) -> AnyElement {
     let answers = call.result.as_ref().map(|r| answers_from_result(&r.text, &call.call.questions)).unwrap_or_default();
     let unsaid = call.result.as_ref().map_or_else(|| t!("No answer yet"), |_| t!("Not answered"));

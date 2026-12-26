@@ -32,6 +32,7 @@ fn holds(item: &Item, words: &str) -> bool {
         ItemKind::Message(m) => has(&m.body),
         ItemKind::Mesh { line, .. } => has(line),
         ItemKind::Tools(calls) => calls.iter().any(|c| has(&c.call.tool) || has(&c.call.tool_input) || c.result.as_ref().is_some_and(|r| has(&r.text))),
+        ItemKind::Answered { answer, .. } => has(&answer.summary) || has(&answer.reason),
         ItemKind::Asked(c) => c.call.questions.iter().any(|q| has(&q.question)) || c.result.as_ref().is_some_and(|r| has(&r.text)),
     }
 }

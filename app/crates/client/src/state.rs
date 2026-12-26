@@ -17,8 +17,8 @@ use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
-    Account, ActorClass, Agent, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission, Profile,
-    QueuedPrompt, Run, RunDecision, RunStatus, Setting, SettingChanged, Shell, ShellChange, UserNotice, Waiting,
+    Account, ActorClass, Agent, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission,
+    PermissionAnswer, Profile, QueuedPrompt, Run, RunDecision, RunStatus, Setting, SettingChanged, Shell, ShellChange, UserNotice, Waiting,
 };
 use crate::usage::Usage;
 
@@ -212,6 +212,9 @@ pub struct HostState {
     pub github_problem: String,
     /// The permission prompts, questions and forms the host holds now.
     pub permissions: Arc<Vec<PendingPermission>>,
+    /// How held prompts were answered, oldest first, by run id: listed when a chat of the run is shown, then kept by
+    /// `PermissionChanged` events.
+    pub answers: Arc<BTreeMap<String, Vec<PermissionAnswer>>>,
     /// The lead's recorded decisions, newest first, by run id.
     pub decisions: Map<Vec<RunDecision>>,
     /// How many events of each run arrived: read its overview again, debounced, when it moves.
@@ -345,6 +348,7 @@ impl HostState {
             pull_requests,
             github_problem,
             permissions,
+            answers,
             decisions,
             run_epoch,
             mode_epoch,
@@ -400,6 +404,7 @@ impl HostState {
             && Arc::ptr_eq(agent_waits, &had.agent_waits)
             && Arc::ptr_eq(pull_requests, &had.pull_requests)
             && Arc::ptr_eq(permissions, &had.permissions)
+            && Arc::ptr_eq(answers, &had.answers)
             && Arc::ptr_eq(decisions, &had.decisions)
             && Arc::ptr_eq(run_epoch, &had.run_epoch)
             && Arc::ptr_eq(paired_via, &had.paired_via)
@@ -577,7 +582,12 @@ impl HostState {
                 self.keep_unread(Activity { seq: e.seq, at: e.time, notice: n.clone() });
                 self.add_activity(e);
             }
-            Payload::PermissionChanged(_) => self.add_activity(e),
+            Payload::PermissionChanged(p) => {
+                if let Some(a) = &p.answer {
+                    self.add_answers(&a.run_id, vec![a.clone()]);
+                }
+                self.add_activity(e);
+            }
             Payload::SettingChanged(p) => {
                 self.add_change(e);
                 if matches!(p.key.as_str(), "mode" | "mode.projects" | "pace" | "pace.projects") {
@@ -1001,6 +1011,18 @@ impl HostState {
 
     pub(crate) fn set_waiting(&mut self, rows: Vec<Waiting>) {
         replace(&mut self.waiting, rows);
+    }
+
+    pub(crate) fn add_answers(&mut self, run: &str, list: Vec<PermissionAnswer>) {
+        let had = self.answers.get(run).map(Vec::as_slice).unwrap_or_default();
+        let new: Vec<PermissionAnswer> = list.into_iter().filter(|a| !had.contains(a)).collect();
+        if new.is_empty() {
+            return;
+        }
+        let mut next: Vec<PermissionAnswer> = had.iter().filter(|a| new.iter().all(|n| n.id != a.id)).cloned().collect();
+        next.extend(new);
+        next.sort_by_key(|a| millis(a.at));
+        Arc::make_mut(&mut self.answers).insert(run.to_owned(), next);
     }
 
     pub(crate) fn set_permissions(&mut self, list: Vec<PendingPermission>) {
