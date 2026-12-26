@@ -8,6 +8,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -139,7 +140,11 @@ func (d *Daemon) MarkRead(ctx context.Context, req *connect.Request[v1.MarkReadR
 		d.push.cancelRead(context.WithoutCancel(ctx), read)
 	}
 	if d.push != nil && len(req.Msg.Seen) > 0 {
-		d.push.cancelSeen(context.WithoutCancel(ctx), req.Msg.Seen)
+		var from string
+		if actor := auth.ActorFrom(ctx); actor != nil {
+			from = actor.Id
+		}
+		d.push.cancelSeen(context.WithoutCancel(ctx), req.Msg.Seen, from)
 	}
 	return connect.NewResponse(out), nil
 }

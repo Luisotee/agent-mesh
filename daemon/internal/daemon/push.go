@@ -572,7 +572,7 @@ func (p *pusher) cancelWait(ctx context.Context, agent string) {
 	}
 	p.waitMu.Unlock()
 	if was {
-		p.cancel(ctx, agent)
+		p.cancel(ctx, agent, "")
 	}
 }
 
@@ -599,13 +599,14 @@ func (p *pusher) cancelRead(ctx context.Context, agents []string) {
 		}
 		p.waitMu.Unlock()
 		if done {
-			p.cancel(ctx, agent)
+			p.cancel(ctx, agent, "")
 		}
 	}
 }
 
-// cancelSeen pushes a cancel for the agents whose latest pushed notice was seen on a device.
-func (p *pusher) cancelSeen(ctx context.Context, seqs []int64) {
+// cancelSeen pushes a cancel for the agents whose latest pushed notice was seen on a device. That device itself gets
+// none: a phone that just showed it keeps it up.
+func (p *pusher) cancelSeen(ctx context.Context, seqs []int64, from string) {
 	// Held news that was seen never goes; a question seen still does once the user leaves, but not by its cap.
 	p.unhold(func(h *heldPush) bool {
 		if !slices.Contains(seqs, h.pl.Seq) {
@@ -624,7 +625,7 @@ func (p *pusher) cancelSeen(ctx context.Context, seqs []int64) {
 	}
 	p.waitMu.Unlock()
 	for agent, last := range up {
-		p.cancel(ctx, agent)
+		p.cancel(ctx, agent, from)
 		if last.asks {
 			p.rehold(ctx, last.pl)
 		}
@@ -632,13 +633,16 @@ func (p *pusher) cancelSeen(ctx context.Context, seqs []int64) {
 }
 
 // cancel pushes the word to take an agent's notification down.
-func (p *pusher) cancel(ctx context.Context, agent string) {
+func (p *pusher) cancel(ctx context.Context, agent, but string) {
 	to, err := p.d.store.Read(ctx).ListPush()
 	if err != nil || len(to) == 0 {
 		return
 	}
 	// A cancel is no notice and is not kept in the queue's dedupe, and it never counts as a wait.
 	for _, reg := range to {
+		if reg.DeviceID == but {
+			continue
+		}
 		if reg.Vapid {
 			continue // a browser must show something for every push it gets: a cancel would be a blank notification
 		}
