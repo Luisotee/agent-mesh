@@ -1293,6 +1293,8 @@ func AppLeaves() []Leaf {
 			Summary: "Tell me what happens on this host, on the desktop and on paired phones."},
 		{Key: "app.notify.sound", Label: "Notification sound", Group: GroupNotifications, Type: Bool, Default: true,
 			Summary: "play the system sound with a desktop notification"},
+		{Key: "app.notify.phone_when_present", Label: "Notify my phone while I'm at the computer", Group: GroupNotifications, Type: Bool, Default: false,
+			Summary: "off: while you are at a computer with the desktop app or the web client, your phone's notifications wait; they go when you leave it, or after ten minutes for a question you haven't seen"},
 		{Key: "app.notify.events", Label: "Notify me about", Group: GroupNotifications, Type: Kinds, Default: events, Choices: NotifyEvents,
 			Summary: "Which kinds of notice notify, on the desktop and on paired phones: stuck (an agent at a prompt, a plan or question that only you can answer, a lead in error or gone, a worker its lead has not cleared in notify.stuck_after), answered (an agent's turn ended after your prompt from an app), notify (a lead or an agent with no lead pushed you a one-way notification: `mesh send user --type notify`), or, not by default, a report or news from a lead, a clean exit, a usage limit, a finished run or agent, a pull request ready to merge where you merge, a change to your guidance, workers (a one-way notification from a worker whose run has a lead). Everything else is only in the bell."},
 		{Key: "web.public_url", Label: "Hosted web client address", Group: GroupDelivery, Type: String, Default: "", Advanced: true,

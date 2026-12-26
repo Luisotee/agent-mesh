@@ -69,6 +69,9 @@ type pushPayload struct {
 	Agent  string `json:"agent"`
 	Tab    string `json:"tab"`
 	At     int64  `json:"at"`
+	// Held: it may have waited while the user was at a computer (presence.go). The phone then alerts once for a batch,
+	// for what asks only.
+	Held bool `json:"held,omitempty"`
 }
 
 type pushJob struct {
@@ -124,6 +127,11 @@ type pusher struct {
 	// question, a prompt) is cancelled once it is answered, the others once they are read, and either once it is seen.
 	pushed map[string]upPush
 	waitMu sync.Mutex
+	// present is the devices a person is at, until when; held the pushes that wait for them to leave (presence.go).
+	holdMu  sync.Mutex
+	present map[string]time.Time
+	held    []heldPush
+	timer   *time.Timer
 	// answerDue is the agents the user typed to (`noteUserPrompt`, from the request) whose next finished turn is an answer to tell.
 	answerMu  sync.Mutex
 	answerDue map[string]bool
@@ -135,8 +143,8 @@ type pusher struct {
 // upPush is the latest push to an agent that may still show on a phone.
 type upPush struct {
 	asks bool
-	// seq is its notice's event; 0 when a restart forgot it.
-	seq int64
+	// pl is what was pushed; zero when a restart forgot it.
+	pl pushPayload
 }
 
 // maxSpawned bounds the spawned cache; past it the cache starts over (an agent launched long ago is in the store).
@@ -337,14 +345,11 @@ func (p *pusher) pushMessage(reg store.PushRecord, pl pushPayload, urgent bool) 
 }
 
 func (p *pusher) send(regs []store.PushRecord, pl pushPayload, urgent bool) {
-	if pl.Agent != "" && pl.Kind != "test" {
-		if pl.Kind == pushKindCancel {
-			p.forgetPushed(pl.Agent)
-		} else {
-			p.noteWait(pl.Agent, asksUser(pl.Kind), pl.Seq)
-		}
+	if pl.Agent != "" && pl.Kind == pushKindCancel {
+		p.forgetPushed(pl.Agent)
 	}
 	for _, reg := range regs {
+		pl.Held = p.holds(reg.DeviceID, pl)
 		m, err := p.pushMessage(reg, pl, urgent)
 		if err != nil {
 			p.d.log.Warn("push: encrypting", "device", reg.DeviceID, "err", err)
@@ -358,6 +363,13 @@ func (p *pusher) send(regs []store.PushRecord, pl pushPayload, urgent bool) {
 			}
 			j.id = id
 		}
+		if pl.Held {
+			p.hold(heldPush{device: reg.DeviceID, job: j, pl: pl, since: p.d.now()})
+			continue
+		}
+		if pl.Agent != "" && pl.Kind != "test" && pl.Kind != pushKindCancel {
+			p.noteSent(pl)
+		}
 		p.queue(reg.DeviceID, j)
 	}
 }
@@ -369,13 +381,21 @@ func asksUser(kind string) bool {
 
 // noteWait remembers what the latest push to an agent was (the topic holds one per agent, so a later one replaces it at
 // the push service): one that asks the user something, or news, and its notice.
-func (p *pusher) noteWait(agent string, asks bool, seq int64) {
+func (p *pusher) noteWait(agent string, asks bool) {
+	p.note(agent, upPush{asks: asks})
+}
+
+func (p *pusher) noteSent(pl pushPayload) {
+	p.note(pl.Agent, upPush{asks: asksUser(pl.Kind), pl: pl})
+}
+
+func (p *pusher) note(agent string, up upPush) {
 	p.waitMu.Lock()
 	defer p.waitMu.Unlock()
 	if p.pushed == nil || len(p.pushed) >= maxSpawned {
 		p.pushed = map[string]upPush{}
 	}
-	p.pushed[agent] = upPush{asks, seq}
+	p.pushed[agent] = up
 }
 
 // forgetPushed says nothing of an agent's is up any more.
@@ -442,7 +462,7 @@ func (p *pusher) seedWaits(ctx context.Context) {
 	if unread, err := r.UnreadNotices(""); err == nil {
 		for _, e := range unread {
 			if id := e.GetUserNotice().GetAgentId(); id != "" && e.GetUserNotice().GetNotify() {
-				p.noteWait(id, false, e.Seq)
+				p.note(id, upPush{pl: pushPayload{Agent: id, Seq: e.Seq}})
 			}
 		}
 	}
@@ -453,20 +473,20 @@ func (p *pusher) seedWaits(ctx context.Context) {
 	}
 	for _, a := range agents {
 		if a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT {
-			p.noteWait(a.Id, true, 0)
+			p.noteWait(a.Id, true)
 		}
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || a.State == v1.AgentState_AGENT_STATE_EXITED {
 			continue
 		}
 		if open, err := r.Waiting(a.Id); err == nil {
 			for _, m := range open {
-				p.noteWait(m.From.GetId(), true, 0)
+				p.noteWait(m.From.GetId(), true)
 			}
 		}
 	}
 	if asked, err := r.Waiting(userRecipient); err == nil {
 		for _, m := range asked {
-			p.noteWait(m.From.GetId(), true, 0)
+			p.noteWait(m.From.GetId(), true)
 		}
 	}
 }
@@ -498,7 +518,7 @@ func (p *pusher) replay(ctx context.Context) {
 			urgency = "high"
 		}
 		if q.Waiting {
-			p.noteWait(q.AgentID, true, 0)
+			p.noteWait(q.AgentID, true)
 		}
 		ttl := pushTTL - now.Sub(q.QueuedAt)
 		if ttl <= 0 {
@@ -544,6 +564,7 @@ func resolvedWait(e *v1.Event) string {
 
 // cancelWait pushes a cancel for an agent whose last push asked something of the user, if one did.
 func (p *pusher) cancelWait(ctx context.Context, agent string) {
+	p.unhold(func(h *heldPush) bool { return asksUser(h.pl.Kind) && h.pl.Agent == agent })
 	p.waitMu.Lock()
 	was := p.pushed[agent].asks
 	if was {
@@ -566,6 +587,9 @@ func (p *pusher) cancelRead(ctx context.Context, agents []string) {
 	for _, e := range left {
 		unread[e.GetUserNotice().GetAgentId()] = true
 	}
+	p.unhold(func(h *heldPush) bool {
+		return !asksUser(h.pl.Kind) && slices.Contains(agents, h.pl.Agent) && !unread[h.pl.Agent]
+	})
 	for _, agent := range agents {
 		p.waitMu.Lock()
 		last, up := p.pushed[agent]
@@ -582,17 +606,28 @@ func (p *pusher) cancelRead(ctx context.Context, agents []string) {
 
 // cancelSeen pushes a cancel for the agents whose latest pushed notice was seen on a device.
 func (p *pusher) cancelSeen(ctx context.Context, seqs []int64) {
-	var agents []string
+	// Held news that was seen never goes; a question seen still does once the user leaves, but not by its cap.
+	p.unhold(func(h *heldPush) bool {
+		if !slices.Contains(seqs, h.pl.Seq) {
+			return false
+		}
+		h.seen = true
+		return !asksUser(h.pl.Kind)
+	})
+	up := map[string]upPush{}
 	p.waitMu.Lock()
 	for agent, last := range p.pushed {
-		if last.seq > 0 && slices.Contains(seqs, last.seq) {
-			agents = append(agents, agent)
+		if last.pl.Seq > 0 && slices.Contains(seqs, last.pl.Seq) {
+			up[agent] = last
 			delete(p.pushed, agent)
 		}
 	}
 	p.waitMu.Unlock()
-	for _, agent := range agents {
+	for agent, last := range up {
 		p.cancel(ctx, agent)
+		if last.asks {
+			p.rehold(ctx, last.pl)
+		}
 	}
 }
 

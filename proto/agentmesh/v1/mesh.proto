@@ -1328,6 +1328,19 @@ service MeshService {
     };
   }
 
+  // A computer says a person is at it (input lately, not locked). While one does, the host holds its pushes to the
+  // other devices until nobody is at a computer, or, for what asks something of the user, until it stayed unseen for
+  // ten minutes (`app.notify.phone_when_present` turns this off). It is a lease of 150 s, said again each minute, that
+  // ends 10 s after the device's last event stream, and is kept in memory only.
+  rpc SetPresence(SetPresenceRequest) returns (SetPresenceResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: false
+      cli: "presence"
+      summary: "Say whether a person is at this computer, so the phone can wait"
+    };
+  }
+
   // Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
   rpc UnregisterPush(UnregisterPushRequest) returns (UnregisterPushResponse) {
     option (action) = {
@@ -3501,6 +3514,12 @@ message ListRunsRequest {
 message ListRunsResponse {
   repeated Run runs = 1;
 }
+
+message SetPresenceRequest {
+  bool present = 1;
+}
+
+message SetPresenceResponse {}
 
 message MarkReadRequest {
   RequestMeta meta = 1;

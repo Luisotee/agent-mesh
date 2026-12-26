@@ -46,13 +46,18 @@ func (d *Daemon) trackStream(actorID string, cancel context.CancelFunc) func() {
 	d.streamsMu.Unlock()
 	return func() {
 		d.streamsMu.Lock()
+		gone := false
 		if m := d.streams[actorID]; m != nil {
 			delete(m, id)
 			if len(m) == 0 {
 				delete(d.streams, actorID)
+				gone = true
 			}
 		}
 		d.streamsMu.Unlock()
+		if gone && d.push != nil {
+			d.push.disconnected(actorID)
+		}
 	}
 }
 
