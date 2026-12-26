@@ -92,17 +92,13 @@ type Conn struct {
 	Mesh  agentmeshv1connect.MeshServiceClient
 }
 
-// Dial makes a client for the daemon of a state dir. It reads the socket's path now, not once per process,
-// so it follows a restarted daemon.
+// Dial makes a client for the daemon of a state dir, at the socket in that dir: the path meshd.json records is not
+// followed, for in a copied state dir it names the daemon the copy was made of.
 func Dial(stateDir, token string, opts Options) (*Conn, error) {
 	if opts.DialTimeout == 0 {
 		opts.DialTimeout = 2 * time.Second
 	}
-	socket := statedir.Paths{Dir: stateDir}.Socket()
-	if info, err := statedir.ReadInfo(stateDir); err == nil && info.Socket != "" {
-		socket = info.Socket
-	}
-	hc := UnixHTTP(socket, opts.DialTimeout)
+	hc := UnixHTTP(statedir.Paths{Dir: stateDir}.Socket(), opts.DialTimeout)
 	interceptors := []connect.Interceptor{auth.ClientToken(token)}
 	if len(opts.Headers) > 0 {
 		hdr := opts.Headers.Clone()

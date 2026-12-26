@@ -264,7 +264,109 @@ fn replace_map<T: PartialEq>(at: &mut Map<T>, next: impl IntoIterator<Item = (St
     }
 }
 
+fn same_arc<T: ?Sized>(a: Option<&Arc<T>>, b: Option<&Arc<T>>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (a, b) => a.is_none() && b.is_none(),
+    }
+}
+
 impl HostState {
+    /// Whether nothing differs from `had`, for what shows it. The collections are compared as pointers: what is read again
+    /// takes the place of what was there only when it differs (`replace`). Every field is named, so that a new one is compared too.
+    pub(crate) fn same(&self, had: &Self) -> bool {
+        let Self {
+            connection,
+            daemon,
+            distro,
+            clock_skew_ms,
+            synced,
+            runs,
+            agents,
+            closed,
+            closed_reading,
+            closed_error,
+            messages,
+            sent,
+            sent_count,
+            settings,
+            profiles,
+            accounts,
+            waiting,
+            agent_waits,
+            waits_read,
+            pull_requests,
+            github_problem,
+            permissions,
+            decisions,
+            run_epoch,
+            mode_epoch,
+            store_epoch,
+            devices,
+            paired_via,
+            prompts,
+            shells,
+            usage,
+            usage_old,
+            snapshots,
+            setup_runs,
+            changes,
+            activity,
+            activity_read,
+            unread,
+            keeps_unread,
+            hidden,
+            log,
+            lists,
+            prompts_done,
+            prompt_touch,
+        } = self;
+        *connection == had.connection
+            && *distro == had.distro
+            && *clock_skew_ms == had.clock_skew_ms
+            && *synced == had.synced
+            && *closed_reading == had.closed_reading
+            && *sent_count == had.sent_count
+            && *waits_read == had.waits_read
+            && *github_problem == had.github_problem
+            && *mode_epoch == had.mode_epoch
+            && *store_epoch == had.store_epoch
+            && *usage_old == had.usage_old
+            && *snapshots == had.snapshots
+            && *setup_runs == had.setup_runs
+            && *activity_read == had.activity_read
+            && *keeps_unread == had.keeps_unread
+            && same_arc(daemon.as_ref(), had.daemon.as_ref())
+            && same_arc(closed.as_ref(), had.closed.as_ref())
+            && same_arc(closed_error.as_ref(), had.closed_error.as_ref())
+            && same_arc(devices.as_ref(), had.devices.as_ref())
+            && same_arc(shells.as_ref(), had.shells.as_ref())
+            && same_arc(usage.as_ref(), had.usage.as_ref())
+            && Arc::ptr_eq(runs, &had.runs)
+            && Arc::ptr_eq(agents, &had.agents)
+            && Arc::ptr_eq(messages, &had.messages)
+            && Arc::ptr_eq(sent, &had.sent)
+            && Arc::ptr_eq(settings, &had.settings)
+            && Arc::ptr_eq(profiles, &had.profiles)
+            && Arc::ptr_eq(accounts, &had.accounts)
+            && Arc::ptr_eq(waiting, &had.waiting)
+            && Arc::ptr_eq(agent_waits, &had.agent_waits)
+            && Arc::ptr_eq(pull_requests, &had.pull_requests)
+            && Arc::ptr_eq(permissions, &had.permissions)
+            && Arc::ptr_eq(decisions, &had.decisions)
+            && Arc::ptr_eq(run_epoch, &had.run_epoch)
+            && Arc::ptr_eq(paired_via, &had.paired_via)
+            && Arc::ptr_eq(prompts, &had.prompts)
+            && Arc::ptr_eq(changes, &had.changes)
+            && Arc::ptr_eq(activity, &had.activity)
+            && Arc::ptr_eq(unread, &had.unread)
+            && Arc::ptr_eq(hidden, &had.hidden)
+            && Arc::ptr_eq(log, &had.log)
+            && Arc::ptr_eq(lists, &had.lists)
+            && Arc::ptr_eq(prompts_done, &had.prompts_done)
+            && Arc::ptr_eq(prompt_touch, &had.prompt_touch)
+    }
+
     /// Applies one frame of the event stream. A snapshot replaces runs and agents; a resume keeps them; an event changes
     /// one thing.
     pub(crate) fn apply(&mut self, frame: &Frame) {
