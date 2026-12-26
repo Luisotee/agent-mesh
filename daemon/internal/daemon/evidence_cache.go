@@ -13,7 +13,7 @@ import (
 // The work evidence of a whole run (ListPullRequests). Every open app asks for it once a minute, and a long run has
 // hundreds of workers that stopped long ago: four git processes for each of them cost more than the rest of the daemon.
 // So a repository's branches are read once per answer, the commits between two commits are counted once, and a stopped
-// worker's worktree is looked at again only after stoppedDirtyFor. An answer asked to be fresh keeps nothing.
+// worker's worktree is looked at again only after stoppedDirtyFor. An answer asked to be fresh takes nothing kept.
 
 const (
 	// stoppedDirtyFor is how long a stopped worker's "uncommitted changes" stands: only a person changes them now.
@@ -50,11 +50,11 @@ func (d *Daemon) newEvidenceReader(fresh bool) *evidenceReader {
 // of is workEvidence of an agent.
 func (e *evidenceReader) of(ctx context.Context, a *v1.Agent) *v1.WorkEvidence {
 	if e.fresh || a.Repo == "" || a.Branch == "" || movedBranch(a) != "" {
-		return workEvidence(ctx, a)
+		return e.measure(ctx, a)
 	}
 	refs := e.refs(ctx, a.Repo)
 	if refs == nil {
-		return workEvidence(ctx, a)
+		return e.measure(ctx, a)
 	}
 	ev := &v1.WorkEvidence{}
 	if b, ok := refs["refs/heads/"+a.Branch]; ok {
@@ -64,6 +64,16 @@ func (e *evidenceReader) of(ctx context.Context, a *v1.Agent) *v1.WorkEvidence {
 		ev.Pushed, ev.HasPushed = b.upstream != "" && refs[b.upstream].commit == b.commit, true // no upstream: not pushed
 	}
 	ev.Dirty, ev.HasDirty = e.dirty(ctx, a)
+	return ev
+}
+
+// measure is workEvidence, whose look at the worktree the next answers go on from.
+func (e *evidenceReader) measure(ctx context.Context, a *v1.Agent) *v1.WorkEvidence {
+	at := time.Now()
+	ev := workEvidence(ctx, a)
+	if ev.HasDirty {
+		e.d.evidence.keepDirty(a.Worktree, keptDirty{at, ev.Dirty})
+	}
 	return ev
 }
 
@@ -133,12 +143,16 @@ func (e *evidenceReader) dirty(ctx context.Context, a *v1.Agent) (dirty, known b
 	at := time.Now()
 	dirty, known = worktreeDirty(ctx, a.Worktree)
 	if known {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		if c.dirty == nil || len(c.dirty) >= maxKeptEvidence {
-			c.dirty = map[string]keptDirty{}
-		}
-		c.dirty[a.Worktree] = keptDirty{at, dirty}
+		c.keepDirty(a.Worktree, keptDirty{at, dirty})
 	}
 	return dirty, known
+}
+
+func (c *evidenceCache) keepDirty(worktree string, k keptDirty) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.dirty == nil || len(c.dirty) >= maxKeptEvidence {
+		c.dirty = map[string]keptDirty{}
+	}
+	c.dirty[worktree] = k
 }

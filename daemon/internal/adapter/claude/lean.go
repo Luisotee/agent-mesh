@@ -82,6 +82,9 @@ func globalConfig(path string) map[string]any {
 		return out
 	}
 	all := readObject(path)
+	if len(all) == 0 {
+		return all // unreadable just now, or half written: not kept, so the next call reads it again
+	}
 	state := pick(all, globalConfigKeys)
 	projects := map[string]any{}
 	for dir, p := range object(all["projects"]) {
