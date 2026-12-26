@@ -8,6 +8,7 @@ mod terminal;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::time::Instant;
 
 use agent_mesh_client::lists::is_alive;
 use agent_mesh_client::proto::{Agent, AgentRole, GetAgentChangesResponse};
@@ -69,6 +70,8 @@ impl Panel {
 }
 
 pub const STRIP: f32 = 88.;
+/// How many closed panels keep their diff laid out, and where it was scrolled to.
+const LAID_OUT: usize = 3;
 /// Beside a panel the chat keeps CHAT while the panel can give way to it, down to NARROWEST_PANEL; then the chat gives
 /// way, down to NARROWEST_CHAT (its Send button stays in reach); only then does the panel lie over it.
 const CHAT: f32 = 560.;
@@ -101,6 +104,8 @@ pub struct Side {
     /// Set once the worktrees were read: why one couldn't be, or nothing.
     read: Option<String>,
     _reading: Task<()>,
+    /// When it closed.
+    left: Option<Instant>,
 }
 
 impl Side {
@@ -186,7 +191,12 @@ impl Shell {
         }
         if let Some(mut side) = self.side.take() {
             side._reading = Task::ready(());
+            side.left = Some(Instant::now());
             self.sides.insert(side.of.clone(), side);
+            // A laid out diff is many times its text: only the panels just left keep theirs.
+            let mut laid: Vec<&mut Side> = self.sides.values_mut().filter(|s| s.is_laid_out()).collect();
+            laid.sort_by_key(|s| std::cmp::Reverse(s.left));
+            laid.into_iter().skip(LAID_OUT).for_each(Side::fold_diff);
         }
         let Some(of) = wanted else { return };
         let mut side = self.sides.remove(&of).unwrap_or_else(|| Side {
@@ -202,10 +212,12 @@ impl Shell {
             diff: None,
             read: None,
             _reading: Task::ready(()),
+            left: None,
         });
         if side.chat != chat {
-            (side.chat, side.picked, side.file) = (chat, None, None);
+            (side.chat, side.picked, side.file, side.diff) = (chat, None, None, None);
         }
+        side.lay_out(cx);
         self.side = Some(side);
         let reading = match of.2 {
             Panel::Overview => self.read_overview(&of.1, cx),

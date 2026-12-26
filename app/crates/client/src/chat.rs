@@ -16,7 +16,7 @@ use crate::host::{Host, WeakHost};
 use crate::lists::has_stopped;
 use crate::proto::{Message, PromptAgentRequest, ReadTranscriptRequest, ReadTranscriptResponse, ResumeAgentRequest, TranscriptEntry, TranscriptKind};
 use crate::rpc::{Call, uuid};
-use crate::state::{Connection, HostState, Load, MessageKey, millis};
+use crate::state::{Connection, HostState, Load, MessageKey, PackedMessage, millis};
 use crate::store::Store;
 use crate::words::capitalized;
 use crate::{t, tn};
@@ -269,6 +269,7 @@ impl Host {
             shown_message: None,
             agent_state: None,
             run: String::new(),
+            unpacked: HashMap::new(),
         };
         self.runtime().spawn(reader.run(heard));
         Chat { host: self.clone(), agent: agent.to_owned(), store: store.clone(), commands, state }
@@ -508,6 +509,8 @@ struct Reader {
     agent_state: Option<i32>,
     /// The run whose messages were asked for.
     run: String,
+    /// The messages shown, with their whole texts, by id.
+    unpacked: HashMap<String, (Arc<PackedMessage>, Arc<Message>)>,
 }
 
 impl Reader {
@@ -819,7 +822,7 @@ impl Reader {
         });
     }
 
-    fn items(&self, state: &HostState) -> Vec<Arc<Item>> {
+    fn items(&mut self, state: &HostState) -> Vec<Arc<Item>> {
         let blocks = blocks(self.transcript.entries.iter().chain(&self.transcript.pending));
         let messages_known = self.shown.messages == Load::Loaded;
         let cards = if messages_known { self.cards(state, blocks.first()) } else { Vec::new() };
@@ -851,20 +854,31 @@ impl Reader {
 
     /// The agent's mesh messages, from where the held conversation begins; one that waits on the user, or that was asked
     /// for, however old it is.
-    fn cards(&self, state: &HostState, first: Option<&Item>) -> Vec<Item> {
+    fn cards(&mut self, state: &HostState, first: Option<&Item>) -> Vec<Item> {
         let from = if self.transcript.at_start || self.shown.unsupported { i64::MIN } else { first.map_or(i64::MIN, |b| b.at) };
         let open: HashSet<&str> = state.waiting.iter().filter_map(|w| w.message.as_ref()).map(|m| m.id.as_str()).chain(self.shown_message.as_deref()).collect();
         let runs = std::iter::once(&self.run).chain(state.runs.values().filter(|r| r.lead_id == self.agent).map(|r| &r.id));
-        let mut mine: Vec<&Arc<Message>> = runs
+        let mut mine: Vec<&Arc<PackedMessage>> = runs
             .filter_map(|r| state.messages.get(r))
             .flat_map(|r| r.list.values())
-            .filter(|m| m.to_id == self.agent || m.from.as_ref().is_some_and(|f| f.id == self.agent))
-            .filter(|m| millis(m.created_at) >= from || open.contains(m.id.as_str()))
+            .filter(|m| m.head.to_id == self.agent || m.head.from.as_ref().is_some_and(|f| f.id == self.agent))
+            .filter(|m| millis(m.head.created_at) >= from || open.contains(m.head.id.as_str()))
             // The setup agent's task is the host's own line, not something the user said.
-            .filter(|m| m.body.trim() != SETUP_SEED)
+            .filter(|m| m.head.body.trim() != SETUP_SEED)
             .collect();
-        mine.sort_by_cached_key(|m| MessageKey::of(m));
-        mine.into_iter().map(|m| Item { id: format!("m-{}", m.id), at: millis(m.created_at), kind: ItemKind::Message(m.clone()) }).collect()
+        mine.sort_by_cached_key(|m| MessageKey::of(&m.head));
+        // One shown before is not unpacked again, and one no longer shown is forgotten.
+        let mut had = std::mem::take(&mut self.unpacked);
+        mine.into_iter()
+            .map(|m| {
+                let whole = match had.remove(&m.head.id) {
+                    Some((of, whole)) if Arc::ptr_eq(&of, m) => whole,
+                    _ => Arc::new(m.whole()),
+                };
+                self.unpacked.insert(m.head.id.clone(), (m.clone(), whole.clone()));
+                Item { id: format!("m-{}", m.head.id), at: millis(m.head.created_at), kind: ItemKind::Message(whole) }
+            })
+            .collect()
     }
 }
 

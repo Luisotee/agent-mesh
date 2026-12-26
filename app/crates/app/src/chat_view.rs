@@ -79,6 +79,7 @@ impl Shell {
         if self.open_chat.as_ref().is_none_or(|c| c.agent != agent.id) {
             self.going_back = None;
             self.pictures.retain(|_, p| !matches!(p, Picture::Gone(_)));
+            crate::picture::sweep(cx);
         }
         let Some(slot) = self.slot() else { return };
         let host_id = slot.host.id().to_owned();
