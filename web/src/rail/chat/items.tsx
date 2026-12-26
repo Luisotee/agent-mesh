@@ -53,7 +53,7 @@ export function Bubble({ host, agentId, body, at = 0, faint = false, foot, onBac
         <ul aria-label={t("Attachments")} className="flex flex-wrap justify-end gap-1.5">
           {paths.map((p, n) => {
             const url = thumbs.get(p) || loaded[p]
-            return <li key={`${n}-${p}`} title={p}>{url ? <img src={url} alt={shownName(p)} className="max-h-48 max-w-64 rounded-xl object-contain" /> : <span className="flex items-center gap-1.5 rounded-xl bg-soft px-3 py-2 text-[13px]">{isImagePath(p) ? <Paperclip aria-hidden className="size-3.5" /> : <FileText aria-hidden className="size-3.5" />}{shownName(p)}</span>}</li>
+            return <li key={`${n}-${p}`} title={shownName(p)}>{url ? <img src={url} alt={shownName(p)} className="max-h-48 max-w-64 rounded-xl object-contain" /> : <span className="flex items-center gap-1.5 rounded-xl bg-soft px-3 py-2 text-[13px]">{isImagePath(p) ? <Paperclip aria-hidden className="size-3.5" /> : <FileText aria-hidden className="size-3.5" />}{shownName(p)}</span>}</li>
           })}
         </ul>
       )}
