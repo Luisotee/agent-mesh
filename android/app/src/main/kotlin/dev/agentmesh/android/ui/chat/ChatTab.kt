@@ -1117,7 +1117,11 @@ private fun ChatBlock(
                             shape = BUBBLE, color = bubble, border = if (chosen) BorderStroke(2.dp, LocalTone.current.color) else null,
                             modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-user"),
                         ) {
-                            Maybe(select) { Text(rest, Modifier.padding(horizontal = 16.dp, vertical = 11.dp), style = MaterialTheme.typography.bodyLarge) }
+                            Maybe(select) {
+                                // Typed code in a fence is a block with its copy button, as on the desktop; other words stay as typed.
+                                if ("```" in rest) Box(Modifier.padding(horizontal = 16.dp, vertical = 11.dp)) { MarkdownText(rest) }
+                                else Text(rest, Modifier.padding(horizontal = 16.dp, vertical = 11.dp), style = MaterialTheme.typography.bodyLarge)
+                            }
                         }
                         if (block.entry.truncated) Text(t("… cut here"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

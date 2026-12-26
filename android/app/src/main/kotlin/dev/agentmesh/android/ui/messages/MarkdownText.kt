@@ -39,9 +39,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.compose.components.markdownComponents
-import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeBlock
-import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeFence
+import com.mikepenz.markdown.compose.elements.MarkdownCodeBlock
+import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
+import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCode
 import com.mikepenz.markdown.compose.elements.MarkdownTableBasicText
+import com.mikepenz.markdown.compose.LocalMarkdownColors
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.LocalContext
+import dev.agentmesh.android.ui.Lucide
+import dev.agentmesh.android.ui.copyToClipboard
+import kotlinx.coroutines.delay
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
@@ -172,17 +182,37 @@ private fun messageComponents(): com.mikepenz.markdown.compose.components.Markdo
             codeBlock = {
                 key(dark) {
                     val builder = remember { Highlights.Builder().theme(SyntaxThemes.atom(darkMode = dark)) }
-                    MarkdownHighlightedCodeBlock(content = it.content, node = it.node, highlightsBuilder = builder, showHeader = true)
+                    MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, language, style -> CopyableCode(code, language, style, builder) }
                 }
             },
             codeFence = {
                 key(dark) {
                     val builder = remember { Highlights.Builder().theme(SyntaxThemes.atom(darkMode = dark)) }
-                    MarkdownHighlightedCodeFence(content = it.content, node = it.node, highlightsBuilder = builder, showHeader = true)
+                    MarkdownCodeFence(it.content, it.node, it.typography.code) { code, language, style -> CopyableCode(code, language, style, builder) }
                 }
             },
             table = { MeshTable(it.content, it.node, it.typography.table) },
         )
+}
+
+/**
+ * A code block under its own header: the language and a copy button of a full tap target (the library's is 30 dp and
+ * shows no check), so it covers no code. It copies the block's text alone, and says so with a check for a moment.
+ */
+@Composable
+private fun CopyableCode(code: String, language: String?, style: TextStyle, highlights: Highlights.Builder) {
+    val context = LocalContext.current
+    var copied by remember(code) { mutableStateOf(false) }
+    if (copied) LaunchedEffect(code) { delay(1500); copied = false }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(LocalMarkdownColors.current.codeBackground)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(language.orEmpty(), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            IconButton(onClick = { copyToClipboard(context, code.trimEnd('\n'), t("text")); copied = true }, Modifier.size(48.dp).testTag("copy-code")) {
+                Icon(if (copied) Lucide.Check else Lucide.Copy, t("Copy"), Modifier.size(18.dp))
+            }
+        }
+        MarkdownHighlightedCode(code, language, style, highlights, showHeader = false)
+    }
 }
 
 /**
