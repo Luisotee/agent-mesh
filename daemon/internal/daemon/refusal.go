@@ -321,14 +321,14 @@ func (d *Daemon) personSeen(ctx context.Context, a *v1.Agent, since time.Time) (
 	if err != nil || t == nil {
 		return last, false
 	}
+	// A line they typed and submitted there is their word to the agent. By the terminal host's own clock and eyes, never by
+	// a hook: an agent can send any hook, with any time in it. Before the newest key, since an act older than that is not added.
+	if t.LastClientSubmit != nil && t.LastClientSubmit.AsTime().UnixMilli() > lastWord(d.store.Read(ctx), a.Id).UnixMilli() {
+		d.putWord(ctx, a.Id, t.LastClientSubmit.AsTime())
+	}
 	if t.LastClientInput != nil && t.LastClientInput.AsTime().After(last) {
 		last = t.LastClientInput.AsTime()
 		d.putPersonAt(ctx, a.Id, last)
-	}
-	// A line they typed and submitted there is their word to the agent. By the terminal host's own clock and eyes, never by
-	// a hook: an agent can send any hook, with any time in it.
-	if t.LastClientSubmit != nil && t.LastClientSubmit.AsTime().UnixMilli() > lastWord(d.store.Read(ctx), a.Id).UnixMilli() {
-		d.putWord(ctx, a.Id, t.LastClientSubmit.AsTime())
 	}
 	return last, t.StartedAt != nil && !t.StartedAt.AsTime().After(since)
 }
@@ -358,25 +358,19 @@ func (d *Daemon) lastRefusal(ctx context.Context, a *v1.Agent) refusedOne {
 	r := d.store.Read(ctx)
 	acts, word := actsOf(r, a.Id), lastWord(r, a.Id)
 	for _, c := range calls {
+		if at, ok := c.stoppedAfter(acts, word); ok {
+			d.keepRefusal(ctx, a.Id, keptRefusal{ID: c.id, At: at.UnixMilli()})
+			return refusedOne{verdict: refusalPerson, id: c.id, at: at}
+		}
 		if c.cutByMessage(acts) {
-			if at, ok := c.stoppedAfter(acts, word); ok {
-				d.keepRefusal(ctx, a.Id, keptRefusal{ID: c.id, At: at.UnixMilli()})
-				return refusedOne{verdict: refusalPerson, id: c.id, at: at}
-			}
 			continue // it refused nothing, and hides no refusal before it
 		}
-		if _, ok := c.stoppedAfter(acts, word); c.cut && c.next == nil && !ok && d.now().Sub(c.at) < personSame {
-			continue // what cut it may not be written yet: a later look tells
+		if word.After(c.at) {
+			break // over, and so is everything before it
 		}
-		until, over := c.at.Add(personSame), word.After(c.at)
-		switch c.denied {
-		case deniedByPerson:
-			until = c.at.Add(personAfter)
-		case claude.DeniedCancelled:
-			over = word.After(c.at.Add(-personSame)) // their own prompt cut it: it says what they want, and refused nothing
-		}
-		if over {
-			break // and so is everything before it
+		until := c.at.Add(personAfter)
+		if c.cut {
+			until = c.at.Add(personSame) // a line cut it: who came after it did not
 		}
 		if actedIn(acts, c.actsFrom(word), until) {
 			d.keepRefusal(ctx, a.Id, keptRefusal{ID: c.id, At: c.at.UnixMilli()})
@@ -395,7 +389,7 @@ func (d *Daemon) lastRefusal(ctx context.Context, a *v1.Agent) refusedOne {
 		return refusedOne{}
 	}
 	if cut && !newest.stopped { // one who stopped the turn since may have meant this call too: unknown
-		return refusedOne{verdict: refusalMessage, id: newest.id, at: newest.at, said: newest.next.Text}
+		return refusedOne{verdict: refusalMessage, id: newest.id, at: newest.at, said: newest.said}
 	}
 	out := refusedOne{verdict: refusalUnknown, id: newest.id, at: newest.at}
 	if known && last.Before(out.at) && newest.cut && newest.next != nil && meshTyped(newest.next) && !d.personsMail(ctx, a, out.at) {
@@ -430,9 +424,10 @@ type refusedCall struct {
 	at         time.Time
 	cut        bool // a prompt that came in may have cut it (promptCut)
 	next       *v1.TranscriptEntry
-	marked     bool // the CLI's mark of a stopped turn lies between the call and next
-	stopped    bool // such a mark lies anywhere after the call
-	answered   bool // the agent wrote something after the call
+	marked     bool   // the CLI's mark of a stopped turn lies between the call and next
+	stopped    bool   // such a mark lies anywhere after the call
+	answered   bool   // the agent wrote something after the call
+	said       string // what was written to the agent since the call
 }
 
 // deniedByPerson is Claude Code's word for a call that a person stopped or said no to, the only one it uses for nothing else.
@@ -450,12 +445,11 @@ const (
 	stopMarkText      = "[Request interrupted by user"
 )
 
-// actsFrom is from when a person's act counts as what refused the call. A message of theirs is no refusal: where the CLI's
-// word says neither that a person refused the call nor that a prompt cut it (a permission rule's denial, a session that
-// ended), only what they did after their last word counts.
+// actsFrom is from when a person's act counts as what refused the call. A message of theirs is no refusal: unless the CLI says
+// that a person refused the call, only what they did after their last word counts.
 func (c refusedCall) actsFrom(word time.Time) time.Time {
 	from := c.at.Add(-personBefore)
-	if c.denied != deniedByPerson && !c.cut && !word.Before(from) {
+	if c.denied != deniedByPerson && !word.Before(from) {
 		return word.Add(time.Millisecond)
 	}
 	return from
@@ -472,11 +466,11 @@ func (c refusedCall) cutByMessage(acts []time.Time) bool {
 	return !came.After(c.at.Add(personSame)) && actedIn(acts, c.at.Add(-refusalLook), came.Add(personSame))
 }
 
-// stoppedAfter is when a person stopped the turn after they had sent the message that cut the call: they acted, and the CLI's
-// mark is there or the agent wrote nothing since (an Esc before the answer begins leaves no mark, so the key is its only trace).
+// stoppedAfter is when a person stopped the turn after they had sent the message that cut the call (Claude Code may have taken
+// that message back, and then writes none): they acted, and the CLI's mark is there or the agent wrote nothing since (an Esc before the answer begins leaves no mark, so the key is its only trace).
 // Another message of theirs is no stop, and ends one before it.
 func (c refusedCall) stoppedAfter(acts []time.Time, word time.Time) (time.Time, bool) {
-	if c.answered && !c.stopped {
+	if !c.cut || c.next != nil && meshTyped(c.next) || c.answered && !c.stopped {
 		return time.Time{}, false
 	}
 	i := slices.IndexFunc(acts, func(t time.Time) bool {
@@ -507,7 +501,7 @@ func (d *Daemon) refusedCalls(ctx context.Context, a *v1.Agent, acts []time.Time
 	defer cancel()
 	var out []refusedCall
 	var next *v1.TranscriptEntry
-	marked, stopped, answered := false, false, false
+	marked, stopped, answered, said := false, false, false, ""
 	off := int64(-1)
 	for range refusalPages {
 		res, err := ad.ReadTranscript(ctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
@@ -528,11 +522,11 @@ func (d *Daemon) refusedCalls(ctx context.Context, a *v1.Agent, acts []time.Time
 			at := e.Time.AsTime()
 			switch e.Kind {
 			case v1.TranscriptKind_TRANSCRIPT_KIND_USER, v1.TranscriptKind_TRANSCRIPT_KIND_MESH:
-				next, marked = e, false
+				next, marked, said = e, false, e.Text+"\n"+said
 			case v1.TranscriptKind_TRANSCRIPT_KIND_ASSISTANT, v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL:
 				answered = true
 			case v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT:
-				c := refusedCall{id: e.Id, denied: e.Denied, at: at, cut: promptCut(e), next: next, marked: marked, stopped: stopped, answered: answered}
+				c := refusedCall{id: e.Id, denied: e.Denied, at: at, cut: promptCut(e), next: next, marked: marked, stopped: stopped, answered: answered, said: said}
 				if c.cut || e.Denied == deniedByPerson || e.Denied != "" && actedIn(acts, c.actsFrom(word), at.Add(personSame)) {
 					out = append(out, c)
 				}
