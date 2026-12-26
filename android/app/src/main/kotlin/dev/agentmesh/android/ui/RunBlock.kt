@@ -105,7 +105,7 @@ fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean,
         BackgroundSection(runtime, runId, openAgent, onOpen)
         BacklogSection(runtime, runId, canAct)
         if (!setup) ModeSection(runtime, runId, repo, canAct)
-        UsageSection(runtime, runId)
+        UsageSection(runtime, runId, openAgent)
         DecisionsSection(overview?.decisionsList.orEmpty(), skew)
     }
 }
@@ -313,7 +313,7 @@ private fun ProjectMode(name: String, value: String, canAct: Boolean, pace: Bool
 private const val COST_PAUSE_MS = 15_000L
 
 @Composable
-private fun UsageSection(runtime: HostRuntime, runId: String) {
+private fun UsageSection(runtime: HostRuntime, runId: String, agentId: String) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     var cost by remember(runtime.hostId, runId) { mutableStateOf<GetCostResponse?>(null) }
     var error by remember(runtime.hostId, runId) { mutableStateOf("") }
@@ -371,7 +371,10 @@ private fun UsageSection(runtime: HostRuntime, runId: String) {
                 lines.forEach { PlanRow(it) }
             }
         }
-        if (holds.isNotEmpty()) HeldModels(holds, state.accounts, lifting) { lift(it) }
+        // In an agent's details, only what can hold that agent up: its own CLI.
+        val kind = state.agents[agentId]?.kind
+        val mine = holds.filter { kind == null || it.kind == kind }
+        if (mine.isNotEmpty()) HeldModels(mine, state.accounts, lifting) { lift(it) }
         if (liftError.isNotEmpty()) Text(liftError, Modifier.testTag("lift-hold-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }

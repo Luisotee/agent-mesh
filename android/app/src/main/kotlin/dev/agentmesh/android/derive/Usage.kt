@@ -413,9 +413,9 @@ fun holdModel(h: HoldRow): String {
         "opencode-go/*" -> t("every OpenCode Go model")
         "*" -> t("every model")
         "denied" -> t("every model (access denied)")
-        else -> h.model
+        else -> modelLabel(h.model)
     }
-    return t("{kind} {model}", "kind" to h.kind, "model" to model)
+    return t("{kind} {model}", "kind" to cliName(h.kind), "model" to model)
 }
 
 /** When a window resets, as a span from [nowMs] ("resets in 2 h 10 min") within a day, else the day and time. */
