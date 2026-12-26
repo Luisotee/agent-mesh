@@ -214,10 +214,10 @@ impl Shell {
             _reading: Task::ready(()),
             left: None,
         });
-        side.lay_out(cx);
         if side.chat != chat {
-            (side.chat, side.picked, side.file) = (chat, None, None);
+            (side.chat, side.picked, side.file, side.diff) = (chat, None, None, None);
         }
+        side.lay_out(cx);
         self.side = Some(side);
         let reading = match of.2 {
             Panel::Overview => self.read_overview(&of.1, cx),

@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use agent_mesh_client::Code;
 use agent_mesh_client::launch::{MAX_ATTACHMENT, Upload, attachment_name, attachments_refused, is_image, split_attachments, with_attachments};
@@ -29,6 +29,8 @@ const NOT_READY: &str = en!("A file isn't ready: wait for it, try it again or ta
 
 /// How many sent pictures are held; the one drawn longest ago goes first, and is read again when it shows.
 const PICTURES: usize = 60;
+/// One drawn this lately may still be on the screen.
+const ON_SCREEN: Duration = Duration::from_secs(5);
 
 /// The widths of a sent file that isn't a picture and of a picture being read, the space between two, and how long a line
 /// of them gets: two files side by side, which the bubble has room for beside an open panel.
@@ -253,19 +255,16 @@ impl Shell {
         .detach();
     }
 
-    /// Holds a sent picture, in the place of the one drawn longest ago when there are many.
+    /// Holds a sent picture. Over the bound the ones drawn longest ago go, but none that may still be on the screen: it would be
+    /// read again at once, in another's place.
     fn keep_picture(&mut self, path: String, picture: Picture, cx: &mut Context<Self>) {
-        if self.pictures.len() >= PICTURES && !self.pictures.contains_key(&path) {
-            let drawn = |p: &Picture| match p {
-                Picture::Shown(_, at) => Some(*at),
-                _ => None,
-            };
-            let oldest = self.pictures.iter().filter_map(|(path, p)| Some((drawn(p)?, path))).min().map(|(_, path)| path.clone());
-            if let Some(oldest) = oldest {
-                self.pictures.remove(&oldest);
-            }
-        }
         self.pictures.insert(path, picture);
+        let mut shown: Vec<(Instant, String)> = self.pictures.iter().filter_map(|(path, p)| if let Picture::Shown(_, at) = p { Some((*at, path.clone())) } else { None }).collect();
+        shown.sort();
+        let over = shown.len().saturating_sub(PICTURES);
+        for (_, path) in shown.into_iter().take(over).filter(|(at, _)| at.elapsed() > ON_SCREEN) {
+            self.pictures.remove(&path);
+        }
         picture::sweep(cx);
     }
 
@@ -414,6 +413,7 @@ impl Shell {
                                 if let Some(files) = this.files.get_mut(&off) {
                                     files.retain(|t| t.id != id);
                                 }
+                                picture::sweep(cx);
                                 this.failed.remove(&off);
                                 cx.notify();
                             }))

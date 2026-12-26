@@ -111,10 +111,13 @@ impl PackedMessage {
         let mut packed = None;
         if message.body.len() > PACK_OVER {
             let mut to = DeflateEncoder::new(Vec::new(), Compression::fast());
-            if let Ok(bytes) = to.write_all(message.body.as_bytes()).and_then(|()| to.finish()) {
+            let bytes = to.write_all(message.body.as_bytes()).and_then(|()| to.finish()).ok();
+            // One that packs badly is smaller as it is.
+            if let Some(bytes) = bytes.filter(|b| b.len() + HEAD < message.body.len()) {
                 packed = Some(bytes.into_boxed_slice());
                 // A first line longer than this is cut wherever one shows.
-                message.body = message.body[..message.body.floor_char_boundary(HEAD)].to_owned();
+                let text = message.body.trim_start();
+                message.body = text[..text.floor_char_boundary(HEAD)].to_owned();
             }
         }
         Self { head: message, packed }
