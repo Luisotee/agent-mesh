@@ -140,7 +140,7 @@ function Panel({ close, title }: { close: () => void; title: React.ReactNode }) 
   }, [])
   // What waits carries its notice's number, so one that came before the app was opened is seen too.
   const asked = all.map(({ host }) => host.store.getState().waiting.filter((w) => w.forUser).map((w) => w.noticeSeq))
-  const seen = [...[...bell.waiting, ...bell.fresh].map((l) => `${l.key}.${l.seqs.join()}`), ...asked].join()
+  const seen = [...[...bell.waiting, ...bell.fresh].map((l) => `${l.key}.${l.seqs.join()}`), ...all.map(({ host }, i) => `${host.info.id}:${asked[i]!.join()}`)].join()
   useEffect(() => {
     readAnswers(all, bell)
     // What is in view here was seen: the phone's notification of it goes.

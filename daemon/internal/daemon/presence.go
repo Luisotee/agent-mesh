@@ -65,16 +65,24 @@ func (p *pusher) setPresent(device string, present bool) {
 	p.review()
 }
 
+// seenWait is how long a mark waits for its device to say someone is at it: an app says so as it is first used.
+const seenWait = time.Minute
+
+type seenAsk struct {
+	seq int64
+	at  time.Time
+}
+
 func (p *pusher) seeLater(device, agent string, seq int64) {
 	p.holdMu.Lock()
 	defer p.holdMu.Unlock()
 	if p.seenAsks == nil || len(p.seenAsks) >= maxSpawned {
-		p.seenAsks = map[string]map[string]int64{}
+		p.seenAsks = map[string]map[string]seenAsk{}
 	}
 	if p.seenAsks[device] == nil {
-		p.seenAsks[device] = map[string]int64{}
+		p.seenAsks[device] = map[string]seenAsk{}
 	}
-	p.seenAsks[device][agent] = seq
+	p.seenAsks[device][agent] = seenAsk{seq, p.d.now()}
 }
 
 // seenNow takes off the phones what a device saw before it said someone is at it, if that is still what is up.
@@ -86,10 +94,13 @@ func (p *pusher) seenNow(ctx context.Context, device string) {
 	if len(saw) == 0 || p.phoneWhenPresent() {
 		return
 	}
-	for agent, seq := range saw {
+	for agent, s := range saw {
+		if p.d.now().Sub(s.at) > seenWait {
+			continue
+		}
 		p.waitMu.Lock()
 		last := p.pushed[agent]
-		same := last.asks && last.pl.Seq == seq
+		same := last.asks && last.pl.Seq == s.seq
 		if same {
 			p.pushed[agent] = upPush{asks: true}
 		}

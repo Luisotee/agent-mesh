@@ -132,7 +132,7 @@ type pusher struct {
 	present map[string]time.Time
 	held    []heldPush
 	// The questions a device marked seen before it said someone is at it, by device and agent: their notice's number.
-	seenAsks map[string]map[string]int64
+	seenAsks map[string]map[string]seenAsk
 	timer    *time.Timer
 	// answerDue is the agents the user typed to (`noteUserPrompt`, from the request) whose next finished turn is an answer to tell.
 	answerMu  sync.Mutex
@@ -462,7 +462,7 @@ func (p *pusher) forget(id int64) {
 // seedAsked gives what still waits its notice back, so that seeing it takes it off the phones after a restart too.
 func (p *pusher) seedAsked(ctx context.Context) {
 	r := p.d.store.Read(ctx)
-	told, err := r.AskedNotices()
+	told, err := r.AskedNotices(false)
 	if err != nil {
 		p.d.log.Warn("push: reading what was told", "err", err)
 		return
@@ -475,7 +475,7 @@ func (p *pusher) seedAsked(ctx context.Context) {
 		if err != nil || len(evs) == 0 || evs[0].Seq != seq {
 			continue
 		}
-		if n := evs[0].GetUserNotice(); asksUser(n.GetKind()) {
+		if n := evs[0].GetUserNotice(); n != nil {
 			p.noteSent(pushPayload{V: 1, Daemon: p.d.daemonID, Seq: seq, Kind: n.Kind, Title: n.Title, Body: n.Body,
 				Agent: agent, Tab: pushTab(n.Tab), At: evs[0].Time.AsTime().UnixMilli()})
 		}
@@ -656,27 +656,28 @@ func (p *pusher) cancelSeen(ctx context.Context, seqs []int64, from string) {
 	if p.phoneWhenPresent() {
 		return
 	}
+	there := p.someoneElsewhere("")
 	up := map[string]upPush{}
 	p.waitMu.Lock()
 	for agent, last := range p.pushed {
-		if last.pl.Seq > 0 && slices.Contains(seqs, last.pl.Seq) {
-			up[agent] = last
-			// The device that saw it still shows it: what answers or reads it later must still reach that one.
-			p.pushed[agent] = upPush{asks: last.asks}
+		if last.pl.Seq <= 0 || !slices.Contains(seqs, last.pl.Seq) {
+			continue
 		}
+		if last.asks && !there {
+			// An app just opened may say it is seen before it says someone is there: it goes once it says so.
+			p.seeLater(from, agent, last.pl.Seq)
+			continue
+		}
+		up[agent] = last
+		// The device that saw it still shows it: what answers or reads it later must still reach that one.
+		p.pushed[agent] = upPush{asks: last.asks}
 	}
 	p.waitMu.Unlock()
-	there := p.someoneElsewhere("")
 	for agent, last := range up {
-		switch {
-		case !last.asks:
-			p.cancel(ctx, agent, from)
-		case there:
+		if last.asks {
 			p.rehold(ctx, agent, last.pl, from)
-		default:
-			// An app just opened may say it is seen before it says someone is there: it goes once it says so.
-			p.note(agent, last)
-			p.seeLater(from, agent, last.pl.Seq)
+		} else {
+			p.cancel(ctx, agent, from)
 		}
 	}
 }
