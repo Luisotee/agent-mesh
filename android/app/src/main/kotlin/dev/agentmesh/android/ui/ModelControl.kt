@@ -320,9 +320,9 @@ private fun FirstPage(
                 item { GroupLabel(t("Effort")) }
                 item {
                     FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (automatic) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text(if (autoEffort.isNotEmpty()) t("Default, {effort}", "effort" to effortLabel(autoEffort)) else t("Default")) }, modifier = Modifier.testTag("effort-default"))
+                        if (automatic) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, leadingIcon = chosenMark(effort.isEmpty()), label = { Text(if (autoEffort.isNotEmpty()) t("Default, {effort}", "effort" to effortLabel(autoEffort)) else t("Default")) }, modifier = Modifier.testTag("effort-default"))
                         efforts.forEach { e ->
-                            FilterChip(selected = effort == e, onClick = { onEffort(e) }, enabled = enabled && (automatic || effort != e), label = { Text(effortLabel(e)) }, modifier = Modifier.testTag("effort-$e"))
+                            FilterChip(selected = effort == e, onClick = { if (automatic || effort != e) onEffort(e) }, enabled = enabled, leadingIcon = chosenMark(effort == e), label = { Text(effortLabel(e)) }, modifier = Modifier.testTag("effort-$e"))
                         }
                     }
                 }
@@ -336,7 +336,7 @@ private fun FirstPage(
                         FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             own.forEach { a ->
                                 FilterChip(
-                                    selected = account == a.id, onClick = { onAccount(a.id) }, enabled = enabled && account != a.id,
+                                    selected = account == a.id, onClick = { if (account != a.id) onAccount(a.id) }, enabled = enabled, leadingIcon = chosenMark(account == a.id),
                                     label = { Text(if (a.id.isEmpty()) t("Default") else a.name) },
                                     modifier = Modifier.testTag("account-${a.id.ifEmpty { "default" }}"),
                                 )
@@ -413,3 +413,6 @@ private fun ChoiceRow(text: String, hint: String, vendor: Vendor?, checked: Bool
         if (checked) Icon(Lucide.Check, t("Chosen"), Modifier.size(18.dp))
     }
 }
+
+/** The check on the chip that is chosen. */
+private fun chosenMark(chosen: Boolean): (@Composable () -> Unit)? = if (chosen) ({ Icon(Lucide.Check, null, Modifier.size(16.dp)) }) else null

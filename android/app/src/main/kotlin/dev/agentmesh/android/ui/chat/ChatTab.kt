@@ -677,7 +677,7 @@ private fun PromptComposer(
 ) {
     val runPace by remember(runtime, agent.runId) { runtime.state.map { it.runs[agent.runId]?.pace.orEmpty() }.distinctUntilChanged() }.collectAsStateWithLifecycleCompat(runtime.state.value.runs[agent.runId]?.pace.orEmpty())
     var stopping by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
+    var error by remember(agent.id) { mutableStateOf("") }
     val why = promptRefusal(agent, readOnly)
     val atPrompt = agent.state == AgentState.AGENT_STATE_NEEDS_INPUT
     // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays. It shows for

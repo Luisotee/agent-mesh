@@ -468,7 +468,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
             Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(tab.name, style = MaterialTheme.typography.headlineLarge, color = tone.color, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (tab.group.isNotEmpty()) Text(if (tab.inside.isEmpty()) t("Leads across its projects") else tab.inside.joinToString { it.name }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (tab.group.isNotEmpty() && (tab.inside.isNotEmpty() || tab.sections.any { it.leads.isNotEmpty() })) Text(if (tab.inside.isEmpty()) t("Leads across its projects") else tab.inside.joinToString { it.name }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (model.many) Text(tab.hostName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (canAct && tab.repo.isNotEmpty()) IconButton(onClick = { options = true }, Modifier.size(48.dp).testTag("project-options")) { Icon(Lucide.SlidersHorizontal, t("Mode and pace"), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -476,7 +476,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
                 WithMenu({ d -> ProjectMenu(tab, model, canAct, a, d) }) { open -> IconButton(onClick = open, Modifier.size(48.dp).testTag("project-more")) { Icon(Lucide.Ellipsis, t("More"), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
             }
         }
-        if (tab.sections.all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text(if (tab.group.isNotEmpty() && tab.inside.isEmpty()) t("No lead works across these projects yet.") else t("No lead is running here."), Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if ((tab.sections + tab.below).all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text(if (tab.group.isNotEmpty() && tab.inside.isEmpty()) t("No lead works across these projects yet.") else t("No lead is running here."), Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val sections = tab.sections + tab.below
         val titled = sections.size > 1
         sections.forEach { s ->

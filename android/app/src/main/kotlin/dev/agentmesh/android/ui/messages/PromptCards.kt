@@ -61,6 +61,7 @@ import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.pickOption
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.previewOf
+import dev.agentmesh.android.derive.previewed
 import dev.agentmesh.android.derive.valuesOf
 import dev.agentmesh.android.derive.writeOther
 import dev.agentmesh.android.ui.MonoSmall
@@ -221,6 +222,7 @@ private fun Question(q: PromptQuestion, index: Int, picks: Picks, onPicks: (Pick
         )
         if (hasPreviews(q)) {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).padding(12.dp).testTag("preview-$index")) {
+                previewed(q, picks)?.let { Text(t("Preview: {option}", "option" to it), Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (preview.isNotEmpty()) MarkdownText(preview) else Text(t("No preview for this option."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

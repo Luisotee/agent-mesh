@@ -54,10 +54,16 @@ fun answersOf(questions: List<PromptQuestion>, picks: Picks): List<PromptAnswer>
     PromptAnswer.newBuilder().setQuestion(q.question).addAllLabels(p.labels).setOther(p.other.trim()).build()
 }
 
-/** The preview to show beside a question's options: the one being looked at, else the chosen one, else the first. */
-fun previewOf(q: PromptQuestion, picks: Picks, peek: String? = null): String {
+/** The option a preview is of: the one being looked at, else the chosen one, else the first. */
+fun previewed(q: PromptQuestion, picks: Picks, peek: String? = null): String? {
     val label = peek ?: of(picks, q).labels.firstOrNull()
-    return q.optionsList.firstOrNull { it.label == label }?.preview ?: q.optionsList.firstOrNull()?.preview.orEmpty()
+    return q.optionsList.firstOrNull { it.label == label }?.label ?: q.optionsList.firstOrNull()?.label
+}
+
+/** The preview to show beside a question's options. */
+fun previewOf(q: PromptQuestion, picks: Picks, peek: String? = null): String {
+    val label = previewed(q, picks, peek)
+    return q.optionsList.firstOrNull { it.label == label }?.preview.orEmpty()
 }
 
 /** Whether any option of a question has a preview (then the options and the preview sit side by side). */
