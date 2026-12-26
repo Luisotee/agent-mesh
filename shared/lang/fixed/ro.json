@@ -2,6 +2,10 @@
  "texts": {
   "**The language** you pick on this website or in the browser client is remembered in your browser's local storage and sent nowhere. The website otherwise follows your browser's language settings.": "**Limba** pe care o alegeți pe acest site web sau în clientul din browser este reținută în stocarea locală a browserului și nu este trimisă nicăieri. În rest, site-ul web urmează setările de limbă ale browserului.",
   "Last updated: 2026-12-25": "Ultima actualizare: 2026-12-25",
-  "summary": "rezumat"
+  "summary": "rezumat",
+  "Who made this": "Cine l-a făcut",
+  "I'm Luis, an AI & Full-Stack Engineer in Essen, Germany, and I'm looking for my next role: remote, or on-site and hybrid anywhere in the EU. I designed agent-mesh and directed the agents that wrote most of it. If you'd like that on your team, email me.": "Sunt Luis, AI & Full-Stack Engineer în Essen, Germania, și îmi caut următorul rol: la distanță, sau la birou și hibrid oriunde în UE. Am proiectat agent-mesh și am condus agenții care au scris cea mai mare parte din el. Dacă vreți asta în echipa dvs., trimiteți-mi un e-mail.",
+  "Email me": "Trimiteți-mi un e-mail",
+  "Portfolio": "Portofoliu"
  }
 }

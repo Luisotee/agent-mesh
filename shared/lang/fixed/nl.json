@@ -1,5 +1,9 @@
 {
  "texts": {
-  "summary": "samenvatting"
+  "summary": "samenvatting",
+  "Who made this": "Wie dit maakte",
+  "I'm Luis, an AI & Full-Stack Engineer in Essen, Germany, and I'm looking for my next role: remote, or on-site and hybrid anywhere in the EU. I designed agent-mesh and directed the agents that wrote most of it. If you'd like that on your team, email me.": "Ik ben Luis, AI & Full-Stack Engineer in Essen, Duitsland, en ik zoek mijn volgende baan: remote, of op locatie en hybride overal in de EU. Ik heb agent-mesh ontworpen en de agents aangestuurd die het grootste deel ervan schreven. Wil je dat in je team, mail me dan.",
+  "Email me": "Mail me",
+  "Portfolio": "Portfolio"
  }
 }

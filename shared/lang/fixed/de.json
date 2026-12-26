@@ -1,6 +1,10 @@
 {
  "texts": {
   "answer": "Antwort",
-  "summary": "Zusammenfassung"
+  "summary": "Zusammenfassung",
+  "Who made this": "Wer dahintersteckt",
+  "I'm Luis, an AI & Full-Stack Engineer in Essen, Germany, and I'm looking for my next role: remote, or on-site and hybrid anywhere in the EU. I designed agent-mesh and directed the agents that wrote most of it. If you'd like that on your team, email me.": "Ich bin Luis, AI & Full-Stack Engineer in Essen, Deutschland, und suche meine nächste Stelle: remote oder vor Ort und hybrid überall in der EU. Ich habe agent-mesh entworfen und die Agenten angeleitet, die das meiste davon geschrieben haben. Wenn du das in deinem Team haben möchtest, schreib mir eine E-Mail.",
+  "Email me": "E-Mail schreiben",
+  "Portfolio": "Portfolio"
  }
 }
