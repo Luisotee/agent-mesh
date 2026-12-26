@@ -43,6 +43,8 @@ data class HostStatus(
     val unread: Int = 0,
     /** How many of them could not be read. */
     val unreadable: Int = 0,
+    /** Its certificate is not the paired one: only pairing again helps. */
+    val repair: Boolean = false,
 )
 
 /** Everything the home screen draws, across hosts: equal when nothing a row shows changed. */
@@ -94,7 +96,7 @@ fun rememberHome(): HomeModel {
         else combine(rts.map { it.state }) { states ->
             val status = rts.mapIndexed { i, rt ->
                 val s = states[i]
-                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE }, s.unreadRuns.size, s.unreadable)
+                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE }, s.unreadRuns.size, s.unreadable, (s.conn as? ConnState.Stopped)?.reason == ConnState.Reason.Pin)
             }
             HomeModel(
                 status, buildTabs(rts.mapIndexed { i, rt -> homeHost(rt.hostId, status[i].name, states[i]) }, pins, hidden, folds),

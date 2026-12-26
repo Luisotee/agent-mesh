@@ -1,5 +1,7 @@
 package dev.agentmesh.android.ui.home
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.border
@@ -162,7 +164,8 @@ fun HomeScreen(model: HomeModel, a: HomeActions, modifier: Modifier = Modifier, 
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp).testTag("host-offline"), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Lucide.WifiOff, null, Modifier.size(16.dp), tint = rail.needText)
                     Text("${h.name}: ${h.note}", Modifier.padding(start = 10.dp).weight(1f), style = MaterialTheme.typography.bodySmall, color = rail.needText, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    TextButton(onClick = { runtimes[h.hostId]?.nudge() }) { Text(t("Retry")) }
+                    if (h.repair) TextButton(onClick = a.pair) { Text(t("Pair again")) }
+                    else TextButton(onClick = { runtimes[h.hostId]?.nudge() }) { Text(t("Retry")) }
                 }
             }
             if (model.hosts.isEmpty()) {
@@ -193,7 +196,10 @@ private fun TopRow(model: HomeModel, limits: Limits, a: HomeActions, onLimits: (
     val large = LocalDensity.current.fontScale > 1.3f
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 20.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Lucide.Waypoints, null, Modifier.size(24.dp))
-        Text("agent-mesh" /* lang:ok: product name */, Modifier.padding(start = 10.dp, end = 8.dp).weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Beside many limit rings the mark stands alone rather than a cut name.
+        var fits by remember(limits, large) { mutableStateOf(true) }
+        if (fits) Text("agent-mesh" /* lang:ok: product name */, Modifier.padding(start = 10.dp, end = 8.dp).weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, softWrap = false, onTextLayout = { if (it.hasVisualOverflow) fits = false })
+        else Spacer(Modifier.weight(1f))
         LimitRings(limits, max = if (large) 2 else 3, onClick = onLimits)
         val said = if (model.waiting > 0) t("Activity, {count} waiting for you", "count" to model.waiting) else if (model.unread > 0) t("Activity, {count} new", "count" to model.unread) else t("Activity")
         IconButton(onClick = a.activity, Modifier.padding(start = 4.dp).size(48.dp).testTag("open-activity").semantics { contentDescription = said }) {
@@ -342,7 +348,8 @@ private fun Page(ground: Color, squareStart: Boolean, foot: @Composable androidx
         val place = Modifier.widthIn(max = ReadingWidth).fillMaxSize()
         LazyColumn(place, list, contentPadding = PaddingValues(top = 14.dp, bottom = FOOT), content = content)
         over(place)
-        Row(Modifier.align(Alignment.BottomCenter).widthIn(max = ReadingWidth).fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { foot() }
+        // The buttons stand on their own ground, which the list fades into.
+        Row(Modifier.align(Alignment.BottomCenter).widthIn(max = ReadingWidth).fillMaxWidth().background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.35f to ground)).navigationBarsPadding().padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { foot() }
     }
 }
 
