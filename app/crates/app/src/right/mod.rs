@@ -178,7 +178,7 @@ impl Shell {
 
     /// Whether the window has its strip: beside a lead's chat, its own or its agents'.
     pub(crate) fn has_strip(&self) -> bool {
-        self.nav.page == Page::Chat && self.open_lead().is_some()
+        self.nav.page == Page::Chat && !self.nav.all_projects && self.open_lead().is_some()
     }
 
     /// Makes what the open panel reads, and ends it when the panel closes or the run changes.

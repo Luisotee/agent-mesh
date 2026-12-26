@@ -88,10 +88,6 @@ impl Fit {
 impl Shell {
     /// A badge for each lead of a project, those that need the user first, and a number for the rest. A super project's
     /// tile has its repos' too.
-    pub(crate) fn badges(&self, e: &Entry<'_>, cx: &mut Context<Self>) -> Div {
-        self.lead_badges(&e.all().collect::<Vec<_>>(), parts::BADGES, cx)
-    }
-
     fn lead_badges(&self, of: &[&Entry<'_>], most: usize, cx: &mut Context<Self>) -> Div {
         let rail = Rail::of(cx);
         let mut leads: Vec<(LeadAt, &str, Hsla)> = Vec::new();
@@ -284,7 +280,7 @@ impl Shell {
     pub(crate) fn render_rail(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
         let entries = self.entries();
-        let operator_open = self.nav.page == Page::Operator;
+        let operator_open = self.nav.page == Page::Operator && !self.nav.all_projects;
         let app_screen = matches!(self.nav.page, Page::Screen(s) if !s.of_project());
         let state = self.state();
         let setup = state.lists.setup.as_ref().and_then(|l| l.agent.as_ref());
