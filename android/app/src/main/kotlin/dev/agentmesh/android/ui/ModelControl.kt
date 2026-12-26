@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +77,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tr
+
+/** Asks a host's Operator to do something (install a CLI, log one in) and opens its chat. */
+internal val LocalAskOperator = compositionLocalOf<((HostRuntime, String) -> Unit)?> { null }
+
+/** [LocalAskOperator] for one host, as the [ModelSheet] takes it. */
+@Composable
+internal fun askOperatorOn(runtime: HostRuntime?): ((String) -> Unit)? {
+    val ask = LocalAskOperator.current
+    return if (ask == null || runtime == null) null else { request -> ask(runtime, request) }
+}
 
 /** The composer's model of a live agent: the vendor's mark and the exact model, changed in the [ModelSheet]; what a reopen under way will run on, while it is. */
 @Composable
@@ -144,7 +155,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
         title = t("Model"),
         note = "",
         clis = clis, kind = agent.kind, model = agent.model.ifEmpty { agent.observedModel }, effort = agent.effort, automatic = false,
-        accounts = state.accounts, account = agent.account,
+        accounts = state.accounts, account = agent.account, onOperator = askOperatorOn(runtime),
         enabled = connected && !busy, error = error, offline = !connected,
         onModel = { k, m -> if (k != agent.kind) clis?.firstOrNull { it.kind == k }?.let { confirm = it to m } else pick(model = m, effort = kept(clis?.firstOrNull { it.kind == k }, m)) },
         // The effort or account already chosen is not sent again.
@@ -201,6 +212,8 @@ internal fun ModelSheet(
     /** Only this CLI's models (a draft locked to its CLI): no CLI page. */
     /** The host's accounts: a CLI with more than one gets an Account choice, which picks the one an agent runs on. */
     accounts: List<Account> = emptyList(),
+    /** Asks the Operator to install or log in a CLI: its row offers that instead of the host's reason. */
+    onOperator: ((String) -> Unit)? = null,
     /** The account chosen now ("" is the implicit default, the user's own login). */
     account: String = "",
     /** An account chosen for this CLI; "" is the implicit default. Given only when the account may be picked. */
@@ -226,7 +239,7 @@ internal fun ModelSheet(
                 },
             ) { key ->
                 val c = shown?.firstOrNull { it.kind == key }
-                if (c == null || shown.size < 2) FirstPage(title, note, shown, kind, model, effort, automatic, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, accounts, account, onAccount) { page = it }
+                if (c == null || shown.size < 2) FirstPage(onOperator, title, note, shown, kind, model, effort, automatic, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, accounts, account, onAccount, onDismiss) { page = it }
                 else SecondPage(c, kind, model, automatic, enabled, onModel, onBack = { page = null })
             }
             if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp).testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -241,10 +254,10 @@ internal fun ModelSheet(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FirstPage(
-    title: String, note: String, clis: List<CliModels>?, kind: String, model: String, effort: String, automatic: Boolean,
+    onOperator: ((String) -> Unit)?, title: String, note: String, clis: List<CliModels>?, kind: String, model: String, effort: String, automatic: Boolean,
     enabled: Boolean, onModel: (String, String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)?,
     typing: Boolean, setTyping: (Boolean) -> Unit, other: String, setOther: (String) -> Unit,
-    accounts: List<Account>, account: String, onAccount: ((String) -> Unit)?, openCli: (String) -> Unit,
+    accounts: List<Account>, account: String, onAccount: ((String) -> Unit)?, onDismiss: () -> Unit, openCli: (String) -> Unit,
 ) {
     val here = clis?.firstOrNull { it.kind == kind }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -263,7 +276,15 @@ private fun FirstPage(
                     items(clis, key = { it.kind }) { c ->
                         val why = cliRefusal(c)
                         val mine = c.kind == kind
-                        Row(
+                        val fix = onOperator?.let { offAction(c) }
+                        if (fix != null) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 20.dp).testTag("kind-${c.kind}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                VendorIcon(c.kind, size = 16.dp)
+                                Text(cliName(c.kind), maxLines = 1, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(fix.what, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = { onDismiss(); onOperator(fix.request) }, enabled = enabled, modifier = Modifier.testTag("fix-${c.kind}")) { Text(fix.action) }
+                            }
+                        } else Row(
                             Modifier.fillMaxWidth().clickable(enabled = enabled && why == null, onClick = { openCli(c.kind) }).padding(horizontal = 20.dp, vertical = 12.dp).testTag("kind-${c.kind}"),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -326,6 +347,16 @@ private fun FirstPage(
             }
         }
     }
+}
+
+private class OffAction(val what: String, val action: String, val request: String)
+
+/** What the Operator can do about a CLI that can't start anything (the words the host's reasons carry). */
+@Composable
+private fun offAction(c: CliModels): OffAction? = when {
+    "not installed" in c.unavailable -> OffAction(t("Not installed"), t("Install"), "Install ${cliName(c.kind)} on this computer.") // lang:ok: read by the agent
+    "not logged in" in c.unavailable -> OffAction(t("Not logged in"), t("Log in"), "Log in ${cliName(c.kind)} on this computer.") // lang:ok: read by the agent
+    else -> null
 }
 
 /** A CLI's models, behind a back arrow. */

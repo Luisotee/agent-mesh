@@ -1,5 +1,6 @@
 package dev.agentmesh.android
 
+import dev.agentmesh.android.store.withAnswers
 import com.google.protobuf.Value
 import dev.agentmesh.android.notify.Notice
 import dev.agentmesh.android.notify.noticeFor
@@ -251,6 +252,12 @@ class HostRuntime(
     }
 
     /** Try again the runs whose load gave up; the others are left as they are. */
+    /** Reads how a run's held prompts were answered; a failure leaves what the events brought. */
+    suspend fun loadAnswers(runId: String) {
+        val list = try { awaitApi().listAnswers(runId) } catch (e: CancellationException) { throw e } catch (e: Exception) { return }
+        _state.update { withAnswers(it, runId, list) }
+    }
+
     fun reloadMessages() = loader.load(_state.value.runs.values.filter { it.id in _state.value.messagesFailed })
 
     /**

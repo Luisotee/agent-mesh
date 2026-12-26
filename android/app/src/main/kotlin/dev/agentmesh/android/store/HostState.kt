@@ -1,5 +1,6 @@
 package dev.agentmesh.android.store
 
+import dev.agentmesh.gen.agentmesh.v1.PermissionAnswer
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -69,6 +70,8 @@ data class HostState(
     val messages: Map<String, Message> = emptyMap(),
     /** The open runs whose stored messages loaded completely on this connection; until then a run's history may be missing. */
     val messagesLoaded: Set<String> = emptySet(),
+    /** How held prompts were answered, oldest first, by run id: listed when a chat of the run is shown, then kept by `PERMISSION_CHANGED` events. */
+    val answers: Map<String, List<PermissionAnswer>> = emptyMap(),
     /** The runs whose load gave up (the host answered with an error): the history is unknown, not empty. */
     val messagesFailed: Set<String> = emptySet(),
     /** When messages we hadn't loaded yet were delivered: applied when the page that holds them arrives. */
@@ -167,7 +170,7 @@ fun applyFrame(s: HostState, frame: Frame): HostState = when (frame.frameCase) {
         s.copy(
             synced = true, runs = runs, agents = agents, messages = s.messages.filterValues { it.runId in runs },
             messagesLoaded = s.messagesLoaded.filterTo(HashSet()) { it in runs }, messagesFailed = s.messagesFailed.filterTo(HashSet()) { it in runs },
-            earlyDeliveries = emptyMap(), cursor = snap.cursor, prompts = s.prompts.filterKeys { it in agents }, snapshots = s.snapshots + 1,
+            earlyDeliveries = emptyMap(), answers = s.answers.filterKeys { it in runs }, cursor = snap.cursor, prompts = s.prompts.filterKeys { it in agents }, snapshots = s.snapshots + 1,
             activityRead = if (snap.hasActivityRead()) snap.activityRead.seq else null,
             unread = if (snap.hasUnread()) snap.unread.noticesList.map { ActivityItem(it.seq, if (it.hasTime()) it.time.toMillis() else 0L, it.userNotice) } else null,
             // What was typed or taken back before the snapshot may have been requeued since, so the ids are forgotten, and a
@@ -234,6 +237,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
             val r = e.runStarted.run
             next.copy(runs = s.runs + (r.id to r), messagesLoaded = if (r.id in s.runs) s.messagesLoaded else s.messagesLoaded + r.id)
         } else next
+        Event.PayloadCase.PERMISSION_CHANGED -> if (e.permissionChanged.hasAnswer()) withAnswers(next, e.permissionChanged.answer.runId, listOf(e.permissionChanged.answer)) else next
         Event.PayloadCase.MESSAGE_SENT -> if (e.messageSent.hasMessage()) next.copy(messages = s.messages + (e.messageSent.message.id to e.messageSent.message)) else next
         Event.PayloadCase.MESSAGE_DELIVERED -> {
             val m = s.messages[e.messageDelivered.messageId]
@@ -304,6 +308,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
                 pullRequests = s.pullRequests - gone,
                 waiting = s.waiting?.filter { it.runId != e.runId },
                 runEpoch = s.runEpoch - e.runId,
+                answers = s.answers - e.runId,
             )
         }
         // Agents were deleted (`DeleteAgent`): they and what is held for them go.
@@ -312,6 +317,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
             next.copy(
                 agents = s.agents - gone,
                 messages = s.messages.filterValues { it.from.id !in gone && it.toId !in gone },
+                answers = s.answers.mapValues { (_, l) -> l.filter { it.agentId !in gone } },
                 prompts = s.prompts - gone,
                 pullRequests = s.pullRequests - gone,
                 waiting = s.waiting?.filter { it.agentId !in gone },
@@ -434,6 +440,13 @@ fun withPullRequest(mine: AgentPullRequests?, pr: dev.agentmesh.gen.agentmesh.v1
 
 /** The host's answer to `ListWaiting`, which replaces the last one. */
 fun withWaiting(s: HostState, list: List<Waiting>): HostState = s.copy(waiting = list)
+
+/** A run's listed answers, put together with those the events brought. */
+fun withAnswers(s: HostState, runId: String, list: List<PermissionAnswer>): HostState {
+    val byId = LinkedHashMap<String, PermissionAnswer>()
+    (s.answers[runId].orEmpty() + list).forEach { byId[it.id] = it }
+    return s.copy(answers = s.answers + (runId to byId.values.sortedWith(compareBy({ it.at.seconds }, { it.at.nanos }))))
+}
 
 /** The host's answer to `ListPermissions`, which replaces the last one. */
 fun withPermissions(s: HostState, list: List<PendingPermission>): HostState = s.copy(permissions = list)

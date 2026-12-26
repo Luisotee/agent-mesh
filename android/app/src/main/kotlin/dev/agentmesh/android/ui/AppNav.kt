@@ -268,9 +268,25 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         },
         pair = { nav.navigate(Routes.PAIR) }, addHost = { nav.navigate(Routes.ADD) },
     )
-    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        if (beside) Box(Modifier.width(layout.listWidth).fillMaxHeight()) { HomeScreen(model, actions, open = open) }
-        Box(Modifier.weight(1f).fillMaxHeight()) { Routed(nav, runtimes, model, actions, ::openAgent, beside) { startProblem = it } }
+    // A CLI that is missing or logged out is asked of the Operator, from any model sheet.
+    val askOperator: (dev.agentmesh.android.HostRuntime, String) -> Unit = { rt, request ->
+        scope.launch {
+            try {
+                val started = rt.startSetup()
+                openAgent(rt.hostId, started.agent.id, Tab.Chat)
+                rt.prompt(started.agent.id, request)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                startProblem = dev.agentmesh.android.chat.say(e)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalAskOperator provides askOperator) {
+        Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            if (beside) Box(Modifier.width(layout.listWidth).fillMaxHeight()) { HomeScreen(model, actions, open = open) }
+            Box(Modifier.weight(1f).fillMaxHeight()) { Routed(nav, runtimes, model, actions, ::openAgent, beside) { startProblem = it } }
+        }
     }
     grouping?.let { (host, ask) -> runtimes[host]?.let { GroupAskView(it, ask, model.tabs.known(host, emptySet())) { grouping = null } } }
     startProblem?.let { why ->
