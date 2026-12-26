@@ -1,8 +1,5 @@
 package dev.agentmesh.android
 
-import kotlinx.coroutines.delay
-import dev.agentmesh.android.derive.waitingFor
-import dev.agentmesh.android.notify.NoticeKind
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
@@ -14,8 +11,10 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import android.os.PowerManager
 import dev.agentmesh.android.derive.shownTitle
+import dev.agentmesh.android.derive.waitingFor
 import dev.agentmesh.android.hosts.HostRepository
 import dev.agentmesh.android.hosts.KeystoreSecretBox
+import dev.agentmesh.android.notify.NoticeKind
 import dev.agentmesh.android.lang.loadLanguage
 import dev.agentmesh.android.lang.tr
 import dev.agentmesh.android.net.ConnectMeshApi
@@ -34,6 +33,7 @@ import dev.agentmesh.android.theme.ThemeStore
 import dev.agentmesh.android.theme.followedTheme
 import dev.agentmesh.gen.agentmesh.v1.ViewRequest
 import java.io.File
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,17 +49,17 @@ import kotlinx.coroutines.launch
 /** An `OpenView` ask and the host it came from: where the UI takes it (a toast, or at once when `app.open_views` is on). */
 data class ViewAsk(val hostId: String, val request: ViewRequest)
 
-/**
- * What lives as long as the process: the host list and one [HostRuntime] per host, kept connected while the app
- * is in front (a foreground service for the background comes with notifications). The connection hints
- * (the app came to the foreground, a network came up) go to every host.
- */
 /** What asks something of the user, which stays until it is dealt with. */
 private val ASK_KINDS = setOf(NoticeKind.Plan, NoticeKind.Question, NoticeKind.Input)
 
 /** How long a question nobody saw waits for the person at the computer (the host's own cap on a push). */
 private const val HELD_ASKS_MS = 10 * 60_000L
 
+/**
+ * What lives as long as the process: the host list and one [HostRuntime] per host, kept connected while the app
+ * is in front (a foreground service for the background comes with notifications). The connection hints
+ * (the app came to the foreground, a network came up) go to every host.
+ */
 class AppContainer(
     context: Context,
     secrets: dev.agentmesh.android.hosts.SecretBox,
@@ -208,7 +208,8 @@ class AppContainer(
         val s = _runtimes.value[hostId]?.state?.value ?: return
         val asking = waitingFor(s).mapTo(HashSet()) { it.agent.id }
         val unread = s.unread?.mapTo(HashSet()) { it.seq }
-        due.filter { if (it.kind in ASK_KINDS) it.agentId in asking else unread == null || it.seq in unread }
+        // An agent has one notification here: its news would take its question's place.
+        due.filter { if (it.kind in ASK_KINDS) it.agentId in asking else it.agentId !in asking && (unread == null || it.seq in unread) }
             .sortedWith(compareBy({ it.kind !in ASK_KINDS }, { it.seq }))
             .forEach { show(hostId, Notice(it.kind, it.title, it.body, it.agentId, it.tab, it.seq, held = true)) }
     }

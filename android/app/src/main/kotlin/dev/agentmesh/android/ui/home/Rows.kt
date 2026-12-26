@@ -124,8 +124,8 @@ fun LeadAvatar(l: LeadItem, tone: Tone, modifier: Modifier = Modifier, waits: Ma
     val projects = LocalProjects.current
     val parts = if (l.across.isEmpty()) emptyList() else l.agents.mapNotNull { projects[projectKey(l.row.hostId, it.agent.repo)]?.colour }.distinct().map { toneOf(it).color }
     AgentAvatar(
-        // What it asks is the number beside its title.
-        (if (a == null) Act.Done else actOf(a, waits[a.id], asks = false, busy = l.busy > 0)).let { if (it == Act.Need && l.asks > 0) Act.Team else it }, tone, modifier, size = 50.dp, lead = leadIconOf(l.row.run.id), parts = parts,
+        // The same sign as the desktop and web: it asks while anything of its team waits for the user.
+        if (a == null) Act.Done else actOf(a, waits[a.id], asks = l.asks > 0, busy = l.busy > 0), tone, modifier, size = 50.dp, lead = leadIconOf(l.row.run.id), parts = parts,
     )
 }
 

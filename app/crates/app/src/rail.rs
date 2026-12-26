@@ -136,7 +136,10 @@ impl Shell {
         if self.signs.is_empty() {
             return None;
         }
-        of.iter().flat_map(|e| e.leads.iter().filter_map(|l| self.signs.get(&(e.host.to_owned(), l.run.id.clone())))).max().copied()
+        let sign = of.iter().flat_map(|e| e.leads.iter().filter_map(|l| self.signs.get(&(e.host.to_owned(), l.run.id.clone())))).max().copied()?;
+        // A question that still waits wins over the news on a card.
+        let waits = of.iter().any(|e| e.leads.iter().any(|l| lead_at(e.lists, l) == LeadAt::Asks));
+        Some(if waits { Sign::Asks } else { sign })
     }
 
     /// A tile's speech bubble at its upper right while a card of its is up: it pops out of the tile once and stands.

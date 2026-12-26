@@ -346,7 +346,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 
 // quietNote tells a worker that its notify interrupted nobody (the rule `decide` applies), and what would.
 func (d *Daemon) quietNote(ctx context.Context, m *v1.Message) string {
-	if d.push == nil || m.GetType() != v1.MessageType_MESSAGE_TYPE_NOTIFY || d.push.answerIsDue(m.From.GetId()) {
+	if d.push == nil || m.GetType() != v1.MessageType_MESSAGE_TYPE_NOTIFY {
 		return ""
 	}
 	r := d.store.Read(ctx)
@@ -631,6 +631,8 @@ func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMes
 		}
 	}
 	out := &v1.SendMessageResponse{}
+	// Read before the message is stored: telling the user of it takes the mark.
+	answering := d.push != nil && d.push.answerIsDue(auth.ActorFrom(ctx).GetId())
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSendMessageProcedure, out, func(t *store.Tx) error {
 		if !IsAgent(t.Actor.Class) {
 			return invalid("the user is who a device is: only an agent sends to `user`")
@@ -657,6 +659,8 @@ func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMes
 	}); err != nil {
 		return nil, err
 	}
-	out.Note = d.quietNote(ctx, out.Message)
+	if !answering {
+		out.Note = d.quietNote(ctx, out.Message)
+	}
 	return connect.NewResponse(out), nil
 }

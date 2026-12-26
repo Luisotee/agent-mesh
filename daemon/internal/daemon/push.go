@@ -398,6 +398,13 @@ func (p *pusher) note(agent string, up upPush) {
 	p.pushed[agent] = up
 }
 
+// questionUp says whether what was last pushed of an agent asks the user something that still waits.
+func (p *pusher) questionUp(agent string) bool {
+	p.waitMu.Lock()
+	defer p.waitMu.Unlock()
+	return p.pushed[agent].asks
+}
+
 // forgetPushed says nothing of an agent's is up any more.
 func (p *pusher) forgetPushed(agent string) {
 	p.waitMu.Lock()
@@ -620,14 +627,15 @@ func (p *pusher) cancelSeen(ctx context.Context, seqs []int64, from string) {
 	for agent, last := range p.pushed {
 		if last.pl.Seq > 0 && slices.Contains(seqs, last.pl.Seq) {
 			up[agent] = last
-			delete(p.pushed, agent)
+			// The device that saw it still shows it: what answers or reads it later must still reach that one.
+			p.pushed[agent] = upPush{asks: last.asks}
 		}
 	}
 	p.waitMu.Unlock()
 	for agent, last := range up {
 		p.cancel(ctx, agent, from)
 		if last.asks {
-			p.rehold(ctx, last.pl)
+			p.rehold(ctx, last.pl, from)
 		}
 	}
 }

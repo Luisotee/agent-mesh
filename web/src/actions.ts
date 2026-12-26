@@ -53,8 +53,9 @@ export const handOverRun = (c: MeshClient, runId: string, o: { to?: string; back
 export const markRead = (c: MeshClient, runId: string, seq: bigint) => c.markRead({ meta: meta(), runId, seq })
 /** The same for these notices alone: what the user opened or cleared. */
 export const markNotices = (c: MeshClient, notices: bigint[]) => c.markRead({ meta: meta(), notices })
-/** Tells that these were seen, not read: the phone's notification of them goes. */
+/** A person is, or is no longer, at this computer: the phone's notifications wait meanwhile. */
 export const setPresence = (c: MeshClient, present: boolean) => c.setPresence({ present })
+/** Tells that these were seen, not read: the phone's notification of them goes. */
 export const markSeen = (c: MeshClient, seen: bigint[]) => c.markRead({ meta: meta(), seen })
 
 export const renameRun = (c: MeshClient, runId: string, title: string) => c.renameRun({ meta: meta(), runId, title })

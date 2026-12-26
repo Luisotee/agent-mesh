@@ -391,14 +391,12 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
             let whole = unfolded.contains(&(line.host.clone(), line.seq));
             let label = format!("{words}: {}. {body}. {}", line.title, minutes_ago(line.minutes));
             let count = line.seqs.len();
-            let content = h_flex()
-                .w_full()
-                .items_start()
-                .gap(px(11.))
-                .px(px(8.))
-                .py(px(6.))
-                .child(div().relative().flex_none().child(parts::tile(30., face.icon, face.color, cx)).children(badge))
-                .child(
+            let group = SharedString::from(format!("bell-row-{row}"));
+            // The check of a new row takes the time's place, so every row keeps one right edge.
+            let when = div().ml_auto().flex_none().text_size(px(11.5)).text_color(rail.muted).child(minutes_ago(line.minutes));
+            let when = if part == 1 { when.group_hover(group.clone(), |style| style.invisible()) } else { when };
+            let content =
+                h_flex().w_full().items_start().gap(px(11.)).px(px(8.)).py(px(6.)).child(div().relative().flex_none().child(parts::tile(30., face.icon, face.color, cx)).children(badge)).child(
                     v_flex()
                         .flex_1()
                         .min_w_0()
@@ -410,15 +408,13 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
                                 .gap(px(6.))
                                 .child(div().min_w_0().truncate().text_size(px(13.)).font_weight(FontWeight(650.)).text_color(text).child(line.title.clone()))
                                 .when(count > 1, |el| el.child(div().flex_none().px(px(5.)).rounded_full().bg(rail.track).text_size(px(11.)).text_color(rail.muted).child(format!("×{count}"))))
-                                .child(div().ml_auto().flex_none().text_size(px(11.5)).text_color(rail.muted).child(minutes_ago(line.minutes))),
+                                .child(when),
                         )
                         .child({
                             let said = div().w_full().text_size(px(12.5)).text_color(rail.muted).child(body);
                             if whole { said } else { said.truncate() }
                         }),
-                )
-                // The room of the check, so it covers no text.
-                .when(part == 1, |el| el.child(div().flex_none().w(px(24.))));
+                );
             let chosen = (at == Some(row)).then_some(rail.soft);
             let (go, to) = (me.clone(), line.clone());
             let open_row = parts::plain(SharedString::from(format!("bell-{row}")), 10., chosen, cx)
@@ -426,10 +422,9 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
                 .w_full()
                 .on_click(move |_, window, cx| go.update(cx, |shell, cx| shell.go_to_line(&to, window, cx)))
                 .child(content);
-            let group = SharedString::from(format!("bell-row-{row}"));
             let check = (part == 1).then(|| {
                 let (me, gone) = (me.clone(), (line.host.clone(), line.seqs.clone()));
-                div().absolute().right(px(6.)).top(px(9.)).invisible().group_hover(group.clone(), |style| style.visible()).child(
+                div().absolute().right(px(4.)).top(px(3.)).invisible().group_hover(group.clone(), |style| style.visible()).child(
                     parts::plain(SharedString::from(format!("bell-done-{row}")), 8., Some(rail.sel), cx)
                         .accessibility_label(t!("Clear this one"))
                         .tip(t!("Clear this one"))

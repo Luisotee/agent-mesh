@@ -313,7 +313,8 @@ private fun TabTile(
                 else if (open) Box(Modifier.size(52.dp).border(2.dp, tile, shape), contentAlignment = Alignment.Center) { Icon(Lucide.LayoutGrid, null, Modifier.size(23.dp), tint = tile) }
                 else Box(Modifier.size(52.dp).background(if (up) tile else tile.copy(alpha = 0.4f), shape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(26.dp), tint = ink) }
                 if (marks == null) NeedCount(asks, Modifier.align(Alignment.TopEnd).offset(8.dp, (-8).dp))
-                if (fresh && (marks != null || asks == 0)) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(12.dp).background(rail.drawn, CircleShape))
+                // A project's dot is yellow while something of it waits for the user, white for news alone.
+                if (if (asks > 0) marks != null else fresh) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(12.dp).background(if (asks > 0) rail.need else rail.drawn, CircleShape))
             }
             // The Leads tab keeps the row empty, so its name stands level with the projects'.
             if (marks != null || beside) LeadMarks(marks.orEmpty(), tile)

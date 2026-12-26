@@ -233,12 +233,11 @@ function Row({ line: l, all, projects, part, body, whole, onOpen, onClear }: { l
         <span className="flex items-center gap-1.5">
           <span className={cn('min-w-0 truncate text-[13px] font-semibold max-md:text-[15px]', part === 'waiting' && 'text-needtx')}>{l.title}</span>
           {count > 1 && <span className="rounded-full bg-disc px-1.5 text-[11px] text-muted-foreground tabular-nums">×{count}</span>}
-          {l.at > 0 && <span className="ml-auto shrink-0 text-[11.5px] text-muted-foreground tabular-nums">{ago(l.at)}</span>}
+          {/* The check of a new row takes the time's place, so every row keeps one right edge. */}
+          {l.at > 0 && <span className={cn('ml-auto shrink-0 text-[11.5px] text-muted-foreground tabular-nums', part === 'new' && 'group-focus-within:invisible group-hover:invisible coarse:visible!')}>{ago(l.at)}</span>}
         </span>
-        <span className={cn('text-[12.5px] text-muted-foreground max-md:text-sm', whole ? 'break-words' : 'truncate')}>{body || project?.name || (agent ? repoName(agent.repo) : '')}</span>
+        <span className={cn('text-[12.5px] text-muted-foreground max-md:text-sm', whole ? 'break-words' : 'truncate', part === 'new' && 'coarse:pr-9')}>{body || project?.name || (agent ? repoName(agent.repo) : '')}</span>
       </span>
-      {/* The room of the check, so it covers no text. */}
-      {part === 'new' && <span aria-hidden className="w-7 shrink-0 coarse:w-11" />}
     </>
   )
   const look = 'flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-soft focus-visible:bg-soft max-md:py-2.5'
@@ -248,7 +247,7 @@ function Row({ line: l, all, projects, part, body, whole, onOpen, onClear }: { l
         ? <a data-row={l.key} href={href({ at: 'agent', host: l.host, agent: l.agent })} onClick={onOpen} className={look}>{inside}</a>
         : <button type="button" data-row={l.key} onClick={onOpen} className={cn(look, 'cursor-pointer')}>{inside}</button>}
       {part === 'new' && (
-        <button type="button" aria-label={t('Clear this one')} title={t('Clear this one')} onClick={onClear} className="absolute top-2 right-1.5 grid size-7 cursor-pointer place-items-center rounded-lg bg-popover opacity-0 group-hover:opacity-100 focus-visible:opacity-100 coarse:top-1 coarse:size-11 coarse:bg-transparent coarse:opacity-100">
+        <button type="button" aria-label={t('Clear this one')} title={t('Clear this one')} onClick={onClear} className="absolute top-1 right-0.5 grid size-7 cursor-pointer place-items-center rounded-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 coarse:top-auto coarse:bottom-0 coarse:size-11 coarse:opacity-100">
           <Check aria-hidden className="size-4" />
         </button>
       )}

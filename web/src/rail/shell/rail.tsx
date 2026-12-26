@@ -32,8 +32,11 @@ export function useRail(all: HostLists[], /** The open project's key: its tile s
   return { tiles, others: rows.filter((r) => !on(r)) }
 }
 
-/** What a tile says while a card of one of these leads is up. */
-const useSign = (host: string, leads: Project['leads']) => cards((s) => signOf(s.list, host, leads.map((l) => l.run.id)))
+/** What a tile says while a card of one of these leads is up: a question that still waits wins over its news. */
+const useSign = (host: string, leads: Project['leads'], needs: number) => {
+  const sign = cards((s) => signOf(s.list, host, leads.map((l) => l.run.id)))
+  return sign && needs > 0 ? 'asks' : sign
+}
 
 /** Every project of the computers, for what is given out among them (colours, icons). */
 export const everyProject = (all: HostLists[]) => all.flatMap((h) => h.lists.projects)
@@ -153,7 +156,7 @@ function DropWord({ dnd, to }: { dnd: Dnd; to: Project }) {
 
 function ProjectTile({ at, project: p, projects, picked, dnd, small = false, inFrame = false }: OnRail & { projects: Project[]; picked: boolean; dnd: Dnd; /** One of many in a frame: two stand side by side. */ small?: boolean; inFrame?: boolean }) {
   const { entries, keys } = useProjectMenu(at, p)
-  const sign = useSign(p.hostId, p.leads)
+  const sign = useSign(p.hostId, p.leads, p.needs)
   const over = dnd.drag?.over === p.key
   const lifted = dnd.drag?.from.project === p
   const size = small ? 38 : inFrame ? 46 : 52
@@ -195,7 +198,7 @@ function Shelf({ at, project: p, projects, open, dnd }: OnRail & { projects: Pro
   const over = dnd.drag?.over === p.key
   const unread = p.leads.some((l) => l.unread)
   // Folded, its frame speaks for its repos too; open, their own tiles do.
-  const sign = useSign(p.hostId, folded && !naming ? allLeads(p) : p.leads)
+  const sign = useSign(p.hostId, folded && !naming ? allLeads(p) : p.leads, folded && !naming ? p.needs + p.parts.reduce((n, x) => n + x.needs, 0) : p.needs)
   if (folded && !naming) {
     const inside = p.parts.some((x) => x.key === open)
     return (

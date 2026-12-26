@@ -188,6 +188,20 @@ func (p *pusher) review() {
 	}
 	p.holdMu.Unlock()
 	p.d.bus.PresenceChanged()
+	// The phone shows one notification an agent: news sent with or after its question would take the question's place.
+	asked := map[[2]string]bool{}
+	for _, h := range due {
+		if asksUser(h.pl.Kind) {
+			asked[[2]string{h.device, h.pl.Agent}] = true
+		}
+	}
+	due = slices.DeleteFunc(due, func(h heldPush) bool {
+		drop := !asksUser(h.pl.Kind) && h.pl.Agent != "" && (asked[[2]string{h.device, h.pl.Agent}] || p.questionUp(h.pl.Agent))
+		if drop {
+			p.forget(h.job.id)
+		}
+		return drop
+	})
 	slices.SortStableFunc(due, func(a, b heldPush) int {
 		if x, y := asksUser(a.pl.Kind), asksUser(b.pl.Kind); x != y {
 			if x {
@@ -204,8 +218,8 @@ func (p *pusher) review() {
 }
 
 // rehold keeps a question that was withdrawn from a phone because it was seen at a computer: it goes again when the
-// user leaves it unanswered.
-func (p *pusher) rehold(ctx context.Context, pl pushPayload) {
+// user leaves it unanswered. `saw` is the device that saw it: it still shows it.
+func (p *pusher) rehold(ctx context.Context, pl pushPayload, saw string) {
 	regs, err := p.d.store.Read(ctx).ListPush()
 	if err != nil {
 		return
@@ -213,7 +227,7 @@ func (p *pusher) rehold(ctx context.Context, pl pushPayload) {
 	pl.Held = true
 	for _, reg := range regs {
 		// A browser's notification can't be withdrawn, so it is still up.
-		if reg.Vapid || !p.holds(reg.DeviceID, pl) {
+		if reg.Vapid || reg.DeviceID == saw || !p.holds(reg.DeviceID, pl) {
 			continue
 		}
 		m, err := p.pushMessage(reg, pl, true)

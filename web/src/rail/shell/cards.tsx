@@ -57,13 +57,13 @@ function CardView({ card: c, all, projects, front }: { card: Card; all: HostList
       onAuxClick={(e) => e.button === 1 && close()}
       className="group relative overflow-hidden rounded-xl border bg-popover shadow-xl shadow-black/30"
     >
-      <div className="flex items-start gap-2.5 py-2 pr-8 pl-3 pt-3">
+      <div className="flex items-start gap-3.5 px-3 pt-3 pb-2">
         <FaceTile project={project} projects={projects} badge={c.needs ? 'asks' : c.failed ? 'failed' : undefined} size={34} />
         <div className="min-w-0 flex-1 text-[13.5px]">
-          <button type="button" onClick={open} className="flex w-full cursor-pointer items-center gap-1.5 text-left font-bold after:absolute after:inset-0">
+          <button type="button" onClick={open} className="flex w-full cursor-pointer items-center gap-1.5 text-left font-bold after:absolute after:inset-0 coarse:pr-8">
             <span className="min-w-0 truncate">{c.title}</span>
             {c.count > 1 && <span className="shrink-0 rounded-full bg-soft px-1.5 text-[11.5px] tabular-nums">×{c.count}</span>}
-            {project && <span style={toneStyle(project, projects)} className="ml-auto max-w-[110px] shrink-0 truncate text-xs font-semibold text-tone">{project.name}</span>}
+            {project && <span style={toneStyle(project, projects)} className="ml-auto max-w-[110px] shrink-0 truncate text-xs font-semibold text-tone group-focus-within:invisible group-hover:invisible coarse:visible!">{project.name}</span>}
           </button>
           <p className={cn('break-words', !pointed && 'line-clamp-2')}>{c.body}</p>
           <div className="flex justify-end pt-1.5">
@@ -71,7 +71,7 @@ function CardView({ card: c, all, projects, front }: { card: Card; all: HostList
           </div>
         </div>
       </div>
-      <button type="button" aria-label={t('Close')} onClick={close} className="absolute top-1 right-1 z-10 grid size-6 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-soft focus-visible:opacity-100 coarse:size-9 coarse:opacity-100"><X aria-hidden className="size-3.5" /></button>
+      <button type="button" aria-label={t('Close')} onClick={close} className="absolute top-2 right-2 z-10 grid size-6 cursor-pointer place-items-center rounded-md bg-popover text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-soft focus-visible:opacity-100 coarse:size-9 coarse:opacity-100"><X aria-hidden className="size-3.5" /></button>
       <div className="mx-3 mb-1.5 h-[3px] overflow-hidden rounded-full bg-soft">
         {/* The line is the card's time: it runs out only while the page is in front and the card is not pointed at. */}
         <div

@@ -368,7 +368,7 @@ impl Toasts {
             None => fill.w(relative(share)).into_any_element(),
         };
         let click = act.as_ref().map(|(_, act)| act.clone());
-        let close = parts::plain("toast-close", 6., None, cx)
+        let close = parts::plain("toast-close", 6., Some(cx.theme().popover), cx)
             .accessibility_label(t!("Close"))
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
@@ -406,10 +406,10 @@ impl Toasts {
             .child(
                 h_flex()
                     .items_start()
-                    .gap(px(10.))
-                    .pl(px(12.))
-                    // Room for the close button.
-                    .pr(px(30.))
+                    // Room for the sign on the tile.
+                    .gap(px(14.))
+                    // One right edge with the line below.
+                    .px(px(12.))
                     .pt(px(12.))
                     .pb(px(8.))
                     .children(face.as_ref().map(|face| {
@@ -440,6 +440,8 @@ impl Toasts {
                                             .text_size(px(12.))
                                             .font_weight(FontWeight::SEMIBOLD)
                                             .text_color(theme::readable(face.color))
+                                            // The close button takes its place.
+                                            .group_hover("toast", |style| style.invisible())
                                             .child(face.project.clone())
                                     }))
                             }))
@@ -452,7 +454,7 @@ impl Toasts {
                     ),
             )
             .child(div().mx(px(12.)).mb(px(6.)).h(px(3.)).rounded_full().bg(rail.track).child(line))
-            .child(div().absolute().top(px(4.)).right(px(4.)).invisible().group_hover("toast", |style| style.visible()).child(close))
+            .child(div().absolute().top(px(10.)).right(px(8.)).invisible().group_hover("toast", |style| style.visible()).child(close))
             .into_any_element()
     }
 }
