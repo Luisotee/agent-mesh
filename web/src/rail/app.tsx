@@ -14,6 +14,7 @@ import { appPrefs } from '@/prefs'
 import { useViewportLayout } from '@/viewport'
 import { useReloadOnNewDaemon } from '@/web/version'
 import { syncPush } from '@/web/push'
+import { startPresence } from '@/web/presence'
 import type { PlatformApi, OpenedLink } from '../../shared/api'
 import { Asked } from './ask'
 import { Picking } from './shell/picking'
@@ -91,6 +92,7 @@ function Shell({ opened, onOpenedDone }: { opened?: OpenedLink; onOpenedDone: ()
       <ThemeOf host={hosts[0]!} />
       {served && <Reload host={hosts[0]!} />}
       {hosts.map((h) => <Push key={h.info.id} host={h} />)}
+      <Presence />
       {hosts.map((h) => <Fragment key={h.info.id}><Starts host={h} /><History host={h} /></Fragment>)}
       <Sync />
       <Frame layout={layout} />
@@ -143,6 +145,13 @@ function Push({ host }: { host: HostRuntime }) {
   const own = useApp().api.browserSignIn ? host.info.id : ''
   const key = useHostState(host, (s) => s.daemon?.vapidPublicKey ?? '')
   useEffect(() => void syncPush(host.client, key, own), [host, key, own])
+  return null
+}
+
+/** While someone is at this computer the hosts keep the phone quiet. */
+function Presence() {
+  const { store } = useApp()
+  useEffect(() => startPresence(() => store.getState().hosts), [store])
   return null
 }
 

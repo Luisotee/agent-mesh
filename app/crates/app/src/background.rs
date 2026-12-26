@@ -22,6 +22,8 @@ use crate::{APP_ID, NAME};
 
 /// The least time between two counts of what waits.
 const RECOUNT: Duration = Duration::from_secs(1);
+/// A question no device has seen by now is shown again (the phone gets it at 10 min).
+const REMIND: Duration = Duration::from_secs(3 * 60);
 /// The tag of the notification of an update.
 const UPDATE: &str = "app-update";
 
@@ -62,6 +64,8 @@ pub struct Background {
     shown: HashMap<String, Shown>,
     /// The agents that waited at the last count, by host.
     asking: HashSet<(String, String)>,
+    /// The notices some device said were seen, by host.
+    seen: HashSet<(String, i64)>,
 }
 
 /// A system notification that may still show, to take back once its notice is read or its question answered.
@@ -153,6 +157,7 @@ impl Background {
             told: String::new(),
             shown: HashMap::new(),
             asking: HashSet::new(),
+            seen: HashSet::new(),
         }
     }
 
@@ -256,7 +261,15 @@ impl Background {
             Event::Activate => self.with_window(|_, _, _| {}, cx),
             Event::Link(link) => self.with_window(|shell, window, cx| shell.offer_link(link, window, cx), cx),
             Event::Notice(notice) => self.notify(notice, cx),
-            Event::Read { host, run, upto, notices } => {
+            Event::Read { host, seen, .. } if !seen.is_empty() => {
+                // Seen is not read: cards and rows stay, but a system notification goes, one that asks included.
+                self.withdraw(|had| had.host == host && seen.contains(&had.seq), cx);
+                if self.seen.len() > 1000 {
+                    self.seen.clear();
+                }
+                self.seen.extend(seen.into_iter().map(|seq| (host.clone(), seq)));
+            }
+            Event::Read { host, run, upto, notices, .. } => {
                 if let Some(shell) = self.window.as_ref().and_then(|(_, shell)| shell.upgrade()) {
                     shell.update(cx, |shell, cx| shell.retract_read(&host, &run, upto, &notices, cx));
                 }
@@ -285,6 +298,10 @@ impl Background {
         }
         let host = self.client.hosts().iter().find(|h| h.id() == notice.host).map(|h| h.state());
         let needs = host.as_ref().is_some_and(|state| bell::asks(state, &notice.kind, &notice.agent));
+        // The phone is held while someone is at a computer: a question nobody has seen is said again here.
+        if needs && host.as_ref().is_some_and(|state| state.setting("app.notify.phone_when_present") != Some(true.into())) {
+            self.remind(&notice, cx);
+        }
         if notice.sound {
             self.client.chime(if needs {
                 Chime::Needs
@@ -300,6 +317,30 @@ impl Background {
             self.targets.insert(tag.clone(), target);
             cx.show_system_notification(SystemNotification { tag: tag.into(), title: notice.title.into(), body: notice.body.into(), actions: Vec::new() });
         }
+    }
+
+    /// After a while, shows a question again with its sound if it still waits and no device has seen it.
+    fn remind(&self, notice: &Notice, cx: &mut Context<Self>) {
+        let (host, agent, seq, sound) = (notice.host.clone(), notice.agent.clone(), notice.seq, notice.sound);
+        let tag = format!("{}:{}", notice.host, notice.tag);
+        let (title, body) = (notice.title.clone(), notice.body.clone());
+        let target = Target { host: host.clone(), agent: agent.clone(), terminal: notice.terminal };
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(REMIND).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.seen.contains(&(host.clone(), seq)) || !this.asking.contains(&(host.clone(), agent.clone())) {
+                    return;
+                }
+                if sound {
+                    this.client.chime(Chime::Needs);
+                }
+                let run = this.client.host(&host).and_then(|h| h.state().agents.get(&agent).map(|a| a.run_id.clone())).unwrap_or_default();
+                this.shown.insert(tag.clone(), Shown { host, agent, run, seq, needs: true });
+                this.targets.insert(tag.clone(), target);
+                cx.show_system_notification(SystemNotification { tag: tag.into(), title: title.into(), body: body.into(), actions: Vec::new() });
+            });
+        })
+        .detach();
     }
 
     /// Takes back the system notifications `gone` picks, where the system allows it.

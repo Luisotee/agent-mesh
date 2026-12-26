@@ -306,7 +306,11 @@ impl Shell {
             _keys: {
                 let me = cx.weak_entity();
                 cx.intercept_keystrokes(move |event, window, cx| {
-                    if me.update(cx, |this, cx| this.shortcut(&event.keystroke, window, cx)).unwrap_or(false) {
+                    let taken = me.update(cx, |this, cx| {
+                        this.touched(window, cx);
+                        this.shortcut(&event.keystroke, window, cx)
+                    });
+                    if taken.unwrap_or(false) {
                         cx.stop_propagation();
                     }
                 })
@@ -394,6 +398,10 @@ impl Shell {
         cx.subscribe_in(&shell.toasts, window, |this, toasts, event, window, cx| match event {
             ToastsEvent::Changed => {
                 this.signs = toasts.read(cx).signs();
+                // A card that comes up where the user just was is seen; one before an empty chair is not.
+                if this.client.touched_within(HERE) {
+                    this.see_cards(window, cx);
+                }
                 cx.notify();
             }
             ToastsEvent::More => this.open_bell(window, cx),
@@ -782,6 +790,29 @@ impl Shell {
     }
 }
 
+/// How long after their last move the user still counts as at the window.
+pub(crate) const HERE: Duration = Duration::from_secs(30);
+
+impl Shell {
+    /// The user did something here.
+    fn touched(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.client.touched();
+        self.see_cards(window, cx);
+    }
+
+    /// Tells the hosts which cards the user has seen: those up while the window is in front and they are at it.
+    fn see_cards(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !window.is_window_active() {
+            return;
+        }
+        for (host, seq) in self.toasts.update(cx, |toasts, _| toasts.take_unseen()) {
+            if let Some(host) = self.client.host(&host) {
+                host.mark_seen(vec![seq]);
+            }
+        }
+    }
+}
+
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
@@ -817,6 +848,9 @@ impl Render for Shell {
             .text_color(cx.theme().foreground)
             .font_family(theme::FONT)
             .track_focus(&self.focus)
+            .on_mouse_move(cx.listener(|this, _, window, cx| this.touched(window, cx)))
+            .capture_any_mouse_down(cx.listener(|this, _, window, cx| this.touched(window, cx)))
+            .on_scroll(cx.listener(|this, _, window, cx| this.touched(window, cx)))
             .child(self.render_top_bar(window, cx))
             .child(
                 h_flex()

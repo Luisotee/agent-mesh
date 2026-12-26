@@ -94,6 +94,7 @@ impl Shell {
             self.bell.before = self.bell.before.take().or_else(|| window.focused(cx).filter(|f| *f != self.bell.focus));
             self.bell.open = Some(Open { at: None, scroll: ScrollHandle::new(), unfolded: HashSet::new() });
             self.read_answers(cx);
+            self.see_bell();
             self.toasts.update(cx, |toasts, cx| toasts.under_bell(true, cx));
             cx.notify();
         }
@@ -120,6 +121,19 @@ impl Shell {
     pub(crate) fn follow_bell(&mut self, cx: &mut Context<Self>) {
         if self.bell.open.is_some() {
             self.read_answers(cx);
+            if self.front && self.client.touched_within(crate::shell::HERE) {
+                self.see_bell();
+            }
+        }
+    }
+
+    /// What the open panel shows has been seen: the phone's notification of it goes.
+    fn see_bell(&self) {
+        let shown = self.bell_lines();
+        for s in &self.hosts {
+            let mut seqs = bell::asking_seqs(&s.state);
+            seqs.extend(shown.new.iter().filter(|l| l.host == s.host.id()).flat_map(|l| l.seqs.iter().copied()));
+            s.host.mark_seen(seqs);
         }
     }
 

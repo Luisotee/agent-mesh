@@ -158,6 +158,8 @@ struct Card {
     /// When it was first drawn, and when it began to leave.
     came: Option<Instant>,
     gone: Option<Instant>,
+    /// The host was told the user saw it.
+    seen: bool,
 }
 
 impl Card {
@@ -259,6 +261,18 @@ impl Toasts {
         out
     }
 
+    /// The notices of the cards on screen that the user has not yet been said to see, by host.
+    pub fn take_unseen(&mut self) -> Vec<(String, i64)> {
+        let mut out = Vec::new();
+        for card in self.cards.iter_mut().filter(|c| !c.seen && c.gone.is_none() && c.came.is_some()) {
+            if let Some(of) = &card.toast.of {
+                card.seen = true;
+                out.push((of.host.clone(), of.seq));
+            }
+        }
+        out
+    }
+
     /// Takes down the cards `gone` picks: what they say was read or answered somewhere else.
     pub fn retract(&mut self, gone: impl Fn(&Of, bool) -> bool, cx: &mut Context<Self>) {
         let now = Instant::now();
@@ -293,7 +307,7 @@ impl Toasts {
             }
             _ => {}
         }
-        let mut card = Card { id: self.next, left: Duration::ZERO, toast, pointed: false, running: false, came: None, gone: None };
+        let mut card = Card { id: self.next, left: Duration::ZERO, toast, pointed: false, running: false, came: None, gone: None, seen: false };
         card.left = card.stays();
         if let Some(at) = same {
             card.came = self.cards.remove(at).came;

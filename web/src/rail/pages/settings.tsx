@@ -24,7 +24,7 @@ import { useLists } from '../use'
 import { openForm } from './form'
 import { Beside, Blank, Btn, Column, Entries, Entry, Group, MenuButton, Page, Pick, Row, RowsSkeleton, Section, tell, usePageHost, useReadOnly, useUnreached } from './kit'
 import { LocalModels } from './local'
-import { PushRow } from './push'
+import { IdleRow, PushRow } from './push'
 import { chooseLanguage, chosenLanguage, en, LANGUAGES, t, tn, tr, currentLanguage } from '@/lang'
 
 /** Settings that do nothing in a browser: a window's own, and the second key of the search, which its row shows. */
@@ -137,6 +137,7 @@ function Part({ host, group, shown, advanced, clis, searching }: { host: HostRun
         <Section key={cut} name={cut < 0 ? tr(group) : tr(TOPICS[cut]![0])}>
           <Group>
             {cut < 0 && group === 'Notifications' && <PushRow host={host} />}
+            {cut < 0 && group === 'Notifications' && <IdleRow />}
             {rows.map((i) => <ItemRows key={i.key} host={host} item={i} />)}
             {cut < 0 && perProject && <PerProject host={host} />}
           </Group>

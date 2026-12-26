@@ -1,7 +1,7 @@
 //! One host the app knows: its state, kept by one task that alone writes it, and the calls that act on it.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Weak};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
@@ -85,6 +85,8 @@ struct Inner {
     retry: Arc<Notify>,
     /// A change of the backlog made here.
     backlog: Notify,
+    /// The notices the host was told are seen.
+    seen: Mutex<HashSet<i64>>,
     stop: [AbortHandle; 2],
 }
 
@@ -156,7 +158,7 @@ impl Host {
         };
         let runtime = &api.runtime;
         let stop = [runtime.spawn(connector.run()).abort_handle(), runtime.spawn(keeper.run(heard, todo)).abort_handle()];
-        Self(Arc::new(Inner { info, api, state, tasks, retry, backlog: Notify::new(), stop }))
+        Self(Arc::new(Inner { info, api, state, tasks, retry, backlog: Notify::new(), seen: Mutex::default(), stop }))
     }
 
     pub(crate) fn downgrade(&self) -> WeakHost {
@@ -286,6 +288,19 @@ impl Host {
         self.update(move |s| s.drop_notices(&seqs));
         if keeps {
             self.send_mark(request);
+        }
+    }
+
+    /// Notes that the user saw these, which stay unread: the phone's notification of them goes. A host that keeps no
+    /// unread list is told nothing.
+    pub fn mark_seen(&self, mut seqs: Vec<i64>) {
+        {
+            // Each once.
+            let mut seen = self.0.seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            seqs.retain(|seq| seen.insert(*seq));
+        }
+        if !seqs.is_empty() && self.watch().borrow().keeps_unread {
+            self.send_mark(MarkReadRequest { seen: seqs, ..Default::default() });
         }
     }
 
@@ -684,7 +699,7 @@ impl Keeper {
                 let _ = self.events.send(Event::Notice(notice));
             }
             Some(Payload::ReadMarked(p)) => {
-                let _ = self.events.send(Event::Read { host: self.host.clone(), run: e.run_id.clone(), upto: p.seq, notices: p.notices.clone() });
+                let _ = self.events.send(Event::Read { host: self.host.clone(), run: e.run_id.clone(), upto: p.seq, notices: p.notices.clone(), seen: p.seen.clone() });
             }
             Some(Payload::AgentSpawned(p)) => {
                 let by_user = e.actor.as_ref().is_some_and(|a| a.class() == ActorClass::Device);

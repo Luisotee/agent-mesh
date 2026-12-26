@@ -113,6 +113,8 @@ fn main() {
             std::process::exit(1);
         }
     };
+    // While someone is at this computer the hosts keep the phone quiet.
+    client.report_presence(APP_ID);
     gpui_kit::application().with_assets(assets::Assets).run(move |cx| {
         if let Err(e) = assets::add_fonts(cx) {
             eprintln!("agent-mesh: the built-in fonts did not load: {e}");
