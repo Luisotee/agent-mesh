@@ -337,7 +337,8 @@ private fun gapsOf(u: GetUsageResponse, cli: String, account: String, lines: Lis
     val named = when (g.window) { "5h" -> Regex("five|hour|\\b5h"); "week" -> Regex("week|seven"); else -> Regex("month") }
     g.cli == cli && g.account == account && lines.none { !it.minor && named.containsMatchIn("${it.label} ${it.title}".lowercase()) }
 }.joinToString(" · ") {
-    val window = when (it.window) { "5h" -> t("5 hours"); "week" -> t("Week"); "month" -> t("Month"); else -> it.window }
+    // The same words as the bars'.
+    val window = when (it.window) { "week" -> "7d"; "month" -> t("Month"); else -> it.window }
     val why = when (it.reason) {
         UsageGapReason.USAGE_GAP_REASON_NO_LIMIT -> t("no limit")
         UsageGapReason.USAGE_GAP_REASON_OFF -> t("off now")
