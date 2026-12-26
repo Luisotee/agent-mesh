@@ -1329,6 +1329,19 @@ service MeshService {
     };
   }
 
+  // A computer says a person is at it (input lately, not locked). While one does, the host holds its pushes to the
+  // other devices until nobody is at a computer, or, for what asks something of the user, until it stayed unseen for
+  // ten minutes (`app.notify.phone_when_present` turns this off). It is a lease of 150 s, said again each half minute, that
+  // ends 10 s after the device's last event stream, and is kept in memory only.
+  rpc SetPresence(SetPresenceRequest) returns (SetPresenceResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: false
+      cli: "presence"
+      summary: "Say whether a person is at this computer, so the phone can wait"
+    };
+  }
+
   // Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
   rpc UnregisterPush(UnregisterPushRequest) returns (UnregisterPushResponse) {
     option (action) = {
@@ -3554,12 +3567,25 @@ message ListRunsResponse {
   repeated Run runs = 1;
 }
 
+message SetPresenceRequest {
+  bool present = 1;
+}
+
+message SetPresenceResponse {}
+
 message MarkReadRequest {
   RequestMeta meta = 1;
   // The run that was read; empty for the notices of every run.
   string run_id = 2;
   // The newest event that was read.
   int64 seq = 3;
+  // Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+  // an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+  repeated int64 notices = 4;
+  // Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+  // their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+  // take back their system notifications; they stay unread.
+  repeated int64 seen = 5;
 }
 
 message MarkReadResponse {
@@ -4062,6 +4088,8 @@ message SendMessageResponse {
   string about_note = 5;
   // For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
   string person_record = 6;
+  // For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+  string note = 7;
 }
 
 // A task held until another task is reported done (`SendMessageRequest.after`).
@@ -4303,7 +4331,15 @@ message SubscribeEventsResponse {
     // A project shell opened or ended (`OpenShell`, a shell's own exit, `CloseShell`). Sent to the live subscribers of a
     // device's token only; ephemeral, like `activity`: a client lists the shells (`ListShells`) when it connects.
     ShellChange shell = 7;
+    // Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+    // (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+    // that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+    PresenceElsewhere elsewhere = 8;
   }
+}
+
+message PresenceElsewhere {
+  bool present = 1;
 }
 
 // A project shell opened (`closed` unset: `shell` is it) or ended and forgotten by the host (`closed`).
@@ -4328,6 +4364,13 @@ message Snapshot {
   repeated Agent agents = 3;
   // The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
   ReadMarked activity_read = 4;
+  // The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+  Unread unread = 5;
+}
+
+// The notices the user has not read yet, oldest first: `Event`s whose payload is a `UserNotice`.
+message Unread {
+  repeated Event notices = 1;
 }
 
 message Resumed {

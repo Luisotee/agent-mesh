@@ -123,4 +123,24 @@ public interface SendMessageResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getPersonRecordBytes();
+
+  /**
+   * <pre>
+   * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @return The note.
+   */
+  java.lang.String getNote();
+  /**
+   * <pre>
+   * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  com.google.protobuf.ByteString
+      getNoteBytes();
 }

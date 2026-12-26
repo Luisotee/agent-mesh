@@ -49,6 +49,7 @@ import dev.agentmesh.android.store.MAX_LOG
 import dev.agentmesh.android.store.applyFrame
 import dev.agentmesh.android.store.applyShell
 import dev.agentmesh.android.store.markedRead
+import dev.agentmesh.android.store.dropNotices
 import dev.agentmesh.android.store.withSettings
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Cursor
@@ -111,6 +112,19 @@ class HostRuntime(
 
     /** What just happened that the user may want to know: live events only (see [noticeFor]). */
     val notices: SharedFlow<Notice> get() = _notices
+
+    /** Whether a person is at a computer, as the host says: this phone's own notifications of it wait, as its pushes do. */
+    @Volatile var elsewhere = false
+        private set
+    private val _left = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Nobody is at a computer any more. */
+    val left: SharedFlow<Unit> get() = _left
+
+    private val _marks = MutableSharedFlow<Pair<String, dev.agentmesh.gen.agentmesh.v1.ReadMarked>>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Read, cleared or seen on some device, live: the run it was, and what. */
+    val marks: SharedFlow<Pair<String, dev.agentmesh.gen.agentmesh.v1.ReadMarked>> get() = _marks
 
     private val _sent = MutableSharedFlow<Message>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -293,9 +307,34 @@ class HostRuntime(
         val had = (if (runId.isEmpty()) s.activityRead else s.runs[runId]?.readSeq) ?: return
         if (seq <= had || s.daemon?.actor?.class_ == dev.agentmesh.gen.agentmesh.v1.ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE) return
         _state.update { it.markedRead(runId, seq) }
+        send { markRead(runId, seq) }
+    }
+
+    /** These notices were opened or cleared: they leave at once, and the host is told when it keeps the list. */
+    fun markNotices(seqs: List<Long>) {
+        if (seqs.isEmpty()) return
+        val keeps = _state.value.unread != null
+        _state.update { it.dropNotices(seqs) }
+        if (keeps && !readOnly()) send { markNotices(seqs) }
+    }
+
+    /** The notices this phone told the host it saw: its own notifications of them stay up. */
+    val saw: MutableSet<Long> = java.util.Collections.synchronizedSet(HashSet())
+
+    /** The user saw these here, without reading them. */
+    fun markSeen(seqs: List<Long>) {
+        if (_state.value.unread == null || readOnly()) return
+        val fresh = seqs.filter { it > 0 && saw.add(it) }
+        if (fresh.isNotEmpty()) send { markSeen(fresh) }
+    }
+
+    private fun readOnly() = _state.value.daemon?.actor?.class_ == dev.agentmesh.gen.agentmesh.v1.ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE
+
+    /** A mark that fails is tried again: a stream that resumes would not correct what shows here. */
+    private fun send(mark: suspend MeshApi.() -> Unit) {
         scope.launch {
             for (wait in listOf(2_000L, 15_000L, 120_000L)) {
-                try { awaitApi().markRead(runId, seq); return@launch } catch (e: CancellationException) { throw e } catch (e: Exception) { log("couldn't mark it read: ${e.message ?: e.javaClass.simpleName}") }
+                try { awaitApi().mark(); return@launch } catch (e: CancellationException) { throw e } catch (e: Exception) { log("couldn't mark it read: ${e.message ?: e.javaClass.simpleName}") }
                 delay(wait)
             }
         }
@@ -792,9 +831,14 @@ class HostRuntime(
     override fun onFrame(frame: Frame) {
         // Straight off the frame, never stored: a reconnect would fold a state flow, and a replay must not re-ask.
         if (frame.hasView()) _viewAsks.tryEmit(frame.view)
+        if (frame.hasElsewhere()) {
+            elsewhere = frame.elsewhere.present
+            if (!elsewhere) _left.tryEmit(Unit)
+        }
         if (frame.hasEvent()) {
             val s = _state.value
             noticeFor(frame.event, now(), s.clockSkewMs)?.let { _notices.tryEmit(it) }
+            if (frame.event.hasReadMarked()) _marks.tryEmit(frame.event.runId to frame.event.readMarked)
             val m = frame.event.messageSent.message
             if (frame.event.hasMessageSent() && m.from.id.isNotEmpty() && now() + s.clockSkewMs - m.createdAt.toMillis() < 10_000) _sent.tryEmit(m)
         }

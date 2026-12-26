@@ -1201,8 +1201,9 @@ func checkClock(v any) error {
 // NotifyEvents are the classes of notice that may notify (app.notify.events); notice.Class maps a notice's kind to one.
 // `stuck` is a prompt, plan or question only the user can answer, or a lead or plain agent in error or gone; `answered` is
 // an agent's turn that ended after the user's own prompt from an app; `notify` is a one-way notification an agent sent the
-// user (`mesh send user --type notify`). The rest are Activity-only until chosen.
-var NotifyEvents = []string{"stuck", "answered", "notify", "report", "exited", "limited", "finished", "ready", "guidance", "experiments"}
+// user (`mesh send user --type notify`), and `workers` the same from a worker whose lead could tell it. The rest are
+// Activity-only until chosen.
+var NotifyEvents = []string{"stuck", "answered", "notify", "report", "exited", "limited", "finished", "ready", "guidance", "experiments", "workers"}
 
 // DefaultNotifyEvents are the ones that notify until the user chooses (docs/apps.md, "Notifications"): the two the user
 // asked for, 2026-12-02, and `notify`, a push an agent asks for on purpose (2026-12-07). Every client follows the host's
@@ -1293,8 +1294,10 @@ func AppLeaves() []Leaf {
 			Summary: "Tell me what happens on this host, on the desktop and on paired phones."},
 		{Key: "app.notify.sound", Label: "Notification sound", Group: GroupNotifications, Type: Bool, Default: true,
 			Summary: "play the system sound with a desktop notification"},
+		{Key: "app.notify.phone_when_present", Label: "Notify my phone while I'm at the computer", Group: GroupNotifications, Type: Bool, Default: false,
+			Summary: "off: while you are at a computer with the desktop app or the web client, your phone's notifications wait; they go when you leave it, or after ten minutes for a question you haven't seen"},
 		{Key: "app.notify.events", Label: "Notify me about", Group: GroupNotifications, Type: Kinds, Default: events, Choices: NotifyEvents,
-			Summary: "Which kinds of notice notify, on the desktop and on paired phones: stuck (an agent at a prompt, a plan or question that only you can answer, a lead in error or gone, a worker its lead has not cleared in notify.stuck_after), answered (an agent's turn ended after your prompt from an app), notify (an agent pushed you a one-way notification: `mesh send user --type notify`), or, not by default, a report or news from a lead, a clean exit, a usage limit, a finished run or agent, a pull request ready to merge where you merge, a change to your guidance. Everything else is only in Activity."},
+			Summary: "Which kinds of notice notify, on the desktop and on paired phones: stuck (an agent at a prompt, a plan or question that only you can answer, a lead in error or gone, a worker its lead has not cleared in notify.stuck_after), answered (an agent's turn ended after your prompt from an app), notify (a lead or an agent with no lead pushed you a one-way notification: `mesh send user --type notify`), or, not by default, a report or news from a lead, a clean exit, a usage limit, a finished run or agent, a pull request ready to merge where you merge, a change to your guidance, workers (a one-way notification from a worker whose run has a lead). Everything else is only in the bell."},
 		{Key: "web.public_url", Label: "Hosted web client address", Group: GroupDelivery, Type: String, Default: "", Advanced: true,
 			Summary:  "The https address of the hosted web client (the browser app that reaches this host through its relay). A browser sign-in code (`mesh pair-browser`, the apps' Sign in a browser) is then also shown as a QR code of a link that opens it there. Empty uses agent-mesh's hosted page while the host uses the hosted relay, and shows the code alone on a host with no page of its own.",
 			Validate: checkPublicURL},

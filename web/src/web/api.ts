@@ -12,6 +12,7 @@ import { pushActive } from './push'
  */
 export function createWebApi(host: WebHost = sameOriginHost(), relayed?: () => string | undefined): PlatformApi {
   const clicks = new Set<(c: NoticeClick) => void>()
+  const shown = new Map<string, { note: Notification; agentId: string }>() // lang:ok: generic type
   // A click on a pushed notification (public-web/sw.js): it reaches an open page as a message, and starts a closed one at
   // ?agent=…&tab=…&daemon=…, read once and taken out of the address. One that arrives before the app listens waits for it.
   let waiting: NoticeClick | undefined
@@ -124,11 +125,23 @@ export function createWebApi(host: WebHost = sameOriginHost(), relayed?: () => s
         // Subscribed to web push: the host pushes this notice too, and the service worker shows it.
         if (pushActive(relayed ? n.hostId : '')) return
         const note = new Notification(n.title, { body: n.body, tag: n.tag, silent: !n.sound })
+        shown.set(n.tag, { note, agentId: n.agentId })
         note.onclick = () => {
           window.focus()
           note.close()
           clicks.forEach((cb) => cb({ hostId: n.hostId, agentId: n.agentId, tab: n.tab }))
         }
+      },
+      retract(gone) {
+        for (const [tag, { note, agentId }] of shown)
+          if (agentId && gone(agentId)) {
+            note.close()
+            shown.delete(tag)
+          }
+        // What the worker showed of a push: the page's registration and, on the hosted page, each host's.
+        void navigator.serviceWorker?.getRegistrations().then(async (regs) => {
+          for (const reg of regs) for (const note of await reg.getNotifications()) if (note.data?.agent && gone(note.data.agent)) note.close()
+        }).catch(() => {})
       },
       setWaiting(count) {
         document.title = count > 0 ? `(${count}) agent-mesh` : 'agent-mesh'

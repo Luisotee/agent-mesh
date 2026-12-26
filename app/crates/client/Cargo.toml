@@ -35,6 +35,14 @@ tokio-tungstenite = { version = "0.29", default-features = false, features = ["h
 webpki-roots = "1"
 url = "2"
 
+# The session's idle time, lock and notification service (`presence.rs`): the crates GPUI and the tray already build.
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.13", features = ["screensaver"] }
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+
+[target.'cfg(windows)'.dependencies]
+winsafe = { version = "0.0.29", features = ["advapi", "user"] }
+
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 cpal = "0.18"
 

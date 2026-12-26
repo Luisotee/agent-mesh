@@ -83,6 +83,11 @@ export interface HostState {
   olderFailed?: boolean
   /** The newest notice the user has read, on any of their devices; none from a host that doesn't keep it. */
   activityRead?: bigint
+  /** The notices the host keeps unread, oldest first; none from a host that doesn't keep the list, where what was read or cleared here is in `hidden`. */
+  unread?: ActivityItem[]
+  /** A person is at a computer other than this device (live only). */
+  elsewhere?: boolean
+  hidden?: Record<string, true>
   /** The settings the user or the Operator changed, oldest first, at most `MAX_CHANGES`. */
   changes: SettingChange[]
   cursor?: Cursor
@@ -98,6 +103,8 @@ export interface ActivityItem {
 }
 
 export const MAX_ACTIVITY = 200
+/** The most unread notices kept, as the host keeps them. */
+const MAX_UNREAD = 500
 
 export interface SettingChange {
   seq: bigint
@@ -148,6 +155,7 @@ export function dropRun(s: HostState, runId: string): HostState {
     messageLoad: without(s.messageLoad, (id) => id === runId),
     prompts: without(s.prompts, (id) => gone.has(id)),
     pullRequests: without(s.pullRequests, (id) => gone.has(id)),
+    unread: s.unread && only(s.unread, (i) => !gone.has(i.notice.agentId)),
     waiting: s.waiting.filter((w) => w.runId !== runId),
     waitingAll: s.waitingAll.filter((w) => w.runId !== runId),
     permissions: s.permissions.filter((p) => p.runId !== runId),
@@ -164,6 +172,7 @@ export function dropAgents(s: HostState, gone: Set<string>): HostState {
     messages: without(s.messages, (_, m) => gone.has(m.from?.id ?? '') || gone.has(m.toId)),
     prompts: without(s.prompts, (id) => gone.has(id)),
     pullRequests: without(s.pullRequests, (id) => gone.has(id)),
+    unread: s.unread && only(s.unread, (i) => !gone.has(i.notice.agentId)),
     waiting: s.waiting.filter((w) => !gone.has(w.agentId)),
     waitingAll: s.waitingAll.filter((w) => !gone.has(w.agentId)),
     permissions: s.permissions.filter((p) => !gone.has(p.agentId)),
@@ -198,7 +207,7 @@ export function applyFrame(s: HostState, frame: Frame): HostState {
       const messageLoad = Object.fromEntries(Object.entries(s.messageLoad).filter(([id]) => id in runs))
       // The queues of agents the host no longer has go; the others are listed again by the views that show them.
       const prompts = Object.fromEntries(Object.entries(s.prompts).filter(([id]) => id in agents))
-      return { ...s, synced: true, runs, agents, messages, messageLoad, prompts, snapshots: s.snapshots + 1, closedRead: false, activityRead: frame.value.activityRead?.seq, cursor: frame.value.cursor }
+      return { ...s, synced: true, runs, agents, messages, messageLoad, prompts, snapshots: s.snapshots + 1, closedRead: false, activityRead: frame.value.activityRead?.seq, unread: frame.value.unread?.notices.flatMap((e) => (e.payload.case === 'userNotice' ? [{ seq: e.seq, at: msOf(e.time), notice: e.payload.value }] : [])), cursor: frame.value.cursor }
     }
     case 'resumed':
       return { ...s, synced: true }
@@ -207,6 +216,8 @@ export function applyFrame(s: HostState, frame: Frame): HostState {
       const { agentId, detail, time } = frame.value
       return withAgent(s, agentId, (a) => (a.state === AgentState.WORKING ? { ...a, stateDetail: detail, lastActivity: time ?? a.lastActivity } : a))
     }
+    case 'elsewhere':
+      return { ...s, elsewhere: frame.value.present }
     case 'event':
       return applyEvent(s, frame.value)
     default:
@@ -218,7 +229,7 @@ function applyEvent(s: HostState, e: Event): HostState {
   const cursor: Cursor = { $typeName: 'agentmesh.v1.Cursor', generation: e.generation, seq: e.seq }
   // What is new for the user and what they read change nothing a view reads again.
   if (e.payload.case === 'runNews') return withRun({ ...s, cursor }, e.runId, (r) => ({ ...r, newsSeq: e.seq }))
-  if (e.payload.case === 'readMarked') return markedRead({ ...s, cursor }, e.runId, e.payload.value.seq)
+  if (e.payload.case === 'readMarked') return e.payload.value.notices.length > 0 ? dropNotices({ ...s, cursor }, e.payload.value.notices) : markedRead({ ...s, cursor }, e.runId, e.payload.value.seq)
   // Every event of a run may change its overview (an agent's state, a plan, a report, a pull request): an open overview
   // reads it again, debounced, when this moves (never on a timer).
   const next: HostState = e.runId ? { ...s, cursor, runEpoch: { ...s.runEpoch, [e.runId]: (s.runEpoch[e.runId] ?? 0) + 1 } } : { ...s, cursor }
@@ -236,7 +247,8 @@ function applyEvent(s: HostState, e: Event): HostState {
       // A later notice with the same tag replaces the earlier one (a decision or expiry clears the pending ask).
       const tag = p.value.tag
       const kept = tag ? s.activity.filter((i) => i.notice.tag !== tag) : s.activity
-      return { ...next, activity: [...kept, { seq: e.seq, at, notice: p.value }].slice(-MAX_ACTIVITY) }
+      const item = { seq: e.seq, at, notice: p.value }
+      return { ...next, activity: [...kept, item].slice(-MAX_ACTIVITY), unread: s.unread && keptUnread(s.unread, item) }
     }
     case 'messageDelivered': {
       const m = s.messages[p.value.messageId]
@@ -452,11 +464,39 @@ function withRun(s: HostState, id: string, change: (r: Run) => Run): HostState {
   return r ? { ...s, runs: { ...s.runs, [id]: change(r) } } : s
 }
 
-/** The user has read up to `seq`: of a run or, with none, of the notices. It only moves forward. */
+/** The user has read up to `seq`: of a run, its notices with it, or, with none, of the notices (an older app's mark). It only moves forward. */
 export function markedRead(s: HostState, runId: string, seq: bigint): HostState {
   if (!runId) return s.activityRead !== undefined && seq > s.activityRead ? { ...s, activityRead: seq } : s
-  return (s.runs[runId]?.readSeq ?? seq) < seq ? withRun(s, runId, (r) => ({ ...r, readSeq: seq })) : s
+  const unread = s.unread && only(s.unread, (i) => i.seq > seq || s.agents[i.notice.agentId]?.runId !== runId)
+  const next = unread === s.unread ? s : { ...s, unread }
+  return (s.runs[runId]?.readSeq ?? seq) < seq ? withRun(next, runId, (r) => ({ ...r, readSeq: seq })) : next
 }
+
+const only = (list: ActivityItem[], keep: (i: ActivityItem) => boolean) => (list.every(keep) ? list : list.filter(keep))
+
+/** The host's rule for its list: a tag that is not its agent's own names one thing, whose earlier word goes. */
+function keptUnread(list: ActivityItem[], item: ActivityItem): ActivityItem[] {
+  const { tag, agentId, kept } = item.notice
+  const rest = tag && tag !== agentId ? only(list, (i) => i.notice.tag !== tag) : list
+  return kept ? [...rest, item].slice(-MAX_UNREAD) : rest
+}
+
+/** These notices were read or cleared. */
+export function dropNotices(s: HostState, seqs: bigint[]): HostState {
+  const gone = new Set(seqs)
+  if (s.unread) return { ...s, unread: only(s.unread, (i) => !gone.has(i.seq)) }
+  return { ...s, hidden: { ...s.hidden, ...Object.fromEntries(seqs.map((q) => [String(q), true as const])) } }
+}
+
+const ASKS = new Set(['input', 'plan', 'question'])
+/** What the user was told and has not read or cleared, oldest first. A host that keeps no list is read from what it told and how far the user has read. */
+export function news(s: HostState): ActivityItem[] {
+  if (s.unread) return s.unread
+  const since = s.activityRead
+  if (since === undefined) return NONE
+  return s.activity.filter((i) => i.seq > since && i.notice.forUser && !ASKS.has(i.notice.kind) && !s.hidden?.[String(i.seq)] && (s.runs[s.agents[i.notice.agentId]?.runId ?? '']?.readSeq ?? 0n) < i.seq)
+}
+const NONE: ActivityItem[] = []
 
 function withAgent(s: HostState, id: string, change: (a: Agent) => Agent): HostState {
   const a = s.agents[id]

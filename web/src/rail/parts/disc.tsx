@@ -1,6 +1,7 @@
 import { Check, Clock, Cog, Moon, Pause, Square, X, type LucideIcon } from 'lucide-react'
 import type { AgentStep } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
+import type { Sign } from '../cards'
 import type { Project } from '../lists'
 import { BADGE_WORD, projectIcon, toneStyle, type Badge, type Status } from '../look'
 import { Glyph, StepRing, useActs } from './activity'
@@ -75,9 +76,25 @@ export function Count({ n, className }: { n: number; className?: string }) {
 /** Something new for the user, in what nothing waits for them. */
 export const NewDot = ({ className }: { className?: string }) => <span role="img" aria-label={t('New for you')} title={t('New for you')} className={cn('size-2 shrink-0 rounded-full bg-foreground', className)} />
 
-interface Marks { size: number; unread?: boolean; className?: string } // lang:ok: type
-/** Something new in what nothing of it asks; what its leads are at is on the badges under it. */
-const Mark = ({ unread }: Marks) => (unread ? <NewDot className="absolute -top-1 -right-1 size-3 ring-3 ring-background" /> : null)
+interface Marks { size: number; unread?: boolean; sign?: Sign; className?: string } // lang:ok: type
+/** Something new in what nothing of it asks; what its leads are at is on the badges under it. While a card of its is up, the tile speaks instead. */
+const Mark = ({ unread, sign }: Marks) => (sign ? <Says sign={sign} /> : unread ? <NewDot className="absolute -top-1 -right-1 size-3 ring-3 ring-background" /> : null)
+
+const SAYS: Record<Sign, { color: string; ink: string; path: string }> = {
+  asks: { color: 'text-state-needs', ink: 'text-onneed', path: 'M10 7.8a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.8-1.1 1.7M12.5 15.2h.01' },
+  failed: { color: 'text-destructive', ink: 'text-destructive-foreground', path: 'M12.5 6.2v5.6M12.5 15.2h.01' },
+  news: { color: 'text-foreground', ink: 'text-background', path: 'M8 10.5h.01M12.5 10.5h.01M17 10.5h.01' },
+}
+/** A speech bubble at a tile's upper right, its tail towards the tile: it pops out once and stands. */
+export function Says({ sign, className }: { sign: Sign; className?: string }) {
+  const { color, ink, path } = SAYS[sign]
+  return (
+    <span aria-hidden className={cn('absolute -top-2.5 -right-3 z-10 size-6 origin-bottom-left animate-say motion-reduce:animate-none', className)}>
+      <svg viewBox="0 0 24 24" className={cn('size-6', color)} fill="currentColor"><path d="M8 1.5h9a6 6 0 0 1 6 6V13a6 6 0 0 1-6 6H9l-7.5 4.5L3.6 17A6 6 0 0 1 2 13V7.5a6 6 0 0 1 6-6z" /></svg>
+      <svg viewBox="0 0 24 24" className={cn('absolute inset-0 size-6', ink)} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
+    </span>
+  )
+}
 
 /** A super project folded to one tile: its repos' icons, or only their colours when there are many. */
 export function GroupTile({ project: p, projects, ...marks }: Marks & { project: Project; projects: Project[] }) {

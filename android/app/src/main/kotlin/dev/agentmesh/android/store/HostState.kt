@@ -39,6 +39,20 @@ data class LogLine(val atMs: Long, val text: String)
 data class ActivityItem(val seq: Long, val atMs: Long, val notice: dev.agentmesh.gen.agentmesh.v1.UserNotice)
 
 const val MAX_ACTIVITY = 200
+const val MAX_UNREAD = 500
+
+/** The host's unread list with a new notice: one with its own tag replaces the earlier (an agent's id as tag keeps them all). */
+private fun keptUnread(list: List<ActivityItem>, item: ActivityItem): List<ActivityItem> {
+    val tag = item.notice.tag
+    val rest = if (tag.isNotEmpty() && tag != item.notice.agentId) list.filter { it.notice.tag != tag } else list
+    return if (item.notice.kept) (rest + item).takeLast(MAX_UNREAD) else rest
+}
+
+/** These notices were read or cleared. */
+fun HostState.dropNotices(seqs: Collection<Long>): HostState {
+    val gone = seqs.toHashSet()
+    return unread?.let { list -> copy(unread = list.filterNot { it.seq in gone }) } ?: copy(hidden = hidden + gone)
+}
 
 /** One host as the app knows it: what its snapshot and event stream said, and the state of the connection. */
 data class HostState(
@@ -102,6 +116,10 @@ data class HostState(
      * that were for the user and the ones that only informed. Kept as they arrive on this connection (a snapshot keeps them).
      */
     val activity: List<ActivityItem> = emptyList(),
+    /** The notices for the user that the host keeps until they are opened or cleared, oldest first; null from a host that keeps no list. */
+    val unread: List<ActivityItem>? = null,
+    /** What was opened or cleared here, of a host that keeps no list. */
+    val hidden: Set<Long> = emptySet(),
     /**
      * The host's project shells (`ListShells`, read after a snapshot) kept by `ShellChange` frames: null until the host
      * answered. An ended shell stays, marked exited, until the next listing: a screen showing it keeps its last output.
@@ -151,6 +169,7 @@ fun applyFrame(s: HostState, frame: Frame): HostState = when (frame.frameCase) {
             messagesLoaded = s.messagesLoaded.filterTo(HashSet()) { it in runs }, messagesFailed = s.messagesFailed.filterTo(HashSet()) { it in runs },
             earlyDeliveries = emptyMap(), cursor = snap.cursor, prompts = s.prompts.filterKeys { it in agents }, snapshots = s.snapshots + 1,
             activityRead = if (snap.hasActivityRead()) snap.activityRead.seq else null,
+            unread = if (snap.hasUnread()) snap.unread.noticesList.map { ActivityItem(it.seq, if (it.hasTime()) it.time.toMillis() else 0L, it.userNotice) } else null,
             // What was typed or taken back before the snapshot may have been requeued since, so the ids are forgotten, and a
             // listing asked before it is stale (the screens list again after a snapshot).
             promptsDone = emptySet(), promptTouch = s.promptTouch.filterKeys { it in agents }.mapValues { it.value + 1 },
@@ -186,8 +205,10 @@ fun applyShell(s: HostState, c: dev.agentmesh.gen.agentmesh.v1.ShellChange): Hos
 /** The user has read up to [seq]: of a run, or, with none, of the notices. It only moves forward. */
 fun HostState.markedRead(runId: String, seq: Long): HostState {
     if (runId.isEmpty()) return copy(activityRead = activityRead?.coerceAtLeast(seq))
-    val run = runs[runId]?.takeIf { it.readSeq < seq } ?: return this
-    return copy(runs = runs + (runId to run.toBuilder().setReadSeq(seq).build()))
+    // A lead's chat on screen reads its run's notices with its news.
+    val left = unread?.filter { it.seq > seq || agents[it.notice.agentId]?.runId != runId }
+    val run = runs[runId]?.takeIf { it.readSeq < seq } ?: return if (left == null || left.size == unread.size) this else copy(unread = left)
+    return copy(unread = left, runs = runs + (runId to run.toBuilder().setReadSeq(seq).build()))
 }
 
 private fun applyEvent(s: HostState, e: Event): HostState {
@@ -199,6 +220,14 @@ private fun applyEvent(s: HostState, e: Event): HostState {
         runEpoch = if (e.runId.isNotEmpty() && !e.hasRunNews() && !e.hasReadMarked()) s.runEpoch + (e.runId to ((s.runEpoch[e.runId] ?: 0) + 1)) else s.runEpoch,
     )
     return when (e.payloadCase) {
+        // Something new for the user in this run: its white dot.
+        Event.PayloadCase.RUN_NEWS -> next.runs[e.runId]?.let { next.copy(runs = next.runs + (e.runId to it.toBuilder().setNewsSeq(e.seq).build())) } ?: next
+        // Read or cleared on some device. What was only seen stays.
+        Event.PayloadCase.READ_MARKED -> when {
+            e.readMarked.seenCount > 0 -> next
+            e.readMarked.noticesCount > 0 -> next.dropNotices(e.readMarked.noticesList)
+            else -> next.markedRead(e.runId, e.readMarked.seq)
+        }
         // A run that starts while we listen has no history before this event: everything said in it comes as events,
         // so there is nothing for the loader to fetch and its messages are complete as they arrive.
         Event.PayloadCase.RUN_STARTED -> if (e.runStarted.hasRun()) {
@@ -323,7 +352,8 @@ private fun applyEvent(s: HostState, e: Event): HostState {
         else {
             val tag = e.userNotice.tag
             val kept = if (tag.isEmpty()) s.activity else s.activity.filter { it.notice.tag != tag }
-            next.copy(activity = (kept + ActivityItem(e.seq, if (e.hasTime()) e.time.toMillis() else 0L, e.userNotice)).takeLast(MAX_ACTIVITY))
+            val item = ActivityItem(e.seq, if (e.hasTime()) e.time.toMillis() else 0L, e.userNotice)
+            next.copy(activity = (kept + item).takeLast(MAX_ACTIVITY), unread = s.unread?.let { keptUnread(it, item) })
         }
         // The chat's queue: a prompt joins it, and leaves it once typed or taken back.
         Event.PayloadCase.PROMPT_QUEUED -> if (e.promptQueued.hasPrompt()) {

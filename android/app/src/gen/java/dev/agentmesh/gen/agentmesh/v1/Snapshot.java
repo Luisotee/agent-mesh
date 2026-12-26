@@ -321,6 +321,73 @@ public  final class Snapshot extends
     bitField0_ = (bitField0_ & ~0x00000002);
   }
 
+  public static final int UNREAD_FIELD_NUMBER = 5;
+  private dev.agentmesh.gen.agentmesh.v1.Unread unread_;
+  /**
+   * <pre>
+   * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+   */
+  @java.lang.Override
+  public boolean hasUnread() {
+    return ((bitField0_ & 0x00000004) != 0);
+  }
+  /**
+   * <pre>
+   * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.Unread getUnread() {
+    return unread_ == null ? dev.agentmesh.gen.agentmesh.v1.Unread.getDefaultInstance() : unread_;
+  }
+  /**
+   * <pre>
+   * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+   */
+  private void setUnread(dev.agentmesh.gen.agentmesh.v1.Unread value) {
+    java.util.Objects.requireNonNull(value);
+    unread_ = value;
+    bitField0_ |= 0x00000004;
+  }
+  /**
+   * <pre>
+   * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeUnread(dev.agentmesh.gen.agentmesh.v1.Unread value) {
+    java.util.Objects.requireNonNull(value);
+    if (unread_ != null &&
+        unread_ != dev.agentmesh.gen.agentmesh.v1.Unread.getDefaultInstance()) {
+      unread_ =
+        dev.agentmesh.gen.agentmesh.v1.Unread.newBuilder(unread_).mergeFrom(value).buildPartial();
+    } else {
+      unread_ = value;
+    }
+    bitField0_ |= 0x00000004;
+  }
+  /**
+   * <pre>
+   * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+   */
+  private void clearUnread() {
+    unread_ = null;
+    bitField0_ = (bitField0_ & ~0x00000004);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Snapshot parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -740,6 +807,77 @@ public  final class Snapshot extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+     */
+    @java.lang.Override
+    public boolean hasUnread() {
+      return instance.hasUnread();
+    }
+    /**
+     * <pre>
+     * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.Unread getUnread() {
+      return instance.getUnread();
+    }
+    /**
+     * <pre>
+     * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+     */
+    public Builder setUnread(dev.agentmesh.gen.agentmesh.v1.Unread value) {
+      copyOnWrite();
+      instance.setUnread(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+     */
+    public Builder setUnread(
+        dev.agentmesh.gen.agentmesh.v1.Unread.Builder builderForValue) {
+      copyOnWrite();
+      instance.setUnread(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+     */
+    public Builder mergeUnread(dev.agentmesh.gen.agentmesh.v1.Unread value) {
+      copyOnWrite();
+      instance.mergeUnread(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+     */
+    public Builder clearUnread() {  copyOnWrite();
+      instance.clearUnread();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Snapshot)
   }
   @java.lang.Override
@@ -763,10 +901,11 @@ public  final class Snapshot extends
             "agents_",
             dev.agentmesh.gen.agentmesh.v1.Agent.class,
             "activityRead_",
+            "unread_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0002\u0000\u0001\u1009\u0000\u0002" +
-              "\u001b\u0003\u001b\u0004\u1009\u0001";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0002\u0000\u0001\u1009\u0000\u0002" +
+              "\u001b\u0003\u001b\u0004\u1009\u0001\u0005\u1009\u0002";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

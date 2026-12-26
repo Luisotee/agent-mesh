@@ -1214,10 +1214,16 @@ pub struct RunNews {
 }
 /// The user has read up to `seq`: of the event's run (`Run.read_seq`), or, with no run, of the notices of every run
 /// (`Snapshot.activity_read`).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ReadMarked {
     #[prost(int64, tag = "1")]
     pub seq: i64,
+    /// These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+    #[prost(int64, repeated, tag = "2")]
+    pub notices: ::prost::alloc::vec::Vec<i64>,
+    /// These were seen on a device, not read: they stay unread; a system notification of them is taken back.
+    #[prost(int64, repeated, tag = "3")]
+    pub seen: ::prost::alloc::vec::Vec<i64>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct AgentStepChanged {
@@ -1406,6 +1412,10 @@ pub struct UserNotice {
     /// notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
     #[prost(bool, tag = "8")]
     pub notify: bool,
+    /// The host keeps it unread (`Snapshot.unread`) until the user reads or clears it. What waits on the user (input, plan,
+    /// question) is not kept here: `ListWaiting` has it.
+    #[prost(bool, tag = "9")]
+    pub kept: bool,
 }
 /// An agent was archived: its worktree removed, its branch kept (`ArchiveAgent`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -8531,6 +8541,14 @@ pub struct ListRunsResponse {
     #[prost(message, repeated, tag = "1")]
     pub runs: ::prost::alloc::vec::Vec<Run>,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetPresenceRequest {
+    #[prost(bool, tag = "1")]
+    pub present: bool,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetPresenceResponse {
+}
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct MarkReadRequest {
     #[prost(message, optional, tag = "1")]
@@ -8541,6 +8559,15 @@ pub struct MarkReadRequest {
     /// The newest event that was read.
     #[prost(int64, tag = "3")]
     pub seq: i64,
+    /// Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+    /// an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+    #[prost(int64, repeated, tag = "4")]
+    pub notices: ::prost::alloc::vec::Vec<i64>,
+    /// Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+    /// their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+    /// take back their system notifications; they stay unread.
+    #[prost(int64, repeated, tag = "5")]
+    pub seen: ::prost::alloc::vec::Vec<i64>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct MarkReadResponse {
@@ -9168,6 +9195,9 @@ pub struct SendMessageResponse {
     /// For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
     #[prost(string, tag = "6")]
     pub person_record: ::prost::alloc::string::String,
+    /// For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+    #[prost(string, tag = "7")]
+    pub note: ::prost::alloc::string::String,
 }
 /// A task held until another task is reported done (`SendMessageRequest.after`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -9453,7 +9483,7 @@ pub struct SubscribeEventsRequest {
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SubscribeEventsResponse {
-    #[prost(oneof = "subscribe_events_response::Frame", tags = "1, 2, 3, 4, 5, 6, 7")]
+    #[prost(oneof = "subscribe_events_response::Frame", tags = "1, 2, 3, 4, 5, 6, 7, 8")]
     pub frame: ::core::option::Option<subscribe_events_response::Frame>,
 }
 /// Nested message and enum types in `SubscribeEventsResponse`.
@@ -9483,7 +9513,17 @@ pub mod subscribe_events_response {
         /// device's token only; ephemeral, like `activity`: a client lists the shells (`ListShells`) when it connects.
         #[prost(message, tag = "7")]
         Shell(super::ShellChange),
+        /// Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+        /// (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+        /// that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+        #[prost(message, tag = "8")]
+        Elsewhere(super::PresenceElsewhere),
     }
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PresenceElsewhere {
+    #[prost(bool, tag = "1")]
+    pub present: bool,
 }
 /// A project shell opened (`closed` unset: `shell` is it) or ended and forgotten by the host (`closed`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -9518,6 +9558,15 @@ pub struct Snapshot {
     /// The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
     #[prost(message, optional, tag = "4")]
     pub activity_read: ::core::option::Option<ReadMarked>,
+    /// The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+    #[prost(message, optional, tag = "5")]
+    pub unread: ::core::option::Option<Unread>,
+}
+/// The notices the user has not read yet, oldest first: `Event`s whose payload is a `UserNotice`.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Unread {
+    #[prost(message, repeated, tag = "1")]
+    pub notices: ::prost::alloc::vec::Vec<Event>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Resumed {
@@ -13216,6 +13265,13 @@ impl crate::rpc::Mesh {
     pub fn register_push(&self, mut request: RegisterPushRequest) -> crate::rpc::Call<RegisterPushResponse> {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("RegisterPush", &request)
+    }
+    /// A computer says a person is at it (input lately, not locked). While one does, the host holds its pushes to the
+    /// other devices until nobody is at a computer, or, for what asks something of the user, until it stayed unseen for
+    /// ten minutes (`app.notify.phone_when_present` turns this off). It is a lease of 150 s, said again each half minute, that
+    /// ends 10 s after the device's last event stream, and is kept in memory only.
+    pub fn set_presence(&self, request: SetPresenceRequest) -> crate::rpc::Call<SetPresenceResponse> {
+        self.unary("SetPresence", &request)
     }
     /// Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
     pub fn unregister_push(&self, mut request: UnregisterPushRequest) -> crate::rpc::Call<UnregisterPushResponse> {

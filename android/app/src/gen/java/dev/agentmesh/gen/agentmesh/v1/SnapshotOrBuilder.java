@@ -67,4 +67,23 @@ public interface SnapshotOrBuilder extends
    * @return The activityRead.
    */
   dev.agentmesh.gen.agentmesh.v1.ReadMarked getActivityRead();
+
+  /**
+   * <pre>
+   * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+   * @return Whether the unread field is set.
+   */
+  boolean hasUnread();
+  /**
+   * <pre>
+   * The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Unread unread = 5 [json_name = "unread"];</code>
+   * @return The unread.
+   */
+  dev.agentmesh.gen.agentmesh.v1.Unread getUnread();
 }

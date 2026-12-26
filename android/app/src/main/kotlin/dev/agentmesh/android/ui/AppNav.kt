@@ -349,7 +349,7 @@ private fun Routed(
         }
         composable(Routes.ADD) { HostFormScreen(null) { nav.popBackStack() } }
         composable(Routes.EDIT) { HostFormScreen(it.arguments?.getString("id")) { nav.popBackStack() } }
-        composable(Routes.ACTIVITY) { ActivityScreen(onBack = { nav.popBackStack() }, onOpen = { h, a, t -> openAgent(h, a, t) }) }
+        composable(Routes.ACTIVITY) { CompositionLocalProvider(LocalProjects provides model.tabs.byKey) { ActivityScreen(onBack = { nav.popBackStack() }, onOpen = { h, a, t -> openAgent(h, a, t) }) } }
         composable(Routes.SETTINGS) { DeviceSettingsScreen(
             onBack = { nav.popBackStack() },
             HostActions(

@@ -1,7 +1,8 @@
-import { BellRing } from 'lucide-react'
+import { BellRing, MonitorSmartphone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useApp, useHostState } from '@/context'
 import type { HostRuntime } from '@/model'
+import { askIdle, idleAccess, type IdleAccess } from '@/web/presence'
 import { disablePush, enablePush, pushState, sendTestPush, type PushState } from '@/web/push'
 import { Btn, Row, useAct } from './kit'
 import { en, t, tr } from '@/lang'
@@ -32,6 +33,27 @@ export function PushRow({ host }: { host: HostRuntime }) {
           ? <><Btn disabled={busy} onClick={() => run(() => sendTestPush(host.client), t('A test notification was sent'))}>{t('Send a test')}</Btn><Btn disabled={busy} onClick={() => run(() => disablePush(host.client, key, own))}>{t('Turn off')}</Btn></>
           : <Btn disabled={busy || state !== 'off' || !key} onClick={() => run(() => enablePush(host.client, key, own))}>{t('Turn on')}</Btn>
       }
+    />
+  )
+}
+
+/**
+ * Lets the browser say the user is at the computer while the page is behind, so the phone waits. Asked only by this
+ * button, and nothing where the browser can't.
+ */
+export function IdleRow() {
+  const [access, setAccess] = useState<IdleAccess>('unsupported') // lang:ok: type
+  const { busy, act } = useAct()
+  const look = () => void idleAccess().then(setAccess)
+  useEffect(look, [])
+  if (access === 'unsupported' || !matchMedia('(pointer: fine)').matches) return null // lang:ok: a media query
+  return (
+    <Row
+      icon={MonitorSmartphone}
+      name={t('Notice when I am at this computer')}
+      lines={[t('Your phone then waits while you work in other programs too. The host is told only that you are here.')]}
+      wrong={access === 'denied' ? t('Blocked for this site: allow it in the browser’s settings.') : undefined}
+      actions={access === 'granted' ? <span className="text-sm text-muted-foreground">{t('On')}</span> : <Btn disabled={busy || access === 'denied'} onClick={() => act(() => askIdle().finally(look))}>{t('Turn on')}</Btn>}
     />
   )
 }

@@ -282,6 +282,8 @@ const (
 	// MeshServiceRegisterPushProcedure is the fully-qualified name of the MeshService's RegisterPush
 	// RPC.
 	MeshServiceRegisterPushProcedure = "/agentmesh.v1.MeshService/RegisterPush"
+	// MeshServiceSetPresenceProcedure is the fully-qualified name of the MeshService's SetPresence RPC.
+	MeshServiceSetPresenceProcedure = "/agentmesh.v1.MeshService/SetPresence"
 	// MeshServiceUnregisterPushProcedure is the fully-qualified name of the MeshService's
 	// UnregisterPush RPC.
 	MeshServiceUnregisterPushProcedure = "/agentmesh.v1.MeshService/UnregisterPush"
@@ -933,6 +935,11 @@ type MeshServiceClient interface {
 	// closed. One endpoint per device: a new one replaces the old, and an endpoint another device held moves here.
 	// A device registers only itself; revoking the device deletes it.
 	RegisterPush(context.Context, *connect.Request[v1.RegisterPushRequest]) (*connect.Response[v1.RegisterPushResponse], error)
+	// A computer says a person is at it (input lately, not locked). While one does, the host holds its pushes to the
+	// other devices until nobody is at a computer, or, for what asks something of the user, until it stayed unseen for
+	// ten minutes (`app.notify.phone_when_present` turns this off). It is a lease of 150 s, said again each half minute, that
+	// ends 10 s after the device's last event stream, and is kept in memory only.
+	SetPresence(context.Context, *connect.Request[v1.SetPresenceRequest]) (*connect.Response[v1.SetPresenceResponse], error)
 	// Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
 	UnregisterPush(context.Context, *connect.Request[v1.UnregisterPushRequest]) (*connect.Response[v1.UnregisterPushResponse], error)
 	// Send a test notification to a device's push endpoint: the caller's own, or (the host's own device only)
@@ -1896,6 +1903,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("RegisterPush")),
 			connect.WithClientOptions(opts...),
 		),
+		setPresence: connect.NewClient[v1.SetPresenceRequest, v1.SetPresenceResponse](
+			httpClient,
+			baseURL+MeshServiceSetPresenceProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetPresence")),
+			connect.WithClientOptions(opts...),
+		),
 		unregisterPush: connect.NewClient[v1.UnregisterPushRequest, v1.UnregisterPushResponse](
 			httpClient,
 			baseURL+MeshServiceUnregisterPushProcedure,
@@ -2784,6 +2797,7 @@ type meshServiceClient struct {
 	revokeDevice           *connect.Client[v1.RevokeDeviceRequest, v1.RevokeDeviceResponse]
 	revokeSelf             *connect.Client[v1.RevokeSelfRequest, v1.RevokeSelfResponse]
 	registerPush           *connect.Client[v1.RegisterPushRequest, v1.RegisterPushResponse]
+	setPresence            *connect.Client[v1.SetPresenceRequest, v1.SetPresenceResponse]
 	unregisterPush         *connect.Client[v1.UnregisterPushRequest, v1.UnregisterPushResponse]
 	testPush               *connect.Client[v1.TestPushRequest, v1.TestPushResponse]
 	startSetup             *connect.Client[v1.StartSetupRequest, v1.StartSetupResponse]
@@ -3400,6 +3414,11 @@ func (c *meshServiceClient) RevokeSelf(ctx context.Context, req *connect.Request
 // RegisterPush calls agentmesh.v1.MeshService.RegisterPush.
 func (c *meshServiceClient) RegisterPush(ctx context.Context, req *connect.Request[v1.RegisterPushRequest]) (*connect.Response[v1.RegisterPushResponse], error) {
 	return c.registerPush.CallUnary(ctx, req)
+}
+
+// SetPresence calls agentmesh.v1.MeshService.SetPresence.
+func (c *meshServiceClient) SetPresence(ctx context.Context, req *connect.Request[v1.SetPresenceRequest]) (*connect.Response[v1.SetPresenceResponse], error) {
+	return c.setPresence.CallUnary(ctx, req)
 }
 
 // UnregisterPush calls agentmesh.v1.MeshService.UnregisterPush.
@@ -4366,6 +4385,11 @@ type MeshServiceHandler interface {
 	// closed. One endpoint per device: a new one replaces the old, and an endpoint another device held moves here.
 	// A device registers only itself; revoking the device deletes it.
 	RegisterPush(context.Context, *connect.Request[v1.RegisterPushRequest]) (*connect.Response[v1.RegisterPushResponse], error)
+	// A computer says a person is at it (input lately, not locked). While one does, the host holds its pushes to the
+	// other devices until nobody is at a computer, or, for what asks something of the user, until it stayed unseen for
+	// ten minutes (`app.notify.phone_when_present` turns this off). It is a lease of 150 s, said again each half minute, that
+	// ends 10 s after the device's last event stream, and is kept in memory only.
+	SetPresence(context.Context, *connect.Request[v1.SetPresenceRequest]) (*connect.Response[v1.SetPresenceResponse], error)
 	// Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
 	UnregisterPush(context.Context, *connect.Request[v1.UnregisterPushRequest]) (*connect.Response[v1.UnregisterPushResponse], error)
 	// Send a test notification to a device's push endpoint: the caller's own, or (the host's own device only)
@@ -5323,6 +5347,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceRegisterPushProcedure,
 		svc.RegisterPush,
 		connect.WithSchema(meshServiceMethods.ByName("RegisterPush")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetPresenceHandler := connect.NewUnaryHandler(
+		MeshServiceSetPresenceProcedure,
+		svc.SetPresence,
+		connect.WithSchema(meshServiceMethods.ByName("SetPresence")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceUnregisterPushHandler := connect.NewUnaryHandler(
@@ -6307,6 +6337,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceRevokeSelfHandler.ServeHTTP(w, r)
 		case MeshServiceRegisterPushProcedure:
 			meshServiceRegisterPushHandler.ServeHTTP(w, r)
+		case MeshServiceSetPresenceProcedure:
+			meshServiceSetPresenceHandler.ServeHTTP(w, r)
 		case MeshServiceUnregisterPushProcedure:
 			meshServiceUnregisterPushHandler.ServeHTTP(w, r)
 		case MeshServiceTestPushProcedure:
@@ -6964,6 +6996,10 @@ func (UnimplementedMeshServiceHandler) RevokeSelf(context.Context, *connect.Requ
 
 func (UnimplementedMeshServiceHandler) RegisterPush(context.Context, *connect.Request[v1.RegisterPushRequest]) (*connect.Response[v1.RegisterPushResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RegisterPush is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetPresence(context.Context, *connect.Request[v1.SetPresenceRequest]) (*connect.Response[v1.SetPresenceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetPresence is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) UnregisterPush(context.Context, *connect.Request[v1.UnregisterPushRequest]) (*connect.Response[v1.UnregisterPushResponse], error) {

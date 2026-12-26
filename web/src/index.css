@@ -81,6 +81,21 @@
   --animate-turn: spin 1.8s linear infinite;
   /* What acts once as it changes: a badge or a disc pops, an icon pops and swings, the working gear turns a quarter. */
   --animate-pop: pop 200ms var(--ease-out);
+  /* A notification card's line, which is its time (`rail/shell/cards.tsx`), and a tile's speech bubble. */
+  --animate-countdown: countdown 10s linear forwards;
+  --animate-say: say 200ms var(--ease-out);
+  @keyframes countdown {
+    to {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes say {
+    from {
+      opacity: 0;
+      scale: 0.5;
+      translate: -7px 7px;
+    }
+  }
   --animate-act: act 700ms var(--ease-out);
   --animate-gear: gear 700ms var(--ease-out);
   @keyframes pop {

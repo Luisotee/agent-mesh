@@ -2,12 +2,13 @@
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use tokio::runtime::{Builder, Handle, Runtime};
 use tokio::sync::{mpsc, watch};
 
 use crate::chat::send_held;
-use crate::chime;
+use crate::chime::{self, Chime};
 use crate::error::{Error, Result};
 use crate::events::Event;
 use crate::host::{Host, RelayMoved};
@@ -17,6 +18,7 @@ use crate::instance::{hand_over, listen};
 use crate::link::{PairingLink, host_port};
 use crate::local::{distro_pin, find_distro};
 use crate::menu;
+use crate::presence::{self, Presence};
 use crate::recorder::Recorder;
 use crate::rpc::{Call, Mesh, uuid};
 use crate::store::Store;
@@ -82,6 +84,7 @@ struct Inner {
     store: Store,
     updates: Arc<Updates>,
     recorder: Recorder,
+    presence: Arc<Presence>,
     hosts: watch::Sender<Arc<Vec<Host>>>,
     /// Held while the list changes and is written, so overlapping changes can't undo one another.
     stored: tokio::sync::Mutex<Hosts>,
@@ -132,6 +135,7 @@ impl Client {
             store,
             updates,
             recorder: Recorder::default(),
+            presence: Arc::default(),
             config,
             hosts: watch::Sender::default(),
             stored: tokio::sync::Mutex::new(Hosts::default()),
@@ -160,9 +164,26 @@ impl Client {
         Ok(host)
     }
 
+    /// Tells the hosts while a person is at this computer, for as long as the client lives. `app_id` is what the
+    /// system files the app's notifications under.
+    pub fn report_presence(&self, app_id: &'static str) {
+        let (presence, inner) = (self.0.presence.clone(), Arc::downgrade(&self.0));
+        self.0.runtime.spawn(presence::report(app_id, presence, move || inner.upgrade().map(|i| i.hosts.borrow().to_vec())));
+    }
+
+    /// The user did something in the app's window.
+    pub fn touched(&self) {
+        self.0.presence.touched();
+    }
+
+    /// Whether they did within `within`: what shows now they have seen.
+    pub fn touched_within(&self, within: Duration) -> bool {
+        self.0.presence.since().is_some_and(|since| since < within)
+    }
+
     /// The sound of a notification.
-    pub fn chime(&self) {
-        chime::play(&self.0.config.data_dir, &self.0.runtime);
+    pub fn chime(&self, sound: Chime) {
+        chime::play(sound, &self.0.config.data_dir, &self.0.runtime);
     }
 
     pub fn config(&self) -> &Config {

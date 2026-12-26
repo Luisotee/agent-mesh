@@ -16,6 +16,8 @@ public  final class MarkReadRequest extends
     MarkReadRequestOrBuilder {
   private MarkReadRequest() {
     runId_ = "";
+    notices_ = emptyLongList();
+    seen_ = emptyLongList();
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -168,6 +170,225 @@ public  final class MarkReadRequest extends
   private void clearSeq() {
 
     seq_ = 0L;
+  }
+
+  public static final int NOTICES_FIELD_NUMBER = 4;
+  private com.google.protobuf.Internal.LongList notices_;
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @return A list containing the notices.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.Long>
+      getNoticesList() {
+    return notices_;
+  }
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @return The count of notices.
+   */
+  @java.lang.Override
+  public int getNoticesCount() {
+    return notices_.size();
+  }
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @param index The index of the element to return.
+   * @return The notices at the given index.
+   */
+  @java.lang.Override
+  public long getNotices(int index) {
+    return notices_.getLong(index);
+  }
+  private int noticesMemoizedSerializedSize = -1;
+  private void ensureNoticesIsMutable() {
+    com.google.protobuf.Internal.LongList tmp = notices_;
+    if (!tmp.isModifiable()) {
+      notices_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @param index The index to set the value at.
+   * @param value The notices to set.
+   */
+  private void setNotices(
+      int index, long value) {
+    ensureNoticesIsMutable();
+    notices_.setLong(index, value);
+  }
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @param value The notices to add.
+   */
+  private void addNotices(long value) {
+    ensureNoticesIsMutable();
+    notices_.addLong(value);
+  }
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @param values The notices to add.
+   */
+  private void addAllNotices(
+      java.lang.Iterable<? extends java.lang.Long> values) {
+    ensureNoticesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, notices_);
+  }
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   */
+  private void clearNotices() {
+    notices_ = emptyLongList();
+  }
+
+  public static final int SEEN_FIELD_NUMBER = 5;
+  private com.google.protobuf.Internal.LongList seen_;
+  /**
+   * <pre>
+   * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+   * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+   * take back their system notifications; they stay unread.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+   * @return A list containing the seen.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.Long>
+      getSeenList() {
+    return seen_;
+  }
+  /**
+   * <pre>
+   * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+   * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+   * take back their system notifications; they stay unread.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+   * @return The count of seen.
+   */
+  @java.lang.Override
+  public int getSeenCount() {
+    return seen_.size();
+  }
+  /**
+   * <pre>
+   * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+   * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+   * take back their system notifications; they stay unread.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+   * @param index The index of the element to return.
+   * @return The seen at the given index.
+   */
+  @java.lang.Override
+  public long getSeen(int index) {
+    return seen_.getLong(index);
+  }
+  private int seenMemoizedSerializedSize = -1;
+  private void ensureSeenIsMutable() {
+    com.google.protobuf.Internal.LongList tmp = seen_;
+    if (!tmp.isModifiable()) {
+      seen_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+   * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+   * take back their system notifications; they stay unread.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+   * @param index The index to set the value at.
+   * @param value The seen to set.
+   */
+  private void setSeen(
+      int index, long value) {
+    ensureSeenIsMutable();
+    seen_.setLong(index, value);
+  }
+  /**
+   * <pre>
+   * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+   * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+   * take back their system notifications; they stay unread.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+   * @param value The seen to add.
+   */
+  private void addSeen(long value) {
+    ensureSeenIsMutable();
+    seen_.addLong(value);
+  }
+  /**
+   * <pre>
+   * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+   * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+   * take back their system notifications; they stay unread.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+   * @param values The seen to add.
+   */
+  private void addAllSeen(
+      java.lang.Iterable<? extends java.lang.Long> values) {
+    ensureSeenIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, seen_);
+  }
+  /**
+   * <pre>
+   * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+   * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+   * take back their system notifications; they stay unread.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+   */
+  private void clearSeen() {
+    seen_ = emptyLongList();
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.MarkReadRequest parseFrom(
@@ -423,6 +644,221 @@ public  final class MarkReadRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+     * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+     * @return A list containing the notices.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.Long>
+        getNoticesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getNoticesList());
+    }
+    /**
+     * <pre>
+     * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+     * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+     * @return The count of notices.
+     */
+    @java.lang.Override
+    public int getNoticesCount() {
+      return instance.getNoticesCount();
+    }
+    /**
+     * <pre>
+     * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+     * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+     * @param index The index of the element to return.
+     * @return The notices at the given index.
+     */
+    @java.lang.Override
+    public long getNotices(int index) {
+      return instance.getNotices(index);
+    }
+    /**
+     * <pre>
+     * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+     * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+     * @param value The notices to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNotices(
+        int index, long value) {
+      copyOnWrite();
+      instance.setNotices(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+     * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+     * @param value The notices to add.
+     * @return This builder for chaining.
+     */
+    public Builder addNotices(long value) {
+      copyOnWrite();
+      instance.addNotices(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+     * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+     * @param values The notices to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllNotices(
+        java.lang.Iterable<? extends java.lang.Long> values) {
+      copyOnWrite();
+      instance.addAllNotices(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+     * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNotices() {
+      copyOnWrite();
+      instance.clearNotices();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+     * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+     * take back their system notifications; they stay unread.
+     * </pre>
+     *
+     * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+     * @return A list containing the seen.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.Long>
+        getSeenList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getSeenList());
+    }
+    /**
+     * <pre>
+     * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+     * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+     * take back their system notifications; they stay unread.
+     * </pre>
+     *
+     * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+     * @return The count of seen.
+     */
+    @java.lang.Override
+    public int getSeenCount() {
+      return instance.getSeenCount();
+    }
+    /**
+     * <pre>
+     * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+     * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+     * take back their system notifications; they stay unread.
+     * </pre>
+     *
+     * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+     * @param index The index of the element to return.
+     * @return The seen at the given index.
+     */
+    @java.lang.Override
+    public long getSeen(int index) {
+      return instance.getSeen(index);
+    }
+    /**
+     * <pre>
+     * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+     * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+     * take back their system notifications; they stay unread.
+     * </pre>
+     *
+     * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+     * @param value The seen to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSeen(
+        int index, long value) {
+      copyOnWrite();
+      instance.setSeen(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+     * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+     * take back their system notifications; they stay unread.
+     * </pre>
+     *
+     * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+     * @param value The seen to add.
+     * @return This builder for chaining.
+     */
+    public Builder addSeen(long value) {
+      copyOnWrite();
+      instance.addSeen(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+     * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+     * take back their system notifications; they stay unread.
+     * </pre>
+     *
+     * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+     * @param values The seen to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllSeen(
+        java.lang.Iterable<? extends java.lang.Long> values) {
+      copyOnWrite();
+      instance.addAllSeen(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+     * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+     * take back their system notifications; they stay unread.
+     * </pre>
+     *
+     * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSeen() {
+      copyOnWrite();
+      instance.clearSeen();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.MarkReadRequest)
   }
   @java.lang.Override
@@ -443,10 +879,12 @@ public  final class MarkReadRequest extends
             "meta_",
             "runId_",
             "seq_",
+            "notices_",
+            "seen_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0002";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0002\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0002\u0004%\u0005%";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

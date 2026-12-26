@@ -19,6 +19,8 @@ const scopeOf = (own: string): string => `/app/push/${encodeURIComponent(own)}/`
 /** The hosts (by `own`, '' for the served page's) that push here now: the host pushes its notices, so the page raises none itself (that would be two). */
 const subscribed = new Set<string>()
 export const pushActive = (own = ''): boolean => subscribed.has(own)
+/** Safari ends a subscription whose pushes show no notification, so there the worker shows every one (`public-web/sw.js`). */
+export const alwaysNotifies = (): boolean => /^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent)
 const mark = (own: string, on: boolean) => void (on ? subscribed.add(own) : subscribed.delete(own))
 
 const atScope = async (url: string | undefined, scope: string) => {

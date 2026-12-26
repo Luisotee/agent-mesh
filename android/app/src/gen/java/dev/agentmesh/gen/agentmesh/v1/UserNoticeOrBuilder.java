@@ -151,4 +151,15 @@ public interface UserNoticeOrBuilder extends
    * @return The notify.
    */
   boolean getNotify();
+
+  /**
+   * <pre>
+   * The host keeps it unread (`Snapshot.unread`) until the user reads or clears it. What waits on the user (input, plan,
+   * question) is not kept here: `ListWaiting` has it.
+   * </pre>
+   *
+   * <code>bool kept = 9 [json_name = "kept"];</code>
+   * @return The kept.
+   */
+  boolean getKept();
 }

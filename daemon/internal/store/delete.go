@@ -43,6 +43,7 @@ func (t *Tx) DeleteRun(runID string) ([]string, error) {
 	for _, q := range []string{
 		`DELETE FROM messages WHERE run_id = ?`,
 		`DELETE FROM events WHERE run_id = ?`,
+		`DELETE FROM unread_notices WHERE run_id = ?`,
 		`DELETE FROM asks WHERE run_id = ?`,
 		`DELETE FROM held_tasks WHERE run_id = ?`,
 		`DELETE FROM backlog WHERE run_id = ?`,

@@ -6,17 +6,20 @@ use agent_mesh_client::proto::AgentState;
 use agent_mesh_client::words::doing;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::entries::{Act, Target, item};
+use crate::glyphs;
 use crate::lead_lights;
 use crate::look::{self, Entry};
+use crate::motion::{self, Pose};
 use crate::parts::{self, Avatar, LeadAt, Room, Tip as _};
 use crate::shelf;
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
+use crate::toast::Sign;
 use agent_mesh_client::{lang, t};
 
 pub const WIDTH: f32 = 126.;
@@ -128,6 +131,39 @@ impl Shell {
         !leads.clone().any(|(e, l)| lead_at(e.lists, l) == LeadAt::Asks) && leads.any(|(_, l)| self.unread(l))
     }
 
+    /// The sign of the most urgent card up for these projects' leads.
+    fn sign_of(&self, of: &[&Entry<'_>]) -> Option<Sign> {
+        if self.signs.is_empty() {
+            return None;
+        }
+        let sign = of.iter().flat_map(|e| e.leads.iter().filter_map(|l| self.signs.get(&(e.host.to_owned(), l.run.id.clone())))).max().copied()?;
+        // A question that still waits wins over the news on a card.
+        let waits = of.iter().any(|e| e.leads.iter().any(|l| lead_at(e.lists, l) == LeadAt::Asks));
+        Some(if waits { Sign::Asks } else { sign })
+    }
+
+    /// A tile's speech bubble at its upper right while a card of its is up: it pops out of the tile once and stands.
+    fn tile_sign(&self, key: &str, sign: Option<Sign>, cx: &mut Context<Self>) -> Option<Div> {
+        // Noted without one too, so that its coming is a change.
+        let since = self.acted(&format!("sign-{key}"), sign.map_or(0, |s| s as u64 + 1), cx);
+        let rail = Rail::of(cx);
+        let (says, color, ink) = match sign? {
+            Sign::Asks => (glyphs::SAYS_ASKS, rail.need, rail.onneed),
+            Sign::Failed => (glyphs::SAYS_FAILED, cx.theme().danger, cx.theme().danger_foreground),
+            Sign::News => (glyphs::SAYS_NEWS, rail.fg, rail.bg),
+        };
+        let from = Pose { scale: (0.5, 0.5), shift: (-7., 7.), alpha: 0., ..Pose::REST };
+        let layer = |parts: &str, color: Hsla, cx: &App| {
+            let mark = glyphs::mark(parts, 24., 2.6, color, 0., None, cx);
+            let mark = match since.and_then(|since| motion::leg(since, motion::POP, from, Pose::REST, cx)) {
+                Some(moving) => mark.with_timed_transformation(moving),
+                None => mark,
+            };
+            div().absolute().top_0().left_0().child(mark)
+        };
+        Some(div().absolute().top(px(-10.)).right(px(-12.)).size(px(24.)).child(layer(glyphs::BUBBLE, color, cx)).child(layer(says, ink, cx)))
+    }
+
     /// The outline a tile has while another is dropped on it.
     fn frame(id: String) -> Stateful<Div> {
         div().id(SharedString::from(id)).flex_none().rounded(px(18.)).border_2().border_color(transparent_black())
@@ -140,7 +176,9 @@ impl Shell {
         let of: Vec<&Entry<'_>> = e.all().collect();
         let tone = self.tone_of(e);
         let on = of.iter().any(|e| open == Some(e.key.as_str()));
-        let dot = self.has_news(&of).then(|| div().absolute().top(px(-3.)).right(px(-3.)).size(px(12.)).rounded_full().bg(rail.fg));
+        let sign = self.sign_of(&of);
+        let bubble = self.tile_sign(&e.key, sign, cx);
+        let dot = (sign.is_none() && self.has_news(&of)).then(|| div().absolute().top(px(-3.)).right(px(-3.)).size(px(12.)).rounded_full().bg(rail.fg));
         let said = self.said(&of);
         let (key, folded) = (e.key.clone(), e.group.is_some());
         let name = SharedString::from(e.name.to_owned());
@@ -163,7 +201,14 @@ impl Shell {
                     .gap(px(5.))
                     .pt(px(if half { 7. } else { 9. }))
                     .pb(px(if half { 5. } else { 6. }))
-                    .child(div().relative().child(parts::mark(fit.icon(), &self.marks_of(e), cx)).child(shelf::note_icon(&self.tiles, e.key.clone(), walled.then_some(px(9.)))).children(dot))
+                    .child(
+                        div()
+                            .relative()
+                            .child(parts::mark(fit.icon(), &self.marks_of(e), cx))
+                            .child(shelf::note_icon(&self.tiles, e.key.clone(), walled.then_some(px(9.))))
+                            .children(dot)
+                            .children(bubble),
+                    )
                     .children(of.iter().any(|e| !e.leads.is_empty()).then(|| self.lead_badges(&of, fit.badges(), cx)))
                     .child(caption(name, fit.caption(), if on { tone.color } else { rail.muted }, if on { 700. } else { 600. })),
             );
@@ -188,7 +233,9 @@ impl Shell {
         let (key, fold) = (e.key.clone(), e.key.clone());
         let name = SharedString::from(e.name.to_owned());
         let (menu, me) = (self.project_menu(e, true), cx.weak_entity());
-        let dot = self.has_news(&[e]).then(|| div().size(px(8.)).flex_none().rounded_full().bg(rail.fg));
+        let sign = self.sign_of(&[e]);
+        let bubble = self.tile_sign(&e.key, sign, cx).map(|b| b.top(px(-6.)).right(px(-4.)));
+        let dot = (sign.is_none() && self.has_news(&[e])).then(|| div().size(px(8.)).flex_none().rounded_full().bg(rail.fg));
         let title = match self.naming_box(&e.key, cx) {
             Some(input) => div().flex_1().min_w_0().pl(px(4.)).py(px(4.)).child(input).into_any_element(),
             None => {
@@ -230,7 +277,7 @@ impl Shell {
         let repos: Vec<AnyElement> = e.members.iter().enumerate().map(|(i, m)| self.render_tile(m, fit, fit == Fit::Half && i % 2 == 0 && i + 1 < e.members.len(), open, cx)).collect();
         // The frame's own edge is the tiles' too.
         let repos = h_flex().w(px(TILE)).ml(px(-2.)).flex_wrap().items_start().children(repos);
-        let shelf = Self::frame(format!("shelf-{}", e.key)).w_full().mb(px(5.)).bg(rail.soft.opacity(0.6)).child(head).child(repos);
+        let shelf = Self::frame(format!("shelf-{}", e.key)).relative().w_full().mb(px(5.)).bg(rail.soft.opacity(0.6)).child(head).child(repos).children(bubble);
         self.takes_drop(e, shelf, cx).into_any_element()
     }
 

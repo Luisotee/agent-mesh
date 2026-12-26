@@ -1,6 +1,6 @@
 package dev.agentmesh.android.ui.home
 
-import dev.agentmesh.android.ui.unreadNotices
+import dev.agentmesh.android.ui.news
 import androidx.compose.runtime.getValue
 import dev.agentmesh.android.ui.GroupAsk
 import dev.agentmesh.gen.agentmesh.v1.ProjectStart
@@ -46,7 +46,7 @@ data class HostStatus(
 )
 
 /** Everything the home screen draws, across hosts: equal when nothing a row shows changed. */
-data class HomeModel(val hosts: List<HostStatus>, val tabs: HomeTabs = HomeTabs(emptyList(), emptyList(), emptyMap()), /** Notices for the user not opened yet. */ val unread: Int = 0) {
+data class HomeModel(val hosts: List<HostStatus>, val tabs: HomeTabs = HomeTabs(emptyList(), emptyList(), emptyMap()), /** Leads' rows of news not opened yet. */ val unread: Int = 0, /** What waits for the user. */ val waiting: Int = 0) {
     val many: Boolean get() = hosts.size > 1
     /** Hosts are paired but none has said anything yet. */
     val loading: Boolean get() = hosts.isNotEmpty() && hosts.all { it.loading }
@@ -98,8 +98,8 @@ fun rememberHome(): HomeModel {
             }
             HomeModel(
                 status, buildTabs(rts.mapIndexed { i, rt -> homeHost(rt.hostId, status[i].name, states[i]) }, pins, hidden, folds),
-                // Only what is for the user counts: the rest is in the list, but is no news.
-                rts.withIndex().sumOf { (i, rt) -> unreadNotices(states[i], seen[rt.hostId] ?: 0L).size },
+                rts.withIndex().sumOf { (i, rt) -> news(states[i], seen[rt.hostId] ?: 0L).distinctBy { states[i].agents[it.notice.agentId]?.runId ?: it.seq }.size },
+                states.sumOf { s -> waitingFor(s).distinctBy { it.agent.id }.size },
             )
         }.flowOn(Dispatchers.Default).distinctUntilChanged()
     }
