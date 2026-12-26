@@ -214,6 +214,7 @@ impl Shell {
         self.nav =
             Nav { page: if setup { Page::Operator } else { Page::Chat }, host: Some(target.host.clone()), run: Some(run), agent: (!lead).then_some(id), terminal: target.terminal, ..Nav::default() };
         self.follow_run();
+        self.give_way();
         cx.notify();
     }
 }

@@ -772,6 +772,7 @@ impl Shell {
         self.nav.agent = agent.map(str::to_owned);
         self.nav.all_projects = false;
         self.follow_run();
+        self.give_way();
         cx.notify();
     }
 
@@ -901,7 +902,22 @@ impl Render for Shell {
                             .children(panel)
                             // A panel there is no room for lies over the chat, on the tint it has beside it.
                             .children(over.map(|panel| {
-                                div().absolute().top_0().bottom_0().right_0().rounded_tr(px(24.)).bg(rail.bg).shadow_lg().occlude().child(div().h_full().bg(tone.tint).rounded_tr(px(24.)).child(panel))
+                                let close = crate::pages::kit::icon_button("close-panel", IconName::X, t!("Close"), cx).on_click(cx.listener(|this, _, _, cx| {
+                                    if let Some(panel) = this.panel {
+                                        this.toggle_panel(panel, cx);
+                                    }
+                                }));
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .bottom_0()
+                                    .right_0()
+                                    .rounded_tr(px(24.))
+                                    .bg(rail.bg)
+                                    .shadow_lg()
+                                    .occlude()
+                                    .child(div().h_full().bg(tone.tint).rounded_tr(px(24.)).child(panel))
+                                    .child(div().absolute().top(px(2.)).right(px(6.)).child(close))
                             })),
                     )
                     .when(strip, |el| el.child(self.render_strip(cx)))

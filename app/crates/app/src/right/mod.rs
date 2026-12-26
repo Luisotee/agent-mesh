@@ -158,6 +158,14 @@ impl Shell {
         cx.notify();
     }
 
+    /// In a window too narrow for a chat and a panel beside it, picking a lead or an agent closes the panel: it would lie
+    /// over the chat that was asked for.
+    pub(crate) fn give_way(&mut self) {
+        if self.room < NARROWEST_CHAT + NARROWEST_PANEL {
+            self.panel = None;
+        }
+    }
+
     /// Whether the middle has room for the chat and the terminal side by side, with a panel beside them or without.
     pub(crate) fn split_fits(&self, panel: bool) -> bool {
         self.room - if panel { NARROWEST_PANEL } else { 0. } >= SPLIT
