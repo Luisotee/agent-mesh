@@ -224,6 +224,19 @@ class Stage:
         with open(f'{self.dir}/state/claude-usage.json', 'w') as f:
             json.dump({'windows': windows, 'fetched': time.time(), 'source': 'statusline'}, f)
 
+    def meters(self):
+        """The other plans' windows, made up as the host caches them, one close to its limit. After the run is staged: at 90 %
+        the host starts nothing new on a plan."""
+        self.quota()
+        now = datetime.now(timezone.utc)
+        at = lambda **later: (now + timedelta(**later)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        with open(f'{self.dir}/state/agy-usage.txt', 'w') as f:
+            f.write(f'Gemini Models\tFive Hour Limit Remaining\t82%\t{at(hours=3)}\nGemini Models\tWeekly Limit Remaining\t36%\t{at(days=3)}\n')
+        windows = [{'key': key, 'status': 'ok', 'percent': used, 'resets_at': at(**later)}
+                   for key, used, later in (('rolling', 24, {'hours': 4}), ('weekly', 93, {'days': 2}), ('monthly', 58, {'days': 19}))]
+        with open(f'{self.dir}/state/go-usage.json', 'w') as f:
+            json.dump({'windows': windows, 'fetched_at': at()}, f)
+
     def plan(self):
         self.mesh('send', 'parent', '--type', 'plan', '--body', PLAN, by=self.agents()['shop-api-restocked-at']['id'])
 
@@ -303,6 +316,19 @@ class Camera:
     def labels(self):
         return [e['label'] for e in json.loads(ui('do', 'find role:button'))['elements']]
 
+    def limits(self):
+        """Waits for the title bar to show every plan (the app reads them once a minute), then takes the opened table."""
+        for _ in range(80):
+            label = next((found for found in self.labels() if found.startswith('Limits:')), '')
+            if all(name in label for name in ('Claude', 'agy', 'OpenCode')):
+                break
+            time.sleep(1)
+        else:
+            sys.exit(f'the title bar does not show every plan: {label!r}')
+        self.press(label, 2500)
+        self.take(('feature-limits.jpg', (429, 0, 955, 256), 1052))
+        self.do('key escape', 'wait 600')
+
     def rest(self):
         """The pointer off every control, and no notification card over the corner."""
         self.do('move 720 890', 'wait 600')
@@ -376,6 +402,8 @@ LEAD, PLANNER, BADGE = 'Lead Back-in-stock badge,', 'Planner Restocked at, Needs
 
 def pictures(stage, out):
     cam = Camera(stage, out)
+    stage.meters()
+    cam.limits()
     cam.press('shop-web', 2500)
     cam.press(BADGE, 2500)
     cam.press('Changes panel', 2500)
