@@ -1,6 +1,7 @@
 //! The rail: the Operator pinned on top, then every project that has something running, then the
 //! way to the quiet ones.
 
+use agent_mesh_client::words::title_of;
 use agent_mesh_client::lists::{Bucket, Lead, Lists, Stage};
 use agent_mesh_client::proto::AgentState;
 use agent_mesh_client::words::doing;
@@ -15,7 +16,7 @@ use crate::glyphs;
 use crate::lead_lights;
 use crate::look::{self, Entry};
 use crate::motion::{self, Pose};
-use crate::parts::{self, Avatar, LeadAt, Room, Tip as _};
+use crate::parts::{self, Avatar, LeadAt, Room};
 use crate::shelf;
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
@@ -115,6 +116,15 @@ impl Shell {
     fn lead_word(&self, e: &Entry<'_>, l: &Lead) -> String {
         let state = self.hosts.iter().find(|s| s.host.id() == e.host).map(|s| &s.state);
         match (lead_at(e.lists, l), state, &l.agent) {
+            (LeadAt::Asks, Some(state), _) => {
+                // One of its team that asks is named; the lead's own question is the row's.
+                let lead = l.agent.as_ref().map(|a| a.id.as_str());
+                let asks = |id: &str| state.waiting.iter().any(|w| w.agent_id == id);
+                match l.agents().find(|a| Some(a.id.as_str()) != lead && asks(&a.id)).filter(|_| !lead.is_some_and(asks)) {
+                    Some(a) => t!("{name} needs you", name = title_of(state, a)),
+                    None => t!("Needs you").to_owned(),
+                }
+            }
             (LeadAt::Asks, ..) => t!("Needs you").to_owned(),
             (_, Some(state), Some(agent)) => lang::tr(&doing(state, agent)).into_owned(),
             _ => t!("Idle").to_owned(),
@@ -214,7 +224,10 @@ impl Shell {
             Some(_) => tile.into_any_element(),
             None => parts::tip_if_cut(tile, vec![Room { text: SharedString::from(e.name.to_owned()), size: fit.caption(), weight, width: fit.width() - 4., lines: 1 }]).into_any_element(),
         };
-        let place = Self::frame(format!("rail-menu-{}", e.key)).w(px(fit.width())).when_some(said, |el, said| el.tip(said)).when(self.is_dragged(e, cx), |el| el.opacity(0.35)).child(tile);
+        let place = Self::frame(format!("rail-menu-{}", e.key)).w(px(fit.width())).map(|el| match said {
+            Some(said) => parts::tip_from(el, WIDTH, said),
+            None => el,
+        }).when(self.is_dragged(e, cx), |el| el.opacity(0.35)).child(tile);
         let place = self.placed(e, place, cx);
         let place = self.takes_drop(e, place, cx);
         place.context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx))).into_any_element()
@@ -264,7 +277,7 @@ impl Shell {
         // While it is named its keys are the text's.
         let head = if naming { head } else { self.placed(e, head, cx) };
         let head = match self.said(&[e]) {
-            Some(said) if !naming => head.tip(said),
+            Some(said) if !naming => parts::tip_from(head, WIDTH, said),
             _ => head,
         };
         let head = head.child(shelf::note_icon(&self.tiles, e.key.clone(), None));

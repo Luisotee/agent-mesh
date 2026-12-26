@@ -337,6 +337,18 @@ pub trait Tip: InteractiveElement + Sized {
 
 impl<E: InteractiveElement> Tip for E {}
 
+/// A tooltip that starts at `left` at least, whatever the pointer is over: beside a rail, not on the tiles under it.
+pub fn tip_from<E: InteractiveElement>(mut el: E, left: f32, text: SharedString) -> E {
+    el.interactivity().tooltip(move |window, cx| {
+        if window.context_stack().iter().any(|c| c.contains("PopupMenu")) {
+            return cx.new(|_| Empty).into();
+        }
+        let room = (px(left) - window.mouse_position().x).max(px(0.));
+        Tooltip::new(text.clone()).max_w(px(TIP)).ml(room).build(window, cx)
+    });
+    el
+}
+
 /// The tooltip's view; nothing while a menu is open, which the tooltip of its own button would cover.
 fn tooltip(text: SharedString, window: &mut Window, cx: &mut App) -> AnyView {
     if window.context_stack().iter().any(|c| c.contains("PopupMenu")) {

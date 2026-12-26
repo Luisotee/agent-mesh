@@ -1,9 +1,9 @@
 import { createLucideIcon, BookOpen, Clock, Ellipsis, Hammer, Hourglass, ListChecks, MessageCircleMore, MessageCircleQuestionMark, Moon, PencilLine, ScanEye, Wrench, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties } from 'react'
-import { AgentStep } from '@/gen/agentmesh/v1/types_pb'
+import { AgentStep, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
 import { en, t, tr } from '@/lang'
-import type { Lead } from '../lists'
+import { leadAgents, shortName, type Lead } from '../lists'
 import { leadAt, type LeadAt } from '../look'
 import type { HostLists } from '../use'
 import { doing, leadTitle } from '../words'
@@ -110,8 +110,13 @@ const ORDER: LeadAt[] = ['asks', 'failed', 'working', 'idle', 'held', 'waiting']
 export function LeadBadges({ at, leads, className }: { at: HostLists; leads: Lead[]; className?: string }) {
   if (leads.length === 0) return null
   const rows = leads.map((lead) => ({ lead, is: leadAt(lead, at.lists) })).sort((a, b) => ORDER.indexOf(a.is) - ORDER.indexOf(b.is))
-  // Each in its row's word, unless anyone of its team needs the user.
-  const word = (r: (typeof rows)[number]) => (r.is === 'asks' ? t('Needs you') : r.lead.agent ? tr(doing(at.host.store.getState(), at.lists, r.lead.agent)) : t('Idle'))
+  // Each in its row's word, unless anyone of its team needs the user: one other than the lead is named.
+  const asked = (lead: Lead) => {
+    const asks = (a: Agent) => at.lists.asking.has(a.id)
+    const a = lead.agent && asks(lead.agent) ? undefined : leadAgents(lead).find((x) => x !== lead.agent && asks(x))
+    return a ? t('{name} needs you', { name: shortName(a) }) : t('Needs you')
+  }
+  const word = (r: (typeof rows)[number]) => (r.is === 'asks' ? asked(r.lead) : r.lead.agent ? tr(doing(at.host.store.getState(), at.lists, r.lead.agent)) : t('Idle'))
   const said = rows.map((r) => `${leadTitle(r.lead, at.lists)}: ${word(r)}`).join('\n')
   return (
     <span role="img" aria-label={said} title={said} className={cn('flex shrink-0 items-center justify-center gap-0.5', className)}>
