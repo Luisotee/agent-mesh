@@ -177,6 +177,28 @@ func (d *Daemon) lookUpCLI(name string) (string, bool) {
 	if d.rt.cfg.LookPath != nil {
 		return d.rt.cfg.LookPath(name)
 	}
+	if kept, ok := d.cliPaths.Load(name); ok {
+		if c := kept.(cliPath); time.Since(c.at) < cliPathKeep {
+			return c.path, c.ok
+		}
+	}
+	c := cliPath{at: time.Now()}
+	c.path, c.ok = d.searchCLI(name)
+	d.cliPaths.Store(name, c)
+	return c.path, c.ok
+}
+
+// cliPathKeep is how long a search for a CLI's executable is remembered. One pick asks for every CLI many times over,
+// and a PATH can hold folders that take milliseconds a file to look into (Windows' own, under WSL).
+const cliPathKeep = 30 * time.Second
+
+type cliPath struct {
+	path string
+	ok   bool
+	at   time.Time
+}
+
+func (d *Daemon) searchCLI(name string) (string, bool) {
 	if pathList := d.cliBaseEnv()["PATH"]; pathList != "" {
 		if bin, ok := lookPath(name, pathList); ok {
 			return bin, true

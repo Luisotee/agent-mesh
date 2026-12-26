@@ -13,16 +13,17 @@ import (
 const helloPartWait = 2 * time.Second
 
 // helloPart is a part of Hello's answer that may be slow (a GPU tool, a folder on a slow disk) or stuck: past
-// helloPartWait Hello goes out with the part's last answer.
+// helloPartWait Hello goes out with the part's last answer. The brief reads its slow parts the same way (brief_parts.go).
 type helloPart[T any] struct {
 	mu   sync.Mutex
 	last T
-	late int // reads that ran past helloPartWait and have not ended
+	late int // reads that ran past their wait and have not ended
 }
 
-// get reads the part, or gives its last answer (empty before the first) when the read is late. While a late read still
+// get reads the part, or gives its last answer (empty before the first) when the read runs past wait; who is the call
+// that goes on without it. While a late read still
 // runs it starts no other, so a stuck part costs one goroutine and later calls do not wait.
-func (p *helloPart[T]) get(d *Daemon, name string, read func(context.Context) T) T {
+func (p *helloPart[T]) get(d *Daemon, who, name string, wait time.Duration, read func(context.Context) T) T {
 	p.mu.Lock()
 	if p.late > 0 {
 		defer p.mu.Unlock()
@@ -43,7 +44,7 @@ func (p *helloPart[T]) get(d *Daemon, name string, read func(context.Context) T)
 		close(done)
 	})
 	if started {
-		t := time.NewTimer(helloPartWait)
+		t := time.NewTimer(wait)
 		defer t.Stop()
 		select {
 		case <-done:
@@ -55,7 +56,7 @@ func (p *helloPart[T]) get(d *Daemon, name string, read func(context.Context) T)
 	if started && !ended {
 		overdue = true
 		p.late++
-		d.log.Warn("Hello answers without a slow part: its last reading is sent", "part", name)
+		d.log.Warn(who+" answers without a slow part: its last reading is sent", "part", name)
 	}
 	return p.last
 }
@@ -69,9 +70,9 @@ type helloCLIInfo struct {
 func (d *Daemon) helloParts(engines bool) (clis helloCLIInfo, local []*v1.LocalEngine) {
 	var wg sync.WaitGroup
 	if engines {
-		wg.Go(func() { local = d.helloEngines.get(d, "local engines", d.localEnginesInfoAll) })
+		wg.Go(func() { local = d.helloEngines.get(d, "Hello", "local engines", helloPartWait, d.localEnginesInfoAll) })
 	}
-	clis = d.helloCLIs.get(d, "CLIs", func(context.Context) helloCLIInfo {
+	clis = d.helloCLIs.get(d, "Hello", "CLIs", helloPartWait, func(context.Context) helloCLIInfo {
 		return helloCLIInfo{installed: d.installedCLIs(), info: d.cliInfo()}
 	})
 	wg.Wait()
