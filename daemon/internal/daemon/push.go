@@ -120,10 +120,10 @@ type pusher struct {
 	spawned map[string]*v1.Agent
 	// runs is what decide remembers of each run (a lead's finish, told once). Only the dispatcher touches it.
 	runs map[string]*runState
-	// waitPushed is the agents whose latest push asked something of the user (a plan, a question, a prompt): when the
-	// answer comes from elsewhere, a cancel push takes its place (same topic) at the push service and clears the phone.
-	waitMu     sync.Mutex
-	waitPushed map[string]bool
+	// pushed is the agents a notification may still be up for on a phone, true when it asked something of the user (a
+	// plan, a question, a prompt): that one is cancelled once it is answered, the others once they are read.
+	pushed map[string]bool
+	waitMu sync.Mutex
 	// answerDue is the agents the user typed to (`noteUserPrompt`, from the request) whose next finished turn is an answer to tell.
 	answerMu  sync.Mutex
 	answerDue map[string]bool
@@ -214,6 +214,10 @@ func (p *pusher) dispatch(ctx context.Context, evs []*v1.Event) {
 	for _, e := range evs {
 		if id := resolvedWait(e); id != "" {
 			p.cancelWait(ctx, id)
+		}
+		// A pull request merged or closed: that it was ready is no news any more.
+		if pr := e.GetPullRequestChanged().GetPullRequest(); pr != nil && pr.State != "open" {
+			p.d.dropUnreadTag(ctx, "pr:"+pr.Url)
 		}
 		ns := p.decide(r, e, lookup)
 		if _, exit := e.Payload.(*v1.Event_AgentExited); exit {
@@ -327,7 +331,11 @@ func (p *pusher) pushMessage(reg store.PushRecord, pl pushPayload, urgent bool) 
 
 func (p *pusher) send(regs []store.PushRecord, pl pushPayload, urgent bool) {
 	if pl.Agent != "" && pl.Kind != "test" {
-		p.noteWait(pl.Agent, pl.Kind != pushKindCancel && asksUser(pl.Kind))
+		if pl.Kind == pushKindCancel {
+			p.forgetPushed(pl.Agent)
+		} else {
+			p.noteWait(pl.Agent, asksUser(pl.Kind))
+		}
 	}
 	for _, reg := range regs {
 		m, err := p.pushMessage(reg, pl, urgent)
@@ -352,19 +360,22 @@ func asksUser(kind string) bool {
 	return kind == notice.Input || kind == notice.Plan || kind == notice.Question
 }
 
-// noteWait remembers whether the latest push to an agent asks the user something: a push after it (the topic holds one
-// per agent) replaces it at the push service.
+// noteWait remembers what the latest push to an agent was (the topic holds one per agent, so a later one replaces it at
+// the push service): one that asks the user something, or news.
 func (p *pusher) noteWait(agent string, waiting bool) {
 	p.waitMu.Lock()
 	defer p.waitMu.Unlock()
-	if !waiting {
-		delete(p.waitPushed, agent)
-		return
+	if p.pushed == nil || len(p.pushed) >= maxSpawned {
+		p.pushed = map[string]bool{}
 	}
-	if p.waitPushed == nil || len(p.waitPushed) >= maxSpawned {
-		p.waitPushed = map[string]bool{}
-	}
-	p.waitPushed[agent] = true
+	p.pushed[agent] = waiting
+}
+
+// forgetPushed says nothing of an agent's is up any more.
+func (p *pusher) forgetPushed(agent string) {
+	p.waitMu.Lock()
+	defer p.waitMu.Unlock()
+	delete(p.pushed, agent)
 }
 
 // keep stores a push until it is delivered, so a restart replays it. It returns the row's id (0 when it could not be
@@ -420,6 +431,14 @@ func (p *pusher) forget(id int64) {
 // questions that wait for the user or a lead. A few too many only cost a cancel that clears nothing.
 func (p *pusher) seedWaits(ctx context.Context) {
 	r := p.d.store.Read(ctx)
+	// News still unread may be up on a phone; what waits is set after, over it.
+	if unread, err := r.UnreadNotices(""); err == nil {
+		for _, e := range unread {
+			if id := e.GetUserNotice().GetAgentId(); id != "" && e.GetUserNotice().GetNotify() {
+				p.noteWait(id, false)
+			}
+		}
+	}
 	agents, err := r.ListAgents("")
 	if err != nil {
 		p.d.log.Warn("push: reading what waits on the user", "err", err)
@@ -519,12 +538,43 @@ func resolvedWait(e *v1.Event) string {
 // cancelWait pushes a cancel for an agent whose last push asked something of the user, if one did.
 func (p *pusher) cancelWait(ctx context.Context, agent string) {
 	p.waitMu.Lock()
-	was := p.waitPushed[agent]
-	delete(p.waitPushed, agent)
+	was := p.pushed[agent]
+	if was {
+		delete(p.pushed, agent)
+	}
 	p.waitMu.Unlock()
-	if !was {
+	if was {
+		p.cancel(ctx, agent)
+	}
+}
+
+// cancelRead pushes a cancel for the agents whose news was read on a device and whose notification may still be up on a
+// phone. One that asks something stays: reading does not answer it.
+func (p *pusher) cancelRead(ctx context.Context, agents []string) {
+	left, err := p.d.store.Read(ctx).UnreadNotices("")
+	if err != nil {
 		return
 	}
+	unread := map[string]bool{}
+	for _, e := range left {
+		unread[e.GetUserNotice().GetAgentId()] = true
+	}
+	for _, agent := range agents {
+		p.waitMu.Lock()
+		asks, up := p.pushed[agent]
+		done := up && !asks && !unread[agent]
+		if done {
+			delete(p.pushed, agent)
+		}
+		p.waitMu.Unlock()
+		if done {
+			p.cancel(ctx, agent)
+		}
+	}
+}
+
+// cancel pushes the word to take an agent's notification down.
+func (p *pusher) cancel(ctx context.Context, agent string) {
 	to, err := p.d.store.Read(ctx).ListPush()
 	if err != nil || len(to) == 0 {
 		return

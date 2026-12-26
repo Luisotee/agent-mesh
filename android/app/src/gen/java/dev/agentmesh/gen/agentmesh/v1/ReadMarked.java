@@ -20,6 +20,7 @@ public  final class ReadMarked extends
     // @@protoc_insertion_point(message_implements:agentmesh.v1.ReadMarked)
     ReadMarkedOrBuilder {
   private ReadMarked() {
+    notices_ = emptyLongList();
   }
   public static final int SEQ_FIELD_NUMBER = 1;
   private long seq_;
@@ -45,6 +46,105 @@ public  final class ReadMarked extends
   private void clearSeq() {
 
     seq_ = 0L;
+  }
+
+  public static final int NOTICES_FIELD_NUMBER = 2;
+  private com.google.protobuf.Internal.LongList notices_;
+  /**
+   * <pre>
+   * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+   * @return A list containing the notices.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.Long>
+      getNoticesList() {
+    return notices_;
+  }
+  /**
+   * <pre>
+   * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+   * @return The count of notices.
+   */
+  @java.lang.Override
+  public int getNoticesCount() {
+    return notices_.size();
+  }
+  /**
+   * <pre>
+   * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+   * @param index The index of the element to return.
+   * @return The notices at the given index.
+   */
+  @java.lang.Override
+  public long getNotices(int index) {
+    return notices_.getLong(index);
+  }
+  private int noticesMemoizedSerializedSize = -1;
+  private void ensureNoticesIsMutable() {
+    com.google.protobuf.Internal.LongList tmp = notices_;
+    if (!tmp.isModifiable()) {
+      notices_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+   * @param index The index to set the value at.
+   * @param value The notices to set.
+   */
+  private void setNotices(
+      int index, long value) {
+    ensureNoticesIsMutable();
+    notices_.setLong(index, value);
+  }
+  /**
+   * <pre>
+   * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+   * @param value The notices to add.
+   */
+  private void addNotices(long value) {
+    ensureNoticesIsMutable();
+    notices_.addLong(value);
+  }
+  /**
+   * <pre>
+   * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+   * @param values The notices to add.
+   */
+  private void addAllNotices(
+      java.lang.Iterable<? extends java.lang.Long> values) {
+    ensureNoticesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, notices_);
+  }
+  /**
+   * <pre>
+   * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+   */
+  private void clearNotices() {
+    notices_ = emptyLongList();
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ReadMarked parseFrom(
@@ -177,6 +277,103 @@ public  final class ReadMarked extends
       return this;
     }
 
+    /**
+     * <pre>
+     * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+     * @return A list containing the notices.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.Long>
+        getNoticesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getNoticesList());
+    }
+    /**
+     * <pre>
+     * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+     * @return The count of notices.
+     */
+    @java.lang.Override
+    public int getNoticesCount() {
+      return instance.getNoticesCount();
+    }
+    /**
+     * <pre>
+     * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+     * @param index The index of the element to return.
+     * @return The notices at the given index.
+     */
+    @java.lang.Override
+    public long getNotices(int index) {
+      return instance.getNotices(index);
+    }
+    /**
+     * <pre>
+     * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+     * @param value The notices to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNotices(
+        int index, long value) {
+      copyOnWrite();
+      instance.setNotices(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+     * @param value The notices to add.
+     * @return This builder for chaining.
+     */
+    public Builder addNotices(long value) {
+      copyOnWrite();
+      instance.addNotices(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+     * @param values The notices to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllNotices(
+        java.lang.Iterable<? extends java.lang.Long> values) {
+      copyOnWrite();
+      instance.addAllNotices(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+     * </pre>
+     *
+     * <code>repeated int64 notices = 2 [json_name = "notices"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNotices() {
+      copyOnWrite();
+      instance.clearNotices();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ReadMarked)
   }
   @java.lang.Override
@@ -194,9 +391,10 @@ public  final class ReadMarked extends
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
             "seq_",
+            "notices_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u0002";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0001\u0000\u0001\u0002\u0002%";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

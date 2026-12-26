@@ -1214,10 +1214,13 @@ pub struct RunNews {
 }
 /// The user has read up to `seq`: of the event's run (`Run.read_seq`), or, with no run, of the notices of every run
 /// (`Snapshot.activity_read`).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ReadMarked {
     #[prost(int64, tag = "1")]
     pub seq: i64,
+    /// These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+    #[prost(int64, repeated, tag = "2")]
+    pub notices: ::prost::alloc::vec::Vec<i64>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct AgentStepChanged {
@@ -1406,6 +1409,10 @@ pub struct UserNotice {
     /// notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
     #[prost(bool, tag = "8")]
     pub notify: bool,
+    /// The host keeps it unread (`Snapshot.unread`) until the user reads or clears it. What waits on the user (input, plan,
+    /// question) is not kept here: `ListWaiting` has it.
+    #[prost(bool, tag = "9")]
+    pub kept: bool,
 }
 /// An agent was archived: its worktree removed, its branch kept (`ArchiveAgent`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -8399,6 +8406,10 @@ pub struct MarkReadRequest {
     /// The newest event that was read.
     #[prost(int64, tag = "3")]
     pub seq: i64,
+    /// Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+    /// an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+    #[prost(int64, repeated, tag = "4")]
+    pub notices: ::prost::alloc::vec::Vec<i64>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct MarkReadResponse {
@@ -9376,6 +9387,15 @@ pub struct Snapshot {
     /// The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
     #[prost(message, optional, tag = "4")]
     pub activity_read: ::core::option::Option<ReadMarked>,
+    /// The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+    #[prost(message, optional, tag = "5")]
+    pub unread: ::core::option::Option<Unread>,
+}
+/// The notices the user has not read yet, oldest first: `Event`s whose payload is a `UserNotice`.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Unread {
+    #[prost(message, repeated, tag = "1")]
+    pub notices: ::prost::alloc::vec::Vec<Event>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Resumed {

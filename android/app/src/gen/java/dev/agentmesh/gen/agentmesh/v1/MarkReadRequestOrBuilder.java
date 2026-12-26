@@ -50,4 +50,36 @@ public interface MarkReadRequestOrBuilder extends
    * @return The seq.
    */
   long getSeq();
+
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @return A list containing the notices.
+   */
+  java.util.List<java.lang.Long> getNoticesList();
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @return The count of notices.
+   */
+  int getNoticesCount();
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @param index The index of the element to return.
+   * @return The notices at the given index.
+   */
+  long getNotices(int index);
 }

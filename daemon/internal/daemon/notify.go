@@ -537,10 +537,14 @@ func laterThan(a, b *v1.Message) bool {
 func (d *Daemon) record(ctx context.Context, runID string, n *notice.Notice) (int64, error) {
 	var seq int64
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		kept := n.ForUser && !asksUser(n.Kind)
 		ev, err := tx.AppendEvent(&v1.Event{RunId: runID, AgentId: n.AgentID, Payload: &v1.Event_UserNotice{UserNotice: &v1.UserNotice{
-			Kind: n.Kind, Title: n.Title, Body: n.Body, AgentId: n.AgentID, Tab: n.Tab, ForUser: n.ForUser, Tag: n.Tag, Notify: n.Notify}}})
+			Kind: n.Kind, Title: n.Title, Body: n.Body, AgentId: n.AgentID, Tab: n.Tab, ForUser: n.ForUser, Tag: n.Tag, Notify: n.Notify, Kept: kept}}})
 		if ev != nil {
 			seq = ev.Seq
+		}
+		if err == nil {
+			err = keepUnread(tx, ev, n, kept)
 		}
 		if err != nil || n.NewsOn == "" {
 			return err

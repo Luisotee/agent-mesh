@@ -3508,6 +3508,9 @@ message MarkReadRequest {
   string run_id = 2;
   // The newest event that was read.
   int64 seq = 3;
+  // Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+  // an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+  repeated int64 notices = 4;
 }
 
 message MarkReadResponse {
@@ -4276,6 +4279,13 @@ message Snapshot {
   repeated Agent agents = 3;
   // The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
   ReadMarked activity_read = 4;
+  // The notices the user has not read or cleared. Unset by a host that doesn't keep them.
+  Unread unread = 5;
+}
+
+// The notices the user has not read yet, oldest first: `Event`s whose payload is a `UserNotice`.
+message Unread {
+  repeated Event notices = 1;
 }
 
 message Resumed {

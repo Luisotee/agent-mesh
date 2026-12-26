@@ -385,6 +385,11 @@ func (b *Bus) snapshot(ctx context.Context, runID, viewer string) (*v1.Snapshot,
 			return err
 		}
 		snap.ActivityRead = &v1.ReadMarked{Seq: read}
+		unread, err := r.UnreadNotices(runID)
+		if err != nil {
+			return err
+		}
+		snap.Unread = &v1.Unread{Notices: unread}
 		agents, err := r.ListAgents(runID)
 		if err != nil {
 			return err
