@@ -70,7 +70,7 @@ type droppedNotice struct {
 
 // dropUnread removes what `where` (a fixed condition of this file) picks.
 func (t *Tx) dropUnread(where string, args ...any) ([]droppedNotice, error) {
-	rows, err := t.tx.QueryContext(t.ctx, `DELETE FROM unread_notices WHERE `+where+` RETURNING seq, agent_id`, args...)
+	rows, err := t.tx.QueryContext(t.ctx, `DELETE FROM unread_notices WHERE `+where+` RETURNING seq, agent_id`, args...) //nolint:gosec // G202: every `where` is a constant of this file, its values are bound
 	if err != nil {
 		return nil, err
 	}
