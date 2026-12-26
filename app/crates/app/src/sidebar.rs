@@ -91,7 +91,22 @@ impl Shell {
         } else {
             self.render_project(cx)
         };
-        v_flex().w(px(WIDTH)).flex_none().min_h_0().pt(px(20.)).pl(px(14.)).pr(px(10.)).pb(px(12.)).child(body).into_any_element()
+        v_flex()
+            .id("sidebar")
+            .track_focus(&self.held.focus)
+            .on_hover(cx.listener(|this, over, _, cx| {
+                this.held.over = *over;
+                cx.notify();
+            }))
+            .w(px(WIDTH))
+            .flex_none()
+            .min_h_0()
+            .pt(px(20.))
+            .pl(px(14.))
+            .pr(px(10.))
+            .pb(px(12.))
+            .child(body)
+            .into_any_element()
     }
 
     /// The pane has the open project's leads.
@@ -140,7 +155,8 @@ impl Shell {
         let tone = self.tone_of(entry);
         // One that is over keeps its row while its chat is open.
         let open = entry.earlier.iter().filter(|l| self.nav.run.as_deref() == Some(&l.run.id));
-        let leads = self.ranked(entry, &entry.leads.iter().chain(open).copied().collect::<Vec<_>>());
+        let mut leads = self.ranked(entry, &entry.leads.iter().chain(open).copied().collect::<Vec<_>>());
+        self.held.keep(self.held_now, &entry.key, &mut leads, |l| &l.run.id);
         // Whether a stopped agent had reported is in its run's messages.
         for lead in leads.iter().filter(|l| !self.state().messages.contains_key(&l.run.id)) {
             if lead.finished.iter().chain(lead.folded.values().flatten()).any(|a| a.state() == AgentState::Retired || a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
@@ -164,7 +180,7 @@ impl Shell {
                     .gap(px(4.))
                     .pb(px(10.))
                     .child(line(m.name.to_owned(), 13.5, 700., tone.color).px(px(12.)))
-                    .child(self.render_trees(self.ranked(m, &m.leads).into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(), tone, cx))
+                    .child(self.render_trees(self.held_leads(m), tone, cx))
                     .into_any_element()
             })
             .collect();
@@ -264,6 +280,13 @@ impl Shell {
                     .child(self.render_trees(leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(), tone, cx)),
             )
             .into_any_element()
+    }
+
+    fn held_leads<'a>(&self, entry: &Entry<'a>) -> Vec<&'a Lead> {
+        let mut leads = self.ranked(entry, &entry.leads);
+        self.held.keep(self.held_now, &entry.key, &mut leads, |l| &l.run.id);
+        leads.retain(|l| !self.deleting.contains(&l.run.id));
+        leads
     }
 
     /// Whether the project has runs that are over, as far as is known.
@@ -586,13 +609,7 @@ impl Shell {
                             .gap(px(11.))
                             .px(px(10.))
                             .child(mark)
-                            .child(
-                                v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(line(e.name.to_owned(), 14.5, 600., rail.fg))
-                                    .child(line(counts, 12.5, 450., if e.needs > 0 { rail.need } else { rail.muted })),
-                            )
+                            .child(v_flex().flex_1().min_w_0().child(line(e.name.to_owned(), 14.5, 600., rail.fg)).child(line(counts, 12.5, 450., if e.needs > 0 { rail.need } else { rail.muted })))
                             .children(within)
                             .children(off),
                     );
@@ -613,12 +630,10 @@ impl Shell {
     pub(crate) fn render_all_leads(&self, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let entries = self.entries();
-        let mut leads: Vec<(u8, &Entry<'_>, &Lead)> = entries
-            .iter()
-            .flat_map(|e| e.leads.iter().map(move |l| (ORDER[usize::from(rank(e, l))], e, *l)))
-            .filter(|(_, _, l)| !self.deleting.contains(&l.run.id))
-            .collect();
+        let mut leads: Vec<(u8, &Entry<'_>, &Lead)> =
+            entries.iter().flat_map(|e| e.leads.iter().map(move |l| (ORDER[usize::from(rank(e, l))], e, *l))).filter(|(_, _, l)| !self.deleting.contains(&l.run.id)).collect();
         leads.sort_by_key(|(order, _, l)| (*order, std::cmp::Reverse(l.run.created_at.as_ref().map(|t| (t.seconds, t.nanos)))));
+        self.held.keep(self.held_now, "all-leads", &mut leads, |(_, _, l)| &l.run.id);
         let rows: Vec<AnyElement> = leads
             .into_iter()
             .filter_map(|(_, e, lead)| {
@@ -637,23 +652,14 @@ impl Shell {
                         this.nav.host = Some(host.clone());
                         this.open_agent(&run, None, cx);
                     }))
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .gap(px(13.))
-                            .px(px(12.))
-                            .py(px(9.))
-                            .child(parts::mark(36., &self.marks_of(e), cx))
-                            .child(
-                                v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(line(title, 15., 600., rail.fg))
-                                    .child(line(word, 13.5, 450., if needs { rail.need } else { rail.muted }))
-                                    .child(line(name, 13., 600., self.tone_of(e).color)),
-                            ),
-                    );
+                    .child(h_flex().w_full().items_center().gap(px(13.)).px(px(12.)).py(px(9.)).child(parts::mark(36., &self.marks_of(e), cx)).child(
+                        v_flex().flex_1().min_w_0().child(line(title, 15., 600., rail.fg)).child(line(word, 13.5, 450., if needs { rail.need } else { rail.muted })).child(line(
+                            name,
+                            13.,
+                            600.,
+                            self.tone_of(e).color,
+                        )),
+                    ));
                 Some(row.into_any_element())
             })
             .collect();
@@ -665,7 +671,21 @@ impl Shell {
             .py(px(16.))
             .gap(px(8.))
             .child(heading(t!("All leads"), rail.fg).text_size(px(18.)))
-            .child(v_flex().id("all-leads").flex_1().min_h_0().overflow_y_scroll().max_w(px(640.)).gap(px(3.)).children(none).children(rows))
+            .child(
+                v_flex()
+                    .id("all-leads")
+                    .on_hover(cx.listener(|this, over, _, cx| {
+                        this.held.over = *over;
+                        cx.notify();
+                    }))
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .max_w(px(640.))
+                    .gap(px(3.))
+                    .children(none)
+                    .children(rows),
+            )
             .into_any_element()
     }
 }

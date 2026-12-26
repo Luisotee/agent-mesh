@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, btree_map};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::held::Held;
 use crate::lead_lights::LeadLights;
 use crate::lights::{self, Lights, Spots};
 use crate::motion::{self, Acts};
@@ -225,6 +226,9 @@ pub struct Shell {
     pub(crate) lights: Lights,
     pub(crate) spots: Spots,
     pub(crate) lead_lights: LeadLights,
+    /// The leads' order under the pointer or the keyboard, and whether it holds in this frame.
+    pub(crate) held: Held,
+    pub(crate) held_now: bool,
     pub(crate) pan: Entity<crate::pan::Pan>,
     pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
@@ -333,6 +337,8 @@ impl Shell {
             lights: Lights::default(),
             spots: Spots::default(),
             lead_lights: LeadLights::default(),
+            held: Held::new(cx),
+            held_now: false,
             pan: cx.new(|_| crate::pan::Pan::default()),
             bell: BellState::new(cx.focus_handle()),
             held_lists: Arc::default(),
@@ -823,6 +829,7 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.held_now = self.held.holds(window, cx);
         let rail = Rail::of(cx);
         // The sidebar's New lead and the chips change the project alone, and some paths come back to the chat.
         self.follow_run();
