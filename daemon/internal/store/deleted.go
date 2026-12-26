@@ -48,7 +48,7 @@ func (r Reader) RunLastEventAt(runID string) (time.Time, error) {
 // files. What other agents wrote about them (an ask they answered, a PR they opened) stays.
 func (t *Tx) DeleteAgents(runID string, ids []string) error {
 	t.deleted = true
-	t.messages = append(t.messages, messageChange{run: runID})
+	t.messages = append(t.messages, messageChange{}) // by recipient, whatever the run
 	gone := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		gone[id] = true

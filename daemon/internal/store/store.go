@@ -739,9 +739,12 @@ func (t *Tx) PutMessage(m *v1.Message) error {
 		ON CONFLICT (id) DO UPDATE SET delivered_at = excluded.delivered_at, read_at = excluded.read_at,
 		data = excluded.data`,
 		m.Id, m.RunId, m.ToId, m.CreatedAt.AsTime().UnixNano(), delivered, read, b)
+	if err != nil {
+		return err
+	}
 	t.messages = append(t.messages, messageChange{run: m.RunId, data: b})
-	if err != nil || exists > 0 {
-		return err // a re-put (read, delivered) changes no waiting item
+	if exists > 0 {
+		return nil // a re-put (read, delivered) changes no waiting item
 	}
 	switch m.Type {
 	case v1.MessageType_MESSAGE_TYPE_TASK:

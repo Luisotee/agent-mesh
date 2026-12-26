@@ -21,6 +21,7 @@ type messageLists struct {
 	mu    sync.Mutex
 	runs  map[string]*messageList
 	bytes int64 // of the lists held
+	swept time.Time
 }
 
 type messageList struct {
@@ -57,6 +58,7 @@ func (l *messageLists) get(runID string, read func() ([]*v1.Message, error)) ([]
 		l.runs[runID] = e
 	}
 	e.used = time.Now()
+	l.sweep()
 	if e.held {
 		defer l.mu.Unlock()
 		return e.msgs, nil
@@ -86,28 +88,40 @@ func (l *messageLists) get(runID string, read func() ([]*v1.Message, error)) ([]
 	if e.moved == moved && l.runs[runID] == e {
 		e.msgs, e.held, e.bytes = msgs, true, bytes
 		l.bytes += bytes
-		l.trim(e)
+		l.trim()
 	}
 	return msgs, nil
 }
 
-// trim lets go of the lists nobody asked for lately, then of the longest unused ones while they are over the bound; never
-// of keep.
-func (l *messageLists) trim(keep *messageList) {
+// sweep lets go of the lists nobody asked for lately. Every use of the lists calls it, and the daemon's passes use them
+// all day, so it needs no timer.
+func (l *messageLists) sweep() {
 	now := time.Now()
+	if now.Sub(l.swept) < messageListIdle/6 {
+		return
+	}
+	l.swept = now
 	for id, e := range l.runs {
-		if e != keep && e.held && now.Sub(e.used) > messageListIdle {
+		if e.held && now.Sub(e.used) > messageListIdle {
 			l.drop(id)
 		}
 	}
+}
+
+// trim lets go of the longest unused lists while they are over the bound, never of the newest used one.
+func (l *messageLists) trim() {
 	for l.bytes > messageListsMax {
-		oldest := ""
+		oldest, held := "", 0
 		for id, e := range l.runs {
-			if e != keep && e.held && (oldest == "" || e.used.Before(l.runs[oldest].used)) {
+			if !e.held {
+				continue
+			}
+			held++
+			if oldest == "" || e.used.Before(l.runs[oldest].used) {
 				oldest = id
 			}
 		}
-		if oldest == "" {
+		if held < 2 {
 			return
 		}
 		l.drop(oldest)
@@ -174,9 +188,8 @@ func (l *messageLists) apply(changes []messageChange, committed bool) {
 		}
 		e.msgs = slices.Clip(e.msgs)
 	}
-	if l.bytes > messageListsMax {
-		l.trim(nil)
-	}
+	l.sweep()
+	l.trim()
 }
 
 // messageOrder is the order a run's messages are listed in: by time to the nanosecond, then id.
