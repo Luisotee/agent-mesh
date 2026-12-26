@@ -24,8 +24,6 @@ pub type Map<T> = Arc<BTreeMap<String, Arc<T>>>;
 const MAX_ACTIVITY: usize = 200;
 const MAX_CHANGES: usize = 100;
 const MAX_LOG: usize = 200;
-/// How far the time of an unchanged activity moves before it counts as news.
-const ACTIVITY_MS: i64 = 5000;
 const MAX_DECISIONS: usize = 20;
 
 /// A setting the user or the Operator changed, as the host's log has it.
@@ -395,17 +393,12 @@ impl HostState {
                 retain(&mut self.prompts, |agent, _| self.agents.contains_key(agent));
             }
             Frame::Resumed(_) => self.synced = true,
-            Frame::Activity(a) => {
-                // Each tool call is told as it begins and as it ends, mostly in the same words: only its time moved then, and
-                // that is worth drawing the window for once in a while.
-                let moves = |agent: &Agent| agent.state() == AgentState::Working && (agent.state_detail != a.detail || millis(a.time) - millis(agent.last_activity) >= ACTIVITY_MS);
-                if self.agents.get(&a.agent_id).is_some_and(|agent| moves(agent)) {
-                    edit(&mut self.agents, &a.agent_id, |agent| {
-                        agent.state_detail.clone_from(&a.detail);
-                        agent.last_activity = a.time.or(agent.last_activity);
-                    });
+            Frame::Activity(a) => edit(&mut self.agents, &a.agent_id, |agent| {
+                if agent.state() == AgentState::Working {
+                    agent.state_detail.clone_from(&a.detail);
+                    agent.last_activity = a.time.or(agent.last_activity);
                 }
-            }
+            }),
             Frame::Shell(c) => self.shell_changed(c),
             Frame::Event(e) => self.event(e),
             Frame::View(_) | Frame::Elsewhere(_) | Frame::End(_) => {}
