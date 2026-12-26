@@ -7,7 +7,10 @@ Description=agent-mesh terminal host (mesh-term)
 
 [Service]
 ExecStart=%h/.local/lib/agent-mesh/current/bin/mesh-term --dir %S/agent-mesh-daemon/term
-Restart=on-failure
+# always, as agent-mesh.service: a memory guard's SIGTERM is a clean exit.
+Restart=always
 RestartSec=2
 KillMode=control-group
 TimeoutStopSec=15
+# One agent's process taken by the kernel's OOM killer ends that process, not every agent's terminal.
+OOMPolicy=continue

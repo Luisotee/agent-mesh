@@ -807,7 +807,7 @@ func (t *prTracker) setSettled(agentID string, settled bool, read, now time.Time
 // refreshPRs reads an agent's PRs from GitHub (calls on ghCtx, which may be cut short; the database on ctx) when they
 // are due (or `force`) and records what changed. It never fails the caller: a read that fails keeps the last state, marks it stale and is tried again after prRetryTTL.
 func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool) {
-	if !localPRs(a) {
+	if !localPRs(a) || ctx.Err() != nil {
 		return
 	}
 	now := d.nowTime()
@@ -988,6 +988,9 @@ func (d *Daemon) refreshAll(ctx, ghCtx context.Context, agents []*v1.Agent, forc
 	for _, a := range agents {
 		if !localPRs(a) {
 			continue
+		}
+		if ctx.Err() != nil {
+			break // the caller is gone, or the daemon stops: hundreds of workers may be left
 		}
 		wg.Add(1)
 		sem <- struct{}{}

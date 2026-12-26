@@ -11,7 +11,7 @@ import (
 // that moved its model or effort (a reopen that changed neither, a resume or a reset, adds no row). An agent with no
 // spawn event (adopted) starts at its first reopen.
 func modelHistory(ctx context.Context, r store.Reader, a *v1.Agent) ([]*v1.ModelSwap, error) {
-	evs, err := r.ListEvents(a.RunId)
+	evs, err := r.AgentEvents(a.Id)
 	if err != nil {
 		return nil, err
 	}

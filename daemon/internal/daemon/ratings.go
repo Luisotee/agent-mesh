@@ -3,7 +3,6 @@ package daemon
 import (
 	"context"
 	"fmt"
-	"math"
 	"regexp"
 	"sort"
 	"strings"
@@ -200,10 +199,6 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 	if err != nil {
 		return nil, err
 	}
-	events, err := r.EventsAfter(from, "", math.MaxInt32)
-	if err != nil {
-		return nil, err
-	}
 	w := &ratingWalk{cat: d.catalog(r), cells: map[ratingKey]*ratingAcc{}}
 	byID := make(map[string]*v1.Agent, len(agents))
 	runAgents := map[string][]*v1.Agent{}
@@ -297,7 +292,7 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 	// Incidents and guidance from the event log, in order, following each agent's model through its switches.
 	cur := map[string]string{}
 	g := newGuidanceWalk()
-	for _, ev := range events {
+	err = eachEventAfter(r, from, "", func(ev *v1.Event) {
 		g.read(w, ev, byID, cur, in)
 		switch p := ev.Payload.(type) {
 		case *v1.Event_AgentSpawned:
@@ -308,33 +303,33 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			ro := p.AgentReopenRequested.GetReopen()
 			a := byID[ev.AgentId]
 			if ro == nil || a == nil || ro.Model == "" {
-				continue
+				return
 			}
 			old, had := cur[a.Id]
 			cur[a.Id] = ro.Model
 			if !had || ro.Why != "moved" || old == "" || old == ro.Model || ev.Time == nil || !in(ev.Time.AsTime()) || !isWorker(a) {
-				continue
+				return
 			}
 			by := ro.GetRequestedBy().GetClass()
 			if by != v1.ActorClass_ACTOR_CLASS_ROOT && by != v1.ActorClass_ACTOR_CLASS_DEVICE {
-				continue
+				return
 			}
 			job := agentCatKind(a)
 			oldLvl, oldRated := ratingOf(w.cat, a.Kind, old, job)
 			newLvl, newRated := ratingOf(w.cat, a.Kind, ro.Model, job)
 			if !oldRated || !newRated || newLvl <= oldLvl {
-				continue // a lateral move (a quota, a family) or one off an unrated model says nothing of a rating
+				return // a lateral move (a quota, a family) or one off an unrated model says nothing of a rating
 			}
 			w.incident(agentRatingKey(a, old), &v1.RatingIncident{At: ev.Time, What: "up-switch", RunId: a.RunId,
 				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace("to "+ro.Model+": "+ro.Reason)), 200)}, 1)
 		case *v1.Event_MessageSent:
 			m := p.MessageSent.GetMessage()
 			if m.GetType() != v1.MessageType_MESSAGE_TYPE_FAILED || ev.Time == nil || !in(ev.Time.AsTime()) {
-				continue
+				return
 			}
 			a := byID[m.GetFrom().GetId()]
 			if a == nil || !isWorker(a) || ratingsInfraFailRE.MatchString(m.Body) {
-				continue // a limit, login, CLI, tool or network failure says nothing of the model
+				return // a limit, login, CLI, tool or network failure says nothing of the model
 			}
 			model, ok := cur[a.Id]
 			if !ok {
@@ -343,6 +338,9 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			w.incident(agentRatingKey(a, model), &v1.RatingIncident{At: ev.Time, What: "failed", RunId: a.RunId,
 				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace(m.Body)), 200)}, 1)
 		}
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	closedSeen := map[string]bool{}
