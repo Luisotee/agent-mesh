@@ -310,7 +310,9 @@ impl Shell {
         let paperclip = self.attach_button(files.clone(), paperclip, cx);
         let text = self.file_field(files, &input, 16., cx);
         let mic = self.render_mic(&draft_key, "", &input, cx);
-        let row = h_flex().w_full().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(more).child(div().flex_1()).child(mic).child(paperclip).child(
+        // The chips wrap among themselves: the microphone, the clip and Start stay together at the right.
+        let chips = h_flex().flex_1().min_w_0().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(more);
+        let row = h_flex().w_full().items_end().gap(px(2.)).child(chips).child(mic).child(paperclip).child(
             parts::plain("start", 11., Some(go), cx)
                 .accessibility_label(t!("Start"))
                 .tip(t!("Start (Enter)"))
