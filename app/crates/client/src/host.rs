@@ -591,7 +591,12 @@ impl Keeper {
         }
     }
 
+    /// Tells the app of the state, unless it is what it was told last: most of what the host is asked for again and again
+    /// comes back the same, and each publishing draws the whole window.
     fn publish(&mut self) {
+        if self.state.same(&self.published) {
+            return;
+        }
         self.state.lists = Lists::build(&self.state, &self.published);
         let next = Arc::new(self.state.clone());
         self.published = next.clone();
