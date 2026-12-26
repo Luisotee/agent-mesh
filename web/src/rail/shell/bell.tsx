@@ -229,7 +229,8 @@ function Row({ line: l, all, projects, part, body, whole, onOpen, onClear }: { l
       <span className="mt-0.5 flex"><FaceTile project={project} projects={projects} size={30} badge={part === 'waiting' ? 'asks' : l.failed ? 'failed' : undefined} /></span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-center gap-1.5">
-          <span className={cn('min-w-0 truncate text-[13px] font-semibold max-md:text-[15px]', part === 'waiting' && 'text-needtx')}>{l.title}</span>
+          {/* A notice of the computer itself has no agent to open: its title is the news, so it wraps. */}
+          <span className={cn('min-w-0 text-[13px] font-semibold max-md:text-[15px]', l.agent ? 'truncate' : 'line-clamp-3 break-words', part === 'waiting' && 'text-needtx')}>{l.title}</span>
           {count > 1 && <span className="rounded-full bg-disc px-1.5 text-[11px] text-muted-foreground tabular-nums">×{count}</span>}
           {/* The check of a new row takes the time's place, so every row keeps one right edge. */}
           {l.at > 0 && <span className={cn('ml-auto shrink-0 text-[11.5px] text-muted-foreground tabular-nums', part === 'new' && 'group-focus-within:invisible group-hover:invisible coarse:visible!')}>{ago(l.at)}</span>}

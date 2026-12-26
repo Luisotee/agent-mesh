@@ -406,7 +406,11 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
                                 .w_full()
                                 .items_center()
                                 .gap(px(6.))
-                                .child(div().min_w_0().truncate().text_size(px(13.)).font_weight(FontWeight(650.)).text_color(text).child(line.title.clone()))
+                                .child({
+                                    // A notice of the computer itself has no agent to open: its title is the news, so it wraps.
+                                    let title = div().min_w_0().text_size(px(13.)).font_weight(FontWeight(650.)).text_color(text).child(line.title.clone());
+                                    if line.agent.is_empty() { title.whitespace_normal().line_clamp(3).text_ellipsis() } else { title.truncate() }
+                                })
                                 .when(count > 1, |el| el.child(div().flex_none().px(px(5.)).rounded_full().bg(rail.track).text_size(px(11.)).text_color(rail.muted).child(format!("×{count}"))))
                                 .child(when),
                         )

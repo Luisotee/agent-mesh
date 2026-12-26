@@ -243,7 +243,7 @@ private fun BellRow(l: BellLine, waits: Boolean, many: Boolean, now: Long, whole
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (l.failed) Icon(Lucide.TriangleAlert, t("Failed"), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-                Text(l.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, color = if (waits) rail.needText else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(l.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, color = if (waits) rail.needText else MaterialTheme.colorScheme.onSurface, maxLines = if (l.agentId.isEmpty()) 3 else 1, overflow = TextOverflow.Ellipsis)
                 if (l.seqs.size > 1) Text("×${l.seqs.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (l.body.isNotEmpty()) Text(l.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (whole) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
