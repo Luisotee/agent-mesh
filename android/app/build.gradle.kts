@@ -12,8 +12,8 @@ android {
         applicationId = "dev.agentmesh.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 47
-        versionName = "0.9.0"
+        versionCode = 48
+        versionName = "0.9.1"
         // What Settings' About says besides the version; empty where git can't say (a source archive).
         val commit = runCatching { providers.exec { commandLine("git", "rev-parse", "--short=12", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.get().trim() }.getOrDefault("")
         buildConfigField("String", "COMMIT", "\"$commit\"")
