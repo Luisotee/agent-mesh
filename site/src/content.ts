@@ -5,6 +5,12 @@ export const REPO = "https://github.com/Luisotee/agent-mesh"
 /** The browser client, at the same address as this page. */
 export const WEB_APP = "/app/"
 export const RELEASES = `${REPO}/releases/latest`
+/** Who made agent-mesh, for the foot of the page. */
+export const AUTHOR = {
+  email: "mailto:luisotaviomgrcont@gmail.com",
+  portfolio: "https://www.luisotee.com",
+  linkedin: "https://www.linkedin.com/in/luisotee",
+}
 export const doc = (path: string) => `${REPO}/blob/main/docs/${path}`
 
 /** The prompt for a coding agent, from the one block in docs/install.md, read at build time (vite.config.ts). */

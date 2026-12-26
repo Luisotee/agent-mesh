@@ -3,6 +3,10 @@
   "**The language** you pick on this website or in the browser client is remembered in your browser's local storage and sent nowhere. The website otherwise follows your browser's language settings.": "**A nyelvet**, amelyet ezen a webhelyen vagy a böngészős kliensben választasz, a böngésződ helyi tárhelye jegyzi meg, és az sehová sem kerül elküldésre. A webhely egyébként a böngésződ nyelvi beállításait követi.",
   "Last updated: 2026-12-25": "Utolsó frissítés: 2026-12-25",
   "done": "befejezve",
-  "summary": "összefoglaló"
+  "summary": "összefoglaló",
+  "Who made this": "Ki készítette",
+  "I'm Luis, an AI & Full-Stack Engineer in Essen, Germany, and I'm looking for my next role: remote, or on-site and hybrid anywhere in the EU. I designed agent-mesh and directed the agents that wrote most of it. If you'd like that on your team, email me.": "Luis vagyok, AI & Full-Stack Engineer a németországi Essenben, és a következő állásomat keresem: távmunkában, vagy helyben és hibrid módon bárhol az EU-ban. Én terveztem az agent-mesht, és én irányítottam az ágenseket, amelyek a nagy részét megírták. Ha ilyen embert szeretnél a csapatodban, írj nekem e-mailt.",
+  "Email me": "Írj nekem",
+  "Portfolio": "Portfólió"
  }
 }
