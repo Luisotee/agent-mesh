@@ -34,8 +34,6 @@ use crate::words;
 
 /// The shortest time between two pictures of the state: a burst of events is one redraw.
 const FRAME: Duration = Duration::from_millis(33);
-/// The same for news that only says an agent is still at what it did: it goes along with the next real news, or by itself.
-const STILL: Duration = Duration::from_secs(5);
 /// The pause that folds a burst of events into one reading.
 const PAUSE: Duration = Duration::from_millis(200);
 const SETTINGS_PAUSE: Duration = Duration::from_millis(250);
@@ -474,8 +472,7 @@ enum Due {
 impl Timers {
     /// Due after `wait`, unless it already is sooner: a steady stream of events can't put it off.
     fn within(&mut self, what: Due, wait: Duration) {
-        let at = Instant::now() + wait;
-        self.due.entry(what).and_modify(|had| *had = at.min(*had)).or_insert(at);
+        self.due.entry(what).or_insert_with(|| Instant::now() + wait);
     }
 
     fn next(&self) -> Option<Instant> {
@@ -546,12 +543,11 @@ impl Keeper {
             };
             tokio::select! {
                 Some(n) = news.recv() => {
-                    let mut next = Some(n);
-                    while let Some(n) = next {
-                        self.timers.within(Due::Publish, if self.says_the_same(&n) { STILL } else { FRAME });
+                    self.hear(n);
+                    while let Ok(n) = news.try_recv() {
                         self.hear(n);
-                        next = news.try_recv().ok();
                     }
+                    self.timers.within(Due::Publish, FRAME);
                 }
                 Some(task) = tasks.recv() => {
                     task(&mut self);
@@ -605,14 +601,6 @@ impl Keeper {
         let next = Arc::new(self.state.clone());
         self.published = next.clone();
         self.publish.send_replace(next);
-    }
-
-    /// Whether the news is a tool call in the words the agent already has: each is told as it begins and as it ends, and only
-    /// its time moves then.
-    fn says_the_same(&self, news: &News) -> bool {
-        let News::Frame(frame) = news else { return false };
-        let Frame::Activity(a) = &**frame else { return false };
-        self.state.agents.get(&a.agent_id).is_some_and(|agent| agent.state_detail == a.detail)
     }
 
     fn hear(&mut self, news: News) {
