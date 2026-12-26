@@ -53,10 +53,12 @@ func keepUnread(t *store.Tx, ev *v1.Event, n *notice.Notice, kept bool) error {
 	return t.PutUnread(ev, runID)
 }
 
-// dropUnreadTag removes what was told under a tag once it is over, and tells the apps.
+// dropUnreadTag removes what was told under a tag once it is over, and tells the apps and the phones.
 func (d *Daemon) dropUnreadTag(ctx context.Context, tag string) {
+	var seqs []int64
 	err := d.store.Write(ctx, nil, "", func(t *store.Tx) error {
-		seqs, err := t.DropUnreadTag(tag)
+		var err error
+		seqs, err = t.DropUnreadTag(tag)
 		if err != nil || len(seqs) == 0 {
 			return err
 		}
@@ -65,6 +67,10 @@ func (d *Daemon) dropUnreadTag(ctx context.Context, tag string) {
 	})
 	if err != nil && ctx.Err() == nil {
 		d.log.Warn("dropping unread notices", "tag", tag, "err", err)
+		return
+	}
+	if d.push != nil && len(seqs) > 0 {
+		d.push.cancelGone(ctx, seqs)
 	}
 }
 

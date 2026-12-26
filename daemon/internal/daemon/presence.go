@@ -217,9 +217,10 @@ func (p *pusher) review() {
 	}
 }
 
-// rehold keeps a question that was withdrawn from a phone because it was seen at a computer: it goes again when the
-// user leaves it unanswered. `saw` is the device that saw it: it still shows it.
-func (p *pusher) rehold(ctx context.Context, pl pushPayload, saw string) {
+// rehold takes a question seen at a computer down from the phones and keeps it: it goes again when the user leaves it
+// unanswered. A phone it could not be kept for (nobody is said to be at a computer) keeps it up. `saw` is the device
+// that saw it: it still shows it.
+func (p *pusher) rehold(ctx context.Context, agent string, pl pushPayload, saw string) {
 	regs, err := p.d.store.Read(ctx).ListPush()
 	if err != nil {
 		return
@@ -230,6 +231,7 @@ func (p *pusher) rehold(ctx context.Context, pl pushPayload, saw string) {
 		if reg.Vapid || reg.DeviceID == saw || !p.holds(reg.DeviceID, pl) {
 			continue
 		}
+		p.cancelOn(reg, agent)
 		m, err := p.pushMessage(reg, pl, true)
 		if err != nil {
 			continue

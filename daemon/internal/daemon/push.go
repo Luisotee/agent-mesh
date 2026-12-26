@@ -622,6 +622,10 @@ func (p *pusher) cancelSeen(ctx context.Context, seqs []int64, from string) {
 		h.seen = true
 		return !asksUser(h.pl.Kind)
 	})
+	// A phone set to ring while the user is at a computer keeps what it was sent.
+	if p.phoneWhenPresent() {
+		return
+	}
 	up := map[string]upPush{}
 	p.waitMu.Lock()
 	for agent, last := range p.pushed {
@@ -633,10 +637,28 @@ func (p *pusher) cancelSeen(ctx context.Context, seqs []int64, from string) {
 	}
 	p.waitMu.Unlock()
 	for agent, last := range up {
-		p.cancel(ctx, agent, from)
 		if last.asks {
-			p.rehold(ctx, last.pl, from)
+			p.rehold(ctx, agent, last.pl, from)
+		} else {
+			p.cancel(ctx, agent, from)
 		}
+	}
+}
+
+// cancelGone takes back what was told of something that is over (a pull request merged), held or up on a phone.
+func (p *pusher) cancelGone(ctx context.Context, seqs []int64) {
+	p.unhold(func(h *heldPush) bool { return slices.Contains(seqs, h.pl.Seq) })
+	var agents []string
+	p.waitMu.Lock()
+	for agent, last := range p.pushed {
+		if slices.Contains(seqs, last.pl.Seq) {
+			agents = append(agents, agent)
+			delete(p.pushed, agent)
+		}
+	}
+	p.waitMu.Unlock()
+	for _, agent := range agents {
+		p.cancel(ctx, agent, "")
 	}
 }
 
@@ -646,22 +668,26 @@ func (p *pusher) cancel(ctx context.Context, agent, but string) {
 	if err != nil || len(to) == 0 {
 		return
 	}
-	// A cancel is no notice and is not kept in the queue's dedupe, and it never counts as a wait.
 	for _, reg := range to {
-		if reg.DeviceID == but {
-			continue
+		if reg.DeviceID != but {
+			p.cancelOn(reg, agent)
 		}
-		if reg.Vapid {
-			continue // a browser must show something for every push it gets: a cancel would be a blank notification
-		}
-		m, err := p.pushMessage(reg, pushPayload{V: 1, Daemon: p.d.daemonID, Kind: pushKindCancel, Agent: agent, At: p.d.now().UnixMilli()}, false)
-		if err != nil {
-			continue
-		}
-		pl := pushPayload{V: 1, Daemon: p.d.daemonID, Kind: pushKindCancel, Agent: agent}
-		id, _ := p.keep(reg, m, pl, false)
-		p.queue(reg.DeviceID, pushJob{endpoint: reg.Endpoint, keys: keyPrint(reg), msg: m, id: id})
 	}
+}
+
+// cancelOn pushes one registration the word to take an agent's notification down.
+func (p *pusher) cancelOn(reg store.PushRecord, agent string) {
+	if reg.Vapid {
+		return // a browser must show something for every push it gets: a cancel would be a blank notification
+	}
+	// A cancel is no notice and is not kept in the queue's dedupe, and it never counts as a wait.
+	pl := pushPayload{V: 1, Daemon: p.d.daemonID, Kind: pushKindCancel, Agent: agent, At: p.d.now().UnixMilli()}
+	m, err := p.pushMessage(reg, pl, false)
+	if err != nil {
+		return
+	}
+	id, _ := p.keep(reg, m, pl, false)
+	p.queue(reg.DeviceID, pushJob{endpoint: reg.Endpoint, keys: keyPrint(reg), msg: m, id: id})
 }
 
 // queue hands a job to its endpoint's sender, starting it on first use; a full queue drops its oldest job.

@@ -134,8 +134,9 @@ fun AgentScreen(
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             runtime.state.map { s ->
                 val run = s.runs[runId]
-                if (run == null || run.newsSeq == 0L && s.activity.isEmpty()) 0L
-                else maxOf(run.newsSeq, s.activity.lastOrNull { s.agents[it.notice.agentId]?.runId == runId }?.seq ?: 0L)
+                // A snapshot brings the unread notices but no activity, so the unread ones count too.
+                val told = (s.unread.orEmpty() + s.activity).filter { s.agents[it.notice.agentId]?.runId == runId }.maxOfOrNull { it.seq } ?: 0L
+                if (run == null) 0L else maxOf(run.newsSeq, told)
             }.distinctUntilChanged().collect { if (it > 0) runtime.markRead(runId, it) }
         }
     }

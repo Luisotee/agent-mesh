@@ -181,14 +181,29 @@ class AppContainer(
     private fun withdraw(rt: HostRuntime, run: String, mark: dev.agentmesh.gen.agentmesh.v1.ReadMarked) {
         val seen = mark.seenList.toSet() - rt.saw
         val read = mark.noticesList.toSet()
-        val agents = rt.state.value.agents
+        val state = rt.state.value
+        val agents = state.agents
+        // A phone set to ring while the user is at a computer keeps what was only seen there.
+        val rings = state.settings["app.notify.phone_when_present"]?.value?.boolValue == true
+        synchronized(heldBack) {
+            val held = heldBack[rt.hostId]
+            for (seq in seen) {
+                val n = held?.get(seq) ?: continue
+                if (n.kind in ASK_KINDS) heldSeen.add(rt.hostId to seq) else held.remove(seq)
+            }
+        }
+        // A question seen there goes only where it comes again: someone is at a computer and the host pushes here.
+        val again = rt.elsewhere && prefs.push.value
         notifier.withdraw(rt.hostId) { seq, agent, asks ->
-            seq in seen || seq in read || (!asks && run.isNotEmpty() && seq <= mark.seq && agents[agent]?.runId == run)
+            seq in seen && !rings && (!asks || again) || seq in read || (!asks && run.isNotEmpty() && seq <= mark.seq && agents[agent]?.runId == run)
         }
     }
 
     /** The notices kept back while someone is at a computer, by host and number. */
     private val heldBack = HashMap<String, LinkedHashMap<Long, Notice>>()
+
+    /** The held questions seen at a computer: they come when the user leaves, not by their time. */
+    private val heldSeen = HashSet<Pair<String, Long>>()
 
     private fun hold(hostId: String, n: Notice) {
         synchronized(heldBack) { heldBack.getOrPut(hostId) { LinkedHashMap() }[n.seq] = n }
@@ -203,6 +218,8 @@ class AppContainer(
     private fun release(hostId: String, only: Long? = null) {
         val due = synchronized(heldBack) {
             val held = heldBack[hostId] ?: return
+            if (only != null && (hostId to only) in heldSeen) return
+            if (only == null) heldSeen.removeAll { it.first == hostId }
             if (only == null) held.values.toList().also { held.clear() } else listOfNotNull(held.remove(only))
         }
         val s = _runtimes.value[hostId]?.state?.value ?: return

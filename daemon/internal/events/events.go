@@ -6,6 +6,7 @@ package events
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 
 	"connectrpc.com/connect"
@@ -428,6 +429,8 @@ func (b *Bus) snapshot(ctx context.Context, runID, viewer string) (*v1.Snapshot,
 		if err != nil {
 			return err
 		}
+		// A restricted viewer reads its own notices alone, as in the stream.
+		unread = slices.DeleteFunc(unread, func(e *v1.Event) bool { return !VisibleTo(viewer, e) })
 		snap.Unread = &v1.Unread{Notices: unread}
 		agents, err := r.ListAgents(runID)
 		if err != nil {
