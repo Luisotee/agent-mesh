@@ -5,7 +5,7 @@ import { en, t } from '@/lang'
 /** How a setting is edited, from its schema's type. Nothing here knows any setting by name. */
 export type Control =
   | { kind: 'bool' }
-  | { kind: 'number'; integer: boolean; min: number; max?: number }
+  | { kind: 'number'; integer: boolean; min: number; max?: number; seconds?: boolean }
   | { kind: 'text' }
   | { kind: 'select'; choices: string[] }
   /** One entry per line: a list of strings where order matters (a chain of models). */
@@ -29,7 +29,7 @@ export function controlFor(type: string, choices: string[]): Control {
     case 'percent':
       return { kind: 'number', integer: true, min: 0, max: 100 }
     case 'seconds':
-      return { kind: 'number', integer: false, min: 0, max: 1e9 }
+      return { kind: 'number', integer: false, min: 0, max: 1e9, seconds: true }
     case 'effort':
       return { kind: 'select', choices: choices.length ? choices : EFFORTS }
     case 'kinds':
@@ -75,6 +75,19 @@ export function isEmptyValue(v: unknown): boolean {
   return false
 }
 
+/** Seconds as read: "90 s" is "1 min 30 s". */
+export function span(seconds: number): string {
+  if (!(seconds >= 60)) return t('{n} s', { n: seconds })
+  const parts: string[] = []
+  let left = seconds
+  for (const [size, say] of [[86400, (n: number) => t('{n} d', { n })], [3600, (n: number) => t('{n} h', { n })], [60, (n: number) => t('{n} min', { n })]] as const) {
+    if (left >= size) parts.push(say(Math.floor(left / size)))
+    left %= size
+  }
+  if (left > 0) parts.push(t('{n} s', { n: left }))
+  return parts.join(' ')
+}
+
 /** Short single-line preview of `v`, or empty when `v` holds nothing. */
 export function valuePreview(c: Control, v: unknown, formatChord = (chord: string) => chord): string {
   if (isEmptyValue(v)) return ''
@@ -82,6 +95,7 @@ export function valuePreview(c: Control, v: unknown, formatChord = (chord: strin
   if (c.kind === 'lines' && Array.isArray(v)) raw = v.map(String).join(', ')
   else if (c.kind === 'json') raw = JSON.stringify(v)
   else if (c.kind === 'shortcut') raw = formatChord(String(v))
+  else if (c.kind === 'number' && c.seconds) raw = span(Number(v))
   else raw = toText(c, v)
   const oneLine = raw.replace(/\s+/g, ' ').trim()
   return oneLine.length > 80 ? `${oneLine.slice(0, 79)}…` : oneLine
