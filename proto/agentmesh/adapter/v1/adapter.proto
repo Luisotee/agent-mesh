@@ -276,6 +276,8 @@ message ReadTranscriptResponse {
   int64 start_offset = 2;
   int64 end_offset = 3;
   bool at_start = 4;
+  // As agentmesh.v1.ReadTranscriptResponse.
+  repeated agentmesh.v1.TranscriptEntry pending = 5;
 }
 
 message PlanCompactRequest {

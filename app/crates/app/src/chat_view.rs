@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_summary};
 use agent_mesh_client::launch::split_attachments;
-use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, MessageType};
+use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, MessageType, TranscriptEntry};
 use agent_mesh_client::state::millis;
 use agent_mesh_client::words::{named, said_at};
 use agent_mesh_client::work::Context as Filled;
@@ -109,6 +109,7 @@ impl Shell {
         });
         let chat = slot.host.chat(self.client.store(), &agent.id);
         chat.set_visible(visible);
+        chat.set_front(self.front);
         let state = chat.state();
         // The last row holds what is not part of the record: what waits, and what the agent does now.
         let rows = rows(&state.items, &agent.id);
@@ -301,10 +302,12 @@ impl Shell {
         let rail = Rail::of(cx);
         match &item.kind {
             ItemKind::User(e) => {
-                let bubble = self.bubble(&item.id, &e.text, item.at, Some(&e.id), cx);
-                self.with_message_menu(&item.id, &split_attachments(&e.text).1, Some(&e.id), bubble, cx)
+                // One that joined a running turn is no place to go back to.
+                let prompt = (!e.mid_turn).then_some(e.id.as_str());
+                let bubble = self.bubble(&item.id, &e.text, item.at, prompt, cx);
+                self.with_message_menu(&item.id, &split_attachments(&e.text).1, prompt, bubble, cx)
             }
-            ItemKind::Assistant(e) => self.with_message_menu(&item.id, &e.text, None, self.render_reply(&item.id, &e.text, item.at, cx), cx),
+            ItemKind::Assistant(e) => self.with_message_menu(&item.id, &e.text, None, self.render_reply(&item.id, e, item.at, cx), cx),
             ItemKind::Output(e) => div().my(px(4.)).p(px(12.)).rounded(px(10.)).bg(rail.soft).font_family(MONO).text_size(px(12.5)).child(e.text.clone()).into_any_element(),
             ItemKind::Asked(call) => render_asked(call, &rail),
             ItemKind::Message(m) => {
@@ -376,7 +379,7 @@ impl Shell {
         v_flex().w_full().pl(px(45.)).py(px(2.)).gap(px(4.)).child(h_flex().w_full().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(2.)).children(chips)).children(details).into_any_element()
     }
 
-    fn render_reply(&self, id: &str, text: &str, at: i64, cx: &mut Context<Self>) -> AnyElement {
+    fn render_reply(&self, id: &str, reply: &TranscriptEntry, at: i64, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let lead = self.nav.page != Page::Operator && self.nav.agent.is_none();
         let agent = self.chat_agent();
@@ -397,8 +400,15 @@ impl Shell {
                     .flex_1()
                     .min_w_0()
                     .gap(px(1.))
-                    .child(h_flex().gap(px(8.)).items_baseline().child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(rail.muted).child(who)).children(said(id, at, &rail)))
-                    .child(div().w_full().text_size(px(15.)).line_height(px(23.)).child(parts::markdown(SharedString::from(format!("md-{id}")), text.to_owned()))),
+                    .child(
+                        h_flex()
+                            .gap(px(8.))
+                            .items_baseline()
+                            .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(rail.muted).child(who))
+                            .children(said(id, at, &rail))
+                            .children(reply.summary.then(|| div().flex_none().text_size(px(11.5)).text_color(rail.muted).child(t!("summary")))),
+                    )
+                    .child(div().w_full().text_size(px(15.)).line_height(px(23.)).child(parts::markdown(SharedString::from(format!("md-{id}")), reply.text.clone()))),
             )
             .into_any_element()
     }

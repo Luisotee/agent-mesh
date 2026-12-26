@@ -53,6 +53,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.adapter.v1.ReadInputBoxResponse.token_above":    "Copies of the token above the input box (whitespace removed, so no wrap splits it).",
 	"agentmesh.adapter.v1.ReadTranscriptRequest.env":           "The environment the CLI's records are found by (HOME, its config dir).",
 	"agentmesh.adapter.v1.ReadTranscriptRequest.offset":        "As agentmesh.v1.ReadTranscriptRequest.",
+	"agentmesh.adapter.v1.ReadTranscriptResponse.pending":      "As agentmesh.v1.ReadTranscriptResponse.",
 	"agentmesh.adapter.v1.SessionStarted.atis":                 "The server-side experiment Claude Code latched for the session (the `atis` in its transcript), when the adapter can read one; empty when the CLI has none or the adapter doesn't read it. Watch-only.",
 	"agentmesh.adapter.v1.SessionStarted.model":                "The model and the effort the CLI says it runs on, when it says (Claude Code's SessionStart `model` and the hook's `effort.level`): what an agent started on \"the CLI's default\" really runs on.",
 	"agentmesh.adapter.v1.SessionStarted.source":               "\"startup\", \"resume\", \"clear\", \"compact\".",

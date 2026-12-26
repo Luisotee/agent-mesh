@@ -3084,6 +3084,7 @@
   "starting": "uruchamianie",
   "stopped": "zatrzymano",
   "sudo on {host}": "sudo na {host}",
+  "summary": "podsumowanie",
   "systemctl --user enable --now agent-mesh failed: {output}": "polecenie systemctl --user enable --now agent-mesh nie powiodło się: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "zadanie",

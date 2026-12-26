@@ -49,7 +49,7 @@ function readAnswers(all: HostLists[], b: Bell) {
     if (!host) continue
     answers.setState({ [key]: { seq: l.seq, text: '' } })
     readTranscript(host.client, l.agent, 0n, true, 65_536).then((r) => {
-      const last = r.entries.findLast((e) => e.kind === TranscriptKind.ASSISTANT)
+      const last = r.entries.findLast((e) => e.kind === TranscriptKind.ASSISTANT && !e.summary)
       if (last) answers.setState({ [key]: { seq: l.seq, text: last.text.split('\n').map((x) => x.trim()).find(Boolean) ?? '' } })
     }, () => {})
   }

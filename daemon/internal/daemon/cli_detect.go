@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -32,21 +33,24 @@ var cliKindsAll = []string{"claude", "agy", "opencode", "copilot", "codex", "cur
 func (d *Daemon) cliStates() []cliState {
 	out := make([]cliState, 0, len(cliKindsAll))
 	for _, kind := range cliKindsAll {
-		_, ok := d.cliBinary(kind)
-		st := cliState{kind: kind, installed: ok, login: v1.CliLogin_CLI_LOGIN_UNKNOWN}
-		if ok {
-			st.login = d.cliLogin(kind)
-		}
-		out = append(out, st)
+		out = append(out, d.cliState(kind))
 	}
 	return out
 }
 
+func (d *Daemon) cliState(kind string) cliState {
+	_, ok := d.cliBinary(kind)
+	st := cliState{kind: kind, installed: ok, login: v1.CliLogin_CLI_LOGIN_UNKNOWN}
+	if ok {
+		st.login = d.cliLogin(kind)
+	}
+	return st
+}
+
+// cliStateFor is one known kind's state, without reading the others'.
 func (d *Daemon) cliStateFor(kind string) (cliState, bool) {
-	for _, st := range d.cliStates() {
-		if st.kind == kind {
-			return st, true
-		}
+	if slices.Contains(cliKindsAll, kind) {
+		return d.cliState(kind), true
 	}
 	return cliState{kind: kind}, false
 }

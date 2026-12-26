@@ -3201,6 +3201,13 @@ pub struct TranscriptEntry {
     /// call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
     #[prost(string, tag = "12")]
     pub denied: ::prost::alloc::string::String,
+    /// For a reply: a short update the CLI shows as a summary of what the agent is doing, not a full answer.
+    #[prost(bool, tag = "13")]
+    pub summary: bool,
+    /// For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
+    /// (`RewindAgent`).
+    #[prost(bool, tag = "14")]
+    pub mid_turn: bool,
 }
 /// One question of an `AskUserQuestion`.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -3258,6 +3265,11 @@ pub struct ReadTranscriptResponse {
     /// Nothing earlier than `start_offset`.
     #[prost(bool, tag = "6")]
     pub at_start: bool,
+    /// What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+    /// given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+    /// read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+    #[prost(message, repeated, tag = "7")]
+    pub pending: ::prost::alloc::vec::Vec<TranscriptEntry>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PromptAgentRequest {

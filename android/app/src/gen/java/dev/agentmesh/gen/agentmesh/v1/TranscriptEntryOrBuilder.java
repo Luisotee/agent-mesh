@@ -202,4 +202,25 @@ public interface TranscriptEntryOrBuilder extends
    */
   com.google.protobuf.ByteString
       getDeniedBytes();
+
+  /**
+   * <pre>
+   * For a reply: a short update the CLI shows as a summary of what the agent is doing, not a full answer.
+   * </pre>
+   *
+   * <code>bool summary = 13 [json_name = "summary"];</code>
+   * @return The summary.
+   */
+  boolean getSummary();
+
+  /**
+   * <pre>
+   * For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
+   * (`RewindAgent`).
+   * </pre>
+   *
+   * <code>bool mid_turn = 14 [json_name = "midTurn"];</code>
+   * @return The midTurn.
+   */
+  boolean getMidTurn();
 }

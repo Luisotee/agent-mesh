@@ -138,7 +138,7 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
   const searched = finding((s) => s.agent === a.id)
   const canGoBack = !c.readOnly && a.adoptedPid === 0
   const goBack = useAppState((s) => (s.goBack?.hostId === host.info.id && s.goBack.agentId === a.id ? s.goBack : undefined))
-  const prompts = c.blocks.filter((b): b is Prompt => b.kind === 'user')
+  const prompts = c.blocks.filter((b): b is Prompt => b.kind === 'user' && !b.entry.midTurn)
   const chosen = canGoBack && goBack?.entry ? prompts.find((b) => b.entry.id === goBack.entry) : undefined
   // Opened from the keyboard or the menu it names no message: it takes the user's last, and stays on it.
   useEffect(() => {

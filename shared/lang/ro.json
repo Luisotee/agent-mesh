@@ -3065,6 +3065,7 @@
   "starting": "pornește",
   "stopped": "oprit",
   "sudo on {host}": "sudo pe {host}",
+  "summary": "rezumat",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh a eșuat: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "sarcină",

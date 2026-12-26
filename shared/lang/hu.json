@@ -3043,6 +3043,7 @@
   "starting": "indul",
   "stopped": "leállítva",
   "sudo on {host}": "sudo itt: {host}",
+  "summary": "összefoglaló",
   "systemctl --user enable --now agent-mesh failed: {output}": "a systemctl --user enable --now agent-mesh sikertelen: {output}",
   "tailnet {address}": "tailnet: {address}",
   "task": "feladat",

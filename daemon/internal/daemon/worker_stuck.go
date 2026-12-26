@@ -398,7 +398,7 @@ pages:
 		if err != nil {
 			return time.Time{}
 		}
-		es := res.Msg.Entries
+		es := append(res.Msg.Entries, res.Msg.Pending...) // a prompt sent into a running turn is the newest
 		for i := len(es) - 1; i >= 0; i-- {
 			e := es[i]
 			if e.Kind != v1.TranscriptKind_TRANSCRIPT_KIND_USER {

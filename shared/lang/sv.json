@@ -3043,6 +3043,7 @@
   "starting": "startar",
   "stopped": "stoppad",
   "sudo on {host}": "sudo på {host}",
+  "summary": "sammanfattning",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh misslyckades: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "uppgift",
