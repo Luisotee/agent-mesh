@@ -13,7 +13,7 @@ to 3 % of a core at 240 Hz with nothing on it moving.
 - `src/window.rs`: `schedule_frame` and `frame_waker`, which GPUI already calls, ask; each drawn frame asks for one more.
 - `src/events.rs`: a deferred draw and a window shown again ask. A window is validated before its frame, not after, so a
   frame asked for while one is drawn isn't lost.
-- `src/direct_manipulation.rs`: a touchpad gesture asks from its begin to its end.
+- `src/direct_manipulation.rs`: a touchpad gesture asks when a finger is put down, and from its begin to its end.
 
 ## Drop it when GPUI's next release is out
 
@@ -36,4 +36,5 @@ Nothing is left to report there.
   keeps that it is a full one. A minimised window keeps it until it is restored. So the patch changes only how soon an
   idle window finds out: up to 100 ms, before at the next refresh. Read in the code, not tried on a real reset.
 - `gpui` itself also changed in #757: a frame that comes in the middle of another draw is asked for again. That crate isn't
-  patched here; the one more look after the last frame covers it, 100 ms late.
+  patched here; the last look covers it: a drawn frame asks for the next, and once nothing asks, the windows look once more
+  100 ms later.

@@ -106,6 +106,8 @@ impl DirectManipulationHandler {
             if GetPointerType(pointer_id, &mut pointer_type).is_ok() && pointer_type == PT_TOUCHPAD
             {
                 self.viewport.SetContact(pointer_id).log_err();
+                // The first update of the gesture, if Windows tells of its begin only in one.
+                crate::demand::ask();
             }
         }
     }
