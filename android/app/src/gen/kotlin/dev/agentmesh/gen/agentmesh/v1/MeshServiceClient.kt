@@ -3294,6 +3294,52 @@ public class MeshServiceClient(
 
 
   /**
+   *  What only one agent can use at a time (`shared.things`): who has each thing and who waits for it.
+   */
+  override suspend fun listShared(request: ListSharedRequest, headers: Headers): ResponseMessage<ListSharedResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListShared",
+      dev.agentmesh.gen.agentmesh.v1.ListSharedRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListSharedResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Take a turn on a shared thing. An agent needs this only to keep it longer than it uses it: its first command that
+   *  reaches the thing takes the turn by itself. Taken by another, it puts the agent in line. The user has it at once.
+   */
+  override suspend fun takeShared(request: TakeSharedRequest, headers: Headers): ResponseMessage<TakeSharedResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/TakeShared",
+      dev.agentmesh.gen.agentmesh.v1.TakeSharedRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.TakeSharedResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  End a turn on a shared thing (the holder, its run's lead or the user), or leave its line.
+   */
+  override suspend fun freeShared(request: FreeSharedRequest, headers: Headers): ResponseMessage<FreeSharedResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/FreeShared",
+      dev.agentmesh.gen.agentmesh.v1.FreeSharedRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.FreeSharedResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
    *  the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
    *  pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every

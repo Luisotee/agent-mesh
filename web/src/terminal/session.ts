@@ -29,8 +29,10 @@ export interface Ticket {
 /** What a session writes to: xterm in the app, a recorder in a test. */
 export interface TermSink {
   write(data: Uint8Array): void
-  /** Clear the screen and scrollback before a repaint. */
+  /** Clear the screen and scrollback before a repaint, or before the history that comes first. */
   reset(): void
+  /** What was written since `reset` is history: move all of it off the top of the screen, for the repaint that follows. */
+  scrollOff(): void
   size(): { cols: number; rows: number }
 }
 
@@ -39,6 +41,8 @@ export interface SessionOptions {
   ticket(): Promise<Ticket>
   socket(path: string, onEvent: (e: SocketEvent) => void): SocketHandle
   sink: TermSink
+  /** How many rows from before the terminal was opened to ask for. */
+  historyRows?: number
   onState(s: TermState): void
   /** The size the host's terminal has (at attach, and when it changes): the smallest of the attached clients'. */
   onHostSize?(cols: number, rows: number): void
@@ -72,6 +76,8 @@ export class TerminalSession {
   private retryTimer?: unknown
   private attached?: Attached
   private ready = false
+  /** Rows of before the repaint have come on this stream. */
+  private history = false
   private finished = false
   private disposed = false
   /** Where we are in the output: the epoch it is in, and the offset of the next byte we expect. */
@@ -116,6 +122,7 @@ export class TerminalSession {
     const gen = ++this.gen
     this.ready = false
     this.attached = undefined
+    this.history = false
     if (first) this.o.onState({ kind: 'connecting' })
     let ticket: Ticket
     try {
@@ -147,6 +154,7 @@ export class TerminalSession {
             offset: this.next ?? 0n,
             cols,
             rows,
+            historyRows: this.o.historyRows ?? 0,
           },
         })
         return
@@ -204,9 +212,15 @@ export class TerminalSession {
         this.epoch = frame.value.epoch
         this.o.onHostSize?.(frame.value.cols, frame.value.rows)
         return
+      case 'history':
+        if (!this.history) this.o.sink.reset()
+        this.history = true
+        this.o.sink.write(frame.value.data)
+        return
       case 'screen': {
         // A repaint replaces what we show; an exact replay doesn't send one.
-        if (this.attached?.mode === AttachMode.REPAINT) this.o.sink.reset()
+        if (this.history) this.o.sink.scrollOff()
+        else if (this.attached?.mode === AttachMode.REPAINT) this.o.sink.reset()
         this.epoch = frame.value.epoch
         this.next = frame.value.offset
         this.o.sink.write(frame.value.data)

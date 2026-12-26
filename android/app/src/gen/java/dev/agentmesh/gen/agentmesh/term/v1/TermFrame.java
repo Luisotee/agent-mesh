@@ -35,6 +35,7 @@ public  final class TermFrame extends
     EXITED(14),
     CLOSING(15),
     RESIZED(16),
+    HISTORY(17),
     FRAME_NOT_SET(0);
     private final int value;
     private FrameCase(int value) {
@@ -61,6 +62,7 @@ public  final class TermFrame extends
         case 14: return EXITED;
         case 15: return CLOSING;
         case 16: return RESIZED;
+        case 17: return HISTORY;
         case 0: return FRAME_NOT_SET;
         default: return null;
       }
@@ -667,6 +669,56 @@ public  final class TermFrame extends
    */
   private void clearResized() {
     if (frameCase_ == 16) {
+      frameCase_ = 0;
+      frame_ = null;
+    }
+  }
+
+  public static final int HISTORY_FIELD_NUMBER = 17;
+  /**
+   * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+   */
+  @java.lang.Override
+  public boolean hasHistory() {
+    return frameCase_ == 17;
+  }
+  /**
+   * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.term.v1.History getHistory() {
+    if (frameCase_ == 17) {
+       return (dev.agentmesh.gen.agentmesh.term.v1.History) frame_;
+    }
+    return dev.agentmesh.gen.agentmesh.term.v1.History.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+   */
+  private void setHistory(dev.agentmesh.gen.agentmesh.term.v1.History value) {
+    java.util.Objects.requireNonNull(value);
+    frame_ = value;
+    frameCase_ = 17;
+  }
+  /**
+   * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+   */
+  private void mergeHistory(dev.agentmesh.gen.agentmesh.term.v1.History value) {
+    java.util.Objects.requireNonNull(value);
+    if (frameCase_ == 17 &&
+        frame_ != dev.agentmesh.gen.agentmesh.term.v1.History.getDefaultInstance()) {
+      frame_ = dev.agentmesh.gen.agentmesh.term.v1.History.newBuilder((dev.agentmesh.gen.agentmesh.term.v1.History) frame_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      frame_ = value;
+    }
+    frameCase_ = 17;
+  }
+  /**
+   * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+   */
+  private void clearHistory() {
+    if (frameCase_ == 17) {
       frameCase_ = 0;
       frame_ = null;
     }
@@ -1361,6 +1413,54 @@ public  final class TermFrame extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+     */
+    @java.lang.Override
+    public boolean hasHistory() {
+      return instance.hasHistory();
+    }
+    /**
+     * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.term.v1.History getHistory() {
+      return instance.getHistory();
+    }
+    /**
+     * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+     */
+    public Builder setHistory(dev.agentmesh.gen.agentmesh.term.v1.History value) {
+      copyOnWrite();
+      instance.setHistory(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+     */
+    public Builder setHistory(
+        dev.agentmesh.gen.agentmesh.term.v1.History.Builder builderForValue) {
+      copyOnWrite();
+      instance.setHistory(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+     */
+    public Builder mergeHistory(dev.agentmesh.gen.agentmesh.term.v1.History value) {
+      copyOnWrite();
+      instance.mergeHistory(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+     */
+    public Builder clearHistory() {
+      copyOnWrite();
+      instance.clearHistory();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.term.v1.TermFrame)
   }
   @java.lang.Override
@@ -1390,11 +1490,12 @@ public  final class TermFrame extends
             dev.agentmesh.gen.agentmesh.term.v1.Exited.class,
             dev.agentmesh.gen.agentmesh.term.v1.Closing.class,
             dev.agentmesh.gen.agentmesh.term.v1.Resized.class,
+            dev.agentmesh.gen.agentmesh.term.v1.History.class,
           };
           java.lang.String info =
-              "\u0000\u000b\u0001\u0000\u0001\u0010\u000b\u0000\u0000\u0000\u0001<\u0000\u0002<" +
-              "\u0000\u0003<\u0000\u0004<\u0000\n<\u0000\u000b<\u0000\f<\u0000\r<\u0000\u000e<\u0000" +
-              "\u000f<\u0000\u0010<\u0000";
+              "\u0000\f\u0001\u0000\u0001\u0011\f\u0000\u0000\u0000\u0001<\u0000\u0002<\u0000\u0003" +
+              "<\u0000\u0004<\u0000\n<\u0000\u000b<\u0000\f<\u0000\r<\u0000\u000e<\u0000\u000f<" +
+              "\u0000\u0010<\u0000\u0011<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

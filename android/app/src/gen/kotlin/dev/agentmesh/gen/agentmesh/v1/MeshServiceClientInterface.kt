@@ -1232,6 +1232,22 @@ public interface MeshServiceClientInterface {
   public suspend fun releaseLocalEngine(request: ReleaseLocalEngineRequest, headers: Headers = emptyMap()): ResponseMessage<ReleaseLocalEngineResponse>
 
   /**
+   *  What only one agent can use at a time (`shared.things`): who has each thing and who waits for it.
+   */
+  public suspend fun listShared(request: ListSharedRequest, headers: Headers = emptyMap()): ResponseMessage<ListSharedResponse>
+
+  /**
+   *  Take a turn on a shared thing. An agent needs this only to keep it longer than it uses it: its first command that
+   *  reaches the thing takes the turn by itself. Taken by another, it puts the agent in line. The user has it at once.
+   */
+  public suspend fun takeShared(request: TakeSharedRequest, headers: Headers = emptyMap()): ResponseMessage<TakeSharedResponse>
+
+  /**
+   *  End a turn on a shared thing (the holder, its run's lead or the user), or leave its line.
+   */
+  public suspend fun freeShared(request: FreeSharedRequest, headers: Headers = emptyMap()): ResponseMessage<FreeSharedResponse>
+
+  /**
    *  What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
    *  the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
    *  pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every

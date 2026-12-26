@@ -385,3 +385,6 @@ func cut(kv string) (string, string, bool) {
 
 // TaskIDs is just the pid: Windows affinity is set per process (see affinity_windows.go).
 func TaskIDs(pid int) []int { return []int{pid} }
+
+// LeadsSession has no answer on Windows, which has no sessions of this kind: true, so an orphan is taken for a server.
+func LeadsSession(int) bool { return true }

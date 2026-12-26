@@ -48,4 +48,24 @@ public interface ReportHookResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getContextBytes();
+
+  /**
+   * <pre>
+   * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+   * </pre>
+   *
+   * <code>string deny = 3 [json_name = "deny"];</code>
+   * @return The deny.
+   */
+  java.lang.String getDeny();
+  /**
+   * <pre>
+   * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+   * </pre>
+   *
+   * <code>string deny = 3 [json_name = "deny"];</code>
+   * @return The bytes for deny.
+   */
+  com.google.protobuf.ByteString
+      getDenyBytes();
 }

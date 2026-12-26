@@ -332,6 +332,10 @@ func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAft
 	if d.openOwnAsk(r, a, now) {
 		return owesNothing, task, nil
 	}
+	// In line for a shared thing: it is woken when its turn comes (shared.go).
+	if r.WaitsForShared(a.Id) {
+		return owesNothing, task, nil
+	}
 	// A declared wait: the agent said it is waiting on purpose, until it is over: its deadline, or the agent woke
 	// (was active again after the turn end that declared it) and ended a turn with no report (bin/mesh's wait_over).
 	// It holds until its own deadline (`until`) when it gave one, and never past wait_max from its start.

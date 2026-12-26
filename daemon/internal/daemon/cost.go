@@ -612,7 +612,8 @@ func outcomeLines(m *v1.Message, at time.Time) (out []outcomeRecord) {
 		}
 		pr, said, ok := strings.Cut(rest, ": ")
 		if ok && (strings.HasPrefix(said, "SETTLED") || strings.HasPrefix(said, "NEEDS YOU")) {
-			out = append(out, outcomeRecord{at: at, key: m.From.GetId() + " " + pr, line: said})
+			// A copy: the record is kept (costEvents), and a part of the body would keep all of it.
+			out = append(out, outcomeRecord{at: at, key: m.From.GetId() + " " + pr, line: strings.Clone(said)})
 		}
 	}
 	return out
@@ -1770,6 +1771,10 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	key := costFlightKey{runID: runID, since: m.Since, until: m.Until, wantDeleted: wantDeleted, commits: d.store.Commits()}
 	resp, err := d.costFlights.do(d, ctx, key, func(rctx context.Context) (*v1.GetCostResponse, error) {
 		return d.computeCost(rctx, runID, since, until, hasWindow, wantDeleted)
+	}, func(rctx context.Context, resp *v1.GetCostResponse) {
+		if !hasWindow { // a windowed report is what the size estimate itself reads: no percent there
+			d.fillPlanPercents(rctx, resp.Plans)
+		}
 	})
 	if err != nil {
 		return nil, err
@@ -1853,6 +1858,9 @@ func (d *Daemon) computeCost(ctx context.Context, runID string, since, until tim
 			}
 			glob, _ := filepath.Glob(filepath.Join(projectsDir, "*", "*.jsonl"))
 			for _, p := range recentFiles(glob, w.start) {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
 				sess := strings.TrimSuffix(filepath.Base(p), ".jsonl")
 				if claudeFiles[p] || segments[sess] != nil {
 					continue
@@ -1935,6 +1943,9 @@ func (d *Daemon) computeCost(ctx context.Context, runID string, since, until tim
 	}
 	var reads []fileRead
 	for p := range claudeFiles {
+		if ctx.Err() != nil { // the daemon stops: a run's transcripts take seconds to read
+			return nil, ctx.Err()
+		}
 		sess := strings.TrimSuffix(filepath.Base(p), ".jsonl")
 		calls, info := d.readClaudeCalls(p)
 		_, inSegs := segments[sess]
@@ -1979,6 +1990,9 @@ func (d *Daemon) computeCost(ctx context.Context, runID string, since, until tim
 	seenClaudeIDs := map[string]bool{}
 
 	for _, rd := range reads {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		mine := segments[rd.session]
 		sess := rd.session
 		cwds := []string{rd.info.cwd}
@@ -2029,6 +2043,9 @@ func (d *Daemon) computeCost(ctx context.Context, runID string, since, until tim
 		}
 		sort.Strings(sessList)
 		for _, sess := range sessList {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			rawCalls := agy.ConversationCalls(agyConvDir, sess)
 			calls := make([]costCall, len(rawCalls))
 			for i, rc := range rawCalls {
@@ -2065,6 +2082,9 @@ func (d *Daemon) computeCost(ctx context.Context, runID string, since, until tim
 		}
 		sort.Strings(sessList)
 		for _, sess := range sessList {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			dbPath := openCodeSessions[sess]
 			var rawCalls []opencode.SessionCall
 			if dbPath != "" {
@@ -2128,6 +2148,9 @@ func (d *Daemon) computeCost(ctx context.Context, runID string, since, until tim
 		}
 		sort.Strings(sessList)
 		for _, sess := range sessList {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			rawCalls := copilot.SessionCalls(env, sess)
 			calls := make([]costCall, len(rawCalls))
 			for i, rc := range rawCalls {
@@ -2229,9 +2252,6 @@ func (d *Daemon) computeCost(ctx context.Context, runID string, since, until tim
 	resp.AskerVerdicts = verdictRows(askerVerdicts)
 	if wantDeleted {
 		resp.DeletedRuns = d.deletedRunRows(ctx, runID, since, until)
-	}
-	if !hasWindow { // a windowed report is what the size estimate itself reads: no percent there
-		d.fillPlanPercents(ctx, resp.Plans)
 	}
 	return resp, nil
 }

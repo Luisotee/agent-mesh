@@ -64,6 +64,9 @@ type Screen interface {
 	Repaint() []byte
 	// Preamble is the mode preamble alone.
 	Preamble() []byte
+	// History is up to rows of the newest rows that scrolled off the top, as bytes for a terminal of cols columns: whole
+	// lines, each ended by a new line.
+	History(rows, cols int) []byte
 	Close()
 }
 
@@ -83,6 +86,11 @@ type vtScreen struct {
 	emu     *vt.Emulator
 	osc     oscFilter
 	rep     repScan
+	past    history
+	skip    int  // how many of the rows the emulator saves next are not history
+	resized bool // since a row last scrolled off
+	top     int  // the scroll region of the main screen: its first row, and one past its last
+	bottom  int
 	modes   map[int]bool // DEC private modes the program set
 	closing atomic.Bool
 	pumped  chan struct{}
@@ -90,11 +98,10 @@ type vtScreen struct {
 
 // NewScreen returns the charmbracelet/x/vt-backed screen.
 func NewScreen(cols, rows int, reply func([]byte)) Screen {
-	s := &vtScreen{emu: vt.NewEmulator(cols, rows), modes: map[int]bool{}, pumped: make(chan struct{})}
-	// Nothing reads the emulator's scrollback (a repaint renders the visible screen, a client replays the ring and
-	// keeps its own scrollback), and its default of 10,000 lines holds 220 MB of heap (~440 MB of RSS) for a 200x50 terminal that has
-	// scrolled that far. The library ignores 0, so keep one line.
-	s.emu.SetScrollbackSize(1)
+	s := &vtScreen{emu: vt.NewEmulator(cols, rows), modes: map[int]bool{}, bottom: rows, pumped: make(chan struct{})}
+	// The emulator's own scrollback keeps cells: its default of 10,000 lines holds 220 MB of heap (~440 MB of RSS) for a
+	// 200x50 terminal that has scrolled that far. So it is only passed through: `collect` empties it into the history.
+	s.emu.SetScrollbackSize(feedMost)
 	s.emu.SetCallbacks(vt.Callbacks{
 		EnableMode: func(m ansi.Mode) {
 			if dm, ok := m.(ansi.DECMode); ok {
@@ -111,6 +118,7 @@ func NewScreen(cols, rows int, reply func([]byte)) Screen {
 	// input-box rules as `─ ESC[118b ─` after a turn, and vt repeated the last ASCII letter instead, so the box read
 	// as gone. The emulator's REP is off: Write consumes the sequence and repeats the last character printed.
 	s.emu.RegisterCsiHandler('b', func(ansi.Params) bool { return true })
+	s.followHistory()
 	go s.pump(reply)
 	return s
 }
@@ -135,12 +143,12 @@ func (s *vtScreen) Write(p []byte) {
 	out := s.osc.filter(p)
 	at := 0
 	for _, r := range s.rep.scan(out) {
-		_, _ = s.emu.Write(out[at:r.end])
+		s.feed(out[at:r.end])
 		s.repeat(r.last, r.n)
 		at = r.end
 	}
 	if at < len(out) {
-		_, _ = s.emu.Write(out[at:])
+		s.feed(out[at:])
 	}
 }
 
@@ -153,7 +161,7 @@ func (s *vtScreen) repeat(r rune, n int) {
 	if most := s.emu.Width() * s.emu.Height(); n > most {
 		n = most
 	}
-	_, _ = s.emu.Write([]byte(strings.Repeat(string(r), n)))
+	s.feed([]byte(strings.Repeat(string(r), n)))
 }
 
 // repScan finds the CSI n b (REP) sequences in the output, across writes, with the count and the last character
@@ -235,8 +243,6 @@ func repCount(params []byte) int {
 	return n
 }
 
-func (s *vtScreen) Resize(cols, rows int) { s.emu.Resize(cols, rows) }
-
 // Close stops the pump, then the emulator. The emulator's Close and Read race on an unguarded flag, so the
 // pump is woken with a query of our own and gone before Close runs.
 func (s *vtScreen) Close() {
@@ -268,9 +274,7 @@ func (s *vtScreen) Preamble() []byte {
 
 // Repaint returns bytes that make a fresh terminal of the same size show the same screen: the mode preamble, the
 // screen content, and the cursor. Each row is drawn at its column-1 position, except a row that continues a
-// soft-wrapped line: the emulator (charmbracelet/x/vt) keeps no per-row wrap flag, so a row is taken as wrapped
-// when it fills to the last column with text that is not a box-drawing or block character (U+2500-U+259F). In
-// that case the CUP before the next row is skipped so the client carries the pending-wrap state and records the
+// soft-wrapped line (`wraps`). In that case the CUP before the next row is skipped so the client carries the pending-wrap state and records the
 // row as a soft wrap, which makes a copied long line (a URL, a command) come out whole. A line that wrapped
 // exactly at a space, or a wide glyph pushed to the next row leaving the last column empty, still copies with a
 // newline; a full-width non-box text row followed by an unrelated row copies joined.
@@ -296,40 +300,9 @@ func (s *vtScreen) Repaint() []byte {
 	return []byte(b.String())
 }
 
-// wrapsAt reports whether row y continues onto y+1 as a soft wrap. vt exposes no per-row wrap flag, so this is
-// a heuristic: a row filled to the last column with a non-blank glyph that is not box drawing or a block element
-// is treated as wrapped. The last screen row never wraps onto a next screen row.
+// wrapsAt reports whether row y continues onto y+1. The last screen row never wraps onto a next screen row.
 func (s *vtScreen) wrapsAt(y int) bool {
-	w := s.emu.Width()
-	h := s.emu.Height()
-	if y < 0 || y+1 >= h || w <= 0 {
-		return false
-	}
-	cell := s.emu.CellAt(w-1, y)
-	if cell == nil {
-		return false
-	}
-	if cell.Width == 0 { // wide glyph whose tail sits in the last column
-		if w < 2 {
-			return false
-		}
-		cell = s.emu.CellAt(w-2, y)
-		if cell == nil || cell.Width != 2 {
-			return false
-		}
-	}
-	if cell.Content == "" || cell.Content == " " {
-		return false
-	}
-	r := []rune(cell.Content)
-	if len(r) == 0 {
-		return false
-	}
-	// Box Drawing (U+2500-U+257F) and Block Elements (U+2580-U+259F): borders and separators, not wrapped text.
-	if r[0] >= 0x2500 && r[0] <= 0x259F {
-		return false
-	}
-	return true
+	return y >= 0 && y+1 < s.emu.Height() && wraps(s.line(y))
 }
 
 // oscFilter drops every OSC string (`ESC ] … BEL` or `ESC ] … ESC \`) that holds a non-ASCII byte before it

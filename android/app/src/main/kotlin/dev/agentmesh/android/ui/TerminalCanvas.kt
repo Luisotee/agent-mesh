@@ -39,6 +39,8 @@ import dev.agentmesh.android.term.Selection
 import dev.agentmesh.android.term.TermScreen
 import dev.agentmesh.android.term.absoluteRow
 import dev.agentmesh.android.term.externalRow
+import dev.agentmesh.android.term.scrollsItself
+import dev.agentmesh.android.term.takesWheel
 import dev.agentmesh.android.term.wordRange
 import dev.agentmesh.android.theme.TerminalColors
 import kotlin.math.ceil
@@ -99,9 +101,12 @@ private const val MIN_ROWS = 5
 private const val MAX_ROWS = 300
 private const val SETTLE_MS = 300L
 
+/** The lines a program scrolls for one turn of the wheel, as most do. */
+private const val WHEEL_LINES = 3
+
 /**
  * Draws a [TermScreen]: each row of the emulator's buffer, cell by cell, in the theme's 16 colours plus the 256 and
- * true colours of the program. A drag scrolls the history (the view stays on the lines being read as
+ * true colours of the program. A drag scrolls the history, or the program itself where it does that ([onWheel]) (the view stays on the lines being read as
  * new ones arrive), a pinch zooms and pans, a double tap fits the host's width to the screen, a long press selects a word
  * and dragging extends it ([selection] is drawn; a tap clears it). The host's size is
  * whatever the desktop (or the agent's last client) made it; a phone shows it small or scrolls sideways, and never
@@ -112,6 +117,8 @@ fun TerminalCanvas(
     screen: TermScreen, theme: TerminalColors, modifier: Modifier = Modifier, selection: Selection? = null, onSelection: (Selection?) -> Unit = {}, onTap: () -> Unit = {},
     /** The terminal is this phone's own (a shell it opened): it is drawn at a size that can be read, and [onViewport] says how many columns and rows fit, for the host to size it by. Any other keeps the host's columns, and [onViewport] says those and how many rows fit when they fill the width. */
     phoneSized: Boolean = false, onViewport: (cols: Int, rows: Int) -> Unit = { _, _ -> },
+    /** A drag over a program that scrolls itself ([TermScreen.scrollsItself]): [turns] of the wheel, up when positive, over a cell. */
+    onWheel: (turns: Int, col: Int, row: Int) -> Unit = { _, _, _ -> },
 ) {
     // The state is the screen's: a new screen (another agent) starts from the fitted size and no pan.
     // 0 fits the host's width to the screen; a pinch sets a size of the user's own.
@@ -134,6 +141,7 @@ fun TerminalCanvas(
     // The gesture blocks below run for as long as their key (the screen) holds, so what they call must be read afresh: the
     // selection's owner changes when the screen is made again, and a tap's meaning with the keyboard.
     val currentOnSelection by rememberUpdatedState(onSelection)
+    val currentOnWheel by rememberUpdatedState(onWheel)
     val currentOnTap by rememberUpdatedState(onTap)
     var viewPx by remember(screen) { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val dens = androidx.compose.ui.platform.LocalDensity.current
@@ -159,15 +167,19 @@ fun TerminalCanvas(
             .onSizeChanged { viewPx = it }
             .semantics { contentDescription = description }
             .pointerInput(screen) {
-                detectTransformGestures { _, pan, zoom, _ ->
+                detectTransformGestures { at, pan, zoom, _ ->
                     if (zoom != 1f) { userSp = (drawn[0] * zoom).coerceIn(MIN_SP, MAX_SP); drawn[0] = userSp }
                     panX = clampPan(panX + pan.x, drawn[2].toInt(), cellAt(drawn[0] * drawn[1]).w, drawn[3])
                     dragPx += pan.y
-                    val cellH = cellAt(drawn[0] * drawn[1]).h
-                    val whole = (dragPx / cellH).toInt()
+                    val cell = cellAt(drawn[0] * drawn[1])
+                    val step = cell.h * if (screen.takesWheel) WHEEL_LINES else 1
+                    val whole = (dragPx / step).toInt()
                     if (whole != 0) {
-                        screen.scrollBack = (screen.scrollBack + whole).coerceIn(0, screen.scrollbackRows)
-                        dragPx -= whole * cellH
+                        if (screen.scrollsItself) {
+                            val row = ((at.y - bottomShift(drawn[5], drawn[4].toInt(), cell.h)) / cell.h).toInt()
+                            currentOnWheel(whole, ((at.x - drawn[6]) / cell.w).toInt(), row)
+                        } else screen.scrollBack = (screen.scrollBack + whole).coerceIn(0, screen.scrollbackRows)
+                        dragPx -= whole * step
                     }
                 }
             }

@@ -80,6 +80,8 @@ func frameOf(f any) *termv1.TermFrame {
 		return &termv1.TermFrame{Frame: &termv1.TermFrame_Attached{Attached: v}}
 	case *termv1.Output:
 		return &termv1.TermFrame{Frame: &termv1.TermFrame_Output{Output: v}}
+	case *termv1.History:
+		return &termv1.TermFrame{Frame: &termv1.TermFrame_History{History: v}}
 	case *termv1.Screen:
 		return &termv1.TermFrame{Frame: &termv1.TermFrame_Screen{Screen: v}}
 	case *termv1.ReplayDone:
@@ -93,7 +95,7 @@ func frameOf(f any) *termv1.TermFrame {
 }
 
 // attach registers a client and queues what it needs before live output: Attached, then the replay (exact)
-// or the preamble and repaint, then ReplayDone, all under the lock so no live output slips in between. A repaint is drawn
+// or the history it asked for, the preamble and the repaint, then ReplayDone, all under the lock so no live output slips in between. A repaint is drawn
 // at the size that counts the new client (its Attached has it). An exact attach is decided first, against the epoch the
 // client left: its size counts only after the replay, and a size that moves the terminal is told by a Resized after
 // ReplayDone, so a client that comes back at another size continues instead of being repainted.
@@ -136,6 +138,14 @@ func (t *Terminal) attach(c *client, a *termv1.Attach) {
 	case termv1.AttachMode_ATTACH_MODE_TAIL:
 		t.sendLocked(c, frameOf(&termv1.Screen{Epoch: t.epoch, Offset: end, Data: t.screen.Preamble()}))
 	default:
+		cols := int(t.cols)
+		if c.cols != 0 {
+			cols = int(c.cols) // its window may be wider than the terminal, which has the smallest client's size
+		}
+		past := t.screen.History(int(min(a.HistoryRows, historyRows)), cols)
+		for off := 0; off < len(past); off += outputChunk {
+			t.sendLocked(c, frameOf(&termv1.History{Data: past[off:min(off+outputChunk, len(past))]}))
+		}
 		t.sendLocked(c, frameOf(&termv1.Screen{Epoch: t.epoch, Offset: end, Data: t.screen.Repaint()}))
 	}
 	t.sendLocked(c, frameOf(&termv1.ReplayDone{Offset: end}))
@@ -198,10 +208,13 @@ func (t *Terminal) resize(c *client, cols, rows uint32) {
 	}
 }
 
-func (t *Terminal) canType(c *client) bool {
+// takes reports whether a client's input goes to the program. Input before Ready is the client answering replayed queries:
+// dropped, but for the mouse wheel (or the arrow keys in its place), which no replay makes a client send. So a phone that only watches, and leaves the queries to
+// the host by never being ready, still scrolls a full-screen program.
+func (t *Terminal) takes(c *client, data []byte) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return c.input && c.ready && !t.exited
+	return c.input && !t.exited && (c.ready || OnlyScroll(data))
 }
 
 // serveWS is one client's terminal stream. The daemon is the only caller (with the host token) and says
@@ -290,8 +303,7 @@ func (h *Host) serveWS(w http.ResponseWriter, r *http.Request) {
 		case *termv1.TermFrame_Ready:
 			t.ready(c)
 		case *termv1.TermFrame_Input:
-			// Input before Ready is the client answering replayed queries: dropped.
-			if t.canType(c) {
+			if t.takes(c, v.Input.Data) {
 				// A terminal's own replies (focus in/out, a cursor position, its attributes) are not a person typing:
 				// they pass through, but don't make the daemon wait as if someone were.
 				if !OnlyReports(v.Input.Data) {

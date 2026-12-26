@@ -1,0 +1,81 @@
+syntax = "proto3";
+
+package agentmesh.v1;
+
+import "agentmesh/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// Shared things (the `shared.things` setting): what only one agent of this host can use at a time, such as a phone, a
+// board or a test account. An agent's first command that reaches one takes the turn; the others wait in line.
+
+enum SharedPhase {
+  SHARED_PHASE_UNSPECIFIED = 0;
+  // Nobody has it.
+  SHARED_PHASE_FREE = 1;
+  // It is an agent's turn, and it has not used it yet.
+  SHARED_PHASE_OFFERED = 2;
+  // An agent has it.
+  SHARED_PHASE_HELD = 3;
+  // Its last turn ended: a command of the holder still runs, or the `done` command does.
+  SHARED_PHASE_ENDING = 4;
+  // The user took it.
+  SHARED_PHASE_USER = 5;
+}
+
+message SharedWaiter {
+  string agent_id = 1;
+  string agent_name = 2;
+  string run_id = 3;
+  google.protobuf.Timestamp since = 4;
+}
+
+message SharedThing {
+  // Its name in `shared.things`.
+  string name = 1;
+  string about = 2;
+  // The commands that take a turn on it.
+  repeated string commands = 3;
+  SharedPhase phase = 4;
+  // Who has it (empty when it is free or the user's).
+  string agent_id = 5;
+  string agent_name = 6;
+  string run_id = 7;
+  google.protobuf.Timestamp since = 8;
+  google.protobuf.Timestamp used_at = 9;
+  // Until when it was asked for (`mesh take --keep`), if it was.
+  google.protobuf.Timestamp keep_until = 10;
+  // Who waits, the next one first.
+  repeated SharedWaiter waiters = 11;
+  // A person uses it by hand, as its `busy` command last said.
+  bool in_use_by_hand = 12;
+}
+
+message ListSharedRequest {}
+
+message ListSharedResponse {
+  repeated SharedThing things = 1;
+}
+
+message TakeSharedRequest {
+  RequestMeta meta = 1;
+  // The thing's name in `shared.things`.
+  string thing = 2;
+  // Keep the turn this long even when it is not used, for example `1h` (an agent: at most 4h; the user: no limit).
+  string keep = 3;
+}
+
+message TakeSharedResponse {
+  // The caller has it now. Otherwise an agent is in line, and `note` says behind whom.
+  bool granted = 1;
+  string note = 2;
+}
+
+message FreeSharedRequest {
+  RequestMeta meta = 1;
+  // The thing's name in `shared.things`.
+  string thing = 2;
+}
+
+message FreeSharedResponse {
+  string note = 1;
+}

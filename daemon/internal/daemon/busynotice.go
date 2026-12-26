@@ -111,7 +111,7 @@ func (d *Daemon) wantsNow(ctx context.Context, m *v1.Message) bool {
 		// tool call is cut. Only the daemon's own: a peer's text that happens to start the same is no notice.
 		if m.From.GetId() == meshActor.Id {
 			return strings.HasPrefix(body, overlapMark) || strings.HasPrefix(body, checkpointMark) ||
-				body == nudgeText || body == nudgePeerText
+				strings.HasPrefix(body, sharedMark) || body == nudgeText || body == nudgePeerText
 		}
 		return false
 	case v1.MessageType_MESSAGE_TYPE_DONE:

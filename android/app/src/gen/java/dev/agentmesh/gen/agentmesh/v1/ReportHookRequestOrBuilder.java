@@ -97,4 +97,14 @@ public interface ReportHookRequestOrBuilder extends
    * @return The firedAt.
    */
   com.google.protobuf.Timestamp getFiredAt();
+
+  /**
+   * <pre>
+   * The hook itself refused the call, so it never runs: it takes no turn on a shared thing.
+   * </pre>
+   *
+   * <code>bool refused = 6 [json_name = "refused"];</code>
+   * @return The refused.
+   */
+  boolean getRefused();
 }

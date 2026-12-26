@@ -456,7 +456,8 @@ func (s *Store) newFile() (fs.FileMode, error) {
 	return info.Mode().Perm(), nil
 }
 
-// List is an agent's snapshots, oldest first.
+// List is an agent's snapshots, oldest first, without what their messages say (Head, Skipped, Perms: Read). A message names
+// every skipped path and unusual permission, a megabyte in a big folder, and every turn's end lists hundreds of snapshots.
 func (s *Store) List(ctx context.Context, agent string) ([]Snapshot, error) {
 	if err := validAgent(agent); err != nil {
 		return nil, err
@@ -464,24 +465,34 @@ func (s *Store) List(ctx context.Context, agent string) ([]Snapshot, error) {
 	if _, err := os.Stat(filepath.Join(s.dir, "HEAD")); err != nil {
 		return nil, nil
 	}
-	out, err := s.store(ctx, nil, "for-each-ref", "--format=%(refname:lstrip=3)%00%(objectname)%00%(contents)%00", "refs/s/"+agent+"/")
+	out, err := s.store(ctx, nil, "for-each-ref", "--format=%(refname:lstrip=3) %(objectname)", "refs/s/"+agent+"/")
 	if err != nil {
 		return nil, err
 	}
 	var snaps []Snapshot
-	fields := strings.Split(string(out), "\x00")
-	for i := 0; i+2 < len(fields); i += 3 {
-		nanos, kind, ok := strings.Cut(strings.TrimPrefix(fields[i], "\n"), "-")
+	for line := range strings.Lines(string(out)) {
+		name, id, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+		nanos, kind, ok := strings.Cut(name, "-")
 		n, err := strconv.ParseInt(nanos, 10, 64)
 		if !ok || err != nil {
 			continue
 		}
-		snap := note([]byte(fields[i+2]))
-		snap.ID, snap.At, snap.Kind = fields[i+1], time.Unix(0, n), Kind(kind)
-		snaps = append(snaps, snap)
+		snaps = append(snaps, Snapshot{ID: id, At: time.Unix(0, n), Kind: Kind(kind)})
 	}
 	slices.SortFunc(snaps, func(a, b Snapshot) int { return a.At.Compare(b.At) })
 	return snaps, nil
+}
+
+// Read is a listed snapshot with what its message says: what a restore from it needs.
+func (s *Store) Read(ctx context.Context, snap Snapshot) (Snapshot, error) {
+	out, err := s.store(ctx, nil, "cat-file", "commit", snap.ID)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	_, message, _ := bytes.Cut(out, []byte("\n\n")) // after the commit's own header
+	full := note(message)
+	full.ID, full.At, full.Kind = snap.ID, snap.At, snap.Kind
+	return full, nil
 }
 
 // Diff is the files that differ between two snapshots, by path.

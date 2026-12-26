@@ -16,6 +16,7 @@ public  final class ReportHookResponse extends
     ReportHookResponseOrBuilder {
   private ReportHookResponse() {
     context_ = "";
+    deny_ = "";
   }
   public static final int STATE_FIELD_NUMBER = 1;
   private int state_;
@@ -144,6 +145,73 @@ public  final class ReportHookResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     context_ = value.toStringUtf8();
+
+  }
+
+  public static final int DENY_FIELD_NUMBER = 3;
+  private java.lang.String deny_;
+  /**
+   * <pre>
+   * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+   * </pre>
+   *
+   * <code>string deny = 3 [json_name = "deny"];</code>
+   * @return The deny.
+   */
+  @java.lang.Override
+  public java.lang.String getDeny() {
+    return deny_;
+  }
+  /**
+   * <pre>
+   * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+   * </pre>
+   *
+   * <code>string deny = 3 [json_name = "deny"];</code>
+   * @return The bytes for deny.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDenyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(deny_);
+  }
+  /**
+   * <pre>
+   * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+   * </pre>
+   *
+   * <code>string deny = 3 [json_name = "deny"];</code>
+   * @param value The deny to set.
+   */
+  private void setDeny(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    deny_ = value;
+  }
+  /**
+   * <pre>
+   * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+   * </pre>
+   *
+   * <code>string deny = 3 [json_name = "deny"];</code>
+   */
+  private void clearDeny() {
+
+    deny_ = getDefaultInstance().getDeny();
+  }
+  /**
+   * <pre>
+   * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+   * </pre>
+   *
+   * <code>string deny = 3 [json_name = "deny"];</code>
+   * @param value The bytes for deny to set.
+   */
+  private void setDenyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    deny_ = value.toStringUtf8();
 
   }
 
@@ -380,6 +448,75 @@ public  final class ReportHookResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+     * </pre>
+     *
+     * <code>string deny = 3 [json_name = "deny"];</code>
+     * @return The deny.
+     */
+    @java.lang.Override
+    public java.lang.String getDeny() {
+      return instance.getDeny();
+    }
+    /**
+     * <pre>
+     * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+     * </pre>
+     *
+     * <code>string deny = 3 [json_name = "deny"];</code>
+     * @return The bytes for deny.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDenyBytes() {
+      return instance.getDenyBytes();
+    }
+    /**
+     * <pre>
+     * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+     * </pre>
+     *
+     * <code>string deny = 3 [json_name = "deny"];</code>
+     * @param value The deny to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDeny(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDeny(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+     * </pre>
+     *
+     * <code>string deny = 3 [json_name = "deny"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDeny() {
+      copyOnWrite();
+      instance.clearDeny();
+      return this;
+    }
+    /**
+     * <pre>
+     * Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+     * </pre>
+     *
+     * <code>string deny = 3 [json_name = "deny"];</code>
+     * @param value The bytes for deny to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDenyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDenyBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ReportHookResponse)
   }
   @java.lang.Override
@@ -398,10 +535,11 @@ public  final class ReportHookResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "state_",
             "context_",
+            "deny_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\f\u0002\u0208" +
-              "";
+              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+              "\u0003\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -34,6 +34,9 @@ var renderers = map[string]struct {
 	"usage":                {func() proto.Message { return &v1.GetUsageResponse{} }, renderUsage},
 	"llm":                  {func() proto.Message { return &v1.CompleteResponse{} }, renderLLM},
 	"local-release":        {func() proto.Message { return &v1.ReleaseLocalEngineResponse{} }, renderLocalRelease},
+	"shared":               {func() proto.Message { return &v1.ListSharedResponse{} }, renderShared},
+	"take":                 {func() proto.Message { return &v1.TakeSharedResponse{} }, func(m proto.Message, w io.Writer) { fmt.Fprintln(w, m.(*v1.TakeSharedResponse).Note) }},
+	"free":                 {func() proto.Message { return &v1.FreeSharedResponse{} }, func(m proto.Message, w io.Writer) { fmt.Fprintln(w, m.(*v1.FreeSharedResponse).Note) }},
 	"disk":                 {func() proto.Message { return &v1.DiskResponse{} }, renderDisk},
 	"housekeeping":         {func() proto.Message { return &v1.RunHousekeepingResponse{} }, renderHousekeeping},
 	"cost":                 {func() proto.Message { return &v1.GetCostResponse{} }, renderCost},
@@ -1986,5 +1989,42 @@ func renderLocalRelease(m proto.Message, w io.Writer) {
 	r := m.(*v1.ReleaseLocalEngineResponse)
 	if h := r.Hold; h != nil {
 		fmt.Fprintf(w, "hold %s on %s ended (%s); %d waiting agent(s) told\n", h.Id, h.Engine, h.EndReason, r.Told)
+	}
+}
+
+// renderShared is `mesh shared`: a line for each thing, who has it, and its line.
+func renderShared(m proto.Message, w io.Writer) {
+	r := m.(*v1.ListSharedResponse)
+	if len(r.Things) == 0 {
+		fmt.Fprintln(w, "nothing is shared on this host (`shared.things` is empty)")
+	}
+	for _, t := range r.Things {
+		who := t.AgentName + " (run " + t.RunId + ")"
+		state := "free"
+		switch t.Phase {
+		case v1.SharedPhase_SHARED_PHASE_USER:
+			state = "the user has it"
+		case v1.SharedPhase_SHARED_PHASE_OFFERED:
+			state = "the turn of " + who
+		case v1.SharedPhase_SHARED_PHASE_ENDING:
+			state = who + " is just done with it"
+		case v1.SharedPhase_SHARED_PHASE_HELD:
+			state = fmt.Sprintf("%s has it since %s, last used %s", who, t.Since.AsTime().Local().Format("15:04"), t.UsedAt.AsTime().Local().Format("15:04"))
+		default:
+			if t.InUseByHand {
+				state = "a person is using it by hand"
+			}
+		}
+		if t.KeepUntil != nil {
+			state += ", kept until " + t.KeepUntil.AsTime().Local().Format("15:04")
+		}
+		fmt.Fprintf(w, "%s: %s\n", t.Name, state)
+		if t.About != "" {
+			fmt.Fprintln(w, "  "+t.About)
+		}
+		fmt.Fprintln(w, "  takes a turn: "+strings.Join(t.Commands, ", "))
+		for i, a := range t.Waiters {
+			fmt.Fprintf(w, "  %d. %s (run %s), waiting since %s\n", i+1, a.AgentName, a.RunId, a.Since.AsTime().Local().Format("15:04"))
+		}
 	}
 }

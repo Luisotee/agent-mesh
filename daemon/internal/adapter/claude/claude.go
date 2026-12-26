@@ -725,6 +725,16 @@ func EvaluatePreToolUse(raw []byte, denyPublish bool) (bool, string) {
 	return false, ""
 }
 
+// CommandOf is the shell command a PreToolUse payload carries ("" for any other call); Codex's has the same shape.
+func CommandOf(raw []byte) string {
+	var p payload
+	if json.Unmarshal(raw, &p) != nil {
+		return ""
+	}
+	cmd, _, _ := shellCommand(p)
+	return cmd
+}
+
 // EvaluatePatternKill checks a Claude PreToolUse payload's shell call (shellCommand) for a kill by pattern (`pkill`,
 // `killall`, `kill $(pgrep …)`) or a stop of the live daemon (`systemctl --user stop agent-mesh`), which every agent
 // is refused, not only a read-only one: it fails open, so a payload it can't read passes.

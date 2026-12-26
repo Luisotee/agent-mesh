@@ -47,7 +47,7 @@ func main() {
 	tcp := flag.String("tcp", defaultTCP, "also listen (plain HTTP) on this loopback address, e.g. 127.0.0.1:0 (the default on Windows)")
 	web := flag.String("web", "127.0.0.1:47600", "serve the web client on this loopback address (plain HTTP; empty turns it off; a busy address is skipped, not fatal). Needs the build in --web-dir")
 	webDir := flag.String("web-dir", filepath.Join(here, "..", "web"), "the web client's build (an index.html and its assets): <lib>/web installed, web/dist-web in a checkout; without it meshd serves no page")
-	superviseFlag := flag.Bool("supervise", false, "run meshd as a child and start it again when it exits 75 (a restart asked for) or crashes: the service manager where there is no systemd (the Windows logon task)")
+	superviseFlag := flag.Bool("supervise", false, "run meshd as a child and start it again when it exits 75 (a restart asked for), crashes or is stopped by anything but this process: the service manager where there is no systemd (the Windows logon task)")
 	logFile := flag.String("log-file", "", "with --supervise, write meshd's output to this file, size-capped with one older file kept (default <state>/meshd.log on Windows, stderr elsewhere)")
 	listen := flag.String("listen", os.Getenv("AGENT_MESH_LISTEN"), "opt-in TLS listen address for direct remote clients, e.g. :9443 (off by default)")
 	relayURL := flag.String("relay-url", os.Getenv("AGENT_MESH_RELAY_URL"), "self-hosted relay URL (for example https://relay.example.com)")
