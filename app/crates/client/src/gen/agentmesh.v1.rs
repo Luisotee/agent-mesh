@@ -9546,6 +9546,9 @@ pub struct ReportHookRequest {
     /// When the hook fired (a spooled one is sent later).
     #[prost(message, optional, tag = "5")]
     pub fired_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// The hook itself refused the call, so it never runs: it takes no turn on a shared thing.
+    #[prost(bool, tag = "6")]
+    pub refused: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ReportHookResponse {

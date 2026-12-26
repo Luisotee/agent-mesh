@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -66,17 +67,17 @@ type sharedRT struct {
 	poke   chan struct{}
 
 	mu         sync.Mutex
-	programs   string               // what sharedPrograms last wrote for OpenCode's guard
-	running    map[string][]string  // agent → the things its command in flight reaches, until its next hook
-	notes      map[string]string    // agent → the line its next tool result carries
-	tidying    map[string]bool      // thing → its `done` command runs
-	doneFailed map[string]bool      // thing → its last `done` failed, and the user was told
-	byHand     map[string]bool      // thing → `busy` last said a person uses it
-	person     map[string]time.Time // thing → since when a person keeps agents waiting (zero once the user was told)
+	programs   string                        // what sharedPrograms last wrote for OpenCode's guard
+	running    map[string][]string           // agent → the things its command in flight reaches, until its next hook
+	notes      map[string]string             // agent → the line its next tool result carries
+	tidying    map[string]context.CancelFunc // thing → what stops its running `done` command
+	doneFailed map[string]bool               // thing → its last `done` failed, and the user was told
+	byHand     map[string]bool               // thing → `busy` last said a person uses it
+	person     map[string]time.Time          // thing → since when a person keeps agents waiting (zero once the user was told)
 }
 
 func newSharedRT() *sharedRT {
-	return &sharedRT{poke: make(chan struct{}, 1), running: map[string][]string{}, notes: map[string]string{}, tidying: map[string]bool{},
+	return &sharedRT{poke: make(chan struct{}, 1), running: map[string][]string{}, notes: map[string]string{}, tidying: map[string]context.CancelFunc{},
 		doneFailed: map[string]bool{}, byHand: map[string]bool{}, person: map[string]time.Time{}}
 }
 
@@ -201,16 +202,20 @@ func (d *Daemon) sharedHook(ctx context.Context, a *v1.Agent, event string, payl
 		}
 	}
 	sort.Strings(reached)
+	took := map[string]store.SharedTurn{} // what this command took, as it was before
 	for _, name := range reached {
+		before, _ := d.store.Read(ctx).SharedTurn(name)
 		granted, text, err := d.takeShared(ctx, nil, nil, name, things[name], a, 0)
 		if err != nil {
 			d.log.Warn("shared thing: a turn", "thing", name, "agent", a.Name, "err", err)
 			continue
 		}
 		if !granted {
+			d.untakeShared(ctx, a.Id, took)
 			return "agent-mesh: not run. " + text
 		}
 		if text != "" {
+			took[name] = before
 			s := d.rt.shared
 			s.mu.Lock()
 			s.notes[a.Id] = strings.TrimSpace(s.notes[a.Id] + "\n" + text)
@@ -224,6 +229,35 @@ func (d *Daemon) sharedHook(ctx context.Context, a *v1.Agent, event string, payl
 		s.mu.Unlock()
 	}
 	return ""
+}
+
+// untakeShared gives back the turns a command took before it was refused for another thing: it never ran.
+func (d *Daemon) untakeShared(ctx context.Context, agentID string, took map[string]store.SharedTurn) {
+	if len(took) == 0 {
+		return
+	}
+	d.takeSharedNote(agentID)
+	err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		for name, before := range took {
+			cur, err := tx.SharedTurn(name)
+			if err != nil || cur.AgentID != agentID || cur.Phase != store.SharedHeld {
+				continue
+			}
+			if before.AgentID == agentID && before.Phase == store.SharedEnding { // used before: `done` is still due
+				err = tx.PutSharedTurn(before)
+			} else {
+				err = tx.DeleteSharedTurn(name)
+			}
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		d.log.Warn("shared things: giving back a turn", "err", err)
+	}
+	d.pokeShared()
 }
 
 // sharedCommandEnded says an agent's last command that reached a shared thing is over: another hook of it came.
@@ -283,6 +317,7 @@ func (d *Daemon) takeShared(ctx context.Context, meta *v1.RequestMeta, out *v1.T
 	if out == nil {
 		out = &v1.TakeSharedResponse{}
 	}
+	waits := false // in line for a free thing: the pass gives it out now
 	fn := func(tx *store.Tx) error {
 		cur, err := tx.SharedTurn(name)
 		free := errors.Is(err, store.ErrNotFound)
@@ -293,7 +328,8 @@ func (d *Daemon) takeShared(ctx context.Context, meta *v1.RequestMeta, out *v1.T
 		if err != nil {
 			return err
 		}
-		others := slices.ContainsFunc(line, func(w store.SharedWaiter) bool { return w.AgentID != a.Id })
+		next := slices.IndexFunc(line, func(w store.SharedWaiter) bool { return sharedCanWork(tx.Reader, w.AgentID) })
+		others := next >= 0 && line[next].AgentID != a.Id // somebody who can work comes first
 		now := tx.Now()
 		mine := !free && cur.AgentID == a.Id && cur.Phase != store.SharedUser
 		if mine && cur.Phase == store.SharedEnding && (others || d.sharedTidying(name)) {
@@ -310,6 +346,10 @@ func (d *Daemon) takeShared(ctx context.Context, meta *v1.RequestMeta, out *v1.T
 			out.Granted = false
 			out.Note = fmt.Sprintf("%s: %s. You are number %d in line: do other work or end your turn, you are woken when it is yours (`mesh free %s` leaves the line).",
 				name, d.sharedWho(tx.Reader, cur, free, hand), place, name)
+			if keep > 0 {
+				out.Note += " --keep was not kept: give it again once it is yours."
+			}
+			waits = free && !hand
 			return nil
 		}
 		fresh := !mine || cur.Phase != store.SharedHeld
@@ -339,7 +379,16 @@ func (d *Daemon) takeShared(ctx context.Context, meta *v1.RequestMeta, out *v1.T
 	} else {
 		_, err = d.write(ctx, meta, agentmeshv1connect.MeshServiceTakeSharedProcedure, out, fn)
 	}
+	if waits {
+		d.pokeShared()
+	}
 	return out.Granted, out.Note, err
+}
+
+// sharedCanWork reports whether an agent can use a turn now; one that can't keeps its place in line.
+func sharedCanWork(r store.Reader, agentID string) bool {
+	a, err := r.GetAgent(agentID)
+	return err == nil && !stopped(a) && a.State != v1.AgentState_AGENT_STATE_LIMITED
 }
 
 // sharedWho says who has a thing, for an agent that has to wait.
@@ -436,7 +485,7 @@ func (d *Daemon) sharedTidying(name string) bool {
 	s := d.rt.shared
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.tidying[name]
+	return s.tidying[name] != nil
 }
 
 // sharedGone reports whether an agent is stopped for good (not between two processes of its own).
@@ -499,7 +548,7 @@ func (d *Daemon) sharedPass(ctx context.Context) {
 		return
 	}
 	waiters, err := r.SharedWaiters("")
-	if err != nil || len(turns)+len(waiters) == 0 {
+	if err != nil {
 		return
 	}
 	turnOf, names := map[string]*store.SharedTurn{}, map[string]bool{}
@@ -513,6 +562,12 @@ func (d *Daemon) sharedPass(ctx context.Context) {
 			_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.DropSharedWaiter(w.Thing, w.AgentID) })
 		}
 	}
+	s := d.rt.shared
+	s.mu.Lock()
+	idle := func(name string) bool { return !names[name] } // nobody has it or waits, so nobody asks about a person
+	maps.DeleteFunc(s.byHand, func(name string, _ bool) bool { return idle(name) })
+	maps.DeleteFunc(s.person, func(name string, _ time.Time) bool { return idle(name) })
+	s.mu.Unlock()
 	things := d.sharedThings()
 	for name := range names {
 		if ctx.Err() != nil {
@@ -604,7 +659,7 @@ func (d *Daemon) endShared(ctx context.Context, turn *store.SharedTurn) bool {
 		if err != nil || cur != *turn {
 			return nil
 		}
-		cur.Phase, cur.EndingAt = store.SharedEnding, tx.Now()
+		cur.Phase, cur.EndingAt, cur.KeepUntil = store.SharedEnding, tx.Now(), time.Time{}
 		if err := tx.PutSharedTurn(cur); err != nil {
 			return err
 		}
@@ -632,20 +687,23 @@ func (d *Daemon) settleShared(ctx context.Context, name string, t settings.Share
 	}
 	s := d.rt.shared
 	s.mu.Lock()
-	s.tidying[name] = true
+	doneCtx, cancel := context.WithCancel(ctx)
+	s.tidying[name] = cancel
 	s.mu.Unlock()
 	ended := *turn
 	started := d.goBG(func() {
+		defer cancel()
 		// The user may have taken it, or its holder gone on, since the pass read it: then it is theirs as it is.
 		cur, err := d.store.Read(ctx).SharedTurn(name)
 		still := err == nil && cur == ended
 		if still {
-			err = runSharedCommand(ctx, t.Done, sharedDoneFor)
+			err = runSharedCommand(doneCtx, t.Done, sharedDoneFor)
 		}
 		s.mu.Lock()
 		delete(s.tidying, name)
-		tell := still && err != nil && !s.doneFailed[name] && ctx.Err() == nil
-		if still {
+		cut := doneCtx.Err() != nil // the user took it, or the daemon stops
+		tell := still && err != nil && !s.doneFailed[name] && !cut
+		if still && !cut {
 			s.doneFailed[name] = err != nil
 		}
 		s.mu.Unlock()
@@ -661,10 +719,22 @@ func (d *Daemon) settleShared(ctx context.Context, name string, t settings.Share
 		d.offerShared(ctx, name, t, &ended)
 	})
 	if !started {
+		cancel()
 		s.mu.Lock()
 		delete(s.tidying, name)
 		s.mu.Unlock()
 	}
+}
+
+// sharedMark starts the word that a turn has come; it reaches a working agent in its turn (wantsNow).
+const sharedMark = "[mesh shared] "
+
+// sharedUnheard reports whether an agent has not yet read that the thing is its own.
+func sharedUnheard(r store.Reader, agentID, name string) bool {
+	msgs, err := r.Inbox(agentID, false)
+	return err == nil && slices.ContainsFunc(msgs, func(m *v1.Message) bool {
+		return m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, sharedMark+name+" is yours now")
+	})
 }
 
 // offerShared ends the turn as it was read (nil: nobody has it) and gives the thing to the next in line that can work.
@@ -687,22 +757,38 @@ func (d *Daemon) offerShared(ctx context.Context, name string, t settings.Shared
 		case turn == nil || cur != *turn:
 			return nil, nil // it changed hands since the pass read it
 		}
-		if err := tx.DeleteSharedTurn(name); err != nil || hand {
+		if err := tx.DeleteSharedTurn(name); err != nil {
 			return nil, err
+		}
+		lapsed := "" // offered while it was in the middle of something, so it never heard: back in line, after the others
+		if turn != nil && turn.Phase == store.SharedOffered && sharedCanWork(tx.Reader, turn.AgentID) && sharedUnheard(tx.Reader, turn.AgentID, name) {
+			lapsed = turn.AgentID
+			if err := tx.AddSharedWaiter(store.SharedWaiter{Thing: name, AgentID: lapsed, Since: tx.Now()}); err != nil {
+				return nil, err
+			}
+		}
+		if hand {
+			return nil, nil
 		}
 		if line, err = d.sharedLine(tx.Reader, name); err != nil {
 			return nil, err
 		}
 		for _, w := range line {
-			a, err := tx.GetAgent(w.AgentID)
-			if err != nil || stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED {
+			if w.AgentID == lapsed || !sharedCanWork(tx.Reader, w.AgentID) {
 				continue // it keeps its place
+			}
+			a, err := tx.GetAgent(w.AgentID)
+			if err != nil {
+				return nil, err
 			}
 			if err := errors.Join(tx.DropSharedWaiter(name, a.Id),
 				tx.PutSharedTurn(store.SharedTurn{Thing: name, AgentID: a.Id, Phase: store.SharedOffered, Since: tx.Now()})); err != nil {
 				return nil, err
 			}
-			msg, err := tellTx(tx, a, fmt.Sprintf("[mesh] %s is yours now: go on. Unused for %d min, it goes to the next in line.", name, int(sharedOfferFor.Minutes())))
+			if sharedUnheard(tx.Reader, a.Id, name) {
+				return nil, nil // the last word about it still waits in its inbox
+			}
+			msg, err := tellTx(tx, a, fmt.Sprintf(sharedMark+"%s is yours now: go on. Unused for %d min, it goes to the next in line.", name, int(sharedOfferFor.Minutes())))
 			return []*v1.Message{msg}, err
 		}
 		return nil, nil
@@ -855,6 +941,11 @@ func (d *Daemon) TakeShared(ctx context.Context, req *connect.Request[v1.TakeSha
 	if err != nil {
 		return nil, err
 	}
+	d.rt.shared.mu.Lock()
+	if stop := d.rt.shared.tidying[name]; stop != nil {
+		stop() // `done` must not go on under the user's hands
+	}
+	d.rt.shared.mu.Unlock()
 	return connect.NewResponse(out), nil
 }
 
@@ -911,7 +1002,7 @@ func (d *Daemon) FreeShared(ctx context.Context, req *connect.Request[v1.FreeSha
 		if cur.Phase == store.SharedEnding {
 			return nil
 		}
-		cur.Phase, cur.EndingAt = store.SharedEnding, tx.Now()
+		cur.Phase, cur.EndingAt, cur.KeepUntil = store.SharedEnding, tx.Now(), time.Time{}
 		return tx.PutSharedTurn(cur)
 	})
 	if err != nil {

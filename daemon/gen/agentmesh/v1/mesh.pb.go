@@ -8445,7 +8445,9 @@ type ReportHookRequest struct {
 	// The hook's stdin, verbatim.
 	Payload []byte `protobuf:"bytes,4,opt,name=payload,proto3" json:"payload,omitempty"`
 	// When the hook fired (a spooled one is sent later).
-	FiredAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=fired_at,json=firedAt,proto3" json:"fired_at,omitempty"`
+	FiredAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=fired_at,json=firedAt,proto3" json:"fired_at,omitempty"`
+	// The hook itself refused the call, so it never runs: it takes no turn on a shared thing.
+	Refused       bool `protobuf:"varint,6,opt,name=refused,proto3" json:"refused,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8513,6 +8515,13 @@ func (x *ReportHookRequest) GetFiredAt() *timestamppb.Timestamp {
 		return x.FiredAt
 	}
 	return nil
+}
+
+func (x *ReportHookRequest) GetRefused() bool {
+	if x != nil {
+		return x.Refused
+	}
+	return false
 }
 
 type ReportHookResponse struct {
@@ -22447,14 +22456,15 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\aResumed\x12(\n" +
 	"\x04from\x18\x01 \x01(\v2\x14.agentmesh.v1.CursorR\x04from\"\x1d\n" +
 	"\x03End\x12\x16\n" +
-	"\x06reason\x18\x01 \x01(\tR\x06reason\"\xc6\x01\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\"\xe0\x01\n" +
 	"\x11ReportHookRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1d\n" +
 	"\n" +
 	"event_name\x18\x03 \x01(\tR\teventName\x12\x18\n" +
 	"\apayload\x18\x04 \x01(\fR\apayload\x125\n" +
-	"\bfired_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\afiredAt\"r\n" +
+	"\bfired_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\afiredAt\x12\x18\n" +
+	"\arefused\x18\x06 \x01(\bR\arefused\"r\n" +
 	"\x12ReportHookResponse\x12.\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x18.agentmesh.v1.AgentStateR\x05state\x12\x18\n" +
 	"\acontext\x18\x02 \x01(\tR\acontext\x12\x12\n" +

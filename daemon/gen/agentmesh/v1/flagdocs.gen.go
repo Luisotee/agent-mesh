@@ -1162,6 +1162,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ReportHookRequest.kind":                         "The adapter kind the hook belongs to.",
 	"agentmesh.v1.ReportHookRequest.meta":                         "Its mutation_id is the hook call's own id, so a spooled hook that is also sent applies once.",
 	"agentmesh.v1.ReportHookRequest.payload":                      "The hook's stdin, verbatim.",
+	"agentmesh.v1.ReportHookRequest.refused":                      "The hook itself refused the call, so it never runs: it takes no turn on a shared thing.",
 	"agentmesh.v1.ReportHookResponse.context":                     "Text the hook prints, which the CLI adds to the session's context (a SessionStart reminder).",
 	"agentmesh.v1.ReportHookResponse.deny":                        "Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.",
 	"agentmesh.v1.ReportHookResponse.state":                       "The agent's state after the hook.",

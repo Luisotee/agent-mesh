@@ -40,6 +40,7 @@ const MaxPayload = 4 << 20
 
 // Options of one hook call.
 type Options struct {
+	refused     bool // the hook refused this call itself (Run sets it)
 	StateDir    string
 	AgentID     string
 	Kind        string
@@ -142,6 +143,8 @@ func Run(o Options) error {
 			return nil
 		}
 		printDeny(o, reason)
+		// That was the answer: a CLI reads one, so the report below prints nothing.
+		o.Stdout, o.refused = nil, true
 	}
 	if readErr != nil {
 		// A Grok Build permission hook is failClosed: even with unreadable stdin it must print a valid answer.
@@ -235,7 +238,7 @@ func printDeny(o Options, reason string) {
 
 func hookRequest(o Options, payload []byte, fired time.Time) *v1.ReportHookRequest {
 	return &v1.ReportHookRequest{Meta: &v1.RequestMeta{MutationId: "hook-" + uuid.NewString()}, Kind: o.Kind,
-		EventName: o.Event, Payload: payload, FiredAt: timestamppb.New(fired)}
+		EventName: o.Event, Payload: payload, FiredAt: timestamppb.New(fired), Refused: o.refused}
 }
 
 // report sends one hook to the daemon, or spools it.

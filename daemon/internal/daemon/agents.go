@@ -1126,7 +1126,7 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	}
 	// No decoded events means a foreign session's hook, but for OpenCode's guard, whose events are the daemon's own.
 	deny := ""
-	if len(dec.Msg.Events) > 0 || a.Kind == opencode.Kind {
+	if !req.Refused && (len(dec.Msg.Events) > 0 || a.Kind == opencode.Kind) {
 		deny = d.sharedHook(ctx, a, req.EventName, req.Payload, fired.AsTime())
 	}
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
