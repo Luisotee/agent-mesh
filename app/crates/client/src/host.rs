@@ -34,6 +34,9 @@ use crate::words;
 
 /// The shortest time between two pictures of the state: a burst of events is one redraw.
 const FRAME: Duration = Duration::from_millis(33);
+/// A state that did not change is told again after this long: the lists and the window say how long ago things were, and
+/// which deadlines passed.
+const RETELL: Duration = Duration::from_secs(10);
 /// The pause that folds a burst of events into one reading.
 const PAUSE: Duration = Duration::from_millis(200);
 const SETTINGS_PAUSE: Duration = Duration::from_millis(250);
@@ -137,6 +140,7 @@ impl Host {
             api: api.clone(),
             state: first,
             published: shown,
+            published_at: Instant::now(),
             store,
             publish,
             events,
@@ -502,6 +506,7 @@ struct Keeper {
     api: Mesh,
     state: HostState,
     published: Arc<HostState>,
+    published_at: Instant,
     publish: watch::Sender<Arc<HostState>>,
     events: mpsc::UnboundedSender<Event>,
     relays: mpsc::UnboundedSender<RelayMoved>,
@@ -591,15 +596,16 @@ impl Keeper {
         }
     }
 
-    /// Tells the app of the state, unless it is what it was told last: most of what the host is asked for again and again
-    /// comes back the same, and each publishing draws the whole window.
+    /// Tells the app of the state, unless it is what it was told a moment ago: most of what the host is asked for again and
+    /// again comes back the same, and each publishing draws the whole window.
     fn publish(&mut self) {
-        if self.state.same(&self.published) {
+        if self.published_at.elapsed() < RETELL && self.state.same(&self.published) {
             return;
         }
         self.state.lists = Lists::build(&self.state, &self.published);
         let next = Arc::new(self.state.clone());
         self.published = next.clone();
+        self.published_at = Instant::now();
         self.publish.send_replace(next);
     }
 
