@@ -8,10 +8,14 @@ After=agent-mesh-term.service
 
 [Service]
 ExecStart=%h/.local/lib/agent-mesh/current/bin/meshd --state %S/agent-mesh-daemon --term-launch systemd --term-unit agent-mesh-term.service --policy-file %h/.config/agent-mesh.json
-Restart=on-failure
+# always: a memory guard (earlyoom, systemd-oomd) stops a process with SIGTERM, on which meshd exits cleanly, and on-failure
+# would leave the host without its daemon. `systemctl --user stop` still stops it for good.
+Restart=always
 RestartSec=2
 # Bounded shutdown: meshd ends its event streams and stops within a few seconds.
 TimeoutStopSec=15
+# The kernel's OOM killer taking a child (git, gh) does not stop meshd with it.
+OOMPolicy=continue
 
 [Install]
 WantedBy=default.target

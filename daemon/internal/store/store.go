@@ -47,6 +47,7 @@ type Store struct {
 	deletes    atomic.Int64 // counts the commits that removed events
 	openAgents agentRows    // ListAgents("")
 	allAgents  agentRows    // AllAgents
+	messages   messageLists // RunMessages, whole runs
 
 	// OnCommit receives each committed transaction's events, in sequence order, before the next write starts.
 	OnCommit func([]*v1.Event)
@@ -261,6 +262,7 @@ type Reader struct {
 	ctx  context.Context
 	msgs *runMessages // set by WithMessageCache
 	s    *Store       // set on a pooled Reader alone: a transaction reads its own state, never what the Store keeps
+	tx   *Tx          // set on a write transaction's Reader
 }
 
 // agentRows keeps an agent list's rows from one commit to the next: a dozen passes list the agents every few seconds,
@@ -349,6 +351,7 @@ type Tx struct {
 	steps      map[string]v1.AgentStep
 	after      []func()
 	deleted    bool // it removed events
+	messages   []messageChange
 }
 
 // AfterCommit runs fn once the transaction has committed (never if it rolls back), after its events are published.
@@ -368,6 +371,7 @@ func (s *Store) Write(ctx context.Context, actor *v1.Actor, mutationID string, f
 	// A no-op once committed; a panic in fn leaves no open transaction on the one writer connection.
 	defer sqlTx.Rollback()
 	t := &Tx{Reader: Reader{q: sqlTx, ctx: ctx}, tx: sqlTx, s: s, now: s.now(), Actor: actor, MutationID: mutationID}
+	t.Reader.tx = t
 	if err := fn(t); err != nil {
 		return err
 	}
@@ -376,6 +380,7 @@ func (s *Store) Write(ctx context.Context, actor *v1.Actor, mutationID string, f
 	}
 	err = sqlTx.Commit()
 	s.commits.Add(1) // also after an error: it may have come once the commit was durable
+	s.messages.apply(t.messages, err == nil)
 	if t.deleted {
 		s.deletes.Add(1)
 	}
@@ -734,6 +739,7 @@ func (t *Tx) PutMessage(m *v1.Message) error {
 		ON CONFLICT (id) DO UPDATE SET delivered_at = excluded.delivered_at, read_at = excluded.read_at,
 		data = excluded.data`,
 		m.Id, m.RunId, m.ToId, m.CreatedAt.AsTime().UnixNano(), delivered, read, b)
+	t.messages = append(t.messages, messageChange{run: m.RunId, data: b})
 	if err != nil || exists > 0 {
 		return err // a re-put (read, delivered) changes no waiting item
 	}
@@ -760,6 +766,7 @@ func (t *Tx) ReaddressMessage(m *v1.Message) error {
 		WHERE id = ?`, m.ToId, b, m.Id); err != nil {
 		return err
 	}
+	t.messages = append(t.messages, messageChange{run: m.RunId, data: b})
 	_, err = t.tx.ExecContext(t.ctx, `UPDATE waiting SET to_id = ? WHERE message_id = ?`, m.ToId, m.Id)
 	return err
 }
@@ -774,12 +781,14 @@ func (t *Tx) ReassignAsked(m *v1.Message) error {
 	if _, err := t.tx.ExecContext(t.ctx, `UPDATE messages SET data = ? WHERE id = ?`, b, m.Id); err != nil {
 		return err
 	}
+	t.messages = append(t.messages, messageChange{run: m.RunId, data: b})
 	_, err = t.tx.ExecContext(t.ctx, `UPDATE waiting SET from_id = ? WHERE message_id = ?`, m.From.GetId(), m.Id)
 	return err
 }
 
 // DeleteMessage removes a stored message (its duplicate was imported under another id).
 func (t *Tx) DeleteMessage(id string) error {
+	t.messages = append(t.messages, messageChange{}) // its run is not known here
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM messages WHERE id = ?`, id)
 	return err
 }
@@ -932,7 +941,8 @@ func (r Reader) Message(toID, id string) (*v1.Message, error) {
 }
 
 // RunMessages returns a run's messages, oldest first, up to limit, after the message `after` (its id; empty
-// starts at the oldest). An unknown `after` is ErrNotFound.
+// starts at the oldest). An unknown `after` is ErrNotFound. A whole run's list (no `after`, a negative limit) is shared
+// with every other caller (messageLists): it and its messages must not be modified.
 func (r Reader) RunMessages(runID, after string, limit int) ([]*v1.Message, error) {
 	if r.msgs != nil && after == "" && limit < 0 {
 		r.msgs.mu.Lock()
@@ -940,13 +950,29 @@ func (r Reader) RunMessages(runID, after string, limit int) ([]*v1.Message, erro
 		if msgs, ok := r.msgs.byRun[runID]; ok {
 			return msgs, nil
 		}
-		msgs, err := r.runMessages(runID, after, limit)
+		msgs, err := r.wholeRun(runID)
 		if err == nil {
 			r.msgs.byRun[runID] = msgs
 		}
 		return msgs, err
 	}
+	if after == "" && limit < 0 {
+		return r.wholeRun(runID)
+	}
 	return r.runMessages(runID, after, limit)
+}
+
+// wholeRun is a run's whole message list: the Store's shared one, or its own read in a transaction that wrote messages.
+func (r Reader) wholeRun(runID string) ([]*v1.Message, error) {
+	read := func() ([]*v1.Message, error) { return r.runMessages(runID, "", -1) }
+	switch {
+	case r.s != nil:
+		return r.s.messages.get(runID, read)
+	case r.tx != nil && len(r.tx.messages) == 0:
+		// The one writer, with no message written yet: what is committed is what it reads.
+		return r.tx.s.messages.get(runID, read)
+	}
+	return read()
 }
 
 func (r Reader) runMessages(runID, after string, limit int) ([]*v1.Message, error) {
@@ -2032,6 +2058,20 @@ func (s *Store) backfillPRKeys() error {
 		}
 		return nil
 	})
+}
+
+// RunAgentPRs lists the pull requests of a run's agents, by agent id.
+func (r Reader) RunAgentPRs(runID string) (map[string][]*v1.PullRequest, error) {
+	prs, err := scanAll(r, `SELECT p.data FROM agents a JOIN agent_prs p ON p.agent_id = a.id WHERE a.run_id = ? ORDER BY p.url`,
+		[]any{runID}, func() *v1.PullRequest { return &v1.PullRequest{} })
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]*v1.PullRequest{}
+	for _, p := range prs {
+		out[p.AgentId] = append(out[p.AgentId], p)
+	}
+	return out, nil
 }
 
 // AgentPRs lists an agent's pull requests by url.

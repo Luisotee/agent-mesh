@@ -24,10 +24,10 @@ const supervisedEnv = "AGENT_MESH_SUPERVISED"
 const logMax = 10 << 20
 
 // supervise runs meshd with args (this meshd's own, without --supervise) and starts it again when it exits 75 (a
-// restart asked for from the app) at once, or after a crash with a backoff; a clean exit or a usage error (2) ends
-// it. It is the service manager where there is no systemd: the Windows logon task runs `meshd --supervise`. meshd's
-// output goes to logPath, size-capped; extraEnv (the secrets this process took out of its environment) goes back into
-// meshd's.
+// restart asked for from the app) at once, or with a backoff after a crash or a clean exit nobody asked the supervisor
+// for; a stop of the supervisor or a usage error (2) ends it. It is the service manager where there is no systemd: the
+// Windows logon task runs `meshd --supervise`. meshd's output goes to logPath, size-capped; extraEnv (the secrets this
+// process took out of its environment) goes back into meshd's.
 func supervise(args []string, logPath string, extraEnv []string) int {
 	self, err := os.Executable()
 	if err != nil {
@@ -87,9 +87,6 @@ func supervise(args []string, logPath string, extraEnv []string) int {
 			code = 1
 		}
 		switch {
-		case code == 0:
-			say("meshd stopped")
-			return 0
 		case code == 2:
 			say("meshd refused its arguments (exit 2): not starting it again")
 			return 2

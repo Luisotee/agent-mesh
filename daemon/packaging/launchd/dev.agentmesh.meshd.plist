@@ -29,11 +29,9 @@
   </dict>
   <key>RunAtLoad</key>
   <true/>
+  <!-- After a clean exit too: whatever stopped it with a SIGTERM was not the user, whose stop is `launchctl bootout`. -->
   <key>KeepAlive</key>
-  <dict>
-    <key>SuccessfulExit</key>
-    <false/>
-  </dict>
+  <true/>
   <key>ThrottleInterval</key>
   <integer>2</integer>
   <!-- A self-update's helper runs in its own session; launchd must not take it down with meshd's restart. -->

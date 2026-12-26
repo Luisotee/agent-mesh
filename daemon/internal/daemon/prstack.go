@@ -48,6 +48,7 @@ func stackBranches(ctx context.Context, r store.Reader, a *v1.Agent, dir string)
 	// of the same slug owns none of ours.
 	foreign := map[string]bool{}
 	if others, err := r.ListAgents(a.RunId); err == nil {
+		prs, _ := r.RunAgentPRs(a.RunId) // one read: this runs for each worker of a run, over all of them
 		for _, o := range others {
 			if o.Id == a.Id || o.Repo != a.Repo {
 				continue
@@ -55,11 +56,9 @@ func stackBranches(ctx context.Context, r store.Reader, a *v1.Agent, dir string)
 			if o.Branch != "" {
 				foreign[o.Branch] = true
 			}
-			if prs, err := r.AgentPRs(o.Id); err == nil {
-				for _, p := range prs {
-					if p.HeadRef != "" && p.Source == "branch" {
-						foreign[p.HeadRef] = true
-					}
+			for _, p := range prs[o.Id] {
+				if p.HeadRef != "" && p.Source == "branch" {
+					foreign[p.HeadRef] = true
 				}
 			}
 		}

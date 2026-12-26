@@ -20,11 +20,9 @@
   </dict>
   <key>RunAtLoad</key>
   <true/>
+  <!-- After a clean exit too: whatever stopped it with a SIGTERM was not the user, whose stop is `launchctl bootout`. -->
   <key>KeepAlive</key>
-  <dict>
-    <key>SuccessfulExit</key>
-    <false/>
-  </dict>
+  <true/>
   <key>ThrottleInterval</key>
   <integer>2</integer>
   <key>ExitTimeOut</key>

@@ -92,17 +92,29 @@ func (c *costEvents) add(ev *v1.Event) {
 			run.outcomes = append(run.outcomes, outcomeLines(m, at)...)
 		case v1.MessageType_MESSAGE_TYPE_TASK:
 			if reviewTaskPRFromBody("repo", m.Body) != "" {
-				run.tasks = append(run.tasks, m)
+				run.tasks = append(run.tasks, &v1.Message{ToId: m.ToId, CreatedAt: m.CreatedAt, Body: m.Body})
 			}
 		}
 	case *v1.Event_AgentReopened:
 		if ro := p.AgentReopened.GetReopen(); ro != nil && ro.Why == "reset" && ev.Time != nil {
 			run.resets = append(run.resets, at)
 		}
-		run.agents[ev.AgentId] = append(run.agents[ev.AgentId], ev)
-	case *v1.Event_AgentSpawned, *v1.Event_AgentPhaseChanged:
-		run.agents[ev.AgentId] = append(run.agents[ev.AgentId], ev)
+		ro := p.AgentReopened.GetReopen()
+		run.keep(ev, &v1.Event{Payload: &v1.Event_AgentReopened{AgentReopened: &v1.AgentReopened{SessionId: p.AgentReopened.SessionId,
+			Reopen: &v1.Reopen{Model: ro.GetModel(), Effort: ro.GetEffort()}}}})
+	case *v1.Event_AgentSpawned:
+		a := p.AgentSpawned.GetAgent()
+		run.keep(ev, &v1.Event{Payload: &v1.Event_AgentSpawned{AgentSpawned: &v1.AgentSpawned{
+			Agent: &v1.Agent{Model: a.GetModel(), Effort: a.GetEffort(), SessionId: a.GetSessionId()}}}})
+	case *v1.Event_AgentPhaseChanged:
+		run.keep(ev, &v1.Event{Payload: p})
 	}
+}
+
+// keep adds an agent's event with only what buildCostSegments reads of it: these stay for as long as the daemon runs.
+func (run *costRunEvents) keep(ev, part *v1.Event) {
+	part.Time = ev.Time
+	run.agents[ev.AgentId] = append(run.agents[ev.AgentId], part)
 }
 
 // costFlightKey identifies a GetCost computation whose answer concurrent identical callers can share. commits pins the
@@ -127,7 +139,11 @@ type costFlight struct {
 type costFlights struct {
 	mu     sync.Mutex
 	active map[costFlightKey]*costFlight
+	slots  chan struct{} // costAtOnce computations: an app that opens asks for every open run at the same moment
 }
+
+// costAtOnce is how many cost reports are computed at a time: each holds the calls of every transcript it reads.
+const costAtOnce = 2
 
 func (f *costFlights) do(d *Daemon, ctx context.Context, key costFlightKey, compute func(context.Context) (*v1.GetCostResponse, error)) (*v1.GetCostResponse, error) {
 	f.mu.Lock()
@@ -138,6 +154,7 @@ func (f *costFlights) do(d *Daemon, ctx context.Context, key costFlightKey, comp
 	c := &costFlight{done: make(chan struct{})}
 	if f.active == nil {
 		f.active = map[costFlightKey]*costFlight{}
+		f.slots = make(chan struct{}, costAtOnce)
 	}
 	f.active[key] = c
 	f.mu.Unlock()
@@ -153,7 +170,13 @@ func (f *costFlights) do(d *Daemon, ctx context.Context, key costFlightKey, comp
 			f.mu.Unlock()
 			close(c.done)
 		}()
-		c.res, c.err = compute(rctx)
+		select {
+		case f.slots <- struct{}{}:
+			defer func() { <-f.slots }()
+			c.res, c.err = compute(rctx)
+		case <-rctx.Done():
+			c.err = rctx.Err()
+		}
 	}
 	if !d.goBG(func() {
 		rctx, cancel := d.stopCtx() // not the first caller's: its cancel must not abort the answer for other waiters
