@@ -3042,6 +3042,7 @@
   "starting": "starten",
   "stopped": "gestopt",
   "sudo on {host}": "sudo op {host}",
+  "summary": "samenvatting",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh is mislukt: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "taak",

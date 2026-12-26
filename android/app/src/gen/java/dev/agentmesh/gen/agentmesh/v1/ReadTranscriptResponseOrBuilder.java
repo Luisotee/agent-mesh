@@ -79,4 +79,36 @@ public interface ReadTranscriptResponseOrBuilder extends
    * @return The atStart.
    */
   boolean getAtStart();
+
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.TranscriptEntry> 
+      getPendingList();
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.TranscriptEntry getPending(int index);
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  int getPendingCount();
 }

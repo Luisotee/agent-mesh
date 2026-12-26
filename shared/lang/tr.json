@@ -3044,6 +3044,7 @@
   "starting": "başlatılıyor",
   "stopped": "durduruldu",
   "sudo on {host}": "{host} üzerinde sudo",
+  "summary": "özet",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh başarısız oldu: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "görev",

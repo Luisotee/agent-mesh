@@ -1,6 +1,7 @@
 {
  "texts": {
   "**The language** you pick on this website or in the browser client is remembered in your browser's local storage and sent nowhere. The website otherwise follows your browser's language settings.": "**Limba** pe care o alegeți pe acest site web sau în clientul din browser este reținută în stocarea locală a browserului și nu este trimisă nicăieri. În rest, site-ul web urmează setările de limbă ale browserului.",
-  "Last updated: 2026-12-25": "Ultima actualizare: 2026-12-25"
+  "Last updated: 2026-12-25": "Ultima actualizare: 2026-12-25",
+  "summary": "rezumat"
  }
 }

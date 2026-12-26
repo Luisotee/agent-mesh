@@ -12,16 +12,18 @@ export interface Transcript {
   supported: boolean
   sessionId: string
   entries: TranscriptEntry[]
+  /** What follows them and may still change (a reply being written, a tool that runs): each read of the end replaces it. */
+  pending: TranscriptEntry[]
   start: bigint
   end: bigint
   atStart: boolean
 }
 
-export const emptyTranscript = (): Transcript => ({ supported: true, sessionId: '', entries: [], start: 0n, end: 0n, atStart: false })
+export const emptyTranscript = (): Transcript => ({ supported: true, sessionId: '', entries: [], pending: [], start: 0n, end: 0n, atStart: false })
 
 /** The first read: the tail of the record. It replaces whatever was held. */
 export function fromTail(res: ReadTranscriptResponse): Transcript {
-  return { supported: res.supported, sessionId: res.sessionId, entries: res.entries, start: res.startOffset, end: res.endOffset, atStart: res.atStart }
+  return { supported: res.supported, sessionId: res.sessionId, entries: res.entries, pending: res.pending, start: res.startOffset, end: res.endOffset, atStart: res.atStart }
 }
 
 /** Earlier entries, put before the ones held. */
@@ -79,8 +81,8 @@ export type Followed = { kind: 'more'; transcript: Transcript } | { kind: 'same'
 export function withLater(t: Transcript, res: ReadTranscriptResponse, from: bigint = t.end): Followed {
   if (res.sessionId !== t.sessionId || res.endOffset < t.end) return { kind: 'reload' }
   if (from !== t.end) return { kind: 'same' }
-  if (res.entries.length === 0 && res.endOffset === t.end) return { kind: 'same' }
-  return { kind: 'more', transcript: { ...t, entries: [...t.entries, ...res.entries], end: res.endOffset } }
+  if (res.entries.length === 0 && res.endOffset === t.end && res.pending.length === 0 && t.pending.length === 0) return { kind: 'same' }
+  return { kind: 'more', transcript: { ...t, entries: res.entries.length > 0 ? [...t.entries, ...res.entries] : t.entries, pending: res.pending, end: res.endOffset } }
 }
 
 /** What the chat shows, in order: a prompt, a mesh doorbell, a reply, what a typed command printed, an event the CLI wrote itself, a question the agent asked the user, or a run of tool calls with their answers. */

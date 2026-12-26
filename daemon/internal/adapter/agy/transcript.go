@@ -27,7 +27,7 @@ import (
 // output). Type 23 once finished, a compaction, is an event line; types 17 and 101 (bookkeeping, system notices) are left out. A step is finished at status 3
 // (done), 4 (refused), 6 or 7 (failed); any other status (1, 2, 8: pending, running, the model generating) is a step
 // whose content changes in place, and a read stops before the earliest of those among the last few steps (parallel
-// tool calls finish out of order), so it is read whole later. A turn that was interrupted leaves its step so: once
+// tool calls finish out of order), so it is read whole later; from that step on, what there is comes beside the page as pending. A turn that was interrupted leaves its step so: once
 // the file (`.db` and its `-wal`, where a live conversation writes) has been quiet for `quiet`, it is shown as it is; a step started longer than `quiet` ago that never finished (the CLI dropped it) holds nothing back.
 
 const (
@@ -73,11 +73,11 @@ func (a *Adapter) ReadTranscript(_ context.Context, req *connect.Request[adapter
 			live = true
 		}
 	}
-	entries, start, end, atStart, err := readSteps(db, m.Offset, m.Backward, live, m.MaxBytes)
+	res, err := readSteps(db, m.Offset, m.Backward, live, m.MaxBytes)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&adapterv1.ReadTranscriptResponse{Entries: entries, StartOffset: start, EndOffset: end, AtStart: atStart}), nil
+	return connect.NewResponse(res), nil
 }
 
 func openConversation(dbPath string) (*sql.DB, error) {
@@ -95,22 +95,36 @@ type chatStep struct {
 	payload []byte
 }
 
-func readSteps(db *sql.DB, offset int64, backward, live bool, maxBytes int64) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {
+func readSteps(db *sql.DB, offset int64, backward, live bool, maxBytes int64) (*adapterv1.ReadTranscriptResponse, error) {
 	var last sql.NullInt64
 	if err := db.QueryRow(`SELECT MAX(idx) FROM steps`).Scan(&last); err != nil {
-		return nil, 0, 0, false, err
+		return nil, err
 	}
 	if !last.Valid {
-		return nil, 0, 0, true, nil
+		return &adapterv1.ReadTranscriptResponse{AtStart: true}, nil
 	}
 	// limit is where a read stops: past the last step, or before the earliest recent step still changing.
 	limit := last.Int64 + 1
 	if live {
 		if running, err := earliestRunning(db, last.Int64); err != nil {
-			return nil, 0, 0, false, err
+			return nil, err
 		} else if running >= 0 {
 			limit = running
 		}
+	}
+	// answer adds what is pending to a page that reaches the limit.
+	answer := func(entries []*agentmeshv1.TranscriptEntry, start, end int64, atStart bool) (*adapterv1.ReadTranscriptResponse, error) {
+		res := &adapterv1.ReadTranscriptResponse{Entries: entries, StartOffset: start, EndOffset: end, AtStart: atStart}
+		if end == limit && limit <= last.Int64 {
+			steps, err := stepsWhere(db, `idx >= ? ORDER BY idx ASC LIMIT ?`, limit, maxSteps)
+			if err != nil {
+				return nil, err
+			}
+			for _, s := range steps {
+				res.Pending = append(res.Pending, stepEntries(s)...)
+			}
+		}
+		return res, nil
 	}
 	var first int64
 	_ = db.QueryRow(`SELECT MIN(idx) FROM steps`).Scan(&first)
@@ -125,7 +139,7 @@ func readSteps(db *sql.DB, offset int64, backward, live bool, maxBytes int64) ([
 		for from > first && !budget.Full(len(out)) && scanned < maxBackSteps {
 			steps, err := stepsWhere(db, `idx < ? ORDER BY idx DESC LIMIT ?`, from, maxSteps)
 			if err != nil {
-				return nil, 0, 0, false, err
+				return nil, err
 			}
 			if len(steps) == 0 {
 				break
@@ -141,14 +155,14 @@ func readSteps(db *sql.DB, offset int64, backward, live bool, maxBytes int64) ([
 				}
 			}
 		}
-		return out, from, end, from <= first, nil
+		return answer(out, from, end, from <= first)
 	}
 	if offset < 0 || offset >= limit {
-		return nil, limit, limit, false, nil
+		return answer(nil, limit, limit, false)
 	}
 	steps, err := stepsWhere(db, `idx >= ? AND idx < ? ORDER BY idx ASC LIMIT ?`, offset, limit, maxSteps)
 	if err != nil {
-		return nil, 0, 0, false, err
+		return nil, err
 	}
 	var out []*agentmeshv1.TranscriptEntry
 	end := offset
@@ -159,7 +173,7 @@ func readSteps(db *sql.DB, offset int64, backward, live bool, maxBytes int64) ([
 	if len(steps) < maxSteps {
 		end = limit
 	}
-	return out, offset, end, offset <= first, nil
+	return answer(out, offset, end, offset <= first)
 }
 
 // earliestRunning is the idx of the earliest step among the last tailSteps that is still changing and was started

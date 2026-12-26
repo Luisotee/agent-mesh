@@ -3040,6 +3040,7 @@
   "starting": "εκκινείται",
   "stopped": "διακόπηκε",
   "sudo on {host}": "sudo στον {host}",
+  "summary": "σύνοψη",
   "systemctl --user enable --now agent-mesh failed: {output}": "το systemctl --user enable --now agent-mesh απέτυχε: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "εργασία",

@@ -54,7 +54,7 @@ class Outgoing(
 /** A call to the host with no answer after this long is not waited for: its prompt is marked not sent (it may or may not have it). */
 const val SEND_TIMEOUT_MS = 30_000L
 
-/** A bubble the record never shows (the prompt went nowhere) goes after this long. */
+/** A bubble the record never shows (the prompt went nowhere) goes after this long at rest. */
 const val SENT_SHOWN_MS = 30_000L
 
 fun snapshotOf(blocks: List<Block>) = Seen(blocks.filterIsInstance<Block.User>().map { it.id }.toSet(), blocks.lastOrNull()?.id)
@@ -62,9 +62,11 @@ fun snapshotOf(blocks: List<Block>) = Seen(blocks.filterIsInstance<Block.User>()
 /**
  * The [OutState.Sent] prompts that are still to be shown: each new user prompt that comes AFTER the last block of the
  * snapshot ends one (whatever the CLI echoes of its text), and is spent, so the prompts left do not take it for theirs. One
- * with no snapshot yet waits for one, and one the record never shows goes after [SENT_SHOWN_MS]. The desktop's rule.
+ * with no snapshot yet waits for one, and one the record never shows goes once the agent rests ([restedMs], since when;
+ * null while it works) for [SENT_SHOWN_MS]: a prompt sent into a turn is in the record only once the turn takes it, after
+ * the tool that runs. The desktop's rule.
  */
-fun settleSent(list: List<Outgoing>, blocks: List<Block>, nowMs: Long): List<Outgoing> {
+fun settleSent(list: List<Outgoing>, blocks: List<Block>, nowMs: Long, restedMs: Long?): List<Outgoing> {
     var out = list
     val first = out.firstOrNull { it.state == OutState.Sent && it.seen != null }?.seen
     if (first != null) {
@@ -77,7 +79,7 @@ fun settleSent(list: List<Outgoing>, blocks: List<Block>, nowMs: Long): List<Out
                 .map { if (it.state == OutState.Sent && it.seen != null) it.with(seen = Seen(it.seen.users + spent, it.seen.last)) else it }
         }
     }
-    return out.filter { it.state != OutState.Sent || nowMs - it.sentMs < SENT_SHOWN_MS }
+    return out.filter { it.state != OutState.Sent || restedMs == null || nowMs - maxOf(it.sentMs, restedMs) < SENT_SHOWN_MS }
 }
 
 /** A prompt as kept on the device while it is unsent (not [OutState.Sent]: the host has it). */

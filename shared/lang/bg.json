@@ -3043,6 +3043,7 @@
   "starting": "стартира",
   "stopped": "спрян",
   "sudo on {host}": "sudo на {host}",
+  "summary": "резюме",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh се провали: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "задача",

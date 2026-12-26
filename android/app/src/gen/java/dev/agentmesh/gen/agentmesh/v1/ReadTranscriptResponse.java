@@ -17,6 +17,7 @@ public  final class ReadTranscriptResponse extends
   private ReadTranscriptResponse() {
     sessionId_ = "";
     entries_ = emptyProtobufList();
+    pending_ = emptyProtobufList();
   }
   public static final int SUPPORTED_FIELD_NUMBER = 1;
   private boolean supported_;
@@ -317,6 +318,166 @@ public  final class ReadTranscriptResponse extends
   private void clearAtStart() {
 
     atStart_ = false;
+  }
+
+  public static final int PENDING_FIELD_NUMBER = 7;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.TranscriptEntry> pending_;
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.TranscriptEntry> getPendingList() {
+    return pending_;
+  }
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.TranscriptEntryOrBuilder> 
+      getPendingOrBuilderList() {
+    return pending_;
+  }
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  @java.lang.Override
+  public int getPendingCount() {
+    return pending_.size();
+  }
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.TranscriptEntry getPending(int index) {
+    return pending_.get(index);
+  }
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.TranscriptEntryOrBuilder getPendingOrBuilder(
+      int index) {
+    return pending_.get(index);
+  }
+  private void ensurePendingIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.TranscriptEntry> tmp = pending_;
+    if (!tmp.isModifiable()) {
+      pending_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  private void setPending(
+      int index, dev.agentmesh.gen.agentmesh.v1.TranscriptEntry value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePendingIsMutable();
+    pending_.set(index, value);
+  }
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  private void addPending(dev.agentmesh.gen.agentmesh.v1.TranscriptEntry value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePendingIsMutable();
+    pending_.add(value);
+  }
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  private void addPending(
+      int index, dev.agentmesh.gen.agentmesh.v1.TranscriptEntry value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePendingIsMutable();
+    pending_.add(index, value);
+  }
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  private void addAllPending(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.TranscriptEntry> values) {
+    ensurePendingIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, pending_);
+  }
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  private void clearPending() {
+    pending_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+   * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+   * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+   */
+  private void removePending(int index) {
+    ensurePendingIsMutable();
+    pending_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ReadTranscriptResponse parseFrom(
@@ -735,6 +896,180 @@ public  final class ReadTranscriptResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.TranscriptEntry> getPendingList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getPendingList());
+    }
+    /**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    @java.lang.Override
+    public int getPendingCount() {
+      return instance.getPendingCount();
+    }/**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.TranscriptEntry getPending(int index) {
+      return instance.getPending(index);
+    }
+    /**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    public Builder setPending(
+        int index, dev.agentmesh.gen.agentmesh.v1.TranscriptEntry value) {
+      copyOnWrite();
+      instance.setPending(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    public Builder setPending(
+        int index, dev.agentmesh.gen.agentmesh.v1.TranscriptEntry.Builder builderForValue) {
+      copyOnWrite();
+      instance.setPending(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    public Builder addPending(dev.agentmesh.gen.agentmesh.v1.TranscriptEntry value) {
+      copyOnWrite();
+      instance.addPending(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    public Builder addPending(
+        int index, dev.agentmesh.gen.agentmesh.v1.TranscriptEntry value) {
+      copyOnWrite();
+      instance.addPending(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    public Builder addPending(
+        dev.agentmesh.gen.agentmesh.v1.TranscriptEntry.Builder builderForValue) {
+      copyOnWrite();
+      instance.addPending(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    public Builder addPending(
+        int index, dev.agentmesh.gen.agentmesh.v1.TranscriptEntry.Builder builderForValue) {
+      copyOnWrite();
+      instance.addPending(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    public Builder addAllPending(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.TranscriptEntry> values) {
+      copyOnWrite();
+      instance.addAllPending(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    public Builder clearPending() {
+      copyOnWrite();
+      instance.clearPending();
+      return this;
+    }
+    /**
+     * <pre>
+     * What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+     * given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+     * read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscriptEntry pending = 7 [json_name = "pending"];</code>
+     */
+    public Builder removePending(int index) {
+      copyOnWrite();
+      instance.removePending(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ReadTranscriptResponse)
   }
   @java.lang.Override
@@ -758,10 +1093,12 @@ public  final class ReadTranscriptResponse extends
             "startOffset_",
             "endOffset_",
             "atStart_",
+            "pending_",
+            dev.agentmesh.gen.agentmesh.v1.TranscriptEntry.class,
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0001\u0000\u0001\u0007\u0002\u0208" +
-              "\u0003\u001b\u0004\u0002\u0005\u0002\u0006\u0007";
+              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0002\u0000\u0001\u0007\u0002\u0208" +
+              "\u0003\u001b\u0004\u0002\u0005\u0002\u0006\u0007\u0007\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

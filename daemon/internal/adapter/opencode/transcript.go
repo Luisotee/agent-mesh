@@ -19,10 +19,10 @@ import (
 // The chat view reads OpenCode's own record, the SQLite database the status code reads too, and not its HTTP API: it
 // needs no `--port`, and it answers for a stopped agent. A position in the record is a message's rowid (the table
 // only grows at its end), so a page's `start_offset` is the first message it shows and `end_offset` the rowid after the
-// last. An assistant message is shown once it is finished, because its parts change in place while the model works
-// (a tool call goes from pending to completed): the last message of a session that has no `time.completed` yet is the
-// one being written, and is left for a later read, unless neither it nor its parts were touched for `quiet` (an aborted
-// reply never gets a `time.completed`).
+// last. An assistant message's parts change in place while the model works (a tool call goes from pending to completed):
+// the session's last assistant message, while it has no `time.completed`, is the one being written, and neither it nor what
+// comes after it (a prompt sent into the turn) is passed by a read. They are given beside the page as what is pending,
+// unless neither the message nor its parts were touched for `quiet` (an aborted reply never gets a `time.completed`).
 
 const (
 	capTranscript = transcript.Cap
@@ -68,11 +68,11 @@ func (a *Adapter) ReadTranscript(_ context.Context, req *connect.Request[adapter
 		return connect.NewResponse(&adapterv1.ReadTranscriptResponse{AtStart: true}), nil
 	}
 	defer db.Close()
-	entries, start, end, atStart, err := readTranscript(db, m.SessionId, m.Offset, m.Backward, m.MaxBytes)
+	res, err := readTranscript(db, m.SessionId, m.Offset, m.Backward, m.MaxBytes)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&adapterv1.ReadTranscriptResponse{Entries: entries, StartOffset: start, EndOffset: end, AtStart: atStart}), nil
+	return connect.NewResponse(res), nil
 }
 
 type rowMessage struct {
@@ -96,69 +96,96 @@ func tablesOf(db *sql.DB, session string) tables {
 	return tables{msg: "message", part: "part"}
 }
 
-func readTranscript(db *sql.DB, session string, offset int64, backward bool, maxBytes int64) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {
+func readTranscript(db *sql.DB, session string, offset int64, backward bool, maxBytes int64) (*adapterv1.ReadTranscriptResponse, error) {
 	t := tablesOf(db, session)
 	var maxRow sql.NullInt64
 	if err := db.QueryRow(`SELECT MAX(rowid) FROM `+t.msg+` WHERE session_id = ?`, session).Scan(&maxRow); err != nil {
-		return nil, 0, 0, false, err
+		return nil, err
 	}
 	if !maxRow.Valid {
-		return nil, 0, 0, true, nil
+		return &adapterv1.ReadTranscriptResponse{AtStart: true}, nil
 	}
-	// limit is where a read stops: past the last message, or before it while it is being written.
-	limit := maxRow.Int64 + 1
+	// last is where the conversation ends, and limit where a read stops: before the reply being written, if there is one.
+	last := maxRow.Int64 + 1
 	// A staged undo hides the boundary message and everything after it in the TUI though their rows still exist: the
 	// conversation the user sees ends before it until a new prompt commits the undo.
 	if id := revertMessage(db, t, session); id != "" {
 		var row int64
-		if err := db.QueryRow(`SELECT rowid FROM `+t.msg+` WHERE id = ? AND session_id = ?`, id, session).Scan(&row); err == nil && row < limit {
-			limit = row
+		if err := db.QueryRow(`SELECT rowid FROM `+t.msg+` WHERE id = ? AND session_id = ?`, id, session).Scan(&row); err == nil && row < last {
+			last = row
 		}
 	}
-	var lastData string
-	var touched int64
-	// The message row is updated when it finishes; while it is written, its parts are.
-	typeCol := `''`
-	if t.v2 {
-		typeCol = `m.type`
+	limit := last
+	if row := writtenRow(db, t, session); row >= 0 && row < limit {
+		limit = row
 	}
-	var lastType string
-	if err := db.QueryRow(`SELECT m.data, `+typeCol+`, MAX(m.time_updated, COALESCE((SELECT MAX(p.time_updated) FROM `+t.part+` p WHERE p.message_id = m.id), 0)) FROM `+t.msg+` m WHERE m.rowid = ?`, maxRow.Int64).Scan(&lastData, &lastType, &touched); err == nil {
-		var last chatMessage
-		readable := json.Unmarshal([]byte(lastData), &last) == nil
-		if readable && t.v2 {
-			last.Role = lastType
+	res := &adapterv1.ReadTranscriptResponse{}
+	switch {
+	case backward:
+		var err error
+		if res.Entries, res.StartOffset, res.EndOffset, res.AtStart, err = readBack(db, t, session, offset, limit, maxBytes); err != nil {
+			return nil, err
 		}
-		if readable && last.Role == "assistant" && last.Time.Completed == 0 &&
-			time.Since(time.UnixMilli(touched)) < quiet {
-			limit = maxRow.Int64
+	case offset < 0 || offset >= limit:
+		res.StartOffset, res.EndOffset = limit, limit
+	default:
+		out, n, end, err := readRows(db, t, session, offset, limit)
+		if err != nil {
+			return nil, err
+		}
+		if n < maxMessages {
+			// Everything up to the limit was read (the rowids of other sessions' messages count too).
+			end = limit
+		}
+		res.Entries, res.StartOffset, res.EndOffset, res.AtStart = out, offset, end, offset <= firstRow(db, t, session)
+	}
+	if limit < last && res.EndOffset == limit {
+		var err error
+		if res.Pending, _, _, err = readRows(db, t, session, limit, last); err != nil {
+			return nil, err
 		}
 	}
-	if backward {
-		return readBack(db, t, session, offset, limit, maxBytes)
-	}
-	if offset < 0 || offset >= limit {
-		return nil, limit, limit, false, nil
-	}
-	msgs, err := messagesFrom(db, t, session, `rowid >= ? AND rowid < ? ORDER BY rowid ASC LIMIT ?`, offset, limit, maxMessages)
+	return res, nil
+}
+
+// readRows is what the session's messages from row from up to before row to show (maxMessages of them at most), how many
+// messages that was, and the row after the last.
+func readRows(db *sql.DB, t tables, session string, from, to int64) (out []*agentmeshv1.TranscriptEntry, n int, end int64, err error) {
+	msgs, err := messagesFrom(db, t, session, `rowid >= ? AND rowid < ? ORDER BY rowid ASC LIMIT ?`, from, to, maxMessages)
 	if err != nil {
-		return nil, 0, 0, false, err
+		return nil, 0, 0, err
 	}
-	var out []*agentmeshv1.TranscriptEntry
-	end := offset
+	end = from
 	for _, m := range msgs {
 		es, err := messageEntries(db, t, m)
 		if err != nil {
-			return nil, 0, 0, false, err
+			return nil, 0, 0, err
 		}
 		out = append(out, es...)
 		end = m.rowid + 1
 	}
-	if len(msgs) < maxMessages {
-		// Everything up to the limit was read (the rowids of other sessions' messages count too).
-		end = limit
+	return out, len(msgs), end, nil
+}
+
+// writtenRow is the row of the reply being written: the session's last assistant message while it has no
+// `time.completed` and was touched within `quiet`; -1 when there is none. A prompt sent meanwhile has a later row, so the
+// last message of all doesn't tell. The message row is updated when it finishes; while it is written, its parts are.
+// The row is picked first: the parts of every reply of a long session take a second to look through.
+func writtenRow(db *sql.DB, t tables, session string) int64 {
+	role := `json_extract(m.data, '$.role')`
+	if t.v2 {
+		role = `m.type`
 	}
-	return out, offset, end, offset <= firstRow(db, t, session), nil
+	var row, touched int64
+	var data string
+	if err := db.QueryRow(`SELECT m.rowid, m.data, MAX(m.time_updated, COALESCE((SELECT MAX(p.time_updated) FROM `+t.part+` p WHERE p.message_id = m.id), 0)) FROM `+t.msg+` m WHERE m.rowid = (SELECT MAX(m.rowid) FROM `+t.msg+` m WHERE m.session_id = ? AND `+role+` = 'assistant')`, session).Scan(&row, &data, &touched); err != nil { //nolint:gosec // G202: the table names and role are fixed fragments of this package; the session goes through args
+		return -1
+	}
+	var msg chatMessage
+	if json.Unmarshal([]byte(data), &msg) != nil || msg.Time.Completed != 0 || time.Since(time.UnixMilli(touched)) >= quiet {
+		return -1
+	}
+	return row
 }
 
 func readBack(db *sql.DB, t tables, session string, offset, limit, maxBytes int64) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {

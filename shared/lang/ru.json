@@ -3085,6 +3085,7 @@
   "starting": "запускается",
   "stopped": "остановлен",
   "sudo on {host}": "sudo на {host}",
+  "summary": "сводка",
   "systemctl --user enable --now agent-mesh failed: {output}": "сбой systemctl --user enable --now agent-mesh: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "задача",

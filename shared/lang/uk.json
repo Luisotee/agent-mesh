@@ -3081,6 +3081,7 @@
   "starting": "запускається",
   "stopped": "зупинено",
   "sudo on {host}": "sudo на {host}",
+  "summary": "підсумок",
   "systemctl --user enable --now agent-mesh failed: {output}": "помилка systemctl --user enable --now agent-mesh: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "завдання",
