@@ -18,6 +18,7 @@ import "agentmesh/v1/pr.proto";
 import "agentmesh/v1/report.proto";
 import "agentmesh/v1/schedule.proto";
 import "agentmesh/v1/secrets.proto";
+import "agentmesh/v1/shared.proto";
 import "agentmesh/v1/tools.proto";
 import "agentmesh/v1/types.proto";
 import "agentmesh/v1/voice.proto";
@@ -2760,6 +2761,57 @@ service MeshService {
     };
   }
 
+  // What only one agent can use at a time (`shared.things`): who has each thing and who waits for it.
+  rpc ListShared(ListSharedRequest) returns (ListSharedResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
+        ACTOR_CLASS_DEVICE
+      ]
+      cli: "shared"
+      summary: "List the things only one agent can use at a time: who has each and who waits"
+    };
+  }
+
+  // Take a turn on a shared thing. An agent needs this only to keep it longer than it uses it: its first command that
+  // reaches the thing takes the turn by itself. Taken by another, it puts the agent in line. The user has it at once.
+  rpc TakeShared(TakeSharedRequest) returns (TakeSharedResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "take"
+      summary: "Take a turn on a shared thing, or wait in line for it (the user has it at once)"
+    };
+  }
+
+  // End a turn on a shared thing (the holder, its run's lead or the user), or leave its line.
+  rpc FreeShared(FreeSharedRequest) returns (FreeSharedResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "free"
+      summary: "End your turn on a shared thing, or leave its line"
+    };
+  }
+
   // What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
   // the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
   // pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every
@@ -4304,6 +4356,8 @@ message ReportHookResponse {
   AgentState state = 1;
   // Text the hook prints, which the CLI adds to the session's context (a SessionStart reminder).
   string context = 2;
+  // Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+  string deny = 3;
 }
 
 message ResetRootRequest {

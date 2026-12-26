@@ -5,6 +5,8 @@ package proc
 import (
 	"errors"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 // ClockTicks is the unit of the CPU times Usage returns, per second: 100 (USER_HZ on every Linux the daemon runs
@@ -146,4 +148,11 @@ func Signal(pid int, startTicks uint64, sig syscall.Signal) error {
 		return ErrGone
 	}
 	return syscall.Kill(pid, sig)
+}
+
+// LeadsSession reports whether a process leads its session, as a server that detached itself does; a job a shell left in
+// the background stays in the shell's.
+func LeadsSession(pid int) bool {
+	sid, err := unix.Getsid(pid)
+	return err == nil && sid == pid
 }

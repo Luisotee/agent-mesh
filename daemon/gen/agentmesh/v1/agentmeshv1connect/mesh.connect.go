@@ -562,6 +562,12 @@ const (
 	// MeshServiceReleaseLocalEngineProcedure is the fully-qualified name of the MeshService's
 	// ReleaseLocalEngine RPC.
 	MeshServiceReleaseLocalEngineProcedure = "/agentmesh.v1.MeshService/ReleaseLocalEngine"
+	// MeshServiceListSharedProcedure is the fully-qualified name of the MeshService's ListShared RPC.
+	MeshServiceListSharedProcedure = "/agentmesh.v1.MeshService/ListShared"
+	// MeshServiceTakeSharedProcedure is the fully-qualified name of the MeshService's TakeShared RPC.
+	MeshServiceTakeSharedProcedure = "/agentmesh.v1.MeshService/TakeShared"
+	// MeshServiceFreeSharedProcedure is the fully-qualified name of the MeshService's FreeShared RPC.
+	MeshServiceFreeSharedProcedure = "/agentmesh.v1.MeshService/FreeShared"
 	// MeshServiceListModelChoicesProcedure is the fully-qualified name of the MeshService's
 	// ListModelChoices RPC.
 	MeshServiceListModelChoicesProcedure = "/agentmesh.v1.MeshService/ListModelChoices"
@@ -1227,6 +1233,13 @@ type MeshServiceClient interface {
 	HoldLocalEngine(context.Context, *connect.Request[v1.HoldLocalEngineRequest]) (*connect.Response[v1.HoldLocalEngineResponse], error)
 	// End a hold on a local engine: its holder, the run's lead, any lead once the holder's process is gone, or the user.
 	ReleaseLocalEngine(context.Context, *connect.Request[v1.ReleaseLocalEngineRequest]) (*connect.Response[v1.ReleaseLocalEngineResponse], error)
+	// What only one agent can use at a time (`shared.things`): who has each thing and who waits for it.
+	ListShared(context.Context, *connect.Request[v1.ListSharedRequest]) (*connect.Response[v1.ListSharedResponse], error)
+	// Take a turn on a shared thing. An agent needs this only to keep it longer than it uses it: its first command that
+	// reaches the thing takes the turn by itself. Taken by another, it puts the agent in line. The user has it at once.
+	TakeShared(context.Context, *connect.Request[v1.TakeSharedRequest]) (*connect.Response[v1.TakeSharedResponse], error)
+	// End a turn on a shared thing (the holder, its run's lead or the user), or leave its line.
+	FreeShared(context.Context, *connect.Request[v1.FreeSharedRequest]) (*connect.Response[v1.FreeSharedResponse], error)
 	// What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
 	// the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
 	// pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every
@@ -2531,6 +2544,24 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("ReleaseLocalEngine")),
 			connect.WithClientOptions(opts...),
 		),
+		listShared: connect.NewClient[v1.ListSharedRequest, v1.ListSharedResponse](
+			httpClient,
+			baseURL+MeshServiceListSharedProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListShared")),
+			connect.WithClientOptions(opts...),
+		),
+		takeShared: connect.NewClient[v1.TakeSharedRequest, v1.TakeSharedResponse](
+			httpClient,
+			baseURL+MeshServiceTakeSharedProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("TakeShared")),
+			connect.WithClientOptions(opts...),
+		),
+		freeShared: connect.NewClient[v1.FreeSharedRequest, v1.FreeSharedResponse](
+			httpClient,
+			baseURL+MeshServiceFreeSharedProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("FreeShared")),
+			connect.WithClientOptions(opts...),
+		),
 		listModelChoices: connect.NewClient[v1.ListModelChoicesRequest, v1.ListModelChoicesResponse](
 			httpClient,
 			baseURL+MeshServiceListModelChoicesProcedure,
@@ -2861,6 +2892,9 @@ type meshServiceClient struct {
 	complete               *connect.Client[v1.CompleteRequest, v1.CompleteResponse]
 	holdLocalEngine        *connect.Client[v1.HoldLocalEngineRequest, v1.HoldLocalEngineResponse]
 	releaseLocalEngine     *connect.Client[v1.ReleaseLocalEngineRequest, v1.ReleaseLocalEngineResponse]
+	listShared             *connect.Client[v1.ListSharedRequest, v1.ListSharedResponse]
+	takeShared             *connect.Client[v1.TakeSharedRequest, v1.TakeSharedResponse]
+	freeShared             *connect.Client[v1.FreeSharedRequest, v1.FreeSharedResponse]
 	listModelChoices       *connect.Client[v1.ListModelChoicesRequest, v1.ListModelChoicesResponse]
 	checkConflicts         *connect.Client[v1.CheckConflictsRequest, v1.CheckConflictsResponse]
 	listTools              *connect.Client[v1.ListToolsRequest, v1.ListToolsResponse]
@@ -3908,6 +3942,21 @@ func (c *meshServiceClient) ReleaseLocalEngine(ctx context.Context, req *connect
 	return c.releaseLocalEngine.CallUnary(ctx, req)
 }
 
+// ListShared calls agentmesh.v1.MeshService.ListShared.
+func (c *meshServiceClient) ListShared(ctx context.Context, req *connect.Request[v1.ListSharedRequest]) (*connect.Response[v1.ListSharedResponse], error) {
+	return c.listShared.CallUnary(ctx, req)
+}
+
+// TakeShared calls agentmesh.v1.MeshService.TakeShared.
+func (c *meshServiceClient) TakeShared(ctx context.Context, req *connect.Request[v1.TakeSharedRequest]) (*connect.Response[v1.TakeSharedResponse], error) {
+	return c.takeShared.CallUnary(ctx, req)
+}
+
+// FreeShared calls agentmesh.v1.MeshService.FreeShared.
+func (c *meshServiceClient) FreeShared(ctx context.Context, req *connect.Request[v1.FreeSharedRequest]) (*connect.Response[v1.FreeSharedResponse], error) {
+	return c.freeShared.CallUnary(ctx, req)
+}
+
 // ListModelChoices calls agentmesh.v1.MeshService.ListModelChoices.
 func (c *meshServiceClient) ListModelChoices(ctx context.Context, req *connect.Request[v1.ListModelChoicesRequest]) (*connect.Response[v1.ListModelChoicesResponse], error) {
 	return c.listModelChoices.CallUnary(ctx, req)
@@ -4617,6 +4666,13 @@ type MeshServiceHandler interface {
 	HoldLocalEngine(context.Context, *connect.Request[v1.HoldLocalEngineRequest]) (*connect.Response[v1.HoldLocalEngineResponse], error)
 	// End a hold on a local engine: its holder, the run's lead, any lead once the holder's process is gone, or the user.
 	ReleaseLocalEngine(context.Context, *connect.Request[v1.ReleaseLocalEngineRequest]) (*connect.Response[v1.ReleaseLocalEngineResponse], error)
+	// What only one agent can use at a time (`shared.things`): who has each thing and who waits for it.
+	ListShared(context.Context, *connect.Request[v1.ListSharedRequest]) (*connect.Response[v1.ListSharedResponse], error)
+	// Take a turn on a shared thing. An agent needs this only to keep it longer than it uses it: its first command that
+	// reaches the thing takes the turn by itself. Taken by another, it puts the agent in line. The user has it at once.
+	TakeShared(context.Context, *connect.Request[v1.TakeSharedRequest]) (*connect.Response[v1.TakeSharedResponse], error)
+	// End a turn on a shared thing (the holder, its run's lead or the user), or leave its line.
+	FreeShared(context.Context, *connect.Request[v1.FreeSharedRequest]) (*connect.Response[v1.FreeSharedResponse], error)
 	// What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
 	// the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
 	// pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every
@@ -5917,6 +5973,24 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("ReleaseLocalEngine")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceListSharedHandler := connect.NewUnaryHandler(
+		MeshServiceListSharedProcedure,
+		svc.ListShared,
+		connect.WithSchema(meshServiceMethods.ByName("ListShared")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceTakeSharedHandler := connect.NewUnaryHandler(
+		MeshServiceTakeSharedProcedure,
+		svc.TakeShared,
+		connect.WithSchema(meshServiceMethods.ByName("TakeShared")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceFreeSharedHandler := connect.NewUnaryHandler(
+		MeshServiceFreeSharedProcedure,
+		svc.FreeShared,
+		connect.WithSchema(meshServiceMethods.ByName("FreeShared")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceListModelChoicesHandler := connect.NewUnaryHandler(
 		MeshServiceListModelChoicesProcedure,
 		svc.ListModelChoices,
@@ -6449,6 +6523,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceHoldLocalEngineHandler.ServeHTTP(w, r)
 		case MeshServiceReleaseLocalEngineProcedure:
 			meshServiceReleaseLocalEngineHandler.ServeHTTP(w, r)
+		case MeshServiceListSharedProcedure:
+			meshServiceListSharedHandler.ServeHTTP(w, r)
+		case MeshServiceTakeSharedProcedure:
+			meshServiceTakeSharedHandler.ServeHTTP(w, r)
+		case MeshServiceFreeSharedProcedure:
+			meshServiceFreeSharedHandler.ServeHTTP(w, r)
 		case MeshServiceListModelChoicesProcedure:
 			meshServiceListModelChoicesHandler.ServeHTTP(w, r)
 		case MeshServiceCheckConflictsProcedure:
@@ -7316,6 +7396,18 @@ func (UnimplementedMeshServiceHandler) HoldLocalEngine(context.Context, *connect
 
 func (UnimplementedMeshServiceHandler) ReleaseLocalEngine(context.Context, *connect.Request[v1.ReleaseLocalEngineRequest]) (*connect.Response[v1.ReleaseLocalEngineResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ReleaseLocalEngine is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListShared(context.Context, *connect.Request[v1.ListSharedRequest]) (*connect.Response[v1.ListSharedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListShared is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) TakeShared(context.Context, *connect.Request[v1.TakeSharedRequest]) (*connect.Response[v1.TakeSharedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.TakeShared is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) FreeShared(context.Context, *connect.Request[v1.FreeSharedRequest]) (*connect.Response[v1.FreeSharedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.FreeShared is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ListModelChoices(context.Context, *connect.Request[v1.ListModelChoicesRequest]) (*connect.Response[v1.ListModelChoicesResponse], error) {

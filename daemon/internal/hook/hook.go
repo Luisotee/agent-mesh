@@ -141,17 +141,7 @@ func Run(o Options) error {
 			o.Stdout.Write(append(b, '\n'))
 			return nil
 		}
-		if o.Kind == claude.Kind {
-			o.Stdout.Write(claude.DenyJSON(reason))
-		} else {
-			// Decision stays the first field: a writer's agy hook (adapter/agy HooksJSON) passes on only an output that
-			// starts with `{"decision":"deny"`.
-			b, _ := json.Marshal(struct {
-				Decision string `json:"decision"`
-				Reason   string `json:"reason"`
-			}{"deny", reason})
-			o.Stdout.Write(append(b, '\n'))
-		}
+		printDeny(o, reason)
 	}
 	if readErr != nil {
 		// A Grok Build permission hook is failClosed: even with unreadable stdin it must print a valid answer.
@@ -219,10 +209,28 @@ func Run(o Options) error {
 		// grok's PreToolUse hook is failClosed and a missing or invalid answer blocks the action.
 		return errors.Join(captureErr, requestCursorPermission(o, p, payload, fired))
 	}
-	if preTool {
+	if preTool || o.Kind == opencode.Kind && o.Event == "shared-before" {
 		return errors.Join(captureErr, reportQuick(o, p, payload, fired))
 	}
 	return errors.Join(captureErr, report(o, p, payload, fired))
+}
+
+// printDeny refuses a tool call in the shape this CLI reads.
+func printDeny(o Options, reason string) {
+	if o.Stdout == nil {
+		return
+	}
+	if o.Kind == claude.Kind || o.Kind == codex.Kind {
+		o.Stdout.Write(claude.DenyJSON(reason))
+		return
+	}
+	// Decision stays the first field: a writer's agy hook (adapter/agy HooksJSON) passes on only an output that
+	// starts with `{"decision":"deny"`.
+	b, _ := json.Marshal(struct {
+		Decision string `json:"decision"`
+		Reason   string `json:"reason"`
+	}{"deny", reason})
+	o.Stdout.Write(append(b, '\n'))
 }
 
 func hookRequest(o Options, payload []byte, fired time.Time) *v1.ReportHookRequest {
@@ -247,13 +255,13 @@ func report(o Options, p statedir.Paths, payload []byte, fired time.Time) error 
 		printFallback(o, payload)
 		return spool(p, o.AgentID, req, o.Now())
 	}
-	var reply string
+	var reply, deny string
 	send := func(r *v1.ReportHookRequest) error {
 		ctx, cancel := context.WithTimeout(context.Background(), o.CallTimeout)
 		defer cancel()
 		res, err := conn.Mesh.ReportHook(ctx, connect.NewRequest(r))
 		if err == nil && r == req {
-			reply = res.Msg.Context
+			reply, deny = res.Msg.Context, res.Msg.Deny
 		}
 		return err
 	}
@@ -268,6 +276,10 @@ func report(o Options, p statedir.Paths, payload []byte, fired time.Time) error 
 			return errors.Join(err, spool(p, o.AgentID, req, o.Now()))
 		}
 		return fmt.Errorf("the daemon refused the hook: %w", err)
+	}
+	if deny != "" {
+		printDeny(o, deny)
+		return nil
 	}
 	printContext(o, reply)
 	return nil
@@ -284,7 +296,7 @@ func printContext(o Options, reply string) {
 		return
 	}
 	switch {
-	case o.Kind == claude.Kind && o.Event == "SessionStart", o.Kind == opencode.Kind && o.Event == "compacted":
+	case o.Kind == claude.Kind && o.Event == "SessionStart", o.Kind == opencode.Kind && (o.Event == "compacted" || o.Event == "shared-after"):
 		fmt.Fprintln(o.Stdout, reply)
 	case (o.Kind == claude.Kind || o.Kind == codex.Kind) && o.Event == "UserPromptSubmit":
 		b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{
@@ -326,38 +338,50 @@ func printFallback(o Options, payload []byte) {
 // is safe: its holder either lists it and sends it in order, or leaves it to the next drain, and nothing later
 // of this agent fires until this hook exits.
 func reportQuick(o Options, p statedir.Paths, payload []byte, fired time.Time) error {
+	deny, err := askQuick(o, p, payload, fired)
+	if deny != "" {
+		printDeny(o, deny)
+	}
+	return err
+}
+
+// askQuick is reportQuick for a caller that prints the answer itself: why the daemon refuses the call ("" when it does not).
+func askQuick(o Options, p statedir.Paths, payload []byte, fired time.Time) (deny string, err error) {
 	req := hookRequest(o, payload, fired)
 	tok, err := fsutil.ReadSecret(p.AgentToken(o.AgentID))
 	if err != nil {
-		return fmt.Errorf("no token for agent %s: %w", o.AgentID, err)
+		return "", fmt.Errorf("no token for agent %s: %w", o.AgentID, err)
 	}
 	unlock, locked, err := tryLockSpool(p, o.AgentID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !locked {
-		return spool(p, o.AgentID, req, o.Now())
+		return "", spool(p, o.AgentID, req, o.Now())
 	}
 	defer unlock()
 	if spooled(p, o.AgentID) {
-		return spool(p, o.AgentID, req, o.Now())
+		return "", spool(p, o.AgentID, req, o.Now())
 	}
 	timeout, dial := quickTimeouts(o)
 	conn, err := client.Dial(o.StateDir, tok, client.Options{DialTimeout: dial})
 	if err != nil {
-		return spool(p, o.AgentID, req, o.Now())
+		return "", spool(p, o.AgentID, req, o.Now())
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	res, err := conn.Mesh.ReportHook(ctx, connect.NewRequest(req))
 	if err != nil {
 		if Retryable(err) {
-			return errors.Join(err, spool(p, o.AgentID, req, o.Now()))
+			return "", errors.Join(err, spool(p, o.AgentID, req, o.Now()))
 		}
-		return fmt.Errorf("the daemon refused the hook: %w", err)
+		return "", fmt.Errorf("the daemon refused the hook: %w", err)
+	}
+	if res.Msg.Deny != "" {
+		return res.Msg.Deny, nil
 	}
 	printContext(o, res.Msg.Context)
-	return nil
+	return "", nil
 }
 
 // quickTimeouts are the call and dial timeouts of a quick report: o's, capped at QuickTimeout, which an unset
@@ -904,7 +928,10 @@ func requestCursorPermission(o Options, p statedir.Paths, payload []byte, fired 
 	if os.Getenv(cursor.EnvSkipPermissions) == "1" {
 		// Still report the activity: the pre-PR hook reached DecodeHook, and LastActivity
 		// drives stuck-agent detection. A report failure never blocks the launch's intended allow.
-		_ = reportQuick(o, p, payload, fired)
+		if deny, _ := askQuick(o, p, payload, fired); deny != "" {
+			print("deny", "Refused through agent-mesh", deny)
+			return nil
+		}
 		if tool, command, relay := cursor.ParsePermission(o.Event, payload); relay && tool == cursor.ToolBash && shellmatch.OpaqueRedirect(command) {
 			// Grok would hold this one for a person even so (the launch's own file rules make it), in a dialog no hook can
 			// answer: refused before it gets there. The daemon records it, and with the setting off since the launch it asks.
@@ -938,6 +965,11 @@ func requestCursorPermission(o Options, p statedir.Paths, payload []byte, fired 
 	}
 	if strings.TrimSpace(summary) == "" {
 		ask()
+		return nil
+	}
+	// A shared thing another agent has: refused before anyone is asked.
+	if deny, _ := askQuick(o, p, payload, fired); deny != "" {
+		print("deny", "Refused through agent-mesh", deny)
 		return nil
 	}
 	res, err := askDaemon(o, p, &v1.RequestPermissionRequest{Tool: tool, Summary: summary}, cursor.PermissionTimeout)

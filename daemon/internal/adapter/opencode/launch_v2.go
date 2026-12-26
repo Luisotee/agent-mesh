@@ -334,7 +334,7 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 	}
 
 	if filepath.IsAbs(share) && !m.Standalone {
-		plugins := []string{v2PluginURL(share, "mesh"), v2PluginURL(share, "kill-guard"), v2PluginURL(share, "guidance")}
+		plugins := []string{v2PluginURL(share, "mesh"), v2PluginURL(share, "kill-guard"), v2PluginURL(share, "shared-guard"), v2PluginURL(share, "guidance")}
 		if adapter.ReadOnly(m.Role) || m.DenyEdits {
 			plugins = append(plugins, v2PluginURL(share, "readonly-guard"))
 		} else {

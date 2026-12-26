@@ -33,6 +33,7 @@ var actsAsItself = map[string]bool{
 var stoodDownMay = map[string]bool{
 	"HandOverRun": true, "ReportHook": true, "ReadInbox": true, "SendMessage": true, "AddTools": true,
 	"ReleaseLocalEngine": true, "ReportBug": true, "RequestFeature": true, "Complete": true,
+	"TakeShared": true, "FreeShared": true,
 }
 
 // lendsAccess are the actions that write nothing here but act outside, with what the user lends an agent: a stored secret, a

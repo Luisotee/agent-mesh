@@ -234,6 +234,7 @@ type runtime struct {
 	local         localRuntime     // the host's own model servers and which do not answer (localengines.go)
 	llm           llmRuntime       // one-shot calls in flight (llm.go)
 	localHold     localHoldRT      // GPU holds draining, the GPU reading (localhold.go)
+	shared        *sharedRT        // turns on the things only one agent can use at a time (shared.go)
 	copilot       copilotRuntime   // Copilot polling (copilot.go)
 	claudeDirs    claudeDirRuntime // the "Adding a new directory" dialog (claudedir.go)
 	ctxwork       contextRuntime   // headless compactions in flight (compact.go)
@@ -265,7 +266,7 @@ func newRuntime(cfg AgentConfig) (*runtime, error) {
 	}
 	return &runtime{cfg: cfg, adapters: reg, sys: resolveSystemOps(cfg.Sys), lastOutput: map[string]time.Time{}, firstOutput: map[string]time.Time{},
 		tickets: map[string]ticket{}, delivering: map[string]*sync.Mutex{}, launching: map[string]bool{}, introduced: map[string]bool{},
-		rings: map[string]*ring{}, noticed: map[string]map[string]noticeMark{}, held: map[string]*held{}, givenUp: map[string]givenUpInfo{}, relaunched: map[string]int{}, nativeOff: map[string]time.Time{}, boxless: map[string]boxlessScreen{}, deliverQueued: map[string]bool{}, stuckNoticed: map[string]time.Time{}, promptHeld: map[string]string{}, promptTyped: map[string]time.Time{}, lastEsc: map[string]time.Time{}}, nil
+		rings: map[string]*ring{}, noticed: map[string]map[string]noticeMark{}, held: map[string]*held{}, givenUp: map[string]givenUpInfo{}, relaunched: map[string]int{}, nativeOff: map[string]time.Time{}, boxless: map[string]boxlessScreen{}, deliverQueued: map[string]bool{}, stuckNoticed: map[string]time.Time{}, promptHeld: map[string]string{}, promptTyped: map[string]time.Time{}, lastEsc: map[string]time.Time{}, shared: newSharedRT()}, nil
 }
 
 // view is an agent as shown: a working agent long silent reads as unknown.
@@ -651,6 +652,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.courierCollectLoop(ctx) })   // collecting a submitted courier's answer by script, off its model (webapp_collect.go)
 	d.goBG(func() { d.defaultsFeedLoop(ctx) })     // the maintainers' signed chains feed, at start and every defaults.check_every (defaults_feed.go)
 	d.goBG(func() { d.localProbeLoop(ctx) })       // the servers of the host's local models (localengines.go)
+	d.goBG(func() { d.sharedLoop(ctx) })           // turns on the things only one agent can use at a time (shared.go)
 	d.goBG(func() { d.prefetchLocalWhisper(ctx) }) // pre-fetch pinned faster-whisper env when a cached model exists (transcribe_local.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
@@ -1122,6 +1124,11 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 			return out, nil
 		}
 	}
+	// No decoded events means a foreign session's hook, but for OpenCode's guard, whose events are the daemon's own.
+	deny := ""
+	if len(dec.Msg.Events) > 0 || a.Kind == opencode.Kind {
+		deny = d.sharedHook(ctx, a, req.EventName, req.Payload, fired.AsTime())
+	}
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(actor.Id)
 		if err != nil {
@@ -1173,6 +1180,9 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	if err != nil {
 		return nil, err
 	}
+	if out.Deny = deny; deny != "" {
+		return out, nil
+	}
 	if src := reminderSource(a, dec.Msg.Events); src != "" {
 		// What the session that started again needs to know (compact, clear, resume): the hook prints it.
 		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
@@ -1193,7 +1203,10 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 		// prints the line in its CLI's shape. It marks nothing delivered or read. No decoded events means the hook
 		// was a foreign session's (agy/Grok decode those to nothing), whose model is not this agent's.
 		// First what frees it: that nobody refused the call it may be waiting on (refusal.go).
-		out.Context = hookText(strings.TrimSpace(d.refusalFromHook(ctx, a, req.Payload, fired.AsTime()) + "\n" + d.busyNoticeFromHook(ctx, a, req.Payload, fired.AsTime())))
+		out.Context = hookText(strings.TrimSpace(d.takeSharedNote(a.Id) + "\n" + d.refusalFromHook(ctx, a, req.Payload, fired.AsTime()) + "\n" + d.busyNoticeFromHook(ctx, a, req.Payload, fired.AsTime())))
+	}
+	if a.Kind == opencode.Kind && req.EventName == sharedAfterEvent {
+		out.Context = d.takeSharedNote(a.Id)
 	}
 	if out.State == v1.AgentState_AGENT_STATE_IDLE {
 		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
