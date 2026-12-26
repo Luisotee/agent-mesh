@@ -192,7 +192,7 @@ impl Shell {
             .iter()
             .filter(|p| !entry.repo.is_empty() && p.repo == entry.repo)
             .flat_map(|p| &p.also)
-            .flat_map(|lead| lead.agents().filter(|a| a.repo == entry.repo && lead.agent.as_ref().is_none_or(|l| l.id != a.id)).map(move |a| (lead, a)))
+            .flat_map(|lead| lead.agents().filter(|a| a.repo == entry.repo && lead.agent.as_ref().is_none_or(|l| l.id != a.id) && lead.ended.iter().all(|x| x.id != a.id)).map(move |a| (lead, a)))
             .map(|(lead, a)| {
                 let name = self.state().lists.agents.get(&a.id).map_or_else(|| a.name.clone(), |v| v.short_name.clone());
                 let other = lead.agent.as_ref().map_or_else(String::new, |l| repo_name(&l.repo).to_owned());

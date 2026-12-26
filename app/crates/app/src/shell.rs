@@ -447,6 +447,8 @@ impl Shell {
     /// The run whose lead's chat shows in the window.
     pub(crate) fn chat_of_lead(&self) -> Option<&str> {
         match self.nav.page {
+            // All leads covers the chat: nothing of it is read or seen.
+            _ if self.nav.all_projects => None,
             Page::Chat if self.nav.agent.is_none() => self.nav.run.as_deref(),
             Page::Operator => self.state().lists.setup.as_ref().map(|l| l.run.id.as_str()),
             _ => None,
@@ -456,7 +458,7 @@ impl Shell {
     /// The chat in the window in front is read, for all the user's devices: a lead's with its whole run's news and
     /// notices, a worker's with its own notices.
     fn sync_read(&mut self, window: &mut Window) {
-        if !window.is_window_active() {
+        if !window.is_window_active() || self.nav.all_projects {
             return;
         }
         let Some(slot) = self.slot() else { return };

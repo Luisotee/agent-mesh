@@ -87,6 +87,7 @@ class HostConnection(
         stop()
         attempt.set(0)
         relayRefusals.set(0)
+        pinRefusals.set(0)
         wake.tryReceive()
         start()
     }
@@ -137,6 +138,7 @@ class HostConnection(
         acked = false
         sink.log("connected to ${hello.daemonId} (instance ${hello.instanceId}, ${hello.version})")
         relayRefusals.set(0)
+        pinRefusals.set(0)
         sink.onState(ConnState.Ready(hello))
         launch { heartbeat(gen, client, daemon) }
         client.subscribe(sink.cursor()).collect { msg ->
@@ -182,7 +184,6 @@ class HostConnection(
         val changed = pinMismatch(e)?.also { sink.log(describeFailure(e)) } != null
         val message = if (changed) t("This computer\u2019s certificate changed. Pair it again.") else describeFailure(e)
         if (relayRefusal(e)?.code != "auth") relayRefusals.set(0)
-        if (!changed) pinRefusals.set(0)
         when {
             // Another route may still reach the certificate that was paired.
             changed -> if (pinRefusals.incrementAndGet() >= routeCount().coerceAtLeast(1)) stopWith(ConnState.Reason.Pin, message) else retryLater(message, expected = false)

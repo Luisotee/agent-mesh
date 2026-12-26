@@ -269,7 +269,7 @@ fun GoBackCard(
                 if (p != null && p.approximate && files && p.filesUnavailable.isEmpty()) {
                     Text(t("Nothing was recorded as that message was sent: files go back to how the turn before left them."), style = MaterialTheme.typography.labelMedium, color = muted)
                 }
-                val stays = p?.let { stays(it, files, runtime.state.value.agents.values) }.orEmpty()
+                val stays = p?.let { stays(it, files, runtime.state.value.let { s -> s.agents.values.filter { a -> a.runId == agent.runId || s.runs[a.runId]?.leadId == agent.id } }) }.orEmpty()
                 if (stays.isNotEmpty()) Said(t("Stays:"), stays)
                 if (working) Said(if (lead) t("This lead is working.") else t("This agent is working."), t("Going back ends its turn first."))
             }

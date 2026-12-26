@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.store.ConnState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -374,8 +375,9 @@ private fun UsageSection(runtime: HostRuntime, runId: String, agentId: String) {
                 lines.forEach { PlanRow(it) }
             }
         }
-        // In an agent's details, only what can hold that agent up: its own CLI.
-        val kind = state.agents[agentId]?.kind
+        // In an agent's details, only what can hold that agent up: its own CLI. A lead's show all, since its workers may
+        // run on any.
+        val kind = state.agents[agentId]?.takeIf { !isLead(it) }?.kind
         val mine = holds.filter { kind == null || it.kind == kind }
         if (mine.isNotEmpty()) HeldModels(mine, state.accounts, lifting) { lift(it) }
         if (liftError.isNotEmpty()) Text(liftError, Modifier.testTag("lift-hold-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

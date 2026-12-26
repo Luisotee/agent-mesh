@@ -837,6 +837,7 @@ impl HostState {
         }
         retain(&mut self.messages, |id, _| id != run);
         retain(&mut self.decisions, |id, _| id != run);
+        Arc::make_mut(&mut self.answers).remove(run);
         retain_vec(&mut self.waiting, |w| w.run_id != run);
         retain_vec(&mut self.permissions, |p| p.run_id != run);
         Arc::make_mut(&mut self.run_epoch).remove(run);
@@ -851,6 +852,11 @@ impl HostState {
             edit(&mut self.messages, &run, |r| {
                 Arc::make_mut(&mut r.list).retain(|_, m| !gone.contains(m.head.to_id.as_str()) && !m.head.from.as_ref().is_some_and(|f| gone.contains(f.id.as_str())));
             });
+        }
+        if self.answers.values().flatten().any(|a| gone.contains(a.agent_id.as_str())) {
+            for list in Arc::make_mut(&mut self.answers).values_mut() {
+                list.retain(|a| !gone.contains(a.agent_id.as_str()));
+            }
         }
         retain(&mut self.agents, |id, _| !gone.contains(id));
         retain(&mut self.prompts, |id, _| !gone.contains(id));

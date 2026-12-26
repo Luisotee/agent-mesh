@@ -249,7 +249,11 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
 }
 
 /** The run [agentId] belongs to as a lead row (its lead, workers and folded helpers), for the agent screen's strip; null when it is in none. */
-fun leadRowOf(h: SidebarHost, agentId: String): LeadRow? = leadRows(h).firstOrNull { r -> r.agents().any { it.id == agentId } }
+fun leadRowOf(h: SidebarHost, agentId: String): LeadRow? {
+    val rows = leadRows(h)
+    // A standby planner is in no row: its run's is the one.
+    return rows.firstOrNull { r -> r.agents().any { it.id == agentId } } ?: rows.firstOrNull { it.run.id == h.agents[agentId]?.runId }
+}
 
 /**
  * The projects of every host: pinned first (in pin order), then by the start of the newest run, then by name: nothing here

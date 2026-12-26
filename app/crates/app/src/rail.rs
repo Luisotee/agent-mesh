@@ -119,7 +119,8 @@ impl Shell {
             (LeadAt::Asks, Some(state), _) => {
                 // One of its team that asks is named; the lead's own question is the row's.
                 let lead = l.agent.as_ref().map(|a| a.id.as_str());
-                let asks = |id: &str| state.waiting.iter().any(|w| w.agent_id == id);
+                let waiting = e.lists.waiting_agents();
+                let asks = |id: &str| waiting.contains(id);
                 match l.agents().find(|a| Some(a.id.as_str()) != lead && asks(&a.id)).filter(|_| !lead.is_some_and(asks)) {
                     Some(a) => t!("{name} needs you", name = title_of(state, a)),
                     None => t!("Needs you").to_owned(),

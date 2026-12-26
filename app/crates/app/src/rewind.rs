@@ -499,7 +499,7 @@ impl Shell {
                 if card.files() {
                     body.extend(self.go_back_files(card, p, lead, cx));
                 }
-                if let Some(stays) = stays(p, card, self.state()) {
+                if let Some(stays) = stays(p, card, self.state(), agent) {
                     body.push(
                         h_flex()
                             .w_full()
@@ -672,9 +672,9 @@ impl Shell {
 }
 
 /// What going back leaves as it is.
-fn stays(p: &PreviewRewindResponse, card: &GoBack, state: &HostState) -> Option<String> {
+fn stays(p: &PreviewRewindResponse, card: &GoBack, state: &HostState, agent: &Agent) -> Option<String> {
     // The host answers with agent names: they are said as the lists say them, each once.
-    let said = |names: &[&String]| names.iter().map(|n| state.agents.values().find(|a| &a.name == *n).map_or_else(|| (*n).clone(), |a| title_of(state, a))).collect::<Vec<_>>().join(", ");
+    let said = |names: &[&String]| names.iter().map(|n| state.agents.values().find(|a| &a.name == *n && (a.run_id == agent.run_id || state.runs.get(&a.run_id).is_some_and(|r| r.lead_id == agent.id))).map_or_else(|| (*n).clone(), |a| title_of(state, a))).collect::<Vec<_>>().join(", ");
     let sent_to: Vec<&String> = p.sent_to.iter().filter(|n| !p.workers.contains(n)).collect();
     let mut stays = Vec::new();
     if p.commits > 0 {

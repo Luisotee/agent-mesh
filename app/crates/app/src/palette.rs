@@ -262,6 +262,7 @@ impl Shell {
             // In the open project; with none open, the page asks.
             Go::NewLead if self.nav.project.is_none() => self.open_new_lead(window, cx),
             Go::NewLead => {
+                self.nav.all_projects = false;
                 self.nav.page = Page::NewLead;
                 cx.notify();
             }
@@ -271,6 +272,7 @@ impl Shell {
             Go::Delete(target) => self.ask_delete(target, window, cx),
             // The way out of a project's shell.
             Go::Terminal if self.nav.page == Page::Screen(Screen::Shell) => {
+                self.nav.all_projects = false;
                 self.nav.page = if self.nav.run.is_some() { Page::Chat } else { Page::NewLead };
                 cx.notify();
             }

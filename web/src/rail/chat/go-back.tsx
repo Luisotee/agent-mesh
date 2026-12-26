@@ -115,7 +115,8 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
   onDone: () => void
   openTerminal: () => void
 }) {
-  const team = Object.values(host.store.getState().agents).filter((a) => a.runId === agent.runId)
+  const { agents, runs } = host.store.getState()
+  const team = Object.values(agents).filter((a) => a.runId === agent.runId || runs[a.runId]?.leadId === agent.id)
   const app = useApp()
   const [asked, setAsked] = useState<Preview>({ entry: '' })
   const [include, setInclude] = useState(false)
