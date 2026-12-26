@@ -52,7 +52,10 @@ pub fn said(state: &HostState, set: &SettingChanged) -> Option<(String, String)>
             Value::Bool(on) => (if *on { t!("on") } else { t!("off") }).to_owned(),
             Value::Number(n) => n.to_string(),
             Value::String(s) if s.is_empty() => t!("none").to_owned(),
-            Value::String(s) if choices.contains(s) => capitalized(s),
+            Value::String(s) if s == "on" => t!("on").to_owned(),
+            Value::String(s) if s == "off" => t!("off").to_owned(),
+            // A choice is said as the settings screen says it.
+            Value::String(s) if choices.contains(s) => lang::tr(&capitalized(s)).into_owned(),
             Value::String(s) => item(s),
             _ => {
                 let items = list(v)?;
@@ -85,7 +88,7 @@ pub fn said(state: &HostState, set: &SettingChanged) -> Option<(String, String)>
             let (repo, was, now) = changed().into_iter().next()?;
             let of = |v: Option<&Value>, what: &str| v.and_then(|v| v[what].as_str()).unwrap_or_default().to_owned();
             if of(was, "name") == of(now, "name") {
-                t!("Colour of {project}: {colour}", project = project(repo), colour = Some(of(now, "colour")).filter(|c| !c.is_empty()).map_or_else(|| t!("its own").to_owned(), |c| capitalized(&c)))
+                t!("Colour of {project}: {colour}", project = project(repo), colour = Some(of(now, "colour")).filter(|c| !c.is_empty()).map_or_else(|| t!("its own").to_owned(), |c| lang::tr(&capitalized(&c)).into_owned()))
             } else {
                 let name = Some(of(now, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| own(repo));
                 t!("{from} renamed to {name}", from = own(repo), name = name)
@@ -102,7 +105,7 @@ pub fn said(state: &HostState, set: &SettingChanged) -> Option<(String, String)>
                 let mut value = value.map_or_else(|| t!("removed").to_owned(), |v| word(v).unwrap_or_else(|| t!("changed").to_owned()));
                 // These say their choices on the leaf that sets one for every project, not here.
                 if matches!(set.key.as_str(), "mode.projects" | "pace.projects") {
-                    value = capitalized(&value);
+                    value = lang::tr(&capitalized(&value)).into_owned();
                 }
                 if is_path(key) {
                     t!("{label} of {project}: {value}", label = lang::tr(raw_label.strip_suffix(" by project").unwrap_or(raw_label)), project = project(key), value = value)
