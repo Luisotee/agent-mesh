@@ -383,8 +383,9 @@ func withholdFromViewer(out *v1.RunOverview, viewer string) {
 	}
 }
 
-// eachEventAfter calls fn for every event of the run after seq, a page at a time: a busy run holds more events than
-// one page, and a count of what happened since must not stop at the first.
+// eachEventAfter calls fn for every event of the run (every run's with no runID) after seq, a page at a time: a busy run
+// holds more events than one page, a count of what happened since must not stop at the first, and the whole log decoded at
+// once takes several times its size in memory.
 func eachEventAfter(r store.Reader, seq int64, runID string, fn func(*v1.Event)) error {
 	for {
 		evs, err := r.EventsAfter(seq, runID, overviewEventLimit)
@@ -392,7 +393,7 @@ func eachEventAfter(r store.Reader, seq int64, runID string, fn func(*v1.Event))
 			return err
 		}
 		for _, ev := range evs {
-			if ev.RunId == runID {
+			if runID == "" || ev.RunId == runID {
 				fn(ev)
 			}
 			seq = ev.Seq

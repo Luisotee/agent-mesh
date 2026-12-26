@@ -26,6 +26,7 @@ func (t *Tx) DeleteRun(runID string) ([]string, error) {
 		return nil, err
 	}
 	t.deleted = true
+	t.messages = append(t.messages, messageChange{run: runID})
 	for _, id := range agents {
 		for _, q := range []string{
 			`DELETE FROM rewinds WHERE agent_id = ?1`,

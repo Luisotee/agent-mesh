@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -182,6 +183,7 @@ func (d *Daemon) endEventWait(ctx context.Context, w *v1.Message, outcome string
 		}
 		for _, m := range cur {
 			if m.Id == w.Id {
+				m = proto.Clone(m).(*v1.Message) // the list is shared
 				m.WaitEnded = outcome
 				return tx.PutMessage(m)
 			}
