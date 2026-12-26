@@ -378,8 +378,14 @@ func RedactAgent(viewer string, a *v1.Agent) *v1.Agent {
 	return c
 }
 
-// Redact is a visible event as a restricted viewer reads it: the one event that carries an agent's row is redacted.
+// Redact is a visible event as a restricted viewer reads it: the events that carry an agent's row, or what another
+// agent was allowed or denied (a command, a typed reason), are redacted.
 func Redact(viewer string, ev *v1.Event) *v1.Event {
+	if answer := ev.GetPermissionChanged().GetAnswer(); viewer != "" && answer != nil && answer.AgentId != viewer && answer.ParentId != viewer {
+		c := proto.Clone(ev).(*v1.Event)
+		c.GetPermissionChanged().Answer = nil
+		return c
+	}
 	a := ev.GetAgentSpawned().GetAgent()
 	r := RedactAgent(viewer, a)
 	if r == a {
