@@ -1,5 +1,5 @@
 import { ChevronRight, Ellipsis, Plus, SlidersHorizontal } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState, type FocusEvent, type PointerEvent } from 'react'
 import { repoName } from '@/derive'
 import { AgentRole, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { ActionMenu, RowContextMenu } from '@/components/ui/menu'
@@ -19,12 +19,32 @@ import { t, tn, tr } from '@/lang'
 /** A project's leads in their order: what needs the user, what is idle, then the rest. */
 export const ranked = (at: HostLists, p: Project): Lead[] => [...p.leads].sort((a, b) => rank(a, at.lists.views[a.agent?.id ?? '']) - rank(b, at.lists.views[b.agent?.id ?? '']) || b.created - a.created)
 
+/**
+ * A list's order, held while the pointer or the keyboard is in it, so no row moves away from under a click: new rows go to
+ * the end, gone ones leave, and the order updates once it is left.
+ */
+export function useHeldOrder<T>(rows: T[], key: (row: T) => string) {
+  const [pointer, setPointer] = useState(false)
+  const [keyboard, setKeyboard] = useState(false)
+  const shown = useRef<string[]>([])
+  const at = (r: T) => (shown.current.indexOf(key(r)) + 1 || Infinity)
+  const ordered = pointer || keyboard ? [...rows].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b))) : rows
+  shown.current = ordered.map(key)
+  const hold = {
+    onPointerEnter: (e: PointerEvent) => e.pointerType === 'mouse' && setPointer(true),
+    onPointerLeave: () => setPointer(false),
+    onFocus: (e: FocusEvent) => setKeyboard(e.target.matches(':focus-visible')),
+    onBlur: (e: FocusEvent) => !e.currentTarget.contains(e.relatedTarget) && setKeyboard(false),
+  }
+  return [ordered, hold] as const
+}
+
 /** A project: its name, then each lead with the agents under it. The project pane on a wide window, a tab on a phone. */
 export function ProjectPane({ at, project, projects, open, phone = false }: { at: HostLists; project: Project; /** Every project, for their colours. */ projects: Project[]; /** The agent whose chat is open. */ open?: string; phone?: boolean }) {
   const menu = useProjectMenu(at, project)
   // One that is over keeps its row while its chat is open.
   const kept = project.earlier.filter((l) => open && l.agent?.id === open)
-  const leads = ranked(at, kept.length > 0 ? { ...project, leads: [...project.leads, ...kept] } : project)
+  const [leads, hold] = useHeldOrder(ranked(at, kept.length > 0 ? { ...project, leads: [...project.leads, ...kept] } : project), (l) => l.run.id)
   // Leads of other projects with an agent here, under the project they are of.
   const from = new Map<Project | undefined, Lead[]>() // lang:ok: generic type
   for (const l of project.also) {
@@ -48,7 +68,7 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
           </a>
         )}
         <div className="relative">
-          <ul className="flex flex-col gap-2">
+          <ul {...hold} className="flex flex-col gap-2">
             {leads.map((l) => <LeadRows key={l.run.id} at={at} project={project} projects={projects} lead={l} open={open} />)}
           </ul>
           <Lights at={at} />

@@ -9,7 +9,7 @@ import { Empty } from '../parts/bits'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
 import { everyProject, allLeads, useRail } from './rail'
-import { LeadRow } from './tree'
+import { LeadRow, useHeldOrder } from './tree'
 import { t, tn } from '@/lang'
 
 /** Every project, with a filter: by computer when there are several. */
@@ -80,12 +80,13 @@ export function AllLeads({ all }: { all: HostLists[] }) {
   const rows = all.flatMap((at) => at.lists.projects.flatMap((project) => project.leads.map((lead) => ({ at, project, lead }))))
   const order = (r: (typeof rows)[number]) => ORDER[rank(r.lead, r.at.lists.views[r.lead.agent?.id ?? ''])]!
   rows.sort((a, b) => order(a) - order(b) || b.lead.created - a.lead.created)
+  const [held, hold] = useHeldOrder(rows, (r) => `${r.lead.hostId}:${r.lead.run.id}`)
   if (rows.length === 0) return <Empty title={t('No lead is running')} />
   return (
     <section aria-label={t('All leads')} className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6">
       <h2 className="max-w-2xl px-4 pb-2 text-[18px] font-bold">{t('All leads')}</h2>
-      <ul className="flex max-w-2xl flex-col gap-1">
-        {rows.map(({ at, project, lead }) => (
+      <ul {...hold} className="flex max-w-2xl flex-col gap-1">
+        {held.map(({ at, project, lead }) => (
           <li key={`${lead.hostId}:${lead.run.id}`} style={toneStyle(project, projects)}><LeadRow at={at} project={project} lead={lead} named /></li>
         ))}
       </ul>
