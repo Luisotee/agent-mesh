@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.ui.Lucide
 import androidx.compose.foundation.clickable
 import dev.agentmesh.android.ui.copyToClipboard
 import dev.agentmesh.android.BuildConfig
@@ -56,6 +57,7 @@ fun DeviceSettingsScreen(onBack: () -> Unit, hosts: HostActions) {
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag("settings"), horizontalAlignment = Alignment.CenterHorizontally) {
             HostsGroup(hosts)
+            AccountsGroup(hosts.accounts)
             SettingsGroup(t("Notifications")) { NotificationSettings() }
             SettingsGroup(t("Theme")) {
                 ThemeRow(ThemeStore.HOST, choice == ThemeStore.HOST) { themes.choose(ThemeStore.HOST) }
@@ -66,6 +68,16 @@ fun DeviceSettingsScreen(onBack: () -> Unit, hosts: HostActions) {
             HiddenProjects()
             SettingsGroup(t("About")) { AboutRow() }
         }
+    }
+}
+
+/** The way to each computer's accounts, under its own name when there are several. */
+@Composable
+private fun AccountsGroup(open: (String) -> Unit) {
+    val paired by LocalContainer.current.hosts.hosts.collectAsStateWithLifecycleCompat()
+    if (paired.isEmpty()) return
+    SettingsGroup(t("Accounts")) {
+        paired.forEach { h -> PageRow(Lucide.Users, if (paired.size > 1) t("Accounts on {host}", "host" to h.name) else t("Accounts"), Modifier.testTag("accounts-${h.id}")) { open(h.id) } }
     }
 }
 

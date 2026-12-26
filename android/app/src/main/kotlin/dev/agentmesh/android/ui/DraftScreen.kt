@@ -1,5 +1,7 @@
 package dev.agentmesh.android.ui
 
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
 import dev.agentmesh.android.ui.chat.paceIcon
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
@@ -227,12 +229,14 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 }
                 if (!connected) Text(t("Not connected."), Modifier.padding(horizontal = 12.dp).testTag("draft-offline"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 12.dp).testTag("draft-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // With the keyboard up over the search for a project, the results get the room the message box would take.
+                val choosing = asksProject && !where.known && where.searching && WindowInsets.isImeVisible
+                if (!choosing) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AssistChip(onClick = { options = true }, label = { Text(if (launch == null) t("Launch options") else t("Launch options ({count})", "count" to launch!!.size)) }, modifier = Modifier.testTag("launch-open"), leadingIcon = { Icon(Lucide.SlidersHorizontal, null, Modifier.size(16.dp)) })
                     LanguageChip(own = language, inherited = (if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.language.orEmpty() else "").ifEmpty { dictationDefault(state.settings) }, enabled = !busy, onPick = { language = it })
                     if (spec.role == DraftRole.Worker && hosts.isNotEmpty()) HostChip(host, hosts.map { it.name to it.unreachable }, !busy) { host = it }
                 }
-                ComposerBox {
+                if (!choosing) ComposerBox {
                     Row {
                     MarkdownField(
                         text, Modifier.weight(1f).padding(start = 4.dp, end = 4.dp, top = 6.dp), tag = "draft-text", enabled = !busy, accent = tone.color, framed = false, formatting = false, minLines = 3,

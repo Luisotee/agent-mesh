@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 import dev.agentmesh.android.lang.t
 
 /** What a host's row in Settings opens. */
-class HostActions(val add: () -> Unit, val pair: () -> Unit, val edit: (String) -> Unit, val settings: (String) -> Unit, val log: (String) -> Unit, val browser: (String) -> Unit)
+class HostActions(val add: () -> Unit, val pair: () -> Unit, val edit: (String) -> Unit, val settings: (String) -> Unit, val log: (String) -> Unit, val browser: (String) -> Unit, val accounts: (String) -> Unit = {})
 
 /** Settings' first group: the paired hosts, each with its settings and log, and the ways to one more. */
 @Composable
