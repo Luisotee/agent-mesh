@@ -179,7 +179,7 @@ class AppContainer(
 
     /** What was read, cleared or seen elsewhere leaves this phone's notifications. */
     private fun withdraw(rt: HostRuntime, run: String, mark: dev.agentmesh.gen.agentmesh.v1.ReadMarked) {
-        val seen = mark.seenList.toSet() - rt.saw
+        val seen = mark.seenList.toSet() - rt.saw.keys
         val read = mark.noticesList.toSet()
         val state = rt.state.value
         val agents = state.agents

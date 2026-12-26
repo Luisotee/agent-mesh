@@ -262,6 +262,12 @@ export function hostRefresher(
           }
           return
         }
+        // A waiting row names the notice that told of it, which follows what made it wait.
+        case 'userNotice':
+          if (!p.value.notify) return
+          waitingTouches++
+          schedule()
+          return
         case 'agentSpawned':
         case 'agentStateChanged':
         case 'agentExited':

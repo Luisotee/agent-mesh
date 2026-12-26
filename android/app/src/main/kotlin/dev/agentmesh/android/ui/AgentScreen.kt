@@ -140,6 +140,14 @@ fun AgentScreen(
             }.distinctUntilChanged().collect { if (it > 0) runtime.markRead(runId, it) }
         }
     }
+    // What waits on the user in the chat on screen is seen: the other devices' notifications of it go.
+    LaunchedEffect(runtime, agent?.runId, agentId, reads) {
+        val runId = agent?.runId ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            runtime.state.map { s -> s.waiting.orEmpty().filter { it.forUser && if (reads) it.runId == runId else it.agentId == agentId }.map { it.noticeSeq } }
+                .distinctUntilChanged().collect { runtime.markSeen(it) }
+        }
+    }
     // A worker's chat on screen reads that worker's notices.
     val own = agent != null && !isLead(agent) && !terminal
     LaunchedEffect(runtime, agentId, own) {

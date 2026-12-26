@@ -9467,6 +9467,10 @@ pub struct Waiting {
     /// The pull request's link, for `WAITING_KIND_PR`.
     #[prost(string, tag = "7")]
     pub pr_url: ::prost::alloc::string::String,
+    /// The event number of the notice that last told the user of what this agent waits on them for, 0 if none did: an app
+    /// opened after it marks it seen (`MarkRead.seen`). Only on rows `for_user`.
+    #[prost(int64, tag = "8")]
+    pub notice_seq: i64,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SubscribeEventsRequest {

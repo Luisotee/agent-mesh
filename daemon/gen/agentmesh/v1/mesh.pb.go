@@ -7944,7 +7944,10 @@ type Waiting struct {
 	// still show it.
 	ForUser bool `protobuf:"varint,6,opt,name=for_user,json=forUser,proto3" json:"for_user,omitempty"`
 	// The pull request's link, for `WAITING_KIND_PR`.
-	PrUrl         string `protobuf:"bytes,7,opt,name=pr_url,json=prUrl,proto3" json:"pr_url,omitempty"`
+	PrUrl string `protobuf:"bytes,7,opt,name=pr_url,json=prUrl,proto3" json:"pr_url,omitempty"`
+	// The event number of the notice that last told the user of what this agent waits on them for, 0 if none did: an app
+	// opened after it marks it seen (`MarkRead.seen`). Only on rows `for_user`.
+	NoticeSeq     int64 `protobuf:"varint,8,opt,name=notice_seq,json=noticeSeq,proto3" json:"notice_seq,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8026,6 +8029,13 @@ func (x *Waiting) GetPrUrl() string {
 		return x.PrUrl
 	}
 	return ""
+}
+
+func (x *Waiting) GetNoticeSeq() int64 {
+	if x != nil {
+		return x.NoticeSeq
+	}
+	return 0
 }
 
 type SubscribeEventsRequest struct {
@@ -22651,7 +22661,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x12ListWaitingRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"F\n" +
 	"\x13ListWaitingResponse\x12/\n" +
-	"\awaiting\x18\x01 \x03(\v2\x15.agentmesh.v1.WaitingR\awaiting\"\xe5\x01\n" +
+	"\awaiting\x18\x01 \x03(\v2\x15.agentmesh.v1.WaitingR\awaiting\"\x84\x02\n" +
 	"\aWaiting\x12-\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x19.agentmesh.v1.WaitingKindR\x04kind\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x19\n" +
@@ -22659,7 +22669,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\amessage\x18\x04 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12\x16\n" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\x12\x19\n" +
 	"\bfor_user\x18\x06 \x01(\bR\aforUser\x12\x15\n" +
-	"\x06pr_url\x18\a \x01(\tR\x05prUrl\"y\n" +
+	"\x06pr_url\x18\a \x01(\tR\x05prUrl\x12\x1d\n" +
+	"\n" +
+	"notice_seq\x18\b \x01(\x03R\tnoticeSeq\"y\n" +
 	"\x16SubscribeEventsRequest\x12,\n" +
 	"\x06cursor\x18\x01 \x01(\v2\x14.agentmesh.v1.CursorR\x06cursor\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1a\n" +

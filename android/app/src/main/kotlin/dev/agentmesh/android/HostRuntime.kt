@@ -72,6 +72,8 @@ import java.util.concurrent.atomic.AtomicInteger
 /** How many of the runs that are over are read by themselves, and how many at a time. */
 private const val CLOSED_AT_ONCE = 30
 private const val CLOSED_BESIDE = 6
+/** How long before a notice already told as seen is told again. */
+private const val SEEN_AGAIN_NS = 60_000_000_000L
 
 /** The plan or question the action is about was answered meanwhile (by the lead or on another device). */
 class AlreadyAnswered(message: String = t("This was already answered")) : Exception(message)
@@ -319,12 +321,15 @@ class HostRuntime(
     }
 
     /** The notices this phone told the host it saw: its own notifications of them stay up. */
-    val saw: MutableSet<Long> = java.util.Collections.synchronizedSet(HashSet())
+    val saw: MutableMap<Long, Long> = java.util.concurrent.ConcurrentHashMap()
 
     /** The user saw these here, without reading them. */
     fun markSeen(seqs: List<Long>) {
         if (_state.value.unread == null || readOnly()) return
-        val fresh = seqs.filter { it > 0 && saw.add(it) }
+        // Told again after a while: a question comes back to the phone when the user leaves it unanswered.
+        val now = System.nanoTime()
+        val fresh = seqs.distinct().filter { it > 0 && saw[it].let { at -> at == null || now - at >= SEEN_AGAIN_NS } }
+        fresh.forEach { saw[it] = now }
         if (fresh.isNotEmpty()) send { markSeen(fresh) }
     }
 

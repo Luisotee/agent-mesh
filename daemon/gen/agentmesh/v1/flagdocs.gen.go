@@ -1730,6 +1730,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.Waiting.detail":                                 "For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as \"#12\".",
 	"agentmesh.v1.Waiting.for_user":                               "The user is the one to act on it: a plan where the user approves plans, a question or plan the lead sent to the user, an agent at a prompt, or a pull request the user merges. Not set for what a root can do itself: a worker's plan or question to a root that decides it, or a worker's tool prompt held for its root. The run's own view and Activity still show it.",
 	"agentmesh.v1.Waiting.message":                                "The plan or question; unset for a prompt.",
+	"agentmesh.v1.Waiting.notice_seq":                             "The event number of the notice that last told the user of what this agent waits on them for, 0 if none did: an app opened after it marks it seen (`MarkRead.seen`). Only on rows `for_user`.",
 	"agentmesh.v1.Waiting.pr_url":                                 "The pull request's link, for `WAITING_KIND_PR`.",
 	"agentmesh.v1.Webapp.couriers":                                "The couriers of this site running now, and the most `webapps.parallel` allows.",
 	"agentmesh.v1.Webapp.features":                                "What the app is good for, one line each (the recipe's `features`).",

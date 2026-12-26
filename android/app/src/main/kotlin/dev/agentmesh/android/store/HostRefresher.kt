@@ -317,6 +317,11 @@ class HostRefresher(
                 if (changesWaiting) waitingTouches.incrementAndGet()
                 if (changesWaiting || changesWaits) schedule()
             }
+            // A waiting row names the notice that told of it, which follows what made it wait.
+            Event.PayloadCase.USER_NOTICE -> if (e.userNotice.notify) {
+                waitingTouches.incrementAndGet()
+                schedule()
+            }
             Event.PayloadCase.AGENT_SPAWNED, Event.PayloadCase.AGENT_STATE_CHANGED, Event.PayloadCase.AGENT_EXITED -> {
                 agentTouches.incrementAndGet()
                 waitingTouches.incrementAndGet()

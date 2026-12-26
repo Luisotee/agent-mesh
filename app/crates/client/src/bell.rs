@@ -59,10 +59,10 @@ pub fn asks(state: &HostState, kind: &str, agent: &str) -> bool {
     matches!(kind, "input" | "question" | "plan") || (kind == "ready" && waiting(state).contains(agent))
 }
 
-/// The notices behind what waits, which a look at the bell has seen.
+/// The notices behind what waits, which a look at the bell has seen: by the number each row carries, so one that came
+/// before the app was opened too.
 pub fn asking_seqs(state: &HostState) -> Vec<i64> {
-    let ids = waiting(state);
-    state.activity.iter().filter(|a| ids.contains(a.notice.agent_id.as_str()) && asks(state, &a.notice.kind, &a.notice.agent_id)).map(|a| a.seq).collect()
+    state.waiting.iter().filter(|w| w.for_user && w.notice_seq > 0).map(|w| w.notice_seq).collect()
 }
 
 pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>) -> Bell {
