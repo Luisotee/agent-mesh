@@ -27,6 +27,8 @@ use crate::term_proto::{Attach, AttachMode, Input, Ready, Resize, TermFrame};
 
 const BACKOFF_BASE: Duration = Duration::from_millis(500);
 const BACKOFF_MAX: Duration = Duration::from_secs(8);
+/// How many rows from before it was opened a terminal asks for: all the host keeps.
+const HISTORY_ROWS: u32 = 5000;
 const ATTACH_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// The daemon's close codes (daemon/internal/termhost/ws.go).
@@ -50,8 +52,10 @@ pub enum TerminalOf {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TerminalEvent {
     State(TerminalState),
-    /// Clear the screen and the scrollback: a repaint follows.
+    /// Clear the screen and the scrollback: a repaint follows, or first what scrolled off before it.
     Reset,
+    /// What was put out since `Reset` is history: move all of it off the top of the screen, for the repaint that follows.
+    ScrollOff,
     Output(Bytes),
     /// The size the program has now: the smallest of the attached clients that may type.
     Size {
@@ -205,11 +209,11 @@ impl Session {
         let (cols, rows) = (attached_as.0.into(), attached_as.1.into());
         let mode = if self.place.is_some() { AttachMode::Exact } else { AttachMode::Repaint };
         let at = self.place.unwrap_or(Place { epoch: 0, next: 0 });
-        let attach = Attach { mode: mode.into(), epoch: at.epoch, offset: at.next, cols, rows, redraw: false };
+        let attach = Attach { mode: mode.into(), epoch: at.epoch, offset: at.next, cols, rows, redraw: false, history_rows: HISTORY_ROWS };
         if let Err(e) = send(&mut socket, Frame::Attach(attach)).await {
             return End::Lost(e);
         }
-        let (mut input, mut repaints, mut live) = (false, false, false);
+        let (mut input, mut repaints, mut live, mut history) = (false, false, false, false);
         // Typed while the stream was down: it was meant for a screen that may no longer be there.
         while self.commands.try_recv().is_ok() {}
         loop {
@@ -285,9 +289,17 @@ impl Session {
                     }
                     size_event(r.cols, r.rows)
                 }
+                Frame::History(h) => {
+                    if !history && self.events.send(TerminalEvent::Reset).await.is_err() {
+                        return End::Over;
+                    }
+                    history = true;
+                    TerminalEvent::Output(h.data)
+                }
                 Frame::Screen(s) => {
                     // A repaint replaces what is shown; an exact replay sends none.
-                    if repaints && self.events.send(TerminalEvent::Reset).await.is_err() {
+                    let before = if history { TerminalEvent::ScrollOff } else { TerminalEvent::Reset };
+                    if repaints && self.events.send(before).await.is_err() {
                         return End::Over;
                     }
                     self.place = Some(Place { epoch: s.epoch, next: s.offset });

@@ -147,5 +147,16 @@ public interface TermFrameOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.term.v1.Resized getResized();
 
+  /**
+   * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+   * @return Whether the history field is set.
+   */
+  boolean hasHistory();
+  /**
+   * <code>.agentmesh.term.v1.History history = 17 [json_name = "history"];</code>
+   * @return The history.
+   */
+  dev.agentmesh.gen.agentmesh.term.v1.History getHistory();
+
   public dev.agentmesh.gen.agentmesh.term.v1.TermFrame.FrameCase getFrameCase();
 }

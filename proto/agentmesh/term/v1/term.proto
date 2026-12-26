@@ -133,6 +133,7 @@ message TermFrame {
     Exited exited = 14;
     Closing closing = 15;
     Resized resized = 16;
+    History history = 17;
   }
 }
 
@@ -156,6 +157,9 @@ message Attach {
   uint32 rows = 5;
   // Make the program redraw (shrink the width by one, then restore it): Ink TUIs redraw only on a shrink.
   bool redraw = 6;
+  // Send up to this many of the newest rows that scrolled off the top before a repaint, as History frames. 0 sends none; a
+  // host that doesn't know the field sends none either.
+  uint32 history_rows = 7;
 }
 
 message Attached {
@@ -183,7 +187,8 @@ message Resize {
   uint32 rows = 2;
 }
 
-// Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies.
+// Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies. Turns of the mouse
+// wheel, and up and down arrow keys in their place, are taken without it, from a client with input rights.
 message Ready {}
 
 message Output {
@@ -207,6 +212,13 @@ message Resized {
   uint64 offset = 2;
   uint32 cols = 3;
   uint32 rows = 4;
+}
+
+// Rows that scrolled off the top before the repaint that follows, oldest first, as bytes a terminal renders: whole lines, each
+// ended by a new line, over as many frames as it takes. The client clears its terminal at the first one, writes them all, and
+// scrolls them out of the way (a new line for each row of its screen but one) before it writes the Screen.
+message History {
+  bytes data = 1;
 }
 
 // A repaint: the mode preamble and the screen, as bytes a terminal renders.

@@ -54,4 +54,15 @@ public interface AttachOrBuilder extends
    * @return The redraw.
    */
   boolean getRedraw();
+
+  /**
+   * <pre>
+   * Send up to this many of the newest rows that scrolled off the top before a repaint, as History frames. 0 sends none; a
+   * host that doesn't know the field sends none either.
+   * </pre>
+   *
+   * <code>uint32 history_rows = 7 [json_name = "historyRows"];</code>
+   * @return The historyRows.
+   */
+  int getHistoryRows();
 }

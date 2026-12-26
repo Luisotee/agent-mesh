@@ -62,6 +62,7 @@ Open work, kept short on purpose: whoever picks a task up works out the details.
 - [ ] The Rust app, not seen on screen: a pull request row's right-click menu, and Delete greyed out against a host without `delete_run`.
 - [ ] The Rust app's right sidebar: an agent card's plan progress shows for Claude Code alone (`GetAgentProgress` reads no other CLI's plan). Not seen on screen: the diff against a host without `GetAgentFileDiff`, "Open in editor" (only for this computer's daemon), more than four merged pull requests.
 - [ ] The Rust app: the files waiting in a message box are not kept across a restart (only the text).
+- [ ] `mesh-term`: the emulator's alternate screen keeps a scrollback of its own (up to 10,000 lines of cells) that `charmbracelet/x/vt` gives no way to limit, so a full-screen program that scrolls by line feeds (a pager) can grow it; needs a change upstream.
 - [ ] The Rust app's terminal has no search in its text; the old Electron app and the browser client have it.
 - Rust app: removing a host leaves the unsent box text of its agents in the device store (`drafts` is one map, out of `Store::remove_all`'s reach).
 - [ ] Voice and recordings, on real machines (needs hardware this host lacks): a Windows machine (does stopping the display video track keep the loopback audio alive; the code falls back to a 1×1 video) and a phone (the import and the failure notification); also ffmpeg-cutting an imported file with a static ffmpeg in `~/.local/bin` (this host has none).

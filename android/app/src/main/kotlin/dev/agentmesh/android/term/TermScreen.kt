@@ -174,6 +174,23 @@ fun TermScreen.pasteBytes(text: String): ByteArray {
     return out.toByteArray()
 }
 
+/** Whether the program scrolls what it shows itself: it takes the mouse, or has the full screen, which keeps no history here. */
+val TermScreen.scrollsItself: Boolean get() = emulator?.let { it.isMouseTrackingActive || it.isAlternateBufferActive } ?: false
+
+/** Whether it is told of the wheel; a full-screen program that isn't (a pager) takes the arrow keys. */
+val TermScreen.takesWheel: Boolean get() = emulator?.isMouseTrackingActive ?: false
+
+/** One turn of the wheel over a cell (both from 0), in the form the program asked for. */
+fun TermScreen.wheelBytes(up: Boolean, col: Int, row: Int): ByteArray {
+    val emu = emulator ?: return ByteArray(0)
+    val out = java.io.ByteArrayOutputStream()
+    output.capture = out
+    try {
+        emu.sendMouseEvent(if (up) TerminalEmulator.MOUSE_WHEELUP_BUTTON else TerminalEmulator.MOUSE_WHEELDOWN_BUTTON, col + 1, row + 1, true)
+    } finally { output.capture = null }
+    return out.toByteArray()
+}
+
 /** One character of a row as the emulator holds it: its first column, its width in columns, and whether it is blank. */
 private class Glyph(val start: Int, val width: Int, val blank: Boolean) {
     val end get() = start + width - 1

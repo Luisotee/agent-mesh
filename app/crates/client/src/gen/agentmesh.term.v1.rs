@@ -152,7 +152,7 @@ pub struct OutputMark {
 /// TermFrame is one binary WebSocket message on a terminal's stream, either way.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct TermFrame {
-    #[prost(oneof = "term_frame::Frame", tags = "1, 2, 3, 4, 10, 11, 12, 13, 14, 15, 16")]
+    #[prost(oneof = "term_frame::Frame", tags = "1, 2, 3, 4, 10, 11, 12, 13, 14, 15, 16, 17")]
     pub frame: ::core::option::Option<term_frame::Frame>,
 }
 /// Nested message and enum types in `TermFrame`.
@@ -183,6 +183,8 @@ pub mod term_frame {
         Closing(super::Closing),
         #[prost(message, tag = "16")]
         Resized(super::Resized),
+        #[prost(message, tag = "17")]
+        History(super::History),
     }
 }
 /// The first frame a client sends.
@@ -201,6 +203,10 @@ pub struct Attach {
     /// Make the program redraw (shrink the width by one, then restore it): Ink TUIs redraw only on a shrink.
     #[prost(bool, tag = "6")]
     pub redraw: bool,
+    /// Send up to this many of the newest rows that scrolled off the top before a repaint, as History frames. 0 sends none; a
+    /// host that doesn't know the field sends none either.
+    #[prost(uint32, tag = "7")]
+    pub history_rows: u32,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Attached {
@@ -238,7 +244,8 @@ pub struct Resize {
     #[prost(uint32, tag = "2")]
     pub rows: u32,
 }
-/// Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies.
+/// Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies. Turns of the mouse
+/// wheel, and up and down arrow keys in their place, are taken without it, from a client with input rights.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Ready {
 }
@@ -272,6 +279,14 @@ pub struct Resized {
     pub cols: u32,
     #[prost(uint32, tag = "4")]
     pub rows: u32,
+}
+/// Rows that scrolled off the top before the repaint that follows, oldest first, as bytes a terminal renders: whole lines, each
+/// ended by a new line, over as many frames as it takes. The client clears its terminal at the first one, writes them all, and
+/// scrolls them out of the way (a new line for each row of its screen but one) before it writes the Screen.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct History {
+    #[prost(bytes = "bytes", tag = "1")]
+    pub data: ::prost::bytes::Bytes,
 }
 /// A repaint: the mode preamble and the screen, as bytes a terminal renders.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

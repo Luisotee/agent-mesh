@@ -15,8 +15,9 @@ use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use libghostty_vt::key::{Action, Encoder, Event, Key, Mods};
+use libghostty_vt::mouse;
 use libghostty_vt::render::{CellIterator, CursorViewport, RenderState, RowIterator};
-use libghostty_vt::screen::CellWide;
+use libghostty_vt::screen::{CellWide, Screen};
 use libghostty_vt::style::{RgbColor, Underline};
 use libghostty_vt::terminal::{Mode, Options, ScrollViewport};
 
@@ -26,7 +27,12 @@ use crate::theme::{MONO, Rail};
 const SIZE: f32 = 13.;
 const LINE: f32 = 18.;
 const PAD: f32 = 10.;
-const SCROLLBACK: usize = 10_000;
+/// Ghostty counts its scrollback in bytes, whatever the name of the option says, and takes them as they fill: some 10,000 rows
+/// of a wide window.
+const SCROLLBACK: usize = 16 << 20;
+
+/// The lines a program scrolls for one turn of the wheel, as most do.
+const WHEEL_LINES: f32 = 3.;
 
 /// A cell of the view: column and row.
 type At = (u16, u16);
@@ -44,6 +50,7 @@ pub struct TerminalPane {
     rows: RowIterator<'static>,
     cells: CellIterator<'static>,
     keys: Encoder<'static>,
+    mouse: mouse::Encoder<'static>,
     /// The emulator's own answers to the program's queries.
     replies: Rc<RefCell<Vec<u8>>>,
     host: Host,
@@ -58,7 +65,7 @@ pub struct TerminalPane {
     dragging: bool,
     /// The last frame's text, a string a cell, for copying.
     text: Vec<Vec<String>>,
-    /// Wheel travel that has not made a whole line yet.
+    /// Wheel travel that has not made a whole line, or turn, yet.
     scrolled: f32,
     reader: Option<Task<()>>,
     /// The host's id of the agent's terminal as this was opened.
@@ -157,7 +164,8 @@ impl TerminalPane {
         let replies = Rc::new(RefCell::new(Vec::new()));
         let answers = replies.clone();
         term.on_pty_write(move |_, data| answers.borrow_mut().extend_from_slice(data))?;
-        let (render, row_iterator, cell_iterator, keys) = (RenderState::new()?, RowIterator::new()?, CellIterator::new()?, Encoder::new()?);
+        let (render, row_iterator, cell_iterator) = (RenderState::new()?, RowIterator::new()?, CellIterator::new()?);
+        let (keys, mouse) = (Encoder::new()?, mouse::Encoder::new()?);
         let host = host.clone();
         let at = match &of {
             TerminalOf::Agent(id) => host.state().agents.get(id).map_or_else(String::new, |a| a.terminal_id.clone()),
@@ -173,6 +181,7 @@ impl TerminalPane {
                 rows: row_iterator,
                 cells: cell_iterator,
                 keys,
+                mouse,
                 replies,
                 host,
                 link: None,
@@ -226,6 +235,7 @@ impl TerminalPane {
         match event {
             TerminalEvent::State(state) => self.state = state,
             TerminalEvent::Reset => self.term.reset(),
+            TerminalEvent::ScrollOff => self.term.vt_write(&b"\r\n".repeat(usize::from(self.grid.1) - 1)),
             TerminalEvent::Output(bytes) => {
                 self.term.vt_write(&bytes);
                 let replies = std::mem::take(&mut *self.replies.borrow_mut());
@@ -289,7 +299,9 @@ impl TerminalPane {
             cx.stop_propagation();
             return;
         }
-        if mods.shift && (key.key == "pageup" || key.key == "pagedown") {
+        // A full-screen program scrolls itself, by the plain key.
+        let pages = mods.shift && (key.key == "pageup" || key.key == "pagedown");
+        if pages && !self.is_full_screen() {
             let page = self.grid.1 as isize - 1;
             self.term.scroll_viewport(ScrollViewport::Delta(if key.key == "pageup" { -page } else { page }));
             cx.stop_propagation();
@@ -303,7 +315,7 @@ impl TerminalPane {
             return;
         }
         let mut pressed = Mods::empty();
-        pressed.set(Mods::SHIFT, mods.shift);
+        pressed.set(Mods::SHIFT, mods.shift && !pages);
         pressed.set(Mods::CTRL, mods.control);
         pressed.set(Mods::ALT, mods.alt);
         pressed.set(Mods::SUPER, mods.platform);
@@ -327,22 +339,60 @@ impl TerminalPane {
         (col.min(self.grid.0.saturating_sub(1)), row.min(self.grid.1.saturating_sub(1)))
     }
 
+    fn is_full_screen(&self) -> bool {
+        self.term.active_screen().is_ok_and(|s| s == Screen::Alternate)
+    }
+
+    /// One turn of the wheel over the cell at `at`, as the program asked to be told of it.
+    fn wheel(&mut self, up: bool, at: Point<Pixels>) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        let Ok(mut turn) = mouse::Event::new() else { return bytes };
+        let (col, row) = self.cell_at(at);
+        turn.set_action(mouse::Action::Press).set_button(Some(if up { mouse::Button::Four } else { mouse::Button::Five }));
+        // In cells: a cell is one pixel here.
+        turn.set_position(mouse::Position { x: f32::from(col), y: f32::from(row) });
+        let size = mouse::EncoderSize {
+            screen_width: self.grid.0.into(),
+            screen_height: self.grid.1.into(),
+            cell_width: 1,
+            cell_height: 1,
+            padding_top: 0,
+            padding_bottom: 0,
+            padding_right: 0,
+            padding_left: 0,
+        };
+        let _ = self.mouse.set_options_from_terminal(&self.term).set_size(size).encode_to_vec(&turn, &mut bytes);
+        bytes
+    }
+
+    fn arrow(&mut self, up: bool) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        let Ok(mut key) = Event::new() else { return bytes };
+        key.set_action(Action::Press).set_key(if up { Key::ArrowUp } else { Key::ArrowDown });
+        let _ = self.keys.set_options_from_terminal(&self.term).encode_to_vec(&key, &mut bytes);
+        bytes
+    }
+
     fn scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let travel = event.delta.pixel_delta(px(LINE)).y;
-        self.scrolled += travel / px(LINE);
-        let lines = self.scrolled.trunc();
-        if lines == 0. {
+        // A program that takes the mouse scrolls what it shows itself, and has all of it; Shift is for the terminal's own scrollback.
+        let wheel = self.term.is_mouse_tracking().unwrap_or(false) && !event.modifiers.shift;
+        let step = if wheel { px(LINE * WHEEL_LINES) } else { px(LINE) };
+        self.scrolled += event.delta.pixel_delta(px(LINE)).y / step;
+        let turns = self.scrolled.trunc();
+        if turns == 0. {
             return;
         }
-        self.scrolled -= lines;
-        // A full-screen program has no scrollback of its own here: the wheel is its arrow keys.
-        if self.term.mode(Mode::ALT_SCREEN_SAVE).unwrap_or(false) {
-            let arrow: &[u8] = if lines > 0. { b"\x1b[A" } else { b"\x1b[B" };
-            if let Some(link) = &self.link {
-                link.input(arrow.repeat(lines.abs() as usize));
+        self.scrolled -= turns;
+        // A full-screen one that doesn't (a pager) gets the arrow keys, as in any terminal.
+        if wheel || self.is_full_screen() {
+            let turn = if wheel { self.wheel(turns > 0., event.position) } else { self.arrow(turns > 0.) };
+            if let Some(link) = &self.link
+                && !turn.is_empty()
+            {
+                link.input(turn.repeat(turns.abs() as usize));
             }
         } else {
-            self.term.scroll_viewport(ScrollViewport::Delta(-(lines as isize)));
+            self.term.scroll_viewport(ScrollViewport::Delta(-(turns as isize)));
             self.selection = None;
         }
         cx.stop_propagation();
