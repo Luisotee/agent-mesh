@@ -27,7 +27,7 @@ Rules that must still hold afterwards: conventions from the repo's CLAUDE.md/AGE
 **PRs:** one, unless a split pays for itself (an API change that regenerates the clients, a part another worker needs merged first, a part of another risk, a part of more than about 25 hand-written files, generated code, lockfiles, fixtures, golden files and pure moves not counted). For each PR past the first: what it holds and why it can't ship with the rest, in a line.
 
 ## Done when
-The exact command(s) that must pass, e.g. `pnpm test && pnpm build`, plus any manual check.
+The exact command(s) that must pass: the repo's own checks, e.g. `pnpm lint && pnpm build`. No trying out as a user would, no screenshots, unless the task asks for them.
 
 ## Self-check
 What the `check-plan` skill found, in a few lines: its verdict (GO / FIX / RETHINK), the load-bearing claims marked FACT (with where you saw it) or GUESS, the strongest objection and what settled it, and the prior art. What's still open goes in the next section.
