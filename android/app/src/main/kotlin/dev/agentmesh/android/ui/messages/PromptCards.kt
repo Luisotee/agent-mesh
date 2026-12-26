@@ -393,7 +393,11 @@ internal fun AnswerLine(a: PermissionAnswer, name: String) {
     val you = a.by.class_ == ActorClass.ACTOR_CLASS_DEVICE
     val allow = a.decision == "allow"
     val head = when (a.kind) {
-        "question" -> if (you) t("You answered {name}", "name" to name) else t("The lead answered {name}", "name" to name)
+        "question" -> if (allow) {
+            if (you) t("You answered {name}", "name" to name) else t("The lead answered {name}", "name" to name)
+        } else {
+            if (you) t("You dismissed {name}\u2019s question", "name" to name) else t("The lead dismissed {name}\u2019s question", "name" to name)
+        }
         "plan" -> when {
             name.isEmpty() && allow -> if (you) t("You approved the plan") else t("The lead approved the plan")
             name.isEmpty() -> if (you) t("You sent the plan back") else t("The lead sent the plan back")
@@ -408,7 +412,10 @@ internal fun AnswerLine(a: PermissionAnswer, name: String) {
         }
     }
     // What the app's own deny sends when nothing was typed is not the user's reason.
-    val reason = a.reason.takeIf { it != "The user said no." /* lang:ok: sent to the agent */ }.orEmpty()
+    val reason = a.reason.takeIf {
+        it != "The user said no." /* lang:ok: sent to the agent */ &&
+            it != "The user dismissed the question without answering. Carry on without it, or ask in your reply instead." /* lang:ok: sent to the agent */
+    }.orEmpty()
     val text = buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)) { append(head) }
         if (a.summary.isNotEmpty()) {

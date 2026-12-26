@@ -267,15 +267,16 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
   // chat those of the run's other agents too.
   const online = useHostState(host, (s) => s.conn.kind === 'ready')
   const snapshots = useHostState(host, (s) => s.snapshots)
+  const runs = [runId, ...led.split(' ')].filter(Boolean).join(' ')
   useEffect(() => {
-    if (!active || !runId || !online) return
-    void listAnswers(host.client, runId).then((r) => host.store.setState(addAnswers(runId, r.answers)), () => {})
-  }, [active, runId, online, snapshots, host])
-  const answered = useHostState(host, (s) => (runId ? s.answers[runId] : undefined))
+    if (!active || !online) return
+    for (const id of runs.split(' ').filter(Boolean)) void listAnswers(host.client, id).then((r) => host.store.setState(addAnswers(id, r.answers)), () => {})
+  }, [active, runs, online, snapshots, host])
+  const byRun = useHostState(host, (s) => s.answers)
   const lead = !!agent && isLead(agent)
   const answers = useMemo(
-    () => (answered ?? []).filter((a) => (a.agentId === agentId ? a.kind !== 'question' : lead)),
-    [answered, agentId, lead],
+    () => runs.split(' ').flatMap((id) => byRun[id] ?? []).filter((a) => (a.agentId === agentId ? a.kind !== 'question' : lead)).sort((a, b) => Number((a.at?.seconds ?? 0n) - (b.at?.seconds ?? 0n))),
+    [byRun, runs, agentId, lead],
   )
   const working = agent?.state === AgentState.WORKING
   const lastTools = useMemo(() => [...blocks].reverse().find((b) => b.kind !== 'mesh'), [blocks])
@@ -508,7 +509,6 @@ export type Chat = ReturnType<typeof useChat>
 function useQueue(host: HostRuntime, agentId: string, active: boolean): QueuedPrompt[] {
   const state = useHostState(host, (s) => s.agents[agentId]?.state)
   const prompts = useHostState(host, (s) => s.prompts[agentId])
-  const online = useHostState(host, (s) => s.conn.kind === 'ready')
   const snapshots = useHostState(host, (s) => s.snapshots)
   useEffect(() => {
     if (!active) return

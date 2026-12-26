@@ -274,6 +274,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             try {
                 val started = rt.startSetup()
                 openAgent(rt.hostId, started.agent.id, Tab.Chat)
+                if (started.note.isNotEmpty()) Toast.makeText(context, tr(started.note), Toast.LENGTH_LONG).show()
                 rt.prompt(started.agent.id, request)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

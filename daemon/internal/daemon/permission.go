@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -59,6 +60,7 @@ type pendingPermission struct {
 	// a CLI's dialog: the agent does not wait at it, so its turn ending, its hooks and its state leave it alone.
 	daemonHeld bool
 	heldHost   string // the daemon id a held pairing request is for: one at a time per agent and host
+	whole      string // the summary before its cut, for the stored answer: a mask must see a credential whole
 }
 
 // permTable is the prompts waiting for their agents' parents.
@@ -537,7 +539,7 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	summary := cutLine(req.Msg.Summary, maxPermissionSummary)
 	p := &pendingPermission{ch: make(chan permDecision, 1)}
 	p.Id, p.RunId, p.AgentId, p.AgentName, p.Tool, p.Summary = ids.New("p", 8), a.RunId, a.Id, a.Name, tool, summary
-	p.Kind, p.ToolUseId = kind, cutLine(req.Msg.ToolUseId, 120)
+	p.Kind, p.ToolUseId, p.whole = kind, cutLine(req.Msg.ToolUseId, 120), req.Msg.Summary
 	// A worker whose plan was approved (phase EXECUTING) calling ExitPlanMode: its resumed session restored Claude's plan
 	// mode, and the dialog that opens is no person's to answer. The daemon allows it at once and sets the mode the worker
 	// launches with. A worker with no plan phase that entered plan mode itself keeps it as the user's.
@@ -840,7 +842,7 @@ func (d *Daemon) DecidePermission(ctx context.Context, req *connect.Request[v1.D
 	if decision == "deny" {
 		state = "denied"
 	}
-	d.permissionEvent(ctx, &p.PendingPermission, state, permissionAnswer(&p.PendingPermission, dec, actor))
+	d.permissionEvent(ctx, &p.PendingPermission, state, permissionAnswer(p, dec, actor))
 	if !p.daemonHeld {
 		d.releaseInput(ctx, p.AgentId)
 	}
@@ -850,9 +852,9 @@ func (d *Daemon) DecidePermission(ctx context.Context, req *connect.Request[v1.D
 
 // permissionAnswer is the record kept of a person's or a parent's answer. What is stored goes through maskCommand: a
 // prompt's text may hold a credential. An elicitation's values are left out.
-func permissionAnswer(p *v1.PendingPermission, dec permDecision, by *v1.Actor) *v1.PermissionAnswer {
+func permissionAnswer(p *pendingPermission, dec permDecision, by *v1.Actor) *v1.PermissionAnswer {
 	a := &v1.PermissionAnswer{Id: p.Id, RunId: p.RunId, AgentId: p.AgentId, AgentName: p.AgentName, ParentId: p.ParentId,
-		Kind: "tool", Tool: p.Tool, Summary: p.Summary, Decision: dec.decision, Reason: dec.reason, ToolUseId: p.ToolUseId,
+		Kind: "tool", Tool: p.Tool, Summary: cmp.Or(p.whole, p.Summary), Decision: dec.decision, Reason: dec.reason, ToolUseId: p.ToolUseId,
 		By: &v1.Actor{Class: by.Class, Id: by.Id, Name: by.Name}}
 	switch p.Kind {
 	case v1.PermissionKind_PERMISSION_KIND_QUESTION:
@@ -874,8 +876,13 @@ func permissionAnswer(p *v1.PendingPermission, dec permDecision, by *v1.Actor) *
 	case v1.PermissionKind_PERMISSION_KIND_ELICITATION:
 		a.Kind, a.Summary = "elicitation", p.Elicitation.GetServer()+": "+p.Elicitation.GetMessage()
 	}
-	a.Summary = cutLine(maskCommand(a.Summary), maxPermissionSummary)
-	a.Reason = cutLine(maskCommand(a.Reason), maxPermissionSummary)
+	// A command is also masked by where credentials stand on a command line; prose only by their own form.
+	mask := maskSecrets
+	if a.Kind == "tool" {
+		mask = maskCommand
+	}
+	a.Summary = cutLine(mask(a.Summary), maxPermissionSummary)
+	a.Reason = cutLine(maskSecrets(a.Reason), maxPermissionSummary)
 	return a
 }
 
@@ -903,8 +910,12 @@ func (d *Daemon) ListPermissions(ctx context.Context, req *connect.Request[v1.Li
 		if err != nil {
 			return nil, err
 		}
+		parents := map[string]string{} // the agents' parents now: a change of lead moves them
 		for _, a := range all {
-			if !IsAgent(actor.Class) || a.ParentId == actor.Id {
+			if _, ok := parents[a.AgentId]; !ok && IsAgent(actor.Class) {
+				parents[a.AgentId] = d.getAgentOrNil(a.AgentId).GetParentId()
+			}
+			if !IsAgent(actor.Class) || parents[a.AgentId] == actor.Id {
 				out.Answers = append(out.Answers, a)
 			}
 		}

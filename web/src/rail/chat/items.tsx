@@ -121,13 +121,19 @@ function sameItem(a: ReturnType<typeof group>[number], b: ReturnType<typeof grou
 }
 
 /** What the app's own deny sends when nothing was typed: not the user's words, so it is not shown as their reason. */
-const NO_REASON = 'The user said no.' // lang:ok: sent to the agent
+const NO_REASONS = [
+  'The user said no.', // lang:ok: sent to the agent
+  'The user dismissed the question without answering. Carry on without it, or ask in your reply instead.', // lang:ok: sent to the agent
+]
 
 /** The line a permission card leaves: who allowed or denied what. `name` is empty in that agent's own chat. */
 function answerHead(a: PermissionAnswer, name: string): string {
   const allow = a.decision === 'allow'
   const you = a.by?.class === ActorClass.DEVICE
-  if (a.kind === 'question') return you ? t('You answered {name}', { name }) : t('The lead answered {name}', { name })
+  if (a.kind === 'question') {
+    if (!allow) return you ? t('You dismissed {name}’s question', { name }) : t('The lead dismissed {name}’s question', { name })
+    return you ? t('You answered {name}', { name }) : t('The lead answered {name}', { name })
+  }
   if (a.kind === 'plan') {
     if (!name) {
       if (allow) return you ? t('You approved the plan') : t('The lead approved the plan')
@@ -146,7 +152,7 @@ function answerHead(a: PermissionAnswer, name: string): string {
 
 function Answered({ a, name }: { a: PermissionAnswer; name: string }) {
   const Icon = a.kind === 'question' ? MessageCircleQuestionMark : a.decision === 'allow' ? Check : X
-  const reason = a.reason === NO_REASON ? '' : a.reason
+  const reason = NO_REASONS.includes(a.reason) ? '' : a.reason
   return (
     <p className="flex gap-2.5 text-[13px] leading-5 text-muted-foreground md:ml-[45px]">
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />

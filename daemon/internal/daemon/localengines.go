@@ -418,7 +418,7 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 			if rec, ok := disk[name]; ok && rec.URL == spec.URL {
 				e.served, e.slots = rec.Models, rec.Slots // what it served before the restart, until a probe says
 				e.vramMiB, e.excludes, e.coexists = rec.VRAMMiB, rec.Excludes, rec.Coexists
-				e.startedByMesh = rec.StartedByMesh // a probe that finds it gone forgets it
+				e.startedByMesh = rec.StartedByMesh && rec.Boot == bootID() // a probe that finds it gone forgets it
 			}
 			lr.engines[name] = e
 		}
@@ -2434,6 +2434,14 @@ type localServedRec struct {
 	Coexists []string                       `json:"coexists,omitempty"`
 	// meshd started it, so after a restart it may still stop it to make room.
 	StartedByMesh bool `json:"started_by_mesh,omitempty"`
+	// The boot it was saved in: after a reboot, an engine that is up was not started by this meshd.
+	Boot string `json:"boot,omitempty"`
+}
+
+// bootID names the running boot (Linux; empty elsewhere).
+func bootID() string {
+	b, _ := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	return strings.TrimSpace(string(b))
 }
 
 func (d *Daemon) localServedPath() string { return filepath.Join(d.cfg.StateDir, "local-served.json") }
@@ -2461,7 +2469,7 @@ func (d *Daemon) saveLocalServed() {
 	for name, e := range lr.engines {
 		if len(e.served) > 0 || e.vramMiB > 0 || len(e.excludes) > 0 || len(e.coexists) > 0 || e.startedByMesh {
 			out[name] = localServedRec{URL: e.spec.URL, Models: e.served, Slots: e.slots,
-				VRAMMiB: e.vramMiB, Excludes: slices.Clone(e.excludes), Coexists: slices.Clone(e.coexists), StartedByMesh: e.startedByMesh}
+				VRAMMiB: e.vramMiB, Excludes: slices.Clone(e.excludes), Coexists: slices.Clone(e.coexists), StartedByMesh: e.startedByMesh, Boot: bootID()}
 		}
 	}
 	b, err := json.Marshal(out)
