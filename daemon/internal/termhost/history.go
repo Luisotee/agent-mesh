@@ -66,21 +66,18 @@ func (h *history) take(n int) []row {
 	return out
 }
 
-// dropRepeated removes the newest rows that next starts with: at least two different ones that aren't blank, so that lines
-// which happen to be alike stay.
+// tellingWidth is how wide a row is that hardly comes twice in a row by itself, as a lone bracket does.
+const tellingWidth = 8
+
+// dropRepeated removes the newest rows that next starts with, if one of them at least is wide enough to tell.
 func (h *history) dropRepeated(next []row) {
-	for n := min(len(next), len(h.rows)); n > 1; n-- {
-		first, differ := "", false
-		at, same := len(h.rows)-n, true
-		for i := 0; i < n && same; i++ {
-			text := next[i].text
-			same = h.rows[at+i].text == text
-			if text != "" {
-				differ = differ || first != "" && text != first
-				first = text
-			}
+	for n := min(len(next), len(h.rows)); n > 0; n-- {
+		same, telling := true, false
+		for i, r := range h.rows[len(h.rows)-n:] {
+			same = same && r.text == next[i].text
+			telling = telling || r.width >= tellingWidth
 		}
-		if same && differ {
+		if same && telling {
 			h.take(n)
 			return
 		}
@@ -292,6 +289,9 @@ func (s *vtScreen) Resize(cols, rows int) {
 		used--
 	}
 	used = max(used, s.emu.CursorPosition().Y+1)
+	if used == was-1 && len(s.past.rows) > 0 {
+		used = was // Claude Code leaves the last row of a full screen empty, and counts it
+	}
 	if up := used - rows; up > 0 {
 		for y := range up {
 			s.past.push(newRow(s.line(y), s.emu.Width()))
