@@ -220,6 +220,8 @@ private fun applyEvent(s: HostState, e: Event): HostState {
         runEpoch = if (e.runId.isNotEmpty() && !e.hasRunNews() && !e.hasReadMarked()) s.runEpoch + (e.runId to ((s.runEpoch[e.runId] ?: 0) + 1)) else s.runEpoch,
     )
     return when (e.payloadCase) {
+        // Something new for the user in this run: its white dot.
+        Event.PayloadCase.RUN_NEWS -> next.runs[e.runId]?.let { next.copy(runs = next.runs + (e.runId to it.toBuilder().setNewsSeq(e.seq).build())) } ?: next
         // Read or cleared on some device. What was only seen stays.
         Event.PayloadCase.READ_MARKED -> when {
             e.readMarked.seenCount > 0 -> next
