@@ -23,10 +23,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.agentmesh.android.derive.ExitKind
+import dev.agentmesh.android.derive.exitKind
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 
 /** The shape that stands for a state, so colour is never the only difference. */
-enum class StateShape { Spinner, Triangle, Check, Cross, Dashed, Dot, Pause, Moon, Hourglass, Gauge }
+enum class StateShape { Spinner, Triangle, Check, Cross, Dashed, Dot, Pause, Moon, Hourglass, Gauge, Stop }
 
 fun shapeOf(state: AgentState): StateShape = when (state) {
     AgentState.AGENT_STATE_WORKING -> StateShape.Spinner
@@ -49,7 +51,11 @@ fun colorOf(state: AgentState, exitCode: Int, detail: String, c: dev.agentmesh.a
     AgentState.AGENT_STATE_NEEDS_INPUT, AgentState.AGENT_STATE_LIMITED -> c.needs
     AgentState.AGENT_STATE_ERROR -> c.failed
     AgentState.AGENT_STATE_IDLE -> c.idle
-    AgentState.AGENT_STATE_EXITED -> if (exitCode == 0 && detail != "lost") c.done else c.failed
+    AgentState.AGENT_STATE_EXITED -> when (exitKind(detail, exitCode)) {
+        ExitKind.Finished -> c.done
+        ExitKind.Stopped -> c.idle
+        ExitKind.Failed -> c.failed
+    }
     AgentState.AGENT_STATE_UNKNOWN, AgentState.AGENT_STATE_RETIRED -> c.unknown
     else -> c.idle
 }
@@ -63,7 +69,12 @@ fun StateIcon(state: AgentState, exitCode: Int, detail: String, description: Str
     val colors = stateColors
     var shape = shapeOf(state, workers)
     val color = if (shape == StateShape.Hourglass) colors.working else colorOf(state, exitCode, detail, colors)
-    if (shape == StateShape.Check && color == colors.failed) shape = StateShape.Cross
+    // The check means finished: an agent that failed or was stopped wears its own shape.
+    if (shape == StateShape.Check) shape = when (exitKind(detail, exitCode)) {
+        ExitKind.Finished -> StateShape.Check
+        ExitKind.Stopped -> StateShape.Stop
+        ExitKind.Failed -> StateShape.Cross
+    }
     val still = LocalReducedMotion.current
     val angle = if (shape == StateShape.Spinner && !still) {
         rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f, infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart), label = "angle").value
@@ -107,6 +118,11 @@ private fun DrawScope.drawShape(shape: StateShape, color: Color, angle: Float) {
             drawPath(glass, color, style = Stroke(width = w * 0.1f, cap = StrokeCap.Round))
         }
         StateShape.Dot -> drawCircle(color, radius = w * 0.22f)
+        // A ring around a square, as the browser's stopped mark.
+        StateShape.Stop -> {
+            drawCircle(color, radius = box.width / 2, style = stroke)
+            drawRect(color, Offset(w * 0.35f, w * 0.35f), Size(w * 0.3f, w * 0.3f))
+        }
         StateShape.Dashed -> drawCircle(color, radius = box.width / 2, style = Stroke(width = w * 0.12f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(w * 0.14f, w * 0.12f))))
         StateShape.Triangle -> {
             val p = Path().apply {

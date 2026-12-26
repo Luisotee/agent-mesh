@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, btree_map};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::held::Held;
 use crate::lead_lights::LeadLights;
 use crate::lights::{self, Lights, Spots};
 use crate::motion::{self, Acts};
@@ -225,6 +226,9 @@ pub struct Shell {
     pub(crate) lights: Lights,
     pub(crate) spots: Spots,
     pub(crate) lead_lights: LeadLights,
+    /// The leads' order under the pointer or the keyboard, and whether it holds in this frame.
+    pub(crate) held: Held,
+    pub(crate) held_now: bool,
     pub(crate) pan: Entity<crate::pan::Pan>,
     pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
@@ -333,6 +337,8 @@ impl Shell {
             lights: Lights::default(),
             spots: Spots::default(),
             lead_lights: LeadLights::default(),
+            held: Held::new(cx),
+            held_now: false,
             pan: cx.new(|_| crate::pan::Pan::default()),
             bell: BellState::new(cx.focus_handle()),
             held_lists: Arc::default(),
@@ -441,6 +447,8 @@ impl Shell {
     /// The run whose lead's chat shows in the window.
     pub(crate) fn chat_of_lead(&self) -> Option<&str> {
         match self.nav.page {
+            // All leads covers the chat: nothing of it is read or seen.
+            _ if self.nav.all_projects => None,
             Page::Chat if self.nav.agent.is_none() => self.nav.run.as_deref(),
             Page::Operator => self.state().lists.setup.as_ref().map(|l| l.run.id.as_str()),
             _ => None,
@@ -450,7 +458,7 @@ impl Shell {
     /// The chat in the window in front is read, for all the user's devices: a lead's with its whole run's news and
     /// notices, a worker's with its own notices.
     fn sync_read(&mut self, window: &mut Window) {
-        if !window.is_window_active() {
+        if !window.is_window_active() || self.nav.all_projects {
             return;
         }
         let Some(slot) = self.slot() else { return };
@@ -772,6 +780,7 @@ impl Shell {
         self.nav.agent = agent.map(str::to_owned);
         self.nav.all_projects = false;
         self.follow_run();
+        self.give_way();
         cx.notify();
     }
 
@@ -822,6 +831,8 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.held.over_all &= self.nav.all_projects;
+        self.held_now = self.held.over_all || self.held.holds(window, cx);
         let rail = Rail::of(cx);
         // The sidebar's New lead and the chips change the project alone, and some paths come back to the chat.
         self.follow_run();
@@ -901,7 +912,22 @@ impl Render for Shell {
                             .children(panel)
                             // A panel there is no room for lies over the chat, on the tint it has beside it.
                             .children(over.map(|panel| {
-                                div().absolute().top_0().bottom_0().right_0().rounded_tr(px(24.)).bg(rail.bg).shadow_lg().occlude().child(div().h_full().bg(tone.tint).rounded_tr(px(24.)).child(panel))
+                                let close = crate::pages::kit::icon_button("close-panel", IconName::X, t!("Close"), cx).on_click(cx.listener(|this, _, _, cx| {
+                                    if let Some(panel) = this.panel {
+                                        this.toggle_panel(panel, cx);
+                                    }
+                                }));
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .bottom_0()
+                                    .right_0()
+                                    .rounded_tr(px(24.))
+                                    .bg(rail.bg)
+                                    .shadow_lg()
+                                    .occlude()
+                                    .child(div().h_full().bg(tone.tint).rounded_tr(px(24.)).child(panel))
+                                    .child(div().absolute().top(px(2.)).right(px(6.)).child(close))
                             })),
                     )
                     .when(strip, |el| el.child(self.render_strip(cx)))

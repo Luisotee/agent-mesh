@@ -37,7 +37,12 @@ impl Shell {
                     parts::plain("search", 10., None, cx)
                         .on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx)))
                         .accessibility_label(t!("Command palette"))
-                        .tip(t!("Command palette (Ctrl+K)"))
+                        // A focused terminal keeps its keys, so no key is named there.
+                        .tip(if [&self.terminal, &self.side_terminal].into_iter().flatten().any(|t| t.focus_handle(cx).is_focused(window)) {
+                            t!("Command palette")
+                        } else {
+                            t!("Command palette (Ctrl+K)")
+                        })
                         .size(px(34.))
                         .child(parts::icon(IconName::Search, 18.).text_color(rail.muted)),
                 ))

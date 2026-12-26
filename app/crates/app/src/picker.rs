@@ -93,7 +93,8 @@ fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name
             .text_size(px(13.5))
             .font_weight(FontWeight::MEDIUM)
             .child(icon)
-            .child(label)
+            // A long model name ends in "…" rather than push what stands beside it to another line.
+            .child(div().max_w(px(220.)).truncate().child(label))
             .child(parts::icon(IconName::ChevronDown, 13.).text_color(rail.muted)),
     )
 }
@@ -266,8 +267,14 @@ impl Shell {
             });
             self.picker.search = Some((search, typed));
         }
-        let (cli, runs, _) = self.runs_on(target);
-        let exact = model_label(look::exact_model(self.state(), &cli, &runs));
+        let (cli, runs, effort) = self.runs_on(target);
+        let mut exact = model_label(look::exact_model(self.state(), &cli, &runs));
+        // The effort has its own chip: a model named with it says it once.
+        if !effort.is_empty()
+            && let Some(bare) = exact.strip_suffix(&format!(" {}", effort_label(&effort)))
+        {
+            exact = bare.to_owned();
+        }
         let label = match (model.is_empty(), runs.is_empty(), cli.is_empty()) {
             (false, ..) => exact,
             (true, false, _) => t!("Automatic: {model}", model = exact),

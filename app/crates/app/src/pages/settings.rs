@@ -89,6 +89,8 @@ fn without_cli(name: &str, cli: &str) -> String {
 pub struct View {
     ctx: Ctx,
     search: Entity<InputState>,
+    /// The language the search's placeholder is in.
+    spoken: Option<String>,
     group: String,
     /// The folds that are open.
     open: HashSet<String>,
@@ -113,7 +115,7 @@ impl View {
         if group.is_empty() && !section.is_empty() {
             search.update(cx, |s, cx| s.set_value(section, window, cx));
         }
-        Self { ctx, search, group, open: HashSet::new(), recording: None, focus: cx.focus_handle(), _typed: typed }
+        Self { spoken: lang::tag(), ctx, search, group, open: HashSet::new(), recording: None, focus: cx.focus_handle(), _typed: typed }
     }
 
     fn set(&self, key: &str, v: &Value, window: &mut Window, cx: &mut Context<Self>) {
@@ -408,7 +410,7 @@ impl View {
         for t in &shared {
             cards.push(card(t.name.clone(), t.color("background"), t.color("foreground"), [t.color("primary"), t.color("hue-4"), t.color("state-needs")], cx));
         }
-        v_flex().w_full().gap(px(10.)).child(kit::heading(t!("Theme"), None, cx)).child(h_flex().flex_wrap().gap(px(10.)).children(cards)).into_any_element()
+        v_flex().w_full().gap(px(10.)).child(kit::heading(t!("Theme"), None, cx)).child(h_flex().w_full().flex_wrap().gap(px(10.)).children(cards)).into_any_element()
     }
 
     /// The interface's language. It is this computer's own, never a host's: one host serves computers that differ.
@@ -418,9 +420,12 @@ impl View {
         let shown = at.as_deref().map_or_else(|| t!("System language"), language_name);
         let button = kit::button("language", shown, None, cx).accessibility_label(SharedString::from(t!("Language: {name}", name = shown))).dropdown_menu(move |mut menu, _, _| {
             let tags = [None, Some("en")].into_iter().chain(lang::LANGUAGES.iter().map(|(tag, _)| Some(*tag)));
-            for tag in tags {
+            for (n, tag) in tags.enumerate() {
                 let (dir, name) = (dir.clone(), tag.map_or_else(|| t!("System language"), language_name));
-                menu = menu.item(PopupMenuItem::new(name).checked(at.as_deref() == tag).on_click(move |_, window, cx| {
+                let chosen = at.as_deref() == tag;
+                // The kit opens a list at its checked row, which would hide the first two; further down a mark does.
+                let item = if n < 2 { PopupMenuItem::new(name).checked(chosen) } else { PopupMenuItem::new(name).when_some(chosen.then_some(IconName::Check), PopupMenuItem::icon) };
+                menu = menu.item(item.on_click(move |_, window, cx| {
                     if let Err(e) = lang::choose(&dir, tag) {
                         window.toast(kit::failed(&e.to_string()), cx);
                     }
@@ -649,7 +654,12 @@ impl View {
 }
 
 impl Render for View {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // A placeholder is kept by its input, so a switch of language is told to it.
+        if self.spoken != lang::tag() {
+            self.spoken = lang::tag();
+            self.search.update(cx, |search, cx| search.set_placeholder(t!("Search settings"), window, cx));
+        }
         let rail = Rail::of(cx);
         let fallback = |body: AnyElement, this: &Self, cx: &mut Context<Self>| {
             let content = v_flex()

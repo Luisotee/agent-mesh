@@ -239,7 +239,10 @@ function split(agents: Agent[], children: Map<string, Agent[]>, seen: Set<string
     if (a.archived || !(isAlive(a) || asking.has(a.id) || a.pendingReopen)) {
       helpers.push(...under.helpers)
       workers.push(...under.workers)
-    } else if (isHelper(a) || isStandbyPlanner(a, s.agents)) helpers.push(a, ...under.helpers, ...flat(under.workers))
+    } else if (isStandbyPlanner(a, s.agents) && !asking.has(a.id)) {
+      // Its builder carries the row; its chat is reached from there ("Planner's chat").
+      helpers.push(...under.helpers, ...flat(under.workers))
+    } else if (isHelper(a)) helpers.push(a, ...under.helpers, ...flat(under.workers))
     else workers.push({ agent: a, ...under, elsewhere: !!a.repo && a.repo !== leadRepo })
   }
   return { helpers, workers }

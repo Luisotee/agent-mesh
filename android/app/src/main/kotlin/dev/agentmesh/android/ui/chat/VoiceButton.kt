@@ -78,6 +78,7 @@ fun VoiceButton(
     DisposableEffect(Unit) { onDispose { recorder.cancel(); RecordingHub.voice.value = false } } // leaving the chat drops a message not sent
 
     fun begin() {
+        onError("")
         try {
             recorder.start(File(context.cacheDir, "voice.${recorder.extension}"))
             startedAt = System.currentTimeMillis()

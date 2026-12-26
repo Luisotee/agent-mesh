@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.chat
 
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import dev.agentmesh.android.ui.messages.AnswerLine
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.draw.clipToBounds
@@ -350,6 +351,12 @@ fun ChatTab(
         // An item is scrolled to by its top: a tall last card (a plan) still has its end, with the buttons, below.
         try { list.scrollToItem(tail); list.scrollBy(1_000_000f) } finally { following = false }
     }
+    // A card to answer takes the keyboard's place: under it, the question's top would be out of view.
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(prompts.firstOrNull()?.id) {
+        if (prompts.isNotEmpty()) { keyboard?.hide(); focusManager.clearFocus() }
+    }
     // A card or a block that grows after it was placed (Markdown parsed off the main thread, an answer form) keeps the end in
     // view, and so does the keyboard opening over it.
     LaunchedEffect(list) {
@@ -434,6 +441,8 @@ fun ChatTab(
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("chat-unsupported"),
                         )
                         TextButton(onClick = openTerminal) { Text(t("Open the terminal")) }
+                    } else if (!chat.loaded && chat.error.isEmpty() && !connected) {
+                        Text(t("Not connected"), Modifier.padding(vertical = 24.dp).testTag("chat-offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else if (!chat.loaded && chat.error.isEmpty()) {
                         SkeletonLines(t("Loading the conversation"), Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("chat-loading"), lines = 5)
                     }
@@ -677,7 +686,7 @@ private fun PromptComposer(
 ) {
     val runPace by remember(runtime, agent.runId) { runtime.state.map { it.runs[agent.runId]?.pace.orEmpty() }.distinctUntilChanged() }.collectAsStateWithLifecycleCompat(runtime.state.value.runs[agent.runId]?.pace.orEmpty())
     var stopping by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
+    var error by remember(agent.id) { mutableStateOf("") }
     val why = promptRefusal(agent, readOnly)
     val atPrompt = agent.state == AgentState.AGENT_STATE_NEEDS_INPUT
     // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays. It shows for
@@ -935,7 +944,7 @@ private fun PromptComposer(
                         val change = agent.adoptedPid == 0
                         ModelChoice(runtime, agent, change, Modifier.weight(1f, fill = false), short = room < 205.dp, onOpenAgent)
                         if (room >= 130.dp) EffortChoice(runtime, agent, change && connected, mark = room >= 262.dp, onError = { error = it })
-                        if (isLead(agent) && room >= 170.dp) PaceChoice(runtime, agent.runId, runPace, connected, showValue = room >= 276.dp) { error = it }
+                        if (isLead(agent) && room >= 170.dp) PaceChoice(runtime, agent.runId, runPace, connected, showValue = room >= 250.dp) { error = it }
                     }
                 }
                 Box {
@@ -1108,7 +1117,11 @@ private fun ChatBlock(
                             shape = BUBBLE, color = bubble, border = if (chosen) BorderStroke(2.dp, LocalTone.current.color) else null,
                             modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-user"),
                         ) {
-                            Maybe(select) { Text(rest, Modifier.padding(horizontal = 16.dp, vertical = 11.dp), style = MaterialTheme.typography.bodyLarge) }
+                            Maybe(select) {
+                                // Typed code in a fence is a block with its copy button, as on the desktop; other words stay as typed.
+                                if ("```" in rest) Box(Modifier.padding(horizontal = 16.dp, vertical = 11.dp)) { MarkdownText(rest) }
+                                else Text(rest, Modifier.padding(horizontal = 16.dp, vertical = 11.dp), style = MaterialTheme.typography.bodyLarge)
+                            }
                         }
                         if (block.entry.truncated) Text(t("… cut here"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

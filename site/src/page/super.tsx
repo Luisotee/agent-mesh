@@ -14,7 +14,7 @@ function Tile({ icon: Icon, name, className, size = 46 }: { icon: LucideIcon; na
       <span className={cn("grid place-items-center text-app-ink", className)} style={{ width: size, height: size, borderRadius: Math.round(size * 0.29) }}>
         <Icon size={Math.round(size * 0.54)} />
       </span>
-      <span className="w-full truncate text-center text-[12.5px] font-semibold text-app-muted">{name}</span>
+      <span className="w-full break-words text-center text-[12.5px] leading-[1.25] font-semibold text-app-muted">{name}</span>
     </div>
   )
 }
@@ -59,14 +59,14 @@ export function SuperProject() {
           <div className="rounded-[18px] bg-white/6">
             {/* Open on its own leads: the frame's name is picked, with a badge for the lead at work. */}
             <div className="flex items-center rounded-2xl bg-app-tint">
-              <div className="grid min-w-0 flex-1 justify-items-start gap-[5px] py-2 pl-[9px]">
+              <div className="grid min-w-0 flex-1 justify-items-start gap-[5px] py-2 pl-1 sm:pl-[9px]">
                 {/* lang:ok */}
-                <span className="max-w-full truncate text-[13px] font-[750] text-app-tone">courtside</span>
+                <span className="max-w-full truncate text-[12px] sm:text-[13px] font-[750] text-app-tone">courtside</span>
                 <span className="grid size-5 place-items-center rounded-full bg-app-tone text-app-ink">
                   <Cog size={13} />
                 </span>
               </div>
-              <ChevronUp size={15} className="mr-1.5 shrink-0 text-app-muted" />
+              <ChevronUp size={15} className="mr-1.5 shrink-0 text-app-muted max-sm:hidden" />
             </div>
             <div className="px-1">
               <Tile icon={CalendarDays} name="courtside-web" className="bg-app-tone" />

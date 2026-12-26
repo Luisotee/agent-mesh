@@ -119,6 +119,12 @@ const startOver = (app: AppModel, at: HostLists, a: Agent): MenuEntry => ({
   }),
 })
 
+/** A builder's way to the conversation that planned its work, which has no row of its own while it stands by. */
+function plannerChat(at: HostLists, a: Agent): MenuEntry[] {
+  const planner = Object.values(at.host.store.getState().agents).find((x) => x.executorId === a.id)
+  return planner ? [{ label: t('Planner’s chat'), onSelect: () => go(agentRoute(at.host.info.id, planner)) }] : []
+}
+
 /** The menu of a row in a list. */
 export function rowMenu(app: AppModel, at: HostLists, a: Agent | undefined, lead?: Lead): MenuEntry[] {
   const id = at.host.info.id
@@ -127,6 +133,7 @@ export function rowMenu(app: AppModel, at: HostLists, a: Agent | undefined, lead
   return [
     ...(a.terminalId ? [{ label: t('Terminal'), onSelect: () => go(agentRoute(id, a, 'terminal')) }] : []),
     { label: t('Details'), onSelect: page('details', `${id}:${a.id}`) },
+    ...plannerChat(at, a),
     message(app, at, a),
     'separator',
     remove(app, at, a),
@@ -144,6 +151,7 @@ export function chatMenu(app: AppModel, at: HostLists, a: Agent, lead: Lead | un
   return [
     ...(wide ? [] : (['overview', 'agents', 'changes'] as const).filter((v) => lead || v === 'changes').map((view) => ({ label: tr(PANELS.find((p) => p.id === view)!.name), onSelect: () => go({ ...agentRoute(info.id, a), view } as Route) }))),
     { label: t('Details'), onSelect: page('details', `${info.id}:${a.id}`) },
+    ...plannerChat(at, a),
     { label: t('Find in chat'), onSelect: () => finding.setState({ agent: a.id }) },
     ...(!operator ? [message(app, at, a)] : []),
     ...(key && !operator ? [{ label: t('Project shell'), hint: a.repo ? repoName(a.repo) : undefined, onSelect: page('shell', key) }] : []),

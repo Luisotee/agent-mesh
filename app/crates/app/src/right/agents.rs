@@ -65,7 +65,7 @@ fn said(e: &TranscriptEntry) -> Option<String> {
                 Deed::Plan | Deed::Question | Deed::Other => kind.once(),
             })
         }
-        TranscriptKind::Assistant => first(&e.text),
+        TranscriptKind::Assistant => Some(words::plain_line(&e.text).chars().take(160).collect::<String>()).filter(|l| !l.is_empty()),
         _ => None,
     }
 }

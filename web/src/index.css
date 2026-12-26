@@ -144,3 +144,11 @@
     @apply outline-none focus-visible:ring-2 focus-visible:ring-ring;
   }
 }
+
+/* A code block's copy button on a touch screen: a 44px target, in a header as tall as it, so it covers no code. */
+@media (pointer: coarse) {
+  [data-streamdown='code-block-header'] { height: 2.75rem; }
+  div:has(> [data-streamdown='code-block-actions']) { height: 2.75rem; }
+  [data-streamdown='code-block-actions'] { border: 0; padding: 0; }
+  [data-streamdown='code-block-actions'] button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; }
+}

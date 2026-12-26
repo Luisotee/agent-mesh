@@ -1,6 +1,6 @@
 import { AppWindow, Archive, Briefcase, Bug, Clapperboard, Compass, Feather, Flame, FlaskConical, Footprints, Hammer, Laptop, Leaf, ListChecks, MapPinned, MessageCircleQuestionMark, MessageSquare, Puzzle, Rocket, ScanEye, Scissors, Search, Shield, ShoppingBag, Smartphone, Sparkles, Sprout, SquareKanban, Terminal, Truck, Waypoints, type LucideIcon } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { repoName } from '@/derive'
+import { exitKind, repoName } from '@/derive'
 import { AgentPhase, AgentRole, AgentState, AgentStep, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { leadAgents, type Lead, type Lists, type Project, type View } from './lists'
 import { COLOURS } from './theme'
@@ -119,7 +119,11 @@ export function statusOf(a: Agent, v: View | undefined, lead: boolean): Status {
     if (a.state === AgentState.LIMITED) return 'pause'
     switch (v?.bucket) {
       case 'failed': return 'failed'
-      case 'done': return 'done'
+      // An ended agent's bucket is Done however it ended: the word beside it says which (`lastWord`).
+      case 'done': {
+        const exit = a.state === AgentState.EXITED ? exitKind(a) : undefined
+        return v.stage === 'failed' || exit === 'failed' ? 'failed' : exit === 'stopped' ? 'stopped' : 'done'
+      }
       case 'later': return 'later'
       case 'idle': return lead ? 'idle' : undefined
       default: return undefined

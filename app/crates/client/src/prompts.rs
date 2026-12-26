@@ -84,3 +84,20 @@ impl Form {
         Some(values)
     }
 }
+/// The answers Claude recorded for a question call, from its result (`Your questions have been answered: "Q"="A", …`
+/// from the terminal, `The user answered: "Q"="A", …` from an app), by question text. Empty when the text has no such
+/// pairs (a dismissed question, a result in another shape): the caller shows the text itself. The web's
+/// `answersFromResult`.
+pub fn answers_from_result(text: &str, questions: &[PromptQuestion]) -> HashMap<String, String> {
+    let pair = |q: &PromptQuestion| format!("\"{}\"=\"", q.question);
+    let mut out = HashMap::new();
+    for q in questions {
+        let Some(at) = text.find(&pair(q)) else { continue };
+        let rest = &text[at + pair(q).len()..];
+        // The answer ends at the `", ` that starts the next pair, or at the closing quote of the last.
+        let next = questions.iter().filter_map(|o| rest.find(&format!("\", {}", pair(o)))).min();
+        let end = next.or_else(|| rest.rfind("\". ")).or_else(|| rest.rfind('"')).unwrap_or(rest.len());
+        out.insert(q.question.clone(), rest[..end].to_owned());
+    }
+    out
+}

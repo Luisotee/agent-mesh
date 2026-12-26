@@ -8,8 +8,8 @@ use agent_mesh_client::Code;
 use agent_mesh_client::chat::ItemKind;
 use agent_mesh_client::proto::{Agent, InterruptAgentRequest, ListRewindsRequest, PreviewRewindRequest, PreviewRewindResponse, Rewind, RewindAgentRequest, RewindFile, RewindWhat, UndoRewindRequest};
 use agent_mesh_client::state::millis;
-use agent_mesh_client::words::said_at;
-use agent_mesh_client::{en, lang, t, tn};
+use agent_mesh_client::words::{said_at, title_of};
+use agent_mesh_client::{HostState, en, lang, t, tn};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, h_flex, v_flex};
@@ -499,7 +499,7 @@ impl Shell {
                 if card.files() {
                     body.extend(self.go_back_files(card, p, lead, cx));
                 }
-                if let Some(stays) = stays(p, card) {
+                if let Some(stays) = stays(p, card, self.state(), agent) {
                     body.push(
                         h_flex()
                             .w_full()
@@ -672,7 +672,22 @@ impl Shell {
 }
 
 /// What going back leaves as it is.
-fn stays(p: &PreviewRewindResponse, card: &GoBack) -> Option<String> {
+fn stays(p: &PreviewRewindResponse, card: &GoBack, state: &HostState, agent: &Agent) -> Option<String> {
+    // The host answers with agent names: they are said as the lists say them, each once.
+    let said = |names: &[&String]| {
+        names
+            .iter()
+            .map(|n| {
+                state
+                    .agents
+                    .values()
+                    .find(|a| &a.name == *n && (a.run_id == agent.run_id || state.runs.get(&a.run_id).is_some_and(|r| r.lead_id == agent.id)))
+                    .map_or_else(|| (*n).clone(), |a| title_of(state, a))
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let sent_to: Vec<&String> = p.sent_to.iter().filter(|n| !p.workers.contains(n)).collect();
     let mut stays = Vec::new();
     if p.commits > 0 {
         stays.push(if p.commits_pushed > 0 {
@@ -681,11 +696,11 @@ fn stays(p: &PreviewRewindResponse, card: &GoBack) -> Option<String> {
             tn!("{n} commit", "{n} commits", p.commits)
         });
     }
-    if !p.sent_to.is_empty() {
-        stays.push(t!("what it sent to {names}", names = p.sent_to.join(", ")));
+    if !sent_to.is_empty() {
+        stays.push(t!("what it sent to {names}", names = said(&sent_to)));
     }
     if !p.workers.is_empty() {
-        stays.push(t!("the workers it started ({names})", names = p.workers.join(", ")));
+        stays.push(t!("the workers it started ({names})", names = said(&p.workers.iter().collect::<Vec<_>>())));
     }
     if card.files() {
         stays.push(t!("ignored files such as .env").to_owned());

@@ -35,7 +35,7 @@ fun connSentence(c: ConnState, nowMs: Long = System.currentTimeMillis()): String
     is ConnState.Stopped -> when (c.reason) {
         ConnState.Reason.Auth -> t("The host refused this device's token")
         ConnState.Reason.Incompatible -> t("Incompatible: {message}", "message" to c.message)
-        ConnState.Reason.Config -> c.message
+        ConnState.Reason.Config, ConnState.Reason.Pin -> c.message
     }
 }
 

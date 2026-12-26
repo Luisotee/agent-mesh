@@ -229,6 +229,19 @@ impl Host {
         });
     }
 
+    /// Reads how the held prompts of a run were answered: each time a chat of it is shown, and by events after that.
+    pub fn load_answers(&self, run: &str) {
+        let run = run.to_owned();
+        self.run(move |k| {
+            let call = k.api.list_permissions(ListPermissionsRequest { run_id: run.clone(), answered: true });
+            k.then(call, move |k, r| {
+                if let Ok(r) = r {
+                    k.state.add_answers(&run, r.answers);
+                }
+            });
+        });
+    }
+
     /// Lists the runs that are over, with their agents, into [`HostState::closed`], where the newest
     /// few always are. Those held are not read again, since a closed run does not change.
     pub fn load_closed(&self) {

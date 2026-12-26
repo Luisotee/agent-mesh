@@ -215,7 +215,12 @@ private fun Header(agent: Agent?, project: ProjectTab?, run: Run?, screen: Agent
                     ModelMark(agent, Modifier.testTag("agent-model"))
                     // The disc shows that it works or rests; what else there is to say is said in words.
                     val plain = isWorking(agent) || agent.state == AgentState.AGENT_STATE_IDLE && screen.waits[agent.id]?.let { it.kind == AgentWaitKind.AGENT_WAIT_KIND_MESSAGE || it.kind == AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED } != false && busy == 0
-                    val status = listOfNotNull(if (plain) null else statusSentence(agent, screen.waits[agent.id], busy, screen.who), agent.hostName.ifEmpty { null }?.let { t("on {host}", "host" to it) }).joinToString(" ")
+                    val status = listOfNotNull(when {
+                        plain -> null
+                        // A dismissed prompt can age to unknown while its card still waits: the card wins.
+                        agent.state == AgentState.AGENT_STATE_UNKNOWN && screen.row?.waiting?.contains(agent.id) == true -> t("Needs you")
+                        else -> statusSentence(agent, screen.waits[agent.id], busy, screen.who)
+                    }, agent.hostName.ifEmpty { null }?.let { t("on {host}", "host" to it) }).joinToString(" ")
                     if (status.isNotEmpty()) Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (agent.atis.isNotEmpty()) ExperimentIcon(t("Running in a Claude A/B experiment (atis {atis})", "atis" to agent.atis), size = 14.dp)
                 }

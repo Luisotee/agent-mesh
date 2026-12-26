@@ -4,7 +4,7 @@ use crate::defaults;
 use crate::parts::Tip as _;
 use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
 use agent_mesh_client::proto::{AgentRole, AgentState, PermissionKind};
-use agent_mesh_client::words::{doing, ended_words, last_word};
+use agent_mesh_client::words::{doing, ended_words, last_word, repo_name};
 use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
@@ -30,7 +30,7 @@ use crate::parts::{self, Avatar, Badge, Room};
 use crate::shelf;
 use crate::shell::{Page, Shell};
 use crate::theme::{Rail, Tone};
-use agent_mesh_client::{lang, t};
+use agent_mesh_client::{lang, t, tn};
 
 pub const WIDTH: f32 = 304.;
 
@@ -91,7 +91,22 @@ impl Shell {
         } else {
             self.render_project(cx)
         };
-        v_flex().w(px(WIDTH)).flex_none().min_h_0().pt(px(20.)).pl(px(14.)).pr(px(10.)).pb(px(12.)).child(body).into_any_element()
+        v_flex()
+            .id("sidebar")
+            .track_focus(&self.held.focus)
+            .on_hover(cx.listener(|this, over, _, cx| {
+                this.held.over = *over;
+                cx.notify();
+            }))
+            .w(px(WIDTH))
+            .flex_none()
+            .min_h_0()
+            .pt(px(20.))
+            .pl(px(14.))
+            .pr(px(10.))
+            .pb(px(12.))
+            .child(body)
+            .into_any_element()
     }
 
     /// The pane has the open project's leads.
@@ -140,7 +155,8 @@ impl Shell {
         let tone = self.tone_of(entry);
         // One that is over keeps its row while its chat is open.
         let open = entry.earlier.iter().filter(|l| self.nav.run.as_deref() == Some(&l.run.id));
-        let leads = self.ranked(entry, &entry.leads.iter().chain(open).copied().collect::<Vec<_>>());
+        let mut leads = self.ranked(entry, &entry.leads.iter().chain(open).copied().collect::<Vec<_>>());
+        self.held.keep(self.held_now, &entry.key, &mut leads, |l| &l.run.id);
         // Whether a stopped agent had reported is in its run's messages.
         for lead in leads.iter().filter(|l| !self.state().messages.contains_key(&l.run.id)) {
             if lead.finished.iter().chain(lead.folded.values().flatten()).any(|a| a.state() == AgentState::Retired || a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
@@ -164,7 +180,32 @@ impl Shell {
                     .gap(px(4.))
                     .pb(px(10.))
                     .child(line(m.name.to_owned(), 13.5, 700., tone.color).px(px(12.)))
-                    .child(self.render_trees(self.ranked(m, &m.leads).into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(), tone, cx))
+                    .child(self.render_trees(self.held_leads(m), tone, cx))
+                    .into_any_element()
+            })
+            .collect();
+        // Agents here that work for another project's lead: each opens from here.
+        let visiting: Vec<AnyElement> = self
+            .state()
+            .lists
+            .projects
+            .iter()
+            .filter(|p| !entry.repo.is_empty() && p.repo == entry.repo)
+            .flat_map(|p| &p.also)
+            .flat_map(|lead| lead.agents().filter(|a| a.repo == entry.repo && lead.agent.as_ref().is_none_or(|l| l.id != a.id) && lead.ended.iter().all(|x| x.id != a.id)).map(move |a| (lead, a)))
+            .map(|(lead, a)| {
+                let name = self.state().lists.agents.get(&a.id).map_or_else(|| a.name.clone(), |v| v.short_name.clone());
+                let other = lead.agent.as_ref().map_or_else(String::new, |l| repo_name(&l.repo).to_owned());
+                let words = t!("{agent} works here for {project}", agent = name, project = other);
+                let (run, id) = (lead.run.id.clone(), a.id.clone());
+                parts::plain(SharedString::from(format!("visiting-{}", a.id)), 10., None, cx)
+                    .accessibility_label(SharedString::from(words.clone()))
+                    .flex_none()
+                    .w_full()
+                    .px(px(12.))
+                    .py(px(8.))
+                    .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
+                    .child(div().w_full().whitespace_normal().text_size(px(14.)).line_height(px(21.)).text_color(rail.muted).child(words))
                     .into_any_element()
             })
             .collect();
@@ -225,12 +266,27 @@ impl Shell {
                             .child(t!("New lead")),
                     ),
             )
-            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.lead_lights.pane).children(none).children(members).children(earlier).child(self.render_trees(
-                leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(),
-                tone,
-                cx,
-            )))
+            .child(
+                v_flex()
+                    .id("leads")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.lead_lights.pane)
+                    .children(none)
+                    .children(members)
+                    .children(visiting)
+                    .children(earlier)
+                    .child(self.render_trees(leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(), tone, cx)),
+            )
             .into_any_element()
+    }
+
+    fn held_leads<'a>(&self, entry: &Entry<'a>) -> Vec<&'a Lead> {
+        let mut leads = self.ranked(entry, &entry.leads);
+        self.held.keep(self.held_now, &entry.key, &mut leads, |l| &l.run.id);
+        leads.retain(|l| !self.deleting.contains(&l.run.id));
+        leads
     }
 
     /// Whether the project has runs that are over, as far as is known.
@@ -529,26 +585,34 @@ impl Shell {
         let entries = self.entries();
         let typed = self.filter.read(cx).value().trim().to_lowercase();
         let on_rail: Vec<&str> = self.on_rail(&entries).into_iter().flat_map(Entry::all).map(|e| e.key.as_str()).collect();
-        let found: Vec<&Entry<'_>> = entries
-            .iter()
-            .filter(|e| if typed.is_empty() { !on_rail.contains(&e.key.as_str()) } else { e.name.to_lowercase().contains(&typed) || e.repos.iter().any(|r| r.to_lowercase().contains(&typed)) })
-            .collect();
+        let found: Vec<&Entry<'_>> = entries.iter().filter(|e| typed.is_empty() || e.name.to_lowercase().contains(&typed) || e.repos.iter().any(|r| r.to_lowercase().contains(&typed))).collect();
         let me = cx.weak_entity();
-        let none = found.is_empty().then(|| line(if typed.is_empty() { t!("Every project is on the rail") } else { t!("Nothing matches") }, 14., 450., rail.muted).px(px(10.)));
+        let none = found.is_empty().then(|| line(if typed.is_empty() { t!("No projects yet") } else { t!("Nothing matches") }, 14., 450., rail.muted).px(px(10.)));
         let rows: Vec<AnyElement> = found
             .into_iter()
             .map(|e| {
                 let key = e.key.clone();
-                let name = SharedString::from(e.name.to_owned());
                 let (menu, me) = (self.project_menu(e, false), me.clone());
                 let mark = parts::mark(28., &self.marks_of(e), cx);
                 let within = e.within.map(|g| line(t!("in {group}", group = g.title), 12.5, 450., rail.muted).w_auto().flex_none());
+                let counts = counts(e);
+                let off = (!on_rail.contains(&e.key.as_str())).then(|| line(t!("Not on the rail"), 12., 450., rail.muted).w_auto().flex_none());
                 let row = parts::plain(SharedString::from(format!("all-{key}")), 10., None, cx)
-                    .accessibility_label(name.clone())
+                    .accessibility_label(SharedString::from(format!("{}, {counts}", e.name)))
                     .w_full()
-                    .h(px(40.))
+                    .h(px(52.))
                     .on_click(cx.listener(move |this, _, window, cx| this.open_project(&key, window, cx)))
-                    .child(h_flex().w_full().items_center().gap(px(11.)).px(px(10.)).child(mark).child(line(name, 14.5, 600., rail.fg).flex_1().min_w_0()).children(within).child(self.badges(e, cx)));
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(11.))
+                            .px(px(10.))
+                            .child(mark)
+                            .child(v_flex().flex_1().min_w_0().child(line(e.name.to_owned(), 14.5, 600., rail.fg)).child(line(counts, 12.5, 450., if e.needs > 0 { rail.need } else { rail.muted })))
+                            .children(within)
+                            .children(off),
+                    );
                 div().id(SharedString::from(format!("all-menu-{}", e.key))).flex_none().child(row).context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx))).into_any_element()
             })
             .collect();
@@ -560,6 +624,118 @@ impl Shell {
             .child(div().px(px(6.)).child(Input::new(&self.filter).aria_label(t!("Filter projects"))))
             .child(v_flex().id("all-projects").flex_1().min_h_0().overflow_y_scroll().children(none).children(rows))
             .into_any_element()
+    }
+
+    /// Every lead of every project, beside the list of projects: what needs the user first, then what works, then the idle.
+    pub(crate) fn render_all_leads(&self, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let entries = self.entries();
+        let mut leads: Vec<(u8, &Entry<'_>, &Lead)> =
+            entries.iter().flat_map(|e| e.leads.iter().map(move |l| (ORDER[usize::from(rank(e, l))], e, *l))).filter(|(_, _, l)| !self.deleting.contains(&l.run.id)).collect();
+        leads.sort_by_key(|(order, _, l)| (*order, std::cmp::Reverse(l.run.created_at.as_ref().map(|t| (t.seconds, t.nanos)))));
+        self.held.keep(self.held_now, "all-leads", &mut leads, |(_, _, l)| &l.run.id);
+        let rows: Vec<AnyElement> = leads
+            .into_iter()
+            .filter_map(|(_, e, lead)| {
+                let state = &self.hosts.iter().find(|s| s.host.id() == e.host)?.state;
+                let agent = lead.agent.as_ref();
+                let view = agent.and_then(|a| e.lists.agents.get(&a.id));
+                let title = if lead.run.title.is_empty() { view.map_or_else(|| t!("New run").to_owned(), |v| v.short_name.clone()) } else { lead.run.title.clone() };
+                let word = agent.map_or_else(|| t!("No agent yet").to_owned(), |a| lang::tr(&doing(state, a)).into_owned());
+                let needs = rank(e, lead) == 0;
+                let (run, host, name) = (lead.run.id.clone(), e.host.to_owned(), e.name.to_owned());
+                let tone = self.tone_of(e);
+                let badge = agent.map_or(Badge::None, |a| look::status(a, view.map(AsRef::as_ref), true).badge);
+                let avatar = Avatar::new(LEAD_ICON, self.lead_icon(&run), tone.color, rail.ink).lead(true).badge(badge).says(word.clone()).questions(look::questions_of(e.lists, lead));
+                let avatar = if look::at_work(e.lists, lead) { avatar } else { avatar.unlit(tone.color) };
+                let model = agent.map(|a| {
+                    let (mark, words) = look::runs_on(state, a);
+                    h_flex().gap(px(5.)).items_center().min_w_0().child(parts::vendor_mark(mark, 11.)).child(line(words, 12., 450., rail.muted))
+                });
+                let says = format!("{title}, {name}, {word}");
+                let project = div().flex_none().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(tone.color).child(name);
+                let row = parts::plain(SharedString::from(format!("lead-of-all-{host}-{run}")), 12., None, cx)
+                    .accessibility_label(SharedString::from(says))
+                    .flex_none()
+                    .w_full()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.nav.host = Some(host.clone());
+                        this.open_agent(&run, None, cx);
+                    }))
+                    .child(
+                        h_flex().w_full().items_start().gap(px(10.)).py(px(LEAD_TOP)).px(px(PAD)).child(avatar).child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .gap(px(2.))
+                                .child(line(title, 15., 600., rail.fg))
+                                .child(line(word, 13.5, if needs { 620. } else { 450. }, if needs { rail.needtx } else { rail.muted }))
+                                .child(h_flex().w_full().min_w_0().gap(px(8.)).items_center().child(project).children(model)),
+                        ),
+                    );
+                Some(row.into_any_element())
+            })
+            .collect();
+        let none = rows.is_empty().then(|| line(t!("No lead is running"), 14.5, 450., rail.muted).px(px(12.)));
+        v_flex()
+            .size_full()
+            .min_h_0()
+            .px(px(24.))
+            .py(px(16.))
+            .gap(px(8.))
+            .child(heading(t!("All leads"), rail.fg).text_size(px(18.)))
+            .child(
+                v_flex()
+                    .id("all-leads")
+                    .on_hover(cx.listener(|this, over, _, cx| {
+                        this.held.over_all = *over;
+                        cx.notify();
+                    }))
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .max_w(px(640.))
+                    .gap(px(3.))
+                    .children(none)
+                    .children(rows),
+            )
+            .into_any_element()
+    }
+}
+
+/// The order of the ranks of [`look::lead_rank`] here: needs the user, works, idle, the rest.
+const ORDER: [u8; 4] = [0, 2, 1, 3];
+
+fn rank(e: &Entry<'_>, lead: &Lead) -> u8 {
+    let view = lead.agent.as_ref().and_then(|a| e.lists.agents.get(&a.id));
+    look::lead_rank(lead.agent.as_deref(), view.map(AsRef::as_ref), lead.needs)
+}
+
+/// "1 needs you · 2 working" of a project's leads, else how it was left.
+fn counts(e: &Entry<'_>) -> String {
+    let mine: Vec<&Lead> = e.all().flat_map(|e| e.leads.iter().copied()).collect();
+    let mut by = [0_usize; 4];
+    for l in &mine {
+        by[usize::from(rank(e, l))] += 1;
+    }
+    let [needs, idle, working, _] = by;
+    let mut said = Vec::new();
+    if needs > 0 {
+        said.push(tn!("{n} needs you", "{n} need you", needs));
+    }
+    if working > 0 {
+        said.push(tn!("{n} working", "{n} working", working));
+    }
+    if idle > 0 {
+        said.push(tn!("{n} idle", "{n} idle", idle));
+    }
+    if !said.is_empty() {
+        return said.join(" · ");
+    }
+    match (mine.len(), e.earlier.len()) {
+        (0, 0) => t!("No lead yet").to_owned(),
+        (0, over) => t!("{n} finished", n = over),
+        (n, _) => tn!("{n} lead", "{n} leads", n),
     }
 }
 

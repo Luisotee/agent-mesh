@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import androidx.compose.ui.focus.onFocusChanged
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -79,6 +80,8 @@ class Where(repo: String, group: String) {
     var open by mutableStateOf(false)
 
     val known: Boolean get() = repo.isNotEmpty() || group.isNotEmpty()
+    /** Its search field has the keyboard. */
+    var searching by mutableStateOf(false)
 
     /** A lead can start here: in a project the host has, or in a place it looked at and found nothing wrong with. */
     val ready: Boolean get() = known || checked && found.let { it != null && it.problem.isEmpty() && it.place.kind != PlaceKind.PLACE_KIND_UNSPECIFIED }
@@ -190,7 +193,7 @@ private fun WhereList(runtime: HostRuntime, where: Where, known: List<KnownProje
     LazyColumn(modifier.fillMaxWidth().heightIn(max = 460.dp).clip(shape).background(rail.field).border(1.dp, rail.fieldLine, shape).testTag("where-list"), contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)) {
         item(key = "search") {
             TextField(
-                field, { field = it }, Modifier.fillMaxWidth().testTag("where-search"), singleLine = true, shape = RoundedCornerShape(12.dp), textStyle = MaterialTheme.typography.bodyLarge,
+                field, { field = it }, Modifier.fillMaxWidth().onFocusChanged { where.searching = it.isFocused }.testTag("where-search"), singleLine = true, shape = RoundedCornerShape(12.dp), textStyle = MaterialTheme.typography.bodyLarge,
                 placeholder = { Text(if (finds && !reposOnly) t("Search, or paste a GitHub link") else t("Search"), maxLines = 1, overflow = TextOverflow.Ellipsis) }, leadingIcon = { Icon(Lucide.Search, null, Modifier.size(18.dp)) },
                 colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.background, unfocusedContainerColor = MaterialTheme.colorScheme.background, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
             )

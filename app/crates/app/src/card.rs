@@ -22,6 +22,9 @@ use agent_mesh_client::t;
 
 impl Shell {
     pub(crate) fn render_card(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.nav.all_projects {
+            return self.render_all_leads(cx);
+        }
         match self.nav.page {
             Page::Operator | Page::Chat => self.render_agent(window, cx),
             Page::NewLead | Page::AddAgent => self.render_new_lead(window, cx),

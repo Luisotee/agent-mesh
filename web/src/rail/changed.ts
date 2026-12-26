@@ -35,7 +35,7 @@ export function said(s: HostState, set: SettingChanged): { line: string; full: s
   const item = (v: string) => (isPath(v) ? project(v) : v)
   /** A value of a few words; nothing for one that needs more. */
   const word = (v: JsonValue | undefined): string | undefined => {
-    const text = typeof v === 'boolean' ? (v ? t('on') : t('off')) : typeof v === 'number' ? String(v) : v === '' ? t('none') : typeof v === 'string' ? (setting.schema?.choices.includes(v) ? capital(v) : item(v)) : words(v)?.length === 0 ? t('none') : words(v)?.map(item).join(', ')
+    const text = typeof v === 'boolean' ? (v ? t('on') : t('off')) : typeof v === 'number' ? String(v) : v === '' ? t('none') : v === 'on' ? t('on') : v === 'off' ? t('off') : typeof v === 'string' ? (setting.schema?.choices.includes(v) ? tr(capital(v)) : item(v)) : words(v)?.length === 0 ? t('none') : words(v)?.map(item).join(', ')
     return text !== undefined && text.length <= SHORT ? text : undefined
   }
   const added = (from: string[], to: string[]) => to.filter((x) => !from.includes(x)).map(item).join(t(' and '))
@@ -66,7 +66,7 @@ export function said(s: HostState, set: SettingChanged): { line: string; full: s
       if (key === undefined) return undefined
       if (changed.length > 1) return t('{label}: {n} changed', { label, n: changed.length })
       let value = b[key] === undefined ? t('removed') : (word(b[key]) ?? t('changed'))
-      if (set.key === 'mode.projects' || set.key === 'pace.projects') value = capital(value)
+      if (set.key === 'mode.projects' || set.key === 'pace.projects') value = tr(capital(value))
       return isPath(key) ? t('{label} of {project}: {value}', { label: label.replace(/ by project$/, ''), project: project(key), value }) : t('{label}, {key}: {value}', { label, key, value })
     }
     if (lw && ln) {

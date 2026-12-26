@@ -65,6 +65,7 @@ class HostConnection(
 ) {
     /** Relay `auth` refusals in a row, one per route tried: the host stops when they cover every route. */
     private val relayRefusals = AtomicInteger()
+    private val pinRefusals = AtomicInteger()
     private val generation = AtomicInteger()
     private val attempt = AtomicInteger()
     private val wake = Channel<Unit>(Channel.CONFLATED)
@@ -86,6 +87,7 @@ class HostConnection(
         stop()
         attempt.set(0)
         relayRefusals.set(0)
+        pinRefusals.set(0)
         wake.tryReceive()
         start()
     }
@@ -136,6 +138,7 @@ class HostConnection(
         acked = false
         sink.log("connected to ${hello.daemonId} (instance ${hello.instanceId}, ${hello.version})")
         relayRefusals.set(0)
+        pinRefusals.set(0)
         sink.onState(ConnState.Ready(hello))
         launch { heartbeat(gen, client, daemon) }
         client.subscribe(sink.cursor()).collect { msg ->
@@ -177,9 +180,13 @@ class HostConnection(
     private fun failed(gen: Int, e: Throwable) {
         if (gen != generation.get()) return
         generation.incrementAndGet()
-        val message = describeFailure(e)
+        // The certificate's hash is for the log; the user is told what to do.
+        val changed = pinMismatch(e)?.also { sink.log(describeFailure(e)) } != null
+        val message = if (changed) t("This computer\u2019s certificate changed. Pair it again.") else describeFailure(e)
         if (relayRefusal(e)?.code != "auth") relayRefusals.set(0)
         when {
+            // Another route may still reach the certificate that was paired.
+            changed -> if (pinRefusals.incrementAndGet() >= routeCount().coerceAtLeast(1)) stopWith(ConnState.Reason.Pin, message) else retryLater(message, expected = false)
             e is ConfigError -> stopWith(ConnState.Reason.Config, message)
             e is Incompatible -> stopWith(ConnState.Reason.Incompatible, message)
             e is ApiException && e.refusedToken -> stopWith(ConnState.Reason.Auth, message)

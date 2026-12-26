@@ -371,7 +371,7 @@ private fun Routed(
             onBack = { nav.popBackStack() },
             HostActions(
                 add = { nav.navigate(Routes.ADD) }, pair = { nav.navigate(Routes.PAIR) }, edit = { nav.navigate(Routes.edit(it)) },
-                settings = { nav.navigate(Routes.hostSettings(it)) }, log = { nav.navigate(Routes.log(it)) }, browser = { nav.navigate(Routes.browser(it)) },
+                settings = { nav.navigate(Routes.hostSettings(it)) }, log = { nav.navigate(Routes.log(it)) }, browser = { nav.navigate(Routes.browser(it)) }, accounts = { nav.navigate(Routes.accounts(it)) },
             ),
         ) }
         composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.popBackStack() } } }

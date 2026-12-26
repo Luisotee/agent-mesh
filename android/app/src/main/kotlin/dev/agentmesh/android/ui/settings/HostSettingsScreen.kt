@@ -155,8 +155,8 @@ private fun valueText(s: Setting): String {
     val c = controlFor(s.schema.type, s.schema.choicesList)
     val raw = toText(c, s.value.toJson())
     if (c is Control.Chord) return if (raw.isEmpty()) t("Not bound") else displayChord(raw)
-    val t = raw.replace('\n', ' ')
-    return if (t.length > 60) t.take(59) + "…" else t
+    val line = raw.replace('\n', ' ')
+    return if (line.isBlank()) t("Not set") else if (line.length > 60) line.take(59) + "…" else line
 }
 
 @Composable

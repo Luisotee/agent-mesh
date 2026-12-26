@@ -53,6 +53,18 @@
     location.replace(`${address(tag)}${kept && `?${kept}`}${location.hash}`)
   })
 
+  // Arrows, Home and End move among the menu's languages.
+  document.addEventListener("keydown", (event) => {
+    const link = event.target.closest?.("#languages a[data-language]")
+    if (!link) return
+    const links = [...link.closest("ul").querySelectorAll("a[data-language]")]
+    const at = links.indexOf(link)
+    const to = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: links.length - 1 }[event.key]
+    if (to === undefined) return
+    event.preventDefault()
+    links[(to + links.length) % links.length].focus()
+  })
+
   // Only the English pages carry the list (scripts/prerender.mjs).
   const carried = document.currentScript.dataset.languages?.split(",")
   if (!carried || query.get("lang") === "en") return

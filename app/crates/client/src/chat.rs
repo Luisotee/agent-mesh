@@ -13,12 +13,12 @@ use tokio::time::{Instant, sleep_until};
 
 use crate::error::{Error, Result};
 use crate::host::{Host, WeakHost};
-use crate::lists::has_stopped;
-use crate::proto::{Message, PromptAgentRequest, ReadTranscriptRequest, ReadTranscriptResponse, ResumeAgentRequest, TranscriptEntry, TranscriptKind};
+use crate::lists::{has_stopped, is_lead};
+use crate::proto::{Message, PermissionAnswer, PromptAgentRequest, ReadTranscriptRequest, ReadTranscriptResponse, ResumeAgentRequest, TranscriptEntry, TranscriptKind};
 use crate::rpc::{Call, uuid};
 use crate::state::{Connection, HostState, Load, MessageKey, PackedMessage, millis};
 use crate::store::Store;
-use crate::words::capitalized;
+use crate::words::{capitalized, title_of};
 use crate::{t, tn};
 
 /// How often a chat reads on while its agent works: a reply fires no event of its own.
@@ -113,6 +113,8 @@ pub enum ItemKind {
     Tools(Vec<ToolCall>),
     /// A question the agent asked the user.
     Asked(Box<ToolCall>),
+    /// How a held prompt was answered; `name` is the agent that asked, empty in its own chat.
+    Answered { answer: Box<PermissionAnswer>, name: String },
     /// A mesh message to or from the agent.
     Message(Arc<Message>),
 }
@@ -566,7 +568,7 @@ impl Reader {
                         self.read = None;
                         self.wanted = true;
                     }
-                    let messages = !Arc::ptr_eq(&before.messages, &state.messages) || !Arc::ptr_eq(&before.waiting, &state.waiting);
+                    let messages = !Arc::ptr_eq(&before.messages, &state.messages) || !Arc::ptr_eq(&before.waiting, &state.waiting) || !Arc::ptr_eq(&before.answers, &state.answers);
                     if moved || messages {
                         self.show(&state, messages);
                     }
@@ -825,7 +827,9 @@ impl Reader {
     fn items(&mut self, state: &HostState) -> Vec<Arc<Item>> {
         let blocks = blocks(self.transcript.entries.iter().chain(&self.transcript.pending));
         let messages_known = self.shown.messages == Load::Loaded;
-        let cards = if messages_known { self.cards(state, blocks.first()) } else { Vec::new() };
+        let mut cards = if messages_known { self.cards(state, blocks.first()) } else { Vec::new() };
+        cards.extend(self.answer_rows(state, blocks.first()));
+        cards.sort_by_key(|c| c.at);
         let mut out = Vec::with_capacity(blocks.len() + cards.len());
         let mut cards = cards.into_iter().peekable();
         for block in blocks {
@@ -850,6 +854,23 @@ impl Reader {
         }
         let had: HashMap<&str, &Arc<Item>> = self.shown.items.iter().map(|i| (i.id.as_str(), i)).collect();
         out.into_iter().map(|i| had.get(i.id.as_str()).filter(|h| ****h == i).map_or_else(|| Arc::new(i.clone()), |h| (*h).clone())).collect()
+    }
+
+    /// What was allowed or denied: the agent's own prompts (a question shows in its transcript already), and in a lead's
+    /// chat those of the other agents of its runs.
+    fn answer_rows(&self, state: &HostState, first: Option<&Item>) -> Vec<Item> {
+        let from = if self.transcript.at_start || self.shown.unsupported { i64::MIN } else { first.map_or(i64::MIN, |b| b.at) };
+        let lead = state.agents.get(&self.agent).is_some_and(|a| is_lead(a));
+        let runs = std::iter::once(&self.run).chain(state.runs.values().filter(|r| r.lead_id == self.agent).map(|r| &r.id));
+        runs.filter_map(|r| state.answers.get(r))
+            .flatten()
+            .filter(|a| if a.agent_id == self.agent { a.kind != "question" } else { lead })
+            .filter(|a| millis(a.at) >= from)
+            .map(|a| {
+                let name = if a.agent_id == self.agent { String::new() } else { state.agents.get(&a.agent_id).map_or_else(|| a.agent_name.clone(), |x| title_of(state, x)) };
+                Item { id: format!("p-{}", a.id), at: millis(a.at), kind: ItemKind::Answered { answer: Box::new(a.clone()), name } }
+            })
+            .collect()
     }
 
     /// The agent's mesh messages, from where the held conversation begins; one that waits on the user, or that was asked

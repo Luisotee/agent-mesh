@@ -58,7 +58,8 @@ const REF = /^\[(?:image|file): (.+)\]$/
 /** The name a chip shows for a host path: its last part; a stored one (`i<10>-name`) has its spaces and parentheses back. */
 export function shownName(path: string): string {
   const base = path.split(/[\\/]/).pop() ?? path
-  return /^i[a-z0-9]{10}-/.test(base) ? base.replaceAll('+', ' ').replaceAll('=', '(').replaceAll(',', ')') : base
+  // What the daemon put before the name is not the user's.
+  return /^i[a-z0-9]{10}-/.test(base) ? base.slice(12).replaceAll('+', ' ').replaceAll('=', '(').replaceAll(',', ')') : base
 }
 
 /** A prompt's attachment paths (images and other files) and the rest of its text. */

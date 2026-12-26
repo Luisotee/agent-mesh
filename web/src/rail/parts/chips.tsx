@@ -1,5 +1,5 @@
 import { Brain, ChevronDown, Flame, Gauge, Gem, Hourglass, Leaf, Scale, type LucideIcon } from 'lucide-react'
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { setMode, setPace, switchAgent } from '@/actions'
 import { cliName } from '@/cli'
 import { ActionMenu } from '@/components/ui/menu'
@@ -17,12 +17,37 @@ import { ask } from '../ask'
 import { useAskOperator } from '../operator'
 import { go } from '../router'
 
+/**
+ * A row of chips says what is chosen in words while they fit; in a narrower row (a side panel open, a phone, a long
+ * language) the mode and pace keep their marks alone, then the effort too, so nothing is cut off.
+ */
+export function useFit() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = ref.current
+    if (!row) return
+    const fit = () => {
+      delete row.dataset.tight
+      for (const tight of ['1', '2']) {
+        if (row.scrollWidth <= row.clientWidth) return
+        row.dataset.tight = tight
+      }
+    }
+    const resized = new ResizeObserver(fit)
+    resized.observe(row)
+    const changed = new MutationObserver(fit)
+    changed.observe(row, { childList: true, subtree: true, characterData: true })
+    return () => (resized.disconnect(), changed.disconnect())
+  }, [])
+  return ref
+}
+
 /** One of the choices under a message box: its mark, what is chosen, and a menu of the others. */
-export function Chip({ icon, children, label, bare = false, className, ...rest }: { icon?: ReactNode; label: string; /** Only its mark, where there is no room. */ bare?: boolean } & Omit<ComponentProps<'button'>, 'aria-label'>) {
+export function Chip({ icon, children, label, bare = false, gives, className, ...rest }: { icon?: ReactNode; label: string; /** Only its mark, where there is no room. */ bare?: boolean; /** When its word leaves a row too narrow for all of them (`useFit`): first, or second. */ gives?: 1 | 2 } & Omit<ComponentProps<'button'>, 'aria-label'>) {
   return (
     <button type="button" aria-label={label} title={label} {...rest} className={cn('flex h-8 max-w-56 shrink-0 cursor-pointer items-center gap-1.5 rounded-[9px] px-2 text-[13.5px] font-medium whitespace-nowrap transition-colors hover:bg-soft disabled:pointer-events-none disabled:opacity-60 data-popup-open:bg-soft max-md:px-1.5 coarse:h-11 [&_svg]:shrink-0', className)}>
       {icon}
-      {!bare && <span className="truncate">{children}</span>}
+      {!bare && <span className={cn('truncate', gives === 1 && 'group-data-tight/chips:sr-only', gives === 2 && 'group-data-[tight=2]/chips:sr-only')}>{children}</span>}
       <ChevronDown aria-hidden className={cn('size-[13px] text-muted-foreground max-md:hidden', bare && 'hidden')} />
     </button>
   )
@@ -47,7 +72,7 @@ export function RuleChip({ of, value, onPick, disabled, bare, urgent }: { of: 'm
     <ActionMenu
       side="top"
       entries={[{ heading: of === 'mode' ? t('Mode') : t('Pace') }, ...list.map(([v, word, I]) => ({ label: tr(word), icon: <I aria-hidden className="size-4" />, checked: v === at, onSelect: () => onPick(v) }))]}
-      trigger={<Chip label={label} bare={bare} disabled={disabled} className={cn(of === 'mode' && at === 'economy' && urgent && 'text-muted-foreground')} icon={<Icon aria-hidden className="size-4 text-muted-foreground" />}><span className="max-md:sr-only">{name}</span></Chip>}
+      trigger={<Chip label={label} bare={bare} gives={1} disabled={disabled} className={cn(of === 'mode' && at === 'economy' && urgent && 'text-muted-foreground')} icon={<Icon aria-hidden className="size-4 text-muted-foreground" />}>{name}</Chip>}
     />
   )
 }
@@ -84,7 +109,7 @@ export function EffortChip({ value, efforts, shown, onPick, onOpen, disabled }: 
       side="top"
       onOpenChange={(o) => o && onOpen?.()}
       entries={[{ heading: t('Effort') }, ...efforts.map((e) => ({ label: effortLabel(e), checked: e === (value || shown), onSelect: () => onPick(e) }))]}
-      trigger={<Chip label={t('Effort: {name}', { name })} disabled={disabled} onPointerEnter={onOpen} icon={<Brain aria-hidden className="size-4 text-muted-foreground" />}>{name}</Chip>}
+      trigger={<Chip gives={2} label={t('Effort: {name}', { name })} disabled={disabled} onPointerEnter={onOpen} icon={<Brain aria-hidden className="size-4 text-muted-foreground" />}>{name}</Chip>}
     />
   )
 }

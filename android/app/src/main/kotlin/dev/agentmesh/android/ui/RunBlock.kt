@@ -1,5 +1,7 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.derive.isLead
+import dev.agentmesh.android.store.ConnState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -105,7 +107,7 @@ fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean,
         BackgroundSection(runtime, runId, openAgent, onOpen)
         BacklogSection(runtime, runId, canAct)
         if (!setup) ModeSection(runtime, runId, repo, canAct)
-        UsageSection(runtime, runId)
+        UsageSection(runtime, runId, openAgent)
         DecisionsSection(overview?.decisionsList.orEmpty(), skew)
     }
 }
@@ -193,6 +195,7 @@ private fun PipelineSection(runtime: HostRuntime, runId: String, repo: String, o
     Column(Modifier.testTag("run-now"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (o == null) {
             if (error.isNotEmpty()) Text(t("Couldn't read the run: {why}", "why" to error), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            else if (state.conn !is ConnState.Ready) Text(t("Not connected"), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             else SkeletonLines(t("Reading the run"), Modifier.padding(horizontal = 20.dp), lines = 3)
             return@Column
         }
@@ -313,7 +316,7 @@ private fun ProjectMode(name: String, value: String, canAct: Boolean, pace: Bool
 private const val COST_PAUSE_MS = 15_000L
 
 @Composable
-private fun UsageSection(runtime: HostRuntime, runId: String) {
+private fun UsageSection(runtime: HostRuntime, runId: String, agentId: String) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     var cost by remember(runtime.hostId, runId) { mutableStateOf<GetCostResponse?>(null) }
     var error by remember(runtime.hostId, runId) { mutableStateOf("") }
@@ -364,6 +367,7 @@ private fun UsageSection(runtime: HostRuntime, runId: String) {
         val c = cost
         when {
             c == null && error.isNotEmpty() -> Text(t("Couldn't read the usage: {why}", "why" to error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            c == null && runtime.state.collectAsStateWithLifecycleCompat().value.conn !is ConnState.Ready -> Text(t("Not connected"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             c == null -> SkeletonLines(t("Reading the usage"), lines = 2)
             else -> {
                 val lines = planLines(c.plansList)
@@ -371,7 +375,11 @@ private fun UsageSection(runtime: HostRuntime, runId: String) {
                 lines.forEach { PlanRow(it) }
             }
         }
-        if (holds.isNotEmpty()) HeldModels(holds, state.accounts, lifting) { lift(it) }
+        // In an agent's details, only what can hold that agent up: its own CLI. A lead's show all, since its workers may
+        // run on any.
+        val kind = state.agents[agentId]?.takeIf { !isLead(it) }?.kind
+        val mine = holds.filter { kind == null || it.kind == kind }
+        if (mine.isNotEmpty()) HeldModels(mine, state.accounts, lifting) { lift(it) }
         if (liftError.isNotEmpty()) Text(liftError, Modifier.testTag("lift-hold-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }

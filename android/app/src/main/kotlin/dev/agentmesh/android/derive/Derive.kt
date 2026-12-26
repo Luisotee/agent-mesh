@@ -108,10 +108,12 @@ enum class ExitKind { Finished, Stopped, Failed }
  * code says (the host stores a stop as exit code -1 with its reason as the detail; -1 with nothing said is a lost terminal).
  * The desktop's `exitKind`.
  */
-fun exitKind(a: Agent): ExitKind = when {
-    a.stateDetail == "lost" -> ExitKind.Failed
-    a.stateDetail == "killed" || a.stateDetail == "killed by signal" || a.stateDetail == "stopped" -> ExitKind.Stopped
-    a.exitCode == 0 -> ExitKind.Finished
+fun exitKind(a: Agent): ExitKind = exitKind(a.stateDetail, a.exitCode)
+
+fun exitKind(detail: String, code: Int): ExitKind = when {
+    detail == "lost" -> ExitKind.Failed
+    detail == "killed" || detail == "killed by signal" || detail == "stopped" -> ExitKind.Stopped
+    code == 0 -> ExitKind.Finished
     else -> ExitKind.Failed
 }
 

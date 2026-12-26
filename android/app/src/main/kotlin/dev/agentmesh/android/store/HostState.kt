@@ -31,7 +31,7 @@ sealed interface ConnState {
     /** Won't retry until asked: the host refused the token or speaks another protocol, or the route can't be used. */
     data class Stopped(val reason: Reason, val message: String) : ConnState
 
-    enum class Reason { Auth, Incompatible, Config }
+    enum class Reason { Auth, Incompatible, Config, Pin }
 }
 
 data class LogLine(val atMs: Long, val text: String)

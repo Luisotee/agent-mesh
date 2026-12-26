@@ -13,6 +13,7 @@ import type { HostRuntime } from '@/model'
 import type { Block } from '@/transcript'
 import { Action } from '../parts/bits'
 import { Toggle } from '../parts/form'
+import { shortName } from '../lists'
 import { saidAt } from '../words'
 import { say } from './state'
 
@@ -114,6 +115,8 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
   onDone: () => void
   openTerminal: () => void
 }) {
+  const { agents, runs } = host.store.getState()
+  const team = Object.values(agents).filter((a) => a.runId === agent.runId || runs[a.runId]?.leadId === agent.id)
   const app = useApp()
   const [asked, setAsked] = useState<Preview>({ entry: '' })
   const [include, setInclude] = useState(false)
@@ -259,7 +262,7 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
         )}
         {p && files && <Files p={p} include={include} onInclude={setInclude} listed={listed} onListed={() => setListed(!listed)} lead={lead} busy={busy} />}
         {p?.approximate && files && !p.filesUnavailable && <p className="text-[12.5px] text-muted-foreground">{t('Nothing was recorded as that message was sent: files go back to how the turn before left them.')}</p>}
-        {p && stays(p, files) && <p><strong>{t('Stays:')}</strong> <span className="text-muted-foreground">{stays(p, files)}</span></p>}
+        {p && stays(p, files, team) && <p><strong>{t('Stays:')}</strong> <span className="text-muted-foreground">{stays(p, files, team)}</span></p>}
         {working && <p><strong>{lead ? t('This lead is working.') : t('This agent is working.')}</strong> <span className="text-muted-foreground">{t('Going back ends its turn first.')}</span></p>}
         {failed && <div role="alert"><Amber>{failed}</Amber></div>}
         <div className="flex flex-wrap items-center gap-2">
@@ -325,15 +328,18 @@ function Files({ p, include, onInclude, listed, onListed, lead, busy }: { p: Pre
 }
 
 /** What going back leaves as it is. */
-function stays(p: PreviewRewindResponse, files: boolean): string {
+function stays(p: PreviewRewindResponse, files: boolean, agents: Agent[]): string {
+  // The host answers with agent names: they are said as the lists say them, each once.
+  const said = (names: string[]) => names.map((n) => { const a = agents.find((x) => x.name === n); return a ? shortName(a) : n }).join(', ')
+  const sentTo = p.sentTo.filter((n) => !p.workers.includes(n))
   const out: string[] = []
   if (p.commits > 0) {
     out.push(p.commitsPushed > 0
       ? tn('{n} commit ({pushed} pushed)', '{n} commits ({pushed} pushed)', p.commits, { pushed: p.commitsPushed })
       : tn('{n} commit', '{n} commits', p.commits))
   }
-  if (p.sentTo.length > 0) out.push(t('what it sent to {names}', { names: p.sentTo.join(', ') }))
-  if (p.workers.length > 0) out.push(t('the workers it started ({names})', { names: p.workers.join(', ') }))
+  if (sentTo.length > 0) out.push(t('what it sent to {names}', { names: said(sentTo) }))
+  if (p.workers.length > 0) out.push(t('the workers it started ({names})', { names: said(p.workers) }))
   if (files) out.push(t('ignored files such as .env'))
   return out.length > 0 ? `${out.join(', ')}.` : ''
 }

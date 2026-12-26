@@ -23,7 +23,7 @@ const PAUSE = 3000
 interface Read { progress?: GetAgentProgressResponse; lines: string[]; seen: string }
 const seenOf = (a: Agent) => `${a.state}/${a.lastActivity?.seconds}/${a.lastActivity?.nanos}`
 const first = (t: string) => t.split('\n').map((l) => l.trim()).find(Boolean)?.slice(0, 160)
-const lineOf = (e: TranscriptEntry) => (e.kind === TranscriptKind.TOOL_CALL ? deedLine(e.tool, e.toolInput) : e.kind === TranscriptKind.ASSISTANT ? first(e.text) : undefined)
+const lineOf = (e: TranscriptEntry) => (e.kind === TranscriptKind.TOOL_CALL ? deedLine(e.tool, e.toolInput) : e.kind === TranscriptKind.ASSISTANT ? first(e.text)?.replace(/^#+ /, '').replace(/\*\*|`/g, '') : undefined)
 
 /** Reads the agents at work, and those that did something since they were last read, for as long as the panel is open. */
 function useReads(at: HostLists, agents: Agent[]): Record<string, Read> {

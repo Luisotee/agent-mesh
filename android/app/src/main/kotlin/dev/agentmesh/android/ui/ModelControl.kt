@@ -239,7 +239,7 @@ internal fun ModelSheet(
                 },
             ) { key ->
                 val c = shown?.firstOrNull { it.kind == key }
-                if (c == null || shown.size < 2) FirstPage(onOperator, title, note, shown, kind, model, effort, automatic, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, accounts, account, onAccount, onDismiss) { page = it }
+                if (c == null || shown.size < 2) FirstPage(onOperator, title, note, shown, offline, kind, model, effort, automatic, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, accounts, account, onAccount, onDismiss) { page = it }
                 else SecondPage(c, kind, model, automatic, enabled, onModel, onBack = { page = null })
             }
             if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp).testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -254,7 +254,7 @@ internal fun ModelSheet(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FirstPage(
-    onOperator: ((String) -> Unit)?, title: String, note: String, clis: List<CliModels>?, kind: String, model: String, effort: String, automatic: Boolean,
+    onOperator: ((String) -> Unit)?, title: String, note: String, clis: List<CliModels>?, offline: Boolean, kind: String, model: String, effort: String, automatic: Boolean,
     enabled: Boolean, onModel: (String, String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)?,
     typing: Boolean, setTyping: (Boolean) -> Unit, other: String, setOther: (String) -> Unit,
     accounts: List<Account>, account: String, onAccount: ((String) -> Unit)?, onDismiss: () -> Unit, openCli: (String) -> Unit,
@@ -265,7 +265,8 @@ private fun FirstPage(
         if (note.isNotEmpty()) Text(note, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             when {
-                clis == null -> item { SkeletonRows(t("Reading the models"), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), rows = 4) }
+                // Offline, the line under the list says why there is nothing to read.
+                clis == null -> if (!offline) item { SkeletonRows(t("Reading the models"), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), rows = 4) }
                 clis.isEmpty() -> item { Text(t("No CLI can start an agent here."), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 clis.size == 1 -> {
                     item { GroupLabel(t("Model")) }
@@ -320,9 +321,9 @@ private fun FirstPage(
                 item { GroupLabel(t("Effort")) }
                 item {
                     FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (automatic) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text(if (autoEffort.isNotEmpty()) t("Default, {effort}", "effort" to effortLabel(autoEffort)) else t("Default")) }, modifier = Modifier.testTag("effort-default"))
+                        if (automatic) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, leadingIcon = chosenMark(effort.isEmpty()), label = { Text(if (autoEffort.isNotEmpty()) t("Default, {effort}", "effort" to effortLabel(autoEffort)) else t("Default")) }, modifier = Modifier.testTag("effort-default"))
                         efforts.forEach { e ->
-                            FilterChip(selected = effort == e, onClick = { onEffort(e) }, enabled = enabled && (automatic || effort != e), label = { Text(effortLabel(e)) }, modifier = Modifier.testTag("effort-$e"))
+                            FilterChip(selected = effort == e, onClick = { if (automatic || effort != e) onEffort(e) }, enabled = enabled, leadingIcon = chosenMark(effort == e), label = { Text(effortLabel(e)) }, modifier = Modifier.testTag("effort-$e"))
                         }
                     }
                 }
@@ -336,7 +337,7 @@ private fun FirstPage(
                         FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             own.forEach { a ->
                                 FilterChip(
-                                    selected = account == a.id, onClick = { onAccount(a.id) }, enabled = enabled && account != a.id,
+                                    selected = account == a.id, onClick = { if (account != a.id) onAccount(a.id) }, enabled = enabled, leadingIcon = chosenMark(account == a.id),
                                     label = { Text(if (a.id.isEmpty()) t("Default") else a.name) },
                                     modifier = Modifier.testTag("account-${a.id.ifEmpty { "default" }}"),
                                 )
@@ -413,3 +414,6 @@ private fun ChoiceRow(text: String, hint: String, vendor: Vendor?, checked: Bool
         if (checked) Icon(Lucide.Check, t("Chosen"), Modifier.size(18.dp))
     }
 }
+
+/** The check on the chip that is chosen. */
+private fun chosenMark(chosen: Boolean): (@Composable () -> Unit)? = if (chosen) ({ Icon(Lucide.Check, null, Modifier.size(16.dp)) }) else null

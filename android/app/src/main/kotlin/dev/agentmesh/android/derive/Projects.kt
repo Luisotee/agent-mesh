@@ -165,12 +165,12 @@ private fun unarchived(nodes: List<TreeNode>): List<TreeNode> = nodes.flatMap { 
 private class Split(val helpers: List<Agent>, val workers: List<WorkerRow>, val ended: List<Agent>)
 
 /** A tree node's workers and helpers: read-only agents fold into the agent above them, at any depth under it. */
-private fun split(nodes: List<TreeNode>, leadRepo: String, shown: (Agent) -> Boolean, gone: (Agent) -> Boolean, agents: Map<String, Agent>): Split {
+private fun split(nodes: List<TreeNode>, leadRepo: String, shown: (Agent) -> Boolean, gone: (Agent) -> Boolean, agents: Map<String, Agent>, waiting: Set<String>): Split {
     val helpers = ArrayList<Agent>()
     val workers = ArrayList<WorkerRow>()
     val ended = ArrayList<Agent>()
     for (n in unarchived(nodes)) {
-        val under = split(n.children, leadRepo, shown, gone, agents)
+        val under = split(n.children, leadRepo, shown, gone, agents, waiting)
         ended.addAll(under.ended)
         // An agent the drawer keeps out goes to the fold or nowhere (a retired helper or planner), and what it started stays in its place.
         if (!shown(n.agent)) {
@@ -179,7 +179,13 @@ private fun split(nodes: List<TreeNode>, leadRepo: String, shown: (Agent) -> Boo
             workers.addAll(under.workers)
             continue
         }
-        if (helper(n.agent) || isStandbyPlanner(n.agent, agents)) {
+        // A standby planner's builder carries the row; its chat is reached from the builder's details.
+        if (isStandbyPlanner(n.agent, agents) && n.agent.id !in waiting) {
+            helpers.addAll(under.helpers)
+            helpers.addAll(flat(under.workers))
+            continue
+        }
+        if (helper(n.agent)) {
             // Whatever a read-only agent started folds in with it.
             helpers.add(n.agent)
             helpers.addAll(under.helpers)
@@ -216,7 +222,7 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
         fun List<TreeNode>.root() = firstOrNull { it.agent.role == AgentRole.AGENT_ROLE_ROOT }
         val lead = roots.root() ?: t.roots.root() ?: roots.firstOrNull() ?: t.roots.firstOrNull()
         val rest = (if (lead?.agent?.archived == true) unarchived(t.roots.filter { it !== lead }) else roots).filter { it !== lead }
-        val parts = split(lead?.children.orEmpty() + rest, lead?.agent?.repo.orEmpty(), shown, if (hideEnded) { a -> retired(a) && (helper(a) || a.executorId.isNotEmpty()) } else { _ -> false }, h.agents)
+        val parts = split(lead?.children.orEmpty() + rest, lead?.agent?.repo.orEmpty(), shown, if (hideEnded) { a -> retired(a) && (helper(a) || a.executorId.isNotEmpty()) } else { _ -> false }, h.agents, h.waiting)
         val base = LeadRow(h.hostId, t.run, lead?.agent, parts.helpers, parts.workers, parts.ended, emptySet(), 0, 0, 0, false)
         val all = base.agents()
         val ledBy = if (t.run.leadId.isEmpty()) null else h.agents[t.run.leadId]
@@ -243,7 +249,11 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
 }
 
 /** The run [agentId] belongs to as a lead row (its lead, workers and folded helpers), for the agent screen's strip; null when it is in none. */
-fun leadRowOf(h: SidebarHost, agentId: String): LeadRow? = leadRows(h).firstOrNull { r -> r.agents().any { it.id == agentId } }
+fun leadRowOf(h: SidebarHost, agentId: String): LeadRow? {
+    val rows = leadRows(h)
+    // A standby planner is in no row: its run's is the one.
+    return rows.firstOrNull { r -> r.agents().any { it.id == agentId } } ?: rows.firstOrNull { it.run.id == h.agents[agentId]?.runId }
+}
 
 /**
  * The projects of every host: pinned first (in pin order), then by the start of the newest run, then by name: nothing here

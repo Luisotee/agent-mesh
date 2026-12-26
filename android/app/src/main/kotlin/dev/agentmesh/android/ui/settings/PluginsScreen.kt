@@ -108,7 +108,7 @@ fun PluginsScreen(runtime: HostRuntime, onBack: () -> Unit) {
             } else {
                 item(key = "head") { SectionHeader(t("Installed ({n})", "n" to list.size)) }
                 items(list, key = { it.name }) { p ->
-                    Row(Modifier.fillMaxWidth().padding(start = 20.dp).testTag("plugin-${p.name}"), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = if (p.builtin) 20.dp else 0.dp).testTag("plugin-${p.name}"), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                             Text(p.name, style = MaterialTheme.typography.bodyLarge)
                             if (p.description.isNotEmpty()) Text(p.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

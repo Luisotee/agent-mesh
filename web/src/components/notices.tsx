@@ -10,7 +10,7 @@ export function Notices() {
   const rows = useAppState((s) => s.notices)
   if (rows.length === 0) return null
   return (
-    <div role="region" aria-label={t('Notices')} className="pointer-events-none fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-sm:top-[max(0.75rem,env(safe-area-inset-top))] max-sm:right-3 max-sm:bottom-auto max-sm:left-3">
+    <div role="region" aria-label={t('Notices')} className="pointer-events-none fixed bottom-4 left-4 z-50 md:left-[134px] flex flex-col gap-2 max-sm:top-[max(0.75rem,env(safe-area-inset-top))] max-sm:right-3 max-sm:bottom-auto max-sm:left-3">
       {rows.map((n) => (
         <div key={n.id} role={n.tone === 'error' ? 'alert' : 'status'} className={cn('pointer-events-auto flex w-80 items-start max-sm:w-full gap-2 rounded-lg border bg-popover p-3 text-[13px] shadow-lg', n.tone === 'error' && 'border-destructive/50')}>
           <p className={cn('min-w-0 flex-1 break-words', n.tone === 'error' && 'text-destructive')}>{n.text}</p>

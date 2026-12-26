@@ -22,7 +22,7 @@ import { chatKeys, sendNowEffect, sendNowKinds } from '@/prefs'
 import { promptsFor } from '@/prompts'
 import { addPrompt, dropPrompt } from '@/store'
 import { Attached } from '../parts/attached'
-import { AgentChips, RunRules } from '../parts/chips'
+import { AgentChips, RunRules, useFit } from '../parts/chips'
 import { Action, IconButton } from '../parts/bits'
 import { Ring } from '../shell/limits'
 import { say, type Dropper } from './state'
@@ -309,6 +309,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
     : working
       ? t('Sent when its turn ends')
       : t('Enter sends')
+  const chips = useFit()
   return (
     <form
       aria-label={t("Message")}
@@ -384,7 +385,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
           }}
         />
         <div role="toolbar" aria-label={t("Message tools")} className="flex items-center gap-0.5 p-2 pt-0">
-          <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+          <div ref={chips} className="group/chips flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
             <AgentChips host={host} agent={agent} disabled={readOnly || gone || adopted} />
             {run && !agent.plain && !operator && <RunRules host={host} runId={run.id} disabled={readOnly || gone} />}
           </div>

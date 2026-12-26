@@ -337,7 +337,8 @@ private fun gapsOf(u: GetUsageResponse, cli: String, account: String, lines: Lis
     val named = when (g.window) { "5h" -> Regex("five|hour|\\b5h"); "week" -> Regex("week|seven"); else -> Regex("month") }
     g.cli == cli && g.account == account && lines.none { !it.minor && named.containsMatchIn("${it.label} ${it.title}".lowercase()) }
 }.joinToString(" · ") {
-    val window = when (it.window) { "5h" -> t("5 hours"); "week" -> t("Week"); "month" -> t("Month"); else -> it.window }
+    // The same words as the bars'.
+    val window = when (it.window) { "week" -> "7d"; "month" -> t("Month"); else -> it.window }
     val why = when (it.reason) {
         UsageGapReason.USAGE_GAP_REASON_NO_LIMIT -> t("no limit")
         UsageGapReason.USAGE_GAP_REASON_OFF -> t("off now")
@@ -413,9 +414,9 @@ fun holdModel(h: HoldRow): String {
         "opencode-go/*" -> t("every OpenCode Go model")
         "*" -> t("every model")
         "denied" -> t("every model (access denied)")
-        else -> h.model
+        else -> modelLabel(h.model)
     }
-    return t("{kind} {model}", "kind" to h.kind, "model" to model)
+    return t("{kind} {model}", "kind" to cliName(h.kind), "model" to model)
 }
 
 /** When a window resets, as a span from [nowMs] ("resets in 2 h 10 min") within a day, else the day and time. */

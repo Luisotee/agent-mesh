@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.messages
 
+import dev.agentmesh.gen.agentmesh.v1.ActorClass
 import dev.agentmesh.android.ui.motionSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -83,6 +84,14 @@ fun askedWhy(m: Message): String? {
 fun messageWords(m: Message, viewing: String, name: (id: String, name: String) -> String): String {
     val mine = m.from.id == viewing
     val who = if (mine) name(m.toId, m.toName) else name(m.from.id, m.from.name)
+    // A device is the user's own: its name ("local") says nothing to them.
+    if (!mine && m.from.class_ == ActorClass.ACTOR_CLASS_DEVICE) return when (m.type) {
+        MessageType.MESSAGE_TYPE_ANSWER -> t("You answered")
+        MessageType.MESSAGE_TYPE_TASK -> t("You sent a task")
+        MessageType.MESSAGE_TYPE_PLAN -> t("You sent a plan")
+        MessageType.MESSAGE_TYPE_QUESTION -> t("You sent a question")
+        else -> t("You sent a message")
+    }
     return when (m.type) {
         MessageType.MESSAGE_TYPE_ANSWER -> if (mine) t("Answered {who}", "who" to who) else t("{who} answered", "who" to who)
         MessageType.MESSAGE_TYPE_DONE -> if (mine) t("Reported to {who}", "who" to who) else t("{who} is done", "who" to who)

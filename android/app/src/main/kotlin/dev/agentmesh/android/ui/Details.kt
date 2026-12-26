@@ -98,6 +98,8 @@ fun DetailsSheet(
                 fun act(text: String, icon: ImageVector, tag: String, onClick: () -> Unit) =
                     AssistChip(onClick, { Text(text) }, Modifier.testTag(tag), leadingIcon = { Icon(icon, null, Modifier.size(16.dp)) })
                 act(t("Send a message"), Lucide.Send, "details-send") { if (!panel) onDismiss(); onSend() }
+                // A builder's planner has no row of its own while it stands by.
+                state.agents.values.firstOrNull { it.executorId == agent.id }?.let { p -> act(t("Planner\u2019s chat"), Lucide.MessageSquare, "details-planner") { if (!panel) onDismiss(); onOpen(p) } }
                 if (live && agent.adoptedPid == 0) act(t("Launch options"), Lucide.SlidersHorizontal, "details-launch") { options = true }
                 if (isLead(agent) && run != null && !run.setup && !ledElsewhere && run.status == RunStatus.RUN_STATUS_OPEN)
                     act(t("Hand over"), Lucide.Workflow, "details-hand-over") { action = AgentAction.HandOver(agent.runId, runTitle) }

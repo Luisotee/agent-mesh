@@ -21,7 +21,7 @@ import dev.agentmesh.gen.agentmesh.v1.RunOverview
 val CHANGE_STEPS = listOf(en("Plan"), en("Build"), en("Review"), en("Checks"), en("Merged"))
 
 /** The shorter road of a worker with no pull request (research, a question): it works, reports, and is done. */
-val WORK_STEPS = listOf(en("Working"), en("Report"), en("Done"))
+val WORK_STEPS = listOf(en("Work"), en("Report"), en("Done"))
 
 private const val PLAN = 0
 private const val BUILD = 1

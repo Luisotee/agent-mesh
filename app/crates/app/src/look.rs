@@ -2,7 +2,7 @@
 //! the icon and colour each thing keeps, and what an agent's state shows as.
 
 use agent_mesh_client::HostState;
-use agent_mesh_client::lists::{AgentView, Ask, Bucket, Group, Lead, Lists, Project, Stage};
+use agent_mesh_client::lists::{AgentView, Ask, Bucket, Exit, Group, Lead, Lists, Project, Stage, exit_of};
 use agent_mesh_client::models::{Vendor, choice_label, cli_name};
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
 use agent_mesh_client::t;
@@ -243,7 +243,13 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
         _ if view.is_some_and(|v| v.cut_short) => Badge::Stopped,
         (_, AgentState::Limited) => Badge::Pause,
         (Some(Bucket::Failed), _) => Badge::Failed,
-        (Some(Bucket::Done), _) => Badge::Done,
+        // An ended agent's bucket is Done however it ended: the word beside it says which (`last_word`).
+        (Some(Bucket::Done), state) => match (state == AgentState::Exited).then(|| exit_of(agent)) {
+            _ if view.is_some_and(|v| v.stage == Some(Stage::Failed)) => Badge::Failed,
+            Some(Exit::Failed) => Badge::Failed,
+            Some(Exit::Stopped) => Badge::Stopped,
+            _ => Badge::Done,
+        },
         (Some(Bucket::Later), _) => Badge::Later,
         // A lead that is idle is never tucked away: it asks to be given the next thing or retired.
         (Some(Bucket::Idle), _) if lead => Badge::Idle,

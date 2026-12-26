@@ -16,7 +16,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
-use gpui_kit::component::text::TextView;
+use gpui_kit::component::clipboard::Clipboard;
+use gpui_kit::component::text::{TextView, TextViewStyle};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -337,6 +338,18 @@ pub trait Tip: InteractiveElement + Sized {
 
 impl<E: InteractiveElement> Tip for E {}
 
+/// A tooltip that starts at `left` at least, whatever the pointer is over: beside a rail, not on the tiles under it.
+pub fn tip_from<E: InteractiveElement>(mut el: E, left: f32, text: SharedString) -> E {
+    el.interactivity().tooltip(move |window, cx| {
+        if window.context_stack().iter().any(|c| c.contains("PopupMenu")) {
+            return cx.new(|_| Empty).into();
+        }
+        let room = (px(left) - window.mouse_position().x).max(px(0.));
+        Tooltip::new(text.clone()).max_w(px(TIP)).ml(room).build(window, cx)
+    });
+    el
+}
+
 /// The tooltip's view; nothing while a menu is open, which the tooltip of its own button would cover.
 fn tooltip(text: SharedString, window: &mut Window, cx: &mut App) -> AnyView {
     if window.context_stack().iter().any(|c| c.contains("PopupMenu")) {
@@ -594,10 +607,17 @@ pub fn hovered_link() -> Option<SharedString> {
 
 /// Markdown an agent or the user wrote. Its links open only as web links: never a file or an app's own scheme.
 pub fn markdown(id: impl Into<SharedString>, text: impl Into<SharedString>) -> TextView {
-    TextView::markdown(id.into(), text.into()).selectable(true).on_link_hover(|url, _, _| HOVERED_LINK.set(url.cloned())).on_link_click(|url, event, _, cx| {
-        let primary = !matches!(event, ClickEvent::Mouse(c) if c.up.button == MouseButton::Right);
-        if primary && is_web_link(url) {
-            cx.open_url(url);
-        }
-    })
+    // A column beside the code for its copy button, so the button covers none of it.
+    let code = StyleRefinement::default().pr(px(44.));
+    TextView::markdown(id.into(), text.into())
+        .style(TextViewStyle::default().code_block(code))
+        .code_block_actions(|block, _, _| Clipboard::new("copy").value(block.code()))
+        .selectable(true)
+        .on_link_hover(|url, _, _| HOVERED_LINK.set(url.cloned()))
+        .on_link_click(|url, event, _, cx| {
+            let primary = !matches!(event, ClickEvent::Mouse(c) if c.up.button == MouseButton::Right);
+            if primary && is_web_link(url) {
+                cx.open_url(url);
+            }
+        })
 }
