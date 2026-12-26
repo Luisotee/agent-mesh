@@ -138,6 +138,8 @@ func ReadInfo(stateDir string) (Info, error) { return statedir.ReadInfo(stateDir
 
 // Daemon is a running meshd.
 type Daemon struct {
+	cliPaths   sync.Map // CLI name -> cliPath (lookUpCLI)
+	briefParts sync.Map // key -> *helloPart[briefReading[…]] (briefPart)
 	agentmeshv1connect.UnimplementedMeshServiceHandler
 	agentmeshv1connect.UnimplementedPairingServiceHandler
 

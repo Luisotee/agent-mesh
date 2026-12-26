@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -189,12 +190,23 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 	if isRoot {
 		out = append(out, d.modeLine(r, run.Id)...)
 		out = append(out, d.paceLines(ctx)...)
-		out = append(out, d.pickLines(ctx, r, run.Id)...)
+		// The two slow ones are read side by side: the model picks look into every CLI, and the week's tokens into
+		// every transcript.
+		var picks, week briefReading[[]string]
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			picks = briefPart(ctx, d, "picks "+run.Id, func(ctx context.Context) []string {
+				return d.pickLines(ctx, d.store.Read(ctx), run.Id)
+			})
+		})
+		wg.Go(func() { week = briefPart(ctx, d, "week's tokens", d.weekWorkLines) })
+		wg.Wait()
+		out = append(out, briefLines(d, picks, "current picks: not worked out in time: `mesh route --job <job>` says each")...)
 		out = append(out, d.routingFacts(r)...)
 		out = append(out, d.exclusiveHeldLines(r)...)
 		out = append(out, d.localHoldLines(r)...)
 		out = append(out, d.profileLines(r)...)
-		out = append(out, d.weekWorkLines(ctx)...)
+		out = append(out, briefLines(d, week, "this week's tokens: not counted in time: `mesh cost --since 7d`")...)
 		out = append(out, d.reviewerRecord(r)...)
 	} else { // a worker's (or a device's view of one) brief names the mode in one line; the root gets what it means above
 		mode, source := d.modeFor(r, run.Id, "")
@@ -245,7 +257,13 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			}
 		}
 	}
-	prRows := d.briefPRs(ctx, r, run.Id, agents)
+	reports, err := reportsOf(r, run.Id)
+	if err != nil {
+		return "", err
+	}
+	prs := briefPart(ctx, d, "PRs "+run.Id, func(ctx context.Context) map[string]string {
+		return d.briefPRTexts(ctx, run.Id, agents, reports)
+	})
 	for _, a := range agents {
 		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 			continue
@@ -271,25 +289,9 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			}
 		}
 		var kind v1.MessageType
-		if row := prRows[a.Id]; row != nil {
-			rep, err := lastReport(r, a)
-			if err != nil {
-				return "", err
-			}
-			if t := prText(row, rep != nil && rep.Type == v1.MessageType_MESSAGE_TYPE_DONE); t != "" {
-				line += "; " + t
-			}
-			if rep != nil && rep.Type == v1.MessageType_MESSAGE_TYPE_DONE {
-				if w := d.reviewWord(ctx, r, a); w != "" {
-					line += "; reviews: " + w
-				}
-			}
-		}
+		line += prs.value[a.Id]
 		if a.State != v1.AgentState_AGENT_STATE_EXITED && a.State != v1.AgentState_AGENT_STATE_RETIRED {
-			rep, err := lastReport(r, a)
-			if err != nil {
-				return "", err
-			}
+			rep := reports(a)
 			// A plan or question waits until it is answered or closed in the `waiting` table (a hand-over closes
 			// it); a done or failed until the root has read it (what it does next is in its notes, which the reset
 			// made it write).
@@ -345,6 +347,13 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		lines[i] = rw.line
 	}
 	out = append(out, "", "## agents (mesh agents)")
+	switch {
+	case len(lines) == 0:
+	case prs.at.IsZero():
+		out = append(out, "PRs and reviews not read in time: `mesh prs`")
+	case d.now().Sub(prs.at) > time.Minute:
+		out = append(out, "PRs and reviews as read "+ago(d.now().Sub(prs.at))+" ago (`mesh prs`)")
+	}
 	if len(lines) == 0 {
 		lines = []string{"none"}
 	}
