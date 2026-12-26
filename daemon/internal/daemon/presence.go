@@ -43,6 +43,9 @@ func (d *Daemon) SetPresence(ctx context.Context, req *connect.Request[v1.SetPre
 	}
 	if d.push != nil {
 		d.push.setPresent(actor.Id, req.Msg.Present)
+		if req.Msg.Present {
+			d.push.seenNow(context.WithoutCancel(ctx), actor.Id)
+		}
 	}
 	return connect.NewResponse(&v1.SetPresenceResponse{}), nil
 }
@@ -60,6 +63,41 @@ func (p *pusher) setPresent(device string, present bool) {
 	}
 	p.holdMu.Unlock()
 	p.review()
+}
+
+func (p *pusher) seeLater(device, agent string, seq int64) {
+	p.holdMu.Lock()
+	defer p.holdMu.Unlock()
+	if p.seenAsks == nil || len(p.seenAsks) >= maxSpawned {
+		p.seenAsks = map[string]map[string]int64{}
+	}
+	if p.seenAsks[device] == nil {
+		p.seenAsks[device] = map[string]int64{}
+	}
+	p.seenAsks[device][agent] = seq
+}
+
+// seenNow takes off the phones what a device saw before it said someone is at it, if that is still what is up.
+func (p *pusher) seenNow(ctx context.Context, device string) {
+	p.holdMu.Lock()
+	saw := p.seenAsks[device]
+	delete(p.seenAsks, device)
+	p.holdMu.Unlock()
+	if len(saw) == 0 || p.phoneWhenPresent() {
+		return
+	}
+	for agent, seq := range saw {
+		p.waitMu.Lock()
+		last := p.pushed[agent]
+		same := last.asks && last.pl.Seq == seq
+		if same {
+			p.pushed[agent] = upPush{asks: true}
+		}
+		p.waitMu.Unlock()
+		if same {
+			p.rehold(ctx, agent, last.pl, device)
+		}
+	}
 }
 
 // disconnected shortens a device's presence to the grace: its app closed or lost the host.

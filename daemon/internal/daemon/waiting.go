@@ -175,5 +175,14 @@ func (d *Daemon) ListWaiting(ctx context.Context, req *connect.Request[v1.ListWa
 	}
 	out.Waiting = append(out.Waiting, prompts...)
 	out.Waiting = append(out.Waiting, mergeable...)
+	told, err := r.AskedNotices()
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range out.Waiting {
+		if w.ForUser {
+			w.NoticeSeq = told[w.AgentId]
+		}
+	}
 	return connect.NewResponse(out), nil
 }

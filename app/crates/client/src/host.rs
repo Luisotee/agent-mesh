@@ -1,6 +1,6 @@
 //! One host the app knows: its state, kept by one task that alone writes it, and the calls that act on it.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -55,6 +55,8 @@ const MESSAGE_RETRIES: u32 = 5;
 const MESSAGE_PAGE: i32 = 500;
 /// How many of the log's last events are read for what happened before the app was opened: a night of a busy host.
 const HISTORY: i64 = 20_000;
+/// How long before a notice already told as seen is told again.
+const SEEN_AGAIN: Duration = Duration::from_secs(60);
 /// The log has no more of them when nothing comes for this long.
 const HISTORY_IDLE: Duration = Duration::from_secs(3);
 /// An event older than this wasn't "just now": history replayed after a reconnect doesn't notify.
@@ -89,7 +91,7 @@ struct Inner {
     /// A change of the backlog made here.
     backlog: Notify,
     /// The notices the host was told are seen.
-    seen: Mutex<HashSet<i64>>,
+    seen: Mutex<HashMap<i64, std::time::Instant>>,
     stop: [AbortHandle; 2],
 }
 
@@ -299,9 +301,11 @@ impl Host {
     /// unread list is told nothing.
     pub fn mark_seen(&self, mut seqs: Vec<i64>) {
         {
-            // Each once.
+            // Told again after a while: a question comes back to the phone when the user leaves it unanswered.
             let mut seen = self.0.seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            seqs.retain(|seq| seen.insert(*seq));
+            let now = std::time::Instant::now();
+            seqs.retain(|seq| *seq > 0 && seen.get(seq).is_none_or(|at| now.duration_since(*at) >= SEEN_AGAIN));
+            seen.extend(seqs.iter().map(|seq| (*seq, now)));
         }
         if !seqs.is_empty() && self.watch().borrow().keeps_unread {
             self.send_mark(MarkReadRequest { seen: seqs, ..Default::default() });
@@ -729,6 +733,8 @@ impl Keeper {
     fn after_event(&mut self, e: &crate::proto::Event) {
         let soon = |k: &mut Self, r| k.timers.within(Due::Read(r), PAUSE);
         match &e.payload {
+            // A waiting row names the notice that told of it, which follows what made it wait.
+            Some(Payload::UserNotice(n)) if n.notify => soon(self, Reading::Waiting),
             Some(Payload::MessageSent(p)) => match p.message.as_ref().map(|m| m.r#type()) {
                 Some(MessageType::Plan | MessageType::Question | MessageType::Answer) => {
                     soon(self, Reading::Waiting);

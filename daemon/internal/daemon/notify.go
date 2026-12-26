@@ -588,6 +588,9 @@ func (d *Daemon) record(ctx context.Context, runID string, n *notice.Notice) (in
 		if err == nil {
 			err = keepUnread(tx, ev, n, kept)
 		}
+		if err == nil && n.ForUser && n.AgentID != "" && (asksUser(n.Kind) || n.Kind == notice.Ready) {
+			err = tx.PutAsked(n.AgentID, ev.Seq)
+		}
 		if err != nil || n.NewsOn == "" {
 			return err
 		}

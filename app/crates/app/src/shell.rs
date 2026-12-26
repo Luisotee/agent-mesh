@@ -13,7 +13,7 @@ use crate::motion::{self, Acts};
 use agent_mesh_client::launch::Upload;
 use agent_mesh_client::lists::{LOOKS, Lead};
 use agent_mesh_client::prompts::{Answers, Form};
-use agent_mesh_client::proto::{Agent, CliModels, StartSetupResponse};
+use agent_mesh_client::proto::{Agent, CliModels, StartSetupResponse, Waiting};
 use agent_mesh_client::words::repo_name;
 use agent_mesh_client::{Client, Host, HostState, lang};
 use gpui_kit::assets::IconName;
@@ -455,6 +455,12 @@ impl Shell {
         }
         let Some(slot) = self.slot() else { return };
         let state = &slot.state;
+        // What waits on the user in the chat on screen is seen, when they are at it: the phone's notification goes.
+        if self.client.touched_within(HERE) && self.nav.page == Page::Chat {
+            let (run, agent) = (self.chat_of_lead(), self.nav.agent.as_deref());
+            let here = |w: &&Waiting| w.for_user && run.map_or(agent == Some(w.agent_id.as_str()), |run| w.run_id == run);
+            slot.host.mark_seen(state.waiting.iter().filter(here).map(|w| w.notice_seq).collect());
+        }
         if let Some(run) = self.chat_of_lead() {
             let Some(had) = state.runs.get(run) else { return };
             let of_run = |agent: &str| state.agents.get(agent).is_some_and(|a| a.run_id == run);

@@ -57,14 +57,17 @@ if (typeof window !== 'undefined')
   for (const event of ['pointermove', 'pointerdown', 'keydown', 'wheel'])
     window.addEventListener(event, () => ((touched = performance.now()), seeCards()), { capture: true, passive: true })
 
-const seen = new Set<string>() // lang:ok: generic type
-/** Tells the hosts which of these notices the user has seen, each once. */
+// When each was told: told again later, as a question comes back to the phone when the user leaves it unanswered.
+const seen = new Map<string, number>() // lang:ok: generic type
+const AGAIN = 60_000
+/** Tells the hosts which of these notices the user has seen; 0 is none. */
 export function see(host: HostRuntime, seqs: bigint[]): void {
   // A host that keeps no unread list knows nothing of seeing.
   if (!host.store.getState().unread) return
-  const fresh = seqs.filter((q) => !seen.has(`${host.info.id}/${q}`))
+  const now = performance.now()
+  const fresh = seqs.filter((q) => q > 0n && now - (seen.get(`${host.info.id}/${q}`) ?? -AGAIN) >= AGAIN)
   if (fresh.length === 0) return
-  fresh.forEach((q) => seen.add(`${host.info.id}/${q}`))
+  fresh.forEach((q) => seen.set(`${host.info.id}/${q}`, now))
   markSeen(host.client, fresh).catch(() => fresh.forEach((q) => seen.delete(`${host.info.id}/${q}`)))
 }
 function seeCards(): void {

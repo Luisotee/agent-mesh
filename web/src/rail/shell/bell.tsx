@@ -9,7 +9,7 @@ import { repoName } from '@/derive'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { news } from '@/store'
-import { asks, bellOf, readNotices, type Bell, type Line } from '../bell'
+import { bellOf, readNotices, type Bell, type Line } from '../bell'
 import { bellOpen, see } from '../cards'
 import type { Project } from '../lists'
 import { IconButton } from '../parts/bits'
@@ -138,15 +138,13 @@ function Panel({ close, title }: { close: () => void; title: React.ReactNode }) 
     clear(atClose.current.all, atClose.current.unfolded)
     tell()
   }, [])
-  const seen = [...bell.waiting, ...bell.fresh].map((l) => `${l.key}.${l.seqs.join()}`).join()
+  // What waits carries its notice's number, so one that came before the app was opened is seen too.
+  const asked = all.map(({ host }) => host.store.getState().waiting.filter((w) => w.forUser).map((w) => w.noticeSeq))
+  const seen = [...[...bell.waiting, ...bell.fresh].map((l) => `${l.key}.${l.seqs.join()}`), ...asked].join()
   useEffect(() => {
     readAnswers(all, bell)
     // What is in view here was seen: the phone's notification of it goes.
-    for (const { host, lists } of all) {
-      const s = host.store.getState()
-      const asking = s.activity.filter((i) => lists.asking.has(i.notice.agentId) && asks(lists.asking, i.notice.kind, i.notice.agentId)).map((i) => i.seq)
-      see(host, [...asking, ...bell.fresh.filter((l) => l.host === host.info.id).flatMap((l) => l.seqs)])
-    }
+    all.forEach(({ host }, i) => see(host, [...asked[i]!, ...bell.fresh.filter((l) => l.host === host.info.id).flatMap((l) => l.seqs)]))
   }, [seen])
   const projects = everyProject(all)
   const keys = (e: KeyboardEvent) => {

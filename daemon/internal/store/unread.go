@@ -85,3 +85,28 @@ func (t *Tx) dropUnread(where string, args ...any) ([]droppedNotice, error) {
 	}
 	return out, rows.Err()
 }
+
+// PutAsked keeps the number of the notice that last told the user of what an agent waits on them for.
+func (t *Tx) PutAsked(agentID string, seq int64) error {
+	_, err := t.tx.ExecContext(t.ctx, `INSERT OR REPLACE INTO asked_notices (agent_id, seq) VALUES (?, ?)`, agentID, seq)
+	return err
+}
+
+// AskedNotices is each agent's latest such notice.
+func (r Reader) AskedNotices() (map[string]int64, error) {
+	rows, err := r.q.QueryContext(r.ctx, `SELECT agent_id, seq FROM asked_notices`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var id string
+		var seq int64
+		if err := rows.Scan(&id, &seq); err != nil {
+			return nil, err
+		}
+		out[id] = seq
+	}
+	return out, rows.Err()
+}

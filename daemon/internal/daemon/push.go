@@ -131,7 +131,9 @@ type pusher struct {
 	holdMu  sync.Mutex
 	present map[string]time.Time
 	held    []heldPush
-	timer   *time.Timer
+	// The questions a device marked seen before it said someone is at it, by device and agent: their notice's number.
+	seenAsks map[string]map[string]int64
+	timer    *time.Timer
 	// answerDue is the agents the user typed to (`noteUserPrompt`, from the request) whose next finished turn is an answer to tell.
 	answerMu  sync.Mutex
 	answerDue map[string]bool
@@ -188,6 +190,7 @@ func (p *pusher) run(ctx context.Context) {
 	p.ctx = ctx
 	p.mu.Unlock()
 	p.seedWaits(ctx)
+	p.seedAsked(ctx)
 	p.replay(ctx)
 	for {
 		select {
@@ -277,13 +280,9 @@ func (p *pusher) announce(ctx context.Context, e *v1.Event, n *notice.Notice) {
 	if e.Time != nil {
 		at = e.Time.AsTime()
 	}
-	tab := n.Tab
-	if tab == notice.TabChat {
-		tab = notice.TabMessages
-	}
 	p.send(to, pushPayload{V: 1, Daemon: p.d.daemonID, Seq: seq, // the UserNotice event's: the phone's live stream brings the same event, and it drops the repeat by this number
 		Kind: n.Kind, Title: n.Title, Body: n.Body,
-		Agent: n.AgentID, Tab: tab, At: at.UnixMilli()}, n.Waiting())
+		Agent: n.AgentID, Tab: pushTab(n.Tab), At: at.UnixMilli()}, n.Waiting())
 }
 
 // allowPrivate reads push.allow_private_endpoints, at each dial.
@@ -458,6 +457,37 @@ func (p *pusher) forget(id int64) {
 	if err != nil && p.baseCtx().Err() == nil {
 		p.d.log.Warn("push: forgetting a delivered push", "err", err)
 	}
+}
+
+// seedAsked gives what still waits its notice back, so that seeing it takes it off the phones after a restart too.
+func (p *pusher) seedAsked(ctx context.Context) {
+	r := p.d.store.Read(ctx)
+	told, err := r.AskedNotices()
+	if err != nil {
+		p.d.log.Warn("push: reading what was told", "err", err)
+		return
+	}
+	for agent, seq := range told {
+		if !p.questionUp(agent) {
+			continue
+		}
+		evs, err := r.EventsAfter(seq-1, "", 1)
+		if err != nil || len(evs) == 0 || evs[0].Seq != seq {
+			continue
+		}
+		if n := evs[0].GetUserNotice(); asksUser(n.GetKind()) {
+			p.noteSent(pushPayload{V: 1, Daemon: p.d.daemonID, Seq: seq, Kind: n.Kind, Title: n.Title, Body: n.Body,
+				Agent: agent, Tab: pushTab(n.Tab), At: evs[0].Time.AsTime().UnixMilli()})
+		}
+	}
+}
+
+// pushTab is a notice's tab as a phone knows it.
+func pushTab(tab string) string {
+	if tab == notice.TabChat {
+		return notice.TabMessages
+	}
+	return tab
 }
 
 // seedWaits learns after a restart which agents a delivered push may still be asking something of the user for, since
@@ -636,11 +666,17 @@ func (p *pusher) cancelSeen(ctx context.Context, seqs []int64, from string) {
 		}
 	}
 	p.waitMu.Unlock()
+	there := p.someoneElsewhere("")
 	for agent, last := range up {
-		if last.asks {
-			p.rehold(ctx, agent, last.pl, from)
-		} else {
+		switch {
+		case !last.asks:
 			p.cancel(ctx, agent, from)
+		case there:
+			p.rehold(ctx, agent, last.pl, from)
+		default:
+			// An app just opened may say it is seen before it says someone is there: it goes once it says so.
+			p.note(agent, last)
+			p.seeLater(from, agent, last.pl.Seq)
 		}
 	}
 }

@@ -124,4 +124,15 @@ public interface WaitingOrBuilder extends
    */
   com.google.protobuf.ByteString
       getPrUrlBytes();
+
+  /**
+   * <pre>
+   * The event number of the notice that last told the user of what this agent waits on them for, 0 if none did: an app
+   * opened after it marks it seen (`MarkRead.seen`). Only on rows `for_user`.
+   * </pre>
+   *
+   * <code>int64 notice_seq = 8 [json_name = "noticeSeq"];</code>
+   * @return The noticeSeq.
+   */
+  long getNoticeSeq();
 }
