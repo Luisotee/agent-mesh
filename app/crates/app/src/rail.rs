@@ -1,10 +1,10 @@
 //! The rail: the Operator pinned on top, then every project that has something running, then the
 //! way to the quiet ones.
 
-use agent_mesh_client::words::title_of;
 use agent_mesh_client::lists::{Bucket, Lead, Lists, Stage};
 use agent_mesh_client::proto::AgentState;
 use agent_mesh_client::words::doing;
+use agent_mesh_client::words::title_of;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
@@ -224,10 +224,14 @@ impl Shell {
             Some(_) => tile.into_any_element(),
             None => parts::tip_if_cut(tile, vec![Room { text: SharedString::from(e.name.to_owned()), size: fit.caption(), weight, width: fit.width() - 4., lines: 1 }]).into_any_element(),
         };
-        let place = Self::frame(format!("rail-menu-{}", e.key)).w(px(fit.width())).map(|el| match said {
-            Some(said) => parts::tip_from(el, WIDTH, said),
-            None => el,
-        }).when(self.is_dragged(e, cx), |el| el.opacity(0.35)).child(tile);
+        let place = Self::frame(format!("rail-menu-{}", e.key))
+            .w(px(fit.width()))
+            .map(|el| match said {
+                Some(said) => parts::tip_from(el, WIDTH, said),
+                None => el,
+            })
+            .when(self.is_dragged(e, cx), |el| el.opacity(0.35))
+            .child(tile);
         let place = self.placed(e, place, cx);
         let place = self.takes_drop(e, place, cx);
         place.context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx))).into_any_element()

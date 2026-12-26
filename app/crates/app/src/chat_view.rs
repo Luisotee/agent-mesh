@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_summary};
 use agent_mesh_client::launch::split_attachments;
+use agent_mesh_client::prompts::answers_from_result;
 use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, MessageType, TranscriptEntry};
 use agent_mesh_client::state::millis;
 use agent_mesh_client::words::{named, said_at};
@@ -299,6 +300,11 @@ impl Shell {
         user_bubble(id, &text, at, files, back, chosen.then_some(color), &rail)
     }
 
+    /// Whether the question of the call `tool_use` is on a card now.
+    fn asks(&self, tool_use: &str) -> bool {
+        !tool_use.is_empty() && self.state().permissions.iter().any(|p| p.tool_use_id == tool_use)
+    }
+
     fn render_item(&mut self, item: &Item, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         match &item.kind {
@@ -310,6 +316,8 @@ impl Shell {
             }
             ItemKind::Assistant(e) => self.with_message_menu(&item.id, &e.text, None, self.render_reply(&item.id, e, item.at, cx), cx),
             ItemKind::Output(e) => div().my(px(4.)).p(px(12.)).rounded(px(10.)).bg(rail.soft).font_family(MONO).text_size(px(12.5)).child(e.text.clone()).into_any_element(),
+            // While it waits, the card under the chat asks: the row would say it twice.
+            ItemKind::Asked(call) if call.result.is_none() && self.asks(&call.call.tool_use_id) => div().into_any_element(),
             ItemKind::Asked(call) => render_asked(call, &rail),
             ItemKind::Message(m) => {
                 let bubble = self.sent_bubble(&item.id, &m.body, item.at, cx);
@@ -572,15 +580,22 @@ fn note(icon: IconName, text: String, color: Hsla) -> AnyElement {
 
 /// A question the record shows as asked, with what was answered.
 fn render_asked(call: &ToolCall, rail: &Rail) -> AnyElement {
+    let answers = call.result.as_ref().map(|r| answers_from_result(&r.text, &call.call.questions)).unwrap_or_default();
+    let unsaid = call.result.as_ref().map_or_else(|| t!("No answer yet"), |_| t!("Not answered"));
+    let rows = call.call.questions.iter().map(|q| {
+        let answer = answers.get(&q.question).map_or_else(|| unsaid.to_owned(), Clone::clone);
+        v_flex().child(div().text_color(rail.muted).child(q.question.clone())).child(div().font_weight(FontWeight::BOLD).child(answer))
+    });
     v_flex()
         .ml(px(45.))
         .my(px(4.))
         .p(px(14.))
-        .gap(px(6.))
+        .gap(px(8.))
         .rounded(px(14.))
         .border_1()
         .border_color(rail.line)
-        .children(call.call.questions.iter().map(|q| div().font_weight(FontWeight::BOLD).child(q.question.clone())))
-        .when_some(call.result.as_ref(), |el, r| el.child(div().text_color(rail.muted).child(r.text.clone())))
+        .children(rows)
+        // A result in another shape says itself why there is no answer.
+        .when_some(call.result.as_ref().filter(|_| answers.is_empty()), |el, r| el.child(div().text_size(px(13.)).text_color(rail.muted).child(r.text.clone())))
         .into_any_element()
 }
