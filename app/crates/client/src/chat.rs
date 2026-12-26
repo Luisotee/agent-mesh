@@ -16,7 +16,7 @@ use crate::host::{Host, WeakHost};
 use crate::lists::has_stopped;
 use crate::proto::{Message, PromptAgentRequest, ReadTranscriptRequest, ReadTranscriptResponse, ResumeAgentRequest, TranscriptEntry, TranscriptKind};
 use crate::rpc::{Call, uuid};
-use crate::state::{Connection, Held as HeldMessage, HostState, Load, MessageKey, millis};
+use crate::state::{Connection, HostState, Load, MessageKey, PackedMessage, millis};
 use crate::store::Store;
 use crate::words::capitalized;
 use crate::{t, tn};
@@ -510,7 +510,7 @@ struct Reader {
     /// The run whose messages were asked for.
     run: String,
     /// The messages shown, with their whole texts, by id.
-    unpacked: HashMap<String, (Arc<HeldMessage>, Arc<Message>)>,
+    unpacked: HashMap<String, (Arc<PackedMessage>, Arc<Message>)>,
 }
 
 impl Reader {
@@ -858,7 +858,7 @@ impl Reader {
         let from = if self.transcript.at_start || self.shown.unsupported { i64::MIN } else { first.map_or(i64::MIN, |b| b.at) };
         let open: HashSet<&str> = state.waiting.iter().filter_map(|w| w.message.as_ref()).map(|m| m.id.as_str()).chain(self.shown_message.as_deref()).collect();
         let runs = std::iter::once(&self.run).chain(state.runs.values().filter(|r| r.lead_id == self.agent).map(|r| &r.id));
-        let mut mine: Vec<&Arc<HeldMessage>> = runs
+        let mut mine: Vec<&Arc<PackedMessage>> = runs
             .filter_map(|r| state.messages.get(r))
             .flat_map(|r| r.list.values())
             .filter(|m| m.head.to_id == self.agent || m.head.from.as_ref().is_some_and(|f| f.id == self.agent))

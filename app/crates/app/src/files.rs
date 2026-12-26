@@ -138,20 +138,6 @@ pub(crate) fn size_words(bytes: u64) -> String {
     }
 }
 
-/// The kind of picture a file's name says it is.
-fn format_of(name: &str) -> Option<ImageFormat> {
-    let end = name.rsplit_once('.')?.1.to_lowercase();
-    ImageFormat::from_mime_type(&format!(
-        "image/{}",
-        match end.as_str() {
-            "jpg" => "jpeg",
-            "tif" => "tiff",
-            "svg" => "svg+xml",
-            end => end,
-        }
-    ))
-}
-
 fn downloads() -> PathBuf {
     let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     std::env::var_os(home).map(|h| PathBuf::from(h).join("Downloads")).unwrap_or_default() // lang:ok a folder name
@@ -226,9 +212,8 @@ impl Shell {
             };
             self.file_count += 1;
             let id = self.file_count;
-            let upload_ok = wrong.is_none();
             let kept = wrong.map_or(Kept::Waiting, |why| Kept::Failed(why.into()));
-            if upload_ok && is_image(&name) {
+            if wrong.is_none() && is_image(&name) {
                 self.read_tile(into.key.clone(), id, upload.clone(), cx);
             }
             // One the check refuses has nothing to try again.
@@ -245,11 +230,12 @@ impl Shell {
     fn read_tile(&self, key: String, id: u64, upload: Upload, cx: &mut Context<Self>) {
         let svg = cx.svg_renderer();
         let read = cx.background_spawn(async move {
-            let format = format_of(&upload.name())?;
             let bytes = match upload {
                 Upload::File(path) => std::fs::read(path).ok()?,
                 Upload::Data { data, .. } => data.to_vec(),
             };
+            // By what it holds: a name may have the wrong ending.
+            let format = ImageFormat::from_mime_type(image::guess_format(&bytes).ok()?.to_mime_type())?;
             Shown::read(Image::from_bytes(format, bytes), svg)
         });
         cx.spawn(async move |this, cx| {

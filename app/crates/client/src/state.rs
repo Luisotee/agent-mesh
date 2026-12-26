@@ -96,7 +96,7 @@ const MAX_SENT: usize = 16;
 /// A message as a run's list holds it: a long text is packed, and `head` has only its beginning. A day's runs hold tens of
 /// megabytes of texts, and a list or a note shows the first line.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Held {
+pub struct PackedMessage {
     pub head: Message,
     packed: Option<Box<[u8]>>,
 }
@@ -106,7 +106,7 @@ const PACK_OVER: usize = 1024;
 /// How much of a packed text stays readable.
 const HEAD: usize = 512;
 
-impl Held {
+impl PackedMessage {
     fn new(mut message: Message) -> Self {
         let mut packed = None;
         if message.body.len() > PACK_OVER {
@@ -138,7 +138,7 @@ impl Held {
 pub struct RunMessages {
     pub load: Load,
     /// Oldest first.
-    pub list: Arc<BTreeMap<MessageKey, Arc<Held>>>,
+    pub list: Arc<BTreeMap<MessageKey, Arc<PackedMessage>>>,
 }
 
 /// One entry of the Activity list: something the host decided to tell the user.
@@ -856,7 +856,7 @@ impl HostState {
         for m in page {
             let key = MessageKey::of(&m);
             if newer || !list.contains_key(&key) {
-                list.insert(key, Arc::new(Held::new(m)));
+                list.insert(key, Arc::new(PackedMessage::new(m)));
             }
         }
     }
