@@ -1,5 +1,5 @@
 import { TranscriptKind, type PromptQuestion, type ReadTranscriptResponse, type TranscriptEntry } from './gen/agentmesh/v1/chat_pb'
-import type { Message } from './gen/agentmesh/v1/types_pb'
+import type { Message, PermissionAnswer } from './gen/agentmesh/v1/types_pb'
 import { t, tn } from '@/lang'
 
 /**
@@ -196,7 +196,7 @@ function heading(kind: string, from: string): string {
 }
 
 /** What the chat's timeline shows: the conversation's blocks and, where they were sent, the agent's mesh messages. */
-export type Item = Block | { kind: 'message'; id: string; at: number; message: Message }
+export type Item = Block | { kind: 'message'; id: string; at: number; message: Message } | { kind: 'answer'; id: string; at: number; answer: PermissionAnswer }
 
 /**
  * The conversation with the agent's mesh messages (to it and from it) put in where they were sent, as cards. Once the
@@ -205,18 +205,20 @@ export type Item = Block | { kind: 'message'; id: string; at: number; message: M
  * entries brings the earlier messages in with them; one still waiting on the user (`open`, its id) shows whatever the
  * window, at the top when it is older, so it can always be answered.
  */
-export function timeline(blocks: Block[], messages: Message[] | undefined, atStart: boolean, open: ReadonlySet<string> = new Set()): Item[] {
-  if (!messages) return blocks
+export function timeline(blocks: Block[], messages: Message[] | undefined, atStart: boolean, open: ReadonlySet<string> = new Set(), answers: PermissionAnswer[] = []): Item[] {
+  if (!messages && answers.length === 0) return blocks
   const from = atStart || blocks.length === 0 ? -Infinity : blocks[0]!.at
-  const cards: Item[] = messages
-    .map((m) => ({ kind: 'message' as const, id: `m-${m.id}`, at: ms(m.createdAt), message: m }))
-    .filter((c) => c.at >= from || open.has(c.message.id))
-    .sort((a, b) => a.at - b.at)
+  const cards: Item[] = [
+    ...(messages ?? [])
+      .map((m) => ({ kind: 'message' as const, id: `m-${m.id}`, at: ms(m.createdAt), message: m }))
+      .filter((c) => c.at >= from || open.has(c.message.id)),
+    ...answers.map((a) => ({ kind: 'answer' as const, id: `a-${a.id}`, at: ms(a.at), answer: a })).filter((c) => c.at >= from),
+  ].sort((a, b) => a.at - b.at)
   const out: Item[] = []
   let i = 0
   for (const b of blocks) {
     while (i < cards.length && cards[i]!.at < b.at) out.push(cards[i++]!)
-    if (b.kind !== 'mesh' || !isDoorbell(b.entry.text)) out.push(b)
+    if (!messages || b.kind !== 'mesh' || !isDoorbell(b.entry.text)) out.push(b)
   }
   while (i < cards.length) out.push(cards[i++]!)
   return out

@@ -6,6 +6,7 @@ import { AgentState, RunStatus } from './gen/agentmesh/v1/types_pb'
 import { create, equals } from '@bufbuild/protobuf'
 import { AgentWaitKind, AgentWaitSchema, type AgentWait, type AgentWaitRow, type HelloResponse, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 import type { PendingPermission } from './gen/agentmesh/v1/mesh_pb'
+import type { PermissionAnswer } from './gen/agentmesh/v1/types_pb'
 import type { AgentPullRequests } from './gen/agentmesh/v1/pr_pb'
 import type { ConnState, Frame } from './connection'
 
@@ -49,6 +50,8 @@ export interface HostState {
   githubProblem: string
   /** The permission prompts held for agents' parents (ListPermissions), listed again by `refresh.ts` when a `PermissionChanged` event comes. */
   permissions: PendingPermission[]
+  /** How held prompts were answered, oldest first, by run id: listed when a chat of the run is shown, then kept by `PermissionChanged` events. */
+  answers: Record<string, PermissionAnswer[]>
   /** The lead's recorded decisions (`RecordDecision`), newest first, by run id: kept by `DecisionRecorded` events. */
   decisions: Record<string, RunDecision[]>
   /**
@@ -160,6 +163,7 @@ export function dropRun(s: HostState, runId: string): HostState {
     waitingAll: s.waitingAll.filter((w) => w.runId !== runId),
     permissions: s.permissions.filter((p) => p.runId !== runId),
     decisions: without(s.decisions, (id) => id === runId),
+    answers: without(s.answers, (id) => id === runId),
     runEpoch: without(s.runEpoch, (id) => id === runId),
   }
 }
@@ -176,13 +180,14 @@ export function dropAgents(s: HostState, gone: Set<string>): HostState {
     waiting: s.waiting.filter((w) => !gone.has(w.agentId)),
     waitingAll: s.waitingAll.filter((w) => !gone.has(w.agentId)),
     permissions: s.permissions.filter((p) => !gone.has(p.agentId)),
+    answers: Object.fromEntries(Object.entries(s.answers).map(([id, list]) => [id, list.filter((a) => !gone.has(a.agentId))])),
   }
 }
 
 const without = <T,>(o: Record<string, T>, drop: (k: string, v: T) => boolean) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !drop(k, v)))
 
 export function emptyHost(): HostState {
-  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, waitsRead: false, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, modeEpoch: 0, storeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], changes: [], log: [] }
+  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, waitsRead: false, pullRequests: {}, githubProblem: '', permissions: [], answers: {}, decisions: {}, runEpoch: {}, modeEpoch: 0, storeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], changes: [], log: [] }
 }
 
 const MAX_LOG = 200
@@ -238,6 +243,8 @@ function applyEvent(s: HostState, e: Event): HostState {
     case 'runStarted':
       if (p.value.run) return { ...next, runs: { ...s.runs, [p.value.run.id]: p.value.run } }
       return next
+    case 'permissionChanged':
+      return p.value.answer ? { ...next, answers: withAnswers(s, p.value.answer.runId, [p.value.answer]) } : next
     case 'messageSent': {
       const m = p.value.message
       return m ? { ...next, messages: { ...s.messages, [m.id]: m }, sent: m } : next
@@ -586,6 +593,16 @@ export function setPullRequests(list: AgentPullRequests[]): Partial<HostState> {
 /** Why GitHub can't be read on the host, from the last ListPullRequests. */
 export function setGithubProblem(githubProblem: string): Partial<HostState> {
   return { githubProblem }
+}
+
+function withAnswers(s: HostState, runId: string, list: PermissionAnswer[]): HostState['answers'] {
+  const byId = new Map([...(s.answers[runId] ?? []), ...list].map((a) => [a.id, a]))
+  return { ...s.answers, [runId]: [...byId.values()].sort((a, b) => msOf(a.at) - msOf(b.at)) }
+}
+
+/** A run's listed answers, put together with those the events brought. */
+export function addAnswers(runId: string, list: PermissionAnswer[]) {
+  return (s: HostState): Partial<HostState> => ({ answers: withAnswers(s, runId, list) })
 }
 
 /** The host's list of held permission prompts, which replaces the last one. */

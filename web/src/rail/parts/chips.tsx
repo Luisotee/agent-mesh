@@ -14,6 +14,7 @@ import { effortLabel, modelLabel, pendingText, refusal, shownEffort, shownModel 
 import { modelVendor } from '@/vendor'
 import { en, t, tr } from '@/lang'
 import { ask } from '../ask'
+import { useAskOperator } from '../operator'
 import { go } from '../router'
 
 /** One of the choices under a message box: its mark, what is chosen, and a menu of the others. */
@@ -92,6 +93,7 @@ export function EffortChip({ value, efforts, shown, onPick, onOpen, disabled }: 
 export function AgentChips({ host, agent, disabled }: { host: HostRuntime; agent: Agent; disabled?: boolean }) {
   const app = useApp()
   const accounts = useHostState(host, (s) => s.accounts)
+  const askOperator = useAskOperator(host)
   const { clis, loading, load } = useModelChoices(host, { agent: agent.id }, agent.state)
   const pick = async (to: { kind?: string; model?: string; effort?: string; account?: string; now?: boolean }) => {
     const { executor } = await switchAgent(host.client, agent.id, to)
@@ -116,7 +118,7 @@ export function AgentChips({ host, agent, disabled }: { host: HostRuntime; agent
         side="top"
         onOpenChange={(o) => o && load()}
         entries={modelMenuEntries({
-          clis, loading, accounts, kind: agent.kind, model, effort: agent.effort, account: agent.account,
+          clis, loading, accounts, kind: agent.kind, model, effort: agent.effort, account: agent.account, onOperator: askOperator,
           onModel: (kind, m) => {
             const cli = clis.find((c) => c.kind === kind)
             if (cli && kind !== agent.kind) move(cli, m)

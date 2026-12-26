@@ -1,5 +1,15 @@
 package dev.agentmesh.android.ui.messages
 
+import dev.agentmesh.android.ui.Lucide
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import dev.agentmesh.gen.agentmesh.v1.ActorClass
+import dev.agentmesh.gen.agentmesh.v1.PermissionAnswer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -374,5 +384,48 @@ fun AskedRow(call: ToolCall, waiting: Boolean) {
         }
         if (result != null && answers.isEmpty()) Text(result.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (result == null) Text(if (waiting) t("Waiting for you") else t("No answer yet"), style = MaterialTheme.typography.bodySmall, color = if (waiting) rail.needText else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The line a permission card leaves: who allowed or denied what, with the command it was about. */
+@Composable
+internal fun AnswerLine(a: PermissionAnswer, name: String) {
+    val you = a.by.class_ == ActorClass.ACTOR_CLASS_DEVICE
+    val allow = a.decision == "allow"
+    val head = when (a.kind) {
+        "question" -> if (allow) {
+            if (you) t("You answered {name}", "name" to name) else t("The lead answered {name}", "name" to name)
+        } else {
+            if (you) t("You dismissed {name}\u2019s question", "name" to name) else t("The lead dismissed {name}\u2019s question", "name" to name)
+        }
+        "plan" -> when {
+            name.isEmpty() && allow -> if (you) t("You approved the plan") else t("The lead approved the plan")
+            name.isEmpty() -> if (you) t("You sent the plan back") else t("The lead sent the plan back")
+            allow -> if (you) t("You approved {name}\u2019s plan", "name" to name) else t("The lead approved {name}\u2019s plan", "name" to name)
+            else -> if (you) t("You sent {name}\u2019s plan back", "name" to name) else t("The lead sent {name}\u2019s plan back", "name" to name)
+        }
+        else -> when {
+            name.isEmpty() && allow -> if (you) t("You allowed") else t("The lead allowed")
+            name.isEmpty() -> if (you) t("You denied") else t("The lead denied")
+            allow -> if (you) t("You allowed {name}", "name" to name) else t("The lead allowed {name}", "name" to name)
+            else -> if (you) t("You denied {name}", "name" to name) else t("The lead denied {name}", "name" to name)
+        }
+    }
+    // What the app's own deny sends when nothing was typed is not the user's reason.
+    val reason = a.reason.takeIf {
+        it != "The user said no." /* lang:ok: sent to the agent */ &&
+            it != "The user dismissed the question without answering. Carry on without it, or ask in your reply instead." /* lang:ok: sent to the agent */
+    }.orEmpty()
+    val text = buildAnnotatedString {
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)) { append(head) }
+        if (a.summary.isNotEmpty()) {
+            append(": ")
+            withStyle(SpanStyle(fontFamily = if (a.kind == "tool") FontFamily.Monospace else null)) { append(a.summary) }
+        }
+        if (reason.isNotEmpty()) append("\n" + if (a.kind == "question") reason else t("\u201c{reason}\u201d", "reason" to reason))
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("answer-${a.id}"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(if (a.kind == "question") Lucide.MessageCircleQuestionMark else if (allow) Lucide.Check else Lucide.X, null, Modifier.padding(top = 2.dp).size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

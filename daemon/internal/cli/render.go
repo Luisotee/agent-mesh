@@ -1040,7 +1040,18 @@ func renderRing(m proto.Message, w io.Writer) {
 }
 
 func renderPermissions(m proto.Message, w io.Writer) {
-	ps := m.(*v1.ListPermissionsResponse).Permissions
+	res := m.(*v1.ListPermissionsResponse)
+	ps := res.Permissions
+	for _, a := range res.Answers {
+		fmt.Fprintf(w, "%s  %s  %s %s", a.Id, a.AgentName, a.Decision, a.Kind)
+		if a.Summary != "" {
+			fmt.Fprintf(w, ": %q", a.Summary)
+		}
+		if a.Reason != "" {
+			fmt.Fprintf(w, " (%q)", a.Reason)
+		}
+		fmt.Fprintf(w, " by %s\n", a.By.GetName())
+	}
 	if len(ps) == 0 {
 		fmt.Fprintln(w, "no permission prompts waiting")
 		return

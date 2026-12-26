@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { listPrompts, promptAgent, readTranscript } from '@/actions'
+import { listAnswers, listPrompts, promptAgent, readTranscript } from '@/actions'
 import { useAgentWait } from '@/components/agent-work'
 import { useAppState, useHostState } from '@/context'
-import { messagesOf } from '@/derive'
+import { isLead, messagesOf } from '@/derive'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import { AgentState, type QueuedPrompt } from '@/gen/agentmesh/v1/types_pb'
 import { ledRuns } from '@/leads'
 import type { HostRuntime } from '@/model'
 import { loadHeld, saveHeld, type Held } from '@/outbox'
 import { promptsFor } from '@/prompts'
-import { addPrompt, setPrompts } from '@/store'
+import { addAnswers, addPrompt, setPrompts } from '@/store'
 import { emptyTranscript, fromTail, timeline, toBlocks, trimmed, withEarlier, withLater, type Transcript } from '@/transcript'
 import { t } from '@/lang'
 
@@ -263,11 +263,26 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
     host.loadMessages(runId)
     for (const id of led.split(' ').filter(Boolean)) host.loadMessages(id)
   }, [active, runId, led, host])
+  // What was allowed or denied: the agent's own prompts (a question shows in its transcript already), and in the lead's
+  // chat those of the run's other agents too.
+  const online = useHostState(host, (s) => s.conn.kind === 'ready')
+  const snapshots = useHostState(host, (s) => s.snapshots)
+  const runs = [runId, ...led.split(' ')].filter(Boolean).join(' ')
+  useEffect(() => {
+    if (!active || !online) return
+    for (const id of runs.split(' ').filter(Boolean)) void listAnswers(host.client, id).then((r) => host.store.setState(addAnswers(id, r.answers)), () => {})
+  }, [active, runs, online, snapshots, host])
+  const byRun = useHostState(host, (s) => s.answers)
+  const lead = !!agent && isLead(agent)
+  const answers = useMemo(
+    () => runs.split(' ').flatMap((id) => byRun[id] ?? []).filter((a) => (a.agentId === agentId ? a.kind !== 'question' : lead)).sort((a, b) => Number((a.at?.seconds ?? 0n) - (b.at?.seconds ?? 0n))),
+    [byRun, runs, agentId, lead],
+  )
   const working = agent?.state === AgentState.WORKING
   const lastTools = useMemo(() => [...blocks].reverse().find((b) => b.kind !== 'mesh'), [blocks])
   const items = useMemo(
-    () => timeline(blocks, messageLoad === 'loaded' ? mine : undefined, transcript.atStart || !transcript.supported, shown),
-    [blocks, messageLoad, mine, transcript.atStart, transcript.supported, shown],
+    () => timeline(blocks, messageLoad === 'loaded' ? mine : undefined, transcript.atStart || !transcript.supported, shown, answers),
+    [blocks, messageLoad, mine, transcript.atStart, transcript.supported, shown, answers],
   )
   const queued = useQueue(host, agentId, active)
   // Only the newest of a long conversation is drawn at first (a page the host reads holds hundreds of blocks, and drawing
@@ -355,7 +370,6 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
     },
     [hostId, agentId],
   )
-  const online = useHostState(host, (s) => s.conn.kind === 'ready')
   const flushing = useRef(false)
   useEffect(() => {
     // In order: a prompt the host refused stays first, with its reason, and the ones behind it wait for Retry or Drop.

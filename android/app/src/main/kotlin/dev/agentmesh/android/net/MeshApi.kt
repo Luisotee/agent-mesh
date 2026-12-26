@@ -1,5 +1,6 @@
 package dev.agentmesh.android.net
 
+import dev.agentmesh.gen.agentmesh.v1.PermissionAnswer
 import com.connectrpc.Code
 import com.connectrpc.ConnectException
 import com.connectrpc.ProtocolClientConfig
@@ -480,6 +481,9 @@ interface MeshApi {
     /** The permission prompts the host holds, the user's (a question, a plan, a tool only the user decides) among them. */
     suspend fun listPermissions(): List<PendingPermission>
 
+    /** How a run's held prompts were answered. */
+    suspend fun listAnswers(runId: String): List<PermissionAnswer> = emptyList()
+
     /**
      * Answers a held prompt: allow or deny it (with [why] the agent reads), with [answers] for a question and [mode] for an
      * approved plan ("default" or "acceptEdits"; empty leaves it to the CLI) and [values] for an accepted elicitation (an MCP
@@ -919,6 +923,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun listPermissions(): List<PendingPermission> =
         service.listPermissions(ListPermissionsRequest.getDefaultInstance()).ok().permissionsList
+
+    override suspend fun listAnswers(runId: String): List<PermissionAnswer> =
+        service.listPermissions(ListPermissionsRequest.newBuilder().setRunId(runId).setAnswered(true).build()).ok().answersList
 
     override suspend fun decidePermission(id: String, decision: String, why: String, answers: List<PromptAnswer>, mode: String, values: List<dev.agentmesh.gen.agentmesh.v1.ElicitationValue>): PendingPermission =
         service.decidePermission(

@@ -728,7 +728,7 @@ func (d *Daemon) loginExited(ctx context.Context, id string) error {
 func (d *Daemon) accountLogin(kind, id string) ([]string, map[string]string, error) {
 	bin, ok := d.cliBinary(kind)
 	if !ok {
-		return nil, nil, failedPrecondition("%s is not installed on this host", kind)
+		return nil, nil, failedPrecondition("%s is not installed on this host", cliName(kind))
 	}
 	env := d.shellEnv()
 	delete(env, "SSH_AUTH_SOCK") // a login writes one file; nothing of the user's keys goes with it

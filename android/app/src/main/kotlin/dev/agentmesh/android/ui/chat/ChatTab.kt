@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.chat
 
+import dev.agentmesh.android.ui.messages.AnswerLine
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.height
@@ -301,7 +302,9 @@ fun ChatTab(
     LaunchedEffect(loaded) { if (loaded) loadedOnce = true }
     val known = loaded || loadedOnce
     val whole = chat.transcript.atStart || !chat.transcript.supported
-    val entries = remember(blocks, messages, known, whole, waitingOn) { mergeTimeline(blocks, if (known) messages else emptyList(), cards = known, whole = whole, keep = { it.id in waitingOn }) }
+    val answers = screen.answers
+    LaunchedEffect(runId, screen.connected, screen.snapshots) { if (screen.connected && runId.isNotEmpty()) runtime.loadAnswers(runId) }
+    val entries = remember(blocks, messages, known, whole, waitingOn, answers) { mergeTimeline(blocks, if (known) messages else emptyList(), cards = known, whole = whole, keep = { it.id in waitingOn }, answers = answers) }
     // What was sent from here and the host has not taken yet, or has typed and the record does not show yet.
     val outbox by runtime.outbox.collectAsStateWithLifecycleCompat()
     val outgoing = remember(outbox, agentId) { outbox.filter { it.agentId == agentId } }
@@ -468,6 +471,7 @@ fun ChatTab(
                                 e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null,
                                 onBack = if (canGoBack && (e.block as? Block.User)?.entry?.midTurn != true) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt,
                             )
+                            is Entry.Answer -> AnswerLine(e.answer, if (e.answer.agentId == agentId) "" else runtime.state.value.agents[e.answer.agentId]?.let(::shortName) ?: e.answer.agentName)
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
                         }
                     }
@@ -1052,6 +1056,7 @@ private val BUBBLE = RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)
 /** Whether an entry is the agent's own: what it said, did, or sent. */
 private fun speaks(e: Entry): Boolean = when (e) {
     is Entry.Card -> true
+    is Entry.Answer -> false
     is Entry.Chat -> e.block is Block.Assistant || e.block is Block.Tools || e.block is Block.Asked
 }
 

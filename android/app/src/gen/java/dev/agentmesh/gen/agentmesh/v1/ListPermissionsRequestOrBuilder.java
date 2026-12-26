@@ -29,4 +29,14 @@ public interface ListPermissionsRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRunIdBytes();
+
+  /**
+   * <pre>
+   * Also the answers given in `run_id` (which it then needs): its newest 500, oldest first.
+   * </pre>
+   *
+   * <code>bool answered = 2 [json_name = "answered"];</code>
+   * @return The answered.
+   */
+  boolean getAnswered();
 }

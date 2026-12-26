@@ -1,5 +1,6 @@
 package dev.agentmesh.android.chat
 
+import dev.agentmesh.gen.agentmesh.v1.PermissionAnswer
 import dev.agentmesh.android.lang.bestDatePattern
 import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.store.toMillis
@@ -20,6 +21,9 @@ sealed interface Entry {
 
     /** A mesh message, shown as a card. */
     data class Card(val message: Message) : Entry { override val id get() = "msg:${message.id}" }
+
+    /** How a held permission prompt was answered. */
+    data class Answer(val answer: PermissionAnswer) : Entry { override val id get() = "answer:${answer.id}" }
 }
 
 private fun delivered(m: Message): Long = if (m.hasDeliveredAt()) m.deliveredAt.toMillis() else 0L
@@ -28,6 +32,7 @@ private val Entry.at: Long
     get() = when (this) {
         is Entry.Chat -> block.at
         is Entry.Card -> if (message.hasCreatedAt()) message.createdAt.toMillis() else 0L
+        is Entry.Answer -> if (answer.hasAt()) answer.at.toMillis() else 0L
     }
 
 /**
@@ -37,7 +42,7 @@ private val Entry.at: Long
  * ("📬 [mesh] … run `mesh inbox`") are dropped: each is one of the cards. Without it they stay, so the chat still says
  * a message came.
  */
-fun mergeTimeline(blocks: List<Block>, messages: List<Message>, cards: Boolean, whole: Boolean = true, keep: (Message) -> Boolean = { false }): List<Entry> {
+fun mergeTimeline(blocks: List<Block>, messages: List<Message>, cards: Boolean, whole: Boolean = true, keep: (Message) -> Boolean = { false }, answers: List<PermissionAnswer> = emptyList()): List<Entry> {
     // A message with no time stands where the one before it does (the first, with the next one's), so it never holds the rest back.
     val cardsAt = messages.map { Entry.Card(it).at }.toMutableList()
     for (i in 1 until cardsAt.size) if (cardsAt[i] == 0L) cardsAt[i] = cardsAt[i - 1]
@@ -56,6 +61,12 @@ fun mergeTimeline(blocks: List<Block>, messages: List<Message>, cards: Boolean, 
         out.add(Entry.Chat(b))
     }
     out.addAll(pending.map { it.first })
+    for (a in answers) {
+        val entry = Entry.Answer(a)
+        if (!whole && entry.at < first) continue
+        val i = out.indexOfFirst { it.at > entry.at }
+        out.add(if (i < 0) out.size else i, entry)
+    }
     return out
 }
 

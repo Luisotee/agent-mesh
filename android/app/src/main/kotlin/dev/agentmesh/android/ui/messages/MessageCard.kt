@@ -38,6 +38,7 @@ import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.ui.DraftModelChip
 import dev.agentmesh.android.ui.Lucide
 import dev.agentmesh.android.ui.ModelSheet
+import dev.agentmesh.android.ui.askOperatorOn
 import dev.agentmesh.android.ui.rail
 import dev.agentmesh.android.ui.rememberModelChoices
 import dev.agentmesh.android.store.toMillis
@@ -205,6 +206,7 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
             if (picking) ModelSheet(
                 title = t("Carry the plan out on"), note = "",
                 clis = clis, kind = kind, model = model, effort = effort, automatic = true, enabled = !busy, error = "", offline = false,
+                onOperator = askOperatorOn(runtime),
                 onModel = { k, mm -> effort = keptEffort(clis?.firstOrNull { it.kind == k }, mm, effort); cli = k; model = mm; picking = false },
                 onEffort = { e -> effort = e; picking = false },
                 onDismiss = { picking = false },

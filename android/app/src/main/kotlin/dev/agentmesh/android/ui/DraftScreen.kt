@@ -266,7 +266,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     }
     if (picking) ModelSheet(
         title = t("Model"), note = "", clis = clis, kind = kind, model = model, effort = effort, automatic = true,
-        accounts = state.accounts, account = account,
+        accounts = state.accounts, account = account, onOperator = askOperatorOn(runtime),
         enabled = true, error = "", offline = false,
         // A model of another CLI changes the CLI too, and what belonged to the old one (its account, its launch options) goes; the effort stays where the new model takes it.
         onModel = { k, m -> effort = keptEffort(clis?.firstOrNull { it.kind == k }, m, effort); if (k != kind) { kind = k; account = ""; launch = null }; model = m; picking = false },

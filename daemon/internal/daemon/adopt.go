@@ -150,6 +150,14 @@ func cliLabel(kind string) string {
 	}
 }
 
+// cliName is cliLabel for a kind that may be a plugin adapter's, which keeps its own id.
+func cliName(kind string) string {
+	if l := cliLabel(kind); l != "Claude Code" || kind == claude.Kind {
+		return l
+	}
+	return kind
+}
+
 // adoptedDeliveryOff is the refusal when `delivery.socket` is off: an adopted session has no terminal of the
 // daemon's, so it can only be rung through its own channel.
 func adoptedDeliveryOff(kind string) string {

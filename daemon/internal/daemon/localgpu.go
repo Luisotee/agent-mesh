@@ -639,6 +639,7 @@ func (d *Daemon) stopEngineSync(ctx context.Context, name, why string) error {
 		}
 	}
 	lr.mu.Unlock()
+	d.saveLocalServed()
 	close(done)
 	if err != nil {
 		d.log.Warn("stopping a local engine for GPU swap", "engine", name, "err", err)

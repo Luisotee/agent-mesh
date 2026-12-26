@@ -24,6 +24,7 @@ import type { Lists } from '../lists'
 import { Action } from '../parts/bits'
 import { Chip } from '../parts/chips'
 import { Disc } from '../parts/disc'
+import { useAskOperator } from '../operator'
 import { t } from '@/lang'
 
 /** What waits for the user at the end of a chat: a question, a plan, a tool or a form, answered in place. */
@@ -264,6 +265,7 @@ async function approveOn(host: HostRuntime, planner: Agent, to: Onto) {
 }
 
 function BuildOn({ host, planner, to, onTo, disabled }: { host: HostRuntime; planner: Agent; to: Onto; onTo: (to: Onto) => void; disabled: boolean }) {
+  const askOperator = useAskOperator(host)
   const { clis, loading, load } = useModelChoices(host, { agent: planner.id })
   const kind = to.kind || planner.kind
   const name = [to.model ? choiceLabel(to.model) : t('Automatic'), to.effort && effortLabel(to.effort)].filter(Boolean).join(' ')
@@ -271,7 +273,7 @@ function BuildOn({ host, planner, to, onTo, disabled }: { host: HostRuntime; pla
     <ActionMenu
       side="top"
       onOpenChange={(o) => o && load()}
-      entries={modelMenuEntries({ clis, loading, kind, model: to.model, effort: to.effort, automatic: true, onModel: (k, model) => onTo({ kind: k, model, effort: keptEffort(clis.find((c) => c.kind === k), model, to.effort) }), onEffort: (effort) => onTo({ ...to, kind, effort }) })}
+      entries={modelMenuEntries({ clis, loading, kind, model: to.model, effort: to.effort, automatic: true, onOperator: askOperator, onModel: (k, model) => onTo({ kind: k, model, effort: keptEffort(clis.find((c) => c.kind === k), model, to.effort) }), onEffort: (effort) => onTo({ ...to, kind, effort }) })}
       // With nothing picked the host may choose the CLI, so none is named.
       trigger={<Chip label={to.kind ? t('Build with: {cli}, {name}', { cli: cliName(kind), name }) : t('Build with: {name}', { name })} disabled={disabled} onPointerEnter={load} className="self-start bg-soft" icon={to.kind ? <VendorIcon decorative kind={kind} vendor={modelVendor(kind, to.model)} className="size-4" /> : undefined}>{name}</Chip>}
     />

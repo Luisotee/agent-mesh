@@ -99,4 +99,23 @@ public interface PermissionChangedOrBuilder extends
    */
   com.google.protobuf.ByteString
       getSummaryBytes();
+
+  /**
+   * <pre>
+   * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+   * @return Whether the answer field is set.
+   */
+  boolean hasAnswer();
+  /**
+   * <pre>
+   * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+   * @return The answer.
+   */
+  dev.agentmesh.gen.agentmesh.v1.PermissionAnswer getAnswer();
 }

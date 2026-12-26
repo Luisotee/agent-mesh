@@ -11,6 +11,7 @@ import type { SettingChanged } from '@/gen/agentmesh/v1/types_pb'
 import { t, tr } from '@/lang'
 import { refusal } from '@/models'
 import { jsonOf } from '@/prefs'
+import type { HostRuntime } from '@/model'
 import { said } from './changed'
 import { tell } from './groups'
 import { MessageBox, useBox } from './new/box'
@@ -21,6 +22,20 @@ import { Disc } from './parts/disc'
 import { go, href } from './router'
 import type { HostLists } from './use'
 import { shortTime } from './words'
+
+/** Asks the Operator to do something on this computer, starting it when none runs, and opens its chat. */
+export function useAskOperator(host: HostRuntime) {
+  const app = useApp()
+  return (request: string) =>
+    void (async () => {
+      const { agent, run, note } = await startSetup(host.client)
+      if (note) app.notify(tr(note))
+      if (!agent) throw new Error(t('the host started no Operator'))
+      keep(host, agent, run)
+      await promptAgent(host.client, agent.id, request)
+      go({ at: 'agent', host: host.info.id, agent: agent.id }, true)
+    })().catch((e: unknown) => app.notify(refusal(e), 'error'))
+}
 
 /** The Operator before it runs: what it is for, and the box that starts it. */
 export function OperatorStart({ at }: { at: HostLists }) {

@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -59,6 +60,7 @@ type pendingPermission struct {
 	// a CLI's dialog: the agent does not wait at it, so its turn ending, its hooks and its state leave it alone.
 	daemonHeld bool
 	heldHost   string // the daemon id a held pairing request is for: one at a time per agent and host
+	whole      string // the summary before its cut, for the stored answer: a mask must see a credential whole
 }
 
 // permTable is the prompts waiting for their agents' parents.
@@ -290,11 +292,20 @@ func (t *permTable) endCall(agentID, toolUseID string) []*pendingPermission {
 }
 
 // permissionEvent tells the apps a prompt was held or ended (`PermissionChanged`): they list the pending prompts again.
-// It carries no prompt text. A failed write is only logged: the prompt itself does not depend on it.
-func (d *Daemon) permissionEvent(ctx context.Context, p *v1.PendingPermission, state string) {
+// It carries no prompt text, but for an answer, which is stored in the same write. A failed write is only logged: the
+// prompt itself does not depend on it.
+func (d *Daemon) permissionEvent(ctx context.Context, p *v1.PendingPermission, state string, answer ...*v1.PermissionAnswer) {
 	err := d.store.Write(context.WithoutCancel(ctx), meshdActor, "", func(tx *store.Tx) error {
+		changed := &v1.PermissionChanged{Id: p.Id, AgentName: p.AgentName, State: state}
+		if len(answer) > 0 {
+			changed.Answer = answer[0]
+			changed.Answer.At = timestamppb.New(tx.Now())
+			if err := tx.PutPermissionAnswer(changed.Answer); err != nil {
+				return err
+			}
+		}
 		_, err := tx.AppendEvent(&v1.Event{RunId: p.RunId, AgentId: p.AgentId, Payload: &v1.Event_PermissionChanged{
-			PermissionChanged: &v1.PermissionChanged{Id: p.Id, AgentName: p.AgentName, State: state}}})
+			PermissionChanged: changed}})
 		return err
 	})
 	if err != nil {
@@ -528,7 +539,7 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	summary := cutLine(req.Msg.Summary, maxPermissionSummary)
 	p := &pendingPermission{ch: make(chan permDecision, 1)}
 	p.Id, p.RunId, p.AgentId, p.AgentName, p.Tool, p.Summary = ids.New("p", 8), a.RunId, a.Id, a.Name, tool, summary
-	p.Kind, p.ToolUseId = kind, cutLine(req.Msg.ToolUseId, 120)
+	p.Kind, p.ToolUseId, p.whole = kind, cutLine(req.Msg.ToolUseId, 120), req.Msg.Summary
 	// A worker whose plan was approved (phase EXECUTING) calling ExitPlanMode: its resumed session restored Claude's plan
 	// mode, and the dialog that opens is no person's to answer. The daemon allows it at once and sets the mode the worker
 	// launches with. A worker with no plan phase that entered plan mode itself keeps it as the user's.
@@ -831,13 +842,52 @@ func (d *Daemon) DecidePermission(ctx context.Context, req *connect.Request[v1.D
 	if decision == "deny" {
 		state = "denied"
 	}
-	d.permissionEvent(ctx, &p.PendingPermission, state)
+	d.permissionEvent(ctx, &p.PendingPermission, state, permissionAnswer(p, dec, actor))
 	if !p.daemonHeld {
 		d.releaseInput(ctx, p.AgentId)
 	}
 	out := proto.Clone(&p.PendingPermission).(*v1.PendingPermission)
 	return connect.NewResponse(&v1.DecidePermissionResponse{Permission: out}), nil
 }
+
+// permissionAnswer is the record kept of a person's or a parent's answer. What is stored goes through maskCommand: a
+// prompt's text may hold a credential. An elicitation's values are left out.
+func permissionAnswer(p *pendingPermission, dec permDecision, by *v1.Actor) *v1.PermissionAnswer {
+	a := &v1.PermissionAnswer{Id: p.Id, RunId: p.RunId, AgentId: p.AgentId, AgentName: p.AgentName, ParentId: p.ParentId,
+		Kind: "tool", Tool: p.Tool, Summary: cmp.Or(p.whole, p.Summary), Decision: dec.decision, Reason: dec.reason, ToolUseId: p.ToolUseId,
+		By: &v1.Actor{Class: by.Class, Id: by.Id, Name: by.Name}}
+	switch p.Kind {
+	case v1.PermissionKind_PERMISSION_KIND_QUESTION:
+		a.Kind, a.Summary = "question", ""
+		if len(p.Questions) > 0 {
+			a.Summary = p.Questions[0].Question
+		}
+		var chosen []string
+		for _, q := range p.Questions {
+			if v := dec.answers[q.Question]; v != "" {
+				chosen = append(chosen, v)
+			}
+		}
+		if len(chosen) > 0 {
+			a.Reason = strings.Join(chosen, "; ")
+		}
+	case v1.PermissionKind_PERMISSION_KIND_PLAN:
+		a.Kind, a.Summary = "plan", ""
+	case v1.PermissionKind_PERMISSION_KIND_ELICITATION:
+		a.Kind, a.Summary = "elicitation", p.Elicitation.GetServer()+": "+p.Elicitation.GetMessage()
+	}
+	// A command is also masked by where credentials stand on a command line; prose only by their own form.
+	mask := maskSecrets
+	if a.Kind == "tool" {
+		mask = maskCommand
+	}
+	a.Summary = cutLine(mask(a.Summary), maxPermissionSummary)
+	a.Reason = cutLine(maskSecrets(a.Reason), maxPermissionSummary)
+	return a
+}
+
+// maxPermissionAnswers is how many of a run's answers one list returns.
+const maxPermissionAnswers = 500
 
 // ListPermissions lists the prompts waiting for an answer: an agent's own children's, a device's every run's.
 func (d *Daemon) ListPermissions(ctx context.Context, req *connect.Request[v1.ListPermissionsRequest]) (*connect.Response[v1.ListPermissionsResponse], error) {
@@ -851,6 +901,24 @@ func (d *Daemon) ListPermissions(ctx context.Context, req *connect.Request[v1.Li
 			continue
 		}
 		out.Permissions = append(out.Permissions, p)
+	}
+	if req.Msg.Answered {
+		if req.Msg.RunId == "" {
+			return nil, invalid("name the run whose answers to list (--run-id)")
+		}
+		all, err := d.store.Read(ctx).PermissionAnswers(req.Msg.RunId, maxPermissionAnswers)
+		if err != nil {
+			return nil, err
+		}
+		parents := map[string]string{} // the agents' parents now: a change of lead moves them
+		for _, a := range all {
+			if _, ok := parents[a.AgentId]; !ok && IsAgent(actor.Class) {
+				parents[a.AgentId] = d.getAgentOrNil(a.AgentId).GetParentId()
+			}
+			if !IsAgent(actor.Class) || parents[a.AgentId] == actor.Id {
+				out.Answers = append(out.Answers, a)
+			}
+		}
 	}
 	return connect.NewResponse(out), nil
 }

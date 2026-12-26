@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.gen.agentmesh.v1.PermissionAnswer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import dev.agentmesh.android.HostRuntime
@@ -50,6 +51,8 @@ data class ChatScreenState(
     val readOnly: Boolean,
     /** In a lead's chat, what its agents (and another lead that would take over) wait on the user for, each with its held prompts. */
     val asks: List<Pair<Waiting, List<PendingPermission>>> = emptyList(),
+    /** What was allowed or denied that this chat shows. */
+    val answers: List<PermissionAnswer> = emptyList(),
 )
 
 fun HostState.chatScreenState(agentId: String): ChatScreenState {
@@ -68,6 +71,8 @@ fun HostState.chatScreenState(agentId: String): ChatScreenState {
         clockSkewMs = clockSkewMs,
         readOnly = isReadOnlyDevice(this),
         asks = if (agent == null) emptyList() else runAsks(agent),
+        // Its own (a question shows in its transcript already) and, in a lead's chat, its run's other agents'.
+        answers = answers[runId].orEmpty().filter { if (it.agentId == agentId) it.kind != "question" else agent?.let(::isLead) == true },
     )
 }
 

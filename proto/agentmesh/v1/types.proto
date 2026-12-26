@@ -749,6 +749,36 @@ message PermissionChanged {
   // the usual places of a credential masked.
   string tool = 4;
   string summary = 5;
+  // Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+  PermissionAnswer answer = 6;
+}
+
+// How a held permission prompt was answered, by a person (an app, `mesh permission`) or by the agent's parent. A prompt
+// the daemon answered by itself (a rule, a mode) has none. Kept until its run or agent is deleted.
+message PermissionAnswer {
+  // The prompt's id.
+  string id = 1;
+  string run_id = 2;
+  string agent_id = 3;
+  string agent_name = 4;
+  // The agent's parent: an agent that lists answers sees only its children's.
+  string parent_id = 5;
+  // `tool`, `question`, `plan` or `elicitation`.
+  string kind = 6;
+  string tool = 7;
+  // What was asked, cut short with credentials masked: a command or path, a question's first words, or what an MCP
+  // server asked. Empty for a plan.
+  string summary = 8;
+  // `allow` or `deny`.
+  string decision = 9;
+  // What the one who answered typed: why it was denied, or a question's answers. Credentials masked. An
+  // elicitation's values are never kept.
+  string reason = 10;
+  // Who answered: a device (the user) or the parent agent.
+  Actor by = 11;
+  // The CLI's id of the tool call (`TranscriptEntry.tool_use_id`).
+  string tool_use_id = 12;
+  google.protobuf.Timestamp at = 13;
 }
 
 // What the daemon decided is worth telling the user, once, by the rules in `internal/daemon/notify.go`: the apps' notifications,

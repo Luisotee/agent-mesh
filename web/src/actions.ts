@@ -66,6 +66,9 @@ export const openView = (c: MeshClient, view: 'agent' | 'terminal' | 'settings' 
 /** The permission prompts held for agents' parents now (the host keeps them in memory only). */
 export const listPermissions = (c: MeshClient) => c.listPermissions({})
 
+/** How a run's held prompts were answered. */
+export const listAnswers = (c: MeshClient, runId: string) => c.listPermissions({ runId, answered: true })
+
 /** Answers a held permission prompt: `allow`, or `deny` with the reason the agent reads. */
 export const decidePermission = (c: MeshClient, id: string, decision: 'allow' | 'deny', why = '', extra: { answers?: Array<{ question: string; labels: string[]; other: string }>; mode?: string; values?: Array<{ name: string; values: string[] }> } = {}) =>
   c.decidePermission({ meta: meta(), id, decision, why, answers: extra.answers ?? [], mode: extra.mode ?? '', values: extra.values ?? [] })

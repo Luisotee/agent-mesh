@@ -16,6 +16,7 @@ public  final class ListPermissionsResponse extends
     ListPermissionsResponseOrBuilder {
   private ListPermissionsResponse() {
     permissions_ = emptyProtobufList();
+    answers_ = emptyProtobufList();
   }
   public static final int PERMISSIONS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.PendingPermission> permissions_;
@@ -109,6 +110,100 @@ public  final class ListPermissionsResponse extends
   private void removePermissions(int index) {
     ensurePermissionsIsMutable();
     permissions_.remove(index);
+  }
+
+  public static final int ANSWERS_FIELD_NUMBER = 2;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.PermissionAnswer> answers_;
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.PermissionAnswer> getAnswersList() {
+    return answers_;
+  }
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.PermissionAnswerOrBuilder> 
+      getAnswersOrBuilderList() {
+    return answers_;
+  }
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  @java.lang.Override
+  public int getAnswersCount() {
+    return answers_.size();
+  }
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.PermissionAnswer getAnswers(int index) {
+    return answers_.get(index);
+  }
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.PermissionAnswerOrBuilder getAnswersOrBuilder(
+      int index) {
+    return answers_.get(index);
+  }
+  private void ensureAnswersIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.PermissionAnswer> tmp = answers_;
+    if (!tmp.isModifiable()) {
+      answers_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  private void setAnswers(
+      int index, dev.agentmesh.gen.agentmesh.v1.PermissionAnswer value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAnswersIsMutable();
+    answers_.set(index, value);
+  }
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  private void addAnswers(dev.agentmesh.gen.agentmesh.v1.PermissionAnswer value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAnswersIsMutable();
+    answers_.add(value);
+  }
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  private void addAnswers(
+      int index, dev.agentmesh.gen.agentmesh.v1.PermissionAnswer value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAnswersIsMutable();
+    answers_.add(index, value);
+  }
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  private void addAllAnswers(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.PermissionAnswer> values) {
+    ensureAnswersIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, answers_);
+  }
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  private void clearAnswers() {
+    answers_ = emptyProtobufList();
+  }
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  private void removeAnswers(int index) {
+    ensureAnswersIsMutable();
+    answers_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ListPermissionsResponse parseFrom(
@@ -310,6 +405,108 @@ public  final class ListPermissionsResponse extends
       return this;
     }
 
+    /**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.PermissionAnswer> getAnswersList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getAnswersList());
+    }
+    /**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    @java.lang.Override
+    public int getAnswersCount() {
+      return instance.getAnswersCount();
+    }/**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.PermissionAnswer getAnswers(int index) {
+      return instance.getAnswers(index);
+    }
+    /**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    public Builder setAnswers(
+        int index, dev.agentmesh.gen.agentmesh.v1.PermissionAnswer value) {
+      copyOnWrite();
+      instance.setAnswers(index, value);
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    public Builder setAnswers(
+        int index, dev.agentmesh.gen.agentmesh.v1.PermissionAnswer.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAnswers(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    public Builder addAnswers(dev.agentmesh.gen.agentmesh.v1.PermissionAnswer value) {
+      copyOnWrite();
+      instance.addAnswers(value);
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    public Builder addAnswers(
+        int index, dev.agentmesh.gen.agentmesh.v1.PermissionAnswer value) {
+      copyOnWrite();
+      instance.addAnswers(index, value);
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    public Builder addAnswers(
+        dev.agentmesh.gen.agentmesh.v1.PermissionAnswer.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAnswers(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    public Builder addAnswers(
+        int index, dev.agentmesh.gen.agentmesh.v1.PermissionAnswer.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAnswers(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    public Builder addAllAnswers(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.PermissionAnswer> values) {
+      copyOnWrite();
+      instance.addAllAnswers(values);
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    public Builder clearAnswers() {
+      copyOnWrite();
+      instance.clearAnswers();
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+     */
+    public Builder removeAnswers(int index) {
+      copyOnWrite();
+      instance.removeAnswers(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ListPermissionsResponse)
   }
   @java.lang.Override
@@ -328,9 +525,12 @@ public  final class ListPermissionsResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "permissions_",
             dev.agentmesh.gen.agentmesh.v1.PendingPermission.class,
+            "answers_",
+            dev.agentmesh.gen.agentmesh.v1.PermissionAnswer.class,
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0001\u0000\u0001\u001b";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0002\u0000\u0001\u001b\u0002\u001b" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

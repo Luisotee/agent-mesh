@@ -7,9 +7,10 @@ import (
 
 // MatchCommand reports whether a shell line runs one of the commands: a program's name, then any words that must all be
 // among its arguments (`gradlew installDebug`). It reads the line as MatchPublishCommand does, so a wrapped command
-// (`timeout 60 adb …`, `sh -c 'adb …'`) and a full path count, and a script that runs it does not.
+// (`timeout 60 adb …`, `sh -c 'adb …'`) and a full path count, and a script that runs it does not. A heredoc that is only
+// text (`cat <<EOF`, `python3 - <<EOF`) is not read.
 func MatchCommand(cmdline string, commands []string) bool {
-	return matchLine(cmdline, 0, func(tokens []string, _ bool) string {
+	return matchLine(withoutHeredocData(cmdline, true), 0, func(tokens []string, _ bool) string {
 		if MatchArgv(tokens, commands) {
 			return tokens[0]
 		}

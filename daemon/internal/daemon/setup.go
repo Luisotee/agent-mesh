@@ -89,7 +89,7 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(reason+": the setup agent was not started"))
 		}
 		if !d.installed(requested) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s is not installed on this host: the setup agent was not started", requested))
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s: the setup agent was not started", notInstalled(requested)))
 		}
 	}
 	tier := req.Msg.Tier

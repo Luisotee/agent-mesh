@@ -146,7 +146,8 @@ var heredocRE = regexp.MustCompile(`<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([
 // pipe. The body of one with an unquoted delimiter that holds `$(` or a backquote stays (the local shell runs those),
 // as does a body fed to anything else (`bash <<EOF`, `cat <<EOF | bash`), one with no terminator, and every body of a
 // line with more than one heredoc or a `<<<`. The operator itself is blanked so the line is no longer read whole.
-func withoutHeredocData(line string) string {
+// With `interpreters`, one fed to `python3`, `node` and the like is data too (`dataHeredocFeeder`).
+func withoutHeredocData(line string, interpreters bool) string {
 	if !strings.Contains(line, "<<") || strings.Contains(line, "<<<") {
 		return line
 	}
@@ -192,7 +193,7 @@ func withoutHeredocData(line string) string {
 		if end > i {
 			body = strings.Join(lines[i+1:end], "\n")
 		}
-		if end < 0 || !dataHeredocFeeder(l[:m[0]]) || strings.Contains(l[m[1]:], "|") ||
+		if end < 0 || !dataHeredocFeeder(l[:m[0]], interpreters) || strings.Contains(l[m[1]:], "|") ||
 			(!quoted && (strings.Contains(body, "$(") || strings.Contains(body, "`"))) {
 			open, _ = quoteScan(open, l)
 			out = append(out, l)
@@ -234,8 +235,8 @@ func quoteScan(open byte, s string) (byte, bool) {
 }
 
 // dataHeredocFeeder says whether the text before a heredoc operator ends in a command that takes its stdin as data:
-// `cat`, `tee`, or an ssh to another host.
-func dataHeredocFeeder(before string) bool {
+// `cat`, `tee`, an ssh to another host or, with `interpreters`, a script interpreter.
+func dataHeredocFeeder(before string, interpreters bool) bool {
 	var quote byte
 	for i := 0; i < len(before); i++ { // the last separator outside quotes starts the command
 		switch c := before[i]; {
@@ -260,6 +261,8 @@ func dataHeredocFeeder(before string) bool {
 	switch CommandName(words[i]) {
 	case "cat", "tee":
 		return true
+	case "python", "python3", "node", "ruby", "perl", "php":
+		return interpreters
 	case "ssh":
 		_, dest, ok := sshDestination(words[i+1:])
 		return ok && !sshRunsHere(dest, before)

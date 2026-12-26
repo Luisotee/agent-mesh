@@ -86,6 +86,8 @@ export type ModelMenuInput = {
   onAccount?(account: string): void
   /** "Other model…", for a model id the lists don't have. */
   onOther?(): void
+  /** Asks the Operator to install a CLI or log it in: its row does that instead of being greyed. */
+  onOperator?(request: string): void
 }
 
 const LOADING = { loading: en('Reading the models') } as const
@@ -93,6 +95,15 @@ const LOADING = { loading: en('Reading the models') } as const
 /** Why a CLI can't be picked here: not installed or logged out, or a move this agent can't make. */
 function cliRefusal(c: CliModels): string | undefined {
   return c.unavailable || (c.move === ModelMove.REFUSED ? c.moveNote : undefined)
+}
+
+/** What the Operator can do about a CLI that can't start anything (the words the host's reasons carry). */
+function offAction(c: CliModels): { what: string; action: string; request: string } | undefined {
+  const why = c.unavailable
+  const name = cliName(c.kind)
+  if (why.includes('not installed')) return { what: t('Not installed'), action: t('Install'), request: `Install ${name} on this computer.` } // lang:ok read by the agent
+  if (why.includes('not logged in')) return { what: t('Not logged in'), action: t('Log in'), request: `Log in ${name} on this computer.` } // lang:ok read by the agent
+  return undefined
 }
 
 /** A model row's hint: why it can't be picked, what it is, that it is the default, or that the CLI doesn't list it now. */
@@ -175,6 +186,10 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
   const top = shown.map((c): MenuEntry => {
     const mine = c.kind === o.kind
     const off = cliRefusal(c)
+    const fix = o.onOperator && offAction(c)
+    if (fix) {
+      return { label: cliName(c.kind), icon: <VendorIcon kind={c.kind} decorative />, hint: `${fix.what} · ${fix.action}`, onSelect: () => o.onOperator!(fix.request) }
+    }
     return {
       label: cliName(c.kind),
       icon: <VendorIcon kind={c.kind} vendor={mine ? modelVendor(c.kind, o.model) : undefined} decorative />,
