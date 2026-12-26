@@ -46,6 +46,9 @@ func briefLines(d *Daemon, part briefReading[[]string], missing string) []string
 func (d *Daemon) briefPRTexts(ctx context.Context, runID string, agents []*v1.Agent, reports func(*v1.Agent) *v1.Message) map[string]string {
 	r := d.store.Read(ctx)
 	rows := d.briefPRs(ctx, r, runID, agents)
+	if rows == nil {
+		return nil
+	}
 	out := map[string]string{}
 	for _, a := range agents {
 		row := rows[a.Id]

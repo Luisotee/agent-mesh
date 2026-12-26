@@ -158,6 +158,30 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			"This run is yours alone (no workers, no parent to report to): follow the user's messages, and read nothing of the "+
 			"mesh's root procedure."), "\n"), nil
 	}
+	// The slow parts are read side by side, so together they cost one wait: the model picks and the routing facts look
+	// into every CLI, the week's tokens into every transcript, and the PR states ask GitHub.
+	reports, err := reportsOf(r, run.Id)
+	if err != nil {
+		return "", err
+	}
+	var picks, week briefReading[[]string]
+	var prs briefReading[map[string]string]
+	var wg sync.WaitGroup
+	if isRoot {
+		wg.Go(func() {
+			picks = briefPart(ctx, d, "picks "+run.Id, func(ctx context.Context) []string {
+				r := d.store.Read(ctx)
+				return append(d.pickLines(ctx, r, run.Id), d.routingFacts(r)...)
+			})
+		})
+		wg.Go(func() { week = briefPart(ctx, d, "week's tokens", d.weekWorkLines) })
+	}
+	wg.Go(func() {
+		prs = briefPart(ctx, d, "PRs "+run.Id, func(ctx context.Context) map[string]string {
+			return d.briefPRTexts(ctx, run.Id, agents, reports)
+		})
+	})
+	wg.Wait()
 	switch {
 	case isRoot:
 		out = append(out, "you are the run's root: act on the root card below; the protocol part to read before each step is named in it (`mesh protocol <name>`).")
@@ -190,19 +214,7 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 	if isRoot {
 		out = append(out, d.modeLine(r, run.Id)...)
 		out = append(out, d.paceLines(ctx)...)
-		// The two slow ones are read side by side: the model picks look into every CLI, and the week's tokens into
-		// every transcript.
-		var picks, week briefReading[[]string]
-		var wg sync.WaitGroup
-		wg.Go(func() {
-			picks = briefPart(ctx, d, "picks "+run.Id, func(ctx context.Context) []string {
-				return d.pickLines(ctx, d.store.Read(ctx), run.Id)
-			})
-		})
-		wg.Go(func() { week = briefPart(ctx, d, "week's tokens", d.weekWorkLines) })
-		wg.Wait()
 		out = append(out, briefLines(d, picks, "current picks: not worked out in time: `mesh route --job <job>` says each")...)
-		out = append(out, d.routingFacts(r)...)
 		out = append(out, d.exclusiveHeldLines(r)...)
 		out = append(out, d.localHoldLines(r)...)
 		out = append(out, d.profileLines(r)...)
@@ -257,13 +269,6 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			}
 		}
 	}
-	reports, err := reportsOf(r, run.Id)
-	if err != nil {
-		return "", err
-	}
-	prs := briefPart(ctx, d, "PRs "+run.Id, func(ctx context.Context) map[string]string {
-		return d.briefPRTexts(ctx, run.Id, agents, reports)
-	})
 	for _, a := range agents {
 		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 			continue
@@ -349,7 +354,7 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 	out = append(out, "", "## agents (mesh agents)")
 	switch {
 	case len(lines) == 0:
-	case prs.at.IsZero():
+	case prs.value == nil: // never read, or the read failed
 		out = append(out, "PRs and reviews not read in time: `mesh prs`")
 	case d.now().Sub(prs.at) > time.Minute:
 		out = append(out, "PRs and reviews as read "+ago(d.now().Sub(prs.at))+" ago (`mesh prs`)")
