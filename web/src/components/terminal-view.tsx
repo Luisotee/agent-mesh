@@ -21,6 +21,12 @@ import { t } from '@/lang'
 
 const encoder = new TextEncoder()
 
+/** The rows of before it was opened that a terminal asks for: all the host keeps, or about 100 KB of them on a phone. */
+const HISTORY_ROWS = 5000
+const HISTORY_ROWS_TOUCH = 1000
+/** The lines a program scrolls for one turn of the wheel, as most do. */
+const WHEEL_LINES = 3
+
 /** What the host's terminal size says when another client made it smaller than the size this window asked for: "" when they agree or it is larger. */
 /** The sizes the terminal host accepts (daemon/internal/termhost/ws.go): it clamps what a client asks for. */
 export function clampSize(cols: number, rows: number): { cols: number; rows: number } {
@@ -77,6 +83,8 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
   const ctrlRef = useRef(false)
   ctrlRef.current = ctrl
   const touch = useCoarsePointer()
+  const touchRef = useRef(touch)
+  touchRef.current = touch
   // An agent's terminal takes a pasted or dropped file: it is stored on the host and its path typed, as its CLI takes a file
   // (`terminalAttachText`). A project shell has no agent to store it for.
   const kind = useHostState(host, (s) => s.agents[agentId]?.kind ?? '')
@@ -157,6 +165,27 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
       e.preventDefault()
       files.current?.([...e.dataTransfer!.files])
     }
+    // xterm.js 6 does nothing with a finger: a drag scrolls its rows, or turns the wheel for a program that scrolls itself.
+    let finger: { y: number; rest: number } | undefined
+    const onTouchStart = (e: TouchEvent) => (finger = e.touches.length === 1 ? { y: e.touches[0]!.clientY, rest: 0 } : undefined)
+    const onTouchMove = (e: TouchEvent) => {
+      const screen = xt.element?.querySelector('.xterm-screen')
+      if (!finger || e.touches.length !== 1 || !screen) return
+      e.preventDefault()
+      const { clientX, clientY } = e.touches[0]!
+      const own = xt.modes.mouseTrackingMode !== 'none' || xt.buffer.active.type === 'alternate'
+      const step = (screen.clientHeight / xt.rows) * (own ? WHEEL_LINES : 1)
+      finger.rest += finger.y - clientY
+      finger.y = clientY
+      const turns = Math.trunc(finger.rest / step)
+      finger.rest -= turns * step
+      if (!own) return xt.scrollLines(turns)
+      for (let i = 0; i < Math.abs(turns); i++) {
+        screen.dispatchEvent(new WheelEvent('wheel', { deltaY: Math.sign(turns), deltaMode: WheelEvent.DOM_DELTA_LINE, clientX, clientY, bubbles: true, cancelable: true }))
+      }
+    }
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchmove', onTouchMove, { passive: false })
     el.addEventListener('paste', onPaste, true)
     el.addEventListener('dragover', onDragOver)
     el.addEventListener('drop', onDrop)
@@ -175,11 +204,13 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
       sink: {
         write: (d) => xt.write(d),
         reset: () => xt.reset(),
+        scrollOff: () => xt.write('\r\n'.repeat(xt.rows - 1)),
         size: () => {
           tell(xt.cols, xt.rows)
           return { cols: xt.cols, rows: xt.rows }
         },
       },
+      historyRows: touchRef.current ? HISTORY_ROWS_TOUCH : HISTORY_ROWS,
       onState: (s) => {
         canType = s.kind === 'live' && s.input
         setState(s)
@@ -230,6 +261,8 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
       refit()
     })
     return () => {
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchmove', onTouchMove)
       el.removeEventListener('paste', onPaste, true)
       el.removeEventListener('dragover', onDragOver)
       el.removeEventListener('drop', onDrop)

@@ -48,6 +48,10 @@ object CloseCode {
     const val BAD_REQUEST = 4003
 }
 
+/** The rows of before it was opened that a terminal asks for: about 100 KB, so it opens quickly over the relay too. */
+private const val HISTORY_ROWS = 1_000
+private val NEW_LINE = "\r\n".toByteArray()
+
 /**
  * A read-only view of one agent's terminal (docs/apps.md, "Protocols and lifecycle", "Terminal protocol"):
  *  - the first attach asks for a repaint of the host's screen; every later one asks to continue from the last
@@ -64,8 +68,8 @@ object CloseCode {
  *    emulator's replies to the program's queries from then on (the host's own emulator is silent while a client that
  *    types is attached; what the replay's queries asked is not answered, the host drops input before `Ready`); and a
  *    size only for a terminal the phone sizes ([size]: a shell it opened), else
- *    it stays 0, so a phone that types doesn't resize the terminal the desktop uses. With [input] off it sends nothing,
- *    so the host answers the queries.
+ *    it stays 0, so a phone that types doesn't resize the terminal the desktop uses. With [input] off it sends nothing but
+ *    turns of the wheel ([wheel]), so the host answers the queries.
  */
 class TermClient(
     private val scope: CoroutineScope,
@@ -95,6 +99,11 @@ class TermClient(
      * input, so an agent's terminal or a shell of the desktop's leaves it to them.
      */
     private val answerQueries: Boolean = false,
+    /**
+     * The device may type, so it may also turn the wheel for a full-screen program ([wheel]) while it only watches: it asks for
+     * the input right, and is not `Ready` until [input] is on, so the host goes on answering the program's queries.
+     */
+    private val mayType: Boolean = input,
 ) {
     private val _state = MutableStateFlow<TermState>(TermState.Attaching)
     val state: StateFlow<TermState> get() = _state
@@ -109,6 +118,15 @@ class TermClient(
         val sock = socket ?: return false
         if (!_typing.value || data.isEmpty()) return false
         return sock.send(TermFrame.newBuilder().setInput(Input.newBuilder().setData(com.google.protobuf.ByteString.copyFrom(data))).build())
+    }
+
+    /**
+     * Turns of the mouse wheel ([TermScreen.wheelBytes]) for a program that scrolls what it shows itself: taken by the host
+     * from a device that may type, with the keyboard down too (an older host drops them then).
+     */
+    fun wheel(data: ByteArray) {
+        if (!inputRight || _state.value != TermState.Live || data.isEmpty()) return
+        socket?.send(TermFrame.newBuilder().setInput(Input.newBuilder().setData(com.google.protobuf.ByteString.copyFrom(data))).build())
     }
 
     /**
@@ -166,6 +184,10 @@ class TermClient(
     private var haveScreen = false
     private var repaint = true
     private var granted = false
+    private var inputRight = false
+
+    /** The rows of before the repaint that is on its way: drawn with it, in one go. */
+    private val past = java.io.ByteArrayOutputStream()
 
     fun start() {
         if (job?.isActive == true) return
@@ -248,13 +270,13 @@ class TermClient(
         val client = api()
         if (_state.value == TermState.WaitingForHost) _state.value = TermState.Attaching
         _typing.value = false
-        val path = if (login) client.openLoginTerminal(agentId, input) else if (shell) client.openShellTerminal(agentId, input) else client.openTerminal(agentId, input)
+        val path = if (login) client.openLoginTerminal(agentId, input || mayType) else if (shell) client.openShellTerminal(agentId, input || mayType) else client.openTerminal(agentId, input || mayType)
         val sock = client.connectTerminal(path)
         socket = sock
         try {
             val attach = Attach.newBuilder()
                 .setMode(if (repaint || !haveScreen) AttachMode.ATTACH_MODE_REPAINT else AttachMode.ATTACH_MODE_EXACT)
-                .setEpoch(epoch).setOffset(offset) // size 0 unless the phone sizes this terminal, or asks it to grow
+                .setEpoch(epoch).setOffset(offset).setHistoryRows(HISTORY_ROWS) // size 0 unless the phone sizes this terminal, or asks it to grow
             refit = false
             sizeSent = if (size != null) size.invoke() else grow.also { grow = null }
             sizeSent?.let { (c, r) -> attach.setCols(c).setRows(r) }
@@ -280,6 +302,7 @@ class TermClient(
             _typing.value = false
             if (screen.output.reply === replier) screen.output.reply = null
             granted = false
+            inputRight = false
         }
     }
 
@@ -288,7 +311,9 @@ class TermClient(
         when (f.frameCase) {
             TermFrame.FrameCase.ATTACHED -> {
                 val a = f.attached
+                inputRight = a.input
                 granted = input && a.input
+                past.reset()
                 val fresh = a.mode == AttachMode.ATTACH_MODE_REPAINT || a.mode == AttachMode.ATTACH_MODE_TAIL || a.reanchored || !haveScreen
                 if (fresh) screen.reset(a.cols.toInt(), a.rows.toInt())
                 else if (screen.cols != a.cols.toInt() || screen.rows != a.rows.toInt()) screen.reset(a.cols.toInt(), a.rows.toInt())
@@ -298,10 +323,15 @@ class TermClient(
                 offset = a.offset
                 _state.value = TermState.Attaching
             }
+            TermFrame.FrameCase.HISTORY -> f.history.data.writeTo(past)
             TermFrame.FrameCase.SCREEN -> {
                 // The mode preamble and the screen as bytes a terminal renders; live output continues from here.
                 val s = f.screen
-                screen.write(s.data.toByteArray())
+                // What came before goes first, then off the top: the repaint clears the screen.
+                if (past.size() > 0) repeat(screen.rows - 1) { past.write(NEW_LINE) }
+                s.data.writeTo(past)
+                screen.write(past.toByteArray())
+                past.reset()
                 epoch = s.epoch
                 offset = s.offset
             }

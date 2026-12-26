@@ -7,7 +7,8 @@ package dev.agentmesh.gen.agentmesh.term.v1;
 
 /**
  * <pre>
- * Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies.
+ * Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies. Turns of the mouse
+ * wheel are taken without it, from a client with input rights.
  * </pre>
  *
  * Protobuf type {@code agentmesh.term.v1.Ready}
@@ -105,7 +106,8 @@ public  final class Ready extends
 
   /**
    * <pre>
-   * Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies.
+   * Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies. Turns of the mouse
+   * wheel are taken without it, from a client with input rights.
    * </pre>
    *
    * Protobuf type {@code agentmesh.term.v1.Ready}

@@ -1040,6 +1040,7 @@ type TermFrame struct {
 	//	*TermFrame_Exited
 	//	*TermFrame_Closing
 	//	*TermFrame_Resized
+	//	*TermFrame_History
 	Frame         isTermFrame_Frame `protobuf_oneof:"frame"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1181,6 +1182,15 @@ func (x *TermFrame) GetResized() *Resized {
 	return nil
 }
 
+func (x *TermFrame) GetHistory() *History {
+	if x != nil {
+		if x, ok := x.Frame.(*TermFrame_History); ok {
+			return x.History
+		}
+	}
+	return nil
+}
+
 type isTermFrame_Frame interface {
 	isTermFrame_Frame()
 }
@@ -1231,6 +1241,10 @@ type TermFrame_Resized struct {
 	Resized *Resized `protobuf:"bytes,16,opt,name=resized,proto3,oneof"`
 }
 
+type TermFrame_History struct {
+	History *History `protobuf:"bytes,17,opt,name=history,proto3,oneof"`
+}
+
 func (*TermFrame_Attach) isTermFrame_Frame() {}
 
 func (*TermFrame_Input) isTermFrame_Frame() {}
@@ -1253,6 +1267,8 @@ func (*TermFrame_Closing) isTermFrame_Frame() {}
 
 func (*TermFrame_Resized) isTermFrame_Frame() {}
 
+func (*TermFrame_History) isTermFrame_Frame() {}
+
 // The first frame a client sends.
 type Attach struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -1262,7 +1278,10 @@ type Attach struct {
 	Cols   uint32                 `protobuf:"varint,4,opt,name=cols,proto3" json:"cols,omitempty"`
 	Rows   uint32                 `protobuf:"varint,5,opt,name=rows,proto3" json:"rows,omitempty"`
 	// Make the program redraw (shrink the width by one, then restore it): Ink TUIs redraw only on a shrink.
-	Redraw        bool `protobuf:"varint,6,opt,name=redraw,proto3" json:"redraw,omitempty"`
+	Redraw bool `protobuf:"varint,6,opt,name=redraw,proto3" json:"redraw,omitempty"`
+	// Send up to this many of the newest rows that scrolled off the top before a repaint, as History frames. 0 sends none; a
+	// host that doesn't know the field sends none either.
+	HistoryRows   uint32 `protobuf:"varint,7,opt,name=history_rows,json=historyRows,proto3" json:"history_rows,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1337,6 +1356,13 @@ func (x *Attach) GetRedraw() bool {
 		return x.Redraw
 	}
 	return false
+}
+
+func (x *Attach) GetHistoryRows() uint32 {
+	if x != nil {
+		return x.HistoryRows
+	}
+	return 0
 }
 
 type Attached struct {
@@ -1540,7 +1566,8 @@ func (x *Resize) GetRows() uint32 {
 	return 0
 }
 
-// Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies.
+// Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies. Turns of the mouse
+// wheel are taken without it, from a client with input rights.
 type Ready struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1722,6 +1749,53 @@ func (x *Resized) GetRows() uint32 {
 	return 0
 }
 
+// Rows that scrolled off the top before the repaint that follows, oldest first, as bytes a terminal renders: whole lines, each
+// ended by a new line, over as many frames as it takes. The client clears its terminal at the first one, writes them all, and
+// scrolls them out of the way (a new line for each row of its screen but one) before it writes the Screen.
+type History struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Data          []byte                 `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *History) Reset() {
+	*x = History{}
+	mi := &file_agentmesh_term_v1_term_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *History) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*History) ProtoMessage() {}
+
+func (x *History) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_term_v1_term_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use History.ProtoReflect.Descriptor instead.
+func (*History) Descriptor() ([]byte, []int) {
+	return file_agentmesh_term_v1_term_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *History) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
 // A repaint: the mode preamble and the screen, as bytes a terminal renders.
 type Screen struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1735,7 +1809,7 @@ type Screen struct {
 
 func (x *Screen) Reset() {
 	*x = Screen{}
-	mi := &file_agentmesh_term_v1_term_proto_msgTypes[24]
+	mi := &file_agentmesh_term_v1_term_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1747,7 +1821,7 @@ func (x *Screen) String() string {
 func (*Screen) ProtoMessage() {}
 
 func (x *Screen) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_term_v1_term_proto_msgTypes[24]
+	mi := &file_agentmesh_term_v1_term_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1760,7 +1834,7 @@ func (x *Screen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Screen.ProtoReflect.Descriptor instead.
 func (*Screen) Descriptor() ([]byte, []int) {
-	return file_agentmesh_term_v1_term_proto_rawDescGZIP(), []int{24}
+	return file_agentmesh_term_v1_term_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *Screen) GetEpoch() uint64 {
@@ -1793,7 +1867,7 @@ type ReplayDone struct {
 
 func (x *ReplayDone) Reset() {
 	*x = ReplayDone{}
-	mi := &file_agentmesh_term_v1_term_proto_msgTypes[25]
+	mi := &file_agentmesh_term_v1_term_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1805,7 +1879,7 @@ func (x *ReplayDone) String() string {
 func (*ReplayDone) ProtoMessage() {}
 
 func (x *ReplayDone) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_term_v1_term_proto_msgTypes[25]
+	mi := &file_agentmesh_term_v1_term_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1818,7 +1892,7 @@ func (x *ReplayDone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayDone.ProtoReflect.Descriptor instead.
 func (*ReplayDone) Descriptor() ([]byte, []int) {
-	return file_agentmesh_term_v1_term_proto_rawDescGZIP(), []int{25}
+	return file_agentmesh_term_v1_term_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ReplayDone) GetOffset() uint64 {
@@ -1838,7 +1912,7 @@ type Exited struct {
 
 func (x *Exited) Reset() {
 	*x = Exited{}
-	mi := &file_agentmesh_term_v1_term_proto_msgTypes[26]
+	mi := &file_agentmesh_term_v1_term_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1850,7 +1924,7 @@ func (x *Exited) String() string {
 func (*Exited) ProtoMessage() {}
 
 func (x *Exited) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_term_v1_term_proto_msgTypes[26]
+	mi := &file_agentmesh_term_v1_term_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1863,7 +1937,7 @@ func (x *Exited) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Exited.ProtoReflect.Descriptor instead.
 func (*Exited) Descriptor() ([]byte, []int) {
-	return file_agentmesh_term_v1_term_proto_rawDescGZIP(), []int{26}
+	return file_agentmesh_term_v1_term_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Exited) GetExitCode() int32 {
@@ -1890,7 +1964,7 @@ type Closing struct {
 
 func (x *Closing) Reset() {
 	*x = Closing{}
-	mi := &file_agentmesh_term_v1_term_proto_msgTypes[27]
+	mi := &file_agentmesh_term_v1_term_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1902,7 +1976,7 @@ func (x *Closing) String() string {
 func (*Closing) ProtoMessage() {}
 
 func (x *Closing) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_term_v1_term_proto_msgTypes[27]
+	mi := &file_agentmesh_term_v1_term_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1915,7 +1989,7 @@ func (x *Closing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Closing.ProtoReflect.Descriptor instead.
 func (*Closing) Descriptor() ([]byte, []int) {
-	return file_agentmesh_term_v1_term_proto_rawDescGZIP(), []int{27}
+	return file_agentmesh_term_v1_term_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *Closing) GetReason() string {
@@ -2002,7 +2076,7 @@ const file_agentmesh_term_v1_term_proto_rawDesc = "" +
 	"OutputMark\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06offset\x18\x02 \x01(\x04R\x06offset\x12.\n" +
-	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"\xee\x04\n" +
+	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"\xa6\x05\n" +
 	"\tTermFrame\x123\n" +
 	"\x06attach\x18\x01 \x01(\v2\x19.agentmesh.term.v1.AttachH\x00R\x06attach\x120\n" +
 	"\x05input\x18\x02 \x01(\v2\x18.agentmesh.term.v1.InputH\x00R\x05input\x123\n" +
@@ -2016,15 +2090,17 @@ const file_agentmesh_term_v1_term_proto_rawDesc = "" +
 	"replayDone\x123\n" +
 	"\x06exited\x18\x0e \x01(\v2\x19.agentmesh.term.v1.ExitedH\x00R\x06exited\x126\n" +
 	"\aclosing\x18\x0f \x01(\v2\x1a.agentmesh.term.v1.ClosingH\x00R\aclosing\x126\n" +
-	"\aresized\x18\x10 \x01(\v2\x1a.agentmesh.term.v1.ResizedH\x00R\aresizedB\a\n" +
-	"\x05frame\"\xa9\x01\n" +
+	"\aresized\x18\x10 \x01(\v2\x1a.agentmesh.term.v1.ResizedH\x00R\aresized\x126\n" +
+	"\ahistory\x18\x11 \x01(\v2\x1a.agentmesh.term.v1.HistoryH\x00R\ahistoryB\a\n" +
+	"\x05frame\"\xcc\x01\n" +
 	"\x06Attach\x121\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\x1d.agentmesh.term.v1.AttachModeR\x04mode\x12\x14\n" +
 	"\x05epoch\x18\x02 \x01(\x04R\x05epoch\x12\x16\n" +
 	"\x06offset\x18\x03 \x01(\x04R\x06offset\x12\x12\n" +
 	"\x04cols\x18\x04 \x01(\rR\x04cols\x12\x12\n" +
 	"\x04rows\x18\x05 \x01(\rR\x04rows\x12\x16\n" +
-	"\x06redraw\x18\x06 \x01(\bR\x06redraw\"\xea\x01\n" +
+	"\x06redraw\x18\x06 \x01(\bR\x06redraw\x12!\n" +
+	"\fhistory_rows\x18\a \x01(\rR\vhistoryRows\"\xea\x01\n" +
 	"\bAttached\x12\x1f\n" +
 	"\vterminal_id\x18\x01 \x01(\tR\n" +
 	"terminalId\x121\n" +
@@ -2052,7 +2128,9 @@ const file_agentmesh_term_v1_term_proto_rawDesc = "" +
 	"\x05epoch\x18\x01 \x01(\x04R\x05epoch\x12\x16\n" +
 	"\x06offset\x18\x02 \x01(\x04R\x06offset\x12\x12\n" +
 	"\x04cols\x18\x03 \x01(\rR\x04cols\x12\x12\n" +
-	"\x04rows\x18\x04 \x01(\rR\x04rows\"J\n" +
+	"\x04rows\x18\x04 \x01(\rR\x04rows\"\x1d\n" +
+	"\aHistory\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\"J\n" +
 	"\x06Screen\x12\x14\n" +
 	"\x05epoch\x18\x01 \x01(\x04R\x05epoch\x12\x16\n" +
 	"\x06offset\x18\x02 \x01(\x04R\x06offset\x12\x12\n" +
@@ -2094,7 +2172,7 @@ func file_agentmesh_term_v1_term_proto_rawDescGZIP() []byte {
 }
 
 var file_agentmesh_term_v1_term_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_agentmesh_term_v1_term_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_agentmesh_term_v1_term_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_agentmesh_term_v1_term_proto_goTypes = []any{
 	(AttachMode)(0),                // 0: agentmesh.term.v1.AttachMode
 	(*HelloRequest)(nil),           // 1: agentmesh.term.v1.HelloRequest
@@ -2121,62 +2199,64 @@ var file_agentmesh_term_v1_term_proto_goTypes = []any{
 	(*Ready)(nil),                  // 22: agentmesh.term.v1.Ready
 	(*Output)(nil),                 // 23: agentmesh.term.v1.Output
 	(*Resized)(nil),                // 24: agentmesh.term.v1.Resized
-	(*Screen)(nil),                 // 25: agentmesh.term.v1.Screen
-	(*ReplayDone)(nil),             // 26: agentmesh.term.v1.ReplayDone
-	(*Exited)(nil),                 // 27: agentmesh.term.v1.Exited
-	(*Closing)(nil),                // 28: agentmesh.term.v1.Closing
-	nil,                            // 29: agentmesh.term.v1.Terminal.LabelsEntry
-	nil,                            // 30: agentmesh.term.v1.CreateTerminalRequest.EnvEntry
-	nil,                            // 31: agentmesh.term.v1.CreateTerminalRequest.LabelsEntry
-	(*timestamppb.Timestamp)(nil),  // 32: google.protobuf.Timestamp
+	(*History)(nil),                // 25: agentmesh.term.v1.History
+	(*Screen)(nil),                 // 26: agentmesh.term.v1.Screen
+	(*ReplayDone)(nil),             // 27: agentmesh.term.v1.ReplayDone
+	(*Exited)(nil),                 // 28: agentmesh.term.v1.Exited
+	(*Closing)(nil),                // 29: agentmesh.term.v1.Closing
+	nil,                            // 30: agentmesh.term.v1.Terminal.LabelsEntry
+	nil,                            // 31: agentmesh.term.v1.CreateTerminalRequest.EnvEntry
+	nil,                            // 32: agentmesh.term.v1.CreateTerminalRequest.LabelsEntry
+	(*timestamppb.Timestamp)(nil),  // 33: google.protobuf.Timestamp
 }
 var file_agentmesh_term_v1_term_proto_depIdxs = []int32{
-	32, // 0: agentmesh.term.v1.HelloResponse.started_at:type_name -> google.protobuf.Timestamp
-	32, // 1: agentmesh.term.v1.Terminal.started_at:type_name -> google.protobuf.Timestamp
-	32, // 2: agentmesh.term.v1.Terminal.exited_at:type_name -> google.protobuf.Timestamp
-	32, // 3: agentmesh.term.v1.Terminal.last_output:type_name -> google.protobuf.Timestamp
-	29, // 4: agentmesh.term.v1.Terminal.labels:type_name -> agentmesh.term.v1.Terminal.LabelsEntry
-	32, // 5: agentmesh.term.v1.Terminal.last_client_input:type_name -> google.protobuf.Timestamp
-	32, // 6: agentmesh.term.v1.Terminal.last_client_submit:type_name -> google.protobuf.Timestamp
-	30, // 7: agentmesh.term.v1.CreateTerminalRequest.env:type_name -> agentmesh.term.v1.CreateTerminalRequest.EnvEntry
-	31, // 8: agentmesh.term.v1.CreateTerminalRequest.labels:type_name -> agentmesh.term.v1.CreateTerminalRequest.LabelsEntry
+	33, // 0: agentmesh.term.v1.HelloResponse.started_at:type_name -> google.protobuf.Timestamp
+	33, // 1: agentmesh.term.v1.Terminal.started_at:type_name -> google.protobuf.Timestamp
+	33, // 2: agentmesh.term.v1.Terminal.exited_at:type_name -> google.protobuf.Timestamp
+	33, // 3: agentmesh.term.v1.Terminal.last_output:type_name -> google.protobuf.Timestamp
+	30, // 4: agentmesh.term.v1.Terminal.labels:type_name -> agentmesh.term.v1.Terminal.LabelsEntry
+	33, // 5: agentmesh.term.v1.Terminal.last_client_input:type_name -> google.protobuf.Timestamp
+	33, // 6: agentmesh.term.v1.Terminal.last_client_submit:type_name -> google.protobuf.Timestamp
+	31, // 7: agentmesh.term.v1.CreateTerminalRequest.env:type_name -> agentmesh.term.v1.CreateTerminalRequest.EnvEntry
+	32, // 8: agentmesh.term.v1.CreateTerminalRequest.labels:type_name -> agentmesh.term.v1.CreateTerminalRequest.LabelsEntry
 	3,  // 9: agentmesh.term.v1.CreateTerminalResponse.terminal:type_name -> agentmesh.term.v1.Terminal
 	3,  // 10: agentmesh.term.v1.ListTerminalsResponse.terminals:type_name -> agentmesh.term.v1.Terminal
 	3,  // 11: agentmesh.term.v1.WatchTerminalsResponse.exited:type_name -> agentmesh.term.v1.Terminal
 	16, // 12: agentmesh.term.v1.WatchTerminalsResponse.output:type_name -> agentmesh.term.v1.OutputMark
-	32, // 13: agentmesh.term.v1.OutputMark.time:type_name -> google.protobuf.Timestamp
+	33, // 13: agentmesh.term.v1.OutputMark.time:type_name -> google.protobuf.Timestamp
 	18, // 14: agentmesh.term.v1.TermFrame.attach:type_name -> agentmesh.term.v1.Attach
 	20, // 15: agentmesh.term.v1.TermFrame.input:type_name -> agentmesh.term.v1.Input
 	21, // 16: agentmesh.term.v1.TermFrame.resize:type_name -> agentmesh.term.v1.Resize
 	22, // 17: agentmesh.term.v1.TermFrame.ready:type_name -> agentmesh.term.v1.Ready
 	19, // 18: agentmesh.term.v1.TermFrame.attached:type_name -> agentmesh.term.v1.Attached
 	23, // 19: agentmesh.term.v1.TermFrame.output:type_name -> agentmesh.term.v1.Output
-	25, // 20: agentmesh.term.v1.TermFrame.screen:type_name -> agentmesh.term.v1.Screen
-	26, // 21: agentmesh.term.v1.TermFrame.replay_done:type_name -> agentmesh.term.v1.ReplayDone
-	27, // 22: agentmesh.term.v1.TermFrame.exited:type_name -> agentmesh.term.v1.Exited
-	28, // 23: agentmesh.term.v1.TermFrame.closing:type_name -> agentmesh.term.v1.Closing
+	26, // 20: agentmesh.term.v1.TermFrame.screen:type_name -> agentmesh.term.v1.Screen
+	27, // 21: agentmesh.term.v1.TermFrame.replay_done:type_name -> agentmesh.term.v1.ReplayDone
+	28, // 22: agentmesh.term.v1.TermFrame.exited:type_name -> agentmesh.term.v1.Exited
+	29, // 23: agentmesh.term.v1.TermFrame.closing:type_name -> agentmesh.term.v1.Closing
 	24, // 24: agentmesh.term.v1.TermFrame.resized:type_name -> agentmesh.term.v1.Resized
-	0,  // 25: agentmesh.term.v1.Attach.mode:type_name -> agentmesh.term.v1.AttachMode
-	0,  // 26: agentmesh.term.v1.Attached.mode:type_name -> agentmesh.term.v1.AttachMode
-	1,  // 27: agentmesh.term.v1.TermHostService.Hello:input_type -> agentmesh.term.v1.HelloRequest
-	4,  // 28: agentmesh.term.v1.TermHostService.CreateTerminal:input_type -> agentmesh.term.v1.CreateTerminalRequest
-	6,  // 29: agentmesh.term.v1.TermHostService.ListTerminals:input_type -> agentmesh.term.v1.ListTerminalsRequest
-	8,  // 30: agentmesh.term.v1.TermHostService.KillTerminal:input_type -> agentmesh.term.v1.KillTerminalRequest
-	10, // 31: agentmesh.term.v1.TermHostService.WriteTerminal:input_type -> agentmesh.term.v1.WriteTerminalRequest
-	12, // 32: agentmesh.term.v1.TermHostService.AckExit:input_type -> agentmesh.term.v1.AckExitRequest
-	14, // 33: agentmesh.term.v1.TermHostService.WatchTerminals:input_type -> agentmesh.term.v1.WatchTerminalsRequest
-	2,  // 34: agentmesh.term.v1.TermHostService.Hello:output_type -> agentmesh.term.v1.HelloResponse
-	5,  // 35: agentmesh.term.v1.TermHostService.CreateTerminal:output_type -> agentmesh.term.v1.CreateTerminalResponse
-	7,  // 36: agentmesh.term.v1.TermHostService.ListTerminals:output_type -> agentmesh.term.v1.ListTerminalsResponse
-	9,  // 37: agentmesh.term.v1.TermHostService.KillTerminal:output_type -> agentmesh.term.v1.KillTerminalResponse
-	11, // 38: agentmesh.term.v1.TermHostService.WriteTerminal:output_type -> agentmesh.term.v1.WriteTerminalResponse
-	13, // 39: agentmesh.term.v1.TermHostService.AckExit:output_type -> agentmesh.term.v1.AckExitResponse
-	15, // 40: agentmesh.term.v1.TermHostService.WatchTerminals:output_type -> agentmesh.term.v1.WatchTerminalsResponse
-	34, // [34:41] is the sub-list for method output_type
-	27, // [27:34] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	25, // 25: agentmesh.term.v1.TermFrame.history:type_name -> agentmesh.term.v1.History
+	0,  // 26: agentmesh.term.v1.Attach.mode:type_name -> agentmesh.term.v1.AttachMode
+	0,  // 27: agentmesh.term.v1.Attached.mode:type_name -> agentmesh.term.v1.AttachMode
+	1,  // 28: agentmesh.term.v1.TermHostService.Hello:input_type -> agentmesh.term.v1.HelloRequest
+	4,  // 29: agentmesh.term.v1.TermHostService.CreateTerminal:input_type -> agentmesh.term.v1.CreateTerminalRequest
+	6,  // 30: agentmesh.term.v1.TermHostService.ListTerminals:input_type -> agentmesh.term.v1.ListTerminalsRequest
+	8,  // 31: agentmesh.term.v1.TermHostService.KillTerminal:input_type -> agentmesh.term.v1.KillTerminalRequest
+	10, // 32: agentmesh.term.v1.TermHostService.WriteTerminal:input_type -> agentmesh.term.v1.WriteTerminalRequest
+	12, // 33: agentmesh.term.v1.TermHostService.AckExit:input_type -> agentmesh.term.v1.AckExitRequest
+	14, // 34: agentmesh.term.v1.TermHostService.WatchTerminals:input_type -> agentmesh.term.v1.WatchTerminalsRequest
+	2,  // 35: agentmesh.term.v1.TermHostService.Hello:output_type -> agentmesh.term.v1.HelloResponse
+	5,  // 36: agentmesh.term.v1.TermHostService.CreateTerminal:output_type -> agentmesh.term.v1.CreateTerminalResponse
+	7,  // 37: agentmesh.term.v1.TermHostService.ListTerminals:output_type -> agentmesh.term.v1.ListTerminalsResponse
+	9,  // 38: agentmesh.term.v1.TermHostService.KillTerminal:output_type -> agentmesh.term.v1.KillTerminalResponse
+	11, // 39: agentmesh.term.v1.TermHostService.WriteTerminal:output_type -> agentmesh.term.v1.WriteTerminalResponse
+	13, // 40: agentmesh.term.v1.TermHostService.AckExit:output_type -> agentmesh.term.v1.AckExitResponse
+	15, // 41: agentmesh.term.v1.TermHostService.WatchTerminals:output_type -> agentmesh.term.v1.WatchTerminalsResponse
+	35, // [35:42] is the sub-list for method output_type
+	28, // [28:35] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_term_v1_term_proto_init() }
@@ -2200,6 +2280,7 @@ func file_agentmesh_term_v1_term_proto_init() {
 		(*TermFrame_Exited)(nil),
 		(*TermFrame_Closing)(nil),
 		(*TermFrame_Resized)(nil),
+		(*TermFrame_History)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -2207,7 +2288,7 @@ func file_agentmesh_term_v1_term_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_term_v1_term_proto_rawDesc), len(file_agentmesh_term_v1_term_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   31,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

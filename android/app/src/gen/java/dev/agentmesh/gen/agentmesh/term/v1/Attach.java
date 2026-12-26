@@ -205,6 +205,47 @@ public  final class Attach extends
     redraw_ = false;
   }
 
+  public static final int HISTORY_ROWS_FIELD_NUMBER = 7;
+  private int historyRows_;
+  /**
+   * <pre>
+   * Send up to this many of the newest rows that scrolled off the top before a repaint, as History frames. 0 sends none; a
+   * host that doesn't know the field sends none either.
+   * </pre>
+   *
+   * <code>uint32 history_rows = 7 [json_name = "historyRows"];</code>
+   * @return The historyRows.
+   */
+  @java.lang.Override
+  public int getHistoryRows() {
+    return historyRows_;
+  }
+  /**
+   * <pre>
+   * Send up to this many of the newest rows that scrolled off the top before a repaint, as History frames. 0 sends none; a
+   * host that doesn't know the field sends none either.
+   * </pre>
+   *
+   * <code>uint32 history_rows = 7 [json_name = "historyRows"];</code>
+   * @param value The historyRows to set.
+   */
+  private void setHistoryRows(int value) {
+    
+    historyRows_ = value;
+  }
+  /**
+   * <pre>
+   * Send up to this many of the newest rows that scrolled off the top before a repaint, as History frames. 0 sends none; a
+   * host that doesn't know the field sends none either.
+   * </pre>
+   *
+   * <code>uint32 history_rows = 7 [json_name = "historyRows"];</code>
+   */
+  private void clearHistoryRows() {
+
+    historyRows_ = 0;
+  }
+
   public static dev.agentmesh.gen.agentmesh.term.v1.Attach parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -505,6 +546,49 @@ public  final class Attach extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Send up to this many of the newest rows that scrolled off the top before a repaint, as History frames. 0 sends none; a
+     * host that doesn't know the field sends none either.
+     * </pre>
+     *
+     * <code>uint32 history_rows = 7 [json_name = "historyRows"];</code>
+     * @return The historyRows.
+     */
+    @java.lang.Override
+    public int getHistoryRows() {
+      return instance.getHistoryRows();
+    }
+    /**
+     * <pre>
+     * Send up to this many of the newest rows that scrolled off the top before a repaint, as History frames. 0 sends none; a
+     * host that doesn't know the field sends none either.
+     * </pre>
+     *
+     * <code>uint32 history_rows = 7 [json_name = "historyRows"];</code>
+     * @param value The historyRows to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHistoryRows(int value) {
+      copyOnWrite();
+      instance.setHistoryRows(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Send up to this many of the newest rows that scrolled off the top before a repaint, as History frames. 0 sends none; a
+     * host that doesn't know the field sends none either.
+     * </pre>
+     *
+     * <code>uint32 history_rows = 7 [json_name = "historyRows"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHistoryRows() {
+      copyOnWrite();
+      instance.clearHistoryRows();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.term.v1.Attach)
   }
   @java.lang.Override
@@ -527,10 +611,11 @@ public  final class Attach extends
             "cols_",
             "rows_",
             "redraw_",
+            "historyRows_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0000\u0000\u0001\f\u0002\u0003" +
-              "\u0003\u0003\u0004\u000b\u0005\u000b\u0006\u0007";
+              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0000\u0000\u0001\f\u0002\u0003" +
+              "\u0003\u0003\u0004\u000b\u0005\u000b\u0006\u0007\u0007\u000b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

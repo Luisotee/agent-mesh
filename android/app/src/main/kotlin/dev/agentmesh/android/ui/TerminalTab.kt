@@ -61,8 +61,11 @@ import dev.agentmesh.android.term.TermState
 import dev.agentmesh.android.term.cursorKeysApplication
 import dev.agentmesh.android.term.pasteBytes
 import dev.agentmesh.android.term.selectedText
+import dev.agentmesh.android.term.takesWheel
+import dev.agentmesh.android.term.wheelBytes
 import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import dev.agentmesh.android.lang.t
+import kotlin.math.abs
 
 /** How long a terminal the phone sizes waits for its view to be measured before it attaches without a size. */
 private const val MEASURE_WAIT_MS = 3_000L
@@ -100,10 +103,10 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
     // A terminal the phone sizes (a shell it opened) is attached at the size of this view, and told when it changes.
     var viewport by remember(agentId, terminalId) { mutableStateOf<Pair<Int, Int>?>(null) }
     // Another client when the keyboard flips: the input right is asked for with the ticket, so the stream is opened again.
-    val client = remember(agentId, terminalId, typingOn) {
+    val client = remember(agentId, terminalId, typingOn, canType) {
         TermClient(
             scope, agentId, { runtime.awaitApi() }, screen, hostReady = { runtime.state.value.conn is ConnState.Ready }, input = typingOn, shell = shell, login = login,
-            size = if (phoneSized) ({ viewport }) else null, answerQueries = phoneSized,
+            size = if (phoneSized) ({ viewport }) else null, answerQueries = phoneSized, mayType = canType,
         )
     }
     // A terminal the phone sizes waits for its first measure, so the first attach carries the view's size (a later change is a resize).
@@ -157,6 +160,13 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
             TerminalCanvas(
                 screen, LocalMeshTheme.current.terminal, selection = selection, onSelection = { selection = it }, onTap = { if (typingOn) showKeyboard++ else if (!phoneSized) client.fillAgain() },
                 phoneSized = phoneSized, onViewport = { c, r -> if (phoneSized) viewport = c to r else client.fillHeight(c, r) },
+                onWheel = { turns, col, row ->
+                    val up = turns > 0
+                    repeat(abs(turns)) {
+                        if (screen.takesWheel) client.wheel(screen.wheelBytes(up, col, row))
+                        else client.type(KeyEncoder.key(if (up) Key.Up else Key.Down, cursorApplication = screen.cursorKeysApplication))
+                    }
+                },
             )
             if (state is TermState.Failed) {
                 Button(onClick = client::retry, modifier = Modifier.align(Alignment.Center).testTag("terminal-retry")) { Text(t("Try again")) }
