@@ -106,11 +106,11 @@ pub struct Headline {
     pub title: String,
     /// What was said; empty when the notice has no text.
     pub body: String,
-    /// The notice's own words, its agents by their titles: what to say of one with no text.
+    /// What to say of one with no text: the notice's own words, its agents by their titles.
     pub told: String,
 }
 
-pub fn headline(state: &HostState, agent: &str, title: &str, body: &str) -> Headline {
+pub fn headline(state: &HostState, agent: &str, kind: &str, title: &str, body: &str) -> Headline {
     let agent = state.agents.get(agent);
     // The host names an agent by its id: here it goes by its title.
     let told = agent.map_or_else(|| lang::tr(title).into_owned(), |g| lang::tr(title).replacen(&g.name, &words::title_of(state, g), 1));
@@ -119,6 +119,8 @@ pub fn headline(state: &HostState, agent: &str, title: &str, body: &str) -> Head
     let own = words::title_of(state, g);
     let lead = state.agents.values().find(|l| l.run_id == g.run_id && crate::lists::is_lead(l));
     let title = lead.map_or_else(|| own.clone(), |l| words::title_of(state, l));
+    // Under the lead's own title, its name is not said again.
+    let told = if kind == "answered" && own == title { crate::t!("Answered you").to_owned() } else { told };
     let body = if said.is_empty() || own == title { said } else { format!("{own}: {said}") };
     Headline { title, body, told }
 }
@@ -127,7 +129,7 @@ fn line(host: &str, state: &HostState, a: &Activity) -> Line {
     let n = &a.notice;
     let at = millis(a.at);
     let agent = state.agents.get(&n.agent_id);
-    let Headline { title, body, told } = headline(state, &n.agent_id, &n.title, &n.body);
+    let Headline { title, body, told } = headline(state, &n.agent_id, &n.kind, &n.title, &n.body);
     // A turn's end with no text of its own is filled in by the app; any other says its title's words.
     let body = if body.is_empty() && agent.is_some() && n.kind != "answered" { told } else { body };
     Line {

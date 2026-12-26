@@ -115,7 +115,7 @@ impl Shell {
             _ => t!("Open"),
         };
         let run = state.agents.get(&target.agent).map(|a| a.run_id.clone()).unwrap_or_default();
-        let Headline { title, body, told } = bell::headline(state, &target.agent, &notice.title, &notice.body);
+        let Headline { title, body, told } = bell::headline(state, &target.agent, &notice.kind, &notice.title, &notice.body);
         // One card a lead; a notice about no agent has one of its own.
         let name = if run.is_empty() { tag.to_owned() } else { format!("{}:{run}", target.host) };
         let of = Of { host: target.host.clone(), agent: target.agent.clone(), run, seq: notice.seq };

@@ -325,7 +325,8 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
     let shell = me.read(cx);
     let Some(open) = &shell.bell.open else { return div().into_any_element() };
     let (bell, at, scroll, unfolded) = (shell.bell_lines(), open.at, open.scroll.clone(), open.unfolded.clone());
-    let cleared: usize = shell.bell.cleared.iter().map(|(_, seqs)| seqs.len()).sum();
+    // One entry a row.
+    let cleared = shell.bell.cleared.len();
     // Each row with its project's tile, and what it says.
     let looks: Vec<(Face, String)> = rows(&bell)
         .map(|line| {
