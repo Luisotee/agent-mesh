@@ -328,7 +328,7 @@ class HostRuntime(
         if (_state.value.unread == null || readOnly()) return
         // Told again after a while: a question comes back to the phone when the user leaves it unanswered.
         val now = System.nanoTime()
-        val fresh = seqs.filter { it > 0 && saw[it].let { at -> at == null || now - at >= SEEN_AGAIN_NS } }
+        val fresh = seqs.distinct().filter { it > 0 && saw[it].let { at -> at == null || now - at >= SEEN_AGAIN_NS } }
         fresh.forEach { saw[it] = now }
         if (fresh.isNotEmpty()) send { markSeen(fresh) }
     }

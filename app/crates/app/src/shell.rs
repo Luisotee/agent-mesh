@@ -456,9 +456,10 @@ impl Shell {
         let Some(slot) = self.slot() else { return };
         let state = &slot.state;
         // What waits on the user in the chat on screen is seen, when they are at it: the phone's notification goes.
-        if self.client.touched_within(HERE) && self.nav.page == Page::Chat {
-            let (run, agent) = (self.chat_of_lead(), self.nav.agent.as_deref());
-            let here = |w: &&Waiting| w.for_user && run.map_or(agent == Some(w.agent_id.as_str()), |run| w.run_id == run);
+        if self.client.touched_within(HERE) {
+            let lead = self.chat_of_lead();
+            let worker = self.nav.agent.as_deref().filter(|_| lead.is_none() && self.nav.page == Page::Chat);
+            let here = |w: &&Waiting| w.for_user && (lead == Some(w.run_id.as_str()) || worker == Some(w.agent_id.as_str()));
             slot.host.mark_seen(state.waiting.iter().filter(here).map(|w| w.notice_seq).collect());
         }
         if let Some(run) = self.chat_of_lead() {

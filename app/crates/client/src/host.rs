@@ -304,6 +304,8 @@ impl Host {
             // Told again after a while: a question comes back to the phone when the user leaves it unanswered.
             let mut seen = self.0.seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let now = std::time::Instant::now();
+            seqs.sort_unstable();
+            seqs.dedup();
             seqs.retain(|seq| *seq > 0 && seen.get(seq).is_none_or(|at| now.duration_since(*at) >= SEEN_AGAIN));
             seen.extend(seqs.iter().map(|seq| (*seq, now)));
         }

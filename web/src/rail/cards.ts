@@ -65,7 +65,7 @@ export function see(host: HostRuntime, seqs: bigint[]): void {
   // A host that keeps no unread list knows nothing of seeing.
   if (!host.store.getState().unread) return
   const now = performance.now()
-  const fresh = seqs.filter((q) => q > 0n && now - (seen.get(`${host.info.id}/${q}`) ?? -AGAIN) >= AGAIN)
+  const fresh = [...new Set(seqs)].filter((q) => q > 0n && now - (seen.get(`${host.info.id}/${q}`) ?? -AGAIN) >= AGAIN)
   if (fresh.length === 0) return
   fresh.forEach((q) => seen.set(`${host.info.id}/${q}`, now))
   markSeen(host.client, fresh).catch(() => fresh.forEach((q) => seen.delete(`${host.info.id}/${q}`)))
