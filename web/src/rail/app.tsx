@@ -21,6 +21,8 @@ import { ChatBody, ChatHead, NextWaiting, PhoneHead, type Open } from './chat/ch
 import type { Project } from './lists'
 import { useReading } from './chat/reading'
 import { useNextWaiting } from './chat/chat'
+import { bellOf } from './bell'
+import { Cards } from './shell/cards'
 import { History } from './history'
 import { useKeys } from './keys'
 import { AddAgent, NewLead } from './new/page'
@@ -191,11 +193,13 @@ function Frame({ layout }: { layout: ReturnType<typeof useViewportLayout> }) {
   const projects = everyProject(all)
   const project = place.project ?? (route.at === 'page' ? projects.find((p) => p.key === last.current) : undefined)
   const style = toneStyle(project, projects)
-  useKeys(all, useNextWaiting(all, open?.agent.id), project?.key)
+  const waits = useNextWaiting(all, open?.agent.id)
+  useKeys(all, waits ?? nextNews(all, open?.agent.id), project?.key)
   return (
     <>
       {layout === 'phone' ? <Phone {...{ all, route, place, open, projects }} style={style} /> : <Wide {...{ all, route, place, open, projects, project }} style={style} narrow={layout === 'tablet'} />}
       <Palette route={route} place={{ ...place, project }} />
+      <Cards all={all} phone={layout === 'phone'} />
     </>
   )
 }
@@ -308,6 +312,11 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
   )
 }
 
+/** When none waits, the next key walks the news: opening it reads it, so the first is always the next. */
+function nextNews(all: HostLists[], open?: string): { host: string; agent: string } | undefined {
+  return bellOf(all).fresh.find((l) => l.agent && l.agent !== open)
+}
+
 /** The window's width, as it changes. */
 const useWidth = () => useSyncExternalStore((f) => (window.addEventListener('resize', f), () => window.removeEventListener('resize', f)), () => window.innerWidth)
 
@@ -343,7 +352,8 @@ function AgentArea({ open, place, route }: { open?: Open; place: ReturnType<type
 
 function Agent({ open, route }: { open: Open; route: Extract<Route, { at: 'agent' }> }) {
   const terminal = route.view === 'terminal'
-  useReading(open.at.host, open.lead?.agent?.id === open.agent.id ? open.agent.runId : undefined)
+  const leads = open.lead?.agent?.id === open.agent.id
+  useReading(open.at.host, leads ? open.agent.runId : undefined, leads ? undefined : open.agent.id)
   return (
     <>
       <ChatBody key={`${open.at.host.info.id}/${open.agent.id}`} open={open} active={!terminal} />

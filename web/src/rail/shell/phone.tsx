@@ -1,6 +1,7 @@
 import { Crown, LayoutGrid, Plus, Waypoints } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { cards, signOf } from '../cards'
 import { MANY } from '../groups'
 import { isAlive, leadAgents, type Lead, type Project } from '../lists'
 import { leadAt, leadIcon, projectIcon, statusOf, teamWorks, toneStyle } from '../look'
@@ -30,6 +31,8 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
   const projects = everyProject(all)
   const needs = all.reduce((n, h) => n + h.lists.asking.size, 0)
   const here = useRef<HTMLAnchorElement>(null)
+  const up = cards((s) => s.list)
+  const sign = (host: string, leads: Lead[]) => signOf(up, host, leads.map((l) => l.run.id))
   useEffect(() => void here.current?.scrollIntoView({ block: 'nearest', inline: 'center' }), [open])
   const tab = (picked: boolean) => cn('flex w-[88px] shrink-0 flex-col items-center gap-2.5 rounded-t-[22px] px-1 pt-3.5 pb-3.5', picked && 'bg-(--under)')
   const name = 'max-w-full truncate text-[12.5px] font-semibold'
@@ -52,12 +55,12 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
             </a>
           )
         }
-        const tile = (x: Project) => one(x, <><Tile icon={projectIcon(x, projects)} size={52} unread={isNew(x)} /><LeadBadges at={at} leads={x.leads} /></>)
+        const tile = (x: Project) => one(x, <><Tile icon={projectIcon(x, projects)} size={52} unread={isNew(x)} sign={sign(x.hostId, x.leads)} /><LeadBadges at={at} leads={x.leads} /></>)
         if (!p.group) return tile(p)
-        if (!spread) return one(p, <><GroupTile project={p} projects={projects} size={52} unread={isNew(p)} /><LeadBadges at={at} leads={allLeads(p)} /></>)
+        if (!spread) return one(p, <><GroupTile project={p} projects={projects} size={52} unread={isNew(p)} sign={sign(p.hostId, allLeads(p))} /><LeadBadges at={at} leads={allLeads(p)} /></>)
         return (
           <div key={p.key} role="group" aria-label={p.name} className="flex shrink-0 rounded-t-[22px] bg-card/55">
-            {one(p, <><Tile hollow icon={LayoutGrid} size={52} unread={p.needs === 0 && p.leads.some((l) => l.unread)} /><LeadBadges at={at} leads={p.leads} /></>)}
+            {one(p, <><Tile hollow icon={LayoutGrid} size={52} unread={p.needs === 0 && p.leads.some((l) => l.unread)} sign={sign(p.hostId, p.leads)} /><LeadBadges at={at} leads={p.leads} /></>)}
             {p.parts.map(tile)}
           </div>
         )

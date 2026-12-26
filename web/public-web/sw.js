@@ -84,17 +84,21 @@ self.addEventListener('push', (event) => {
   } catch {
     n = { title: 'agent-mesh', body: event.data ? event.data.text() : '' }
   }
-  // Every push shows a notification (Safari drops a subscription whose pushes show none). The page raises none of its own
-  // while this browser is subscribed (`src/web/push.ts`), so there are never two; the tag keeps one per agent.
+  // A page in front shows its own card, and there a browser needs no notification of the push (`src/rail/cards.ts`).
+  // Safari drops a subscription whose pushes show none, so there every push shows one and the page none of its own.
+  const safari = /^((?!chrome|chromium|android).)*safari/i.test(self.navigator.userAgent)
   event.waitUntil(
-    translator().then((say) =>
-      self.registration.showNotification(say(n.title || 'agent-mesh'), {
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      if (!safari && windows.some((c) => c.focused && new URL(c.url).pathname.startsWith(BASE))) return
+      const say = await translator()
+      await self.registration.showNotification(say(n.title || 'agent-mesh'), {
         body: say(n.body || ''),
         tag: n.agent || n.kind || 'agent-mesh',
         icon: '/icon-192.png',
         data: { agent: n.agent || '', tab: n.tab || '', daemon: n.daemon || '' },
-      }),
-    ),
+      })
+    })(),
   )
 })
 

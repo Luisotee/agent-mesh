@@ -1,3 +1,7 @@
+import type { UserNotice } from '@/gen/agentmesh/v1/types_pb'
+import { headline } from './rail/bell'
+import { show as showCard } from './rail/cards'
+import { alwaysNotifies, pushActive } from './web/push'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import type { PlatformApi, HostInfo, NewHost, SocketEvent, SocketHandle } from '../shared/api'
@@ -44,6 +48,8 @@ export interface HostHooks {
   view(hostId: string, request: ViewRequest, openViews: boolean): void
   /** A project shell opened or ended on the host (`ShellChange`): its page follows without listing again. */
   shell(hostId: string, change: ShellChange): void
+  /** The host told the user of something: true when the page shows it itself. */
+  told(hostId: string, notice: UserNotice, seq: bigint, sound: boolean): boolean
 }
 
 export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 'shell'>, info: HostInfo, hooks?: HostHooks): HostRuntime {
@@ -90,10 +96,17 @@ export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 's
       if (f.case === 'shell') hooks?.shell(info.id, f.value)
       if (f.case === 'event') refresher.event(f.value)
       else if (f.case === 'snapshot' || f.case === 'resumed') refresher.synced()
+      if (f.case === 'event' && f.value.payload.case === 'readMarked' && f.value.payload.value.seen.length > 0) {
+        // Seen on another device: its system notification leaves this one. The rows stay.
+        const seen = new Set(f.value.payload.value.seen)
+        const agents = new Set([...(before.activity ?? []), ...(before.unread ?? [])].filter((i) => seen.has(i.seq)).map((i) => i.notice.agentId))
+        if (agents.size > 0) api.shell.retract((agent) => agents.has(agent))
+      }
       if (f.case === 'event') {
         // The host marks the notices that notify (its `app.notify.*` settings); this only shows them.
         const n = noticeFor(f.value, Date.now(), before.clockSkewMs)
-        if (n) {
+        const raw = f.value.payload.case === 'userNotice' ? f.value.payload.value : undefined
+        if (n && raw && !hooks?.told(info.id, raw, f.value.seq, appPrefs(before.settings).notifySound)) {
           api.shell.notify({ tag: `${info.id}:${n.tag}`, title: tr(n.title), body: tr(n.body), sound: appPrefs(before.settings).notifySound, hostId: info.id, agentId: n.agentId, tab: n.tab })
         }
       }
@@ -310,6 +323,15 @@ export function createAppModel(api: PlatformApi): AppModel {
   const shellFrames: Record<string, number> = {} // per host: the shell frames seen, to notice one that came while ListShells was on its way
   const hooks: HostHooks = {
     view: (hostId, v, openViews) => offerView(model, hostId, v, openViews),
+    told: (hostId, n, seq, sound) => {
+      const host = store.getState().hosts.find((h) => h.info.id === hostId)
+      if (!host) return false
+      // Where the push service shows every push (Safari), the page shows nothing of its own: never two.
+      if (pushActive(api.browserSignIn ? hostId : '') && alwaysNotifies()) return false
+      const s = host.store.getState()
+      const notice = { agent: n.agentId, kind: n.kind, tag: n.tag || n.agentId, title: n.title, body: n.body, elsewhere: n.tab !== 'terminal' && n.tab !== 'chat', seq, kept: n.kept, sound }
+      return showCard(host, notice, headline(s, n.agentId, n.kind, n.title, n.body))
+    },
     shell: (hostId, c) => {
       shellFrames[hostId] = (shellFrames[hostId] ?? 0) + 1 // a listing on its way may predate it: loadShells asks again
       set((s) => {

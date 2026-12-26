@@ -68,6 +68,8 @@ export interface NoticeClick {
 
 export interface ShellApi {
   notify(n: NoticeWire): void
+  /** Takes back the notifications still up of the agents `gone` picks: what they said was read or seen elsewhere. */
+  retract(gone: (agentId: string) => boolean): void
   /** How many things wait on the user, for the page's title and badge. */
   setWaiting(count: number): void
   /** A click on a notification; returns how to stop listening. */

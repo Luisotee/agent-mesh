@@ -8,7 +8,8 @@ import { isUnread, needsOf, type Project } from '../lists'
 import { isQuiet, projectIcon, toneStyle } from '../look'
 import { hiddenKey, useProjectMenu } from '../menus'
 import { LeadBadges } from '../parts/activity'
-import { Count, GroupTile, Tile, Working } from '../parts/disc'
+import { cards, signOf } from '../cards'
+import { Count, GroupTile, Says, Tile, Working } from '../parts/disc'
 import { MORE } from '../parts/lead-lights'
 import { useStarting } from '../new/starts'
 import { href, projectRoute } from '../router'
@@ -30,6 +31,9 @@ export function useRail(all: HostLists[], /** The open project's key: its tile s
   const tiles = rows.filter(on).sort((a, b) => Number(b.project.shown) - Number(a.project.shown))
   return { tiles, others: rows.filter((r) => !on(r)) }
 }
+
+/** What a tile says while a card of one of these leads is up. */
+const useSign = (host: string, leads: Project['leads']) => cards((s) => signOf(s.list, host, leads.map((l) => l.run.id)))
 
 /** Every project of the computers, for what is given out among them (colours, icons). */
 export const everyProject = (all: HostLists[]) => all.flatMap((h) => h.lists.projects)
@@ -149,6 +153,7 @@ function DropWord({ dnd, to }: { dnd: Dnd; to: Project }) {
 
 function ProjectTile({ at, project: p, projects, picked, dnd, small = false, inFrame = false }: OnRail & { projects: Project[]; picked: boolean; dnd: Dnd; /** One of many in a frame: two stand side by side. */ small?: boolean; inFrame?: boolean }) {
   const { entries, keys } = useProjectMenu(at, p)
+  const sign = useSign(p.hostId, p.leads)
   const over = dnd.drag?.over === p.key
   const lifted = dnd.drag?.from.project === p
   const size = small ? 38 : inFrame ? 46 : 52
@@ -172,7 +177,7 @@ function ProjectTile({ at, project: p, projects, picked, dnd, small = false, inF
           onDragEnd={dnd.end}
           className={cn('flex flex-col items-center rounded-2xl px-1 transition-colors', small ? 'gap-1 pt-2 pb-1.5' : 'gap-2 pt-3 pb-2', picked ? 'bg-tint' : 'hover:bg-soft', over && 'ring-2 ring-foreground', lifted && 'opacity-35')}
         >
-          <Tile icon={projectIcon(p, projects)} size={size} unread={isNew(p)} />
+          <Tile icon={projectIcon(p, projects)} size={size} unread={isNew(p)} sign={sign} />
           <LeadBadges at={at} leads={p.leads} />
           <span className={cn('max-w-full text-center', small ? 'truncate text-[11.5px]' : 'line-clamp-2 text-[12.5px] leading-4 break-words', picked ? 'font-bold text-tone' : inFrame ? 'text-muted-foreground' : 'font-semibold')}>{p.name}</span>
         </a>
@@ -189,6 +194,8 @@ function Shelf({ at, project: p, projects, open, dnd }: OnRail & { projects: Pro
   const picked = p.key === open
   const over = dnd.drag?.over === p.key
   const unread = p.leads.some((l) => l.unread)
+  // Folded, its frame speaks for its repos too; open, their own tiles do.
+  const sign = useSign(p.hostId, folded && !naming ? allLeads(p) : p.leads)
   if (folded && !naming) {
     const inside = p.parts.some((x) => x.key === open)
     return (
@@ -197,7 +204,7 @@ function Shelf({ at, project: p, projects, open, dnd }: OnRail & { projects: Pro
         <RowContextMenu entries={entries}>
           <div className={cn('group relative rounded-2xl transition-colors', picked || inside ? 'bg-tint' : 'hover:bg-soft', over && 'ring-2 ring-foreground')}>
             <a href={href(projectRoute(p))} data-project={p.key} title={p.name} aria-current={picked ? 'page' : undefined} onKeyDown={keys} className="flex flex-col items-center gap-2 rounded-2xl px-1 pt-3 pb-1">
-              <GroupTile project={p} projects={projects} size={52} unread={isNew(p)} />
+              <GroupTile project={p} projects={projects} size={52} unread={isNew(p)} sign={sign} />
               <LeadBadges at={at} leads={allLeads(p)} />
               <span className={cn('line-clamp-2 max-w-full text-center text-[12.5px] leading-4 break-words', picked || inside ? 'font-bold text-tone' : 'font-semibold')}>{p.name}</span>
             </a>
@@ -218,7 +225,7 @@ function Shelf({ at, project: p, projects, open, dnd }: OnRail & { projects: Pro
           ) : (
             <a href={href(projectRoute(p))} title={p.name} aria-current={picked ? 'page' : undefined} aria-label={t('{name}, leads across its projects', { name: p.name })} onKeyDown={keys} className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-2xl pl-2.5 text-[12.5px] font-bold text-tone">
               <span className="truncate">{p.name}</span>
-              {p.needs === 0 && unread && <span className="size-2 shrink-0 rounded-full bg-foreground" />}
+              {sign ? <Says sign={sign} className="static shrink-0" /> : p.needs === 0 && unread && <span className="size-2 shrink-0 rounded-full bg-foreground" />}
               <LeadBadges at={at} leads={p.leads} />
             </a>
           )}
