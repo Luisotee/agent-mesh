@@ -1,5 +1,7 @@
 package dev.agentmesh.android.ui.messages
 
+import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
+import dev.agentmesh.android.store.ConnState
 import dev.agentmesh.android.ui.Lucide
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -157,7 +159,7 @@ private fun QuestionCard(runtime: HostRuntime, p: PendingPermission, canAct: Boo
     var picks by remember(p.id) { mutableStateOf<Picks>(emptyMap()) }
     val d = rememberDecide(runtime, p)
     val complete = isComplete(p.questionsList, picks)
-    val off = !canAct || d.busy || d.gone
+    val off = !canAct || !runtime.online() || d.busy || d.gone
     // One question with a few plain options is answered by tapping one of them.
     val quick = p.questionsList.singleOrNull()?.takeIf { !it.multiSelect && it.optionsList.size in 1..4 && !hasPreviews(it) }
     var own by rememberSaveable(p.id) { mutableStateOf(false) }
@@ -236,7 +238,7 @@ private fun ElicitationCard(runtime: HostRuntime, p: PendingPermission, canAct: 
     val fields = e.fieldsList
     var values by remember(p.id) { mutableStateOf<FormValues>(defaultValues(fields)) }
     val d = rememberDecide(runtime, p)
-    val off = !canAct || d.busy || d.gone
+    val off = !canAct || !runtime.online() || d.busy || d.gone
     val link = e.mode == "url"
     val uri = LocalUriHandler.current
     val who = cardName(runtime, p)
@@ -319,7 +321,7 @@ private fun PlanCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean
     var changing by remember(p.id) { mutableStateOf(false) }
     var why by remember(p.id) { mutableStateOf("") }
     val d = rememberDecide(runtime, p)
-    val off = !canAct || d.busy || d.gone
+    val off = !canAct || !runtime.online() || d.busy || d.gone
     val who = cardName(runtime, p)
     Card(runtime, p, t("{name} has a plan", "name" to who)) {
         Column(Modifier.testTag("plan-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -353,7 +355,7 @@ private fun ToolCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean
     var denying by remember(p.id) { mutableStateOf(false) }
     var why by remember(p.id) { mutableStateOf("") }
     val d = rememberDecide(runtime, p)
-    val off = !canAct || d.busy || d.gone
+    val off = !canAct || !runtime.online() || d.busy || d.gone
     val deed = Deed.of(p.tool)
     val who = cardName(runtime, p)
     Card(runtime, p, if (deed == Deed.Other) t("{name} wants to use {tool}", "name" to who, "tool" to p.tool) else deed.wants(who)) {
@@ -431,3 +433,7 @@ internal fun AnswerLine(a: PermissionAnswer, name: String) {
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** Whether the host is reachable: what needs it is off until then, and what was typed stays. */
+@Composable
+private fun HostRuntime.online(): Boolean = state.collectAsStateWithLifecycleCompat().value.conn is ConnState.Ready

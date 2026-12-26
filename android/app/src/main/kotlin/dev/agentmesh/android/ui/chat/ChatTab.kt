@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.chat
 
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import dev.agentmesh.android.ui.messages.AnswerLine
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.draw.clipToBounds
@@ -350,6 +351,12 @@ fun ChatTab(
         // An item is scrolled to by its top: a tall last card (a plan) still has its end, with the buttons, below.
         try { list.scrollToItem(tail); list.scrollBy(1_000_000f) } finally { following = false }
     }
+    // A card to answer takes the keyboard's place: under it, the question's top would be out of view.
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(prompts.firstOrNull()?.id) {
+        if (prompts.isNotEmpty()) { keyboard?.hide(); focusManager.clearFocus() }
+    }
     // A card or a block that grows after it was placed (Markdown parsed off the main thread, an answer form) keeps the end in
     // view, and so does the keyboard opening over it.
     LaunchedEffect(list) {
@@ -434,6 +441,8 @@ fun ChatTab(
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("chat-unsupported"),
                         )
                         TextButton(onClick = openTerminal) { Text(t("Open the terminal")) }
+                    } else if (!chat.loaded && chat.error.isEmpty() && !connected) {
+                        Text(t("Not connected"), Modifier.padding(vertical = 24.dp).testTag("chat-offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else if (!chat.loaded && chat.error.isEmpty()) {
                         SkeletonLines(t("Loading the conversation"), Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("chat-loading"), lines = 5)
                     }
@@ -935,7 +944,7 @@ private fun PromptComposer(
                         val change = agent.adoptedPid == 0
                         ModelChoice(runtime, agent, change, Modifier.weight(1f, fill = false), short = room < 205.dp, onOpenAgent)
                         if (room >= 130.dp) EffortChoice(runtime, agent, change && connected, mark = room >= 262.dp, onError = { error = it })
-                        if (isLead(agent) && room >= 170.dp) PaceChoice(runtime, agent.runId, runPace, connected, showValue = room >= 276.dp) { error = it }
+                        if (isLead(agent) && room >= 170.dp) PaceChoice(runtime, agent.runId, runPace, connected, showValue = room >= 250.dp) { error = it }
                     }
                 }
                 Box {

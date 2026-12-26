@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.store.ConnState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -193,6 +194,7 @@ private fun PipelineSection(runtime: HostRuntime, runId: String, repo: String, o
     Column(Modifier.testTag("run-now"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (o == null) {
             if (error.isNotEmpty()) Text(t("Couldn't read the run: {why}", "why" to error), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            else if (state.conn !is ConnState.Ready) Text(t("Not connected"), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             else SkeletonLines(t("Reading the run"), Modifier.padding(horizontal = 20.dp), lines = 3)
             return@Column
         }
@@ -364,6 +366,7 @@ private fun UsageSection(runtime: HostRuntime, runId: String, agentId: String) {
         val c = cost
         when {
             c == null && error.isNotEmpty() -> Text(t("Couldn't read the usage: {why}", "why" to error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            c == null && runtime.state.collectAsStateWithLifecycleCompat().value.conn !is ConnState.Ready -> Text(t("Not connected"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             c == null -> SkeletonLines(t("Reading the usage"), lines = 2)
             else -> {
                 val lines = planLines(c.plansList)

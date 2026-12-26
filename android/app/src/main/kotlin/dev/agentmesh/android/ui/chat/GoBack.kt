@@ -61,6 +61,7 @@ import dev.agentmesh.android.ui.LocalTone
 import dev.agentmesh.android.ui.Lucide
 import dev.agentmesh.android.ui.SkeletonLines
 import dev.agentmesh.android.ui.rail
+import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.PreviewRewindResponse
@@ -268,7 +269,7 @@ fun GoBackCard(
                 if (p != null && p.approximate && files && p.filesUnavailable.isEmpty()) {
                     Text(t("Nothing was recorded as that message was sent: files go back to how the turn before left them."), style = MaterialTheme.typography.labelMedium, color = muted)
                 }
-                val stays = p?.let { stays(it, files) }.orEmpty()
+                val stays = p?.let { stays(it, files, runtime.state.value.agents.values) }.orEmpty()
                 if (stays.isNotEmpty()) Said(t("Stays:"), stays)
                 if (working) Said(if (lead) t("This lead is working.") else t("This agent is working."), t("Going back ends its turn first."))
             }
@@ -366,12 +367,15 @@ private fun Files(p: PreviewRewindResponse, include: Boolean, onInclude: (Boolea
 }
 
 /** What going back leaves as it is. */
-private fun stays(p: PreviewRewindResponse, files: Boolean): String = buildList {
+private fun stays(p: PreviewRewindResponse, files: Boolean, agents: Collection<Agent>): String = buildList {
+    // The host answers with agent names: they are said as the lists say them, each once.
+    fun said(names: List<String>) = names.joinToString { n -> agents.firstOrNull { it.name == n }?.let(::shortName) ?: n }
+    val sentTo = p.sentToList.filter { it !in p.workersList }
     if (p.commits > 0) add(
         if (p.commitsPushed > 0) tn("{n} commit ({pushed} pushed)", "{n} commits ({pushed} pushed)", p.commits, "pushed" to p.commitsPushed)
         else tn("{n} commit", "{n} commits", p.commits),
     )
-    if (p.sentToCount > 0) add(t("what it sent to {names}", "names" to p.sentToList.joinToString()))
-    if (p.workersCount > 0) add(t("the workers it started ({names})", "names" to p.workersList.joinToString()))
+    if (sentTo.isNotEmpty()) add(t("what it sent to {names}", "names" to said(sentTo)))
+    if (p.workersCount > 0) add(t("the workers it started ({names})", "names" to said(p.workersList)))
     if (files) add(t("ignored files such as .env"))
 }.joinToString().let { if (it.isEmpty()) it else "$it." }
