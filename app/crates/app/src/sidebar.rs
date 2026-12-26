@@ -4,7 +4,7 @@ use crate::defaults;
 use crate::parts::Tip as _;
 use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
 use agent_mesh_client::proto::{AgentRole, AgentState, PermissionKind};
-use agent_mesh_client::words::{doing, ended_words, last_word};
+use agent_mesh_client::words::{doing, ended_words, last_word, repo_name};
 use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
@@ -168,6 +168,31 @@ impl Shell {
                     .into_any_element()
             })
             .collect();
+        // Agents here that work for another project's lead: each opens from here.
+        let visiting: Vec<AnyElement> = self
+            .state()
+            .lists
+            .projects
+            .iter()
+            .filter(|p| !entry.repo.is_empty() && p.repo == entry.repo)
+            .flat_map(|p| &p.also)
+            .flat_map(|lead| lead.agents().filter(|a| a.repo == entry.repo && lead.agent.as_ref().is_none_or(|l| l.id != a.id)).map(move |a| (lead, a)))
+            .map(|(lead, a)| {
+                let name = self.state().lists.agents.get(&a.id).map_or_else(|| a.name.clone(), |v| v.short_name.clone());
+                let other = lead.agent.as_ref().map_or_else(String::new, |l| repo_name(&l.repo).to_owned());
+                let words = t!("{agent} works here for {project}", agent = name, project = other);
+                let (run, id) = (lead.run.id.clone(), a.id.clone());
+                parts::plain(SharedString::from(format!("visiting-{}", a.id)), 10., None, cx)
+                    .accessibility_label(SharedString::from(words.clone()))
+                    .flex_none()
+                    .w_full()
+                    .px(px(12.))
+                    .py(px(8.))
+                    .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
+                    .child(div().w_full().whitespace_normal().text_size(px(14.)).line_height(px(21.)).text_color(rail.muted).child(words))
+                    .into_any_element()
+            })
+            .collect();
         // With nobody at work, what was done here is the way on, so it stands here and not only in the menu.
         let earlier = (leads.is_empty() && members.is_empty() && self.has_earlier(entry)).then(|| {
             parts::plain("earlier-runs", 10., None, cx)
@@ -225,11 +250,19 @@ impl Shell {
                             .child(t!("New lead")),
                     ),
             )
-            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.lead_lights.pane).children(none).children(members).children(earlier).child(self.render_trees(
-                leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(),
-                tone,
-                cx,
-            )))
+            .child(
+                v_flex()
+                    .id("leads")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.lead_lights.pane)
+                    .children(none)
+                    .children(members)
+                    .children(visiting)
+                    .children(earlier)
+                    .child(self.render_trees(leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(), tone, cx)),
+            )
             .into_any_element()
     }
 

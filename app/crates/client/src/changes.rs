@@ -88,7 +88,11 @@ pub fn said(state: &HostState, set: &SettingChanged) -> Option<(String, String)>
             let (repo, was, now) = changed().into_iter().next()?;
             let of = |v: Option<&Value>, what: &str| v.and_then(|v| v[what].as_str()).unwrap_or_default().to_owned();
             if of(was, "name") == of(now, "name") {
-                t!("Colour of {project}: {colour}", project = project(repo), colour = Some(of(now, "colour")).filter(|c| !c.is_empty()).map_or_else(|| t!("its own").to_owned(), |c| lang::tr(&capitalized(&c)).into_owned()))
+                t!(
+                    "Colour of {project}: {colour}",
+                    project = project(repo),
+                    colour = Some(of(now, "colour")).filter(|c| !c.is_empty()).map_or_else(|| t!("its own").to_owned(), |c| lang::tr(&capitalized(&c)).into_owned())
+                )
             } else {
                 let name = Some(of(now, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| own(repo));
                 t!("{from} renamed to {name}", from = own(repo), name = name)

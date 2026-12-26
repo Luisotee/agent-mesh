@@ -269,10 +269,8 @@ impl Shell {
             _ => div().font_family(crate::theme::MONO).text_size(px(13.)).child(p.summary.clone()).into_any_element(),
         };
         // A denied plan or tool call tells the agent what to do instead.
-        let why = matches!(kind, PermissionKind::Plan | PermissionKind::Tool).then(|| {
-            let placeholder = if kind == PermissionKind::Plan { t!("What to change") } else { t!("What to do instead") };
-            self.card_input((id.clone(), String::new()), placeholder, "", |_, _| {}, window, cx)
-        });
+        let instead = if kind == PermissionKind::Plan { t!("What to change") } else { t!("What to do instead") };
+        let why = matches!(kind, PermissionKind::Plan | PermissionKind::Tool).then(|| self.card_input((id.clone(), String::new()), instead, "", |_, _| {}, window, cx));
         let (allow, deny) = (id.clone(), id.clone());
         let questions = p.questions.clone();
         let fields = asked.fields.clone();
@@ -285,7 +283,7 @@ impl Shell {
         let typed = why.clone();
         need_card(title, &rail)
             .child(body)
-            .children(why.map(|input| Input::new(&input).aria_label(t!("Why not"))))
+            .children(why.map(|input| Input::new(&input).aria_label(instead)))
             .child(
                 h_flex()
                     .gap(px(8.))
