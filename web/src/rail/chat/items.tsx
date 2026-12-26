@@ -100,7 +100,7 @@ export const ItemView = memo(
       case 'output':
         return <pre className={cn('max-h-64 overflow-auto rounded-xl bg-term px-3.5 py-2.5 font-mono text-[13px] whitespace-pre-wrap md:ml-[45px]', item.entry.isError ? 'text-destructive' : 'text-muted-foreground')}>{item.entry.text}</pre>
       case 'answer':
-        return <Answered a={item.answer} name={x.lists.views[item.answer.agentId]?.name ?? item.answer.agentName} />
+        return <Answered a={item.answer} name={item.answer.agentId === x.agentId ? '' : (x.lists.views[item.answer.agentId]?.name ?? item.answer.agentName)} />
       case 'asked':
         return <Asked call={item.call} waiting={waiting} />
       case 'quiet':
@@ -123,14 +123,22 @@ function sameItem(a: ReturnType<typeof group>[number], b: ReturnType<typeof grou
 /** What the app's own deny sends when nothing was typed: not the user's words, so it is not shown as their reason. */
 const NO_REASON = 'The user said no.' // lang:ok: sent to the agent
 
-/** The line a permission card leaves: who allowed or denied what, with the command it was about. */
+/** The line a permission card leaves: who allowed or denied what. `name` is empty in that agent's own chat. */
 function answerHead(a: PermissionAnswer, name: string): string {
   const allow = a.decision === 'allow'
   const you = a.by?.class === ActorClass.DEVICE
   if (a.kind === 'question') return you ? t('You answered {name}', { name }) : t('The lead answered {name}', { name })
   if (a.kind === 'plan') {
+    if (!name) {
+      if (allow) return you ? t('You approved the plan') : t('The lead approved the plan')
+      return you ? t('You sent the plan back') : t('The lead sent the plan back')
+    }
     if (allow) return you ? t('You approved {name}’s plan', { name }) : t('The lead approved {name}’s plan', { name })
     return you ? t('You sent {name}’s plan back', { name }) : t('The lead sent {name}’s plan back', { name })
+  }
+  if (!name) {
+    if (allow) return you ? t('You allowed') : t('The lead allowed')
+    return you ? t('You denied') : t('The lead denied')
   }
   if (allow) return you ? t('You allowed {name}', { name }) : t('The lead allowed {name}', { name })
   return you ? t('You denied {name}', { name }) : t('The lead denied {name}', { name })

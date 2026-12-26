@@ -395,13 +395,16 @@ internal fun AnswerLine(a: PermissionAnswer, name: String) {
     val head = when (a.kind) {
         "question" -> if (you) t("You answered {name}", "name" to name) else t("The lead answered {name}", "name" to name)
         "plan" -> when {
+            name.isEmpty() && allow -> if (you) t("You approved the plan") else t("The lead approved the plan")
+            name.isEmpty() -> if (you) t("You sent the plan back") else t("The lead sent the plan back")
             allow -> if (you) t("You approved {name}\u2019s plan", "name" to name) else t("The lead approved {name}\u2019s plan", "name" to name)
             else -> if (you) t("You sent {name}\u2019s plan back", "name" to name) else t("The lead sent {name}\u2019s plan back", "name" to name)
         }
-        else -> if (allow) {
-            if (you) t("You allowed {name}", "name" to name) else t("The lead allowed {name}", "name" to name)
-        } else {
-            if (you) t("You denied {name}", "name" to name) else t("The lead denied {name}", "name" to name)
+        else -> when {
+            name.isEmpty() && allow -> if (you) t("You allowed") else t("The lead allowed")
+            name.isEmpty() -> if (you) t("You denied") else t("The lead denied")
+            allow -> if (you) t("You allowed {name}", "name" to name) else t("The lead allowed {name}", "name" to name)
+            else -> if (you) t("You denied {name}", "name" to name) else t("The lead denied {name}", "name" to name)
         }
     }
     // What the app's own deny sends when nothing was typed is not the user's reason.
