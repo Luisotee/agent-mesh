@@ -11,7 +11,22 @@ type El<T extends keyof React.JSX.IntrinsicElements> = Omit<ComponentProps<T>, '
 const plugins = { code: highlighter }
 /** Streamdown's rehype plugins minus `raw`, which would turn raw HTML into elements. */
 const { raw: _raw, ...kept } = defaultRehypePlugins
-const rehypePlugins = Object.values(kept)
+interface HNode {
+  type: string
+  tagName?: string
+  value?: string
+  children?: HNode[]
+}
+/** A block's text ends with a newline, which its copy button would copy: pasted into a terminal, it runs the line. */
+function trimCode(node: HNode): void {
+  if (node.tagName === 'pre') {
+    const last = node.children?.[0]?.children?.at(-1)
+    if (last?.type === 'text') last.value = last.value?.replace(/\n$/, '')
+  }
+  node.children?.forEach(trimCode)
+}
+const rehypeTrimCode = () => trimCode
+const rehypePlugins = [...Object.values(kept), rehypeTrimCode]
 
 interface MdNode {
   type: string
