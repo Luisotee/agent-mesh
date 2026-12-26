@@ -819,17 +819,20 @@ func (d *Daemon) runBackground(ctx context.Context) {
 }
 
 // Retention of the idempotency records: a hook's is short (it is retried within minutes, and there is one per
-// hook), any other write's is long enough for a client to retry across a restart.
+// hook), any other write's is long enough for a client to retry across a restart. So are the two whose answers are large
+// and stand in for nothing else: an inbox (a late retry reads the messages again, by their id or `--all`) and a one-shot
+// model call (a late retry asks the model once more; it sends and changes nothing).
 const (
-	hookMutationRetention = 24 * time.Hour
-	mutationRetention     = 14 * 24 * time.Hour
+	shortMutationRetention = 24 * time.Hour
+	mutationRetention      = 14 * 24 * time.Hour
 )
 
 func (d *Daemon) pruneMutations(ctx context.Context) {
 	now := d.now()
 	var pruned int64
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
-		if _, err := tx.PruneMutations(now.Add(-hookMutationRetention), now.Add(-mutationRetention)); err != nil {
+		if _, err := tx.PruneMutations(now.Add(-shortMutationRetention), now.Add(-mutationRetention),
+			agentmeshv1connect.MeshServiceReadInboxProcedure, agentmeshv1connect.MeshServiceCompleteProcedure); err != nil {
 			return err
 		}
 		if _, err := tx.PrunePrompts(now.Add(-mutationRetention)); err != nil {

@@ -13,22 +13,11 @@ import (
 // ConnectorNames are the connectors this machine has connected, as Claude names them (`claude.ai Gmail`), sorted
 // by the config's own order.
 func ConnectorNames(env map[string]string) []string {
-	return ConnectorNamesCached(env, nil)
-}
-
-// ConnectorNamesCached is ConnectorNames reading the global config once per file into cache (nil: every call reads it).
-func ConnectorNamesCached(env map[string]string, cache map[string]map[string]any) []string {
 	cfg, err := configFile(env)
 	if err != nil || cfg == "" {
 		return nil
 	}
-	state, ok := cache[cfg]
-	if !ok {
-		state = readObject(cfg)
-		if cache != nil {
-			cache[cfg] = state
-		}
-	}
+	state := globalConfig(cfg)
 	var out []string
 	seen := map[string]bool{}
 	for _, n := range names(state["claudeAiMcpEverConnected"]) {

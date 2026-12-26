@@ -13,6 +13,8 @@
 
 <p align="center"><b><a href="https://agent-mesh.luisotee.com/">Website</a></b> · <b><a href="https://agent-mesh.luisotee.com/app/">Open in the browser</a></b></p>
 
+<p align="center">Made by Luis Otavio Martins, who is looking for a role: <a href="https://www.luisotee.com">portfolio</a> · <a href="https://www.linkedin.com/in/luisotee">LinkedIn</a></p>
+
 <p align="center"><a href="#what-you-get">Features</a> · <a href="#how-it-compares">Compare</a> · <a href="#install">Install</a> · <a href="#supported-agent-clis">Agent CLIs</a> · <a href="docs/README.md">Docs</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
 <p align="center">
@@ -158,6 +160,12 @@ Copilot runs only when you name it. Codex is picked like any other once it is in
 
 - [`docs/README.md`](docs/README.md): the index. Start with the [user guide](docs/guide.md), [installing](docs/install.md) and [configuration](docs/configuration.md); [`docs/compare.md`](docs/compare.md) has the table's sources, [`docs/design.md`](docs/design.md) the reasons.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): the toolchain, the checks (`scripts/check.sh`, about a minute), where a change goes. Bug? [Open an issue](https://github.com/Luisotee/agent-mesh/issues/new/choose); questions: [Discussions](https://github.com/Luisotee/agent-mesh/discussions). [`SECURITY.md`](SECURITY.md): vulnerabilities.
+
+## Who made this
+
+I'm Luis, an AI & Full-Stack Engineer in Essen, Germany, and I'm looking for my next role: remote, or on-site and hybrid anywhere in the EU. I designed agent-mesh and directed the agents that wrote most of it. If you'd like that on your team, [email me](mailto:luisotaviomgrcont@gmail.com) (luisotaviomgrcont@gmail.com).
+
+Luis Otavio Martins: AI Engineer, Full-Stack Engineer, Forward Deployed Engineer. [Portfolio](https://www.luisotee.com) · [CV](https://www.luisotee.com/resume) · [LinkedIn](https://www.linkedin.com/in/luisotee)
 
 ## License
 

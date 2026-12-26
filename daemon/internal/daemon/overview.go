@@ -262,7 +262,7 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 		if err != nil {
 			return nil, err
 		}
-		wait := d.messageWait(ctx, r, a, msgs)
+		wait := d.messageWait(ctx, r, a, msgs, waits.parents)
 		if a.State == v1.AgentState_AGENT_STATE_IDLE {
 			wait = waits.of(a)
 		}
@@ -317,11 +317,7 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 		return nil, err
 	}
 	if run.HeadlineSeq > 0 {
-		if err := eachEventAfter(r, run.HeadlineSeq, runID, func(ev *v1.Event) {
-			if matters(ev) {
-				out.EventsSinceHeadline++
-			}
-		}); err != nil {
+		if out.EventsSinceHeadline, err = d.sinceHeadline(r, run); err != nil {
 			return nil, err
 		}
 	}
@@ -383,6 +379,34 @@ func withholdFromViewer(out *v1.RunOverview, viewer string) {
 	}
 }
 
+// headlineCount is how many events that matter a run had since its headline, up to an event: the log only grows, so the
+// next count reads what came after it.
+type headlineCount struct {
+	headline, upTo, deletes int64
+	n                       int32
+}
+
+// sinceHeadline counts the run's events that matter since its headline was written. The apps ask at every change of a run,
+// and a headline may be thousands of events old.
+func (d *Daemon) sinceHeadline(r store.Reader, run *v1.Run) (int32, error) {
+	c := headlineCount{headline: run.HeadlineSeq, upTo: run.HeadlineSeq, deletes: d.store.EventDeletes()}
+	if v, ok := d.headlines.Load(run.Id); ok {
+		if had := v.(headlineCount); had.headline == c.headline && had.deletes == c.deletes {
+			c = had
+		}
+	}
+	if err := eachEventAfter(r, c.upTo, run.Id, func(ev *v1.Event) {
+		if matters(ev) {
+			c.n++
+		}
+		c.upTo = ev.Seq
+	}); err != nil {
+		return 0, err
+	}
+	d.headlines.Store(run.Id, c)
+	return c.n, nil
+}
+
 // eachEventAfter calls fn for every event of the run (every run's with no runID) after seq, a page at a time: a busy run
 // holds more events than one page, a count of what happened since must not stop at the first, and the whole log decoded at
 // once takes several times its size in memory.
@@ -429,15 +453,8 @@ func (d *Daemon) overviewBrief(r store.Reader, run *v1.Run) []string {
 		age := ago(d.now().Sub(run.HeadlineAt.AsTime()))
 		stale := ""
 		if run.HeadlineSeq > 0 {
-			n := 0
-			if err := eachEventAfter(r, run.HeadlineSeq, run.Id, func(ev *v1.Event) {
-				if matters(ev) {
-					n++
-				}
-			}); err == nil {
-				if n > 0 {
-					stale = fmt.Sprintf(", %d things happened since: update it with `mesh headline`", n)
-				}
+			if n, err := d.sinceHeadline(r, run); err == nil && n > 0 {
+				stale = fmt.Sprintf(", %d things happened since: update it with `mesh headline`", n)
 			}
 		}
 		out = append(out, fmt.Sprintf("headline (what the user reads first; written %s ago%s): %s", age, stale, strings.ReplaceAll(run.Headline, "\n", " / ")))

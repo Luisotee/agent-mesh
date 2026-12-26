@@ -6,7 +6,7 @@ import { CopyCommand } from "@/components/copy-command"
 import { Link } from "@/components/link"
 import { Logo } from "@/components/logo"
 import { Mark } from "@/components/marks"
-import { COST, INSTALL, NEEDS, PERMISSIONS, PROMPT, RELAY, RELEASES, SYSTEMS, doc } from "@/content"
+import { AUTHOR, COST, INSTALL, NEEDS, PERMISSIONS, PROMPT, RELAY, RELEASES, SYSTEMS, doc } from "@/content"
 import { CLIS, TASKS, ember, sonnet } from "@/facts"
 import { currentLanguage, en, privacyOf, t, tr, tx } from "@/lang"
 import { cn } from "@/lib/utils"
@@ -206,6 +206,25 @@ export function Page() {
           </div>
         </section>
       </main>
+      <footer>
+        <div className={cn(WIDTH, "grid gap-x-20 gap-y-4 py-14 sm:py-16 lg:grid-cols-[1fr_2fr]")}>
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">{t("Who made this")}</h2>
+            <p className="mt-3 text-lg leading-relaxed">Luis Otavio Martins</p> {/* lang:ok */}
+            <p className="text-base leading-relaxed text-muted-foreground">AI Engineer, Full-Stack Engineer, Forward Deployed Engineer</p> {/* lang:ok */}
+          </div>
+          <div>
+            <p className="max-w-[62ch] text-lg leading-relaxed">
+              {t("I'm Luis, an AI & Full-Stack Engineer in Essen, Germany, and I'm looking for my next role: remote, or on-site and hybrid anywhere in the EU. I designed agent-mesh and directed the agents that wrote most of it. If you'd like that on your team, email me.")}
+            </p>
+            <p className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-lg">
+              <Link href={AUTHOR.email}>{t("Email me")}</Link>
+              <Link href={AUTHOR.portfolio}>{t("Portfolio")}</Link>
+              <Link href={AUTHOR.linkedin}>LinkedIn</Link> {/* lang:ok */}
+            </p>
+          </div>
+        </div>
+      </footer>
     </>
   )
 }

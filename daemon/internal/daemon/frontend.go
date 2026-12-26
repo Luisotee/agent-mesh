@@ -309,7 +309,7 @@ func (d *Daemon) giveWork(ctx context.Context, r store.Reader, a *v1.Agent, w *b
 	ownMCP := false // this launch leaves its servers to the CLI's own config, which is not Claude's
 	if mcpTrimKind(a.Kind) || a.Kind == claude.Kind {
 		var mode string
-		mode, loaded, cut, _ = d.mcpLoad(r, a, env, nil)
+		mode, loaded, cut, _ = d.mcpLoad(r, a, env)
 		if ownMCP = mode == claude.MCPInherit && a.Kind != claude.Kind; ownMCP {
 			loaded, cut = ownMCPServers(a, env), nil
 		}

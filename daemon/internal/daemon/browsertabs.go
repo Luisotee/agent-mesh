@@ -98,7 +98,7 @@ func (d *Daemon) noteBrowserHold(ctx context.Context, a *v1.Agent) {
 		return
 	}
 	env := d.agentEnv(a, "")
-	loaded, err := d.actualLoadedNames(r, a, env, nil)
+	loaded, err := d.actualLoadedNames(r, a, env)
 	if err != nil {
 		return
 	}
@@ -131,7 +131,7 @@ func (d *Daemon) noteBrowserHold(ctx context.Context, a *v1.Agent) {
 	if len(targets) == 0 {
 		return
 	}
-	mode, _, _, err := d.mcpLoad(r, a, env, nil)
+	mode, _, _, err := d.mcpLoad(r, a, env)
 	if err != nil {
 		return // the mode says which config's url the launch reaches; without it, no baseline rather than a wrong one
 	}
@@ -171,7 +171,7 @@ func (d *Daemon) noteBrowserHold(ctx context.Context, a *v1.Agent) {
 // useful against the browser the agent actually drives.
 func (d *Daemon) exclusiveServerURL(r store.Reader, a *v1.Agent, env map[string]string, name, mode string) string {
 	claudeURL := func() string {
-		if s, ok := claude.KnownMCPServersOf(env, a.Repo, a.Peer, nil)[name]; ok {
+		if s, ok := claude.KnownMCPServersOf(env, a.Repo, a.Peer)[name]; ok {
 			if u, _ := s.Config["url"].(string); u != "" {
 				return expandEnvVars(u, env)
 			}
@@ -327,7 +327,7 @@ func (d *Daemon) browserHeldByLiveOther(r store.Reader, name, exceptID string) b
 			continue
 		}
 		env := d.agentEnvR(r, o, "")
-		loaded, err := d.actualLoadedNames(r, o, env, nil)
+		loaded, err := d.actualLoadedNames(r, o, env)
 		if err != nil || !slices.Contains(loaded, name) {
 			if err != nil {
 				return true

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 )
@@ -39,6 +40,61 @@ func readObject(path string) map[string]any {
 		return map[string]any{}
 	}
 	return m
+}
+
+// globalConfigs keeps, by path, what globalConfig last read of a file.
+var globalConfigs = struct {
+	sync.Mutex
+	m map[string]globalConfigRead
+}{m: map[string]globalConfigRead{}}
+
+type globalConfigRead struct {
+	info  os.FileInfo
+	state map[string]any
+}
+
+// globalConfigKeys are the parts of Claude Code's global config (`~/.claude.json`) that are read here. The file also holds
+// each project's history and can pass a megabyte, so only these are kept.
+var (
+	globalConfigKeys  = []string{"mcpServers", "claudeAiMcpEverConnected"}
+	projectConfigKeys = []string{"mcpServers", "enableAllProjectMcpServers", "enabledMcpjsonServers", "disabledMcpjsonServers"}
+)
+
+// globalConfig is the parts of the global config named above, decoded once for each state of the file: it is asked for
+// per agent, many times a minute. The result is shared: read it, never change it.
+func globalConfig(path string) map[string]any {
+	info, err := os.Stat(path)
+	if err != nil {
+		return map[string]any{}
+	}
+	globalConfigs.Lock()
+	defer globalConfigs.Unlock()
+	if had, ok := globalConfigs.m[path]; ok && os.SameFile(had.info, info) && had.info.Size() == info.Size() && had.info.ModTime().Equal(info.ModTime()) {
+		return had.state
+	}
+	pick := func(from map[string]any, keys []string) map[string]any {
+		out := map[string]any{}
+		for _, k := range keys {
+			if v, ok := from[k]; ok {
+				out[k] = v
+			}
+		}
+		return out
+	}
+	all := readObject(path)
+	if len(all) == 0 {
+		return all // unreadable just now, or half written: not kept, so the next call reads it again
+	}
+	state := pick(all, globalConfigKeys)
+	projects := map[string]any{}
+	for dir, p := range object(all["projects"]) {
+		if kept := pick(object(p), projectConfigKeys); len(kept) > 0 {
+			projects[dir] = kept
+		}
+	}
+	state["projects"] = projects
+	globalConfigs.m[path] = globalConfigRead{info, state}
+	return state
 }
 
 func object(v any) map[string]any {
@@ -206,31 +262,19 @@ type MCPServer struct {
 // KnownMCPServers are the servers the user's Claude config defines for a repo, by name. A later scope wins a
 // name, as in Claude Code.
 func KnownMCPServers(env map[string]string, repo string) map[string]MCPServer {
-	return KnownMCPServersCached(env, repo, nil)
+	return KnownMCPServersOf(env, repo, false)
 }
 
-// KnownMCPServersCached is KnownMCPServers reading the global config once per file into cache (nil: every call
-// reads it), for a caller that asks about many agents in a row.
-func KnownMCPServersCached(env map[string]string, repo string, cache map[string]map[string]any) map[string]MCPServer {
-	return KnownMCPServersOf(env, repo, false, cache)
-}
-
-// KnownMCPServersOf is KnownMCPServersCached for a repo that may not be the user's: with untrustedRepo (a registered
+// KnownMCPServersOf is KnownMCPServers for a repo that may not be the user's: with untrustedRepo (a registered
 // peer's clone, a third party's code) its `.mcp.json` servers count only when the user approved them in their own
 // config, never because the repo's own `.claude/settings*.json` approves them.
-func KnownMCPServersOf(env map[string]string, repo string, untrustedRepo bool, cache map[string]map[string]any) map[string]MCPServer {
+func KnownMCPServersOf(env map[string]string, repo string, untrustedRepo bool) map[string]MCPServer {
 	found := map[string]MCPServer{}
 	cfg, err := configFile(env)
 	if err != nil || cfg == "" {
 		return found
 	}
-	state, ok := cache[cfg]
-	if !ok {
-		state = readObject(cfg)
-		if cache != nil {
-			cache[cfg] = state
-		}
-	}
+	state := globalConfig(cfg)
 	add := func(servers any, scope string, allow func(string) bool) {
 		for n, c := range object(servers) {
 			if cm, ok := c.(map[string]any); ok && allow(n) {
@@ -279,7 +323,7 @@ func approvedProject(repo string, project map[string]any, untrustedRepo bool) (e
 // name the config doesn't define is skipped. The second result is the names asked for but not defined. The repo's
 // own servers named in except are left out (another agent holds them). untrustedRepo is KnownMCPServersOf's.
 func LeanMCPConfig(env map[string]string, repo string, untrustedRepo bool, mode string, keep, extra, except []string) ([]byte, []string, error) {
-	known := KnownMCPServersOf(env, repo, untrustedRepo, nil)
+	known := KnownMCPServersOf(env, repo, untrustedRepo)
 	want := map[string]any{}
 	if mode == MCPRepo {
 		for n, s := range known {

@@ -46,6 +46,7 @@ type waitReader struct {
 	children map[string][]*v1.Agent   // by parent
 	loaded   map[string]bool          // the runs whose agents are in `children`
 	led      map[string][]string      // the open runs an agent leads beside its own
+	parents  parentFacts
 	done     map[string]*v1.AgentWait // by agent; nil while it is being worked out
 	asks     map[string]*v1.AgentWait // by caller: a collected ask still open, or one in the queue
 	auto     string                   // `limits.auto`, once read
@@ -53,7 +54,7 @@ type waitReader struct {
 
 func (d *Daemon) newWaitReader(ctx context.Context, r store.Reader) *waitReader {
 	return &waitReader{d: d, ctx: ctx, r: r, now: d.now(), msgs: map[string][]*v1.Message{}, children: map[string][]*v1.Agent{},
-		loaded: map[string]bool{}, done: map[string]*v1.AgentWait{}}
+		loaded: map[string]bool{}, parents: parentFacts{}, done: map[string]*v1.AgentWait{}}
 }
 
 func waitOf(kind v1.AgentWaitKind, detail string) *v1.AgentWait {
@@ -87,7 +88,7 @@ func (w *waitReader) work(a *v1.Agent) *v1.AgentWait {
 			return there
 		}
 	}
-	said := d.messageWait(w.ctx, w.r, a, w.messages(a.RunId))
+	said := d.messageWait(w.ctx, w.r, a, w.messages(a.RunId), w.parents)
 	reported := said.Kind == v1.AgentWaitKind_AGENT_WAIT_KIND_REPORTED
 	if cmd, ok := d.shownBackgroundCommand(w.ctx, a); ok {
 		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND, Detail: cmd, Reported: reported}
