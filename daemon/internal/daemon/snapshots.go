@@ -307,8 +307,11 @@ func (d *Daemon) planFiles(ctx context.Context, a *v1.Agent, at time.Time, inclu
 		if !ok {
 			return errors.New("its files were not recorded that far back")
 		}
-		f.target, f.approximate = snaps[i], approximate
+		f.approximate = approximate
 		var err error
+		if f.target, err = f.rec.store.Read(ctx, snaps[i]); err != nil {
+			return err
+		}
 		if f.now, err = f.rec.store.Take(ctx, a.Id, f.rec.src, snapshot.Saved, d.now()); err != nil {
 			return err
 		}

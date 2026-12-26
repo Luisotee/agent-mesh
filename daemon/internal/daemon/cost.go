@@ -1771,6 +1771,10 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	key := costFlightKey{runID: runID, since: m.Since, until: m.Until, wantDeleted: wantDeleted, commits: d.store.Commits()}
 	resp, err := d.costFlights.do(d, ctx, key, func(rctx context.Context) (*v1.GetCostResponse, error) {
 		return d.computeCost(rctx, runID, since, until, hasWindow, wantDeleted)
+	}, func(rctx context.Context, resp *v1.GetCostResponse) {
+		if !hasWindow { // a windowed report is what the size estimate itself reads: no percent there
+			d.fillPlanPercents(rctx, resp.Plans)
+		}
 	})
 	if err != nil {
 		return nil, err
@@ -2144,6 +2148,9 @@ func (d *Daemon) computeCost(ctx context.Context, runID string, since, until tim
 		}
 		sort.Strings(sessList)
 		for _, sess := range sessList {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			rawCalls := copilot.SessionCalls(env, sess)
 			calls := make([]costCall, len(rawCalls))
 			for i, rc := range rawCalls {
@@ -2245,9 +2252,6 @@ func (d *Daemon) computeCost(ctx context.Context, runID string, since, until tim
 	resp.AskerVerdicts = verdictRows(askerVerdicts)
 	if wantDeleted {
 		resp.DeletedRuns = d.deletedRunRows(ctx, runID, since, until)
-	}
-	if !hasWindow { // a windowed report is what the size estimate itself reads: no percent there
-		d.fillPlanPercents(ctx, resp.Plans)
 	}
 	return resp, nil
 }
