@@ -14,7 +14,7 @@ function Tile({ icon: Icon, name, className, size = 46 }: { icon: LucideIcon; na
       <span className={cn("grid place-items-center text-app-ink", className)} style={{ width: size, height: size, borderRadius: Math.round(size * 0.29) }}>
         <Icon size={Math.round(size * 0.54)} />
       </span>
-      <span className="w-full truncate text-center text-[12.5px] font-semibold text-app-muted">{name}</span>
+      <span className="w-full break-words text-center text-[12.5px] leading-[1.25] font-semibold text-app-muted">{name}</span>
     </div>
   )
 }

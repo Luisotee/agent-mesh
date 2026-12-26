@@ -30,13 +30,20 @@ export function CopyCommand({
       <code
         className={cn(
           "w-full min-w-0 leading-relaxed sm:w-auto sm:flex-1",
-          prose ? "font-sans text-base [overflow-wrap:anywhere] sm:text-lg" : "font-mono text-[clamp(0.625rem,3.1vw,0.875rem)]",
+          prose ? "font-sans text-base break-words sm:text-lg" : "font-mono text-[clamp(0.625rem,3.1vw,0.875rem)]",
         )}
       >
         {lines.map((line, l) => (
           <span key={l} className={lines.length > 1 ? "block" : undefined}>
             {prose
-              ? line
+              ? // An address breaks after a "/", never inside a word.
+                line.split("/").map((part, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && "/"}
+                    {i > 0 && <wbr />}
+                    {part}
+                  </Fragment>
+                ))
               : line.split(" ").map((word, i) => (
                   <Fragment key={i}>
                     {i > 0 && " "}
