@@ -436,7 +436,11 @@ impl<'a> Tree<'a> {
                 }
                 helpers.extend(under_helpers);
                 workers.extend(under_workers);
-            } else if is_helper(a) || is_standby_planner(a, self.s) {
+            } else if is_standby_planner(a, self.s) && !wanted {
+                // Its builder carries the row; its chat is reached from there ("Planner's chat").
+                helpers.extend(under_helpers);
+                flatten(under_workers, &mut helpers);
+            } else if is_helper(a) {
                 helpers.push(a.clone());
                 helpers.extend(under_helpers);
                 flatten(under_workers, &mut helpers);

@@ -10,6 +10,7 @@ use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{Icon, WindowExt as _, v_flex};
 use gpui_kit::*;
+use std::sync::Arc;
 
 use crate::look;
 use crate::pages::Screen;
@@ -22,6 +23,7 @@ use crate::toast::Toasting as _;
 pub enum Act {
     Terminal,
     Details,
+    Planner,
     RunDetails,
     PullRequests,
     Find,
@@ -44,6 +46,7 @@ impl Act {
         match self {
             Act::Terminal => (t!("Terminal"), IconName::SquareTerminal, rail.accent),
             Act::Details => (t!("Details"), IconName::Bot, rail.accent),
+            Act::Planner => (t!("Planner’s chat"), IconName::MessageSquare, rail.accent),
             Act::RunDetails => (t!("Run details"), IconName::Crown, rail.accent),
             Act::PullRequests => (t!("Pull requests"), IconName::GitPullRequest, rail.done),
             Act::Find => (t!("Find in chat"), IconName::Search, rail.muted),
@@ -91,9 +94,17 @@ pub fn row_menu(menu: PopupMenu, me: &WeakEntity<Shell>, target: &Target, pull_r
     let stopped = me.upgrade().is_some_and(|shell| shell.read(cx).state().agents.get(&target.agent).is_some_and(|a| has_stopped(a)));
     let menu = if stopped { menu.item(entry(Act::Resume)) } else { menu };
     let menu = if target.agent.is_empty() { menu } else { menu.item(entry(Act::Terminal)) };
-    let menu = if target.lead { menu.item(entry(Act::Rename)).item(entry(Act::AddAgent)) } else { menu.item(entry(Act::Details)).item(entry(Act::Message)) };
+    let menu = if target.lead { menu.item(entry(Act::Rename)).item(entry(Act::AddAgent)) } else { menu.item(entry(Act::Details)) };
+    let planned = me.upgrade().is_some_and(|shell| planner(shell.read(cx).state(), &target.agent).is_some());
+    let menu = if planned { menu.item(entry(Act::Planner)) } else { menu };
+    let menu = if target.lead { menu } else { menu.item(entry(Act::Message)) };
     let menu = if pull_requests { menu.item(entry(Act::PullRequests)) } else { menu };
     menu.separator().item(entry(Act::Delete))
+}
+
+/// The agent that planned `builder`'s work, which has no row of its own while it stands by.
+pub fn planner<'a>(state: &'a HostState, builder: &str) -> Option<&'a Arc<Agent>> {
+    state.agents.values().find(|a| !builder.is_empty() && a.executor_id == builder)
 }
 
 /// An entry that puts `text` on the clipboard.
@@ -188,6 +199,11 @@ impl Shell {
                 cx.notify();
             }
             Act::Details => screen(self, Screen::Agent, window, cx),
+            Act::Planner => {
+                if let Some(id) = planner(self.state(), &target.agent).map(|a| a.id.clone()) {
+                    self.open_agent(&target.run, Some(&id), cx);
+                }
+            }
             Act::RunDetails => screen(self, Screen::Lead, window, cx),
             Act::PullRequests => screen(self, Screen::PullRequests, window, cx),
             Act::Shell => self.open_screen(Screen::Shell, window, cx),

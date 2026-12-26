@@ -39,6 +39,7 @@ impl Shell {
         let language = agent.language.clone();
         let editor = self.slot().is_some_and(|s| s.host.can_open_editor(agent));
         let split = self.splits();
+        let planned = crate::entries::planner(self.state(), &agent.id).is_some();
         let (adopted, stopped, limited) = (agent.adopted_pid != 0, has_stopped(agent), agent.state() == AgentState::Limited);
         parts::plain("more", 10., Some(rail.soft), cx)
             .accessibility_label(t!("More"))
@@ -48,7 +49,9 @@ impl Shell {
             .dropdown_menu(move |menu, window, cx| {
                 let entry = |act, cx: &App| item(&me, act, &target, cx);
                 let (languages_me, languages_id, current) = (me.clone(), target.agent.clone(), language.clone());
-                let menu = menu.item(entry(Act::Details, cx)).item(entry(Act::Find, cx)).item(entry(Act::Message, cx)).item(entry(Act::Shell, cx)).item(entry(Act::PullRequests, cx));
+                let menu = menu.item(entry(Act::Details, cx));
+                let menu = if planned { menu.item(entry(Act::Planner, cx)) } else { menu };
+                let menu = menu.item(entry(Act::Find, cx)).item(entry(Act::Message, cx)).item(entry(Act::Shell, cx)).item(entry(Act::PullRequests, cx));
                 let menu = if editor { menu.item(entry(Act::Editor, cx)) } else { menu };
                 let menu = menu
                     .separator()
