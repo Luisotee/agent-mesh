@@ -945,6 +945,27 @@ func (d *Daemon) userTyping(ctx context.Context, terminalID string) (bool, error
 	return t.InputClients > 0 && t.LastClientInput != nil && d.now().Sub(t.LastClientInput.AsTime()) < d.rt.cfg.TypingQuiet, nil
 }
 
+// toRing is the agents with a loud message whose doorbell hasn't rung. A stopped one takes no doorbell (a resume rings what
+// waits for it, and a reopen asked for is found on its own), and a long run leaves hundreds of those with unread mail. One
+// with a reset or a compaction under way stays: deliver is what carries those on.
+func (d *Daemon) toRing(ctx context.Context) ([]string, error) {
+	r := d.store.Read(ctx)
+	agents, err := r.AgentsWithUndelivered()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, a := range agents {
+		if stopped(a) && !isAdopted(a) && a.PendingReset == nil && a.PendingCompaction == nil {
+			continue
+		}
+		if msgs, err := r.Undelivered(a.Id); err != nil || len(ringable(msgs)) > 0 {
+			out = append(out, a.Id)
+		}
+	}
+	return out, nil
+}
+
 // retryDoorbells rings again for messages whose doorbell couldn't ring (the agent was busy, a user was
 // typing, a trigger was missed), checks the doorbells in flight, and tries the reopens still pending.
 func (d *Daemon) retryDoorbells(ctx context.Context) {
@@ -953,14 +974,14 @@ func (d *Daemon) retryDoorbells(ctx context.Context) {
 			return
 		}
 		// Adopted sessions deliver without a terminal host; deliverSoon skips non-adopted agents when term is nil.
-		if ids, err := d.store.Read(ctx).AgentsWithUndelivered(); err == nil {
+		if ids, err := d.toRing(ctx); err == nil {
 			for _, id := range ids {
 				d.deliverSoon(id)
 			}
 		}
 		return
 	}
-	ids, err := d.store.Read(ctx).AgentsWithUndelivered()
+	ids, err := d.toRing(ctx)
 	if err != nil {
 		return
 	}

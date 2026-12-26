@@ -21,7 +21,7 @@ func (d *Daemon) agentWait(ctx context.Context, a *v1.Agent) *v1.AgentWait {
 // messageWait is what the messages between an agent and its parent say it waits on: a wait it declared, an answer to its
 // newest question or plan, a report it sent for its current task, else a message. `msgs` is the run's messages when the
 // caller has read them already (a list of agents reads them once per run), else nil and read here.
-func (d *Daemon) messageWait(ctx context.Context, r store.Reader, a *v1.Agent, msgs []*v1.Message) *v1.AgentWait {
+func (d *Daemon) messageWait(ctx context.Context, r store.Reader, a *v1.Agent, msgs []*v1.Message, parents parentFacts) *v1.AgentWait {
 	if isCourier(a) {
 		if w := d.collectWaitOf(r, a); w != nil {
 			// A courier the daemon collects by script waits on the app, with the collection's latest end
@@ -29,13 +29,8 @@ func (d *Daemon) messageWait(ctx context.Context, r store.Reader, a *v1.Agent, m
 			return w
 		}
 	}
-	parent := "user"
-	if a.ParentId != "" {
-		parent = a.ParentId
-		if p, err := r.GetAgent(a.ParentId); err == nil && p != nil {
-			parent = p.Name
-		}
-	}
+	p := parents.of(r, a.ParentId)
+	parent := p.name
 	if msgs == nil {
 		var err error
 		if msgs, err = r.RunMessages(a.RunId, "", -1); err != nil {
@@ -49,18 +44,41 @@ func (d *Daemon) messageWait(ctx context.Context, r store.Reader, a *v1.Agent, m
 	if v, err := d.Setting(r, "accountability.wait_unseen"); err == nil {
 		unseen = time.Duration(v.(float64) * float64(time.Second))
 	}
-	var waiting map[string]bool
-	if a.ParentId != "" {
-		if open, err := r.Waiting(a.ParentId); err == nil {
-			waiting = make(map[string]bool, len(open))
-			for _, m := range open {
-				waiting[m.Id] = true
-			}
-		}
-	}
-	w := waitFrom(a, parent, msgs, d.now(), waitMax, unseen, func(wait time.Time) bool { return d.waits.peek(a, wait) }, waiting)
+	w := waitFrom(a, parent, msgs, d.now(), waitMax, unseen, func(wait time.Time) bool { return d.waits.peek(a, wait) }, p.waiting)
 	w.FromId = a.ParentId
 	return w
+}
+
+// parentFacts is what messageWait asks of an agent's parent, by its id: a lead with hundreds of workers is read once for
+// an answer about all of them. nil keeps nothing.
+type parentFacts map[string]parentFact
+
+type parentFact struct {
+	name    string
+	waiting map[string]bool // the ids of the messages that wait on it; nil when they can't be read
+}
+
+func (f parentFacts) of(r store.Reader, id string) parentFact {
+	if id == "" {
+		return parentFact{name: "user"}
+	}
+	if p, ok := f[id]; ok {
+		return p
+	}
+	p := parentFact{name: id}
+	if a, err := r.GetAgent(id); err == nil && a != nil {
+		p.name = a.Name
+	}
+	if open, err := r.WaitingIDs(id); err == nil {
+		p.waiting = make(map[string]bool, len(open))
+		for _, m := range open {
+			p.waiting[m] = true
+		}
+	}
+	if f != nil {
+		f[id] = p
+	}
+	return p
 }
 
 // ListAgentWaits says what each idle agent waits on, for the apps to word and count them without asking per agent; and

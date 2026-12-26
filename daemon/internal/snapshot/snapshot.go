@@ -13,6 +13,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -821,11 +822,29 @@ func (s *Store) Agents(ctx context.Context) ([]string, error) {
 	return agents, nil
 }
 
-// Compact drops what no snapshot reaches any more. What was written in the last hour stays: a snapshot under way.
+// compactEvery is how often at most a store is compacted: git writes the whole store anew each time.
+const compactEvery = 24 * time.Hour
+
+// Compact drops what no snapshot reaches any more. What was written in the last hour stays: a snapshot under way. It does
+// nothing while the snapshots are those of the last time, or that was less than a day ago (compactEvery).
 func (s *Store) Compact(ctx context.Context) error {
-	if _, err := os.Stat(filepath.Join(s.dir, "HEAD")); err != nil {
+	if !s.Exists() {
 		return nil
 	}
-	_, err := s.store(ctx, nil, "gc", "--quiet", "--prune=1.hour.ago")
-	return err
+	mark := filepath.Join(s.dir, "agent-mesh-compacted") // what the refs were, and by its time when
+	if info, err := os.Stat(mark); err == nil && time.Since(info.ModTime()).Abs() < compactEvery {
+		return nil
+	}
+	refs, err := s.store(ctx, nil, "for-each-ref", "--format=%(objectname) %(refname)")
+	if err != nil {
+		return err
+	}
+	now := fmt.Appendf(nil, "%x\n", sha256.Sum256(refs))
+	if had, err := os.ReadFile(mark); err == nil && bytes.Equal(had, now) {
+		return nil
+	}
+	if _, err := s.store(ctx, nil, "gc", "--quiet", "--prune=1.hour.ago"); err != nil {
+		return err
+	}
+	return os.WriteFile(mark, now, 0o600)
 }

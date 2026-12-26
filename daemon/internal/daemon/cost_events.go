@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,7 +30,7 @@ type costRunEvents struct {
 	stop     time.Time
 	resets   []time.Time
 	outcomes []outcomeRecord
-	tasks    []*v1.Message          // the review tasks sent as plain messages
+	tasks    []*v1.Message          // the review tasks sent as plain messages, cut to what names the PR
 	agents   map[string][]*v1.Event // spawned, reopened, moved to a phase
 }
 
@@ -91,8 +92,9 @@ func (c *costEvents) add(ev *v1.Event) {
 		case v1.MessageType_MESSAGE_TYPE_DONE:
 			run.outcomes = append(run.outcomes, outcomeLines(m, at)...)
 		case v1.MessageType_MESSAGE_TYPE_TASK:
-			if reviewTaskPRFromBody("repo", m.Body) != "" {
-				run.tasks = append(run.tasks, &v1.Message{ToId: m.ToId, CreatedAt: m.CreatedAt, Body: m.Body})
+			// Only the words that name the PR, as a copy: with the tasks' whole texts this took half of the daemon's memory.
+			if head := reviewPRRE.FindString(strings.TrimSpace(m.Body)); reviewTaskPRFromBody("repo", head) != "" {
+				run.tasks = append(run.tasks, &v1.Message{ToId: m.ToId, CreatedAt: m.CreatedAt, Body: strings.Clone(head)})
 			}
 		}
 	case *v1.Event_AgentReopened:

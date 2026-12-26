@@ -417,7 +417,7 @@ func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string
 			doc.Servers = map[string]any{}
 		}
 		if allKnown {
-			for n, s := range claude.KnownMCPServersOf(env, a.Repo, a.Peer, nil) {
+			for n, s := range claude.KnownMCPServersOf(env, a.Repo, a.Peer) {
 				if !slices.Contains(except, n) {
 					doc.Servers[n] = s.Config
 				}
@@ -637,13 +637,13 @@ func (d *Daemon) exclusiveSet(r store.Reader) (map[string]bool, error) {
 // which loads in every mode because agy has no config isolation. A Claude root that starts with everything holds
 // nothing unnamed (ready below), and neither does a root under `claude.lean_roots` off. Named servers are the
 // caller's to add; this is the unnamed loading.
-func (d *Daemon) actualLoadedNames(r store.Reader, a *v1.Agent, env map[string]string, cache map[string]map[string]any) ([]string, error) {
+func (d *Daemon) actualLoadedNames(r store.Reader, a *v1.Agent, env map[string]string) ([]string, error) {
 	if a.Kind == claude.Kind {
 		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !d.leanForRole(r, a.Role) {
 			return nil, nil
 		}
 		if !d.leanForRole(r, a.Role) {
-			known := claude.KnownMCPServersOf(env, a.Repo, a.Peer, cache)
+			known := claude.KnownMCPServersOf(env, a.Repo, a.Peer)
 			names := make([]string, 0, len(known))
 			for n := range known {
 				names = append(names, n)
@@ -651,13 +651,13 @@ func (d *Daemon) actualLoadedNames(r store.Reader, a *v1.Agent, env map[string]s
 			slices.Sort(names)
 			return names, nil
 		}
-		_, loaded, _, err := d.mcpLoad(r, a, env, cache)
+		_, loaded, _, err := d.mcpLoad(r, a, env)
 		return loaded, err
 	}
 	if !mcpAgentKind(a.Kind) {
 		return nil, nil
 	}
-	mode, loaded, _, err := d.mcpLoad(r, a, env, cache)
+	mode, loaded, _, err := d.mcpLoad(r, a, env)
 	if err != nil {
 		return nil, err
 	}
@@ -746,7 +746,6 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 		return nil, err
 	}
 	holders := map[string]*v1.Agent{}
-	cache := map[string]map[string]any{} // ~/.claude.json, read once for all the agents asked about
 	hold := func(n string, a *v1.Agent) {
 		// A live holder is the one named, not a stopped agent whose leftover tabs also keep the lease.
 		if cur, ok := holders[n]; !ok || !hasProcess(cur) && hasProcess(a) {
@@ -783,7 +782,7 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 		// Playwright's browser, and a root rarely drives it. A root that names one (`mcp`, `mcp_all`) still holds
 		// it, above.
 		env := d.agentEnvR(r, other, "")
-		loaded, err := d.actualLoadedNames(r, other, env, cache)
+		loaded, err := d.actualLoadedNames(r, other, env)
 		if err != nil {
 			return nil, err
 		}
@@ -806,7 +805,7 @@ func (d *Daemon) heldUnnamed(r store.Reader, a *v1.Agent, env map[string]string)
 	if a.Kind == claude.Kind && !d.leanForRole(r, a.Role) {
 		return nil, nil
 	}
-	mode, loaded, _, err := d.mcpLoad(r, a, env, nil)
+	mode, loaded, _, err := d.mcpLoad(r, a, env)
 	if err != nil || mode == claude.MCPInherit {
 		return nil, err
 	}
