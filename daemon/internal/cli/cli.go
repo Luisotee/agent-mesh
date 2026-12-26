@@ -800,12 +800,12 @@ func resolveCLIPath(s string, env Env) string {
 }
 
 // positionalField is the field a command's bare argument(s) fill: a repeated `names` list, else singular `to`,
-// `agent`, or `mode` when present.
+// `agent`, `mode` or `thing` when present.
 func positionalField(md protoreflect.MessageDescriptor) protoreflect.FieldDescriptor {
 	if f := md.Fields().ByName("names"); f != nil && f.Kind() == protoreflect.StringKind && f.IsList() {
 		return f
 	}
-	for _, name := range []protoreflect.Name{"to", "agent", "mode"} {
+	for _, name := range []protoreflect.Name{"to", "agent", "mode", "thing"} {
 		if f := md.Fields().ByName(name); f != nil && f.Kind() == protoreflect.StringKind && !f.IsList() {
 			return f
 		}

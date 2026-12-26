@@ -7350,6 +7350,136 @@ pub struct SetBreakGlassKeyResponse {
     pub kinds: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SharedWaiter {
+    #[prost(string, tag = "1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub agent_name: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "4")]
+    pub since: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SharedThing {
+    /// Its name in `shared.things`.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub about: ::prost::alloc::string::String,
+    /// The commands that take a turn on it.
+    #[prost(string, repeated, tag = "3")]
+    pub commands: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(enumeration = "SharedPhase", tag = "4")]
+    pub phase: i32,
+    /// Who has it (empty when it is free or the user's).
+    #[prost(string, tag = "5")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "6")]
+    pub agent_name: ::prost::alloc::string::String,
+    #[prost(string, tag = "7")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "8")]
+    pub since: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag = "9")]
+    pub used_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// Until when it was asked for (`mesh take --keep`), if it was.
+    #[prost(message, optional, tag = "10")]
+    pub keep_until: ::core::option::Option<::prost_types::Timestamp>,
+    /// Who waits, the next one first.
+    #[prost(message, repeated, tag = "11")]
+    pub waiters: ::prost::alloc::vec::Vec<SharedWaiter>,
+    /// A person uses it by hand, as its `busy` command last said.
+    #[prost(bool, tag = "12")]
+    pub in_use_by_hand: bool,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListSharedRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListSharedResponse {
+    #[prost(message, repeated, tag = "1")]
+    pub things: ::prost::alloc::vec::Vec<SharedThing>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TakeSharedRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    /// The thing's name in `shared.things`.
+    #[prost(string, tag = "2")]
+    pub thing: ::prost::alloc::string::String,
+    /// Keep the turn this long even when it is not used, for example `1h` (an agent: at most 4h; the user: no limit).
+    #[prost(string, tag = "3")]
+    pub keep: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TakeSharedResponse {
+    /// The caller has it now. Otherwise an agent is in line, and `note` says behind whom.
+    #[prost(bool, tag = "1")]
+    pub granted: bool,
+    #[prost(string, tag = "2")]
+    pub note: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FreeSharedRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    /// The thing's name in `shared.things`.
+    #[prost(string, tag = "2")]
+    pub thing: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FreeSharedResponse {
+    #[prost(string, tag = "1")]
+    pub note: ::prost::alloc::string::String,
+}
+// Shared things (the `shared.things` setting): what only one agent of this host can use at a time, such as a phone, a
+// board or a test account. An agent's first command that reaches one takes the turn; the others wait in line.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SharedPhase {
+    Unspecified = 0,
+    /// Nobody has it.
+    Free = 1,
+    /// It is an agent's turn, and it has not used it yet.
+    Offered = 2,
+    /// An agent has it.
+    Held = 3,
+    /// Its last turn ended: a command of the holder still runs, or the `done` command does.
+    Ending = 4,
+    /// The user took it.
+    User = 5,
+}
+impl SharedPhase {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SHARED_PHASE_UNSPECIFIED",
+            Self::Free => "SHARED_PHASE_FREE",
+            Self::Offered => "SHARED_PHASE_OFFERED",
+            Self::Held => "SHARED_PHASE_HELD",
+            Self::Ending => "SHARED_PHASE_ENDING",
+            Self::User => "SHARED_PHASE_USER",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SHARED_PHASE_UNSPECIFIED" => Some(Self::Unspecified),
+            "SHARED_PHASE_FREE" => Some(Self::Free),
+            "SHARED_PHASE_OFFERED" => Some(Self::Offered),
+            "SHARED_PHASE_HELD" => Some(Self::Held),
+            "SHARED_PHASE_ENDING" => Some(Self::Ending),
+            "SHARED_PHASE_USER" => Some(Self::User),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListToolsRequest {
     /// An agent id or name; empty defaults to the calling agent.
     #[prost(string, tag = "1")]
@@ -9416,6 +9546,9 @@ pub struct ReportHookRequest {
     /// When the hook fired (a spooled one is sent later).
     #[prost(message, optional, tag = "5")]
     pub fired_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// The hook itself refused the call, so it never runs: it takes no turn on a shared thing.
+    #[prost(bool, tag = "6")]
+    pub refused: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ReportHookResponse {
@@ -9425,6 +9558,9 @@ pub struct ReportHookResponse {
     /// Text the hook prints, which the CLI adds to the session's context (a SessionStart reminder).
     #[prost(string, tag = "2")]
     pub context: ::prost::alloc::string::String,
+    /// Why the tool call the hook asks about must not run (a shared thing another agent has); empty lets it run.
+    #[prost(string, tag = "3")]
+    pub deny: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ResetRootRequest {
@@ -13616,6 +13752,21 @@ impl crate::rpc::Mesh {
     pub fn release_local_engine(&self, mut request: ReleaseLocalEngineRequest) -> crate::rpc::Call<ReleaseLocalEngineResponse> {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("ReleaseLocalEngine", &request)
+    }
+    /// What only one agent can use at a time (`shared.things`): who has each thing and who waits for it.
+    pub fn list_shared(&self, request: ListSharedRequest) -> crate::rpc::Call<ListSharedResponse> {
+        self.unary("ListShared", &request)
+    }
+    /// Take a turn on a shared thing. An agent needs this only to keep it longer than it uses it: its first command that
+    /// reaches the thing takes the turn by itself. Taken by another, it puts the agent in line. The user has it at once.
+    pub fn take_shared(&self, mut request: TakeSharedRequest) -> crate::rpc::Call<TakeSharedResponse> {
+        request.meta.get_or_insert_with(crate::rpc::meta);
+        self.unary("TakeShared", &request)
+    }
+    /// End a turn on a shared thing (the holder, its run's lead or the user), or leave its line.
+    pub fn free_shared(&self, mut request: FreeSharedRequest) -> crate::rpc::Call<FreeSharedResponse> {
+        request.meta.get_or_insert_with(crate::rpc::meta);
+        self.unary("FreeShared", &request)
     }
     /// What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
     /// the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed

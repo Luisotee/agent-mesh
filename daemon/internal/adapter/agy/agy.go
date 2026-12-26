@@ -857,6 +857,15 @@ func EvaluatePreToolUse(raw []byte, fallbackCwd string, denyPaths []string, deny
 	return false, ""
 }
 
+// CommandOf is the shell command a PreToolUse payload carries ("" for any other call).
+func CommandOf(raw []byte) string {
+	var p preToolPayload
+	if json.Unmarshal(raw, &p) != nil || strings.ToLower(p.ToolCall.Name) != "run_command" {
+		return ""
+	}
+	return extractCommand(p.ToolCall.Args)
+}
+
 // EvaluatePatternKill checks an agy PreToolUse payload for a kill by pattern (`pkill`, `killall`, `kill $(pgrep …)`)
 // or a stop of the live daemon (`systemctl --user stop agent-mesh`), which every agent is refused, not only a
 // read-only one: it fails open, so a payload it can't read passes.

@@ -345,6 +345,9 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		if strings.HasPrefix(l.Key, "transcribe.local.") {
 			d.pokeLocalTranscribe()
 		}
+		if l.Key == "shared.things" {
+			d.pokeShared()
+		}
 		if changed && l.Feed {
 			d.tellMaintainerOfFeedChange(ctx, l.Key)
 		}
@@ -618,6 +621,9 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		if strings.HasPrefix(l.Key, "transcribe.local.") {
 			d.pokeLocalTranscribe()
 		}
+		if l.Key == "shared.things" {
+			d.pokeShared()
+		}
 	}
 	if err == nil && l.Key == "knowledge.home" {
 		d.removeKnowledgeCache()
@@ -669,6 +675,7 @@ var sensitiveLeadSettings = map[string]bool{
 	"webapps.sites":                true, // opting in lets agents send text to a chat site from the user's signed-in browser: the user's consent (webapps.go)
 	"webapps.browser":              true, // which of the user's paired browsers a courier drives
 	"local.engines":                true, // an engine on loopback makes its models trusted as private, and its start and stop commands run on the host (localengines.go)
+	"shared.things":                true, // names commands the daemon runs on the host (shared.go)
 }
 
 // plainTrustedSettings an agent may change as the run's lead in the trusted tier (the gate below asks
@@ -721,6 +728,7 @@ var hostOnlySettings = map[string]bool{
 	"relay.url":                    true,
 	"relay.tcp":                    true,
 	"local.engines":                true, // the addresses the daemon probes and trusts, and the commands it runs
+	"shared.things":                true, // names commands the daemon runs
 }
 
 // tellSettingChange announces an agent's change to a lifted setting, so lifting the gate never makes it silent:

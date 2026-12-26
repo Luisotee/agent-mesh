@@ -217,6 +217,7 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		out = append(out, briefLines(d, picks, "current picks: not worked out in time: `mesh route --job <job>` says each")...)
 		out = append(out, d.exclusiveHeldLines(r)...)
 		out = append(out, d.localHoldLines(r)...)
+		out = append(out, d.sharedLines(r)...)
 		out = append(out, d.profileLines(r)...)
 		out = append(out, briefLines(d, week, "this week's tokens: not counted in time: `mesh cost --since 7d`")...)
 		out = append(out, d.reviewerRecord(r)...)

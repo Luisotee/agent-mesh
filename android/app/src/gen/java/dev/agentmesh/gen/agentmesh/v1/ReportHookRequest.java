@@ -327,6 +327,44 @@ public  final class ReportHookRequest extends
     bitField0_ = (bitField0_ & ~0x00000002);
   }
 
+  public static final int REFUSED_FIELD_NUMBER = 6;
+  private boolean refused_;
+  /**
+   * <pre>
+   * The hook itself refused the call, so it never runs: it takes no turn on a shared thing.
+   * </pre>
+   *
+   * <code>bool refused = 6 [json_name = "refused"];</code>
+   * @return The refused.
+   */
+  @java.lang.Override
+  public boolean getRefused() {
+    return refused_;
+  }
+  /**
+   * <pre>
+   * The hook itself refused the call, so it never runs: it takes no turn on a shared thing.
+   * </pre>
+   *
+   * <code>bool refused = 6 [json_name = "refused"];</code>
+   * @param value The refused to set.
+   */
+  private void setRefused(boolean value) {
+    
+    refused_ = value;
+  }
+  /**
+   * <pre>
+   * The hook itself refused the call, so it never runs: it takes no turn on a shared thing.
+   * </pre>
+   *
+   * <code>bool refused = 6 [json_name = "refused"];</code>
+   */
+  private void clearRefused() {
+
+    refused_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ReportHookRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -744,6 +782,46 @@ public  final class ReportHookRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The hook itself refused the call, so it never runs: it takes no turn on a shared thing.
+     * </pre>
+     *
+     * <code>bool refused = 6 [json_name = "refused"];</code>
+     * @return The refused.
+     */
+    @java.lang.Override
+    public boolean getRefused() {
+      return instance.getRefused();
+    }
+    /**
+     * <pre>
+     * The hook itself refused the call, so it never runs: it takes no turn on a shared thing.
+     * </pre>
+     *
+     * <code>bool refused = 6 [json_name = "refused"];</code>
+     * @param value The refused to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRefused(boolean value) {
+      copyOnWrite();
+      instance.setRefused(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The hook itself refused the call, so it never runs: it takes no turn on a shared thing.
+     * </pre>
+     *
+     * <code>bool refused = 6 [json_name = "refused"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRefused() {
+      copyOnWrite();
+      instance.clearRefused();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ReportHookRequest)
   }
   @java.lang.Override
@@ -766,10 +844,11 @@ public  final class ReportHookRequest extends
             "eventName_",
             "payload_",
             "firedAt_",
+            "refused_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\n\u0005\u1009\u0001";
+              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\n\u0005\u1009\u0001\u0006\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

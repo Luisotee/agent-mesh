@@ -40,6 +40,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/EditPeer
   /agentmesh.v1.MeshService/EnableSchedule
   /agentmesh.v1.MeshService/FinishRecording
+  /agentmesh.v1.MeshService/FreeShared
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetAgentChanges
   /agentmesh.v1.MeshService/GetAgentFileDiff
@@ -98,6 +99,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListSchedules
   /agentmesh.v1.MeshService/ListSecrets
   /agentmesh.v1.MeshService/ListSettings
+  /agentmesh.v1.MeshService/ListShared
   /agentmesh.v1.MeshService/ListShells
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ListWaiting
@@ -174,6 +176,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/SubscribeEvents
   /agentmesh.v1.MeshService/SwitchAgent
   /agentmesh.v1.MeshService/TailnetStatus
+  /agentmesh.v1.MeshService/TakeShared
   /agentmesh.v1.MeshService/TranscribeAudio
   /agentmesh.v1.MeshService/UpdateAccount
   /agentmesh.v1.MeshService/UpdateSchedule
@@ -192,6 +195,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/DeleteKnowledgeHost
   /agentmesh.v1.MeshService/DeleteKnowledgeNote
   /agentmesh.v1.MeshService/Disk
+  /agentmesh.v1.MeshService/FreeShared
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
@@ -221,6 +225,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListSecrets
   /agentmesh.v1.MeshService/ListSettings
+  /agentmesh.v1.MeshService/ListShared
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ListWebapps
   /agentmesh.v1.MeshService/OpenView
@@ -256,10 +261,12 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/StreamLog
   /agentmesh.v1.MeshService/SubscribeEvents
   /agentmesh.v1.MeshService/SwitchAgent
+  /agentmesh.v1.MeshService/TakeShared
 ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/CheckConflicts
   /agentmesh.v1.MeshService/Complete
+  /agentmesh.v1.MeshService/FreeShared
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
@@ -277,6 +284,7 @@ ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListSettings
+  /agentmesh.v1.MeshService/ListShared
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ReadInbox
   /agentmesh.v1.MeshService/ReportBug
@@ -290,10 +298,12 @@ ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/StreamLog
   /agentmesh.v1.MeshService/SubscribeEvents
+  /agentmesh.v1.MeshService/TakeShared
 ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/CheckConflicts
   /agentmesh.v1.MeshService/Complete
+  /agentmesh.v1.MeshService/FreeShared
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
@@ -311,6 +321,7 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListSettings
+  /agentmesh.v1.MeshService/ListShared
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ReadInbox
   /agentmesh.v1.MeshService/ReportBug
@@ -324,6 +335,7 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/StreamLog
   /agentmesh.v1.MeshService/SubscribeEvents
+  /agentmesh.v1.MeshService/TakeShared
 ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/AddAccount
   /agentmesh.v1.MeshService/AddAttachment
@@ -372,6 +384,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/EndProjectStart
   /agentmesh.v1.MeshService/FinishConnector
   /agentmesh.v1.MeshService/FinishRecording
+  /agentmesh.v1.MeshService/FreeShared
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetAgentChanges
   /agentmesh.v1.MeshService/GetAgentFileDiff
@@ -434,11 +447,13 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListSchedules
   /agentmesh.v1.MeshService/ListSecrets
   /agentmesh.v1.MeshService/ListSettings
+  /agentmesh.v1.MeshService/ListShared
   /agentmesh.v1.MeshService/ListShells
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ListWaiting
   /agentmesh.v1.MeshService/ListWebapps
   /agentmesh.v1.MeshService/LoginAccount
+  /agentmesh.v1.MeshService/MarkRead
   /agentmesh.v1.MeshService/NameRecordingSpeakers
   /agentmesh.v1.MeshService/NoteWorker
   /agentmesh.v1.MeshService/OpenAgent
@@ -526,6 +541,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SubscribeEvents
   /agentmesh.v1.MeshService/SwitchAgent
   /agentmesh.v1.MeshService/TailnetStatus
+  /agentmesh.v1.MeshService/TakeShared
   /agentmesh.v1.MeshService/TestPush
   /agentmesh.v1.MeshService/TranscribeAudio
   /agentmesh.v1.MeshService/UndoRewind
@@ -653,6 +669,7 @@ ACTOR_CLASS_RESEARCHER
   /agentmesh.v1.MeshService/CallConnector
   /agentmesh.v1.MeshService/CheckConflicts
   /agentmesh.v1.MeshService/Complete
+  /agentmesh.v1.MeshService/FreeShared
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
@@ -673,6 +690,7 @@ ACTOR_CLASS_RESEARCHER
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListSettings
+  /agentmesh.v1.MeshService/ListShared
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ListWebapps
   /agentmesh.v1.MeshService/ReadInbox
@@ -687,3 +705,4 @@ ACTOR_CLASS_RESEARCHER
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/StreamLog
   /agentmesh.v1.MeshService/SubscribeEvents
+  /agentmesh.v1.MeshService/TakeShared

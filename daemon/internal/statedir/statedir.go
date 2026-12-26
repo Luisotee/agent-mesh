@@ -159,6 +159,9 @@ var RunFolders = []string{"plans", "reports", "tasks"}
 // Agent is an agent's own dir: its token for the hook command.
 func (p Paths) Agent(id string) string { return filepath.Join(p.Dir, "agents", id) }
 
+// SharedPrograms names the programs that reach a thing of `shared.things`, for OpenCode's guard.
+func (p Paths) SharedPrograms() string { return filepath.Join(p.Dir, "shared-programs.json") }
+
 // OffloadDisk is the last reading `mesh offload` took of the build host's disk.
 func (p Paths) OffloadDisk() string { return filepath.Join(p.Dir, "offload-disk.json") }
 
