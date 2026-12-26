@@ -25,6 +25,8 @@ data class PushPayload(
     val tab: String = "",
     /** When it happened, by the host's clock (ms). */
     val at: Long = 0,
+    /** It may have waited while the user was at a computer. */
+    val held: Boolean = false,
 ) {
     val isTest: Boolean get() = kind == KIND_TEST
 
@@ -35,7 +37,7 @@ data class PushPayload(
     fun toNotice(): Notice? {
         val k = NoticeKind.entries.firstOrNull { it.key == kind } ?: return null
         if (agent.isEmpty()) return null
-        return Notice(k, title, body, agent, tabOf(k, tab), seq)
+        return Notice(k, title, body, agent, tabOf(k, tab), seq, held)
     }
 
     companion object {

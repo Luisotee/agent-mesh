@@ -20,6 +20,8 @@ class Notice(
     val tab: Tab,
     /** The host's event this came from (0: none): the same event from the live stream and from a push posts once. */
     val seq: Long = 0,
+    /** A push the host held while the user was at a computer: a batch of them alerts once, and only for what asks. */
+    val held: Boolean = false,
 )
 
 /** An event older than this wasn't "just now": history replayed after a reconnect doesn't notify. */

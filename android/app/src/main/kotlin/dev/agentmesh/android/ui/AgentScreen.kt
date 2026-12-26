@@ -139,6 +139,14 @@ fun AgentScreen(
             }.distinctUntilChanged().collect { if (it > 0) runtime.markRead(runId, it) }
         }
     }
+    // A worker's chat on screen reads that worker's notices.
+    val own = agent != null && !isLead(agent) && !terminal
+    LaunchedEffect(runtime, agentId, own) {
+        if (!own) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            runtime.state.map { s -> s.unread.orEmpty().filter { it.notice.agentId == agentId }.map { it.seq } }.distinctUntilChanged().collect { runtime.markNotices(it) }
+        }
+    }
     // An address can name an agent of a run that is over and not read yet.
     val older by remember(runtime) { runtime.state.map { if (it.synced) it.unreadRuns.size else 0 }.distinctUntilChanged() }.collectAsStateWithLifecycleCompat(0)
     LaunchedEffect(agent == null, older) { if (agent == null && older > 0) runtime.loadOlderRuns() }

@@ -653,6 +653,12 @@ interface MeshApi {
     /** Notes how far the user has read, for all their devices: a run's news, or (no run) the notices. */
     suspend fun markRead(runId: String, seq: Long) {}
 
+    /** These notices were opened or cleared. */
+    suspend fun markNotices(seqs: List<Long>) {}
+
+    /** These were seen, not read: they stay unread, and other devices take their system notifications down. */
+    suspend fun markSeen(seqs: List<Long>) {}
+
     /** What `mesh cost` prints: for a run, or (with [since], a span back from now such as `7d`) a window. */
     suspend fun getCost(runId: String = "", since: String = "", agents: Boolean = false): GetCostResponse
 
@@ -986,6 +992,14 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun markRead(runId: String, seq: Long) {
         service.markRead(MarkReadRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setSeq(seq).build()).ok()
+    }
+
+    override suspend fun markNotices(seqs: List<Long>) {
+        service.markRead(MarkReadRequest.newBuilder().setMeta(newMeta()).addAllNotices(seqs).build()).ok()
+    }
+
+    override suspend fun markSeen(seqs: List<Long>) {
+        service.markRead(MarkReadRequest.newBuilder().setMeta(newMeta()).addAllSeen(seqs).build()).ok()
     }
 
     override suspend fun endProjectStart(id: String) {

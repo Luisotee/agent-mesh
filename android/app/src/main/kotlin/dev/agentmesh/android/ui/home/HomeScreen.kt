@@ -195,10 +195,13 @@ private fun TopRow(model: HomeModel, limits: Limits, a: HomeActions, onLimits: (
         Icon(Lucide.Waypoints, null, Modifier.size(24.dp))
         Text("agent-mesh" /* lang:ok: product name */, Modifier.padding(start = 10.dp, end = 8.dp).weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         LimitRings(limits, max = if (large) 2 else 3, onClick = onLimits)
-        IconButton(onClick = a.activity, Modifier.padding(start = 4.dp).size(48.dp).testTag("open-activity").semantics { contentDescription = if (model.unread > 0) t("Activity, {count} new", "count" to model.unread) else t("Activity") }) {
+        val said = if (model.waiting > 0) t("Activity, {count} waiting for you", "count" to model.waiting) else if (model.unread > 0) t("Activity, {count} new", "count" to model.unread) else t("Activity")
+        IconButton(onClick = a.activity, Modifier.padding(start = 4.dp).size(48.dp).testTag("open-activity").semantics { contentDescription = said }) {
             Box {
                 Icon(Lucide.Bell, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (model.unread > 0) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(9.dp).background(rail.need, CircleShape))
+                // The tabs' own marks: a yellow number for what needs the user, else a white dot for news.
+                if (model.waiting > 0) Text("${model.waiting}", Modifier.align(Alignment.TopEnd).offset(8.dp, (-8).dp).background(rail.need, CircleShape).padding(horizontal = 4.dp), style = MaterialTheme.typography.labelSmall, color = rail.onNeed)
+                else if (model.unread > 0) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(9.dp).background(MaterialTheme.colorScheme.onSurface, CircleShape))
             }
         }
         IconButton(onClick = a.settings, Modifier.size(48.dp).testTag("open-settings")) { Icon(Lucide.Settings, t("Settings"), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }

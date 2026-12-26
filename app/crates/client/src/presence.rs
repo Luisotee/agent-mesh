@@ -125,7 +125,6 @@ mod os {
 mod os {
     use std::time::Duration;
 
-    use winsafe::prelude::*;
     use winsafe::{self as win, co};
 
     use super::Machine;

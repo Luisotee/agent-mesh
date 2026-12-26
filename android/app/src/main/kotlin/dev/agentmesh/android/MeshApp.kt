@@ -8,6 +8,8 @@ import android.net.Network
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import android.os.PowerManager
 import dev.agentmesh.android.derive.shownTitle
 import dev.agentmesh.android.hosts.HostRepository
 import dev.agentmesh.android.hosts.KeystoreSecretBox
@@ -68,6 +70,10 @@ class AppContainer(
     val themes = ThemeStore(context)
     val prefs = DevicePrefs(context)
     val notifier = Notifier(context)
+    private val power = context.getSystemService(PowerManager::class.java)
+
+    /** The app is on screen and the screen is on: what comes up now is seen. */
+    private fun inFront() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && power.isInteractive
 
     /** Where to go once the UI is up: a tapped notification's agent. */
     val deepLink = MutableStateFlow<DeepLink?>(null)
@@ -154,8 +160,19 @@ class AppContainer(
         noticeJobs[rt.hostId] = scope.launch {
             kotlinx.coroutines.coroutineScope {
                 launch { rt.notices.collect { n -> show(rt.hostId, n) } }
+                launch { rt.marks.collect { (run, mark) -> withdraw(rt, run, mark) } }
                 launch { rt.viewAsks.collect { viewAsk.value = ViewAsk(rt.hostId, it) } }
             }
+        }
+    }
+
+    /** What was read, cleared or seen elsewhere leaves this phone's notifications. */
+    private fun withdraw(rt: HostRuntime, run: String, mark: dev.agentmesh.gen.agentmesh.v1.ReadMarked) {
+        val seen = mark.seenList.toSet() - rt.saw
+        val read = mark.noticesList.toSet()
+        val agents = rt.state.value.agents
+        notifier.withdraw(rt.hostId) { seq, agent, asks ->
+            seq in seen || seq in read || (!asks && run.isNotEmpty() && seq <= mark.seq && agents[agent]?.runId == run)
         }
     }
 
@@ -165,7 +182,9 @@ class AppContainer(
         val many = hosts.hosts.value.size > 1
         val s = _runtimes.value[hostId]?.state?.value
         val a = s?.agents?.get(n.agentId)
-        notifier.post(hostId, if (many) hosts.get(hostId)?.name else null, Notice(n.kind, shownTitle(n.title, a, s?.runs?.get(a?.runId)), n.body, n.agentId, n.tab, n.seq))
+        notifier.post(hostId, if (many) hosts.get(hostId)?.name else null, Notice(n.kind, shownTitle(n.title, a, s?.runs?.get(a?.runId)), n.body, n.agentId, n.tab, n.seq, n.held))
+        // It came up while the user is in the app: other devices need not say it too.
+        if (inFront()) _runtimes.value[hostId]?.markSeen(listOf(n.seq))
     }
 
     /**
