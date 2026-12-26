@@ -54,6 +54,11 @@ message TranscriptEntry {
   // For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
   // call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
   string denied = 12;
+  // For a reply: a short update the CLI shows as a summary of what the agent is doing, not a full answer.
+  bool summary = 13;
+  // For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
+  // (`RewindAgent`).
+  bool mid_turn = 14;
 }
 
 // One question of an `AskUserQuestion`.
@@ -94,6 +99,10 @@ message ReadTranscriptResponse {
   int64 end_offset = 5;
   // Nothing earlier than `start_offset`.
   bool at_start = 6;
+  // What follows `end_offset` and may still change (a reply being written, a tool that runs, a prompt sent meanwhile),
+  // given when the read reaches the end of the record. It is shown after the entries held and replaced by each such
+  // read: `end_offset` never passes it, so what becomes of it comes again in `entries`.
+  repeated TranscriptEntry pending = 7;
 }
 
 message PromptAgentRequest {

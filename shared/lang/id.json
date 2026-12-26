@@ -3020,6 +3020,7 @@
   "starting": "memulai",
   "stopped": "dihentikan",
   "sudo on {host}": "sudo di {host}",
+  "summary": "ringkasan",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh gagal: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "tugas",

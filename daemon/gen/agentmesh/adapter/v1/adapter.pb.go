@@ -1488,11 +1488,13 @@ func (x *ReadTranscriptRequest) GetMaxBytes() int64 {
 }
 
 type ReadTranscriptResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Entries       []*v1.TranscriptEntry  `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
-	StartOffset   int64                  `protobuf:"varint,2,opt,name=start_offset,json=startOffset,proto3" json:"start_offset,omitempty"`
-	EndOffset     int64                  `protobuf:"varint,3,opt,name=end_offset,json=endOffset,proto3" json:"end_offset,omitempty"`
-	AtStart       bool                   `protobuf:"varint,4,opt,name=at_start,json=atStart,proto3" json:"at_start,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Entries     []*v1.TranscriptEntry  `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	StartOffset int64                  `protobuf:"varint,2,opt,name=start_offset,json=startOffset,proto3" json:"start_offset,omitempty"`
+	EndOffset   int64                  `protobuf:"varint,3,opt,name=end_offset,json=endOffset,proto3" json:"end_offset,omitempty"`
+	AtStart     bool                   `protobuf:"varint,4,opt,name=at_start,json=atStart,proto3" json:"at_start,omitempty"`
+	// As agentmesh.v1.ReadTranscriptResponse.
+	Pending       []*v1.TranscriptEntry `protobuf:"bytes,5,rep,name=pending,proto3" json:"pending,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1553,6 +1555,13 @@ func (x *ReadTranscriptResponse) GetAtStart() bool {
 		return x.AtStart
 	}
 	return false
+}
+
+func (x *ReadTranscriptResponse) GetPending() []*v1.TranscriptEntry {
+	if x != nil {
+		return x.Pending
+	}
+	return nil
 }
 
 type PlanCompactRequest struct {
@@ -2800,13 +2809,14 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"\tmax_bytes\x18\x06 \x01(\x03R\bmaxBytes\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xae\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe7\x01\n" +
 	"\x16ReadTranscriptResponse\x127\n" +
 	"\aentries\x18\x01 \x03(\v2\x1d.agentmesh.v1.TranscriptEntryR\aentries\x12!\n" +
 	"\fstart_offset\x18\x02 \x01(\x03R\vstartOffset\x12\x1d\n" +
 	"\n" +
 	"end_offset\x18\x03 \x01(\x03R\tendOffset\x12\x19\n" +
-	"\bat_start\x18\x04 \x01(\bR\aatStart\"\xf3\x02\n" +
+	"\bat_start\x18\x04 \x01(\bR\aatStart\x127\n" +
+	"\apending\x18\x05 \x03(\v2\x1d.agentmesh.v1.TranscriptEntryR\apending\"\xf3\x02\n" +
 	"\x12PlanCompactRequest\x12\x16\n" +
 	"\x06binary\x18\x01 \x01(\tR\x06binary\x12\x1d\n" +
 	"\n" +
@@ -3002,51 +3012,52 @@ var file_agentmesh_adapter_v1_adapter_proto_depIdxs = []int32{
 	49, // 13: agentmesh.adapter.v1.MeasureContextResponse.usage:type_name -> agentmesh.v1.ContextUsage
 	43, // 14: agentmesh.adapter.v1.ReadTranscriptRequest.env:type_name -> agentmesh.adapter.v1.ReadTranscriptRequest.EnvEntry
 	50, // 15: agentmesh.adapter.v1.ReadTranscriptResponse.entries:type_name -> agentmesh.v1.TranscriptEntry
-	44, // 16: agentmesh.adapter.v1.PlanCompactRequest.env:type_name -> agentmesh.adapter.v1.PlanCompactRequest.EnvEntry
-	4,  // 17: agentmesh.adapter.v1.PlanCompactRequest.lean:type_name -> agentmesh.adapter.v1.LeanLaunch
-	45, // 18: agentmesh.adapter.v1.PlanCompactResponse.env:type_name -> agentmesh.adapter.v1.PlanCompactResponse.EnvEntry
-	47, // 19: agentmesh.adapter.v1.DecodeHookRequest.fired_at:type_name -> google.protobuf.Timestamp
-	25, // 20: agentmesh.adapter.v1.DecodeHookResponse.events:type_name -> agentmesh.adapter.v1.AgentEvent
-	47, // 21: agentmesh.adapter.v1.AgentEvent.time:type_name -> google.protobuf.Timestamp
-	26, // 22: agentmesh.adapter.v1.AgentEvent.session_started:type_name -> agentmesh.adapter.v1.SessionStarted
-	27, // 23: agentmesh.adapter.v1.AgentEvent.turn_started:type_name -> agentmesh.adapter.v1.TurnStarted
-	28, // 24: agentmesh.adapter.v1.AgentEvent.activity:type_name -> agentmesh.adapter.v1.Activity
-	29, // 25: agentmesh.adapter.v1.AgentEvent.needs_input:type_name -> agentmesh.adapter.v1.NeedsInput
-	30, // 26: agentmesh.adapter.v1.AgentEvent.turn_ended:type_name -> agentmesh.adapter.v1.TurnEnded
-	31, // 27: agentmesh.adapter.v1.AgentEvent.compacting:type_name -> agentmesh.adapter.v1.Compacting
-	32, // 28: agentmesh.adapter.v1.AgentEvent.session_ended:type_name -> agentmesh.adapter.v1.SessionEnded
-	33, // 29: agentmesh.adapter.v1.AgentEvent.process_exited:type_name -> agentmesh.adapter.v1.ProcessExited
-	34, // 30: agentmesh.adapter.v1.AgentEvent.decode_error:type_name -> agentmesh.adapter.v1.DecodeError
-	35, // 31: agentmesh.adapter.v1.AgentEvent.rate_limited:type_name -> agentmesh.adapter.v1.RateLimited
-	36, // 32: agentmesh.adapter.v1.AgentEvent.turn_failed:type_name -> agentmesh.adapter.v1.TurnFailed
-	47, // 33: agentmesh.adapter.v1.RateLimited.reset_at:type_name -> google.protobuf.Timestamp
-	1,  // 34: agentmesh.adapter.v1.CliAdapterService.Describe:input_type -> agentmesh.adapter.v1.DescribeRequest
-	3,  // 35: agentmesh.adapter.v1.CliAdapterService.PlanLaunch:input_type -> agentmesh.adapter.v1.PlanLaunchRequest
-	23, // 36: agentmesh.adapter.v1.CliAdapterService.DecodeHook:input_type -> agentmesh.adapter.v1.DecodeHookRequest
-	7,  // 37: agentmesh.adapter.v1.CliAdapterService.LookupSession:input_type -> agentmesh.adapter.v1.LookupSessionRequest
-	15, // 38: agentmesh.adapter.v1.CliAdapterService.DescribeModel:input_type -> agentmesh.adapter.v1.DescribeModelRequest
-	9,  // 39: agentmesh.adapter.v1.CliAdapterService.ReadInputBox:input_type -> agentmesh.adapter.v1.ReadInputBoxRequest
-	13, // 40: agentmesh.adapter.v1.CliAdapterService.DeliverNative:input_type -> agentmesh.adapter.v1.DeliverNativeRequest
-	17, // 41: agentmesh.adapter.v1.CliAdapterService.MeasureContext:input_type -> agentmesh.adapter.v1.MeasureContextRequest
-	19, // 42: agentmesh.adapter.v1.CliAdapterService.ReadTranscript:input_type -> agentmesh.adapter.v1.ReadTranscriptRequest
-	21, // 43: agentmesh.adapter.v1.CliAdapterService.PlanCompact:input_type -> agentmesh.adapter.v1.PlanCompactRequest
-	11, // 44: agentmesh.adapter.v1.CliAdapterService.ListCommands:input_type -> agentmesh.adapter.v1.ListCommandsRequest
-	2,  // 45: agentmesh.adapter.v1.CliAdapterService.Describe:output_type -> agentmesh.adapter.v1.DescribeResponse
-	6,  // 46: agentmesh.adapter.v1.CliAdapterService.PlanLaunch:output_type -> agentmesh.adapter.v1.PlanLaunchResponse
-	24, // 47: agentmesh.adapter.v1.CliAdapterService.DecodeHook:output_type -> agentmesh.adapter.v1.DecodeHookResponse
-	8,  // 48: agentmesh.adapter.v1.CliAdapterService.LookupSession:output_type -> agentmesh.adapter.v1.LookupSessionResponse
-	16, // 49: agentmesh.adapter.v1.CliAdapterService.DescribeModel:output_type -> agentmesh.adapter.v1.DescribeModelResponse
-	10, // 50: agentmesh.adapter.v1.CliAdapterService.ReadInputBox:output_type -> agentmesh.adapter.v1.ReadInputBoxResponse
-	14, // 51: agentmesh.adapter.v1.CliAdapterService.DeliverNative:output_type -> agentmesh.adapter.v1.DeliverNativeResponse
-	18, // 52: agentmesh.adapter.v1.CliAdapterService.MeasureContext:output_type -> agentmesh.adapter.v1.MeasureContextResponse
-	20, // 53: agentmesh.adapter.v1.CliAdapterService.ReadTranscript:output_type -> agentmesh.adapter.v1.ReadTranscriptResponse
-	22, // 54: agentmesh.adapter.v1.CliAdapterService.PlanCompact:output_type -> agentmesh.adapter.v1.PlanCompactResponse
-	12, // 55: agentmesh.adapter.v1.CliAdapterService.ListCommands:output_type -> agentmesh.adapter.v1.ListCommandsResponse
-	45, // [45:56] is the sub-list for method output_type
-	34, // [34:45] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	50, // 16: agentmesh.adapter.v1.ReadTranscriptResponse.pending:type_name -> agentmesh.v1.TranscriptEntry
+	44, // 17: agentmesh.adapter.v1.PlanCompactRequest.env:type_name -> agentmesh.adapter.v1.PlanCompactRequest.EnvEntry
+	4,  // 18: agentmesh.adapter.v1.PlanCompactRequest.lean:type_name -> agentmesh.adapter.v1.LeanLaunch
+	45, // 19: agentmesh.adapter.v1.PlanCompactResponse.env:type_name -> agentmesh.adapter.v1.PlanCompactResponse.EnvEntry
+	47, // 20: agentmesh.adapter.v1.DecodeHookRequest.fired_at:type_name -> google.protobuf.Timestamp
+	25, // 21: agentmesh.adapter.v1.DecodeHookResponse.events:type_name -> agentmesh.adapter.v1.AgentEvent
+	47, // 22: agentmesh.adapter.v1.AgentEvent.time:type_name -> google.protobuf.Timestamp
+	26, // 23: agentmesh.adapter.v1.AgentEvent.session_started:type_name -> agentmesh.adapter.v1.SessionStarted
+	27, // 24: agentmesh.adapter.v1.AgentEvent.turn_started:type_name -> agentmesh.adapter.v1.TurnStarted
+	28, // 25: agentmesh.adapter.v1.AgentEvent.activity:type_name -> agentmesh.adapter.v1.Activity
+	29, // 26: agentmesh.adapter.v1.AgentEvent.needs_input:type_name -> agentmesh.adapter.v1.NeedsInput
+	30, // 27: agentmesh.adapter.v1.AgentEvent.turn_ended:type_name -> agentmesh.adapter.v1.TurnEnded
+	31, // 28: agentmesh.adapter.v1.AgentEvent.compacting:type_name -> agentmesh.adapter.v1.Compacting
+	32, // 29: agentmesh.adapter.v1.AgentEvent.session_ended:type_name -> agentmesh.adapter.v1.SessionEnded
+	33, // 30: agentmesh.adapter.v1.AgentEvent.process_exited:type_name -> agentmesh.adapter.v1.ProcessExited
+	34, // 31: agentmesh.adapter.v1.AgentEvent.decode_error:type_name -> agentmesh.adapter.v1.DecodeError
+	35, // 32: agentmesh.adapter.v1.AgentEvent.rate_limited:type_name -> agentmesh.adapter.v1.RateLimited
+	36, // 33: agentmesh.adapter.v1.AgentEvent.turn_failed:type_name -> agentmesh.adapter.v1.TurnFailed
+	47, // 34: agentmesh.adapter.v1.RateLimited.reset_at:type_name -> google.protobuf.Timestamp
+	1,  // 35: agentmesh.adapter.v1.CliAdapterService.Describe:input_type -> agentmesh.adapter.v1.DescribeRequest
+	3,  // 36: agentmesh.adapter.v1.CliAdapterService.PlanLaunch:input_type -> agentmesh.adapter.v1.PlanLaunchRequest
+	23, // 37: agentmesh.adapter.v1.CliAdapterService.DecodeHook:input_type -> agentmesh.adapter.v1.DecodeHookRequest
+	7,  // 38: agentmesh.adapter.v1.CliAdapterService.LookupSession:input_type -> agentmesh.adapter.v1.LookupSessionRequest
+	15, // 39: agentmesh.adapter.v1.CliAdapterService.DescribeModel:input_type -> agentmesh.adapter.v1.DescribeModelRequest
+	9,  // 40: agentmesh.adapter.v1.CliAdapterService.ReadInputBox:input_type -> agentmesh.adapter.v1.ReadInputBoxRequest
+	13, // 41: agentmesh.adapter.v1.CliAdapterService.DeliverNative:input_type -> agentmesh.adapter.v1.DeliverNativeRequest
+	17, // 42: agentmesh.adapter.v1.CliAdapterService.MeasureContext:input_type -> agentmesh.adapter.v1.MeasureContextRequest
+	19, // 43: agentmesh.adapter.v1.CliAdapterService.ReadTranscript:input_type -> agentmesh.adapter.v1.ReadTranscriptRequest
+	21, // 44: agentmesh.adapter.v1.CliAdapterService.PlanCompact:input_type -> agentmesh.adapter.v1.PlanCompactRequest
+	11, // 45: agentmesh.adapter.v1.CliAdapterService.ListCommands:input_type -> agentmesh.adapter.v1.ListCommandsRequest
+	2,  // 46: agentmesh.adapter.v1.CliAdapterService.Describe:output_type -> agentmesh.adapter.v1.DescribeResponse
+	6,  // 47: agentmesh.adapter.v1.CliAdapterService.PlanLaunch:output_type -> agentmesh.adapter.v1.PlanLaunchResponse
+	24, // 48: agentmesh.adapter.v1.CliAdapterService.DecodeHook:output_type -> agentmesh.adapter.v1.DecodeHookResponse
+	8,  // 49: agentmesh.adapter.v1.CliAdapterService.LookupSession:output_type -> agentmesh.adapter.v1.LookupSessionResponse
+	16, // 50: agentmesh.adapter.v1.CliAdapterService.DescribeModel:output_type -> agentmesh.adapter.v1.DescribeModelResponse
+	10, // 51: agentmesh.adapter.v1.CliAdapterService.ReadInputBox:output_type -> agentmesh.adapter.v1.ReadInputBoxResponse
+	14, // 52: agentmesh.adapter.v1.CliAdapterService.DeliverNative:output_type -> agentmesh.adapter.v1.DeliverNativeResponse
+	18, // 53: agentmesh.adapter.v1.CliAdapterService.MeasureContext:output_type -> agentmesh.adapter.v1.MeasureContextResponse
+	20, // 54: agentmesh.adapter.v1.CliAdapterService.ReadTranscript:output_type -> agentmesh.adapter.v1.ReadTranscriptResponse
+	22, // 55: agentmesh.adapter.v1.CliAdapterService.PlanCompact:output_type -> agentmesh.adapter.v1.PlanCompactResponse
+	12, // 56: agentmesh.adapter.v1.CliAdapterService.ListCommands:output_type -> agentmesh.adapter.v1.ListCommandsResponse
+	46, // [46:57] is the sub-list for method output_type
+	35, // [35:46] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_adapter_v1_adapter_proto_init() }

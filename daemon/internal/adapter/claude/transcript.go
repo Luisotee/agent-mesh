@@ -18,7 +18,9 @@ import (
 // The chat view reads Claude Code's own record of a session: the same JSONL file as the context size (context.go),
 // one JSON object per line. Only the lines a person would call the conversation are shown: what the user typed,
 // what the model said, the tools it called and what they answered, the mesh's doorbells, and the events the CLI wrote
-// into the conversation itself (a background task's notification, an interrupted turn). Thinking, subagents' own
+// into the conversation itself (a background task's notification, an interrupted turn). A prompt that joined a running
+// turn is an attachment line (attachmentEntries), and what the model says before a tool call is often only an update, a
+// thinking block the record marks (`staysIfReplyIsCut`) and the terminal shows as a summary. Real thinking, subagents' own
 // turns, injected context and the CLI's bookkeeping lines are left out, and a line that doesn't parse is skipped (the
 // record is the CLI's, not ours, and is being written while we read it).
 
@@ -89,14 +91,33 @@ type transcriptLine struct {
 	RowSource            string `json:"rowSource"`
 	// ToolDenialKind is on the line of a refused call's result, Claude Code's own word for why (DeniedCancelled).
 	ToolDenialKind string `json:"toolDenialKind"`
-	Message        struct {
+	// StaysIfReplyIsCut marks a line whose thinking block is an update for the user. `thinkingDisplay: "updates"` doesn't:
+	// another vendor's model run through Claude Code carries it on its real reasoning.
+	StaysIfReplyIsCut bool `json:"staysIfReplyIsCut"`
+	Message           struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+	Attachment attachment `json:"attachment"`
+	// Content is a system line's text, and Tag what kind of notice it is, where the CLI says.
+	Content string `json:"content"`
+	Tag     string `json:"tag"`
+}
+
+// attachment is what an attachment line holds; only a `queued_command` is part of the conversation.
+type attachment struct {
+	Type        string          `json:"type"`
+	Prompt      json.RawMessage `json:"prompt"`
+	CommandMode string          `json:"commandMode"`
+	IsMeta      bool            `json:"isMeta"`
+	Origin      struct {
+		Kind string `json:"kind"`
+	} `json:"origin"`
 }
 
 type contentBlock struct {
 	Type      string          `json:"type"`
 	Text      string          `json:"text"`
+	Thinking  string          `json:"thinking"`
 	Name      string          `json:"name"`
 	ID        string          `json:"id"`
 	Input     json.RawMessage `json:"input"`
@@ -124,7 +145,12 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 		return []*agentmeshv1.TranscriptEntry{{Id: id + ":0", Time: at, Offset: offset,
 			Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: transcript.CompactedText}}
 	}
-	if (l.Type != "user" && l.Type != "assistant") || l.IsCompactSummary || l.IsVisibleInTranscriptOnly {
+	switch l.Type {
+	case "user", "assistant", "attachment", "system":
+	default:
+		return nil
+	}
+	if l.IsCompactSummary || l.IsVisibleInTranscriptOnly {
 		return nil
 	}
 	flags := userFlags{meta: l.IsMeta, notification: l.Origin.Kind == "task-notification", interrupt: l.InterruptedMessageID != "" || l.RowSource == "harness"}
@@ -138,6 +164,18 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 		e.Time, e.Offset = at, offset
 		transcript.CutEntry(e)
 		out = append(out, e)
+	}
+	switch l.Type {
+	case "attachment":
+		for i, e := range attachmentEntries(l.Attachment) {
+			add(i, e)
+		}
+		return out
+	case "system":
+		if e := systemEntry(l); e != nil {
+			add(0, e)
+		}
+		return out
 	}
 	// A prompt typed by hand, or a doorbell, is a string; everything else is a list of blocks.
 	var asText string
@@ -153,6 +191,10 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	if json.Unmarshal(l.Message.Content, &blocks) != nil {
 		return nil
 	}
+	if l.Type == "user" && !l.IsMeta && onlyImages(blocks) {
+		add(0, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, Text: imageText})
+		return out
+	}
 	for i, b := range blocks {
 		switch {
 		case l.Type == "user" && b.Type == "text":
@@ -165,6 +207,10 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 			if strings.TrimSpace(b.Text) != "" {
 				add(i, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_ASSISTANT, Text: b.Text})
 			}
+		case l.Type == "assistant" && b.Type == "thinking" && l.StaysIfReplyIsCut:
+			if t := strings.TrimSpace(b.Thinking); t != "" {
+				add(i, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_ASSISTANT, Text: t, Summary: true})
+			}
 		case l.Type == "assistant" && b.Type == "tool_use":
 			e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL, Tool: b.Name, ToolInput: transcript.Summarize(b.Input), ToolUseId: b.ID}
 			if b.Name == ToolAskUserQuestion {
@@ -174,6 +220,80 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 		}
 	}
 	return out
+}
+
+// imageText stands for a picture the record holds as data.
+const imageText = "[image]"
+
+// onlyImages reports whether a prompt's blocks are pictures with no words.
+func onlyImages(blocks []contentBlock) bool {
+	for _, b := range blocks {
+		if b.Type != "image" {
+			return false
+		}
+	}
+	return len(blocks) > 0
+}
+
+// attachmentEntries is what joined a turn while it ran: the user's prompt (which no `user` line repeats), a mesh
+// doorbell, or a background task's notification. Any other attachment is context for the model.
+func attachmentEntries(a attachment) []*agentmeshv1.TranscriptEntry {
+	if a.Type != "queued_command" {
+		return nil
+	}
+	flags := userFlags{
+		meta:         a.IsMeta || a.Origin.Kind == "peer",
+		notification: a.Origin.Kind == "task-notification" || a.CommandMode == "task-notification",
+	}
+	var texts []string
+	var text string
+	if json.Unmarshal(a.Prompt, &text) == nil {
+		texts = []string{text}
+	} else {
+		var blocks []contentBlock
+		if json.Unmarshal(a.Prompt, &blocks) != nil {
+			return nil
+		}
+		if onlyImages(blocks) {
+			texts = []string{imageText}
+		}
+		for _, b := range blocks {
+			if b.Type == "text" {
+				texts = append(texts, b.Text)
+			}
+		}
+	}
+	var out []*agentmeshv1.TranscriptEntry
+	for _, t := range texts {
+		if e := userEntry(t, flags); e != nil {
+			e.MidTurn = e.Kind == agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// systemEntry is what a system line shows: a local command and what it printed, the CLI's recap for a user who was away,
+// a notice, or a scheduled task that fired. Its other lines (a turn's length, the stop hooks) are bookkeeping.
+func systemEntry(l transcriptLine) *agentmeshv1.TranscriptEntry {
+	text := strings.TrimSpace(ansi.ReplaceAllString(l.Content, ""))
+	if text == "" || l.IsMeta || l.Tag == "compacted_while_away" { // the compaction has its own event
+		return nil
+	}
+	switch l.Subtype {
+	case "local_command":
+		e := userEntry(l.Content, userFlags{})
+		if e != nil {
+			// No prompt line of the session, so nothing to go back to before.
+			e.MidTurn = e.Kind == agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER
+		}
+		return e
+	case "away_summary":
+		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_ASSISTANT, Text: text, Summary: true}
+	case "informational", "scheduled_task_fire":
+		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: transcript.OneLine(text)}
+	}
+	return nil
 }
 
 // doorbellPrefix is how Claude presents what its inbox socket received, before the doorbell's own line.

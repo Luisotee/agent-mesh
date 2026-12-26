@@ -3064,6 +3064,7 @@
   "starting": "spouští se",
   "stopped": "zastaveno",
   "sudo on {host}": "sudo na {host}",
+  "summary": "souhrn",
   "systemctl --user enable --now agent-mesh failed: {output}": "příkaz systemctl --user enable --now agent-mesh selhal: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "úkol",

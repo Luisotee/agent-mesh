@@ -3060,6 +3060,7 @@
   "starting": "spúšťa sa",
   "stopped": "zastavený",
   "sudo on {host}": "sudo na {host}",
+  "summary": "súhrn",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh zlyhal: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "úloha",

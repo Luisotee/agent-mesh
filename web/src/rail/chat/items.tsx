@@ -81,7 +81,7 @@ export const ItemView = memo(
     const menu = (text: string, back?: () => void) => [{ label: t('Copy'), icon: <Copy aria-hidden className="size-4" />, onSelect: () => void app.copyText(text, t('message')) }, ...(back ? [{ label: t('Go back to here'), icon: <Undo2 aria-hidden className="size-4" />, onSelect: back }] : [])]
     switch (item.kind) {
       case 'user': {
-        const back = onBack && (() => onBack(item.entry.id))
+        const back = onBack && !item.entry.midTurn ? () => onBack(item.entry.id) : undefined
         return <RowContextMenu entries={menu(item.entry.text, back)}><Bubble {...x} body={item.entry.text} at={item.at} onBack={back} chosen={chosen} />{item.entry.truncated && <Cut />}</RowContextMenu>
       }
       case 'message':
@@ -91,7 +91,7 @@ export const ItemView = memo(
           <RowContextMenu entries={menu(item.entry.text)} className="flex gap-[13px]">
             {x.who.mark}
             <div className="min-w-0 flex-1">
-              <p className="mb-0.5 flex items-baseline gap-2"><span className="text-[13px] font-bold md:text-muted-foreground">{x.who.name}</span><time dateTime={new Date(item.at).toISOString()} className="text-[11.5px] text-muted-foreground tabular-nums">{saidAt(item.at)}</time></p>
+              <p className="mb-0.5 flex items-baseline gap-2"><span className="text-[13px] font-bold md:text-muted-foreground">{x.who.name}</span><time dateTime={new Date(item.at).toISOString()} className="text-[11.5px] text-muted-foreground tabular-nums">{saidAt(item.at)}</time>{item.entry.summary && <span className="text-[11.5px] text-muted-foreground">{t('summary')}</span>}</p>
               <Markdown className="text-[15px] leading-[23px]">{item.entry.text}</Markdown>
               {item.entry.truncated && <Cut />}
             </div>

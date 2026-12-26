@@ -145,6 +145,8 @@ import dev.agentmesh.android.chat.POLL_MS
 import dev.agentmesh.android.chat.SETTLE_MS
 import dev.agentmesh.android.chat.ToolCall
 import dev.agentmesh.android.chat.Attached
+import dev.agentmesh.android.chat.REST_MS
+import dev.agentmesh.android.chat.TURN_END_MS
 import dev.agentmesh.android.chat.attachName
 import dev.agentmesh.android.chat.attachProblem
 import dev.agentmesh.android.chat.attachmentsUnsupported
@@ -191,6 +193,9 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextRange as ComposeTextRange
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -250,26 +255,33 @@ fun ChatTab(
 
     // Another conversation (a reopen, /clear): what was held is not it.
     LaunchedEffect(sync, agent.sessionId) { sync.reset() }
-    LaunchedEffect(sync, agent.sessionId, connected) { if (connected) sync.sync() }
-    // Read on when the agent's events say it did something (a burst is one read), and every couple of seconds while it
-    // works: a reply fires no event of its own.
-    // Keyed on what an event changes about the conversation, not the whole agent: an activity frame changes the agent a few
-    // times a second, and each change would start the pause again.
-    LaunchedEffect(sync, agent.state, agent.needsInput, agent.phase, agent.terminalId, agent.model, agent.effort) {
-        if (connected && chat.loaded) {
-            delay(SETTLE_MS)
-            sync.sync()
-        }
-    }
+    LaunchedEffect(sync, agent.sessionId, connected) { if (connected) sync.restart() }
+    // Read on when the agent's events say it did something (a burst is one read), and again a little after a turn's end.
+    // Keyed on what an event changes about the conversation, not the whole agent: an activity frame changes a working agent a
+    // few times a second, and each change would start the pause again. A resting one's last activity (`forScreen` keeps it)
+    // tells of a turn that ran whole while nothing was collected here.
     val working = agent.state == AgentState.AGENT_STATE_WORKING
-    LaunchedEffect(sync, working, connected) {
-        while (working && connected) {
-            delay(POLL_MS)
-            sync.sync()
+    LaunchedEffect(sync, agent.state, agent.needsInput, agent.phase, agent.terminalId, agent.model, agent.effort, agent.lastActivity, screen.snapshots) {
+        if (!connected) return@LaunchedEffect
+        delay(SETTLE_MS)
+        sync.sync()
+        if (!working) for (wait in TURN_END_MS) { delay(wait); sync.sync() }
+    }
+    // Every couple of seconds while it works (a reply fires no event of its own) and now and then while it rests, only with
+    // the app in front; coming back to it reads at once.
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(sync, working, connected, lifecycle) {
+        if (connected) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                sync.sync()
+                delay(if (working) POLL_MS else REST_MS)
+            }
         }
     }
+    var restedAt by remember(agentId) { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(working) { if (!working) restedAt = System.currentTimeMillis() }
 
-    val blocks = remember(chat.transcript.entries) { toBlocks(chat.transcript.entries) }
+    val blocks = remember(chat.transcript.entries, chat.transcript.pending) { toBlocks(chat.transcript.entries + chat.transcript.pending) }
     // The mesh's messages stand in the chat at their time, once any are held or the run's history has loaded: the CLI's own
     // doorbell lines stay until then, and a reconnect, which keeps what
     // is held, does not flash them back.
@@ -295,9 +307,12 @@ fun ChatTab(
     val outgoing = remember(outbox, agentId) { outbox.filter { it.agentId == agentId } }
     val sentCount = outgoing.count { it.state == OutState.Sent }
     val sendingCount = outgoing.count { it.state == OutState.Sending }
-    // A prompt the host typed is shown until the record has it (read again shortly after it was sent), and for 30 s at most.
-    LaunchedEffect(blocks, chat.loaded, sentCount, sendingCount) { runtime.settleOutbox(agentId, blocks, chat.loaded) }
-    LaunchedEffect(sentCount) { if (sentCount > 0) { sync.afterSend(); delay(SENT_SHOWN_MS + 500); runtime.settleOutbox(agentId, blocks, chat.loaded) } }
+    // A prompt the host typed is shown until the record has it (read again shortly after it was sent), and once the agent
+    // rests for 30 s at most.
+    fun settle() = runtime.settleOutbox(agentId, blocks, chat.loaded, if (working) null else restedAt)
+    LaunchedEffect(blocks, chat.loaded, sentCount, sendingCount) { settle() }
+    LaunchedEffect(sentCount) { if (sentCount > 0) sync.afterSend() }
+    LaunchedEffect(sentCount, restedAt, working) { if (sentCount > 0 && !working) { delay(SENT_SHOWN_MS + 500); settle() } }
     // The cards' bodies are parsed ahead as well (the newest first), as the transcript's replies are by the sync.
     LaunchedEffect(messages) { MarkdownCache.warm(messages.takeLast(30).reversed().map { if (isLong(it.body)) preview(it.body) else it.body }) }
     val readOnly = screen.readOnly
@@ -374,7 +389,7 @@ fun ChatTab(
     // Going back: the message the card is on (its entry's id), and what goes.
     var going by rememberSaveable(agentId) { mutableStateOf<String?>(null) }
     var what by rememberSaveable(agentId) { mutableStateOf(RewindWhat.REWIND_WHAT_CONVERSATION) }
-    val mine = remember(blocks) { blocks.filterIsInstance<Block.User>() }
+    val mine = remember(blocks) { blocks.filterIsInstance<Block.User>().filter { !it.entry.midTurn } }
     val chosen = going?.let { id -> mine.firstOrNull { it.id == id } }
     val canGoBack = !readOnly && agent.adoptedPid == 0
     // While it goes back, the card stays and keeps its message.
@@ -446,12 +461,12 @@ fun ChatTab(
                     if (i == wentBefore) wentLine()
                     if (i == chosenAt) MarkedLine { Text(if (talks) t("You\u2019ll be back here") else t("Files go back to here"), style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = LocalTone.current.color) }
                     // The agent's disc, name and time head what it says and does, up to the user's next word.
-                    val head = speaks(e) && (i == 0 || !speaks(entries[i - 1]) || (e as? Entry.Chat)?.block is Block.Assistant && ((entries[i - 1] as? Entry.Chat)?.block !is Block.Assistant))
-                    AgentSide(agent, head = head, speaks = speaks(e), atMs = (e as? Entry.Chat)?.block?.at?.takeIf { it > 0 }?.minus(screen.clockSkewMs) ?: 0L, now = now) {
+                    val head = speaks(e) && (i == 0 || !speaks(entries[i - 1]) || (e as? Entry.Chat)?.block is Block.Assistant && ((entries[i - 1] as? Entry.Chat)?.block !is Block.Assistant) || isSummary(e) != isSummary(entries[i - 1]))
+                    AgentSide(agent, head = head, summary = isSummary(e), speaks = speaks(e), atMs = (e as? Entry.Chat)?.block?.at?.takeIf { it > 0 }?.minus(screen.clockSkewMs) ?: 0L, now = now) {
                         when (e) {
                             is Entry.Chat -> ChatBlock(
                                 e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null,
-                                onBack = if (canGoBack) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt,
+                                onBack = if (canGoBack && (e.block as? Block.User)?.entry?.midTurn != true) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt,
                             )
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
                         }
@@ -1040,9 +1055,12 @@ private fun speaks(e: Entry): Boolean = when (e) {
     is Entry.Chat -> e.block is Block.Assistant || e.block is Block.Tools || e.block is Block.Asked
 }
 
+/** An update the CLI shows as a summary, not a full answer. */
+private fun isSummary(e: Entry): Boolean = ((e as? Entry.Chat)?.block as? Block.Assistant)?.entry?.summary == true
+
 /** What the agent says and does stands beside its disc; the first of it has the disc, its name and the time. */
 @Composable
-private fun AgentSide(agent: Agent, head: Boolean, speaks: Boolean, atMs: Long, now: Long, content: @Composable () -> Unit) {
+private fun AgentSide(agent: Agent, head: Boolean, summary: Boolean, speaks: Boolean, atMs: Long, now: Long, content: @Composable () -> Unit) {
     if (!speaks) return content()
     val lead = isLead(agent)
     Row(Modifier.fillMaxWidth().padding(top = if (head) 6.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1051,6 +1069,7 @@ private fun AgentSide(agent: Agent, head: Boolean, speaks: Boolean, atMs: Long, 
             if (head) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (lead) t("Lead") else shortName(agent), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (atMs > 0) Text(messageTime(atMs, now), Modifier.testTag("chat-time"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (summary) Text(t("summary"), Modifier.testTag("chat-summary"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             content()
         }

@@ -3042,6 +3042,7 @@
   "starting": "in avvio",
   "stopped": "arrestato",
   "sudo on {host}": "sudo sull'host {host}",
+  "summary": "riepilogo",
   "systemctl --user enable --now agent-mesh failed: {output}": "systemctl --user enable --now agent-mesh non riuscito: {output}",
   "tailnet {address}": "tailnet {address}",
   "task": "attività",

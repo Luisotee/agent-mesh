@@ -479,7 +479,7 @@ class HostRuntime(
     }
 
     /** The chat's view of what it has shown: ends the typed prompts the record now has, and gives the new ones their snapshot. */
-    fun settleOutbox(agentId: String, blocks: List<dev.agentmesh.android.chat.Block>, loaded: Boolean) {
+    fun settleOutbox(agentId: String, blocks: List<dev.agentmesh.android.chat.Block>, loaded: Boolean, restedMs: Long?) {
         val cur = _outbox.value
         if (cur.none { it.agentId == agentId && (it.state == dev.agentmesh.android.chat.OutState.Sent || it.state == dev.agentmesh.android.chat.OutState.Sending) }) return
         changeOutbox { all ->
@@ -491,7 +491,7 @@ class HostRuntime(
                 val snap = dev.agentmesh.android.chat.snapshotOf(blocks)
                 next = next.map { if (open(it)) it.with(seen = snap) else it }
             }
-            next = dev.agentmesh.android.chat.settleSent(next, blocks, now())
+            next = dev.agentmesh.android.chat.settleSent(next, blocks, now(), restedMs)
             if (next == mine) all else all.filter { it.agentId != agentId } + next
         }
     }
