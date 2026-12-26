@@ -266,12 +266,31 @@ impl Host {
         })
     }
 
-    /// Notes for all the user's devices that they have read up to `seq`: of a run, or, with `run` empty, of the notices.
+    /// Notes for all the user's devices that they have read a run up to `seq`: its lead's news and its notices.
     /// It shows at once, so a write that fails is tried again: a stream that resumes would not correct what shows here.
     pub fn mark_read(&self, run: &str, seq: i64) {
-        let (api, request) = (self.api().clone(), MarkReadRequest { run_id: run.to_owned(), seq, ..Default::default() });
+        let request = MarkReadRequest { run_id: run.to_owned(), seq, ..Default::default() };
         let run = run.to_owned();
         self.update(move |s| s.marked_read(&run, seq));
+        self.send_mark(request);
+    }
+
+    /// The same for these notices alone: what the user opened or cleared. A host that keeps no unread list is told
+    /// nothing, and they are only hidden here.
+    pub fn mark_notices(&self, seqs: Vec<i64>) {
+        if seqs.is_empty() {
+            return;
+        }
+        let keeps = self.watch().borrow().keeps_unread;
+        let request = MarkReadRequest { notices: seqs.clone(), ..Default::default() };
+        self.update(move |s| s.drop_notices(&seqs));
+        if keeps {
+            self.send_mark(request);
+        }
+    }
+
+    fn send_mark(&self, request: MarkReadRequest) {
+        let api = self.api().clone();
         self.runtime().spawn(async move {
             for wait in [2, 15, 120] {
                 if api.mark_read(request.clone()).await.is_ok() {
@@ -659,6 +678,8 @@ impl Keeper {
                     agent: n.agent_id.clone(),
                     terminal: n.tab == "terminal",
                     elsewhere: n.tab != "terminal" && n.tab != "chat",
+                    seq: e.seq,
+                    kept: n.kept,
                 };
                 let _ = self.events.send(Event::Notice(notice));
             }

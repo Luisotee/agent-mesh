@@ -18,6 +18,9 @@ pub struct Notice {
     pub terminal: bool,
     /// It is about something neither shows (a held connector call), so it is said even on that agent.
     pub elsewhere: bool,
+    /// Its event's number, and whether the host keeps it unread: one read elsewhere leaves this screen too.
+    pub seq: i64,
+    pub kept: bool,
 }
 
 #[derive(Clone, Debug)]

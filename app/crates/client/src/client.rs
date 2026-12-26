@@ -7,7 +7,7 @@ use tokio::runtime::{Builder, Handle, Runtime};
 use tokio::sync::{mpsc, watch};
 
 use crate::chat::send_held;
-use crate::chime;
+use crate::chime::{self, Chime};
 use crate::error::{Error, Result};
 use crate::events::Event;
 use crate::host::{Host, RelayMoved};
@@ -161,8 +161,8 @@ impl Client {
     }
 
     /// The sound of a notification.
-    pub fn chime(&self) {
-        chime::play(&self.0.config.data_dir, &self.0.runtime);
+    pub fn chime(&self, sound: Chime) {
+        chime::play(sound, &self.0.config.data_dir, &self.0.runtime);
     }
 
     pub fn config(&self) -> &Config {

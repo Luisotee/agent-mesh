@@ -98,12 +98,15 @@ pub struct RunMessages {
 }
 
 /// One entry of the Activity list: something the host decided to tell the user.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Activity {
     pub seq: i64,
     pub at: Option<Timestamp>,
     pub notice: UserNotice,
 }
+
+/// The most unread notices kept, as the host keeps them.
+const MAX_UNREAD: usize = 500;
 
 /// A run that is over, as the host lists it: a snapshot has only the open ones.
 #[derive(Clone, Debug)]
@@ -192,6 +195,11 @@ pub struct HostState {
     pub activity: Arc<VecDeque<Activity>>,
     /// The newest notice the user has read, on any device; none from a host that doesn't keep it.
     pub activity_read: Option<i64>,
+    /// The notices the host keeps unread, oldest first (`keeps_unread`).
+    unread: Arc<VecDeque<Activity>>,
+    /// The host keeps what is unread; an older one does not, and what this app read or cleared is in `hidden`.
+    pub(crate) keeps_unread: bool,
+    hidden: Arc<BTreeSet<i64>>,
     /// The connection's log, oldest first.
     pub log: Arc<VecDeque<LogLine>>,
     /// The lists the app shows, made from all of the above.
@@ -223,6 +231,12 @@ fn retain<T>(map: &mut Map<T>, keep: impl Fn(&str, &T) -> bool) {
 }
 
 fn retain_vec<T: Clone>(list: &mut Arc<Vec<T>>, keep: impl Fn(&T) -> bool) {
+    if !list.iter().all(&keep) {
+        Arc::make_mut(list).retain(keep);
+    }
+}
+
+fn retain_queue(list: &mut Arc<VecDeque<Activity>>, keep: impl Fn(&Activity) -> bool) {
     if !list.iter().all(&keep) {
         Arc::make_mut(list).retain(keep);
     }
@@ -267,6 +281,12 @@ impl HostState {
                 replace_map(&mut self.runs, over.into_iter().chain(s.runs.iter().cloned()).map(|r| (r.id.clone(), r)));
                 replace_map(&mut self.agents, theirs.into_iter().chain(s.agents.iter().cloned()).map(|a| (a.id.clone(), a)));
                 self.activity_read = s.activity_read.as_ref().map(|m| m.seq);
+                self.keeps_unread = s.unread.is_some();
+                let unread = s.unread.iter().flat_map(|u| &u.notices).filter_map(|e| match &e.payload {
+                    Some(Payload::UserNotice(n)) => Some(Activity { seq: e.seq, at: e.time, notice: n.clone() }),
+                    _ => None,
+                });
+                replace(&mut self.unread, unread.collect());
                 retain(&mut self.messages, |run, _| self.runs.contains_key(run));
                 retain(&mut self.prompts, |agent, _| self.agents.contains_key(agent));
             }
@@ -294,6 +314,7 @@ impl HostState {
         match payload {
             Payload::RunStarted(p) => self.put_run(p.run.as_ref()),
             Payload::RunNews(_) => run(self, &|r| r.news_seq = e.seq),
+            Payload::ReadMarked(p) if !p.notices.is_empty() => self.drop_notices(&p.notices),
             Payload::ReadMarked(p) => self.marked_read(&e.run_id, p.seq),
             // Another lead took the run, gave it back, or asks to.
             Payload::RunLeadChanged(p) => self.put_run(p.run.as_ref()),
@@ -403,7 +424,11 @@ impl HostState {
                     m.delivered_at = e.time.or(m.delivered_at);
                 }
             }),
-            Payload::UserNotice(_) | Payload::PermissionChanged(_) => self.add_activity(e),
+            Payload::UserNotice(n) => {
+                self.keep_unread(Activity { seq: e.seq, at: e.time, notice: n.clone() });
+                self.add_activity(e);
+            }
+            Payload::PermissionChanged(_) => self.add_activity(e),
             Payload::SettingChanged(p) => {
                 self.add_change(e);
                 if matches!(p.key.as_str(), "mode" | "mode.projects" | "pace" | "pace.projects") {
@@ -475,9 +500,54 @@ impl HostState {
     pub(crate) fn marked_read(&mut self, run: &str, seq: i64) {
         if run.is_empty() {
             self.activity_read = self.activity_read.map(|had| had.max(seq));
-        } else if self.runs.get(run).is_some_and(|r| r.read_seq < seq) {
-            edit(&mut self.runs, run, |r| r.read_seq = seq);
+        } else {
+            if self.runs.get(run).is_some_and(|r| r.read_seq < seq) {
+                edit(&mut self.runs, run, |r| r.read_seq = seq);
+            }
+            let agents = &self.agents;
+            retain_queue(&mut self.unread, |a| a.seq > seq || agents.get(&a.notice.agent_id).is_none_or(|g| g.run_id != run));
         }
+    }
+
+    /// These notices were read or cleared.
+    pub(crate) fn drop_notices(&mut self, seqs: &[i64]) {
+        if self.keeps_unread {
+            retain_queue(&mut self.unread, |a| !seqs.contains(&a.seq));
+        } else {
+            Arc::make_mut(&mut self.hidden).extend(seqs.iter().copied());
+        }
+    }
+
+    /// The host's rule (`keepUnread`): a tag that is not its agent's own names one thing, whose earlier word goes.
+    fn keep_unread(&mut self, a: Activity) {
+        if !self.keeps_unread {
+            return;
+        }
+        if !a.notice.tag.is_empty() && a.notice.tag != a.notice.agent_id {
+            retain_queue(&mut self.unread, |had| had.notice.tag != a.notice.tag);
+        }
+        if a.notice.kept {
+            let list = Arc::make_mut(&mut self.unread);
+            list.push_back(a);
+            if list.len() > MAX_UNREAD {
+                list.pop_front();
+            }
+        }
+    }
+
+    /// What the user was told and has not read or cleared, oldest first. A host that keeps no list is read from what it
+    /// told and how far the user has read.
+    pub fn news(&self) -> Vec<&Activity> {
+        if self.keeps_unread {
+            return self.unread.iter().collect();
+        }
+        let Some(since) = self.activity_read else { return Vec::new() };
+        let read_in_run = |a: &Activity| self.agents.get(&a.notice.agent_id).and_then(|g| self.runs.get(&g.run_id)).is_some_and(|r| r.read_seq >= a.seq);
+        self.activity
+            .iter()
+            .filter(|a| a.seq > since && a.notice.for_user && !matches!(a.notice.kind.as_str(), "input" | "plan" | "question"))
+            .filter(|a| !self.hidden.contains(&a.seq) && !read_in_run(a))
+            .collect()
     }
 
     /// Keeps an event that is news to the user.
@@ -558,8 +628,8 @@ impl HostState {
 
     /// Brings in the closed runs that news not read yet is about, so that it can say their agents' titles and open them.
     pub(crate) fn show_told(&mut self) {
-        let (Some(closed), Some(read)) = (self.closed.clone(), self.activity_read) else { return };
-        let told: BTreeSet<String> = self.activity.iter().filter(|a| a.seq > read && !self.agents.contains_key(&a.notice.agent_id)).map(|a| a.notice.agent_id.clone()).collect();
+        let Some(closed) = self.closed.clone() else { return };
+        let told: BTreeSet<String> = self.news().into_iter().filter(|a| !self.agents.contains_key(&a.notice.agent_id)).map(|a| a.notice.agent_id.clone()).collect();
         for c in closed.iter().filter(|c| c.agents.iter().any(|a| told.contains(&a.id))) {
             self.show_closed(c);
         }
@@ -629,6 +699,7 @@ impl HostState {
         retain(&mut self.agent_waits, |id, _| !gone.contains(id));
         retain_vec(&mut self.waiting, |w| !gone.contains(w.agent_id.as_str()));
         retain_vec(&mut self.permissions, |p| !gone.contains(p.agent_id.as_str()));
+        retain_queue(&mut self.unread, |a| !gone.contains(a.notice.agent_id.as_str()));
     }
 
     /// Adds messages to a run's. `newer`: they replace one already there (an event); else the one there, which events may

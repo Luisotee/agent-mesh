@@ -1,45 +1,38 @@
-//! What the bell shows, of every host together: what waits for the user now and what was told since they last looked.
-//! What was told before is read, and not shown again.
+//! What the bell shows, of every host together: what waits for the user now, and what they were told and have neither
+//! opened nor cleared. A lead has one row, however much it and its agents said.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use crate::lists::Stage;
-use crate::state::millis;
+use crate::state::{Activity, millis};
 use crate::{HostState, lang, words};
-
-/// The most lines of what was told: the host keeps the rest.
-const TOLD: usize = 100;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
     pub host: String,
     /// Empty, or of an agent the host no longer has, when there is nowhere to go.
     pub agent: String,
+    /// The run whose lead the row is; empty for one about no run.
+    pub run: String,
     /// When, in ms by the host's clock, and how long ago that is.
     pub at: i64,
     pub minutes: i64,
     pub seq: i64,
     pub kind: String,
-    /// Who, and what happened.
+    /// Who: the lead's title.
     pub title: String,
-    /// What it says; empty when the notice has no text of its own.
+    /// What was said last; empty when the notice has no text of its own.
     pub body: String,
-    /// How many notices in a row of this agent the line stands for, the newest shown.
-    pub count: usize,
+    /// The notices the row stands for, which opening or clearing it reads. None for what waits.
+    pub seqs: Vec<i64>,
+    /// One of them tells of a failure.
+    pub failed: bool,
 }
 
 #[derive(Default)]
 pub struct Bell {
     pub waiting: Vec<Line>,
-    /// Told since the user last read.
     pub new: Vec<Line>,
-}
-
-impl Bell {
-    /// What the badge counts.
-    pub fn count(&self) -> usize {
-        self.waiting.len() + self.new.len()
-    }
 }
 
 fn ago(state: &HostState, at: i64) -> i64 {
@@ -47,11 +40,13 @@ fn ago(state: &HostState, at: i64) -> i64 {
     now.saturating_sub(at) / 60_000
 }
 
-/// `read`: by host, the newest notice the user had read when they looked. A host not in it has nothing new, and neither
-/// has a run whose news was read since.
-pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, read: &HashMap<String, i64>) -> Bell {
+/// The kinds of notice that tell of something broken.
+pub fn is_failure(kind: &str) -> bool {
+    matches!(kind, "failed" | "error")
+}
+
+pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>) -> Bell {
     let mut out = Bell::default();
-    let mut told = Vec::new();
     for (host, state) in hosts {
         // What waits, and the dialogs only a terminal answers, which the list of waiting doesn't hold.
         let mut ids: HashSet<&str> = state.lists.waiting_agents();
@@ -59,40 +54,77 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, read:
         for agent in ids.iter().filter_map(|id| state.agents.get(*id)) {
             let at = millis(agent.last_activity);
             let body = state.lists.agents.get(&agent.id).map(|v| words::named(state, &lang::tr(&v.note))).unwrap_or_default();
-            out.waiting.push(Line { host: host.to_owned(), agent: agent.id.clone(), at, minutes: ago(state, at), seq: 0, kind: "needs".into(), title: words::title_of(state, agent), body, count: 1 });
+            out.waiting.push(Line {
+                host: host.to_owned(),
+                agent: agent.id.clone(),
+                run: agent.run_id.clone(),
+                at,
+                minutes: ago(state, at),
+                seq: 0,
+                kind: "needs".into(),
+                title: words::title_of(state, agent),
+                body,
+                seqs: Vec::new(),
+                failed: false,
+            });
         }
-        let Some(since) = read.get(host).copied() else { continue };
-        for a in state.activity.iter().rev().take(TOLD).take_while(|a| a.seq > since) {
-            let n = &a.notice;
-            // What waits says it already, at the top.
-            if ids.contains(n.agent_id.as_str()) && matches!(n.kind.as_str(), "question" | "plan" | "permission" | "needs" | "input") {
+        // Newest first, so that a row says the last word of its lead.
+        for a in state.news().into_iter().rev() {
+            // A pull request that waits for the user's merge is at the top already.
+            if a.notice.kind == "ready" && ids.contains(a.notice.agent_id.as_str()) {
                 continue;
             }
-            let at = millis(a.at);
-            let agent = state.agents.get(&n.agent_id);
-            // The host names an agent by its id: here it goes by its title.
-            let title = agent.map_or_else(|| lang::tr(&n.title).into_owned(), |g| lang::tr(&n.title).replacen(&g.name, &words::title_of(state, g), 1));
-            let body = words::named(state, &words::first_line(&lang::tr(&n.body)));
-            let line = Line { host: host.to_owned(), agent: agent.map(|g| g.id.clone()).unwrap_or_default(), at, minutes: ago(state, at), seq: a.seq, kind: n.kind.clone(), title, body, count: 1 };
-            let of_run = agent.and_then(|g| state.runs.get(&g.run_id)).map_or(0, |r| r.read_seq);
-            if a.seq > of_run {
-                told.push(line);
+            let line = line(host, state, a);
+            match out.new.iter_mut().find(|had| !line.run.is_empty() && had.host == line.host && had.run == line.run) {
+                Some(had) => {
+                    had.seqs.push(a.seq);
+                    had.failed |= line.failed;
+                }
+                None => out.new.push(line),
             }
         }
     }
     out.waiting.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.title.cmp(&b.title)));
-    told.sort_by(|a, b| b.at.cmp(&a.at).then(b.seq.cmp(&a.seq)));
-    told.truncate(TOLD);
-    for line in told {
-        match out.new.last_mut().filter(|had| !line.agent.is_empty() && had.agent == line.agent && had.host == line.host) {
-            Some(had) => had.count += 1,
-            None => out.new.push(line),
-        }
-    }
+    out.new.sort_by(|a, b| b.at.cmp(&a.at).then(b.seq.cmp(&a.seq)));
     out
 }
 
-/// The newest notice of a host: what looking at the bell has read.
-pub fn newest(state: &HostState) -> i64 {
-    state.activity.iter().map(|a| a.seq).max().unwrap_or_default()
+fn line(host: &str, state: &HostState, a: &Activity) -> Line {
+    let n = &a.notice;
+    let at = millis(a.at);
+    let agent = state.agents.get(&n.agent_id);
+    // The host names an agent by its id: here it goes by its title.
+    let told = agent.map_or_else(|| lang::tr(&n.title).into_owned(), |g| lang::tr(&n.title).replacen(&g.name, &words::title_of(state, g), 1));
+    let said = words::named(state, &words::first_line(&lang::tr(&n.body)));
+    let run = agent.map(|g| g.run_id.clone()).unwrap_or_default();
+    let (title, body) = match agent {
+        Some(g) => {
+            let own = words::title_of(state, g);
+            let lead = state.agents.values().find(|l| l.run_id == g.run_id && crate::lists::is_lead(l));
+            let title = lead.map_or_else(|| own.clone(), |l| words::title_of(state, l));
+            let body = match said.is_empty() {
+                // A turn's end with no text of its own is filled in by the app; any other says its title's words.
+                true if n.kind == "answered" => said,
+                true => told,
+                // Under its lead's name, a worker's word says whose it is.
+                false if own != title => format!("{own}: {said}"),
+                false => said,
+            };
+            (title, body)
+        }
+        None => (told, said),
+    };
+    Line {
+        host: host.to_owned(),
+        agent: agent.map(|g| g.id.clone()).unwrap_or_default(),
+        run,
+        at,
+        minutes: ago(state, at),
+        seq: a.seq,
+        kind: n.kind.clone(),
+        title,
+        body,
+        seqs: vec![a.seq],
+        failed: is_failure(&n.kind),
+    }
 }
