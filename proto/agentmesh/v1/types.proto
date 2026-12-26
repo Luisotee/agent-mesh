@@ -633,6 +633,8 @@ message ReadMarked {
   int64 seq = 1;
   // These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
   repeated int64 notices = 2;
+  // These were seen on a device, not read: they stay unread; a system notification of them is taken back.
+  repeated int64 seen = 3;
 }
 
 message AgentStepChanged {

@@ -1221,6 +1221,9 @@ pub struct ReadMarked {
     /// These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
     #[prost(int64, repeated, tag = "2")]
     pub notices: ::prost::alloc::vec::Vec<i64>,
+    /// These were seen on a device, not read: they stay unread; a system notification of them is taken back.
+    #[prost(int64, repeated, tag = "3")]
+    pub seen: ::prost::alloc::vec::Vec<i64>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct AgentStepChanged {
@@ -8422,6 +8425,11 @@ pub struct MarkReadRequest {
     /// an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
     #[prost(int64, repeated, tag = "4")]
     pub notices: ::prost::alloc::vec::Vec<i64>,
+    /// Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+    /// their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+    /// take back their system notifications; they stay unread.
+    #[prost(int64, repeated, tag = "5")]
+    pub seen: ::prost::alloc::vec::Vec<i64>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct MarkReadResponse {

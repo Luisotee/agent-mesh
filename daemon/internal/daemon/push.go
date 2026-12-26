@@ -120,9 +120,9 @@ type pusher struct {
 	spawned map[string]*v1.Agent
 	// runs is what decide remembers of each run (a lead's finish, told once). Only the dispatcher touches it.
 	runs map[string]*runState
-	// pushed is the agents a notification may still be up for on a phone, true when it asked something of the user (a
-	// plan, a question, a prompt): that one is cancelled once it is answered, the others once they are read.
-	pushed map[string]bool
+	// pushed is the agents a notification may still be up for on a phone: one that asked something of the user (a plan, a
+	// question, a prompt) is cancelled once it is answered, the others once they are read, and either once it is seen.
+	pushed map[string]upPush
 	waitMu sync.Mutex
 	// answerDue is the agents the user typed to (`noteUserPrompt`, from the request) whose next finished turn is an answer to tell.
 	answerMu  sync.Mutex
@@ -130,6 +130,13 @@ type pusher struct {
 	// typedDue is the agents whose poll of the user (`input` notice) was seen in their own terminal: the turn that
 	// takes it is the answer, told when it ends (`takeTypedPrompt`).
 	typedDue map[string]bool
+}
+
+// upPush is the latest push to an agent that may still show on a phone.
+type upPush struct {
+	asks bool
+	// seq is its notice's event; 0 when a restart forgot it.
+	seq int64
 }
 
 // maxSpawned bounds the spawned cache; past it the cache starts over (an agent launched long ago is in the store).
@@ -334,7 +341,7 @@ func (p *pusher) send(regs []store.PushRecord, pl pushPayload, urgent bool) {
 		if pl.Kind == pushKindCancel {
 			p.forgetPushed(pl.Agent)
 		} else {
-			p.noteWait(pl.Agent, asksUser(pl.Kind))
+			p.noteWait(pl.Agent, asksUser(pl.Kind), pl.Seq)
 		}
 	}
 	for _, reg := range regs {
@@ -361,14 +368,14 @@ func asksUser(kind string) bool {
 }
 
 // noteWait remembers what the latest push to an agent was (the topic holds one per agent, so a later one replaces it at
-// the push service): one that asks the user something, or news.
-func (p *pusher) noteWait(agent string, waiting bool) {
+// the push service): one that asks the user something, or news, and its notice.
+func (p *pusher) noteWait(agent string, asks bool, seq int64) {
 	p.waitMu.Lock()
 	defer p.waitMu.Unlock()
 	if p.pushed == nil || len(p.pushed) >= maxSpawned {
-		p.pushed = map[string]bool{}
+		p.pushed = map[string]upPush{}
 	}
-	p.pushed[agent] = waiting
+	p.pushed[agent] = upPush{asks, seq}
 }
 
 // forgetPushed says nothing of an agent's is up any more.
@@ -435,7 +442,7 @@ func (p *pusher) seedWaits(ctx context.Context) {
 	if unread, err := r.UnreadNotices(""); err == nil {
 		for _, e := range unread {
 			if id := e.GetUserNotice().GetAgentId(); id != "" && e.GetUserNotice().GetNotify() {
-				p.noteWait(id, false)
+				p.noteWait(id, false, e.Seq)
 			}
 		}
 	}
@@ -446,20 +453,20 @@ func (p *pusher) seedWaits(ctx context.Context) {
 	}
 	for _, a := range agents {
 		if a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT {
-			p.noteWait(a.Id, true)
+			p.noteWait(a.Id, true, 0)
 		}
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || a.State == v1.AgentState_AGENT_STATE_EXITED {
 			continue
 		}
 		if open, err := r.Waiting(a.Id); err == nil {
 			for _, m := range open {
-				p.noteWait(m.From.GetId(), true)
+				p.noteWait(m.From.GetId(), true, 0)
 			}
 		}
 	}
 	if asked, err := r.Waiting(userRecipient); err == nil {
 		for _, m := range asked {
-			p.noteWait(m.From.GetId(), true)
+			p.noteWait(m.From.GetId(), true, 0)
 		}
 	}
 }
@@ -491,7 +498,7 @@ func (p *pusher) replay(ctx context.Context) {
 			urgency = "high"
 		}
 		if q.Waiting {
-			p.noteWait(q.AgentID, true)
+			p.noteWait(q.AgentID, true, 0)
 		}
 		ttl := pushTTL - now.Sub(q.QueuedAt)
 		if ttl <= 0 {
@@ -538,7 +545,7 @@ func resolvedWait(e *v1.Event) string {
 // cancelWait pushes a cancel for an agent whose last push asked something of the user, if one did.
 func (p *pusher) cancelWait(ctx context.Context, agent string) {
 	p.waitMu.Lock()
-	was := p.pushed[agent]
+	was := p.pushed[agent].asks
 	if was {
 		delete(p.pushed, agent)
 	}
@@ -561,8 +568,8 @@ func (p *pusher) cancelRead(ctx context.Context, agents []string) {
 	}
 	for _, agent := range agents {
 		p.waitMu.Lock()
-		asks, up := p.pushed[agent]
-		done := up && !asks && !unread[agent]
+		last, up := p.pushed[agent]
+		done := up && !last.asks && !unread[agent]
 		if done {
 			delete(p.pushed, agent)
 		}
@@ -570,6 +577,22 @@ func (p *pusher) cancelRead(ctx context.Context, agents []string) {
 		if done {
 			p.cancel(ctx, agent)
 		}
+	}
+}
+
+// cancelSeen pushes a cancel for the agents whose latest pushed notice was seen on a device.
+func (p *pusher) cancelSeen(ctx context.Context, seqs []int64) {
+	var agents []string
+	p.waitMu.Lock()
+	for agent, last := range p.pushed {
+		if last.seq > 0 && slices.Contains(seqs, last.seq) {
+			agents = append(agents, agent)
+			delete(p.pushed, agent)
+		}
+	}
+	p.waitMu.Unlock()
+	for _, agent := range agents {
+		p.cancel(ctx, agent)
 	}
 }
 

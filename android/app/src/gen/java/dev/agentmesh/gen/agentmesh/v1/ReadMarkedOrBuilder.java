@@ -44,4 +44,33 @@ public interface ReadMarkedOrBuilder extends
    * @return The notices at the given index.
    */
   long getNotices(int index);
+
+  /**
+   * <pre>
+   * These were seen on a device, not read: they stay unread; a system notification of them is taken back.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 3 [json_name = "seen"];</code>
+   * @return A list containing the seen.
+   */
+  java.util.List<java.lang.Long> getSeenList();
+  /**
+   * <pre>
+   * These were seen on a device, not read: they stay unread; a system notification of them is taken back.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 3 [json_name = "seen"];</code>
+   * @return The count of seen.
+   */
+  int getSeenCount();
+  /**
+   * <pre>
+   * These were seen on a device, not read: they stay unread; a system notification of them is taken back.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 3 [json_name = "seen"];</code>
+   * @param index The index of the element to return.
+   * @return The seen at the given index.
+   */
+  long getSeen(int index);
 }

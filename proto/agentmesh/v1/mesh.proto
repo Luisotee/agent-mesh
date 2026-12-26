@@ -3511,6 +3511,10 @@ message MarkReadRequest {
   // Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
   // an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
   repeated int64 notices = 4;
+  // Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+  // their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+  // take back their system notifications; they stay unread.
+  repeated int64 seen = 5;
 }
 
 message MarkReadResponse {

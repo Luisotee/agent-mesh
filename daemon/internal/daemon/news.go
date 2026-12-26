@@ -73,6 +73,14 @@ func (d *Daemon) MarkRead(ctx context.Context, req *connect.Request[v1.MarkReadR
 	// The agents whose unread notices went: a phone's notification of theirs can go too.
 	var read []string
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceMarkReadProcedure, out, func(t *store.Tx) error {
+		if len(req.Msg.Seen) > 0 {
+			if len(req.Msg.Seen) > store.MaxUnread {
+				return invalid("more notices than the host keeps unread")
+			}
+			// Seen is not read: nothing is dropped.
+			_, err := t.AppendEvent(&v1.Event{Payload: &v1.Event_ReadMarked{ReadMarked: &v1.ReadMarked{Seen: req.Msg.Seen}}})
+			return err
+		}
 		if len(req.Msg.Notices) > 0 {
 			if len(req.Msg.Notices) > store.MaxUnread {
 				return invalid("more notices than the host keeps unread")
@@ -129,6 +137,9 @@ func (d *Daemon) MarkRead(ctx context.Context, req *connect.Request[v1.MarkReadR
 	}
 	if d.push != nil && len(read) > 0 {
 		d.push.cancelRead(context.WithoutCancel(ctx), read)
+	}
+	if d.push != nil && len(req.Msg.Seen) > 0 {
+		d.push.cancelSeen(context.WithoutCancel(ctx), req.Msg.Seen)
 	}
 	return connect.NewResponse(out), nil
 }

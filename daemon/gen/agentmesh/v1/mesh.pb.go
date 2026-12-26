@@ -3504,7 +3504,11 @@ type MarkReadRequest struct {
 	Seq int64 `protobuf:"varint,3,opt,name=seq,proto3" json:"seq,omitempty"`
 	// Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
 	// an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
-	Notices       []int64 `protobuf:"varint,4,rep,packed,name=notices,proto3" json:"notices,omitempty"`
+	Notices []int64 `protobuf:"varint,4,rep,packed,name=notices,proto3" json:"notices,omitempty"`
+	// Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+	// their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+	// take back their system notifications; they stay unread.
+	Seen          []int64 `protobuf:"varint,5,rep,packed,name=seen,proto3" json:"seen,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3563,6 +3567,13 @@ func (x *MarkReadRequest) GetSeq() int64 {
 func (x *MarkReadRequest) GetNotices() []int64 {
 	if x != nil {
 		return x.Notices
+	}
+	return nil
+}
+
+func (x *MarkReadRequest) GetSeen() []int64 {
+	if x != nil {
+		return x.Seen
 	}
 	return nil
 }
@@ -22167,12 +22178,13 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fListRunsRequest\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\"9\n" +
 	"\x10ListRunsResponse\x12%\n" +
-	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\x83\x01\n" +
+	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\x97\x01\n" +
 	"\x0fMarkReadRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x10\n" +
 	"\x03seq\x18\x03 \x01(\x03R\x03seq\x12\x18\n" +
-	"\anotices\x18\x04 \x03(\x03R\anotices\"-\n" +
+	"\anotices\x18\x04 \x03(\x03R\anotices\x12\x12\n" +
+	"\x04seen\x18\x05 \x03(\x03R\x04seen\"-\n" +
 	"\x10MarkReadResponse\x12\x19\n" +
 	"\bread_seq\x18\x01 \x01(\x03R\areadSeq\"\xad\x06\n" +
 	"\x11SpawnAgentRequest\x12-\n" +

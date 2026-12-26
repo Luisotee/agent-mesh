@@ -3736,7 +3736,9 @@ type ReadMarked struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Seq   int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
 	// These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
-	Notices       []int64 `protobuf:"varint,2,rep,packed,name=notices,proto3" json:"notices,omitempty"`
+	Notices []int64 `protobuf:"varint,2,rep,packed,name=notices,proto3" json:"notices,omitempty"`
+	// These were seen on a device, not read: they stay unread; a system notification of them is taken back.
+	Seen          []int64 `protobuf:"varint,3,rep,packed,name=seen,proto3" json:"seen,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3781,6 +3783,13 @@ func (x *ReadMarked) GetSeq() int64 {
 func (x *ReadMarked) GetNotices() []int64 {
 	if x != nil {
 		return x.Notices
+	}
+	return nil
+}
+
+func (x *ReadMarked) GetSeen() []int64 {
+	if x != nil {
+		return x.Seen
 	}
 	return nil
 }
@@ -7479,11 +7488,12 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"readMarked\x12N\n" +
 	"\x12agent_step_changed\x18; \x01(\v2\x1e.agentmesh.v1.AgentStepChangedH\x00R\x10agentStepChangedB\t\n" +
 	"\apayload\"\t\n" +
-	"\aRunNews\"8\n" +
+	"\aRunNews\"L\n" +
 	"\n" +
 	"ReadMarked\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12\x18\n" +
-	"\anotices\x18\x02 \x03(\x03R\anotices\";\n" +
+	"\anotices\x18\x02 \x03(\x03R\anotices\x12\x12\n" +
+	"\x04seen\x18\x03 \x03(\x03R\x04seen\";\n" +
 	"\x10AgentStepChanged\x12'\n" +
 	"\x02to\x18\x01 \x01(\x0e2\x17.agentmesh.v1.AgentStepR\x02to\"\xe2\x01\n" +
 	"\fQueuedPrompt\x12\x0e\n" +
