@@ -1,14 +1,15 @@
 import { Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { Project } from '../lists'
-import { projectIcon, toneStyle } from '../look'
-import { LeadBadges } from '../parts/activity'
+import { needsOf, type Project } from '../lists'
+import { projectIcon, rank, toneStyle } from '../look'
+import { cn } from '@/lib/utils'
 import { GroupTile, Tile } from '../parts/disc'
 import { Empty } from '../parts/bits'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
-import { everyProject, allLeads } from './rail'
+import { everyProject, allLeads, useRail } from './rail'
+import { LeadRow } from './tree'
 import { t, tn } from '@/lang'
 
 /** Every project, with a filter: by computer when there are several. */
@@ -17,6 +18,7 @@ export function AllProjects({ all }: { all: HostLists[] }) {
   // A project may show here by its finished runs alone.
   useEffect(() => all.forEach((at) => at.host.readOlderRuns()), [all.length])
   const projects = everyProject(all)
+  const { tiles } = useRail(all)
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
   const fits = (p: Project) => words.every((w) => `${p.name} ${p.repo} ${p.parts.map((x) => x.name).join(' ')}`.toLowerCase().includes(w))
   return (
@@ -40,9 +42,10 @@ export function AllProjects({ all }: { all: HostLists[] }) {
                       {p.group ? <GroupTile project={p} projects={projects} size={38} /> : <Tile icon={projectIcon(p, projects)} size={38} />}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{p.name}</span>
-                        <span className="block truncate text-[13px] text-muted-foreground">{p.parts.length > 0 ? p.parts.map((x) => x.name).join(', ') : p.leads.length > 0 ? tn('{n} lead', '{n} leads', p.leads.length) : p.earlier.length > 0 ? t('{n} finished', { n: p.earlier.length }) : t('No lead yet')}</span>
+                        {p.parts.length > 0 && <span className="block truncate text-[13px] text-muted-foreground">{p.parts.map((x) => x.name).join(', ')}</span>}
+                        <span className={cn('block truncate text-[13px]', needsOf(p) > 0 ? 'font-medium text-needtx' : 'text-muted-foreground')}>{counts(at, p)}</span>
                       </span>
-                      <LeadBadges at={at} leads={allLeads(p)} />
+                      {!tiles.some((x) => x.project === p) && <span className="shrink-0 text-[12px] text-muted-foreground">{t('Not on the rail')}</span>}
                     </a>
                   </li>
                 ))}
@@ -53,6 +56,39 @@ export function AllProjects({ all }: { all: HostLists[] }) {
         {projects.length > 0 && !projects.some(fits) && <p className="px-2 py-6 text-sm text-muted-foreground">{t('No project matches “{filter}”.', { filter })}</p>}
         {projects.length === 0 && !all.some((h) => h.loading) && <Empty title={t("No projects yet")}>{t('A project appears once a lead has worked in it.')}</Empty>}
       </div>
+    </section>
+  )
+}
+
+/** "1 needs you · 2 working", else how it was left. */
+function counts(at: HostLists, p: Project): string {
+  const by = [0, 0, 0, 0]
+  for (const l of allLeads(p)) by[rank(l, at.lists.views[l.agent?.id ?? ''])]!++
+  const [needs = 0, idle = 0, working = 0] = by
+  const said = [needs && tn('{n} needs you', '{n} need you', needs), working && tn('{n} working', '{n} working', working), idle && tn('{n} idle', '{n} idle', idle)].filter(Boolean)
+  if (said.length > 0) return said.join(' · ')
+  const n = allLeads(p).length
+  return n > 0 ? tn('{n} lead', '{n} leads', n) : p.earlier.length > 0 ? t('{n} finished', { n: p.earlier.length }) : t('No lead yet')
+}
+
+/** Needs the user, then working, then idle, then the rest. */
+const ORDER = [0, 2, 1, 3]
+
+/** Every lead of every project, beside the list of projects. */
+export function AllLeads({ all }: { all: HostLists[] }) {
+  const projects = everyProject(all)
+  const rows = all.flatMap((at) => at.lists.projects.flatMap((project) => project.leads.map((lead) => ({ at, project, lead }))))
+  const order = (r: (typeof rows)[number]) => ORDER[rank(r.lead, r.at.lists.views[r.lead.agent?.id ?? ''])]!
+  rows.sort((a, b) => order(a) - order(b) || b.lead.created - a.lead.created)
+  if (rows.length === 0) return <Empty title={t('No lead is running')} />
+  return (
+    <section aria-label={t('All leads')} className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6">
+      <h2 className="max-w-2xl px-4 pb-2 text-[18px] font-bold">{t('All leads')}</h2>
+      <ul className="flex max-w-2xl flex-col gap-1">
+        {rows.map(({ at, project, lead }) => (
+          <li key={`${lead.hostId}:${lead.run.id}`} style={toneStyle(project, projects)}><LeadRow at={at} project={project} lead={lead} named /></li>
+        ))}
+      </ul>
     </section>
   )
 }

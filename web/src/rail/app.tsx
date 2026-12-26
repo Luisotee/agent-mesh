@@ -37,7 +37,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Action, Empty, IconButton } from './parts/bits'
 import { LeadLights } from './parts/lead-lights'
 import { cameFrom, go, href, newRoute, projectRoute, routeNow, startedByClick, up, useRoute, type Route } from './router'
-import { AllProjects } from './shell/all'
+import { AllLeads, AllProjects } from './shell/all'
 import { LeadsList, NewLeadButton, PhoneTabs } from './shell/phone'
 import { HostedSignIn, ServedSignIn } from './sign-in'
 import { PageAt } from './pages'
@@ -289,22 +289,24 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
   const operator = setup || (route.at === 'page' && route.page === 'operator')
   const content = route.at === 'all' ? <AllProjects all={all} /> : at && project ? <ProjectPane at={at} project={project} projects={projects} open={picked} /> : operator && (setup ? place.at : all[0]) ? <OperatorPane at={(setup ? place.at : all[0])!} /> : undefined
   // The project's leads are open over the chat.
-  const over = narrow && !!content && (pane || route.at === 'project' || route.at === 'all')
+  // All projects and all leads are one page: the list keeps its place at any width.
+  const docked = !narrow || route.at === 'all'
+  const over = !docked && !!content && (pane || route.at === 'project')
   const terminal = route.at === 'agent' && route.view === 'terminal'
   // What the chat and a panel beside it share.
   const width = useWidth()
-  const room = width - 118 - 24 - (content && !narrow ? 292 : 0) - (narrow ? 60 : 88)
+  const room = width - 118 - 24 - (content && docked ? 292 : 0) - (narrow ? 60 : 88)
   return (
     <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <TitleBar all={all} />
       <div className="relative flex min-h-0 flex-1">
         <Rail all={all} open={project?.key} page={operator ? 'operator' : route.at === 'all' ? 'all' : route.at === 'new' && !project ? 'new' : undefined} />
         <div style={style} className="relative flex min-w-0 flex-1 rounded-tl-3xl bg-tint">
-          {content && !narrow && <aside className="flex w-[304px] shrink-0 flex-col">{content}</aside>}
-          <main style={{ '--under': 'var(--background)' } as React.CSSProperties} className={cn('m-3 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-background', content && !narrow && 'ml-0')}>
+          {content && docked && <aside className="flex w-[304px] shrink-0 flex-col">{content}</aside>}
+          <main style={{ '--under': 'var(--background)' } as React.CSSProperties} className={cn('m-3 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-background', content && docked && 'ml-0')}>
             <Notes all={all} at={at} />
             {open && <ChatHead open={open} projects={projects} terminal={terminal} onTerminal={() => toggleTerminal(route as Extract<Route, { at: 'agent' }>)} extra={<><NextWaiting all={all} open={open.agent.id} />{narrow && content && <Action onClick={() => setPane(true)}>{t('Agents')}</Action>}</>} />}
-            {route.at === 'agent' ? <AgentArea open={open} place={place} route={route} /> : route.at === 'new' || (operator && !setup) ? <Start {...{ all, route, place, projects }} phone={false} /> : route.at === 'page' ? <PageAt page={route.page} sub={route.sub} /> : <Gone route={route} at={at} />}
+            {route.at === 'agent' ? <AgentArea open={open} place={place} route={route} /> : route.at === 'new' || (operator && !setup) ? <Start {...{ all, route, place, projects }} phone={false} /> : route.at === 'page' ? <PageAt page={route.page} sub={route.sub} /> : route.at === 'all' ? <AllLeads all={all} /> : <Gone route={route} at={at} />}
           </main>
           {open && route.at === 'agent' && <Side open={open} route={route} room={room} narrow={narrow} />}
           <AnimatePresence>

@@ -170,7 +170,7 @@ function Elbow({ level, last, half, bright = false }: { level: number; last: boo
   )
 }
 
-function LeadRow({ at, project, lead, open }: { at: HostLists; project: Project; lead: Lead; open?: string }) {
+export function LeadRow({ at, project, lead, open, named = false }: { at: HostLists; project: Project; lead: Lead; open?: string; /** Say its project, in a list of several. */ named?: boolean }) {
   const menu = useLeadMenu(at, lead)
   const s = at.host.store.getState()
   const a = lead.agent
@@ -187,7 +187,7 @@ function LeadRow({ at, project, lead, open }: { at: HostLists; project: Project;
           {lead.unread && <NewDot className="mt-1.5" />}
         </span>
         <span className={cn('mt-0.5 block truncate text-[13.5px]', status.badge === 'need' ? 'font-medium text-needtx' : 'text-muted-foreground')}>{a ? leadLine(s, at.lists, lead) : t('No agent yet')}</span>
-        {a && <span className="mt-0.5 flex min-w-0 items-center gap-1.5"><ModelLine agent={a} /><LeadSaid agent={a.id} /></span>}
+        {a && <span className="mt-0.5 flex min-w-0 items-center gap-1.5">{named && <span className="shrink-0 text-[13px] font-semibold text-tone">{project.name}</span>}<ModelLine agent={a} /><LeadSaid agent={a.id} /></span>}
       </span>
     </>
   )
