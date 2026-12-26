@@ -946,7 +946,8 @@ func (d *Daemon) userTyping(ctx context.Context, terminalID string) (bool, error
 }
 
 // toRing is the agents with a loud message whose doorbell hasn't rung. A stopped one takes no doorbell (a resume rings what
-// waits for it, and a reopen asked for is found on its own), and a long run leaves hundreds of those with unread mail.
+// waits for it, and a reopen asked for is found on its own), and a long run leaves hundreds of those with unread mail. One
+// with a reset or a compaction under way stays: deliver is what carries those on.
 func (d *Daemon) toRing(ctx context.Context) ([]string, error) {
 	r := d.store.Read(ctx)
 	agents, err := r.AgentsWithUndelivered()
@@ -955,7 +956,7 @@ func (d *Daemon) toRing(ctx context.Context) ([]string, error) {
 	}
 	var out []string
 	for _, a := range agents {
-		if stopped(a) {
+		if stopped(a) && !isAdopted(a) && a.PendingReset == nil && a.PendingCompaction == nil {
 			continue
 		}
 		if msgs, err := r.Undelivered(a.Id); err != nil || len(ringable(msgs)) > 0 {
