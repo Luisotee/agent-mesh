@@ -1,0 +1,300 @@
+--- a/src/demand.rs
++++ b/src/demand.rs
+@@ -0,0 +1,40 @@
++//! agent-mesh's patch: the frames the windows ask for. GPUI 0.3.0 redraws every window at every vsync, which keeps two
++//! threads awake at the screen's rate with nothing on it moving.
++
++use std::time::{Duration, Instant};
++
++use parking_lot::{Condvar, Mutex};
++
++/// The longest the VSync thread sleeps unasked. It still looks then: at the graphics device, which may be lost, and for
++/// a window that came back into view with no message of its own (another virtual desktop).
++const IDLE: Duration = Duration::from_millis(100);
++/// A longer gap than this since the last frame and the next is drawn at once, without waiting for a VSync.
++const PACED: Duration = Duration::from_millis(40);
++
++static ASKED: Mutex<bool> = Mutex::new(false);
++static CHANGED: Condvar = Condvar::new();
++
++pub(crate) fn ask() {
++    *ASKED.lock() = true;
++    CHANGED.notify_one();
++}
++
++/// What the VSync thread woke for.
++pub(crate) struct Wake {
++    pub asked: bool,
++    /// The windows are to draw: asked for, or once more after the last of a row of frames, as GPUI drops a request that
++    /// comes in the middle of another draw and doesn't repeat it.
++    pub due: bool,
++    /// The frame follows another closely, so it waits for its VSync.
++    pub paced: bool,
++}
++
++/// Sleeps until a frame is asked for, `IDLE` at the longest. `last` is when it was, if the wake before this one was asked for.
++pub(crate) fn wait(last: Option<Instant>) -> Wake {
++    let mut asked = ASKED.lock();
++    if !*asked {
++        CHANGED.wait_for(&mut asked, IDLE);
++    }
++    let asked = std::mem::take(&mut *asked);
++    Wake { asked, due: asked || last.is_some(), paced: asked && last.is_some_and(|at| at.elapsed() < PACED) }
++}
+--- a/src/direct_manipulation.rs
++++ b/src/direct_manipulation.rs
+@@ -25,6 +25,8 @@
+     _handler_cookie: u32,
+     window: HWND,
+     scale_factor: Rc<Cell<f32>>,
++    /// Whether a touchpad interaction is between its begin and its end.
++    interacting: Rc<Cell<bool>>,
+     pending_events: Rc<RefCell<Vec<PlatformInput>>>,
+ }
+ 
+@@ -64,12 +66,14 @@
+             viewport.Enable()?;
+ 
+             let scale_factor = Rc::new(Cell::new(scale_factor));
++            let interacting = Rc::new(Cell::new(false));
+             let pending_events = Rc::new(RefCell::new(Vec::new()));
+ 
+             let event_handler: IDirectManipulationViewportEventHandler =
+                 DirectManipulationEventHandler::new(
+                     window,
+                     Rc::clone(&scale_factor),
++                    Rc::clone(&interacting),
+                     Rc::clone(&pending_events),
+                 )
+                 .into();
+@@ -85,6 +89,7 @@
+                 _handler_cookie: handler_cookie,
+                 window,
+                 scale_factor,
++                interacting,
+                 pending_events,
+             })
+         }
+@@ -101,10 +106,20 @@
+             if GetPointerType(pointer_id, &mut pointer_type).is_ok() && pointer_type == PT_TOUCHPAD
+             {
+                 self.viewport.SetContact(pointer_id).log_err();
++                // The first update of the gesture, if Windows tells of its begin only in one.
++                crate::demand::ask();
+             }
+         }
+     }
+ 
++    /// Whether `update` must run at every frame: a touchpad is in use, or what it moved still runs on.
++    pub fn needs_updates(&self) -> bool {
++        self.interacting.get()
++            || unsafe { self.viewport.GetStatus() }.is_ok_and(|status| {
++                status == DIRECTMANIPULATION_RUNNING || status == DIRECTMANIPULATION_INERTIA
++            })
++    }
++
+     pub fn update(&self) {
+         unsafe {
+             self.update_manager.Update(None).log_err();
+@@ -133,10 +148,14 @@
+     Pinch,
+ }
+ 
+-#[windows_core::implement(IDirectManipulationViewportEventHandler)]
++#[windows_core::implement(
++    IDirectManipulationViewportEventHandler,
++    IDirectManipulationInteractionEventHandler
++)]
+ struct DirectManipulationEventHandler {
+     window: HWND,
+     scale_factor: Rc<Cell<f32>>,
++    interacting: Rc<Cell<bool>>,
+     gesture_kind: Cell<GestureKind>,
+     last_scale: Cell<f32>,
+     last_x_offset: Cell<f32>,
+@@ -149,11 +168,13 @@
+     fn new(
+         window: HWND,
+         scale_factor: Rc<Cell<f32>>,
++        interacting: Rc<Cell<bool>>,
+         pending_events: Rc<RefCell<Vec<PlatformInput>>>,
+     ) -> Self {
+         Self {
+             window,
+             scale_factor,
++            interacting,
+             gesture_kind: Cell::new(GestureKind::None),
+             last_scale: Cell::new(1.0),
+             last_x_offset: Cell::new(0.0),
+@@ -214,6 +235,7 @@
+         if current == previous {
+             return Ok(());
+         }
++        crate::demand::ask();
+ 
+         // A new gesture interrupted inertia, so end the old sequence.
+         if current == DIRECTMANIPULATION_RUNNING && previous == DIRECTMANIPULATION_INERTIA {
+@@ -354,6 +376,24 @@
+         Ok(())
+     }
+ }
++
++impl IDirectManipulationInteractionEventHandler_Impl for DirectManipulationEventHandler_Impl {
++    fn OnInteraction(
++        &self,
++        _viewport: windows_core::Ref<'_, IDirectManipulationViewport2>,
++        interaction: DIRECTMANIPULATION_INTERACTION_TYPE,
++    ) -> windows_core::Result<()> {
++        if interaction == DIRECTMANIPULATION_INTERACTION_BEGIN {
++            self.interacting.set(true);
++        } else if interaction == DIRECTMANIPULATION_INTERACTION_END {
++            self.interacting.set(false);
++        } else {
++            return Ok(());
++        }
++        crate::demand::ask();
++        Ok(())
++    }
++}
+ 
+ fn float_equals(f1: f32, f2: f32) -> bool {
+     const EPSILON_SCALE: f32 = 0.00001;
+--- a/src/events.rs
++++ b/src/events.rs
+@@ -1308,6 +1308,8 @@
+     // update completes, as activation does. The state is read at delivery so
+     // a burst of messages collapses to the final value.
+     fn report_visibility(self: &Rc<Self>) {
++        // Shown again: what changed meanwhile is drawn now.
++        crate::demand::ask();
+         if self.state.last_visibility.get().is_none() {
+             return;
+         }
+@@ -1384,9 +1386,12 @@
+             // `begin_vsync_thread`), so the deferred frame still gets drawn,
+             // at most one vsync late.
+             unsafe { ValidateRect(Some(handle), None).ok().log_err() };
++            crate::demand::ask();
+             return Some(0);
+         };
+         let mut request_frame = self.state.callbacks.request_frame.take()?;
++        // Before the frame, not after it: a frame asked for while this one is drawn invalidates the window again.
++        unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+ 
+         self.state.direct_manipulation.update();
+ 
+@@ -1400,6 +1405,11 @@
+             }
+         }
+ 
++        // Direct Manipulation moves only when updated: it asks for the frames that do so.
++        if self.state.direct_manipulation.needs_updates() {
++            crate::demand::ask();
++        }
++
+         let force_render = force_render || self.state.force_render_pending.take();
+         if force_render {
+             // Re-enable drawing after a device loss recovery. The forced render
+@@ -1419,7 +1429,6 @@
+ 
+         self.state.callbacks.request_frame.set(Some(request_frame));
+         self.update_ime_enabled(handle);
+-        unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+ 
+         Some(0)
+     }
+--- a/src/gpui_platform_windows.rs
++++ b/src/gpui_platform_windows.rs
+@@ -1,6 +1,7 @@
+ #![cfg(target_os = "windows")]
+ 
+ mod clipboard;
++mod demand;
+ mod destination_list;
+ mod dialog;
+ mod direct_manipulation;
+--- a/src/platform.rs
++++ b/src/platform.rs
+@@ -473,8 +473,15 @@
+             .name("VSyncProvider".to_owned())
+             .spawn(move || {
+                 let vsync_provider = VSyncProvider::new();
++                let mut last = None;
+                 loop {
+-                    let signal_source = vsync_provider.wait_for_vsync();
++                    let wake = crate::demand::wait(last);
++                    let signal_source = if wake.paced {
++                        vsync_provider.wait_for_vsync()
++                    } else {
++                        FrameRequestSource::LocalSchedule
++                    };
++                    last = wake.asked.then(std::time::Instant::now);
+                     let signal_at = PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
+                     if stop.load(Ordering::Acquire) {
+                         break;
+@@ -487,7 +494,9 @@
+                     };
+                     for hwnd in all_windows.read().iter() {
+                         let presentable = is_window_presentable(hwnd.as_raw());
+-                        if hwnd.presentable.swap(presentable, Ordering::Relaxed) != presentable {
++                        let came_or_went =
++                            hwnd.presentable.swap(presentable, Ordering::Relaxed) != presentable;
++                        if came_or_went {
+                             unsafe {
+                                 PostMessageW(
+                                     Some(hwnd.as_raw()),
+@@ -498,6 +507,10 @@
+                             }
+                             .log_err();
+                         }
++                        // Not asked for and in view all along: nothing to draw.
++                        if presentable && !came_or_went && !wake.due {
++                            continue;
++                        }
+                         if let Some(signal_at) = signal_at {
+                             if presentable {
+                                 hwnd.frame_signal.record(signal_at, signal_source);
+@@ -507,10 +520,13 @@
+                                 hwnd.frame_signal.take();
+                             }
+                         }
+-                        unsafe {
+-                            RedrawWindow(Some(hwnd.as_raw()), None, None, RDW_INVALIDATE)
+-                                .ok()
+-                                .log_err();
++                        // One that can't be seen is drawn once it can.
++                        if presentable {
++                            unsafe {
++                                RedrawWindow(Some(hwnd.as_raw()), None, None, RDW_INVALIDATE)
++                                    .ok()
++                                    .log_err();
++                            }
+                         }
+                     }
+                 }
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -989,6 +989,14 @@
+         self.state.is_fullscreen()
+     }
+ 
++    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
++        Some(Rc::new(crate::demand::ask))
++    }
++
++    fn schedule_frame(&self) {
++        crate::demand::ask();
++    }
++
+     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
+         self.state.callbacks.request_frame.set(Some(callback));
+     }
+@@ -1067,6 +1075,8 @@
+             .borrow_mut()
+             .draw(scene, self.state.background_appearance.get())
+             .log_err();
++        // One more after each: GPUI goes on presenting for a while after quick input, and asks for no frame to do it.
++        crate::demand::ask();
+     }
+ 
+     #[cfg(feature = "test-support")]
