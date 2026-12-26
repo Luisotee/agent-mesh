@@ -4,6 +4,7 @@
 //! at. The GPU shortens the line of a running card, so the window is not drawn again until something else changes.
 
 use agent_mesh_client::t;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -14,8 +15,8 @@ use gpui_kit::*;
 
 use crate::motion::{self, Pose};
 
-use crate::parts::{self, Tip as _};
-use crate::theme::Rail;
+use crate::parts::{self, LeadAt, Tip as _};
+use crate::theme::{self, Rail};
 
 const STAYS: Duration = Duration::from_secs(10);
 /// One that asks something of the user.
@@ -33,7 +34,42 @@ const LINES: usize = 2;
 const ERROR_ROOM: f32 = 170.;
 const ERROR_LINES: usize = 6;
 
+/// The most cards of what hosts told that show at once; more questions wait their turn, more news goes to the bell.
+const TOLD: usize = 3;
+
 type Act = Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// What a host told that a card stands for.
+#[derive(Clone)]
+pub struct Of {
+    pub host: String,
+    pub agent: String,
+    pub run: String,
+    pub seq: i64,
+}
+
+/// Whose a card is: the tile of its project, and its name.
+#[derive(Clone)]
+pub struct Face {
+    pub color: Hsla,
+    pub icon: IconName,
+    pub project: SharedString,
+}
+
+/// What a project's tile in the rail says while a card of its is up.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Sign {
+    News,
+    Failed,
+    Asks,
+}
+
+pub enum ToastsEvent {
+    /// Which cards are up changed.
+    Changed,
+    /// The pill under the cards was clicked.
+    More,
+}
 
 pub struct Toast {
     /// A later one of the same name takes the earlier one's place.
@@ -47,13 +83,19 @@ pub struct Toast {
     needs: bool,
     /// The bell lists what it says.
     told: bool,
+    /// It tells of a failure.
+    broken: bool,
+    of: Option<Of>,
+    face: Option<Face>,
+    /// How many notices of its name it has stood for.
+    count: usize,
     /// The button's word, and what it and a click on the card do.
     act: Option<(&'static str, Act)>,
 }
 
 impl Toast {
     pub fn said(body: impl Into<SharedString>) -> Self {
-        Self { name: None, title: None, body: body.into(), details: SharedString::default(), error: false, needs: false, told: false, act: None }
+        Self { name: None, title: None, body: body.into(), details: SharedString::default(), error: false, needs: false, told: false, broken: false, of: None, face: None, count: 1, act: None }
     }
 
     pub fn failed(body: impl Into<SharedString>) -> Self {
@@ -67,6 +109,21 @@ impl Toast {
 
     pub fn details(mut self, details: impl Into<SharedString>) -> Self {
         self.details = details.into();
+        self
+    }
+
+    pub fn broken(mut self, broken: bool) -> Self {
+        self.broken = broken;
+        self
+    }
+
+    pub fn of(mut self, of: Of) -> Self {
+        self.of = Some(of);
+        self
+    }
+
+    pub fn face(mut self, face: Face) -> Self {
+        self.face = Some(face);
         self
     }
 
@@ -105,7 +162,7 @@ struct Card {
 
 impl Card {
     fn stays(&self) -> Duration {
-        if self.toast.needs { NEEDS_STAYS } else { STAYS }
+        if self.toast.needs || self.toast.broken { NEEDS_STAYS } else { STAYS }
     }
 }
 
@@ -119,7 +176,11 @@ pub struct Toasts {
     under_bell: bool,
     /// Draws again when the first running card's time is up.
     due: Option<Task<()>>,
+    /// News that came while the cards were full: the bell has it.
+    more: usize,
 }
+
+impl EventEmitter<ToastsEvent> for Toasts {}
 
 /// The motion that shortens a line from its right end, `share` of it full now, over the rest of `whole`.
 fn run_out(share: f32, whole: Duration, cx: &App) -> Option<TimedTransformation> {
@@ -157,7 +218,7 @@ impl Toasts {
             cx.notify();
         })
         .detach();
-        Self { cards: Vec::new(), next: 0, counted: cx.background_executor().now(), under_bell: false, due: None }
+        Self { cards: Vec::new(), next: 0, counted: cx.background_executor().now(), under_bell: false, due: None, more: 0 }
     }
 
     /// Takes the time since the last count off the cards it ran for.
@@ -174,17 +235,64 @@ impl Toasts {
         self.under_bell = open;
         if open {
             self.cards.retain(|c| !c.toast.told);
+            self.more = 0;
+            cx.emit(ToastsEvent::Changed);
             cx.notify();
         }
     }
 
-    fn push(&mut self, toast: Toast, cx: &mut Context<Self>) {
+    /// The runs that have a card up, by host, and what each says.
+    pub fn signs(&self) -> BTreeMap<(String, String), Sign> {
+        let mut out = BTreeMap::new();
+        for c in self.cards.iter().filter(|c| c.gone.is_none()) {
+            let Some(of) = c.toast.of.as_ref().filter(|of| !of.run.is_empty()) else { continue };
+            let sign = if c.toast.needs {
+                Sign::Asks
+            } else if c.toast.broken {
+                Sign::Failed
+            } else {
+                Sign::News
+            };
+            let had = out.entry((of.host.clone(), of.run.clone())).or_insert(sign);
+            *had = sign.max(*had);
+        }
+        out
+    }
+
+    /// Takes down the cards `gone` picks: what they say was read or answered somewhere else.
+    pub fn retract(&mut self, gone: impl Fn(&Of, bool) -> bool, cx: &mut Context<Self>) {
+        let now = Instant::now();
+        let mut any = false;
+        for card in &mut self.cards {
+            if card.gone.is_none() && card.toast.of.as_ref().is_some_and(|of| gone(of, card.toast.needs)) {
+                card.gone = Some(now);
+                any = true;
+            }
+        }
+        if any {
+            cx.emit(ToastsEvent::Changed);
+            cx.notify();
+        }
+    }
+
+    fn push(&mut self, mut toast: Toast, cx: &mut Context<Self>) {
         if self.under_bell && toast.told {
             return;
         }
         self.next += 1;
         let same = toast.name.is_some().then(|| self.cards.iter().position(|c| c.gone.is_none() && c.toast.name == toast.name)).flatten();
         let needs = toast.needs;
+        match same {
+            // News never takes a question's place: the bell has it.
+            Some(at) if self.cards[at].toast.needs && !needs => return,
+            Some(at) if toast.told => toast.count = self.cards[at].toast.count + 1,
+            None if toast.told && !needs && self.cards.iter().filter(|c| c.gone.is_none() && c.toast.told).count() >= TOLD => {
+                self.more += 1;
+                cx.notify();
+                return;
+            }
+            _ => {}
+        }
         let mut card = Card { id: self.next, left: Duration::ZERO, toast, pointed: false, running: false, came: None, gone: None };
         card.left = card.stays();
         if let Some(at) = same {
@@ -193,6 +301,7 @@ impl Toasts {
         // Those that need the user are first; within each kind the older stay where they are.
         let at = if needs { self.cards.iter().position(|c| !c.toast.needs).unwrap_or(self.cards.len()) } else { self.cards.len() };
         self.cards.insert(at, card);
+        cx.emit(ToastsEvent::Changed);
         cx.notify();
     }
 
@@ -203,6 +312,7 @@ impl Toasts {
     fn dismiss(&mut self, id: u64, cx: &mut Context<Self>) {
         if let Some(card) = self.card(id) {
             card.gone.get_or_insert_with(Instant::now);
+            cx.emit(ToastsEvent::Changed);
             cx.notify();
         }
     }
@@ -216,18 +326,26 @@ impl Toasts {
     fn render_card(card: &Card, came: f32, gone: f32, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let id = card.id;
-        let Toast { title, body, details, error, needs, act, .. } = &card.toast;
-        let tint = match (error, needs) {
-            (true, _) => rail.del,
-            (false, true) => rail.need,
-            (false, false) => rail.done,
+        let Toast { title, body, details, error, needs, broken, face, count, told, act, .. } = &card.toast;
+        let tint = match (*error || *broken, needs, told) {
+            (true, ..) => rail.del,
+            (false, true, _) => rail.need,
+            (false, false, true) => rail.muted,
+            (false, false, false) => rail.done,
         };
+        // The button of a question is the colour of one.
+        let (fill_button, ink) = if *needs { (rail.need, rail.onneed) } else { (rail.soft, rail.fg) };
         let button = act.clone().map(|(word, act)| {
             let on_click = cx.listener(move |this, _: &ClickEvent, window, cx| {
                 cx.stop_propagation();
                 this.take(id, act.clone(), window, cx);
             });
-            h_flex().justify_end().pt(px(8.)).child(parts::plain("toast-act", 8., Some(rail.soft), cx).accessibility_label(word).on_click(on_click).child(div().px(px(12.)).py(px(5.)).child(word)))
+            h_flex().w_full().justify_end().pt(px(6.)).child(
+                parts::plain("toast-act", 8., Some(fill_button), cx)
+                    .accessibility_label(word)
+                    .on_click(on_click)
+                    .child(div().px(px(12.)).py(px(4.)).font_weight(FontWeight::BOLD).text_color(ink).child(word)),
+            )
         });
         let share = card.left.as_secs_f32() / card.stays().as_secs_f32();
         let fill = div().h_full().rounded_full().bg(tint);
@@ -275,17 +393,42 @@ impl Toasts {
                 h_flex()
                     .items_start()
                     .gap(px(10.))
-                    .pl(px(14.))
+                    .pl(px(12.))
                     // Room for the close button.
                     .pr(px(30.))
-                    .py(px(12.))
+                    .pt(px(12.))
+                    .pb(px(8.))
+                    .children(face.as_ref().map(|face| {
+                        let badge = (*needs || *broken).then(|| parts::lead_badge(if *needs { LeadAt::Asks } else { LeadAt::Failed }, face.color, None, cx).absolute().right(px(-6.)).bottom(px(-6.)));
+                        div().relative().flex_none().child(parts::tile(34., face.icon, face.color, cx)).children(badge)
+                    }))
                     .children(error.then(|| parts::icon(IconName::CircleX, 16.).flex_none().mt(px(2.)).text_color(rail.del)))
                     .child(
                         v_flex()
                             .flex_1()
                             .min_w_0()
                             .text_size(px(13.5))
-                            .children(title.clone().map(|title| div().truncate().font_weight(FontWeight::BOLD).child(title)))
+                            .children(title.clone().map(|title| {
+                                h_flex()
+                                    .w_full()
+                                    .items_center()
+                                    .gap(px(6.))
+                                    .child(div().min_w_0().truncate().font_weight(FontWeight::BOLD).child(title))
+                                    .when(*count > 1, |el| {
+                                        el.child(div().flex_none().px(px(5.)).rounded_full().bg(rail.soft).text_size(px(11.5)).font_weight(FontWeight::BOLD).child(format!("×{count}")))
+                                    })
+                                    .children(face.as_ref().map(|face| {
+                                        div()
+                                            .ml_auto()
+                                            .flex_none()
+                                            .max_w(px(110.))
+                                            .truncate()
+                                            .text_size(px(12.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(theme::readable(face.color))
+                                            .child(face.project.clone())
+                                    }))
+                            }))
                             .children((!body.is_empty()).then(|| {
                                 let text = div().child(body.clone());
                                 // Pointed at, it shows whole: what to do about an error may stand at its end.
@@ -307,18 +450,23 @@ impl Render for Toasts {
         let (front, still) = (window.is_window_active(), parts::still(cx));
         let margins = cx.theme().notification.margins.clone();
         let mut left = window.viewport_size().height - margins.top;
+        let mut told = 0;
         let fits = self
             .cards
             .iter()
             .take_while(|c| {
                 left -= px(if c.toast.error { ERROR_ROOM } else { ROOM });
-                left >= px(0.)
+                told += usize::from(c.toast.told && c.gone.is_none());
+                left >= px(0.) && told <= TOLD
             })
             .count()
             .max(1);
         let share = |since: Instant| if still { 1. } else { ((now - since).as_secs_f32() / MOVE.as_secs_f32()).min(1.) };
         self.cards.retain(|c| c.gone.is_none_or(|at| share(at) < 1.));
-        let (mut due, mut moving) = (None::<Duration>, false);
+        if self.cards.is_empty() {
+            self.more = 0;
+        }
+        let (mut due, mut moving, mut left_now) = (None::<Duration>, false, false);
         for (i, card) in self.cards.iter_mut().enumerate() {
             card.running = i < fits && front && !card.pointed && card.gone.is_none();
             if i >= fits {
@@ -328,6 +476,7 @@ impl Render for Toasts {
             if card.running && card.left.is_zero() {
                 card.gone = Some(now);
                 card.running = false;
+                left_now = true;
             }
             if card.running {
                 due = Some(due.map_or(card.left, |d| d.min(card.left)));
@@ -340,24 +489,26 @@ impl Render for Toasts {
                 let _ = this.update(cx, |_, cx| cx.notify());
             })
         });
+        if left_now {
+            cx.emit(ToastsEvent::Changed);
+        }
         if moving {
             parts::next_frame(window);
         }
         let cards: Vec<AnyElement> = self.cards.iter().take(fits).map(|c| Self::render_card(c, c.came.map_or(1., |at| 1. - (1. - share(at)).powi(3)), c.gone.map_or(0., share), cx)).collect();
-        let waiting = self.cards.len().saturating_sub(fits);
+        let waiting = self.cards.len().saturating_sub(fits) + self.more;
+        // Left of the right panel's tabs, which stay in reach.
+        let right = margins.right.max(px(crate::right::STRIP + 6.));
         let rail = Rail::of(cx);
-        deferred(v_flex().absolute().top(margins.top).right(margins.right).w(px(WIDTH)).items_end().gap(px(10.)).children(cards).when(waiting > 0, |el| {
+        deferred(v_flex().absolute().top(margins.top).right(right).w(px(WIDTH)).items_end().gap(px(10.)).children(cards).when(waiting > 0, |el| {
+            let words = SharedString::from(t!("{n} more", n = waiting));
             el.child(
-                div()
-                    .px(px(10.))
-                    .py(px(3.))
-                    .rounded_full()
-                    .bg(cx.theme().tokens.popover)
+                parts::plain("toast-more", 14., Some(cx.theme().popover), cx)
+                    .accessibility_label(words.clone())
                     .border_1()
                     .border_color(cx.theme().border)
-                    .text_size(px(12.5))
-                    .text_color(rail.muted)
-                    .child(t!("{n} more", n = waiting)),
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(ToastsEvent::More)))
+                    .child(div().px(px(10.)).py(px(3.)).text_size(px(12.5)).text_color(rail.muted).child(words)),
             )
         }))
         .with_priority(gpui_kit::base::TOP_PRIORITY)

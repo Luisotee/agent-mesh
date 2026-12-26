@@ -49,7 +49,7 @@ use crate::slash::Slash;
 use crate::suggestion::Suggestion;
 use crate::terminal_view::TerminalPane;
 use crate::theme::{self, Rail, Tone};
-use crate::toast::{Toast, Toasting as _, Toasts};
+use crate::toast::{Sign, Toast, Toasting as _, Toasts, ToastsEvent};
 use crate::voice::Dictation;
 use crate::welcome::Welcome;
 
@@ -218,6 +218,8 @@ pub struct Shell {
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
     pub(crate) toasts: Entity<Toasts>,
+    /// What each run's tile says while a card of its is up, by host and run.
+    pub(crate) signs: BTreeMap<(String, String), Sign>,
     /// When each disc and badge last changed, so it acts once; the lights of messages and the icons they run between.
     acts: RefCell<Acts>,
     pub(crate) lights: Lights,
@@ -322,6 +324,7 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             toasts: cx.new(|cx| Toasts::new(window, cx)),
+            signs: BTreeMap::new(),
             acts: RefCell::default(),
             lights: Lights::default(),
             spots: Spots::default(),
@@ -388,6 +391,14 @@ impl Shell {
         if shell.hosts.is_empty() {
             shell.look_local(true, window, cx);
         }
+        cx.subscribe_in(&shell.toasts, window, |this, toasts, event, window, cx| match event {
+            ToastsEvent::Changed => {
+                this.signs = toasts.read(cx).signs();
+                cx.notify();
+            }
+            ToastsEvent::More => this.open_bell(window, cx),
+        })
+        .detach();
         cx.observe_self(Self::assign_looks).detach();
         cx.observe_self(Self::sync_chat).detach();
         crate::pages::follow_updates(&client, cx);
@@ -428,20 +439,27 @@ impl Shell {
         }
     }
 
-    /// The lead's chat in the window in front is read, for all the user's devices: its news and its notices.
+    /// The chat in the window in front is read, for all the user's devices: a lead's with its whole run's news and
+    /// notices, a worker's with its own notices.
     fn sync_read(&mut self, window: &mut Window) {
         if !window.is_window_active() {
             return;
         }
-        let Some((slot, run)) = self.slot().zip(self.chat_of_lead()) else { return };
+        let Some(slot) = self.slot() else { return };
         let state = &slot.state;
-        let Some(had) = state.runs.get(run) else { return };
-        let of_run = |agent: &str| state.agents.get(agent).is_some_and(|a| a.run_id == run);
-        let told = state.activity.iter().rev().find(|a| of_run(&a.notice.agent_id)).map_or(0, |a| a.seq);
-        let newest = had.news_seq.max(told);
-        // A host that keeps no marks has no news to move them by.
-        if state.activity_read.is_some() && newest > had.read_seq {
-            slot.host.mark_read(run, newest);
+        if let Some(run) = self.chat_of_lead() {
+            let Some(had) = state.runs.get(run) else { return };
+            let of_run = |agent: &str| state.agents.get(agent).is_some_and(|a| a.run_id == run);
+            let told = state.news().iter().rev().find(|a| of_run(&a.notice.agent_id)).map_or(0, |a| a.seq);
+            let newest = had.news_seq.max(told);
+            // A host that keeps no marks has no news to move them by.
+            if state.activity_read.is_some() && newest > had.read_seq {
+                slot.host.mark_read(run, newest);
+            }
+        } else if self.nav.page == Page::Chat
+            && let Some(agent) = &self.nav.agent
+        {
+            slot.host.mark_notices(state.news().iter().filter(|a| a.notice.agent_id == *agent).map(|a| a.seq).collect());
         }
     }
 

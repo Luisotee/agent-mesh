@@ -683,6 +683,9 @@ impl Keeper {
                 };
                 let _ = self.events.send(Event::Notice(notice));
             }
+            Some(Payload::ReadMarked(p)) => {
+                let _ = self.events.send(Event::Read { host: self.host.clone(), run: e.run_id.clone(), upto: p.seq, notices: p.notices.clone() });
+            }
             Some(Payload::AgentSpawned(p)) => {
                 let by_user = e.actor.as_ref().is_some_and(|a| a.class() == ActorClass::Device);
                 if let Some(a) = &p.agent

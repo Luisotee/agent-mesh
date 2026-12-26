@@ -45,12 +45,23 @@ pub fn is_failure(kind: &str) -> bool {
     matches!(kind, "failed" | "error")
 }
 
+/// The agents that wait for the user: the host's list, and the dialogs only a terminal answers, which it doesn't hold.
+pub fn waiting(state: &HostState) -> HashSet<&str> {
+    let mut ids: HashSet<&str> = state.lists.waiting_agents();
+    ids.extend(state.lists.agents.iter().filter(|(_, v)| v.stage == Some(Stage::NeedsYou)).map(|(id, _)| id.as_str()));
+    ids
+}
+
+/// A notice of this kind asks something of the user: a question, a plan or a prompt, or a pull request that waits for
+/// their merge.
+pub fn asks(state: &HostState, kind: &str, agent: &str) -> bool {
+    matches!(kind, "input" | "question" | "plan") || (kind == "ready" && waiting(state).contains(agent))
+}
+
 pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>) -> Bell {
     let mut out = Bell::default();
     for (host, state) in hosts {
-        // What waits, and the dialogs only a terminal answers, which the list of waiting doesn't hold.
-        let mut ids: HashSet<&str> = state.lists.waiting_agents();
-        ids.extend(state.lists.agents.iter().filter(|(_, v)| v.stage == Some(Stage::NeedsYou)).map(|(id, _)| id.as_str()));
+        let ids = waiting(state);
         for agent in ids.iter().filter_map(|id| state.agents.get(*id)) {
             let at = millis(agent.last_activity);
             let body = state.lists.agents.get(&agent.id).map(|v| words::named(state, &lang::tr(&v.note))).unwrap_or_default();
@@ -89,35 +100,40 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>) -> Be
     out
 }
 
+/// How a notice is headed, on its row and on its card: under its lead's title, a worker's word after the worker's.
+pub struct Headline {
+    /// The lead's title; the notice's own for one about no agent.
+    pub title: String,
+    /// What was said; empty when the notice has no text.
+    pub body: String,
+    /// The notice's own words, its agents by their titles: what to say of one with no text.
+    pub told: String,
+}
+
+pub fn headline(state: &HostState, agent: &str, title: &str, body: &str) -> Headline {
+    let agent = state.agents.get(agent);
+    // The host names an agent by its id: here it goes by its title.
+    let told = agent.map_or_else(|| lang::tr(title).into_owned(), |g| lang::tr(title).replacen(&g.name, &words::title_of(state, g), 1));
+    let said = words::named(state, &words::first_line(&lang::tr(body)));
+    let Some(g) = agent else { return Headline { title: told.clone(), body: said, told } };
+    let own = words::title_of(state, g);
+    let lead = state.agents.values().find(|l| l.run_id == g.run_id && crate::lists::is_lead(l));
+    let title = lead.map_or_else(|| own.clone(), |l| words::title_of(state, l));
+    let body = if said.is_empty() || own == title { said } else { format!("{own}: {said}") };
+    Headline { title, body, told }
+}
+
 fn line(host: &str, state: &HostState, a: &Activity) -> Line {
     let n = &a.notice;
     let at = millis(a.at);
     let agent = state.agents.get(&n.agent_id);
-    // The host names an agent by its id: here it goes by its title.
-    let told = agent.map_or_else(|| lang::tr(&n.title).into_owned(), |g| lang::tr(&n.title).replacen(&g.name, &words::title_of(state, g), 1));
-    let said = words::named(state, &words::first_line(&lang::tr(&n.body)));
-    let run = agent.map(|g| g.run_id.clone()).unwrap_or_default();
-    let (title, body) = match agent {
-        Some(g) => {
-            let own = words::title_of(state, g);
-            let lead = state.agents.values().find(|l| l.run_id == g.run_id && crate::lists::is_lead(l));
-            let title = lead.map_or_else(|| own.clone(), |l| words::title_of(state, l));
-            let body = match said.is_empty() {
-                // A turn's end with no text of its own is filled in by the app; any other says its title's words.
-                true if n.kind == "answered" => said,
-                true => told,
-                // Under its lead's name, a worker's word says whose it is.
-                false if own != title => format!("{own}: {said}"),
-                false => said,
-            };
-            (title, body)
-        }
-        None => (told, said),
-    };
+    let Headline { title, body, told } = headline(state, &n.agent_id, &n.title, &n.body);
+    // A turn's end with no text of its own is filled in by the app; any other says its title's words.
+    let body = if body.is_empty() && agent.is_some() && n.kind != "answered" { told } else { body };
     Line {
         host: host.to_owned(),
         agent: agent.map(|g| g.id.clone()).unwrap_or_default(),
-        run,
+        run: agent.map(|g| g.run_id.clone()).unwrap_or_default(),
         at,
         minutes: ago(state, at),
         seq: a.seq,

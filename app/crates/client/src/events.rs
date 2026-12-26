@@ -27,6 +27,8 @@ pub struct Notice {
 pub enum Event {
     /// The host says the user is to be notified.
     Notice(Notice),
+    /// Read or cleared on some device: these notices, or a run's up to `upto`. What still shows of them goes.
+    Read { host: String, run: String, upto: i64, notices: Vec<i64> },
     /// An agent or the CLI asks the app to show a view. `open_now`: the user lets it switch at once (`app.open_views`);
     /// even then not while they type.
     View { host: String, request: ViewRequest, open_now: bool },

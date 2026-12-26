@@ -2,11 +2,11 @@
 //! the window ends the app, unless the user keeps it in the tray (`app.tray.close_to_tray`).
 
 use agent_mesh_client::t;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::mem::take;
 use std::time::Duration;
 
-use agent_mesh_client::{Client, Event, Events, Notice, PairingLink};
+use agent_mesh_client::{Chime, Client, Event, Events, Notice, PairingLink, bell};
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 use tokio::sync::mpsc;
@@ -58,6 +58,19 @@ pub struct Background {
     targets: HashMap<String, Target>,
     /// The version of the update that was told.
     told: String,
+    /// The system notifications shown, by tag.
+    shown: HashMap<String, Shown>,
+    /// The agents that waited at the last count, by host.
+    asking: HashSet<(String, String)>,
+}
+
+/// A system notification that may still show, to take back once its notice is read or its question answered.
+struct Shown {
+    host: String,
+    agent: String,
+    run: String,
+    seq: i64,
+    needs: bool,
 }
 
 /// Keeps it for as long as the app runs.
@@ -127,7 +140,20 @@ impl Background {
         });
         let left = Left { drafts: client.store().get(DRAFTS).unwrap_or_default(), ..Left::default() };
         Self::start_tray(cx);
-        Self { client, window: None, opening: false, then: Vec::new(), left, tray: None, waiting: 0, hosts: Vec::new(), targets: HashMap::new(), told: String::new() }
+        Self {
+            client,
+            window: None,
+            opening: false,
+            then: Vec::new(),
+            left,
+            tray: None,
+            waiting: 0,
+            hosts: Vec::new(),
+            targets: HashMap::new(),
+            told: String::new(),
+            shown: HashMap::new(),
+            asking: HashSet::new(),
+        }
     }
 
     // ── the window ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -230,6 +256,13 @@ impl Background {
             Event::Activate => self.with_window(|_, _, _| {}, cx),
             Event::Link(link) => self.with_window(|shell, window, cx| shell.offer_link(link, window, cx), cx),
             Event::Notice(notice) => self.notify(notice, cx),
+            Event::Read { host, run, upto, notices } => {
+                if let Some(shell) = self.window.as_ref().and_then(|(_, shell)| shell.upgrade()) {
+                    shell.update(cx, |shell, cx| shell.retract_read(&host, &run, upto, &notices, cx));
+                }
+                // What still needs the user stays: reading does not answer it.
+                self.withdraw(|had| had.host == host && !had.needs && if notices.is_empty() { had.run == run && had.seq <= upto } else { notices.contains(&had.seq) }, cx);
+            }
             // An agent does not open the window; it may show something in one that is open.
             Event::View { host, request, open_now } => {
                 if let Some((handle, shell)) = &self.window {
@@ -250,13 +283,34 @@ impl Background {
         if in_front == Some(false) {
             return;
         }
+        let host = self.client.hosts().iter().find(|h| h.id() == notice.host).map(|h| h.state());
+        let needs = host.as_ref().is_some_and(|state| bell::asks(state, &notice.kind, &notice.agent));
         if notice.sound {
-            self.client.chime();
+            self.client.chime(if needs {
+                Chime::Needs
+            } else if bell::is_failure(&notice.kind) {
+                Chime::Failed
+            } else {
+                Chime::News
+            });
         }
         if in_front.is_none() {
+            let run = host.and_then(|state| state.agents.get(&notice.agent).map(|a| a.run_id.clone())).unwrap_or_default();
+            self.shown.insert(tag.clone(), Shown { host: notice.host.clone(), agent: notice.agent.clone(), run, seq: notice.seq, needs });
             self.targets.insert(tag.clone(), target);
             cx.show_system_notification(SystemNotification { tag: tag.into(), title: notice.title.into(), body: notice.body.into(), actions: Vec::new() });
         }
+    }
+
+    /// Takes back the system notifications `gone` picks, where the system allows it.
+    fn withdraw(&mut self, gone: impl Fn(&Shown) -> bool, cx: &mut Context<Self>) {
+        self.shown.retain(|tag, had| {
+            let gone = gone(had);
+            if gone {
+                cx.dismiss_system_notification(tag).detach();
+            }
+            !gone
+        });
     }
 
     /// Does `act` in the window, only if it is in front.
@@ -340,7 +394,7 @@ impl Background {
             let task = cx.spawn(async move |this, cx| {
                 while state.changed().await.is_ok() {
                     state.mark_unchanged();
-                    if this.update(cx, |this, _| this.count()).is_err() {
+                    if this.update(cx, Self::count).is_err() {
                         return;
                     }
                     cx.background_executor().timer(RECOUNT).await;
@@ -348,11 +402,22 @@ impl Background {
             });
             self.hosts.push((host.id().to_owned(), task));
         }
-        self.count();
+        self.count(cx);
     }
 
-    fn count(&mut self) {
-        let waiting = self.client.hosts().iter().map(|h| look::waiting(&h.state().lists)).sum();
+    fn count(&mut self, cx: &mut Context<Self>) {
+        let states: Vec<_> = self.client.hosts().iter().map(|h| (h.id().to_owned(), h.state())).collect();
+        let asking: HashSet<(String, String)> = states.iter().flat_map(|(host, state)| bell::waiting(state).into_iter().map(|agent| (host.clone(), agent.to_owned()))).collect();
+        // A question answered anywhere takes its card and its notification with it.
+        let answered: HashSet<(String, String)> = self.asking.difference(&asking).cloned().collect();
+        self.asking = asking;
+        if !answered.is_empty() {
+            if let Some(shell) = self.window.as_ref().and_then(|(_, shell)| shell.upgrade()) {
+                shell.update(cx, |shell, cx| shell.retract_answered(&answered, cx));
+            }
+            self.withdraw(|had| had.needs && answered.contains(&(had.host.clone(), had.agent.clone())), cx);
+        }
+        let waiting = states.iter().map(|(_, state)| look::waiting(&state.lists)).sum();
         if waiting == self.waiting {
             return;
         }

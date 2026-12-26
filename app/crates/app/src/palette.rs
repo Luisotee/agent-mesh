@@ -1,6 +1,5 @@
 //! The command palette (go to a project or lead, or run an action) and the window's shortcuts.
 
-use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::words::short_name;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
@@ -168,14 +167,25 @@ impl Shell {
         }
     }
 
+    /// The next one that waits for the user, on any host; when none waits, the next with news.
     fn next_waiting(&mut self, cx: &mut Context<Self>) {
-        let waiting = self.state().lists.waiting.clone();
-        let at = waiting.iter().position(|w| Some(&w.agent.run_id) == self.nav.run.as_ref());
-        let next = at.map_or(0, |i| (i + 1) % waiting.len().max(1));
-        if let Some(item) = waiting.get(next) {
-            let (run, agent) = (item.agent.run_id.clone(), (item.agent.role() != AgentRole::Root).then(|| item.agent.id.clone()));
-            self.open_agent(&run, agent.as_deref(), cx);
+        let waiting: Vec<(String, String, String)> =
+            self.hosts.iter().flat_map(|slot| slot.state.lists.waiting.iter().map(|w| (slot.host.id().to_owned(), w.agent.run_id.clone(), w.agent.id.clone()))).collect();
+        if waiting.is_empty() {
+            // Opening it reads it, so the first is always the next.
+            if let Some(line) = self.bell_lines().new.iter().find(|l| !l.agent.is_empty()) {
+                let target = crate::events::Target { host: line.host.clone(), agent: line.agent.clone(), terminal: false };
+                if let Some(slot) = self.hosts.iter().find(|s| s.host.id() == line.host) {
+                    slot.host.mark_notices(line.seqs.clone());
+                }
+                self.go_to(&target, cx);
+            }
+            return;
         }
+        let here = |(host, run, _): &(String, String, String)| Some(host) == self.nav.host.as_ref() && Some(run) == self.nav.run.as_ref();
+        let next = waiting.iter().position(here).map_or(0, |i| (i + 1) % waiting.len());
+        let (host, _, agent) = waiting[next].clone();
+        self.go_to(&crate::events::Target { host, agent, terminal: false }, cx);
     }
 
     fn focus_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
