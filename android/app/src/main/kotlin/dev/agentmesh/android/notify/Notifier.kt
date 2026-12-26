@@ -61,19 +61,24 @@ class Notifier(private val context: Context) {
     private fun id(hostId: String, agentId: String) = "$hostId:$agentId".hashCode()
     private fun tag(hostId: String) = "agent-mesh:$hostId"
 
-    /** The (host, event) pairs posted lately: a push and the live stream may both bring the same event. */
-    private val posted = object : LinkedHashMap<String, Unit>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > POSTED_MAX
+    /** The (host, event) pairs posted lately, with their agent: a push and the live stream may both bring the same event. */
+    private val posted = object : LinkedHashMap<String, String>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > POSTED_MAX
     }
 
     /** Whether this event was already posted (and marks it posted). An event without a seq is never a repeat. */
-    private fun repeat(hostId: String, seq: Long): Boolean {
+    private fun repeat(hostId: String, seq: Long, agentId: String): Boolean {
         if (seq <= 0) return false
-        synchronized(posted) { return posted.put("$hostId:$seq", Unit) != null }
+        synchronized(posted) { return posted.put("$hostId:$seq", "$hostId:$agentId") != null }
+    }
+
+    /** What was taken down may come again: the host sends a question once more when the user walks away from it. */
+    private fun forget(hostId: String, agentId: String) {
+        synchronized(posted) { posted.values.removeAll { it == "$hostId:$agentId" } }
     }
 
     fun post(hostId: String, hostName: String?, n: Notice) {
-        if (!allowed() || repeat(hostId, n.seq)) return
+        if (!allowed() || repeat(hostId, n.seq, n.agentId)) return
         val nid = id(hostId, n.agentId)
         val waiting = n.kind in WAITING_KINDS
         val open = PendingIntent.getActivity(
@@ -121,7 +126,10 @@ class Notifier(private val context: Context) {
         }
     }
 
-    fun cancel(hostId: String, agentId: String) = manager.cancel(tag(hostId), id(hostId, agentId))
+    fun cancel(hostId: String, agentId: String) {
+        forget(hostId, agentId)
+        manager.cancel(tag(hostId), id(hostId, agentId))
+    }
 
     /** When a held push last made a sound: one for all that arrive together. */
     private var heldAlert = 0L
@@ -140,7 +148,11 @@ class Notifier(private val context: Context) {
         for (up in system.activeNotifications) {
             if (up.tag != tag(hostId)) continue
             val extras = up.notification.extras
-            if (gone(extras.getLong(EXTRA_SEQ), extras.getString(EXTRA_AGENT).orEmpty(), up.notification.channelId == CH_WAITING)) system.cancel(up.tag, up.id)
+            val agent = extras.getString(EXTRA_AGENT).orEmpty()
+            if (gone(extras.getLong(EXTRA_SEQ), agent, up.notification.channelId == CH_WAITING)) {
+                forget(hostId, agent)
+                system.cancel(up.tag, up.id)
+            }
         }
     }
 
