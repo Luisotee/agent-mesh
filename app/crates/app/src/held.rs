@@ -8,6 +8,9 @@ use gpui_kit::*;
 pub struct Held {
     /// The pointer is over the list.
     pub over: bool,
+    /// The pointer is over the list of every lead, which counts only while that list is up: it gets no leave when a click
+    /// takes it away.
+    pub over_all: bool,
     /// Holds the keyboard's focus while it is on a row.
     pub focus: FocusHandle,
     /// The order each list was last drawn in.
@@ -16,7 +19,7 @@ pub struct Held {
 
 impl Held {
     pub fn new(cx: &mut App) -> Self {
-        Self { over: false, focus: cx.focus_handle(), shown: RefCell::default() }
+        Self { over: false, over_all: false, focus: cx.focus_handle(), shown: RefCell::default() }
     }
 
     /// Whether the orders are held now.

@@ -829,7 +829,8 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.held_now = self.held.holds(window, cx);
+        self.held.over_all &= self.nav.all_projects;
+        self.held_now = self.held.over_all || self.held.holds(window, cx);
         let rail = Rail::of(cx);
         // The sidebar's New lead and the chips change the project alone, and some paths come back to the chat.
         self.follow_run();

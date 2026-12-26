@@ -675,7 +675,7 @@ impl Shell {
                 v_flex()
                     .id("all-leads")
                     .on_hover(cx.listener(|this, over, _, cx| {
-                        this.held.over = *over;
+                        this.held.over_all = *over;
                         cx.notify();
                     }))
                     .flex_1()
