@@ -1567,7 +1567,7 @@ func (x *Resize) GetRows() uint32 {
 }
 
 // Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies. Turns of the mouse
-// wheel are taken without it, from a client with input rights.
+// wheel, and up and down arrow keys in their place, are taken without it, from a client with input rights.
 type Ready struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

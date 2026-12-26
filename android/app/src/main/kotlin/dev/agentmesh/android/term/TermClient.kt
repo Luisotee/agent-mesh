@@ -69,7 +69,7 @@ private val NEW_LINE = "\r\n".toByteArray()
  *    types is attached; what the replay's queries asked is not answered, the host drops input before `Ready`); and a
  *    size only for a terminal the phone sizes ([size]: a shell it opened), else
  *    it stays 0, so a phone that types doesn't resize the terminal the desktop uses. With [input] off it sends nothing but
- *    turns of the wheel ([wheel]), so the host answers the queries.
+ *    what scrolls the program ([scroll]), so the host answers the queries.
  */
 class TermClient(
     private val scope: CoroutineScope,
@@ -100,7 +100,7 @@ class TermClient(
      */
     private val answerQueries: Boolean = false,
     /**
-     * The device may type, so it may also turn the wheel for a full-screen program ([wheel]) while it only watches: it asks for
+     * The device may type, so it may also turn the wheel for a full-screen program ([scroll]) while it only watches: it asks for
      * the input right, and is not `Ready` until [input] is on, so the host goes on answering the program's queries.
      */
     private val mayType: Boolean = input,
@@ -121,10 +121,10 @@ class TermClient(
     }
 
     /**
-     * Turns of the mouse wheel ([TermScreen.wheelBytes]) for a program that scrolls what it shows itself: taken by the host
+     * Turns of the mouse wheel ([TermScreen.wheelBytes]), or arrow keys in their place, for a program that scrolls what it shows itself: taken by the host
      * from a device that may type, with the keyboard down too (an older host drops them then).
      */
-    fun wheel(data: ByteArray) {
+    fun scroll(data: ByteArray) {
         if (!inputRight || _state.value != TermState.Live || data.isEmpty()) return
         socket?.send(TermFrame.newBuilder().setInput(Input.newBuilder().setData(com.google.protobuf.ByteString.copyFrom(data))).build())
     }

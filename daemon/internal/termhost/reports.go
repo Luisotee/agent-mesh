@@ -23,11 +23,12 @@ func OnlyReports(data []byte) bool {
 	return len(data) > 0 && report.Match(data)
 }
 
-// wheel is turns of the mouse wheel alone (buttons 64 to 67, with Shift, Alt or Ctrl), in the SGR form or the old one.
-var wheel = regexp.MustCompile(`^(?s:\x1b\[<(?:6[4-9]|[78]\d|9[0-5]);\d+;\d+M|\x1b\[M[\x60-\x7f]..)+$`)
+// scroll is turns of the mouse wheel alone (buttons 64 to 67, with Shift, Alt or Ctrl), in the SGR form or the old one, or the
+// up and down arrow keys that stand for them in a full-screen program that doesn't take the mouse.
+var scroll = regexp.MustCompile(`^(?s:\x1b[\[O][AB]|\x1b\[<(?:6[4-9]|[78]\d|9[0-5]);\d+;\d+M|\x1b\[M[\x60-\x7f]..)+$`)
 
-// OnlyWheel reports whether a client's input is nothing but turns of the mouse wheel.
-func OnlyWheel(data []byte) bool { return wheel.Match(data) }
+// OnlyScroll reports whether a client's input does nothing but scroll.
+func OnlyScroll(data []byte) bool { return scroll.Match(data) }
 
 // typedLine follows what attached clients type, to tell a line a person wrote and submitted from an Enter that only
 // answers a dialog. An agent can't reach it: only frames of a client with input rights feed it.

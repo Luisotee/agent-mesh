@@ -697,7 +697,7 @@ export const ResizeSchema: GenMessage<Resize> = /*@__PURE__*/
 
 /**
  * Sent by the client after ReplayDone: input before it is dropped, so replayed queries draw no replies. Turns of the mouse
- * wheel are taken without it, from a client with input rights.
+ * wheel, and up and down arrow keys in their place, are taken without it, from a client with input rights.
  *
  * @generated from message agentmesh.term.v1.Ready
  */

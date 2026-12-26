@@ -303,7 +303,7 @@ func (s *vtScreen) Resize(cols, rows int) {
 	}
 	s.emu.Resize(cols, rows)
 	s.top, s.bottom = 0, rows
-	if down := min(rows-was-(was-used), len(s.past.rows)); down > 0 {
+	if down := min(rows-was, len(s.past.rows)); used == was && down > 0 {
 		for y := used - 1; y >= 0; y-- {
 			s.put(y+down, s.line(y))
 		}

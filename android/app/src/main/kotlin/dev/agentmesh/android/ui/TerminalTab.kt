@@ -162,10 +162,8 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
                 phoneSized = phoneSized, onViewport = { c, r -> if (phoneSized) viewport = c to r else client.fillHeight(c, r) },
                 onWheel = { turns, col, row ->
                     val up = turns > 0
-                    repeat(abs(turns)) {
-                        if (screen.takesWheel) client.wheel(screen.wheelBytes(up, col, row))
-                        else client.type(KeyEncoder.key(if (up) Key.Up else Key.Down, cursorApplication = screen.cursorKeysApplication))
-                    }
+                    val turn = if (screen.takesWheel) screen.wheelBytes(up, col, row) else KeyEncoder.key(if (up) Key.Up else Key.Down, cursorApplication = screen.cursorKeysApplication)
+                    repeat(abs(turns)) { client.scroll(turn) }
                 },
             )
             if (state is TermState.Failed) {

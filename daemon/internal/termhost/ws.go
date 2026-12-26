@@ -209,12 +209,12 @@ func (t *Terminal) resize(c *client, cols, rows uint32) {
 }
 
 // takes reports whether a client's input goes to the program. Input before Ready is the client answering replayed queries:
-// dropped, but for the mouse wheel, which no replay makes a client send. So a phone that only watches, and leaves the queries to
+// dropped, but for the mouse wheel (or the arrow keys in its place), which no replay makes a client send. So a phone that only watches, and leaves the queries to
 // the host by never being ready, still scrolls a full-screen program.
 func (t *Terminal) takes(c *client, data []byte) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return c.input && !t.exited && (c.ready || OnlyWheel(data))
+	return c.input && !t.exited && (c.ready || OnlyScroll(data))
 }
 
 // serveWS is one client's terminal stream. The daemon is the only caller (with the host token) and says
