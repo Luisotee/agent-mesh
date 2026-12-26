@@ -121,7 +121,7 @@ function sameItem(a: ReturnType<typeof group>[number], b: ReturnType<typeof grou
 }
 
 /** What the app's own deny sends when nothing was typed: not the user's words, so it is not shown as their reason. */
-const NO_REASON = 'The user said no.'
+const NO_REASON = 'The user said no.' // lang:ok: sent to the agent
 
 /** The line a permission card leaves: who allowed or denied what, with the command it was about. */
 function answerHead(a: PermissionAnswer, name: string): string {
