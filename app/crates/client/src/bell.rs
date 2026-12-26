@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 
 use crate::lists::Stage;
+use crate::proto::WaitingKind;
 use crate::state::{Activity, millis};
 use crate::{HostState, lang, words};
 
@@ -70,7 +71,11 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>) -> Be
         let ids = waiting(state);
         for agent in ids.iter().filter_map(|id| state.agents.get(*id)) {
             let at = millis(agent.last_activity);
-            let body = state.lists.agents.get(&agent.id).map(|v| words::named(state, &lang::tr(&v.note))).unwrap_or_default();
+            // What it asks, where it asked in words; else what its row says.
+            let asked = state.waiting.iter().find(|w| w.agent_id == agent.id && w.for_user && w.kind() == WaitingKind::Question);
+            let asked = asked.and_then(|w| w.message.as_ref()).map(|m| words::first_line(&m.body)).filter(|s| !s.is_empty());
+            let body = asked.unwrap_or_else(|| state.lists.agents.get(&agent.id).map(|v| lang::tr(&v.note).to_string()).unwrap_or_default());
+            let body = words::named(state, &body);
             out.waiting.push(Line {
                 host: host.to_owned(),
                 agent: agent.id.clone(),

@@ -208,7 +208,7 @@ function Frame({ layout }: { layout: ReturnType<typeof useViewportLayout> }) {
     <>
       {layout === 'phone' ? <Phone {...{ all, route, place, open, projects }} style={style} /> : <Wide {...{ all, route, place, open, projects, project }} style={style} narrow={layout === 'tablet'} />}
       <Palette route={route} place={{ ...place, project }} />
-      <Cards all={all} phone={layout === 'phone'} />
+      <Cards all={all} phone={layout === 'phone'} narrow={layout === 'tablet'} />
     </>
   )
 }

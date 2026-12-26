@@ -2,6 +2,7 @@ import { markNotices } from '@/actions'
 import { isLead } from '@/derive'
 import { t, tr } from '@/lang'
 import type { HostRuntime } from '@/model'
+import { WaitingKind } from '@/gen/agentmesh/v1/mesh_pb'
 import type { Agent } from '@/gen/agentmesh/v1/types_pb'
 import { dropNotices, news, type HostState } from '@/store'
 import { shortName } from './lists'
@@ -64,7 +65,9 @@ export function bellOf(all: HostLists[], cleared?: ReadonlySet<string>): Bell {
       if (!a) continue
       const at = a.lastActivity ? Number(a.lastActivity.seconds) * 1000 : 0
       const lead = lists.projects.flatMap((p) => p.leads).find((l) => l.agent?.id === agent)
-      const body = (lead ? leadLine(s, lists, lead) : a.state && a.stateDetail ? noteLine(a.stateDetail) : '') || tr(doing(s, lists, a))
+      // What it asks, where it asked in words; else what its row says.
+      const asked = s.waiting.find((w) => w.agentId === agent && w.forUser && w.kind === WaitingKind.QUESTION)?.message?.body
+      const body = firstLine(asked ?? '').replace(/^[#>\s-]+|\*\*|`/g, '') || (lead ? leadLine(s, lists, lead) : a.state && a.stateDetail ? noteLine(a.stateDetail) : '') || tr(doing(s, lists, a))
       waiting.push({ key: `w/${id}/${agent}`, host: id, agent, run: a.runId, at, seq: 0n, kind: 'needs', title: titled(s, a), body, seqs: [], failed: false })
     }
     const rows = new Map<string, Line>()

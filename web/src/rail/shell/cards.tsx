@@ -17,7 +17,7 @@ import { everyProject } from './rail'
 const STAYS = 10_000
 const NEEDS_STAYS = 20_000
 
-export function Cards({ all, phone }: { all: HostLists[]; phone: boolean }) {
+export function Cards({ all, phone, narrow }: { all: HostLists[]; phone: boolean; /** The right-hand strip is the narrow one: the cards stop before it. */ narrow: boolean }) {
   const { list, more } = cards()
   const front = useInFront()
   const route = useRoute()
@@ -26,7 +26,7 @@ export function Cards({ all, phone }: { all: HostLists[]; phone: boolean }) {
   const shown = list.slice(0, MOST)
   const waiting = list.length - shown.length + more
   return (
-    <div role="region" aria-label={t('Notifications')} className={cn('pointer-events-none fixed z-40 flex flex-col items-end gap-2.5', phone ? 'inset-x-2 top-[max(0.5rem,env(safe-area-inset-top))]' : 'top-[58px] right-[76px] w-[382px]')}>
+    <div role="region" aria-label={t('Notifications')} className={cn('pointer-events-none fixed z-40 flex flex-col items-end gap-2.5', phone ? 'inset-x-2 top-[max(0.5rem,env(safe-area-inset-top))]' : 'top-[58px] w-[382px]', narrow ? 'right-[72px]' : 'right-[100px]')}>
       <AnimatePresence initial={false}>
         {shown.map((c) => (
           <m.div key={c.id} layout="position" initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }} className="pointer-events-auto w-full">
