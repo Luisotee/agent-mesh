@@ -100,7 +100,7 @@ export const ItemView = memo(
       case 'output':
         return <pre className={cn('max-h-64 overflow-auto rounded-xl bg-term px-3.5 py-2.5 font-mono text-[13px] whitespace-pre-wrap md:ml-[45px]', item.entry.isError ? 'text-destructive' : 'text-muted-foreground')}>{item.entry.text}</pre>
       case 'answer':
-        return <Answered a={item.answer} />
+        return <Answered a={item.answer} name={x.lists.views[item.answer.agentId]?.name ?? item.answer.agentName} />
       case 'asked':
         return <Asked call={item.call} waiting={waiting} />
       case 'quiet':
@@ -124,9 +124,8 @@ function sameItem(a: ReturnType<typeof group>[number], b: ReturnType<typeof grou
 const NO_REASON = 'The user said no.'
 
 /** The line a permission card leaves: who allowed or denied what, with the command it was about. */
-function answerHead(a: PermissionAnswer): string {
+function answerHead(a: PermissionAnswer, name: string): string {
   const allow = a.decision === 'allow'
-  const name = a.agentName
   const you = a.by?.class === ActorClass.DEVICE
   if (a.kind === 'question') return you ? t('You answered {name}', { name }) : t('The lead answered {name}', { name })
   if (a.kind === 'plan') {
@@ -137,14 +136,14 @@ function answerHead(a: PermissionAnswer): string {
   return you ? t('You denied {name}', { name }) : t('The lead denied {name}', { name })
 }
 
-function Answered({ a }: { a: PermissionAnswer }) {
+function Answered({ a, name }: { a: PermissionAnswer; name: string }) {
   const Icon = a.kind === 'question' ? MessageCircleQuestionMark : a.decision === 'allow' ? Check : X
   const reason = a.reason === NO_REASON ? '' : a.reason
   return (
     <p className="flex gap-2.5 text-[13px] leading-5 text-muted-foreground md:ml-[45px]">
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
       <span className="min-w-0 [overflow-wrap:anywhere]">
-        <span className="font-semibold text-foreground">{answerHead(a)}</span>
+        <span className="font-semibold text-foreground">{answerHead(a, name)}</span>
         {a.summary && <>: <span className={a.kind === 'tool' ? 'font-mono text-[12px]' : undefined}>{a.summary}</span></>}
         {reason && <span className="block">{a.kind === 'question' ? reason : t('“{reason}”', { reason })}</span>}
       </span>

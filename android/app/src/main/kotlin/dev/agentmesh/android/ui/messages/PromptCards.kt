@@ -389,8 +389,7 @@ fun AskedRow(call: ToolCall, waiting: Boolean) {
 
 /** The line a permission card leaves: who allowed or denied what, with the command it was about. */
 @Composable
-internal fun AnswerLine(a: PermissionAnswer) {
-    val name = a.agentName
+internal fun AnswerLine(a: PermissionAnswer, name: String) {
     val you = a.by.class_ == ActorClass.ACTOR_CLASS_DEVICE
     val allow = a.decision == "allow"
     val head = when (a.kind) {

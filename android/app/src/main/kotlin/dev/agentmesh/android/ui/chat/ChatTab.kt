@@ -471,7 +471,7 @@ fun ChatTab(
                                 e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null,
                                 onBack = if (canGoBack && (e.block as? Block.User)?.entry?.midTurn != true) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt,
                             )
-                            is Entry.Answer -> AnswerLine(e.answer)
+                            is Entry.Answer -> AnswerLine(e.answer, runtime.state.value.agents[e.answer.agentId]?.let(::shortName) ?: e.answer.agentName)
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
                         }
                     }
