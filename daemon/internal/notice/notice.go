@@ -59,6 +59,9 @@ type Notice struct {
 	Tag string
 	// Notify: ForUser, and its Class is one the host's app.notify.events lists with app.notify.enabled on. Set when it is recorded.
 	Notify bool
+	// Worker: a worker's own notify while its run has a lead to tell the user. It is listed, and notifies only when
+	// app.notify.events lists `workers`.
+	Worker bool
 	// NewsOn is the run this is new for the user on; empty for none.
 	NewsOn string
 }
@@ -73,6 +76,17 @@ func Class(kind string) string {
 	}
 	return kind
 }
+
+// Class is the choice of app.notify.events this notice needs to notify.
+func (n *Notice) Class() string {
+	if n.Worker {
+		return Workers
+	}
+	return Class(n.Kind)
+}
+
+// Workers is the choice that lets a worker's own notify interrupt the user.
+const Workers = "workers"
 
 // Waiting reports whether the notice asks something of the user (a plan, a question, a prompt).
 func (n *Notice) Waiting() bool { return n.Kind == Input || n.Kind == Plan || n.Kind == Question }

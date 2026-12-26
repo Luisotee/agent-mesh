@@ -9037,6 +9037,9 @@ pub struct SendMessageResponse {
     /// For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
     #[prost(string, tag = "6")]
     pub person_record: ::prost::alloc::string::String,
+    /// For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+    #[prost(string, tag = "7")]
+    pub note: ::prost::alloc::string::String,
 }
 /// A task held until another task is reported done (`SendMessageRequest.after`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

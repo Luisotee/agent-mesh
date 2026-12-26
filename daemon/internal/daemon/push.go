@@ -243,7 +243,7 @@ func relevant(e *v1.Event) bool {
 // the host's one setting (app.notify.enabled and app.notify.events) governs the desktop and the phones alike.
 func (p *pusher) announce(ctx context.Context, e *v1.Event, n *notice.Notice) {
 	r := p.d.store.Read(ctx)
-	n.Notify = n.ForUser && p.notifies(r, n.Kind)
+	n.Notify = n.ForUser && p.notifies(r, n.Class())
 	seq, err := p.d.record(ctx, e.RunId, n)
 	if err != nil {
 		p.d.log.Warn("notice: storing", "err", err)
@@ -278,9 +278,9 @@ func (p *pusher) allowPrivate() bool {
 	return err == nil && b
 }
 
-// notifies reads the host's app.notify.enabled and app.notify.events: whether a notice of this kind notifies. A setting
+// notifies reads the host's app.notify.enabled and app.notify.events: whether a notice of this class notifies. A setting
 // that can't be read says no (and logs), never a notification the user turned off.
-func (p *pusher) notifies(r store.Reader, kind string) bool {
+func (p *pusher) notifies(r store.Reader, class string) bool {
 	on, err := p.d.Setting(r, "app.notify.enabled")
 	if err != nil {
 		p.d.log.Warn("notify: reading app.notify.enabled", "err", err)
@@ -295,7 +295,7 @@ func (p *pusher) notifies(r store.Reader, kind string) bool {
 		return false
 	}
 	list, _ := evs.([]any)
-	return slices.Contains(list, any(notice.Class(kind)))
+	return slices.Contains(list, any(class))
 }
 
 // pushMessage encrypts a payload for one registration.

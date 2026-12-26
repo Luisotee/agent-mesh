@@ -168,7 +168,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			switch {
 			case answered:
 				out = append(out, &notice.Notice{Kind: notice.Answered, Title: say.Say("{agent} answered you", a.Name), AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: a.Id})
-			case typed:
+			case typed && !owesParent(a):
 				out = append(out, &notice.Notice{Kind: notice.Answered, Title: say.Say("{agent} is going on", a.Name),
 					Body: say.Say("The prompt it was at was answered; it went on with the work."), AgentID: a.Id, Tab: notice.TabTerminal, ForUser: true, Tag: a.Id})
 			}
@@ -210,9 +210,14 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			return nil
 		}
 		answered := false
-		if m.ToId == userRecipient && m.Type != v1.MessageType_MESSAGE_TYPE_NOTIFY {
-			// It told the user in the app: that is its answer. A notify is a push, not an answer to a prompt.
+		if m.ToId == userRecipient {
+			// It told the user in the app: that is its answer, and its turn's end says nothing more.
 			answered = p.takeAnswerDue(from.Id)
+		}
+		// A worker whose turn ends in a report to its lead answered its lead, whatever the user typed to it before.
+		if owesParent(from) && (m.Type == v1.MessageType_MESSAGE_TYPE_DONE || m.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
+			p.takeAnswerDue(from.Id)
+			p.takeTypedPrompt(from.Id)
 		}
 		if m.Type == v1.MessageType_MESSAGE_TYPE_TASK {
 			p.runOf(e.RunId).finished = false
@@ -229,6 +234,10 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 				n.Kind, n.Title = notice.Plan, say.Say("{agent} has a plan for you", from.Name)
 			case v1.MessageType_MESSAGE_TYPE_NOTIFY:
 				n.Kind, n.Title = notice.Notify, say.Say("{agent} says", from.Name)
+				if answered {
+					n.Kind, n.Title = notice.Answered, say.Say("{agent} answered you", from.Name)
+				}
+				n.Worker = !answered && owesParent(from) && leadLive(r, from.RunId)
 			default:
 				n.Kind, n.Title = notice.Report, say.Say("{agent} has news for you", from.Name)
 				if answered {
@@ -333,6 +342,39 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		return []*notice.Notice{{Kind: notice.Ready, Title: say.Say("PR #{number} is ready to merge", pr.Number), Body: say.Say("{agent}'s pull request: {url}", author.Name, pr.Url), AgentID: author.Id, Tab: notice.TabChat, ForUser: true, Tag: "pr:" + pr.Url}}
 	}
 	return nil
+}
+
+// quietNote tells a worker that its notify interrupted nobody (the rule `decide` applies), and what would.
+func (d *Daemon) quietNote(ctx context.Context, m *v1.Message) string {
+	if d.push == nil || m.GetType() != v1.MessageType_MESSAGE_TYPE_NOTIFY || d.push.answerIsDue(m.From.GetId()) {
+		return ""
+	}
+	r := d.store.Read(ctx)
+	from, err := r.GetAgent(m.From.GetId())
+	if err != nil || !owesParent(from) || !leadLive(r, from.RunId) || d.push.notifies(r, notice.Workers) {
+		return ""
+	}
+	return "listed in the user's bell only: no card, sound or push, because your run has a lead. To reach the user now, ask your lead with a `question`."
+}
+
+// leadLive says whether a run has a lead that can tell the user something now.
+func leadLive(r store.Reader, runID string) bool {
+	lead, err := runRoot(r, runID)
+	if err != nil || lead == nil {
+		return false
+	}
+	switch lead.State {
+	case v1.AgentState_AGENT_STATE_EXITED, v1.AgentState_AGENT_STATE_RETIRED, v1.AgentState_AGENT_STATE_ERROR, v1.AgentState_AGENT_STATE_LIMITED:
+		return false
+	}
+	return true
+}
+
+// answerIsDue says whether the user typed to the agent since it last finished a turn, and leaves it so.
+func (p *pusher) answerIsDue(agentID string) bool {
+	p.answerMu.Lock()
+	defer p.answerMu.Unlock()
+	return p.answerDue[agentID]
 }
 
 // noteUserPrompt remembers that the user typed to an agent: if it is a lead, its next finished turn is an answer to tell.
@@ -615,5 +657,6 @@ func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMes
 	}); err != nil {
 		return nil, err
 	}
+	out.Note = d.quietNote(ctx, out.Message)
 	return connect.NewResponse(out), nil
 }

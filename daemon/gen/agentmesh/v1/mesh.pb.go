@@ -6277,7 +6277,9 @@ type SendMessageResponse struct {
 	// For a task sent without `about` to a worker or lead that already has one: `about kept: "<the line>"`, so the sender can change it.
 	AboutNote string `protobuf:"bytes,5,opt,name=about_note,json=aboutNote,proto3" json:"about_note,omitempty"`
 	// For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
-	PersonRecord  string `protobuf:"bytes,6,opt,name=person_record,json=personRecord,proto3" json:"person_record,omitempty"`
+	PersonRecord string `protobuf:"bytes,6,opt,name=person_record,json=personRecord,proto3" json:"person_record,omitempty"`
+	// For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+	Note          string `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6350,6 +6352,13 @@ func (x *SendMessageResponse) GetAboutNote() string {
 func (x *SendMessageResponse) GetPersonRecord() string {
 	if x != nil {
 		return x.PersonRecord
+	}
+	return ""
+}
+
+func (x *SendMessageResponse) GetNote() string {
+	if x != nil {
+		return x.Note
 	}
 	return ""
 }
@@ -22366,7 +22375,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x06run_id\x18\x10 \x01(\tR\x05runId\x12\x12\n" +
 	"\x04only\x18\x11 \x01(\tR\x04only\x12\x18\n" +
 	"\adefault\x18\x12 \x01(\tR\adefault\x12\x1c\n" +
-	"\tmeanwhile\x18\x13 \x01(\tR\tmeanwhile\"\xf1\x01\n" +
+	"\tmeanwhile\x18\x13 \x01(\tR\tmeanwhile\"\x85\x02\n" +
 	"\x13SendMessageResponse\x12/\n" +
 	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12.\n" +
 	"\aresumed\x18\x02 \x01(\v2\x14.agentmesh.v1.ReopenR\aresumed\x12!\n" +
@@ -22374,7 +22383,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04held\x18\x04 \x01(\tR\x04held\x12\x1d\n" +
 	"\n" +
 	"about_note\x18\x05 \x01(\tR\taboutNote\x12#\n" +
-	"\rperson_record\x18\x06 \x01(\tR\fpersonRecord\"\xbd\x02\n" +
+	"\rperson_record\x18\x06 \x01(\tR\fpersonRecord\x12\x12\n" +
+	"\x04note\x18\a \x01(\tR\x04note\"\xbd\x02\n" +
 	"\bHeldTask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x14\n" +

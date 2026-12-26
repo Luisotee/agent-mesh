@@ -4013,6 +4013,8 @@ message SendMessageResponse {
   string about_note = 5;
   // For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
   string person_record = 6;
+  // For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+  string note = 7;
 }
 
 // A task held until another task is reported done (`SendMessageRequest.after`).
