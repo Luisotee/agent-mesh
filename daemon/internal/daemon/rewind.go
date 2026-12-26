@@ -681,7 +681,10 @@ func (d *Daemon) planUndo(ctx context.Context, a *v1.Agent, rw store.Rewind, inc
 		if saved < 0 || done < 0 {
 			return errRecordGone
 		}
-		f.target = snaps[saved]
+		var err error
+		if f.target, err = f.rec.store.Read(ctx, snaps[saved]); err != nil {
+			return err
+		}
 		changes, err := f.rec.store.Diff(ctx, rw.Saved, rw.Restored)
 		if err != nil {
 			return err
