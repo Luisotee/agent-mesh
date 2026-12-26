@@ -61,24 +61,26 @@ class Notifier(private val context: Context) {
     private fun id(hostId: String, agentId: String) = "$hostId:$agentId".hashCode()
     private fun tag(hostId: String) = "agent-mesh:$hostId"
 
-    /** The (host, event) pairs posted lately, with their agent: a push and the live stream may both bring the same event. */
+    /** The (host, event) pairs posted lately, with their agent ([DOWN] once taken down): a push and the live stream may both bring the same event. */
     private val posted = object : LinkedHashMap<String, String>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > POSTED_MAX
     }
 
     /** Whether this event was already posted (and marks it posted). An event without a seq is never a repeat. */
-    private fun repeat(hostId: String, seq: Long, agentId: String): Boolean {
-        if (seq <= 0) return false
-        synchronized(posted) { return posted.put("$hostId:$seq", "$hostId:$agentId") != null }
-    }
-
-    /** What was taken down may come again: the host sends a question once more when the user walks away from it. */
-    private fun forget(hostId: String, agentId: String) {
-        synchronized(posted) { posted.values.removeAll { it == "$hostId:$agentId" } }
+    private fun repeat(hostId: String, n: Notice): Boolean {
+        if (n.seq <= 0) return false
+        val event = "$hostId:${n.seq}"
+        synchronized(posted) {
+            val was = posted[event]
+            // The host sends a question once more, as held, when the user walks away from it: that one shows again.
+            if (was != null && !(n.held && was == DOWN)) return true
+            posted[event] = "$hostId:${n.agentId}"
+            return false
+        }
     }
 
     fun post(hostId: String, hostName: String?, n: Notice) {
-        if (!allowed() || repeat(hostId, n.seq, n.agentId)) return
+        if (!allowed() || repeat(hostId, n)) return
         val nid = id(hostId, n.agentId)
         val waiting = n.kind in WAITING_KINDS
         val open = PendingIntent.getActivity(
@@ -127,7 +129,7 @@ class Notifier(private val context: Context) {
     }
 
     fun cancel(hostId: String, agentId: String) {
-        forget(hostId, agentId)
+        synchronized(posted) { posted.entries.forEach { if (it.value == "$hostId:$agentId") it.setValue(DOWN) } }
         manager.cancel(tag(hostId), id(hostId, agentId))
     }
 
@@ -148,9 +150,9 @@ class Notifier(private val context: Context) {
         for (up in system.activeNotifications) {
             if (up.tag != tag(hostId)) continue
             val extras = up.notification.extras
-            val agent = extras.getString(EXTRA_AGENT).orEmpty()
-            if (gone(extras.getLong(EXTRA_SEQ), agent, up.notification.channelId == CH_WAITING)) {
-                forget(hostId, agent)
+            val seq = extras.getLong(EXTRA_SEQ)
+            if (gone(seq, extras.getString(EXTRA_AGENT).orEmpty(), up.notification.channelId == CH_WAITING)) {
+                synchronized(posted) { posted.replace("$hostId:$seq", DOWN) }
                 system.cancel(up.tag, up.id)
             }
         }
@@ -198,6 +200,7 @@ class Notifier(private val context: Context) {
         const val CH_CONNECTION = "connection"
         const val CH_RECORDING = "recording"
         private const val POSTED_MAX = 256
+        private const val DOWN = ""
         private const val EXTRA_SEQ = "seq"
         private const val HELD_BATCH_MS = 60_000L
     }
