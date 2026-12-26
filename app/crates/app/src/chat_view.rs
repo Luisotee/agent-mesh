@@ -626,7 +626,9 @@ fn render_answer(a: &PermissionAnswer, name: &str, rail: &Rail) -> AnyElement {
         _ => IconName::X,
     };
     let head = answer_head(a, name);
-    let said = if a.summary.is_empty() { head.clone() } else { format!("{head}: {}", a.summary) };
+    let head = if a.summary.is_empty() { head } else { format!("{head}:") };
+    // A command or a path is in the code font.
+    let summary = (!a.summary.is_empty()).then(|| div().min_w_0().when(a.kind == "tool", |el| el.font_family(MONO).text_size(px(12.))).child(a.summary.clone()));
     let reason = (!a.reason.is_empty() && !NO_REASONS.contains(&a.reason.as_str())).then(|| if a.kind == "question" { a.reason.clone() } else { t!("“{reason}”", reason = a.reason) });
     h_flex()
         .ml(px(45.))
@@ -641,7 +643,7 @@ fn render_answer(a: &PermissionAnswer, name: &str, rail: &Rail) -> AnyElement {
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .child(StyledText::new(said).with_highlights([(0..head.len(), HighlightStyle { color: Some(rail.fg), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() })]))
+                .child(h_flex().w_full().flex_wrap().items_baseline().gap_x(px(5.)).child(div().font_weight(FontWeight::SEMIBOLD).text_color(rail.fg).child(head)).children(summary))
                 .children(reason),
         )
         .into_any_element()

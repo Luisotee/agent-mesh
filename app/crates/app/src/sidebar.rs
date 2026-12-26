@@ -644,22 +644,35 @@ impl Shell {
                 let word = agent.map_or_else(|| t!("No agent yet").to_owned(), |a| lang::tr(&doing(state, a)).into_owned());
                 let needs = rank(e, lead) == 0;
                 let (run, host, name) = (lead.run.id.clone(), e.host.to_owned(), e.name.to_owned());
-                let row = parts::plain(SharedString::from(format!("lead-of-all-{}-{run}", e.host)), 14., None, cx)
-                    .accessibility_label(SharedString::from(format!("{title}, {name}, {word}")))
+                let tone = self.tone_of(e);
+                let badge = agent.map_or(Badge::None, |a| look::status(a, view.map(AsRef::as_ref), true).badge);
+                let avatar = Avatar::new(LEAD_ICON, self.lead_icon(&run), tone.color, rail.ink).lead(true).badge(badge).says(word.clone()).questions(look::questions_of(e.lists, lead));
+                let avatar = if look::at_work(e.lists, lead) { avatar } else { avatar.unlit(tone.color) };
+                let model = agent.map(|a| {
+                    let (mark, words) = look::runs_on(state, a);
+                    h_flex().gap(px(5.)).items_center().min_w_0().child(parts::vendor_mark(mark, 11.)).child(line(words, 12., 450., rail.muted))
+                });
+                let says = format!("{title}, {name}, {word}");
+                let project = div().flex_none().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(tone.color).child(name);
+                let row = parts::plain(SharedString::from(format!("lead-of-all-{host}-{run}")), 12., None, cx)
+                    .accessibility_label(SharedString::from(says))
                     .flex_none()
                     .w_full()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.nav.host = Some(host.clone());
                         this.open_agent(&run, None, cx);
                     }))
-                    .child(h_flex().w_full().items_center().gap(px(13.)).px(px(12.)).py(px(9.)).child(parts::mark(36., &self.marks_of(e), cx)).child(
-                        v_flex().flex_1().min_w_0().child(line(title, 15., 600., rail.fg)).child(line(word, 13.5, 450., if needs { rail.need } else { rail.muted })).child(line(
-                            name,
-                            13.,
-                            600.,
-                            self.tone_of(e).color,
-                        )),
-                    ));
+                    .child(
+                        h_flex().w_full().items_start().gap(px(10.)).py(px(LEAD_TOP)).px(px(PAD)).child(avatar).child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .gap(px(2.))
+                                .child(line(title, 15., 600., rail.fg))
+                                .child(line(word, 13.5, if needs { 620. } else { 450. }, if needs { rail.needtx } else { rail.muted }))
+                                .child(h_flex().w_full().min_w_0().gap(px(8.)).items_center().child(project).children(model)),
+                        ),
+                    );
                 Some(row.into_any_element())
             })
             .collect();

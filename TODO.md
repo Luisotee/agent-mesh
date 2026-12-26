@@ -65,6 +65,7 @@ Open work, kept short on purpose: whoever picks a task up works out the details.
 - [ ] The Rust app: the files waiting in a message box are not kept across a restart (only the text).
 - [ ] `mesh-term`: the emulator's alternate screen keeps a scrollback of its own (up to 10,000 lines of cells) that `charmbracelet/x/vt` gives no way to limit, so a full-screen program that scrolls by line feeds (a pager) can grow it; needs a change upstream.
 - [ ] The Rust app's terminal has no search in its text; the old Electron app and the browser client have it.
+- [ ] The web side-panel terminal showed a line cut at its end in a review ("dif" for "differently"), also after widening: check with a real CLI, which should redraw on a resize (`web/src/components/terminal-view.tsx`, `refit`).
 - Rust app: removing a host leaves the unsent box text of its agents in the device store (`drafts` is one map, out of `Store::remove_all`'s reach).
 - [ ] Voice and recordings, on real machines (needs hardware this host lacks): a Windows machine (does stopping the display video track keep the loopback audio alive; the code falls back to a 1×1 video) and a phone (the import and the failure notification); also ffmpeg-cutting an imported file with a static ffmpeg in `~/.local/bin` (this host has none).
 
