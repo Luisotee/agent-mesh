@@ -588,6 +588,10 @@ func (d *Daemon) record(ctx context.Context, runID string, n *notice.Notice) (in
 		if err == nil {
 			err = keepUnread(tx, ev, n, kept)
 		}
+		// Only what notifies reaches a phone, so only that can be taken off one.
+		if err == nil && n.Notify && n.AgentID != "" && (asksUser(n.Kind) || n.Kind == notice.Ready) {
+			err = tx.PutAsked(n.AgentID, n.Kind == notice.Ready, ev.Seq)
+		}
 		if err != nil || n.NewsOn == "" {
 			return err
 		}

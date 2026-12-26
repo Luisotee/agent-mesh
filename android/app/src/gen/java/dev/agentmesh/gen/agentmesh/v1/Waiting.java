@@ -430,6 +430,47 @@ public  final class Waiting extends
 
   }
 
+  public static final int NOTICE_SEQ_FIELD_NUMBER = 8;
+  private long noticeSeq_;
+  /**
+   * <pre>
+   * The event number of the notice that last told the user of what this agent waits on them for, 0 if none did: an app
+   * opened after it marks it seen (`MarkRead.seen`). Only on rows `for_user`.
+   * </pre>
+   *
+   * <code>int64 notice_seq = 8 [json_name = "noticeSeq"];</code>
+   * @return The noticeSeq.
+   */
+  @java.lang.Override
+  public long getNoticeSeq() {
+    return noticeSeq_;
+  }
+  /**
+   * <pre>
+   * The event number of the notice that last told the user of what this agent waits on them for, 0 if none did: an app
+   * opened after it marks it seen (`MarkRead.seen`). Only on rows `for_user`.
+   * </pre>
+   *
+   * <code>int64 notice_seq = 8 [json_name = "noticeSeq"];</code>
+   * @param value The noticeSeq to set.
+   */
+  private void setNoticeSeq(long value) {
+    
+    noticeSeq_ = value;
+  }
+  /**
+   * <pre>
+   * The event number of the notice that last told the user of what this agent waits on them for, 0 if none did: an app
+   * opened after it marks it seen (`MarkRead.seen`). Only on rows `for_user`.
+   * </pre>
+   *
+   * <code>int64 notice_seq = 8 [json_name = "noticeSeq"];</code>
+   */
+  private void clearNoticeSeq() {
+
+    noticeSeq_ = 0L;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Waiting parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -954,6 +995,49 @@ public  final class Waiting extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The event number of the notice that last told the user of what this agent waits on them for, 0 if none did: an app
+     * opened after it marks it seen (`MarkRead.seen`). Only on rows `for_user`.
+     * </pre>
+     *
+     * <code>int64 notice_seq = 8 [json_name = "noticeSeq"];</code>
+     * @return The noticeSeq.
+     */
+    @java.lang.Override
+    public long getNoticeSeq() {
+      return instance.getNoticeSeq();
+    }
+    /**
+     * <pre>
+     * The event number of the notice that last told the user of what this agent waits on them for, 0 if none did: an app
+     * opened after it marks it seen (`MarkRead.seen`). Only on rows `for_user`.
+     * </pre>
+     *
+     * <code>int64 notice_seq = 8 [json_name = "noticeSeq"];</code>
+     * @param value The noticeSeq to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNoticeSeq(long value) {
+      copyOnWrite();
+      instance.setNoticeSeq(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The event number of the notice that last told the user of what this agent waits on them for, 0 if none did: an app
+     * opened after it marks it seen (`MarkRead.seen`). Only on rows `for_user`.
+     * </pre>
+     *
+     * <code>int64 notice_seq = 8 [json_name = "noticeSeq"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNoticeSeq() {
+      copyOnWrite();
+      instance.clearNoticeSeq();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Waiting)
   }
   @java.lang.Override
@@ -978,10 +1062,11 @@ public  final class Waiting extends
             "detail_",
             "forUser_",
             "prUrl_",
+            "noticeSeq_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\f\u0002\u0208" +
-              "\u0003\u0208\u0004\u1009\u0000\u0005\u0208\u0006\u0007\u0007\u0208";
+              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0000\u0000\u0001\f\u0002\u0208\u0003\u0208" +
+              "\u0004\u1009\u0000\u0005\u0208\u0006\u0007\u0007\u0208\b\u0002";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

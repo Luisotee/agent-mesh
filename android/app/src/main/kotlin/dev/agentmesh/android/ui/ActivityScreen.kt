@@ -125,7 +125,8 @@ private fun bellOf(hostId: String, name: String, s: HostState, seen: Long, clear
         val tab = if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat
         rows[runId.ifEmpty { "${item.seq}" }] = BellLine("$hostId:${item.seq}", hostId, name, a?.id.orEmpty(), title, body, item.atMs - s.clockSkewMs, tab, listOf(item.seq), failed, runId)
     }
-    val asked = s.activity.filter { it.notice.agentId in asking && it.notice.kind in ASKS }.map { it.seq }
+    // By the number each row carries, so one that came before the app was opened is seen too.
+    val asked = s.waiting.orEmpty().filter { it.forUser && it.noticeSeq > 0 }.map { it.noticeSeq }
     return Bell(waiting, rows.values.toList(), asked)
 }
 

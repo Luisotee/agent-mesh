@@ -60,6 +60,7 @@ func (t *Tx) DeleteAgents(runID string, ids []string) error {
 			`DELETE FROM messages WHERE to_id = ?1`,
 			`DELETE FROM events WHERE agent_id = ?1`,
 			`DELETE FROM unread_notices WHERE agent_id = ?1`,
+			`DELETE FROM asked_notices WHERE agent_id = ?1`,
 			`DELETE FROM asks WHERE caller_id = ?1`,
 		} {
 			if _, err := t.tx.ExecContext(t.ctx, q, id); err != nil {

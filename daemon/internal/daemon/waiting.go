@@ -175,5 +175,22 @@ func (d *Daemon) ListWaiting(ctx context.Context, req *connect.Request[v1.ListWa
 	}
 	out.Waiting = append(out.Waiting, prompts...)
 	out.Waiting = append(out.Waiting, mergeable...)
+	asks, err := r.AskedNotices(false)
+	if err != nil {
+		return nil, err
+	}
+	ready, err := r.AskedNotices(true)
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range out.Waiting {
+		switch {
+		case !w.ForUser:
+		case w.Kind == v1.WaitingKind_WAITING_KIND_PR:
+			w.NoticeSeq = ready[w.AgentId]
+		default:
+			w.NoticeSeq = asks[w.AgentId]
+		}
+	}
 	return connect.NewResponse(out), nil
 }

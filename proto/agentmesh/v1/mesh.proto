@@ -4301,6 +4301,9 @@ message Waiting {
   bool for_user = 6;
   // The pull request's link, for `WAITING_KIND_PR`.
   string pr_url = 7;
+  // The event number of the notice that last told the user of what this agent waits on them for, 0 if none did: an app
+  // opened after it marks it seen (`MarkRead.seen`). Only on rows `for_user`.
+  int64 notice_seq = 8;
 }
 
 message SubscribeEventsRequest {

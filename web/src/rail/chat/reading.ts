@@ -4,7 +4,7 @@ import { useHostState } from '@/context'
 import type { HostRuntime } from '@/model'
 import { markedRead, news, type HostState } from '@/store'
 import { readNotices } from '../bell'
-import { inFront } from '../cards'
+import { inFront, see } from '../cards'
 
 /** The page is in front of the user. */
 export function useInFront(): boolean {
@@ -37,6 +37,11 @@ export function useReading(host: HostRuntime, run: string | undefined, worker: s
     // Read again the next time when the host did not hear of it.
     markRead(host.client, run, seq).catch(() => {})
   }, [front, host, run, seq, read])
+  // What waits on the user here is seen: the phone's notification of it goes.
+  const asked = useHostState(host, (s) => s.waiting.filter((w) => w.forUser && (run ? w.runId === run : w.agentId === worker)).map((w) => String(w.noticeSeq)).join())
+  useEffect(() => {
+    if (front && asked) see(host, asked.split(',').map(BigInt))
+  }, [front, host, asked])
   useEffect(() => {
     if (front && own) readNotices(host, own.split(',').map(BigInt))
   }, [front, host, own])

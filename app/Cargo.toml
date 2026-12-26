@@ -1,6 +1,12 @@
 [workspace]
 members = ["crates/*"]
+# Third-party code we patch: built, not checked as ours.
+exclude = ["vendor"]
 resolver = "3"
+
+# Windows' frame loop, patched to sleep while no window asks for a frame (vendor/gpui_platform_windows/PATCHED.md).
+[patch.crates-io]
+gpui_platform_windows = { path = "vendor/gpui_platform_windows" }
 
 [workspace.package]
 edition = "2024"
