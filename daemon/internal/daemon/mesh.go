@@ -1494,8 +1494,11 @@ func (d *Daemon) SubscribeEvents(ctx context.Context, req *connect.Request[v1.Su
 	// Device pairing/revocation events go only to the host's own device, the one that may manage devices
 	// (requireHostDevice).
 	deviceEvents := actor != nil && actor.Id == localDeviceID
-	isDevice := actor != nil && !IsAgent(actor.Class)
-	return d.bus.ServeFor(sctx, msg, deviceEvents, isDevice, d.restrictedViewer(ctx, actor), d.stopping, stream.Send)
+	var device string
+	if actor != nil && !IsAgent(actor.Class) {
+		device = actor.Id
+	}
+	return d.bus.ServeFor(sctx, msg, deviceEvents, device, d.restrictedViewer(ctx, actor), d.stopping, stream.Send)
 }
 
 // waitOnPRLimit ends an event wait (`--on-pr`) that nothing ended: the parent is told it expired.

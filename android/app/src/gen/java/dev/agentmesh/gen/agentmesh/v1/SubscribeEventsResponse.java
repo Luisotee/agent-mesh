@@ -27,6 +27,7 @@ public  final class SubscribeEventsResponse extends
     ACTIVITY(5),
     VIEW(6),
     SHELL(7),
+    ELSEWHERE(8),
     FRAME_NOT_SET(0);
     private final int value;
     private FrameCase(int value) {
@@ -49,6 +50,7 @@ public  final class SubscribeEventsResponse extends
         case 5: return ACTIVITY;
         case 6: return VIEW;
         case 7: return SHELL;
+        case 8: return ELSEWHERE;
         case 0: return FRAME_NOT_SET;
         default: return null;
       }
@@ -550,6 +552,86 @@ public  final class SubscribeEventsResponse extends
    */
   private void clearShell() {
     if (frameCase_ == 7) {
+      frameCase_ = 0;
+      frame_ = null;
+    }
+  }
+
+  public static final int ELSEWHERE_FIELD_NUMBER = 8;
+  /**
+   * <pre>
+   * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+   * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+   * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+   */
+  @java.lang.Override
+  public boolean hasElsewhere() {
+    return frameCase_ == 8;
+  }
+  /**
+   * <pre>
+   * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+   * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+   * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere getElsewhere() {
+    if (frameCase_ == 8) {
+       return (dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere) frame_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+   * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+   * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+   */
+  private void setElsewhere(dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere value) {
+    java.util.Objects.requireNonNull(value);
+    frame_ = value;
+    frameCase_ = 8;
+  }
+  /**
+   * <pre>
+   * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+   * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+   * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+   */
+  private void mergeElsewhere(dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere value) {
+    java.util.Objects.requireNonNull(value);
+    if (frameCase_ == 8 &&
+        frame_ != dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere.getDefaultInstance()) {
+      frame_ = dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere.newBuilder((dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere) frame_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      frame_ = value;
+    }
+    frameCase_ = 8;
+  }
+  /**
+   * <pre>
+   * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+   * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+   * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+   */
+  private void clearElsewhere() {
+    if (frameCase_ == 8) {
       frameCase_ = 0;
       frame_ = null;
     }
@@ -1162,6 +1244,90 @@ public  final class SubscribeEventsResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+     * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+     * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+     */
+    @java.lang.Override
+    public boolean hasElsewhere() {
+      return instance.hasElsewhere();
+    }
+    /**
+     * <pre>
+     * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+     * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+     * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere getElsewhere() {
+      return instance.getElsewhere();
+    }
+    /**
+     * <pre>
+     * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+     * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+     * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+     */
+    public Builder setElsewhere(dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere value) {
+      copyOnWrite();
+      instance.setElsewhere(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+     * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+     * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+     */
+    public Builder setElsewhere(
+        dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere.Builder builderForValue) {
+      copyOnWrite();
+      instance.setElsewhere(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+     * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+     * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+     */
+    public Builder mergeElsewhere(dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere value) {
+      copyOnWrite();
+      instance.mergeElsewhere(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+     * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+     * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+     */
+    public Builder clearElsewhere() {
+      copyOnWrite();
+      instance.clearElsewhere();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SubscribeEventsResponse)
   }
   @java.lang.Override
@@ -1187,10 +1353,11 @@ public  final class SubscribeEventsResponse extends
             dev.agentmesh.gen.agentmesh.v1.AgentActivity.class,
             dev.agentmesh.gen.agentmesh.v1.ViewRequest.class,
             dev.agentmesh.gen.agentmesh.v1.ShellChange.class,
+            dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere.class,
           };
           java.lang.String info =
-              "\u0000\u0007\u0001\u0000\u0001\u0007\u0007\u0000\u0000\u0000\u0001<\u0000\u0002<" +
-              "\u0000\u0003<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000";
+              "\u0000\b\u0001\u0000\u0001\b\b\u0000\u0000\u0000\u0001<\u0000\u0002<\u0000\u0003" +
+              "<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

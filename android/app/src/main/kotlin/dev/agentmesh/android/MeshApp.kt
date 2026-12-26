@@ -8,9 +8,13 @@ import android.net.Network
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import android.os.PowerManager
 import dev.agentmesh.android.derive.shownTitle
+import dev.agentmesh.android.derive.waitingFor
 import dev.agentmesh.android.hosts.HostRepository
 import dev.agentmesh.android.hosts.KeystoreSecretBox
+import dev.agentmesh.android.notify.NoticeKind
 import dev.agentmesh.android.lang.loadLanguage
 import dev.agentmesh.android.lang.tr
 import dev.agentmesh.android.net.ConnectMeshApi
@@ -29,6 +33,7 @@ import dev.agentmesh.android.theme.ThemeStore
 import dev.agentmesh.android.theme.followedTheme
 import dev.agentmesh.gen.agentmesh.v1.ViewRequest
 import java.io.File
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,6 +48,12 @@ import kotlinx.coroutines.launch
 
 /** An `OpenView` ask and the host it came from: where the UI takes it (a toast, or at once when `app.open_views` is on). */
 data class ViewAsk(val hostId: String, val request: ViewRequest)
+
+/** What asks something of the user, which stays until it is dealt with. */
+private val ASK_KINDS = setOf(NoticeKind.Plan, NoticeKind.Question, NoticeKind.Input)
+
+/** How long a question nobody saw waits for the person at the computer (the host's own cap on a push). */
+private const val HELD_ASKS_MS = 10 * 60_000L
 
 /**
  * What lives as long as the process: the host list and one [HostRuntime] per host, kept connected while the app
@@ -68,6 +79,10 @@ class AppContainer(
     val themes = ThemeStore(context)
     val prefs = DevicePrefs(context)
     val notifier = Notifier(context)
+    private val power = context.getSystemService(PowerManager::class.java)
+
+    /** The app is on screen and the screen is on: what comes up now is seen. */
+    private fun inFront() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && power.isInteractive
 
     /** Where to go once the UI is up: a tapped notification's agent. */
     val deepLink = MutableStateFlow<DeepLink?>(null)
@@ -153,10 +168,67 @@ class AppContainer(
     private fun watchNotices(rt: HostRuntime) {
         noticeJobs[rt.hostId] = scope.launch {
             kotlinx.coroutines.coroutineScope {
-                launch { rt.notices.collect { n -> show(rt.hostId, n) } }
+                // While someone is at a computer, what the stream tells waits; a push is the host's to hold.
+                launch { rt.notices.collect { n -> if (rt.elsewhere && !inFront()) hold(rt.hostId, n) else show(rt.hostId, n) } }
+                launch { rt.left.collect { release(rt.hostId) } }
+                launch { rt.marks.collect { (run, mark) -> withdraw(rt, run, mark) } }
                 launch { rt.viewAsks.collect { viewAsk.value = ViewAsk(rt.hostId, it) } }
             }
         }
+    }
+
+    /** What was read, cleared or seen elsewhere leaves this phone's notifications. */
+    private fun withdraw(rt: HostRuntime, run: String, mark: dev.agentmesh.gen.agentmesh.v1.ReadMarked) {
+        val seen = mark.seenList.toSet() - rt.saw
+        val read = mark.noticesList.toSet()
+        val state = rt.state.value
+        val agents = state.agents
+        // A phone set to ring while the user is at a computer keeps what was only seen there.
+        val rings = state.settings["app.notify.phone_when_present"]?.value?.boolValue == true
+        synchronized(heldBack) {
+            val held = heldBack[rt.hostId]
+            for (seq in seen) {
+                val n = held?.get(seq) ?: continue
+                if (n.kind in ASK_KINDS) heldSeen.add(rt.hostId to seq) else held.remove(seq)
+            }
+        }
+        // A question seen there goes only where it comes again: someone is at a computer and the host pushes here.
+        val again = rt.elsewhere && prefs.push.value
+        notifier.withdraw(rt.hostId) { seq, agent, asks ->
+            seq in seen && !rings && (!asks || again) || seq in read || (!asks && run.isNotEmpty() && seq <= mark.seq && agents[agent]?.runId == run)
+        }
+    }
+
+    /** The notices kept back while someone is at a computer, by host and number. */
+    private val heldBack = HashMap<String, LinkedHashMap<Long, Notice>>()
+
+    /** The held questions seen at a computer: they come when the user leaves, not by their time. */
+    private val heldSeen = HashSet<Pair<String, Long>>()
+
+    private fun hold(hostId: String, n: Notice) {
+        synchronized(heldBack) { heldBack.getOrPut(hostId) { LinkedHashMap() }[n.seq] = n }
+        // A question left unseen this long comes after all.
+        if (n.kind in ASK_KINDS) scope.launch {
+            delay(HELD_ASKS_MS)
+            release(hostId, n.seq)
+        }
+    }
+
+    /** Posts what was kept back and still waits or is unread, questions first; [only] one of them. */
+    private fun release(hostId: String, only: Long? = null) {
+        val due = synchronized(heldBack) {
+            val held = heldBack[hostId] ?: return
+            if (only != null && (hostId to only) in heldSeen) return
+            if (only == null) heldSeen.removeAll { it.first == hostId }
+            if (only == null) held.values.toList().also { held.clear() } else listOfNotNull(held.remove(only))
+        }
+        val s = _runtimes.value[hostId]?.state?.value ?: return
+        val asking = waitingFor(s).mapTo(HashSet()) { it.agent.id }
+        val unread = s.unread?.mapTo(HashSet()) { it.seq }
+        // An agent has one notification here: its news would take its question's place.
+        due.filter { if (it.kind in ASK_KINDS) it.agentId in asking else it.agentId !in asking && (unread == null || it.seq in unread) }
+            .sortedWith(compareBy({ it.kind !in ASK_KINDS }, { it.seq }))
+            .forEach { show(hostId, Notice(it.kind, it.title, it.body, it.agentId, it.tab, it.seq, held = true)) }
     }
 
     /** Posts a notice unless the user is looking at that agent now. */
@@ -165,7 +237,9 @@ class AppContainer(
         val many = hosts.hosts.value.size > 1
         val s = _runtimes.value[hostId]?.state?.value
         val a = s?.agents?.get(n.agentId)
-        notifier.post(hostId, if (many) hosts.get(hostId)?.name else null, Notice(n.kind, shownTitle(n.title, a, s?.runs?.get(a?.runId)), n.body, n.agentId, n.tab, n.seq))
+        notifier.post(hostId, if (many) hosts.get(hostId)?.name else null, Notice(n.kind, shownTitle(n.title, a, s?.runs?.get(a?.runId)), n.body, n.agentId, n.tab, n.seq, n.held))
+        // It came up while the user is in the app: other devices need not say it too.
+        if (inFront()) _runtimes.value[hostId]?.markSeen(listOf(n.seq))
     }
 
     /**

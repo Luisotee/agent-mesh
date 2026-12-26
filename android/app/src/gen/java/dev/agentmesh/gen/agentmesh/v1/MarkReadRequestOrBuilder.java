@@ -50,4 +50,71 @@ public interface MarkReadRequestOrBuilder extends
    * @return The seq.
    */
   long getSeq();
+
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @return A list containing the notices.
+   */
+  java.util.List<java.lang.Long> getNoticesList();
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @return The count of notices.
+   */
+  int getNoticesCount();
+  /**
+   * <pre>
+   * Unread notices to drop, by their events' numbers (`Snapshot.unread`): these alone, `run_id` and `seq` unused. What
+   * an app reads or clears one by one; a mark of every run by `seq` leaves them unread.
+   * </pre>
+   *
+   * <code>repeated int64 notices = 4 [json_name = "notices"];</code>
+   * @param index The index of the element to return.
+   * @return The notices at the given index.
+   */
+  long getNotices(int index);
+
+  /**
+   * <pre>
+   * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+   * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+   * take back their system notifications; they stay unread.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+   * @return A list containing the seen.
+   */
+  java.util.List<java.lang.Long> getSeenList();
+  /**
+   * <pre>
+   * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+   * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+   * take back their system notifications; they stay unread.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+   * @return The count of seen.
+   */
+  int getSeenCount();
+  /**
+   * <pre>
+   * Notices the user has seen but neither read nor cleared (a card up while they were at the app, the bell open), by
+   * their events' numbers: the other fields are unused. A phone's notification of them is withdrawn, and other apps
+   * take back their system notifications; they stay unread.
+   * </pre>
+   *
+   * <code>repeated int64 seen = 5 [json_name = "seen"];</code>
+   * @param index The index of the element to return.
+   * @return The seen at the given index.
+   */
+  long getSeen(int index);
 }

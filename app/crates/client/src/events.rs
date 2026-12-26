@@ -18,12 +18,18 @@ pub struct Notice {
     pub terminal: bool,
     /// It is about something neither shows (a held connector call), so it is said even on that agent.
     pub elsewhere: bool,
+    /// Its event's number, and whether the host keeps it unread: one read elsewhere leaves this screen too.
+    pub seq: i64,
+    pub kept: bool,
 }
 
 #[derive(Clone, Debug)]
 pub enum Event {
     /// The host says the user is to be notified.
     Notice(Notice),
+    /// Read or cleared on some device: these notices, or a run's up to `upto`. What still shows of them goes.
+    /// `seen`: seen only, not read; a system notification of those goes.
+    Read { host: String, run: String, upto: i64, notices: Vec<i64>, seen: Vec<i64> },
     /// An agent or the CLI asks the app to show a view. `open_now`: the user lets it switch at once (`app.open_views`);
     /// even then not while they type.
     View { host: String, request: ViewRequest, open_now: bool },

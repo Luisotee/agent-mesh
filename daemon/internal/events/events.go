@@ -6,6 +6,7 @@ package events
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 
 	"connectrpc.com/connect"
@@ -33,6 +34,8 @@ type Bus struct {
 	subs  map[*sub]struct{}
 	// AgentView, when set, adjusts an agent before a snapshot shows it (derived state).
 	AgentView func(*v1.Agent) *v1.Agent
+	// Elsewhere, when set, says whether a person is at a computer other than this device.
+	Elsewhere func(device string) bool
 }
 
 type sub struct {
@@ -46,6 +49,8 @@ type sub struct {
 	views chan *v1.ViewRequest
 	// shells carries project shell changes, for an app, like views.
 	shells chan *v1.ShellChange
+	// presence says that who is at a computer may have changed, for an app, like views.
+	presence chan struct{}
 }
 
 // New returns a bus over a store. Wire Publish to store.OnCommit.
@@ -113,6 +118,21 @@ func (b *Bus) PublishView(v *v1.ViewRequest) int {
 	return n
 }
 
+// PresenceChanged has every app's stream read Elsewhere again; one says only what changed.
+func (b *Bus) PresenceChanged() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for s := range b.subs {
+		if s.presence == nil {
+			continue
+		}
+		select {
+		case s.presence <- struct{}{}:
+		default: // one is waiting already
+		}
+	}
+}
+
 // PublishShell tells the apps connected now (a device's live subscribers that asked for activity) that a project shell
 // opened or ended. Never stored or replayed: a client that was away lists the shells when it connects. A shell frame a
 // subscriber can't take (its buffer full: it is not reading) is not worth losing silently, because the app would keep a
@@ -141,6 +161,7 @@ func (b *Bus) subscribe(runID string, deviceEvents, activity, device bool) *sub 
 		if device {
 			s.views = make(chan *v1.ViewRequest, 8)
 			s.shells = make(chan *v1.ShellChange, 32)
+			s.presence = make(chan struct{}, 1)
 		}
 	}
 	b.mu.Lock()
@@ -177,15 +198,16 @@ func (b *Bus) SubscribeRun(runID string, deviceEvents bool) (<-chan *v1.Event, f
 // (DevicePaired, DeviceRevoked) are filtered out of both resumed backlogs and live streams.
 func (b *Bus) Serve(ctx context.Context, req *v1.SubscribeEventsRequest, deviceEvents bool, stopping <-chan struct{},
 	send func(*v1.SubscribeEventsResponse) error) error {
-	return b.ServeFor(ctx, req, deviceEvents, false, "", stopping, send)
+	return b.ServeFor(ctx, req, deviceEvents, "", "", stopping, send)
 }
 
-// ServeFor is Serve for a subscriber that may be a device (an app): it also gets the `OpenView` requests. A
+// ServeFor is Serve for a subscriber that may be a device (an app, `device` its id): it also gets the `OpenView`
+// requests and whether a person is elsewhere. A
 // non-empty viewer is a subscriber that sees only its own text-bearing events (VisibleTo).
-func (b *Bus) ServeFor(ctx context.Context, req *v1.SubscribeEventsRequest, deviceEvents, device bool, viewer string, stopping <-chan struct{},
+func (b *Bus) ServeFor(ctx context.Context, req *v1.SubscribeEventsRequest, deviceEvents bool, device, viewer string, stopping <-chan struct{},
 	send func(*v1.SubscribeEventsResponse) error) error {
 	// Live events first, so nothing committed while the backlog is read is missed; duplicates are skipped by seq.
-	live := b.subscribe(req.RunId, deviceEvents, req.Activity, device)
+	live := b.subscribe(req.RunId, deviceEvents, req.Activity, device != "")
 	defer b.unsubscribe(live)
 
 	gen := b.store.Generation()
@@ -240,6 +262,20 @@ func (b *Bus) ServeFor(ctx context.Context, req *v1.SubscribeEventsRequest, devi
 	for n := len(live.act); n > 0; n-- {
 		<-live.act
 	}
+	var told, there bool
+	presence := func() error {
+		now := b.Elsewhere != nil && b.Elsewhere(device)
+		if told && now == there {
+			return nil
+		}
+		told, there = true, now
+		return send(&v1.SubscribeEventsResponse{Frame: &v1.SubscribeEventsResponse_Elsewhere{Elsewhere: &v1.PresenceElsewhere{Present: now}}})
+	}
+	if live.presence != nil {
+		if err := presence(); err != nil {
+			return err
+		}
+	}
 	for {
 		// The frames queued now are told before the event after them: they were published first (an activity frame
 		// goes out as its write commits, a state event as the next write does), and select alone picks a ready
@@ -267,6 +303,10 @@ func (b *Bus) ServeFor(ctx context.Context, req *v1.SubscribeEventsRequest, devi
 			}
 		case v := <-live.views: // nil channel for a subscriber that is no app: never ready
 			if err := send(&v1.SubscribeEventsResponse{Frame: &v1.SubscribeEventsResponse_View{View: v}}); err != nil {
+				return err
+			}
+		case <-live.presence: // nil channel for a subscriber that is no app: never ready
+			if err := presence(); err != nil {
 				return err
 			}
 		case c := <-live.shells: // nil channel for a subscriber that is no app: never ready
@@ -385,6 +425,13 @@ func (b *Bus) snapshot(ctx context.Context, runID, viewer string) (*v1.Snapshot,
 			return err
 		}
 		snap.ActivityRead = &v1.ReadMarked{Seq: read}
+		unread, err := r.UnreadNotices(runID)
+		if err != nil {
+			return err
+		}
+		// A restricted viewer reads its own notices alone, as in the stream.
+		unread = slices.DeleteFunc(unread, func(e *v1.Event) bool { return !VisibleTo(viewer, e) })
+		snap.Unread = &v1.Unread{Notices: unread}
 		agents, err := r.ListAgents(runID)
 		if err != nil {
 			return err

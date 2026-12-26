@@ -91,6 +91,8 @@ class Notifier(private val context: Context) {
             .setContentIntent(open)
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
+            .setSilent(n.held && !(waiting && heldAlerts()))
+            .addExtras(android.os.Bundle().apply { putLong(EXTRA_SEQ, n.seq); putString(EXTRA_AGENT, n.agentId) })
             .setCategory(if (waiting) Notification.CATEGORY_MESSAGE else Notification.CATEGORY_STATUS)
         if (hostName != null) b.setSubText(hostName)
         when (n.kind) {
@@ -120,6 +122,27 @@ class Notifier(private val context: Context) {
     }
 
     fun cancel(hostId: String, agentId: String) = manager.cancel(tag(hostId), id(hostId, agentId))
+
+    /** When a held push last made a sound: one for all that arrive together. */
+    private var heldAlert = 0L
+
+    @Synchronized
+    private fun heldAlerts(): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (heldAlert != 0L && now - heldAlert < HELD_BATCH_MS) return false
+        heldAlert = now
+        return true
+    }
+
+    /** Takes down the host's notifications `gone` picks, by their notice's number, agent and whether they ask. */
+    fun withdraw(hostId: String, gone: (seq: Long, agentId: String, asks: Boolean) -> Boolean) {
+        val system = context.getSystemService(NotificationManager::class.java)
+        for (up in system.activeNotifications) {
+            if (up.tag != tag(hostId)) continue
+            val extras = up.notification.extras
+            if (gone(extras.getLong(EXTRA_SEQ), extras.getString(EXTRA_AGENT).orEmpty(), up.notification.channelId == CH_WAITING)) system.cancel(up.tag, up.id)
+        }
+    }
 
     /** A notification about the host itself, with no agent and no action (a test push). */
     fun showInfo(hostId: String, title: String, text: String) {
@@ -163,6 +186,8 @@ class Notifier(private val context: Context) {
         const val CH_CONNECTION = "connection"
         const val CH_RECORDING = "recording"
         private const val POSTED_MAX = 256
+        private const val EXTRA_SEQ = "seq"
+        private const val HELD_BATCH_MS = 60_000L
     }
 }
 

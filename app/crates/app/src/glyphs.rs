@@ -163,6 +163,12 @@ pub const IDLE: &str = r#"<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.02
 pub const TRIANGLE: &str = r#"<path fill="black" d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>"#;
 pub const BANG: &str = r#"<path d="M12 9v4M12 17h.01"/>"#;
 
+/// The speech bubble a rail tile has while a card of its is up, its tail towards the tile, and what it says.
+pub const BUBBLE: &str = r#"<path fill="black" d="M8 1.5h9a6 6 0 0 1 6 6V13a6 6 0 0 1-6 6H9l-7.5 4.5L3.6 17A6 6 0 0 1 2 13V7.5a6 6 0 0 1 6-6z"/>"#;
+pub const SAYS_ASKS: &str = r#"<path d="M10 7.8a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.8-1.1 1.7M12.5 15.2h.01"/>"#;
+pub const SAYS_FAILED: &str = r#"<path d="M12.5 6.2v5.6M12.5 15.2h.01"/>"#;
+pub const SAYS_NEWS: &str = r#"<path d="M8 10.5h.01M12.5 10.5h.01M17 10.5h.01"/>"#;
+
 /// Such a mark at `size`, its parts in 24 units, popping in from `since` and then turning by `turns` degrees.
 pub fn mark(parts: &str, size: f32, stroke: f32, color: Hsla, turns: f32, since: Option<Instant>, cx: &App) -> Svg {
     let data =

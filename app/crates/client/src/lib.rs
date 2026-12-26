@@ -31,6 +31,7 @@ mod local;
 mod menu;
 pub mod models;
 pub mod pipeline;
+mod presence;
 pub mod prompts;
 mod recorder;
 mod release;
@@ -59,6 +60,7 @@ pub(crate) mod term_proto {
     include!("gen/agentmesh.term.v1.rs");
 }
 
+pub use chime::Chime;
 pub use client::{Client, Config, Events};
 pub use error::{Code, Error, Result};
 pub use events::{Event, Notice};

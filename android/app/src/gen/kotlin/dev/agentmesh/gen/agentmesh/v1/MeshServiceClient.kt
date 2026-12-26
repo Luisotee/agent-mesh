@@ -1578,6 +1578,24 @@ public class MeshServiceClient(
 
 
   /**
+   *  A computer says a person is at it (input lately, not locked). While one does, the host holds its pushes to the
+   *  other devices until nobody is at a computer, or, for what asks something of the user, until it stayed unseen for
+   *  ten minutes (`app.notify.phone_when_present` turns this off). It is a lease of 150 s, said again each half minute, that
+   *  ends 10 s after the device's last event stream, and is kept in memory only.
+   */
+  override suspend fun setPresence(request: SetPresenceRequest, headers: Headers): ResponseMessage<SetPresenceResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetPresence",
+      dev.agentmesh.gen.agentmesh.v1.SetPresenceRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetPresenceResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
    */
   override suspend fun unregisterPush(request: UnregisterPushRequest, headers: Headers): ResponseMessage<UnregisterPushResponse> = client.unary(

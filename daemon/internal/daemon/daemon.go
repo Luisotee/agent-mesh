@@ -357,6 +357,7 @@ func New(cfg Config) (*Daemon, error) {
 	d.refreshFeedFollow(d.store.Read(context.Background()))
 	d.bus = events.New(d.store)
 	d.push = newPusher(d, cfg.Push)
+	d.bus.Elsewhere = d.push.someoneElsewhere
 	// The key a browser's push service checks pushes against; without it browsers are refused and nothing else changes.
 	if v, err := webpush.LoadVAPID(d.paths.VAPIDKey()); err != nil {
 		d.log.Warn("web push: no VAPID key", "err", err)

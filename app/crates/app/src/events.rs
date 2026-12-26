@@ -1,7 +1,10 @@
 //! What the background hands the window beyond a host's state: pairing links, views to show, where a click leads.
 
-use crate::toast::Toast;
+use std::collections::HashSet;
+
 use crate::toast::Toasting as _;
+use crate::toast::{Of, Toast};
+use agent_mesh_client::bell::{self, Headline};
 use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::ViewRequest;
 use agent_mesh_client::{Notice, PairingLink, TerminalOf};
@@ -103,17 +106,48 @@ impl Shell {
         if looked_at && !notice.elsewhere {
             return false;
         }
-        let (word, needs) = match notice.kind.as_str() {
-            "input" | "question" => (t!("Answer"), true),
-            "plan" => (t!("Review plan"), true),
-            _ => (t!("Open"), false),
+        let Some(slot) = self.hosts.iter().find(|s| s.host.id() == target.host) else { return false };
+        let state = &slot.state;
+        let needs = bell::asks(state, &notice.kind, &target.agent);
+        let word = match notice.kind.as_str() {
+            "input" | "question" => t!("Answer"),
+            "plan" => t!("Review plan"),
+            _ => t!("Open"),
         };
+        let run = state.agents.get(&target.agent).map(|a| a.run_id.clone()).unwrap_or_default();
+        let Headline { title, body, told } = bell::headline(state, &target.agent, &notice.kind, &notice.title, &notice.body);
+        // One card a lead; a notice about no agent has one of its own.
+        let name = if run.is_empty() { tag.to_owned() } else { format!("{}:{run}", target.host) };
+        let of = Of { host: target.host.clone(), agent: target.agent.clone(), run, seq: notice.seq };
+        let face = self.face_of(&target.host, &target.agent);
         let (me, target) = (cx.weak_entity(), target.clone());
-        let note = Toast::said(notice.body.clone()).told().title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |window, cx| {
-            let _ = me.update(cx, |this, cx| this.follow(&target, window, cx));
-        });
+        let note = Toast::said(if body.is_empty() { told } else { body }).told().title(title).name(name).needs_user(needs).broken(bell::is_failure(&notice.kind)).of(of).face(face).action(
+            word,
+            move |window, cx| {
+                let _ = me.update(cx, |this, cx| this.follow(&target, window, cx));
+            },
+        );
         window.toast(note, cx);
         true
+    }
+
+    /// Takes down the cards of what was read or cleared on some device.
+    pub(crate) fn retract_read(&mut self, host: &str, run: &str, upto: i64, notices: &[i64], cx: &mut Context<Self>) {
+        self.toasts.update(cx, |toasts, cx| {
+            toasts.retract(
+                |of, needs| {
+                    // What still needs the user stays: reading does not answer it.
+                    let read = if notices.is_empty() { of.run == run && of.seq <= upto } else { notices.contains(&of.seq) };
+                    of.host == host && !needs && read
+                },
+                cx,
+            );
+        });
+    }
+
+    /// Takes down the cards of questions that wait no longer, by host and agent.
+    pub(crate) fn retract_answered(&mut self, gone: &HashSet<(String, String)>, cx: &mut Context<Self>) {
+        self.toasts.update(cx, |toasts, cx| toasts.retract(|of, needs| needs && gone.contains(&(of.host.clone(), of.agent.clone())), cx));
     }
 
     /// Where a notification leads: its agent, or the bell for one about no agent.

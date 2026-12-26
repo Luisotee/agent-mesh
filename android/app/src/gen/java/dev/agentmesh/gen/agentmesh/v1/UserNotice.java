@@ -512,6 +512,47 @@ public  final class UserNotice extends
     notify_ = false;
   }
 
+  public static final int KEPT_FIELD_NUMBER = 9;
+  private boolean kept_;
+  /**
+   * <pre>
+   * The host keeps it unread (`Snapshot.unread`) until the user reads or clears it. What waits on the user (input, plan,
+   * question) is not kept here: `ListWaiting` has it.
+   * </pre>
+   *
+   * <code>bool kept = 9 [json_name = "kept"];</code>
+   * @return The kept.
+   */
+  @java.lang.Override
+  public boolean getKept() {
+    return kept_;
+  }
+  /**
+   * <pre>
+   * The host keeps it unread (`Snapshot.unread`) until the user reads or clears it. What waits on the user (input, plan,
+   * question) is not kept here: `ListWaiting` has it.
+   * </pre>
+   *
+   * <code>bool kept = 9 [json_name = "kept"];</code>
+   * @param value The kept to set.
+   */
+  private void setKept(boolean value) {
+    
+    kept_ = value;
+  }
+  /**
+   * <pre>
+   * The host keeps it unread (`Snapshot.unread`) until the user reads or clears it. What waits on the user (input, plan,
+   * question) is not kept here: `ListWaiting` has it.
+   * </pre>
+   *
+   * <code>bool kept = 9 [json_name = "kept"];</code>
+   */
+  private void clearKept() {
+
+    kept_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.UserNotice parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1115,6 +1156,49 @@ public  final class UserNotice extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The host keeps it unread (`Snapshot.unread`) until the user reads or clears it. What waits on the user (input, plan,
+     * question) is not kept here: `ListWaiting` has it.
+     * </pre>
+     *
+     * <code>bool kept = 9 [json_name = "kept"];</code>
+     * @return The kept.
+     */
+    @java.lang.Override
+    public boolean getKept() {
+      return instance.getKept();
+    }
+    /**
+     * <pre>
+     * The host keeps it unread (`Snapshot.unread`) until the user reads or clears it. What waits on the user (input, plan,
+     * question) is not kept here: `ListWaiting` has it.
+     * </pre>
+     *
+     * <code>bool kept = 9 [json_name = "kept"];</code>
+     * @param value The kept to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKept(boolean value) {
+      copyOnWrite();
+      instance.setKept(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The host keeps it unread (`Snapshot.unread`) until the user reads or clears it. What waits on the user (input, plan,
+     * question) is not kept here: `ListWaiting` has it.
+     * </pre>
+     *
+     * <code>bool kept = 9 [json_name = "kept"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKept() {
+      copyOnWrite();
+      instance.clearKept();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.UserNotice)
   }
   @java.lang.Override
@@ -1139,10 +1223,11 @@ public  final class UserNotice extends
             "forUser_",
             "tag_",
             "notify_",
+            "kept_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0007";
+              "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0007\t\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -604,6 +604,14 @@ public interface MeshServiceClientInterface {
   public suspend fun registerPush(request: RegisterPushRequest, headers: Headers = emptyMap()): ResponseMessage<RegisterPushResponse>
 
   /**
+   *  A computer says a person is at it (input lately, not locked). While one does, the host holds its pushes to the
+   *  other devices until nobody is at a computer, or, for what asks something of the user, until it stayed unseen for
+   *  ten minutes (`app.notify.phone_when_present` turns this off). It is a lease of 150 s, said again each half minute, that
+   *  ends 10 s after the device's last event stream, and is kept in memory only.
+   */
+  public suspend fun setPresence(request: SetPresenceRequest, headers: Headers = emptyMap()): ResponseMessage<SetPresenceResponse>
+
+  /**
    *  Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
    */
   public suspend fun unregisterPush(request: UnregisterPushRequest, headers: Headers = emptyMap()): ResponseMessage<UnregisterPushResponse>

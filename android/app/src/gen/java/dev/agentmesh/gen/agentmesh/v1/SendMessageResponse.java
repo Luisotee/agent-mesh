@@ -19,6 +19,7 @@ public  final class SendMessageResponse extends
     held_ = "";
     aboutNote_ = "";
     personRecord_ = "";
+    note_ = "";
   }
   private int bitField0_;
   public static final int MESSAGE_FIELD_NUMBER = 1;
@@ -410,6 +411,73 @@ public  final class SendMessageResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     personRecord_ = value.toStringUtf8();
+
+  }
+
+  public static final int NOTE_FIELD_NUMBER = 7;
+  private java.lang.String note_;
+  /**
+   * <pre>
+   * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @return The note.
+   */
+  @java.lang.Override
+  public java.lang.String getNote() {
+    return note_;
+  }
+  /**
+   * <pre>
+   * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(note_);
+  }
+  /**
+   * <pre>
+   * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @param value The note to set.
+   */
+  private void setNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    note_ = value;
+  }
+  /**
+   * <pre>
+   * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   */
+  private void clearNote() {
+
+    note_ = getDefaultInstance().getNote();
+  }
+  /**
+   * <pre>
+   * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @param value The bytes for note to set.
+   */
+  private void setNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    note_ = value.toStringUtf8();
 
   }
 
@@ -914,6 +982,75 @@ public  final class SendMessageResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+     * </pre>
+     *
+     * <code>string note = 7 [json_name = "note"];</code>
+     * @return The note.
+     */
+    @java.lang.Override
+    public java.lang.String getNote() {
+      return instance.getNote();
+    }
+    /**
+     * <pre>
+     * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+     * </pre>
+     *
+     * <code>string note = 7 [json_name = "note"];</code>
+     * @return The bytes for note.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getNoteBytes() {
+      return instance.getNoteBytes();
+    }
+    /**
+     * <pre>
+     * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+     * </pre>
+     *
+     * <code>string note = 7 [json_name = "note"];</code>
+     * @param value The note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+     * </pre>
+     *
+     * <code>string note = 7 [json_name = "note"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNote() {
+      copyOnWrite();
+      instance.clearNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * For a message to the user that did not interrupt them: where it went instead, so the sender does not think it did.
+     * </pre>
+     *
+     * <code>string note = 7 [json_name = "note"];</code>
+     * @param value The bytes for note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SendMessageResponse)
   }
   @java.lang.Override
@@ -937,10 +1074,11 @@ public  final class SendMessageResponse extends
             "held_",
             "aboutNote_",
             "personRecord_",
+            "note_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u1009\u0001\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u1009\u0001\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

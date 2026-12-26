@@ -3733,8 +3733,12 @@ func (*RunNews) Descriptor() ([]byte, []int) {
 // The user has read up to `seq`: of the event's run (`Run.read_seq`), or, with no run, of the notices of every run
 // (`Snapshot.activity_read`).
 type ReadMarked struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Seq           int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Seq   int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	// These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+	Notices []int64 `protobuf:"varint,2,rep,packed,name=notices,proto3" json:"notices,omitempty"`
+	// These were seen on a device, not read: they stay unread; a system notification of them is taken back.
+	Seen          []int64 `protobuf:"varint,3,rep,packed,name=seen,proto3" json:"seen,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3774,6 +3778,20 @@ func (x *ReadMarked) GetSeq() int64 {
 		return x.Seq
 	}
 	return 0
+}
+
+func (x *ReadMarked) GetNotices() []int64 {
+	if x != nil {
+		return x.Notices
+	}
+	return nil
+}
+
+func (x *ReadMarked) GetSeen() []int64 {
+	if x != nil {
+		return x.Seen
+	}
+	return nil
 }
 
 type AgentStepChanged struct {
@@ -4683,7 +4701,10 @@ type UserNotice struct {
 	// The host decided this one notifies: `for_user`, `app.notify.enabled` on and its class in `app.notify.events`, as the
 	// host's settings were when it was recorded. An app shows a notification (and the phones are pushed) for these only; every
 	// notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
-	Notify        bool `protobuf:"varint,8,opt,name=notify,proto3" json:"notify,omitempty"`
+	Notify bool `protobuf:"varint,8,opt,name=notify,proto3" json:"notify,omitempty"`
+	// The host keeps it unread (`Snapshot.unread`) until the user reads or clears it. What waits on the user (input, plan,
+	// question) is not kept here: `ListWaiting` has it.
+	Kept          bool `protobuf:"varint,9,opt,name=kept,proto3" json:"kept,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4770,6 +4791,13 @@ func (x *UserNotice) GetTag() string {
 func (x *UserNotice) GetNotify() bool {
 	if x != nil {
 		return x.Notify
+	}
+	return false
+}
+
+func (x *UserNotice) GetKept() bool {
+	if x != nil {
+		return x.Kept
 	}
 	return false
 }
@@ -7460,10 +7488,12 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"readMarked\x12N\n" +
 	"\x12agent_step_changed\x18; \x01(\v2\x1e.agentmesh.v1.AgentStepChangedH\x00R\x10agentStepChangedB\t\n" +
 	"\apayload\"\t\n" +
-	"\aRunNews\"\x1e\n" +
+	"\aRunNews\"L\n" +
 	"\n" +
 	"ReadMarked\x12\x10\n" +
-	"\x03seq\x18\x01 \x01(\x03R\x03seq\";\n" +
+	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12\x18\n" +
+	"\anotices\x18\x02 \x03(\x03R\anotices\x12\x12\n" +
+	"\x04seen\x18\x03 \x03(\x03R\x04seen\";\n" +
 	"\x10AgentStepChanged\x12'\n" +
 	"\x02to\x18\x01 \x01(\x0e2\x17.agentmesh.v1.AgentStepR\x02to\"\xe2\x01\n" +
 	"\fQueuedPrompt\x12\x0e\n" +
@@ -7523,7 +7553,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"agent_name\x18\x02 \x01(\tR\tagentName\x12\x14\n" +
 	"\x05state\x18\x03 \x01(\tR\x05state\x12\x12\n" +
 	"\x04tool\x18\x04 \x01(\tR\x04tool\x12\x18\n" +
-	"\asummary\x18\x05 \x01(\tR\asummary\"\xbc\x01\n" +
+	"\asummary\x18\x05 \x01(\tR\asummary\"\xd0\x01\n" +
 	"\n" +
 	"UserNotice\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
@@ -7533,7 +7563,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x03tab\x18\x05 \x01(\tR\x03tab\x12\x19\n" +
 	"\bfor_user\x18\x06 \x01(\bR\aforUser\x12\x10\n" +
 	"\x03tag\x18\a \x01(\tR\x03tag\x12\x16\n" +
-	"\x06notify\x18\b \x01(\bR\x06notify\"w\n" +
+	"\x06notify\x18\b \x01(\bR\x06notify\x12\x12\n" +
+	"\x04kept\x18\t \x01(\bR\x04kept\"w\n" +
 	"\rAgentArchived\x12\x1a\n" +
 	"\bworktree\x18\x01 \x01(\tR\bworktree\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x1a\n" +

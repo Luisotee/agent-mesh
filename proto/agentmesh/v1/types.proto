@@ -631,6 +631,10 @@ message RunNews {}
 // (`Snapshot.activity_read`).
 message ReadMarked {
   int64 seq = 1;
+  // These notices alone were read or cleared (`Snapshot.unread`), by their events' numbers; `seq` is 0 then.
+  repeated int64 notices = 2;
+  // These were seen on a device, not read: they stay unread; a system notification of them is taken back.
+  repeated int64 seen = 3;
 }
 
 message AgentStepChanged {
@@ -772,6 +776,9 @@ message UserNotice {
   // host's settings were when it was recorded. An app shows a notification (and the phones are pushed) for these only; every
   // notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
   bool notify = 8;
+  // The host keeps it unread (`Snapshot.unread`) until the user reads or clears it. What waits on the user (input, plan,
+  // question) is not kept here: `ListWaiting` has it.
+  bool kept = 9;
 }
 
 // An agent was archived: its worktree removed, its branch kept (`ArchiveAgent`).
