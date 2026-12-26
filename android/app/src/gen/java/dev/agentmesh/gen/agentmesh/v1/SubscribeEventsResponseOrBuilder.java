@@ -141,5 +141,28 @@ public interface SubscribeEventsResponseOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.ShellChange getShell();
 
+  /**
+   * <pre>
+   * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+   * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+   * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+   * @return Whether the elsewhere field is set.
+   */
+  boolean hasElsewhere();
+  /**
+   * <pre>
+   * Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+   * (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+   * that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PresenceElsewhere elsewhere = 8 [json_name = "elsewhere"];</code>
+   * @return The elsewhere.
+   */
+  dev.agentmesh.gen.agentmesh.v1.PresenceElsewhere getElsewhere();
+
   public dev.agentmesh.gen.agentmesh.v1.SubscribeEventsResponse.FrameCase getFrameCase();
 }

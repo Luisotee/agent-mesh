@@ -1609,6 +1609,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.SubscribeEventsRequest.cursor":                  "Resume after this cursor; unset starts from a snapshot.",
 	"agentmesh.v1.SubscribeEventsRequest.run_id":                  "Only this run's events; empty means all.",
 	"agentmesh.v1.SubscribeEventsResponse.activity":               "What an agent is doing now. Ephemeral: never stored, never replayed after a resume, and skipped (not a reason to drop the subscriber) when the subscriber is behind. A state change is an Event, as before.",
+	"agentmesh.v1.SubscribeEventsResponse.elsewhere":              "Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.",
 	"agentmesh.v1.SubscribeEventsResponse.end":                    "The stream ends on purpose (the daemon is shutting down); reconnect from the last cursor.",
 	"agentmesh.v1.SubscribeEventsResponse.resumed":                "The cursor was resumed: the events that follow come after it.",
 	"agentmesh.v1.SubscribeEventsResponse.shell":                  "A project shell opened or ended (`OpenShell`, a shell's own exit, `CloseShell`). Sent to the live subscribers of a device's token only; ephemeral, like `activity`: a client lists the shells (`ListShells`) when it connects.",

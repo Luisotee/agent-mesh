@@ -4279,7 +4279,15 @@ message SubscribeEventsResponse {
     // A project shell opened or ended (`OpenShell`, a shell's own exit, `CloseShell`). Sent to the live subscribers of a
     // device's token only; ephemeral, like `activity`: a client lists the shells (`ListShells`) when it connects.
     ShellChange shell = 7;
+    // Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+    // (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+    // that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+    PresenceElsewhere elsewhere = 8;
   }
+}
+
+message PresenceElsewhere {
+  bool present = 1;
 }
 
 // A project shell opened (`closed` unset: `shell` is it) or ended and forgotten by the host (`closed`).

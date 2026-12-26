@@ -84,15 +84,17 @@ func (p *pusher) elsewhere(device string) bool {
 	return false
 }
 
-// holds says whether a push to this device waits for now.
-func (p *pusher) holds(device string, pl pushPayload) bool {
-	if pl.Seq == 0 || pl.Kind == "test" || pl.Kind == pushKindCancel {
-		return false
-	}
+// someoneElsewhere is what a device's live stream is told: its own notifications wait as its pushes do.
+func (p *pusher) someoneElsewhere(device string) bool {
 	p.holdMu.Lock()
 	there := p.elsewhere(device)
 	p.holdMu.Unlock()
 	return there && !p.phoneWhenPresent()
+}
+
+// holds says whether a push to this device waits for now.
+func (p *pusher) holds(device string, pl pushPayload) bool {
+	return pl.Seq != 0 && pl.Kind != "test" && pl.Kind != pushKindCancel && p.someoneElsewhere(device)
 }
 
 func (p *pusher) phoneWhenPresent() bool {
@@ -173,20 +175,19 @@ func (p *pusher) review() {
 		}
 		return false
 	})
-	if len(p.held) > 0 {
-		for _, until := range p.present {
-			soonest(until)
-		}
+	for _, until := range p.present {
+		soonest(until)
 	}
 	if p.timer != nil {
 		p.timer.Stop()
 		p.timer = nil
 	}
-	// No timer while nothing is held: idle costs nothing.
+	// No timer while nobody is at a computer: idle costs nothing.
 	if !next.IsZero() {
 		p.timer = time.AfterFunc(next.Sub(now)+time.Millisecond, p.review)
 	}
 	p.holdMu.Unlock()
+	p.d.bus.PresenceChanged()
 	slices.SortStableFunc(due, func(a, b heldPush) int {
 		if x, y := asksUser(a.pl.Kind), asksUser(b.pl.Kind); x != y {
 			if x {

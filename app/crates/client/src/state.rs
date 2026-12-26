@@ -299,7 +299,7 @@ impl HostState {
             }),
             Frame::Shell(c) => self.shell_changed(c),
             Frame::Event(e) => self.event(e),
-            Frame::View(_) | Frame::End(_) => {}
+            Frame::View(_) | Frame::Elsewhere(_) | Frame::End(_) => {}
         }
     }
 

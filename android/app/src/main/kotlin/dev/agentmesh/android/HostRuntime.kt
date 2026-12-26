@@ -113,6 +113,14 @@ class HostRuntime(
     /** What just happened that the user may want to know: live events only (see [noticeFor]). */
     val notices: SharedFlow<Notice> get() = _notices
 
+    /** Whether a person is at a computer, as the host says: this phone's own notifications of it wait, as its pushes do. */
+    @Volatile var elsewhere = false
+        private set
+    private val _left = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Nobody is at a computer any more. */
+    val left: SharedFlow<Unit> get() = _left
+
     private val _marks = MutableSharedFlow<Pair<String, dev.agentmesh.gen.agentmesh.v1.ReadMarked>>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Read, cleared or seen on some device, live: the run it was, and what. */
@@ -823,6 +831,10 @@ class HostRuntime(
     override fun onFrame(frame: Frame) {
         // Straight off the frame, never stored: a reconnect would fold a state flow, and a replay must not re-ask.
         if (frame.hasView()) _viewAsks.tryEmit(frame.view)
+        if (frame.hasElsewhere()) {
+            elsewhere = frame.elsewhere.present
+            if (!elsewhere) _left.tryEmit(Unit)
+        }
         if (frame.hasEvent()) {
             val s = _state.value
             noticeFor(frame.event, now(), s.clockSkewMs)?.let { _notices.tryEmit(it) }

@@ -9353,7 +9353,7 @@ pub struct SubscribeEventsRequest {
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SubscribeEventsResponse {
-    #[prost(oneof = "subscribe_events_response::Frame", tags = "1, 2, 3, 4, 5, 6, 7")]
+    #[prost(oneof = "subscribe_events_response::Frame", tags = "1, 2, 3, 4, 5, 6, 7, 8")]
     pub frame: ::core::option::Option<subscribe_events_response::Frame>,
 }
 /// Nested message and enum types in `SubscribeEventsResponse`.
@@ -9383,7 +9383,17 @@ pub mod subscribe_events_response {
         /// device's token only; ephemeral, like `activity`: a client lists the shells (`ListShells`) when it connects.
         #[prost(message, tag = "7")]
         Shell(super::ShellChange),
+        /// Whether a person is at a computer other than the subscriber, so that a phone can wait with its notifications
+        /// (`SetPresence`; never with `app.notify.phone_when_present` on). Sent to the live subscribers of a device's token
+        /// that asked for `activity`: once after the snapshot or `resumed`, then at each change. Ephemeral, like `activity`.
+        #[prost(message, tag = "8")]
+        Elsewhere(super::PresenceElsewhere),
     }
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PresenceElsewhere {
+    #[prost(bool, tag = "1")]
+    pub present: bool,
 }
 /// A project shell opened (`closed` unset: `shell` is it) or ended and forgotten by the host (`closed`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

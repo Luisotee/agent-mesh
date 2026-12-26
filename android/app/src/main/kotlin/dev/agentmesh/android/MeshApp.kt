@@ -1,5 +1,8 @@
 package dev.agentmesh.android
 
+import kotlinx.coroutines.delay
+import dev.agentmesh.android.derive.waitingFor
+import dev.agentmesh.android.notify.NoticeKind
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
@@ -51,6 +54,12 @@ data class ViewAsk(val hostId: String, val request: ViewRequest)
  * is in front (a foreground service for the background comes with notifications). The connection hints
  * (the app came to the foreground, a network came up) go to every host.
  */
+/** What asks something of the user, which stays until it is dealt with. */
+private val ASK_KINDS = setOf(NoticeKind.Plan, NoticeKind.Question, NoticeKind.Input)
+
+/** How long a question nobody saw waits for the person at the computer (the host's own cap on a push). */
+private const val HELD_ASKS_MS = 10 * 60_000L
+
 class AppContainer(
     context: Context,
     secrets: dev.agentmesh.android.hosts.SecretBox,
@@ -159,7 +168,9 @@ class AppContainer(
     private fun watchNotices(rt: HostRuntime) {
         noticeJobs[rt.hostId] = scope.launch {
             kotlinx.coroutines.coroutineScope {
-                launch { rt.notices.collect { n -> show(rt.hostId, n) } }
+                // While someone is at a computer, what the stream tells waits; a push is the host's to hold.
+                launch { rt.notices.collect { n -> if (rt.elsewhere && !inFront()) hold(rt.hostId, n) else show(rt.hostId, n) } }
+                launch { rt.left.collect { release(rt.hostId) } }
                 launch { rt.marks.collect { (run, mark) -> withdraw(rt, run, mark) } }
                 launch { rt.viewAsks.collect { viewAsk.value = ViewAsk(rt.hostId, it) } }
             }
@@ -174,6 +185,32 @@ class AppContainer(
         notifier.withdraw(rt.hostId) { seq, agent, asks ->
             seq in seen || seq in read || (!asks && run.isNotEmpty() && seq <= mark.seq && agents[agent]?.runId == run)
         }
+    }
+
+    /** The notices kept back while someone is at a computer, by host and number. */
+    private val heldBack = HashMap<String, LinkedHashMap<Long, Notice>>()
+
+    private fun hold(hostId: String, n: Notice) {
+        synchronized(heldBack) { heldBack.getOrPut(hostId) { LinkedHashMap() }[n.seq] = n }
+        // A question left unseen this long comes after all.
+        if (n.kind in ASK_KINDS) scope.launch {
+            delay(HELD_ASKS_MS)
+            release(hostId, n.seq)
+        }
+    }
+
+    /** Posts what was kept back and still waits or is unread, questions first; [only] one of them. */
+    private fun release(hostId: String, only: Long? = null) {
+        val due = synchronized(heldBack) {
+            val held = heldBack[hostId] ?: return
+            if (only == null) held.values.toList().also { held.clear() } else listOfNotNull(held.remove(only))
+        }
+        val s = _runtimes.value[hostId]?.state?.value ?: return
+        val asking = waitingFor(s).mapTo(HashSet()) { it.agent.id }
+        val unread = s.unread?.mapTo(HashSet()) { it.seq }
+        due.filter { if (it.kind in ASK_KINDS) it.agentId in asking else unread == null || it.seq in unread }
+            .sortedWith(compareBy({ it.kind !in ASK_KINDS }, { it.seq }))
+            .forEach { show(hostId, Notice(it.kind, it.title, it.body, it.agentId, it.tab, it.seq, held = true)) }
     }
 
     /** Posts a notice unless the user is looking at that agent now. */

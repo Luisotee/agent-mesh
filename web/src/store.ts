@@ -85,6 +85,8 @@ export interface HostState {
   activityRead?: bigint
   /** The notices the host keeps unread, oldest first; none from a host that doesn't keep the list, where what was read or cleared here is in `hidden`. */
   unread?: ActivityItem[]
+  /** A person is at a computer other than this device (live only). */
+  elsewhere?: boolean
   hidden?: Record<string, true>
   /** The settings the user or the Operator changed, oldest first, at most `MAX_CHANGES`. */
   changes: SettingChange[]
@@ -214,6 +216,8 @@ export function applyFrame(s: HostState, frame: Frame): HostState {
       const { agentId, detail, time } = frame.value
       return withAgent(s, agentId, (a) => (a.state === AgentState.WORKING ? { ...a, stateDetail: detail, lastActivity: time ?? a.lastActivity } : a))
     }
+    case 'elsewhere':
+      return { ...s, elsewhere: frame.value.present }
     case 'event':
       return applyEvent(s, frame.value)
     default:

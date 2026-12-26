@@ -106,7 +106,9 @@ export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 's
         // The host marks the notices that notify (its `app.notify.*` settings); this only shows them.
         const n = noticeFor(f.value, Date.now(), before.clockSkewMs)
         const raw = f.value.payload.case === 'userNotice' ? f.value.payload.value : undefined
-        if (n && raw && !hooks?.told(info.id, raw, f.value.seq, appPrefs(before.settings).notifySound)) {
+        // A phone's browser stays quiet while someone is at a computer: the host's push tells them once they leave.
+        const waits = before.elsewhere && window.matchMedia?.('(pointer: coarse)').matches // lang:ok: a media query
+        if (n && raw && !hooks?.told(info.id, raw, f.value.seq, appPrefs(before.settings).notifySound) && !waits) {
           api.shell.notify({ tag: `${info.id}:${n.tag}`, title: tr(n.title), body: tr(n.body), sound: appPrefs(before.settings).notifySound, hostId: info.id, agentId: n.agentId, tab: n.tab })
         }
       }
