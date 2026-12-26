@@ -31,6 +31,7 @@ mod palette;
 mod pan;
 mod parts;
 mod picker;
+mod picture;
 mod place;
 mod projects;
 mod rail;
@@ -87,7 +88,18 @@ fn without_software_vulkan() {
     }
 }
 
+/// glibc gives a large block back to the system when it is freed, but takes ever larger ones for small after the first is: once a
+/// picture was decoded, nothing up to its size went back, and a day's use held 300 MB of free memory. A size set by hand stays.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[allow(unsafe_code)]
+fn give_memory_back() {
+    // SAFETY: called first thing, before any other thread runs.
+    unsafe { libc::mallopt(libc::M_MMAP_THRESHOLD, 256 << 10) };
+}
+
 fn main() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    give_memory_back();
     // The Electron app's updater starts the AppImage it just put in its own place, and waits for it to end.
     if std::env::var_os("APPIMAGE_EXIT_AFTER_INSTALL").is_some() {
         return;

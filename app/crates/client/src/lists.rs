@@ -712,7 +712,7 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
 /// What was last said of the agent's work: the task it was given, or its `done` or `failed` on it.
 fn last_of<'a>(s: &'a HostState, a: &Agent) -> Option<&'a Message> {
     let run = s.messages.get(&a.run_id)?;
-    run.list.values().rev().map(|m| &**m).find(|m| match m.r#type() {
+    run.list.values().rev().map(|m| &m.head).find(|m| match m.r#type() {
         MessageType::Task => m.to_id == a.id,
         MessageType::Done | MessageType::Failed => m.from.as_ref().is_some_and(|f| f.id == a.id),
         _ => false,

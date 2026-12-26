@@ -3,9 +3,13 @@
 //! that part changed.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::io::{Read as _, Write as _};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use flate2::Compression;
+use flate2::read::DeflateDecoder;
+use flate2::write::DeflateEncoder;
 use prost_types::Timestamp;
 
 use crate::en;
@@ -89,12 +93,52 @@ impl MessageKey {
 /// How many of the messages just sent are kept.
 const MAX_SENT: usize = 16;
 
+/// A message as a run's list holds it: a long text is packed, and `head` has only its beginning. A day's runs hold tens of
+/// megabytes of texts, and a list or a note shows the first line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Held {
+    pub head: Message,
+    packed: Option<Box<[u8]>>,
+}
+
+/// A longer text is packed.
+const PACK_OVER: usize = 1024;
+/// How much of a packed text stays readable.
+const HEAD: usize = 512;
+
+impl Held {
+    fn new(mut message: Message) -> Self {
+        let mut packed = None;
+        if message.body.len() > PACK_OVER {
+            let mut to = DeflateEncoder::new(Vec::new(), Compression::fast());
+            if let Ok(bytes) = to.write_all(message.body.as_bytes()).and_then(|()| to.finish()) {
+                packed = Some(bytes.into_boxed_slice());
+                // A first line longer than this is cut wherever one shows.
+                message.body = message.body[..message.body.floor_char_boundary(HEAD)].to_owned();
+            }
+        }
+        Self { head: message, packed }
+    }
+
+    /// The message with its whole text.
+    pub fn whole(&self) -> Message {
+        let mut message = self.head.clone();
+        if let Some(packed) = &self.packed {
+            let mut body = String::new();
+            if DeflateDecoder::new(&packed[..]).read_to_string(&mut body).is_ok() {
+                message.body = body;
+            }
+        }
+        message
+    }
+}
+
 /// A run's messages as far as they are known.
 #[derive(Clone, Debug, Default)]
 pub struct RunMessages {
     pub load: Load,
     /// Oldest first.
-    pub list: Arc<BTreeMap<MessageKey, Arc<Message>>>,
+    pub list: Arc<BTreeMap<MessageKey, Arc<Held>>>,
 }
 
 /// One entry of the Activity list: something the host decided to tell the user.
@@ -522,7 +566,7 @@ impl HostState {
             Payload::MessageDelivered(p) => edit(&mut self.messages, &e.run_id, |r| {
                 let key = r.list.keys().rev().find(|k| k.2 == p.message_id).cloned();
                 if let Some(m) = key.and_then(|k| Arc::make_mut(&mut r.list).get_mut(&k)) {
-                    let m = Arc::make_mut(m);
+                    let m = &mut Arc::make_mut(m).head;
                     m.delivered_at = e.time.or(m.delivered_at);
                 }
             }),
@@ -792,7 +836,7 @@ impl HostState {
         let runs: BTreeSet<String> = self.agents.values().filter(|a| gone.contains(a.id.as_str())).map(|a| a.run_id.clone()).collect();
         for run in runs {
             edit(&mut self.messages, &run, |r| {
-                Arc::make_mut(&mut r.list).retain(|_, m| !gone.contains(m.to_id.as_str()) && !m.from.as_ref().is_some_and(|f| gone.contains(f.id.as_str())));
+                Arc::make_mut(&mut r.list).retain(|_, m| !gone.contains(m.head.to_id.as_str()) && !m.head.from.as_ref().is_some_and(|f| gone.contains(f.id.as_str())));
             });
         }
         retain(&mut self.agents, |id, _| !gone.contains(id));
@@ -812,7 +856,7 @@ impl HostState {
         for m in page {
             let key = MessageKey::of(&m);
             if newer || !list.contains_key(&key) {
-                list.insert(key, Arc::new(m));
+                list.insert(key, Arc::new(Held::new(m)));
             }
         }
     }

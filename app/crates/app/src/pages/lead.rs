@@ -210,7 +210,7 @@ impl View {
         }
         if let Some(messages) = state.messages.get(&o.run_id) {
             // Kept oldest first.
-            let list: Vec<_> = messages.list.values().rev().collect();
+            let list: Vec<_> = messages.list.values().rev().map(|m| &m.head).collect();
             let rows: Vec<AnyElement> = list
                 .iter()
                 .take(SHOWN)

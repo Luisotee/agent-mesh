@@ -14,6 +14,7 @@ use gpui_kit::*;
 
 use crate::pages::kit;
 use crate::parts::{self, Tip as _};
+use crate::right::Side;
 use crate::shell::Shell;
 use crate::theme::{MONO, Rail};
 
@@ -32,6 +33,32 @@ pub struct FileDiff {
     view: Option<Entity<DiffState>>,
     /// Why there is none, or what is left out of it.
     note: String,
+}
+
+/// A diff's text as the panel draws it; `None` when it is empty or can't be read.
+fn laid_out(text: &str, cx: &mut App) -> Option<Entity<DiffState>> {
+    let files = DiffFile::parse_with(text, DiffParseOptions::new().truncated_hunks(true)).ok().filter(|_| !text.is_empty())?;
+    Some(cx.new(|cx| DiffState::new(files, cx)))
+}
+
+impl Side {
+    pub(super) fn is_laid_out(&self) -> bool {
+        self.diff.as_ref().is_some_and(|d| d.view.is_some())
+    }
+
+    /// Keeps only the diff's text.
+    pub(super) fn fold_diff(&mut self) {
+        if let Some(diff) = &mut self.diff {
+            diff.view = None;
+        }
+    }
+
+    /// Lays a folded diff out again.
+    pub(super) fn lay_out(&mut self, cx: &mut App) {
+        if let Some(diff) = self.diff.as_mut().filter(|d| d.view.is_none()) {
+            diff.view = laid_out(&diff.text, cx);
+        }
+    }
 }
 
 /// What the panel shows now: the agents with changes, the picked one and its picked file.
@@ -150,17 +177,10 @@ impl Shell {
         if side.diff.as_ref().is_some_and(|d| d.of == of && d.text == text && d.note == note) {
             return;
         }
-        let view = if text.is_empty() {
-            None
-        } else {
-            match DiffFile::parse_with(&text, DiffParseOptions::new().truncated_hunks(true)) {
-                Ok(files) => Some(cx.new(|cx| DiffState::new(files, cx))),
-                Err(_) => {
-                    note = t!("This diff can't be drawn: open it in the editor").to_owned();
-                    None
-                }
-            }
-        };
+        let view = laid_out(&text, cx);
+        if view.is_none() && !text.is_empty() {
+            note = t!("This diff can't be drawn: open it in the editor").to_owned();
+        }
         side.diff = Some(FileDiff { of, text, view, note });
         cx.notify();
     }
