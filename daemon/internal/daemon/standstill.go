@@ -270,12 +270,17 @@ func (d *Daemon) noticeStopped(ctx context.Context, a *v1.Agent) {
 
 // ── a lead that waits on the user ──
 
+// standstillEvery is how often at most the leads are looked at: what they are told of is minutes old, and each look reads
+// a run's agents and asks.
+const standstillEvery = 30 * time.Second
+
 // leadsStandstill rings the idle lead of each open run that waits on the user, or on nothing.
 func (d *Daemon) leadsStandstill(ctx context.Context, r store.Reader) {
 	after := d.standingAfter(r)
-	if after <= 0 {
+	if after <= 0 || d.now().Sub(d.standstillAt) < min(standstillEvery, after/10) {
 		return
 	}
+	d.standstillAt = d.now()
 	runs, err := r.ListRuns(false)
 	if err != nil {
 		return

@@ -109,7 +109,7 @@ func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env m
 		claudeaiSkills = claude.ClaudeAISkills
 	}
 
-	mode, mcpLoaded, mcpCut, err := d.mcpLoad(r, a, env, nil)
+	mode, mcpLoaded, mcpCut, err := d.mcpLoad(r, a, env)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +171,7 @@ func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env m
 
 // mcpLoad is the MCP side of a lean launch: the mode it runs in (`inherit` with `mcp_all` or a named connector,
 // else `repo` or `none`) and which of the user's servers it loads and cuts, sorted.
-func (d *Daemon) mcpLoad(r store.Reader, a *v1.Agent, env map[string]string, cache map[string]map[string]any) (mode string, loaded, cut []string, err error) {
+func (d *Daemon) mcpLoad(r store.Reader, a *v1.Agent, env map[string]string) (mode string, loaded, cut []string, err error) {
 	mode, err = d.settingString(r, "claude.mcp")
 	if err != nil {
 		return "", nil, nil, err
@@ -181,7 +181,7 @@ func (d *Daemon) mcpLoad(r store.Reader, a *v1.Agent, env map[string]string, cac
 	} else if mode != claude.MCPNone && mode != claude.MCPInherit {
 		mode = claude.MCPRepo
 	}
-	known := claude.KnownMCPServersOf(env, a.Repo, a.Peer, cache)
+	known := claude.KnownMCPServersOf(env, a.Repo, a.Peer)
 	if mode == claude.MCPInherit {
 		for n := range known {
 			loaded = append(loaded, n)
@@ -340,7 +340,7 @@ func ownMCPServers(a *v1.Agent, env map[string]string) []string {
 // mcpToolsResponse is `mesh tools` for a non-Claude session: no lean tool list, but the MCP servers its
 // launch loaded and cut, and what was added back.
 func (d *Daemon) mcpToolsResponse(r store.Reader, a *v1.Agent) (*v1.ListToolsResponse, error) {
-	mode, loaded, cut, err := d.mcpLoad(r, a, d.agentEnvR(r, a, ""), nil)
+	mode, loaded, cut, err := d.mcpLoad(r, a, d.agentEnvR(r, a, ""))
 	if err != nil {
 		return nil, err
 	}
@@ -507,7 +507,7 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 			if a.SessionId == "" {
 				return failedPrecondition("%s never reported a conversation id yet, so it cannot be reopened", a.Name)
 			}
-			_, _, cut, cerr := d.mcpLoad(tx.Reader, a, d.agentEnvR(tx.Reader, a, ""), nil)
+			_, _, cut, cerr := d.mcpLoad(tx.Reader, a, d.agentEnvR(tx.Reader, a, ""))
 			if cerr != nil {
 				return cerr
 			}

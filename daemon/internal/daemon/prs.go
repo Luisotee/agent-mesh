@@ -1011,24 +1011,35 @@ func workEvidence(ctx context.Context, a *v1.Agent) *v1.WorkEvidence {
 	if a.Repo != "" && a.Branch != "" {
 		if tip, err := gitRO(ctx, a.Repo, "rev-parse", "--verify", "refs/heads/"+a.Branch); err == nil {
 			if a.BaseCommit != "" {
-				if n, err := gitRO(ctx, a.Repo, "rev-list", "--count", a.BaseCommit+".."+tip); err == nil {
-					if c, err := strconv.Atoi(n); err == nil {
-						ev.Commits, ev.HasCommits = int32Clamped(c), true
-					}
-				}
+				ev.Commits, ev.HasCommits = commitsPast(ctx, a.Repo, a.BaseCommit, tip)
 			}
 			up, err := gitRO(ctx, a.Repo, "rev-parse", "--verify", a.Branch+"@{upstream}")
 			ev.Pushed, ev.HasPushed = err == nil && up == tip, true // no upstream: not pushed
 		}
 	}
 	if a.Worktree != "" {
-		if st, err := os.Stat(a.Worktree); err == nil && st.IsDir() {
-			if out, err := gitRO(ctx, a.Worktree, "status", "--porcelain"); err == nil {
-				ev.Dirty, ev.HasDirty = out != "", true
-			}
-		}
+		ev.Dirty, ev.HasDirty = worktreeDirty(ctx, a.Worktree)
 	}
 	return ev
+}
+
+// commitsPast counts the commits of tip that base has not; false when it can't be told.
+func commitsPast(ctx context.Context, repo, base, tip string) (int32, bool) {
+	n, err := gitRO(ctx, repo, "rev-list", "--count", base+".."+tip)
+	if err != nil {
+		return 0, false
+	}
+	c, err := strconv.Atoi(n)
+	return int32Clamped(c), err == nil
+}
+
+// worktreeDirty says whether a worktree has uncommitted changes; known is false when it is gone or can't be read.
+func worktreeDirty(ctx context.Context, dir string) (dirty, known bool) {
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return false, false
+	}
+	out, err := gitRO(ctx, dir, "status", "--porcelain")
+	return out != "", err == nil
 }
 
 // evidenceText is the evidence as `its work: …` parts: "3 commit(s) past its base", "not pushed", "worktree dirty".
@@ -1124,6 +1135,7 @@ func (d *Daemon) pullRequests(ctx, ghCtx context.Context, r store.Reader, runID 
 	d.refreshAll(ctx, ghCtx, agents, force)
 	r = r.WithMessageCache() // every worker the run ever had is judged by its last report, and the apps ask every minute
 	reviewing := reviewingPRs(r, runID)
+	evidence := d.newEvidenceReader(force)
 	var out []*v1.AgentPullRequests
 	for _, a := range agents {
 		if !ownsPRs(a) {
@@ -1150,7 +1162,7 @@ func (d *Daemon) pullRequests(ctx, ghCtx context.Context, r store.Reader, runID 
 		}
 		done := rep != nil && rep.Type == v1.MessageType_MESSAGE_TYPE_DONE
 		if localPRs(a) && (done || len(prs) == 0) {
-			row.Evidence = workEvidence(ctx, a) // a mirror's worktree is on its host: nothing to measure here
+			row.Evidence = evidence.of(ctx, a) // a mirror's worktree is on its host: nothing to measure here
 		}
 		if done { // before it, an open PR with no round yet is no news (reviewWord)
 			row.Reviews = d.reviewWord(ctx, r, a)

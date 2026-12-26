@@ -879,7 +879,7 @@ func (d *Daemon) openCodeStalled(ctx context.Context, a *v1.Agent, info opencode
 	r := d.store.Read(ctx)
 	// A declared wait is the agent saying it waits on something long (a gate queue, a test suite): the reply is not
 	// a stalled stream.
-	if w := d.messageWait(ctx, r, a, nil); w.GetKind() == v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED {
+	if w := d.messageWait(ctx, r, a, nil, nil); w.GetKind() == v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED {
 		return
 	}
 	after := d.openCodeStallAfter(r)

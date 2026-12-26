@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -671,23 +672,13 @@ func (t *Tx) DeleteAgent(id string) error {
 	return err
 }
 
-// AgentsWithUndelivered lists the agents that have loud (non-quiet) messages whose doorbell hasn't rung.
-func (r Reader) AgentsWithUndelivered() ([]string, error) {
-	msgs, err := scanAll(r, `SELECT data FROM messages WHERE delivered_at IS NULL AND read_at IS NULL
-		ORDER BY created_at, id`, nil, func() *v1.Message { return &v1.Message{} })
-	if err != nil {
-		return nil, err
-	}
-	seen := map[string]bool{}
-	var out []string
-	for _, m := range msgs {
-		if m.Quiet || seen[m.ToId] {
-			continue
-		}
-		seen[m.ToId] = true
-		out = append(out, m.ToId)
-	}
-	return out, nil
+// AgentsWithUndelivered lists the agents that have messages whose doorbell hasn't rung, quiet ones too, the longest
+// waiting first.
+func (r Reader) AgentsWithUndelivered() ([]*v1.Agent, error) {
+	// The index is named: grouping alone makes SQLite walk every message by its recipient.
+	return scanAll(r, `SELECT a.data FROM (SELECT to_id, MIN(created_at) AS at FROM messages INDEXED BY messages_undelivered
+		WHERE delivered_at IS NULL AND read_at IS NULL GROUP BY to_id) m JOIN agents a ON a.id = m.to_id
+		ORDER BY m.at`, nil, func() *v1.Agent { return &v1.Agent{} })
 }
 
 // AgentByTerminal returns the agent running in a terminal.
@@ -839,6 +830,24 @@ func (t *Tx) ClearWaiting(fromID, msgID string) error {
 func (r Reader) Waiting(toID string) ([]*v1.Message, error) {
 	return scanAll(r, `SELECT m.data FROM waiting w JOIN messages m ON m.id = w.message_id WHERE w.to_id = ?
 		ORDER BY w.created_at, w.message_id`, []any{toID}, func() *v1.Message { return &v1.Message{} })
+}
+
+// WaitingIDs is the ids of Waiting's messages.
+func (r Reader) WaitingIDs(toID string) ([]string, error) {
+	rows, err := r.q.QueryContext(r.ctx, `SELECT message_id FROM waiting WHERE to_id = ?`, toID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 // WaitingFrom returns the plans and questions an agent sent that no answer has followed, oldest first.
@@ -1162,10 +1171,16 @@ func (t *Tx) PutMutation(actorID, id, procedure string, response []byte) error {
 }
 
 // PruneMutations forgets applied writes: hook reports (`hook-` ids, two per tool call, retried only within
-// minutes) older than hookBefore, any other older than before. It returns how many rows went.
-func (t *Tx) PruneMutations(hookBefore, before time.Time) (int64, error) {
-	res, err := t.tx.ExecContext(t.ctx, `DELETE FROM mutations WHERE created_at < ? OR (id LIKE 'hook-%' AND created_at < ?)`,
-		nanos(before), nanos(hookBefore))
+// minutes) and the calls of `short` (procedures) older than shortBefore, any other older than before. It returns how many
+// rows went.
+func (t *Tx) PruneMutations(shortBefore, before time.Time, short ...string) (int64, error) {
+	names, err := json.Marshal(short)
+	if err != nil {
+		return 0, err
+	}
+	// Two ranges of mutations_created, not a scan of every stored answer.
+	res, err := t.tx.ExecContext(t.ctx, `DELETE FROM mutations WHERE created_at < ? OR (created_at < ? AND
+		(id LIKE 'hook-%' OR procedure IN (SELECT value FROM json_each(?))))`, nanos(before), nanos(shortBefore), string(names))
 	if err != nil {
 		return 0, err
 	}

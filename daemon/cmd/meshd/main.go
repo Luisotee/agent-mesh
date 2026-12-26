@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -30,7 +31,15 @@ type multi []string
 func (m *multi) String() string     { return strings.Join(*m, ",") }
 func (m *multi) Set(v string) error { *m = append(*m, v); return nil }
 
+// gcPercent is how much garbage the heap may gather before it is collected, in percent of what is in use (Go's own is 100).
+// meshd stays up for weeks beside editors and builds, and what it holds is mostly text, which costs little to mark: measured
+// on a long history, 50 took 40 MB less for 0.3 % of a core.
+const gcPercent = 50
+
 func main() {
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(gcPercent)
+	}
 	fsutil.EnsureHomeEnv()
 	// Secrets given in the environment are read and taken out of it first, before the login shell, git, gh or
 	// anything else meshd starts could inherit them, whether or not the flag that uses them is on.
