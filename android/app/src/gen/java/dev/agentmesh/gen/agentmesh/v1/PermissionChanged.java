@@ -26,6 +26,7 @@ public  final class PermissionChanged extends
     tool_ = "";
     summary_ = "";
   }
+  private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
   private java.lang.String id_;
   /**
@@ -334,6 +335,73 @@ public  final class PermissionChanged extends
     checkByteStringIsUtf8(value);
     summary_ = value.toStringUtf8();
 
+  }
+
+  public static final int ANSWER_FIELD_NUMBER = 6;
+  private dev.agentmesh.gen.agentmesh.v1.PermissionAnswer answer_;
+  /**
+   * <pre>
+   * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+   */
+  @java.lang.Override
+  public boolean hasAnswer() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <pre>
+   * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.PermissionAnswer getAnswer() {
+    return answer_ == null ? dev.agentmesh.gen.agentmesh.v1.PermissionAnswer.getDefaultInstance() : answer_;
+  }
+  /**
+   * <pre>
+   * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+   */
+  private void setAnswer(dev.agentmesh.gen.agentmesh.v1.PermissionAnswer value) {
+    java.util.Objects.requireNonNull(value);
+    answer_ = value;
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeAnswer(dev.agentmesh.gen.agentmesh.v1.PermissionAnswer value) {
+    java.util.Objects.requireNonNull(value);
+    if (answer_ != null &&
+        answer_ != dev.agentmesh.gen.agentmesh.v1.PermissionAnswer.getDefaultInstance()) {
+      answer_ =
+        dev.agentmesh.gen.agentmesh.v1.PermissionAnswer.newBuilder(answer_).mergeFrom(value).buildPartial();
+    } else {
+      answer_ = value;
+    }
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+   */
+  private void clearAnswer() {
+    answer_ = null;
+    bitField0_ = (bitField0_ & ~0x00000001);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.PermissionChanged parseFrom(
@@ -758,6 +826,77 @@ public  final class PermissionChanged extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+     */
+    @java.lang.Override
+    public boolean hasAnswer() {
+      return instance.hasAnswer();
+    }
+    /**
+     * <pre>
+     * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.PermissionAnswer getAnswer() {
+      return instance.getAnswer();
+    }
+    /**
+     * <pre>
+     * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+     */
+    public Builder setAnswer(dev.agentmesh.gen.agentmesh.v1.PermissionAnswer value) {
+      copyOnWrite();
+      instance.setAnswer(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+     */
+    public Builder setAnswer(
+        dev.agentmesh.gen.agentmesh.v1.PermissionAnswer.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAnswer(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+     */
+    public Builder mergeAnswer(dev.agentmesh.gen.agentmesh.v1.PermissionAnswer value) {
+      copyOnWrite();
+      instance.mergeAnswer(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.PermissionAnswer answer = 6 [json_name = "answer"];</code>
+     */
+    public Builder clearAnswer() {  copyOnWrite();
+      instance.clearAnswer();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.PermissionChanged)
   }
   @java.lang.Override
@@ -774,15 +913,17 @@ public  final class PermissionChanged extends
       }
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
+            "bitField0_",
             "id_",
             "agentName_",
             "state_",
             "tool_",
             "summary_",
+            "answer_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\u0208";
+              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u1009\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

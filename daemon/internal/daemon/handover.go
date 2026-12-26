@@ -936,7 +936,7 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 		return nil, failedPrecondition("%s", why)
 	}
 	if !d.installed(target) {
-		return nil, failedPrecondition("%s is not installed on this host: install it, then try again", target)
+		return nil, failedPrecondition("%s", notInstalled(target))
 	}
 	wasStopped := stopped(pred)
 	if !wasStopped && !atPrompt(pred.State) {

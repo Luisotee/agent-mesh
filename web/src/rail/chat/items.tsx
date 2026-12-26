@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, Copy, FileText, MessageCircleQuestionMark, Paperclip, Undo2, Wrench } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, Copy, FileText, MessageCircleQuestionMark, Paperclip, Undo2, Wrench, X } from 'lucide-react'
 import { Fragment, memo, useEffect, useState, type ReactNode } from 'react'
 import { fetchThumb, isImagePath, shownName, splitImages, thumbs } from '@/attachments'
 import { Markdown } from '@/components/markdown'
@@ -6,7 +6,7 @@ import { RowContextMenu } from '@/components/ui/menu'
 import { useApp } from '@/context'
 import { MESSAGE_LABEL } from '@/derive'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
-import type { Message } from '@/gen/agentmesh/v1/types_pb'
+import type { Message, PermissionAnswer } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { answersFromResult } from '@/prompts'
@@ -18,7 +18,7 @@ import { t, tn, tr } from '@/lang'
 /** The parts of a conversation: what was said, and in one quiet line what was done between. */
 
 type Said = Extract<Block, { kind: 'user' | 'assistant' }>
-type Quiet = Exclude<Item, Said | { kind: 'output' } | { kind: 'asked' }>
+type Quiet = Exclude<Item, Said | { kind: 'output' } | { kind: 'asked' } | { kind: 'answer' }>
 
 const isDevice = (m: Message) => m.from?.class === ActorClass.DEVICE
 
@@ -26,7 +26,7 @@ const isDevice = (m: Message) => m.from?.class === ActorClass.DEVICE
 export function group(items: Item[]): (Item | { kind: 'quiet'; id: string; items: Quiet[] })[] {
   const out: ReturnType<typeof group> = []
   for (const i of items) {
-    if (i.kind === 'user' || i.kind === 'assistant' || i.kind === 'output' || i.kind === 'asked' || (i.kind === 'message' && isDevice(i.message))) {
+    if (i.kind === 'user' || i.kind === 'assistant' || i.kind === 'output' || i.kind === 'asked' || i.kind === 'answer' || (i.kind === 'message' && isDevice(i.message))) {
       out.push(i)
       continue
     }
@@ -99,6 +99,8 @@ export const ItemView = memo(
         )
       case 'output':
         return <pre className={cn('max-h-64 overflow-auto rounded-xl bg-term px-3.5 py-2.5 font-mono text-[13px] whitespace-pre-wrap md:ml-[45px]', item.entry.isError ? 'text-destructive' : 'text-muted-foreground')}>{item.entry.text}</pre>
+      case 'answer':
+        return <Answered a={item.answer} />
       case 'asked':
         return <Asked call={item.call} waiting={waiting} />
       case 'quiet':
@@ -114,7 +116,40 @@ function sameItem(a: ReturnType<typeof group>[number], b: ReturnType<typeof grou
   if (a === b) return true
   if (a.kind === 'quiet' && b.kind === 'quiet') return a.items.length === b.items.length && a.items.every((x, i) => sameItem(x, b.items[i]!))
   if (a.kind === 'message' && b.kind === 'message') return a.message === b.message
+  if (a.kind === 'answer' || b.kind === 'answer') return a.kind === 'answer' && b.kind === 'answer' && a.answer.id === b.answer.id
   return a.kind !== 'quiet' && a.kind !== 'message' && b.kind !== 'quiet' && b.kind !== 'message' && sameBlock(a, b)
+}
+
+/** What the app's own deny sends when nothing was typed: not the user's words, so it is not shown as their reason. */
+const NO_REASON = 'The user said no.'
+
+/** The line a permission card leaves: who allowed or denied what, with the command it was about. */
+function answerHead(a: PermissionAnswer): string {
+  const allow = a.decision === 'allow'
+  const name = a.agentName
+  const you = a.by?.class === ActorClass.DEVICE
+  if (a.kind === 'question') return you ? t('You answered {name}', { name }) : t('The lead answered {name}', { name })
+  if (a.kind === 'plan') {
+    if (allow) return you ? t('You approved {name}’s plan', { name }) : t('The lead approved {name}’s plan', { name })
+    return you ? t('You sent {name}’s plan back', { name }) : t('The lead sent {name}’s plan back', { name })
+  }
+  if (allow) return you ? t('You allowed {name}', { name }) : t('The lead allowed {name}', { name })
+  return you ? t('You denied {name}', { name }) : t('The lead denied {name}', { name })
+}
+
+function Answered({ a }: { a: PermissionAnswer }) {
+  const Icon = a.kind === 'question' ? MessageCircleQuestionMark : a.decision === 'allow' ? Check : X
+  const reason = a.reason === NO_REASON ? '' : a.reason
+  return (
+    <p className="flex gap-2.5 text-[13px] leading-5 text-muted-foreground md:ml-[45px]">
+      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <span className="font-semibold text-foreground">{answerHead(a)}</span>
+        {a.summary && <>: <span className={a.kind === 'tool' ? 'font-mono text-[12px]' : undefined}>{a.summary}</span></>}
+        {reason && <span className="block">{a.kind === 'question' ? reason : t('“{reason}”', { reason })}</span>}
+      </span>
+    </p>
+  )
 }
 
 const Cut = () => <p className="text-xs text-muted-foreground">{t('Cut here. The terminal has all of it.')}</p>

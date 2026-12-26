@@ -84,6 +84,44 @@ public  final class ListPermissionsRequest extends
 
   }
 
+  public static final int ANSWERED_FIELD_NUMBER = 2;
+  private boolean answered_;
+  /**
+   * <pre>
+   * Also the answers given in `run_id` (which it then needs): its newest 500, oldest first.
+   * </pre>
+   *
+   * <code>bool answered = 2 [json_name = "answered"];</code>
+   * @return The answered.
+   */
+  @java.lang.Override
+  public boolean getAnswered() {
+    return answered_;
+  }
+  /**
+   * <pre>
+   * Also the answers given in `run_id` (which it then needs): its newest 500, oldest first.
+   * </pre>
+   *
+   * <code>bool answered = 2 [json_name = "answered"];</code>
+   * @param value The answered to set.
+   */
+  private void setAnswered(boolean value) {
+    
+    answered_ = value;
+  }
+  /**
+   * <pre>
+   * Also the answers given in `run_id` (which it then needs): its newest 500, oldest first.
+   * </pre>
+   *
+   * <code>bool answered = 2 [json_name = "answered"];</code>
+   */
+  private void clearAnswered() {
+
+    answered_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ListPermissionsRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -250,6 +288,46 @@ public  final class ListPermissionsRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Also the answers given in `run_id` (which it then needs): its newest 500, oldest first.
+     * </pre>
+     *
+     * <code>bool answered = 2 [json_name = "answered"];</code>
+     * @return The answered.
+     */
+    @java.lang.Override
+    public boolean getAnswered() {
+      return instance.getAnswered();
+    }
+    /**
+     * <pre>
+     * Also the answers given in `run_id` (which it then needs): its newest 500, oldest first.
+     * </pre>
+     *
+     * <code>bool answered = 2 [json_name = "answered"];</code>
+     * @param value The answered to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAnswered(boolean value) {
+      copyOnWrite();
+      instance.setAnswered(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Also the answers given in `run_id` (which it then needs): its newest 500, oldest first.
+     * </pre>
+     *
+     * <code>bool answered = 2 [json_name = "answered"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAnswered() {
+      copyOnWrite();
+      instance.clearAnswered();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ListPermissionsRequest)
   }
   @java.lang.Override
@@ -267,9 +345,11 @@ public  final class ListPermissionsRequest extends
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
             "runId_",
+            "answered_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u0208";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

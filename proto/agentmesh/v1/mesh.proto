@@ -5765,10 +5765,13 @@ message DecidePermissionResponse {
 message ListPermissionsRequest {
   // Only this run's (a device's default: every open run's).
   string run_id = 1;
+  // Also the answers given in `run_id` (which it then needs): its newest 500, oldest first.
+  bool answered = 2;
 }
 
 message ListPermissionsResponse {
   repeated PendingPermission permissions = 1;
+  repeated PermissionAnswer answers = 2;
 }
 
 // A permission prompt an agent's CLI is about to show, held for its parent's answer.

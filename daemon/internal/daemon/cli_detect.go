@@ -223,12 +223,17 @@ func (d *Daemon) cliUnavailableReason(kind string) string {
 		return ""
 	}
 	if !st.installed || !d.installed(kind) {
-		return fmt.Sprintf("%s is not installed on this host: install it, then try again", kind)
+		return notInstalled(kind)
 	}
 	if st.login == v1.CliLogin_CLI_LOGIN_OUT {
-		return fmt.Sprintf("%s is installed but not logged in on this host: run %s and log in, then try again", kind, binaryName(kind))
+		return fmt.Sprintf("%s is installed but not logged in on this host: run `%s` and log in, then try again", cliName(kind), binaryName(kind))
 	}
 	return ""
+}
+
+// notInstalled is why a CLI that is not there cannot start anything. The apps match on "not installed".
+func notInstalled(kind string) string {
+	return fmt.Sprintf("%s is not installed on this host: install it (command `%s`), then try again", cliName(kind), binaryName(kind))
 }
 
 // cliLoggedOut reports whether the host has proof the kind is logged out. A default pick skips it (with the

@@ -1377,6 +1377,50 @@ pub struct PermissionChanged {
     pub tool: ::prost::alloc::string::String,
     #[prost(string, tag = "5")]
     pub summary: ::prost::alloc::string::String,
+    /// Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+    #[prost(message, optional, tag = "6")]
+    pub answer: ::core::option::Option<PermissionAnswer>,
+}
+/// How a held permission prompt was answered, by a person (an app, `mesh permission`) or by the agent's parent. A prompt
+/// the daemon answered by itself (a rule, a mode) has none. Kept until its run or agent is deleted.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PermissionAnswer {
+    /// The prompt's id.
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub agent_name: ::prost::alloc::string::String,
+    /// The agent's parent: an agent that lists answers sees only its children's.
+    #[prost(string, tag = "5")]
+    pub parent_id: ::prost::alloc::string::String,
+    /// `tool`, `question`, `plan` or `elicitation`.
+    #[prost(string, tag = "6")]
+    pub kind: ::prost::alloc::string::String,
+    #[prost(string, tag = "7")]
+    pub tool: ::prost::alloc::string::String,
+    /// What was asked, cut short with credentials masked: a command or path, a question's first words, or what an MCP
+    /// server asked. Empty for a plan.
+    #[prost(string, tag = "8")]
+    pub summary: ::prost::alloc::string::String,
+    /// `allow` or `deny`.
+    #[prost(string, tag = "9")]
+    pub decision: ::prost::alloc::string::String,
+    /// What the one who answered typed: why it was denied, or a question's answers. Credentials masked. An
+    /// elicitation's values are never kept.
+    #[prost(string, tag = "10")]
+    pub reason: ::prost::alloc::string::String,
+    /// Who answered: a device (the user) or the parent agent.
+    #[prost(message, optional, tag = "11")]
+    pub by: ::core::option::Option<Actor>,
+    /// The CLI's id of the tool call (`TranscriptEntry.tool_use_id`).
+    #[prost(string, tag = "12")]
+    pub tool_use_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "13")]
+    pub at: ::core::option::Option<::prost_types::Timestamp>,
 }
 /// What the daemon decided is worth telling the user, once, by the rules in `internal/daemon/notify.go`: the apps' notifications,
 /// the phones' pushes and the apps' Activity list all follow this one event. `for_user` says the user has something to
@@ -11499,11 +11543,16 @@ pub struct ListPermissionsRequest {
     /// Only this run's (a device's default: every open run's).
     #[prost(string, tag = "1")]
     pub run_id: ::prost::alloc::string::String,
+    /// Also the answers given in `run_id` (which it then needs): its newest 500, oldest first.
+    #[prost(bool, tag = "2")]
+    pub answered: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListPermissionsResponse {
     #[prost(message, repeated, tag = "1")]
     pub permissions: ::prost::alloc::vec::Vec<PendingPermission>,
+    #[prost(message, repeated, tag = "2")]
+    pub answers: ::prost::alloc::vec::Vec<PermissionAnswer>,
 }
 /// A permission prompt an agent's CLI is about to show, held for its parent's answer.
 #[derive(Clone, PartialEq, ::prost::Message)]

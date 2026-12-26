@@ -23,4 +23,18 @@ public interface ListPermissionsResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.PendingPermission permissions = 1 [json_name = "permissions"];</code>
    */
   int getPermissionsCount();
+
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.PermissionAnswer> 
+      getAnswersList();
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.PermissionAnswer getAnswers(int index);
+  /**
+   * <code>repeated .agentmesh.v1.PermissionAnswer answers = 2 [json_name = "answers"];</code>
+   */
+  int getAnswersCount();
 }

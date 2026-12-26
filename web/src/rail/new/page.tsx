@@ -25,12 +25,14 @@ import { AUTOMATIC, NO_MORE, startLead, startWorker, type Pick } from './start'
 import { StartCard, starts } from './starts'
 import { PlaceNotes, Where, useChecked, type Picked } from './where'
 import { t, tr } from '@/lang'
+import { useAskOperator } from '../operator'
 
 /** What the host would start on, and the menus to choose something else. */
 function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pick: Pick, setPick: (p: Pick) => void) {
   const settings = useHostState(host, (s) => s.settings)
   const daemon = useHostState(host, (s) => s.daemon)
   const accounts = useHostState(host, (s) => s.accounts)
+  const askOperator = useAskOperator(host)
   const { clis, loading, load } = useModelChoices(host, { role, repo: repo || undefined })
   const up = useHostState(host, (s) => s.conn.kind === 'ready')
   useEffect(() => void (up && load()), [up, load])
@@ -47,7 +49,7 @@ function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pi
         side="top"
         onOpenChange={(o) => o && load()}
         entries={modelMenuEntries({
-          clis, loading, kind, model: pick.model, effort: pick.effort, automatic: true, accounts, account: pick.account,
+          clis, loading, kind, model: pick.model, effort: pick.effort, automatic: true, accounts, account: pick.account, onOperator: askOperator,
           onModel: (k, m) => setPick({ ...(k === kind ? pick : AUTOMATIC), kind: k, model: m, effort: keptEffort(clis.find((c) => c.kind === k), m, pick.effort) }),
           onEffort: (effort) => setPick({ ...pick, effort }),
           onAccount: (a) => setPick({ ...pick, kind, account: a }),

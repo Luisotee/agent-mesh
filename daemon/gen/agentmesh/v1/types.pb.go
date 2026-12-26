@@ -4605,8 +4605,10 @@ type PermissionChanged struct {
 	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
 	// What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
 	// the usual places of a credential masked.
-	Tool          string `protobuf:"bytes,4,opt,name=tool,proto3" json:"tool,omitempty"`
-	Summary       string `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
+	Tool    string `protobuf:"bytes,4,opt,name=tool,proto3" json:"tool,omitempty"`
+	Summary string `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
+	// Only for "allowed" and "denied": the stored answer, so a live app needs no second read. Its run is this event's.
+	Answer        *PermissionAnswer `protobuf:"bytes,6,opt,name=answer,proto3" json:"answer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4676,6 +4678,165 @@ func (x *PermissionChanged) GetSummary() string {
 	return ""
 }
 
+func (x *PermissionChanged) GetAnswer() *PermissionAnswer {
+	if x != nil {
+		return x.Answer
+	}
+	return nil
+}
+
+// How a held permission prompt was answered, by a person (an app, `mesh permission`) or by the agent's parent. A prompt
+// the daemon answered by itself (a rule, a mode) has none. Kept until its run or agent is deleted.
+type PermissionAnswer struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The prompt's id.
+	Id        string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	RunId     string `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	AgentId   string `protobuf:"bytes,3,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	AgentName string `protobuf:"bytes,4,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
+	// The agent's parent: an agent that lists answers sees only its children's.
+	ParentId string `protobuf:"bytes,5,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
+	// `tool`, `question`, `plan` or `elicitation`.
+	Kind string `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
+	Tool string `protobuf:"bytes,7,opt,name=tool,proto3" json:"tool,omitempty"`
+	// What was asked, cut short with credentials masked: a command or path, a question's first words, or what an MCP
+	// server asked. Empty for a plan.
+	Summary string `protobuf:"bytes,8,opt,name=summary,proto3" json:"summary,omitempty"`
+	// `allow` or `deny`.
+	Decision string `protobuf:"bytes,9,opt,name=decision,proto3" json:"decision,omitempty"`
+	// What the one who answered typed: why it was denied, or a question's answers. Credentials masked. An
+	// elicitation's values are never kept.
+	Reason string `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Who answered: a device (the user) or the parent agent.
+	By *Actor `protobuf:"bytes,11,opt,name=by,proto3" json:"by,omitempty"`
+	// The CLI's id of the tool call (`TranscriptEntry.tool_use_id`).
+	ToolUseId     string                 `protobuf:"bytes,12,opt,name=tool_use_id,json=toolUseId,proto3" json:"tool_use_id,omitempty"`
+	At            *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=at,proto3" json:"at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PermissionAnswer) Reset() {
+	*x = PermissionAnswer{}
+	mi := &file_agentmesh_v1_types_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PermissionAnswer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PermissionAnswer) ProtoMessage() {}
+
+func (x *PermissionAnswer) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_types_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PermissionAnswer.ProtoReflect.Descriptor instead.
+func (*PermissionAnswer) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *PermissionAnswer) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PermissionAnswer) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *PermissionAnswer) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *PermissionAnswer) GetAgentName() string {
+	if x != nil {
+		return x.AgentName
+	}
+	return ""
+}
+
+func (x *PermissionAnswer) GetParentId() string {
+	if x != nil {
+		return x.ParentId
+	}
+	return ""
+}
+
+func (x *PermissionAnswer) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *PermissionAnswer) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *PermissionAnswer) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *PermissionAnswer) GetDecision() string {
+	if x != nil {
+		return x.Decision
+	}
+	return ""
+}
+
+func (x *PermissionAnswer) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *PermissionAnswer) GetBy() *Actor {
+	if x != nil {
+		return x.By
+	}
+	return nil
+}
+
+func (x *PermissionAnswer) GetToolUseId() string {
+	if x != nil {
+		return x.ToolUseId
+	}
+	return ""
+}
+
+func (x *PermissionAnswer) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
 // What the daemon decided is worth telling the user, once, by the rules in `internal/daemon/notify.go`: the apps' notifications,
 // the phones' pushes and the apps' Activity list all follow this one event. `for_user` says the user has something to
 // do or to know; a notice without it is only for the Activity list (a worker's plan to a root that decides it).
@@ -4711,7 +4872,7 @@ type UserNotice struct {
 
 func (x *UserNotice) Reset() {
 	*x = UserNotice{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[30]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4723,7 +4884,7 @@ func (x *UserNotice) String() string {
 func (*UserNotice) ProtoMessage() {}
 
 func (x *UserNotice) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[30]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4736,7 +4897,7 @@ func (x *UserNotice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserNotice.ProtoReflect.Descriptor instead.
 func (*UserNotice) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{30}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *UserNotice) GetKind() string {
@@ -4817,7 +4978,7 @@ type AgentArchived struct {
 
 func (x *AgentArchived) Reset() {
 	*x = AgentArchived{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[31]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4829,7 +4990,7 @@ func (x *AgentArchived) String() string {
 func (*AgentArchived) ProtoMessage() {}
 
 func (x *AgentArchived) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[31]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4842,7 +5003,7 @@ func (x *AgentArchived) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentArchived.ProtoReflect.Descriptor instead.
 func (*AgentArchived) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{31}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *AgentArchived) GetWorktree() string {
@@ -4882,7 +5043,7 @@ type RunStarted struct {
 
 func (x *RunStarted) Reset() {
 	*x = RunStarted{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[32]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4894,7 +5055,7 @@ func (x *RunStarted) String() string {
 func (*RunStarted) ProtoMessage() {}
 
 func (x *RunStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[32]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4907,7 +5068,7 @@ func (x *RunStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunStarted.ProtoReflect.Descriptor instead.
 func (*RunStarted) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{32}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RunStarted) GetRun() *Run {
@@ -4926,7 +5087,7 @@ type AgentSpawned struct {
 
 func (x *AgentSpawned) Reset() {
 	*x = AgentSpawned{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[33]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4938,7 +5099,7 @@ func (x *AgentSpawned) String() string {
 func (*AgentSpawned) ProtoMessage() {}
 
 func (x *AgentSpawned) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[33]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4951,7 +5112,7 @@ func (x *AgentSpawned) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentSpawned.ProtoReflect.Descriptor instead.
 func (*AgentSpawned) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{33}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *AgentSpawned) GetAgent() *Agent {
@@ -4973,7 +5134,7 @@ type AgentStateChanged struct {
 
 func (x *AgentStateChanged) Reset() {
 	*x = AgentStateChanged{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[34]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4985,7 +5146,7 @@ func (x *AgentStateChanged) String() string {
 func (*AgentStateChanged) ProtoMessage() {}
 
 func (x *AgentStateChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[34]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4998,7 +5159,7 @@ func (x *AgentStateChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentStateChanged.ProtoReflect.Descriptor instead.
 func (*AgentStateChanged) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{34}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *AgentStateChanged) GetFrom() AgentState {
@@ -5038,7 +5199,7 @@ type MessageSent struct {
 
 func (x *MessageSent) Reset() {
 	*x = MessageSent{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[35]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5050,7 +5211,7 @@ func (x *MessageSent) String() string {
 func (*MessageSent) ProtoMessage() {}
 
 func (x *MessageSent) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[35]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5063,7 +5224,7 @@ func (x *MessageSent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageSent.ProtoReflect.Descriptor instead.
 func (*MessageSent) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{35}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *MessageSent) GetMessage() *Message {
@@ -5088,7 +5249,7 @@ type MessageDelivered struct {
 
 func (x *MessageDelivered) Reset() {
 	*x = MessageDelivered{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[36]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5100,7 +5261,7 @@ func (x *MessageDelivered) String() string {
 func (*MessageDelivered) ProtoMessage() {}
 
 func (x *MessageDelivered) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[36]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5113,7 +5274,7 @@ func (x *MessageDelivered) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageDelivered.ProtoReflect.Descriptor instead.
 func (*MessageDelivered) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{36}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MessageDelivered) GetMessageId() string {
@@ -5151,7 +5312,7 @@ type DoorbellFailed struct {
 
 func (x *DoorbellFailed) Reset() {
 	*x = DoorbellFailed{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[37]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5163,7 +5324,7 @@ func (x *DoorbellFailed) String() string {
 func (*DoorbellFailed) ProtoMessage() {}
 
 func (x *DoorbellFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[37]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5176,7 +5337,7 @@ func (x *DoorbellFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DoorbellFailed.ProtoReflect.Descriptor instead.
 func (*DoorbellFailed) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{37}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *DoorbellFailed) GetMessageIds() []string {
@@ -5214,7 +5375,7 @@ type DoorbellHeld struct {
 
 func (x *DoorbellHeld) Reset() {
 	*x = DoorbellHeld{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[38]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5226,7 +5387,7 @@ func (x *DoorbellHeld) String() string {
 func (*DoorbellHeld) ProtoMessage() {}
 
 func (x *DoorbellHeld) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[38]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5239,7 +5400,7 @@ func (x *DoorbellHeld) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DoorbellHeld.ProtoReflect.Descriptor instead.
 func (*DoorbellHeld) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{38}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *DoorbellHeld) GetMessageIds() []string {
@@ -5275,7 +5436,7 @@ type AgentExited struct {
 
 func (x *AgentExited) Reset() {
 	*x = AgentExited{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[39]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5287,7 +5448,7 @@ func (x *AgentExited) String() string {
 func (*AgentExited) ProtoMessage() {}
 
 func (x *AgentExited) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[39]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5300,7 +5461,7 @@ func (x *AgentExited) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentExited.ProtoReflect.Descriptor instead.
 func (*AgentExited) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{39}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *AgentExited) GetExitCode() int32 {
@@ -5337,7 +5498,7 @@ type AgentAdopted struct {
 
 func (x *AgentAdopted) Reset() {
 	*x = AgentAdopted{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[40]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5349,7 +5510,7 @@ func (x *AgentAdopted) String() string {
 func (*AgentAdopted) ProtoMessage() {}
 
 func (x *AgentAdopted) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[40]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5362,7 +5523,7 @@ func (x *AgentAdopted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentAdopted.ProtoReflect.Descriptor instead.
 func (*AgentAdopted) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{40}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *AgentAdopted) GetTerminalId() string {
@@ -5389,7 +5550,7 @@ type AgentReopenRequested struct {
 
 func (x *AgentReopenRequested) Reset() {
 	*x = AgentReopenRequested{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[41]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5401,7 +5562,7 @@ func (x *AgentReopenRequested) String() string {
 func (*AgentReopenRequested) ProtoMessage() {}
 
 func (x *AgentReopenRequested) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[41]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5414,7 +5575,7 @@ func (x *AgentReopenRequested) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentReopenRequested.ProtoReflect.Descriptor instead.
 func (*AgentReopenRequested) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{41}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *AgentReopenRequested) GetReopen() *Reopen {
@@ -5436,7 +5597,7 @@ type AgentReopened struct {
 
 func (x *AgentReopened) Reset() {
 	*x = AgentReopened{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[42]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5448,7 +5609,7 @@ func (x *AgentReopened) String() string {
 func (*AgentReopened) ProtoMessage() {}
 
 func (x *AgentReopened) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[42]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5461,7 +5622,7 @@ func (x *AgentReopened) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentReopened.ProtoReflect.Descriptor instead.
 func (*AgentReopened) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{42}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *AgentReopened) GetReopen() *Reopen {
@@ -5497,7 +5658,7 @@ type AgentReopenDropped struct {
 
 func (x *AgentReopenDropped) Reset() {
 	*x = AgentReopenDropped{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[43]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5509,7 +5670,7 @@ func (x *AgentReopenDropped) String() string {
 func (*AgentReopenDropped) ProtoMessage() {}
 
 func (x *AgentReopenDropped) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[43]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5522,7 +5683,7 @@ func (x *AgentReopenDropped) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentReopenDropped.ProtoReflect.Descriptor instead.
 func (*AgentReopenDropped) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{43}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *AgentReopenDropped) GetReopen() *Reopen {
@@ -5550,7 +5711,7 @@ type AgentRetired struct {
 
 func (x *AgentRetired) Reset() {
 	*x = AgentRetired{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[44]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5562,7 +5723,7 @@ func (x *AgentRetired) String() string {
 func (*AgentRetired) ProtoMessage() {}
 
 func (x *AgentRetired) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[44]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5575,7 +5736,7 @@ func (x *AgentRetired) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentRetired.ProtoReflect.Descriptor instead.
 func (*AgentRetired) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{44}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *AgentRetired) GetReason() string {
@@ -5594,7 +5755,7 @@ type RunStopped struct {
 
 func (x *RunStopped) Reset() {
 	*x = RunStopped{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[45]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5606,7 +5767,7 @@ func (x *RunStopped) String() string {
 func (*RunStopped) ProtoMessage() {}
 
 func (x *RunStopped) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[45]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5619,7 +5780,7 @@ func (x *RunStopped) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunStopped.ProtoReflect.Descriptor instead.
 func (*RunStopped) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{45}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{46}
 }
 
 // A run was deleted (`DeleteRun`): the run, its agents and messages are gone from the host. The event has the run's id and
@@ -5632,7 +5793,7 @@ type RunDeleted struct {
 
 func (x *RunDeleted) Reset() {
 	*x = RunDeleted{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[46]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5644,7 +5805,7 @@ func (x *RunDeleted) String() string {
 func (*RunDeleted) ProtoMessage() {}
 
 func (x *RunDeleted) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[46]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5657,7 +5818,7 @@ func (x *RunDeleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunDeleted.ProtoReflect.Descriptor instead.
 func (*RunDeleted) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{46}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{47}
 }
 
 // Agents were deleted (`DeleteAgent`): the agent and the ones it started are gone from the host with their messages. The
@@ -5671,7 +5832,7 @@ type AgentsDeleted struct {
 
 func (x *AgentsDeleted) Reset() {
 	*x = AgentsDeleted{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[47]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5683,7 +5844,7 @@ func (x *AgentsDeleted) String() string {
 func (*AgentsDeleted) ProtoMessage() {}
 
 func (x *AgentsDeleted) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[47]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5696,7 +5857,7 @@ func (x *AgentsDeleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentsDeleted.ProtoReflect.Descriptor instead.
 func (*AgentsDeleted) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{47}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *AgentsDeleted) GetAgentIds() []string {
@@ -5716,7 +5877,7 @@ type ReserveChanged struct {
 
 func (x *ReserveChanged) Reset() {
 	*x = ReserveChanged{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[48]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5728,7 +5889,7 @@ func (x *ReserveChanged) String() string {
 func (*ReserveChanged) ProtoMessage() {}
 
 func (x *ReserveChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[48]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5741,7 +5902,7 @@ func (x *ReserveChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReserveChanged.ProtoReflect.Descriptor instead.
 func (*ReserveChanged) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{48}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ReserveChanged) GetOverReserve() bool {
@@ -5763,7 +5924,7 @@ type AgentPhaseChanged struct {
 
 func (x *AgentPhaseChanged) Reset() {
 	*x = AgentPhaseChanged{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[49]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5775,7 +5936,7 @@ func (x *AgentPhaseChanged) String() string {
 func (*AgentPhaseChanged) ProtoMessage() {}
 
 func (x *AgentPhaseChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[49]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5788,7 +5949,7 @@ func (x *AgentPhaseChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentPhaseChanged.ProtoReflect.Descriptor instead.
 func (*AgentPhaseChanged) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{49}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *AgentPhaseChanged) GetFrom() AgentPhase {
@@ -5825,7 +5986,7 @@ type AgentAtisChanged struct {
 
 func (x *AgentAtisChanged) Reset() {
 	*x = AgentAtisChanged{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[50]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5837,7 +5998,7 @@ func (x *AgentAtisChanged) String() string {
 func (*AgentAtisChanged) ProtoMessage() {}
 
 func (x *AgentAtisChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[50]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5850,7 +6011,7 @@ func (x *AgentAtisChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentAtisChanged.ProtoReflect.Descriptor instead.
 func (*AgentAtisChanged) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{50}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AgentAtisChanged) GetFrom() string {
@@ -5881,7 +6042,7 @@ type AgentRoleChanged struct {
 
 func (x *AgentRoleChanged) Reset() {
 	*x = AgentRoleChanged{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[51]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5893,7 +6054,7 @@ func (x *AgentRoleChanged) String() string {
 func (*AgentRoleChanged) ProtoMessage() {}
 
 func (x *AgentRoleChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[51]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5906,7 +6067,7 @@ func (x *AgentRoleChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentRoleChanged.ProtoReflect.Descriptor instead.
 func (*AgentRoleChanged) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{51}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *AgentRoleChanged) GetFrom() AgentRole {
@@ -5941,7 +6102,7 @@ type HookDecodeFailed struct {
 
 func (x *HookDecodeFailed) Reset() {
 	*x = HookDecodeFailed{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[52]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5953,7 +6114,7 @@ func (x *HookDecodeFailed) String() string {
 func (*HookDecodeFailed) ProtoMessage() {}
 
 func (x *HookDecodeFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[52]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5966,7 +6127,7 @@ func (x *HookDecodeFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookDecodeFailed.ProtoReflect.Descriptor instead.
 func (*HookDecodeFailed) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{52}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *HookDecodeFailed) GetEventName() string {
@@ -5999,7 +6160,7 @@ type SettingChanged struct {
 
 func (x *SettingChanged) Reset() {
 	*x = SettingChanged{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[53]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6011,7 +6172,7 @@ func (x *SettingChanged) String() string {
 func (*SettingChanged) ProtoMessage() {}
 
 func (x *SettingChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[53]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6024,7 +6185,7 @@ func (x *SettingChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettingChanged.ProtoReflect.Descriptor instead.
 func (*SettingChanged) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{53}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *SettingChanged) GetKey() string {
@@ -6094,7 +6255,7 @@ type SettingSchema struct {
 
 func (x *SettingSchema) Reset() {
 	*x = SettingSchema{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[54]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6106,7 +6267,7 @@ func (x *SettingSchema) String() string {
 func (*SettingSchema) ProtoMessage() {}
 
 func (x *SettingSchema) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[54]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6119,7 +6280,7 @@ func (x *SettingSchema) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettingSchema.ProtoReflect.Descriptor instead.
 func (*SettingSchema) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{54}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *SettingSchema) GetType() string {
@@ -6195,7 +6356,7 @@ type Setting struct {
 
 func (x *Setting) Reset() {
 	*x = Setting{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[55]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6207,7 +6368,7 @@ func (x *Setting) String() string {
 func (*Setting) ProtoMessage() {}
 
 func (x *Setting) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[55]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6220,7 +6381,7 @@ func (x *Setting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Setting.ProtoReflect.Descriptor instead.
 func (*Setting) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{55}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *Setting) GetKey() string {
@@ -6299,7 +6460,7 @@ type Device struct {
 
 func (x *Device) Reset() {
 	*x = Device{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[56]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6311,7 +6472,7 @@ func (x *Device) String() string {
 func (*Device) ProtoMessage() {}
 
 func (x *Device) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[56]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6324,7 +6485,7 @@ func (x *Device) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Device.ProtoReflect.Descriptor instead.
 func (*Device) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{56}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *Device) GetId() string {
@@ -6398,7 +6559,7 @@ type PushRegistration struct {
 
 func (x *PushRegistration) Reset() {
 	*x = PushRegistration{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[57]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6410,7 +6571,7 @@ func (x *PushRegistration) String() string {
 func (*PushRegistration) ProtoMessage() {}
 
 func (x *PushRegistration) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[57]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6423,7 +6584,7 @@ func (x *PushRegistration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushRegistration.ProtoReflect.Descriptor instead.
 func (*PushRegistration) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{57}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *PushRegistration) GetDeviceId() string {
@@ -6487,7 +6648,7 @@ type DevicePaired struct {
 
 func (x *DevicePaired) Reset() {
 	*x = DevicePaired{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[58]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6499,7 +6660,7 @@ func (x *DevicePaired) String() string {
 func (*DevicePaired) ProtoMessage() {}
 
 func (x *DevicePaired) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[58]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6512,7 +6673,7 @@ func (x *DevicePaired) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DevicePaired.ProtoReflect.Descriptor instead.
 func (*DevicePaired) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{58}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *DevicePaired) GetDevice() *Device {
@@ -6539,7 +6700,7 @@ type DeviceRevoked struct {
 
 func (x *DeviceRevoked) Reset() {
 	*x = DeviceRevoked{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[59]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6551,7 +6712,7 @@ func (x *DeviceRevoked) String() string {
 func (*DeviceRevoked) ProtoMessage() {}
 
 func (x *DeviceRevoked) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[59]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6564,7 +6725,7 @@ func (x *DeviceRevoked) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeviceRevoked.ProtoReflect.Descriptor instead.
 func (*DeviceRevoked) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{59}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *DeviceRevoked) GetDeviceId() string {
@@ -6607,7 +6768,7 @@ type Host struct {
 
 func (x *Host) Reset() {
 	*x = Host{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[60]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6619,7 +6780,7 @@ func (x *Host) String() string {
 func (*Host) ProtoMessage() {}
 
 func (x *Host) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[60]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6632,7 +6793,7 @@ func (x *Host) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Host.ProtoReflect.Descriptor instead.
 func (*Host) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{60}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *Host) GetId() string {
@@ -6739,7 +6900,7 @@ type RemoteRun struct {
 
 func (x *RemoteRun) Reset() {
 	*x = RemoteRun{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[61]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6751,7 +6912,7 @@ func (x *RemoteRun) String() string {
 func (*RemoteRun) ProtoMessage() {}
 
 func (x *RemoteRun) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[61]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6764,7 +6925,7 @@ func (x *RemoteRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoteRun.ProtoReflect.Descriptor instead.
 func (*RemoteRun) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{61}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *RemoteRun) GetId() string {
@@ -6822,7 +6983,7 @@ type KnowledgeChanged struct {
 
 func (x *KnowledgeChanged) Reset() {
 	*x = KnowledgeChanged{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[62]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6834,7 +6995,7 @@ func (x *KnowledgeChanged) String() string {
 func (*KnowledgeChanged) ProtoMessage() {}
 
 func (x *KnowledgeChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[62]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6847,7 +7008,7 @@ func (x *KnowledgeChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgeChanged.ProtoReflect.Descriptor instead.
 func (*KnowledgeChanged) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{62}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *KnowledgeChanged) GetKind() string {
@@ -6883,7 +7044,7 @@ type HostOwnedChanged struct {
 
 func (x *HostOwnedChanged) Reset() {
 	*x = HostOwnedChanged{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[63]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6895,7 +7056,7 @@ func (x *HostOwnedChanged) String() string {
 func (*HostOwnedChanged) ProtoMessage() {}
 
 func (x *HostOwnedChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[63]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6908,7 +7069,7 @@ func (x *HostOwnedChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostOwnedChanged.ProtoReflect.Descriptor instead.
 func (*HostOwnedChanged) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{63}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *HostOwnedChanged) GetDeviceId() string {
@@ -6946,7 +7107,7 @@ type Deployed struct {
 
 func (x *Deployed) Reset() {
 	*x = Deployed{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[64]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6958,7 +7119,7 @@ func (x *Deployed) String() string {
 func (*Deployed) ProtoMessage() {}
 
 func (x *Deployed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[64]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6971,7 +7132,7 @@ func (x *Deployed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Deployed.ProtoReflect.Descriptor instead.
 func (*Deployed) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{64}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *Deployed) GetRepo() string {
@@ -7000,7 +7161,7 @@ type SecretChanged struct {
 
 func (x *SecretChanged) Reset() {
 	*x = SecretChanged{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[65]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7012,7 +7173,7 @@ func (x *SecretChanged) String() string {
 func (*SecretChanged) ProtoMessage() {}
 
 func (x *SecretChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[65]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7025,7 +7186,7 @@ func (x *SecretChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretChanged.ProtoReflect.Descriptor instead.
 func (*SecretChanged) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{65}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *SecretChanged) GetName() string {
@@ -7069,7 +7230,7 @@ type Account struct {
 
 func (x *Account) Reset() {
 	*x = Account{}
-	mi := &file_agentmesh_v1_types_proto_msgTypes[66]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7081,7 +7242,7 @@ func (x *Account) String() string {
 func (*Account) ProtoMessage() {}
 
 func (x *Account) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_types_proto_msgTypes[66]
+	mi := &file_agentmesh_v1_types_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7094,7 +7255,7 @@ func (x *Account) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Account.ProtoReflect.Descriptor instead.
 func (*Account) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{66}
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *Account) GetId() string {
@@ -7546,14 +7707,31 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +
 	"\bprevious\x18\x02 \x01(\tR\bprevious\x12\x1f\n" +
 	"\vpast_titles\x18\x03 \x03(\tR\n" +
-	"pastTitles\"\x86\x01\n" +
+	"pastTitles\"\xbe\x01\n" +
 	"\x11PermissionChanged\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"agent_name\x18\x02 \x01(\tR\tagentName\x12\x14\n" +
 	"\x05state\x18\x03 \x01(\tR\x05state\x12\x12\n" +
 	"\x04tool\x18\x04 \x01(\tR\x04tool\x12\x18\n" +
-	"\asummary\x18\x05 \x01(\tR\asummary\"\xd0\x01\n" +
+	"\asummary\x18\x05 \x01(\tR\asummary\x126\n" +
+	"\x06answer\x18\x06 \x01(\v2\x1e.agentmesh.v1.PermissionAnswerR\x06answer\"\xf7\x02\n" +
+	"\x10PermissionAnswer\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
+	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x19\n" +
+	"\bagent_id\x18\x03 \x01(\tR\aagentId\x12\x1d\n" +
+	"\n" +
+	"agent_name\x18\x04 \x01(\tR\tagentName\x12\x1b\n" +
+	"\tparent_id\x18\x05 \x01(\tR\bparentId\x12\x12\n" +
+	"\x04kind\x18\x06 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04tool\x18\a \x01(\tR\x04tool\x12\x18\n" +
+	"\asummary\x18\b \x01(\tR\asummary\x12\x1a\n" +
+	"\bdecision\x18\t \x01(\tR\bdecision\x12\x16\n" +
+	"\x06reason\x18\n" +
+	" \x01(\tR\x06reason\x12#\n" +
+	"\x02by\x18\v \x01(\v2\x13.agentmesh.v1.ActorR\x02by\x12\x1e\n" +
+	"\vtool_use_id\x18\f \x01(\tR\ttoolUseId\x12*\n" +
+	"\x02at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xd0\x01\n" +
 	"\n" +
 	"UserNotice\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
@@ -7833,7 +8011,7 @@ func file_agentmesh_v1_types_proto_rawDescGZIP() []byte {
 }
 
 var file_agentmesh_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
-var file_agentmesh_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 67)
+var file_agentmesh_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
 var file_agentmesh_v1_types_proto_goTypes = []any{
 	(RunStatus)(0),                // 0: agentmesh.v1.RunStatus
 	(LeadWait)(0),                 // 1: agentmesh.v1.LeadWait
@@ -7875,185 +8053,189 @@ var file_agentmesh_v1_types_proto_goTypes = []any{
 	(*ModeChanged)(nil),           // 37: agentmesh.v1.ModeChanged
 	(*RunRenamed)(nil),            // 38: agentmesh.v1.RunRenamed
 	(*PermissionChanged)(nil),     // 39: agentmesh.v1.PermissionChanged
-	(*UserNotice)(nil),            // 40: agentmesh.v1.UserNotice
-	(*AgentArchived)(nil),         // 41: agentmesh.v1.AgentArchived
-	(*RunStarted)(nil),            // 42: agentmesh.v1.RunStarted
-	(*AgentSpawned)(nil),          // 43: agentmesh.v1.AgentSpawned
-	(*AgentStateChanged)(nil),     // 44: agentmesh.v1.AgentStateChanged
-	(*MessageSent)(nil),           // 45: agentmesh.v1.MessageSent
-	(*MessageDelivered)(nil),      // 46: agentmesh.v1.MessageDelivered
-	(*DoorbellFailed)(nil),        // 47: agentmesh.v1.DoorbellFailed
-	(*DoorbellHeld)(nil),          // 48: agentmesh.v1.DoorbellHeld
-	(*AgentExited)(nil),           // 49: agentmesh.v1.AgentExited
-	(*AgentAdopted)(nil),          // 50: agentmesh.v1.AgentAdopted
-	(*AgentReopenRequested)(nil),  // 51: agentmesh.v1.AgentReopenRequested
-	(*AgentReopened)(nil),         // 52: agentmesh.v1.AgentReopened
-	(*AgentReopenDropped)(nil),    // 53: agentmesh.v1.AgentReopenDropped
-	(*AgentRetired)(nil),          // 54: agentmesh.v1.AgentRetired
-	(*RunStopped)(nil),            // 55: agentmesh.v1.RunStopped
-	(*RunDeleted)(nil),            // 56: agentmesh.v1.RunDeleted
-	(*AgentsDeleted)(nil),         // 57: agentmesh.v1.AgentsDeleted
-	(*ReserveChanged)(nil),        // 58: agentmesh.v1.ReserveChanged
-	(*AgentPhaseChanged)(nil),     // 59: agentmesh.v1.AgentPhaseChanged
-	(*AgentAtisChanged)(nil),      // 60: agentmesh.v1.AgentAtisChanged
-	(*AgentRoleChanged)(nil),      // 61: agentmesh.v1.AgentRoleChanged
-	(*HookDecodeFailed)(nil),      // 62: agentmesh.v1.HookDecodeFailed
-	(*SettingChanged)(nil),        // 63: agentmesh.v1.SettingChanged
-	(*SettingSchema)(nil),         // 64: agentmesh.v1.SettingSchema
-	(*Setting)(nil),               // 65: agentmesh.v1.Setting
-	(*Device)(nil),                // 66: agentmesh.v1.Device
-	(*PushRegistration)(nil),      // 67: agentmesh.v1.PushRegistration
-	(*DevicePaired)(nil),          // 68: agentmesh.v1.DevicePaired
-	(*DeviceRevoked)(nil),         // 69: agentmesh.v1.DeviceRevoked
-	(*Host)(nil),                  // 70: agentmesh.v1.Host
-	(*RemoteRun)(nil),             // 71: agentmesh.v1.RemoteRun
-	(*KnowledgeChanged)(nil),      // 72: agentmesh.v1.KnowledgeChanged
-	(*HostOwnedChanged)(nil),      // 73: agentmesh.v1.HostOwnedChanged
-	(*Deployed)(nil),              // 74: agentmesh.v1.Deployed
-	(*SecretChanged)(nil),         // 75: agentmesh.v1.SecretChanged
-	(*Account)(nil),               // 76: agentmesh.v1.Account
-	(*timestamppb.Timestamp)(nil), // 77: google.protobuf.Timestamp
-	(*Actor)(nil),                 // 78: agentmesh.v1.Actor
-	(*PendingCompaction)(nil),     // 79: agentmesh.v1.PendingCompaction
-	(*RootReset)(nil),             // 80: agentmesh.v1.RootReset
-	(*AgentCompacted)(nil),        // 81: agentmesh.v1.AgentCompacted
-	(*RootResetRequested)(nil),    // 82: agentmesh.v1.RootResetRequested
-	(*RootResetFinished)(nil),     // 83: agentmesh.v1.RootResetFinished
-	(*PullRequestChanged)(nil),    // 84: agentmesh.v1.PullRequestChanged
-	(*structpb.Value)(nil),        // 85: google.protobuf.Value
-	(ActorClass)(0),               // 86: agentmesh.v1.ActorClass
+	(*PermissionAnswer)(nil),      // 40: agentmesh.v1.PermissionAnswer
+	(*UserNotice)(nil),            // 41: agentmesh.v1.UserNotice
+	(*AgentArchived)(nil),         // 42: agentmesh.v1.AgentArchived
+	(*RunStarted)(nil),            // 43: agentmesh.v1.RunStarted
+	(*AgentSpawned)(nil),          // 44: agentmesh.v1.AgentSpawned
+	(*AgentStateChanged)(nil),     // 45: agentmesh.v1.AgentStateChanged
+	(*MessageSent)(nil),           // 46: agentmesh.v1.MessageSent
+	(*MessageDelivered)(nil),      // 47: agentmesh.v1.MessageDelivered
+	(*DoorbellFailed)(nil),        // 48: agentmesh.v1.DoorbellFailed
+	(*DoorbellHeld)(nil),          // 49: agentmesh.v1.DoorbellHeld
+	(*AgentExited)(nil),           // 50: agentmesh.v1.AgentExited
+	(*AgentAdopted)(nil),          // 51: agentmesh.v1.AgentAdopted
+	(*AgentReopenRequested)(nil),  // 52: agentmesh.v1.AgentReopenRequested
+	(*AgentReopened)(nil),         // 53: agentmesh.v1.AgentReopened
+	(*AgentReopenDropped)(nil),    // 54: agentmesh.v1.AgentReopenDropped
+	(*AgentRetired)(nil),          // 55: agentmesh.v1.AgentRetired
+	(*RunStopped)(nil),            // 56: agentmesh.v1.RunStopped
+	(*RunDeleted)(nil),            // 57: agentmesh.v1.RunDeleted
+	(*AgentsDeleted)(nil),         // 58: agentmesh.v1.AgentsDeleted
+	(*ReserveChanged)(nil),        // 59: agentmesh.v1.ReserveChanged
+	(*AgentPhaseChanged)(nil),     // 60: agentmesh.v1.AgentPhaseChanged
+	(*AgentAtisChanged)(nil),      // 61: agentmesh.v1.AgentAtisChanged
+	(*AgentRoleChanged)(nil),      // 62: agentmesh.v1.AgentRoleChanged
+	(*HookDecodeFailed)(nil),      // 63: agentmesh.v1.HookDecodeFailed
+	(*SettingChanged)(nil),        // 64: agentmesh.v1.SettingChanged
+	(*SettingSchema)(nil),         // 65: agentmesh.v1.SettingSchema
+	(*Setting)(nil),               // 66: agentmesh.v1.Setting
+	(*Device)(nil),                // 67: agentmesh.v1.Device
+	(*PushRegistration)(nil),      // 68: agentmesh.v1.PushRegistration
+	(*DevicePaired)(nil),          // 69: agentmesh.v1.DevicePaired
+	(*DeviceRevoked)(nil),         // 70: agentmesh.v1.DeviceRevoked
+	(*Host)(nil),                  // 71: agentmesh.v1.Host
+	(*RemoteRun)(nil),             // 72: agentmesh.v1.RemoteRun
+	(*KnowledgeChanged)(nil),      // 73: agentmesh.v1.KnowledgeChanged
+	(*HostOwnedChanged)(nil),      // 74: agentmesh.v1.HostOwnedChanged
+	(*Deployed)(nil),              // 75: agentmesh.v1.Deployed
+	(*SecretChanged)(nil),         // 76: agentmesh.v1.SecretChanged
+	(*Account)(nil),               // 77: agentmesh.v1.Account
+	(*timestamppb.Timestamp)(nil), // 78: google.protobuf.Timestamp
+	(*Actor)(nil),                 // 79: agentmesh.v1.Actor
+	(*PendingCompaction)(nil),     // 80: agentmesh.v1.PendingCompaction
+	(*RootReset)(nil),             // 81: agentmesh.v1.RootReset
+	(*AgentCompacted)(nil),        // 82: agentmesh.v1.AgentCompacted
+	(*RootResetRequested)(nil),    // 83: agentmesh.v1.RootResetRequested
+	(*RootResetFinished)(nil),     // 84: agentmesh.v1.RootResetFinished
+	(*PullRequestChanged)(nil),    // 85: agentmesh.v1.PullRequestChanged
+	(*structpb.Value)(nil),        // 86: google.protobuf.Value
+	(ActorClass)(0),               // 87: agentmesh.v1.ActorClass
 }
 var file_agentmesh_v1_types_proto_depIdxs = []int32{
-	77,  // 0: agentmesh.v1.RequestMeta.expires_at:type_name -> google.protobuf.Timestamp
+	78,  // 0: agentmesh.v1.RequestMeta.expires_at:type_name -> google.protobuf.Timestamp
 	0,   // 1: agentmesh.v1.Run.status:type_name -> agentmesh.v1.RunStatus
-	77,  // 2: agentmesh.v1.Run.created_at:type_name -> google.protobuf.Timestamp
-	78,  // 3: agentmesh.v1.Run.created_by:type_name -> agentmesh.v1.Actor
+	78,  // 2: agentmesh.v1.Run.created_at:type_name -> google.protobuf.Timestamp
+	79,  // 3: agentmesh.v1.Run.created_by:type_name -> agentmesh.v1.Actor
 	15,  // 4: agentmesh.v1.Run.autonomy:type_name -> agentmesh.v1.RunAutonomy
-	77,  // 5: agentmesh.v1.Run.headline_at:type_name -> google.protobuf.Timestamp
+	78,  // 5: agentmesh.v1.Run.headline_at:type_name -> google.protobuf.Timestamp
 	12,  // 6: agentmesh.v1.Run.lead_request:type_name -> agentmesh.v1.LeadRequest
-	77,  // 7: agentmesh.v1.LeadRequest.at:type_name -> google.protobuf.Timestamp
+	78,  // 7: agentmesh.v1.LeadRequest.at:type_name -> google.protobuf.Timestamp
 	1,   // 8: agentmesh.v1.LeadRequest.waits_for:type_name -> agentmesh.v1.LeadWait
 	11,  // 9: agentmesh.v1.RunLeadChanged.run:type_name -> agentmesh.v1.Run
-	77,  // 10: agentmesh.v1.RunDecision.at:type_name -> google.protobuf.Timestamp
-	78,  // 11: agentmesh.v1.RunDecision.by:type_name -> agentmesh.v1.Actor
+	78,  // 10: agentmesh.v1.RunDecision.at:type_name -> google.protobuf.Timestamp
+	79,  // 11: agentmesh.v1.RunDecision.by:type_name -> agentmesh.v1.Actor
 	2,   // 12: agentmesh.v1.Agent.role:type_name -> agentmesh.v1.AgentRole
 	3,   // 13: agentmesh.v1.Agent.state:type_name -> agentmesh.v1.AgentState
-	77,  // 14: agentmesh.v1.Agent.last_activity:type_name -> google.protobuf.Timestamp
-	77,  // 15: agentmesh.v1.Agent.created_at:type_name -> google.protobuf.Timestamp
+	78,  // 14: agentmesh.v1.Agent.last_activity:type_name -> google.protobuf.Timestamp
+	78,  // 15: agentmesh.v1.Agent.created_at:type_name -> google.protobuf.Timestamp
 	3,   // 16: agentmesh.v1.Agent.state_before_compact:type_name -> agentmesh.v1.AgentState
 	5,   // 17: agentmesh.v1.Agent.phase:type_name -> agentmesh.v1.AgentPhase
 	19,  // 18: agentmesh.v1.Agent.pending_reopen:type_name -> agentmesh.v1.Reopen
-	79,  // 19: agentmesh.v1.Agent.pending_compaction:type_name -> agentmesh.v1.PendingCompaction
-	80,  // 20: agentmesh.v1.Agent.pending_reset:type_name -> agentmesh.v1.RootReset
-	80,  // 21: agentmesh.v1.Agent.last_reset:type_name -> agentmesh.v1.RootReset
-	77,  // 22: agentmesh.v1.Agent.user_turn_at:type_name -> google.protobuf.Timestamp
+	80,  // 19: agentmesh.v1.Agent.pending_compaction:type_name -> agentmesh.v1.PendingCompaction
+	81,  // 20: agentmesh.v1.Agent.pending_reset:type_name -> agentmesh.v1.RootReset
+	81,  // 21: agentmesh.v1.Agent.last_reset:type_name -> agentmesh.v1.RootReset
+	78,  // 22: agentmesh.v1.Agent.user_turn_at:type_name -> google.protobuf.Timestamp
 	4,   // 23: agentmesh.v1.Agent.step:type_name -> agentmesh.v1.AgentStep
-	77,  // 24: agentmesh.v1.Agent.person_at:type_name -> google.protobuf.Timestamp
+	78,  // 24: agentmesh.v1.Agent.person_at:type_name -> google.protobuf.Timestamp
 	18,  // 25: agentmesh.v1.Profile.stats:type_name -> agentmesh.v1.ProfileStats
-	77,  // 26: agentmesh.v1.Reopen.requested_at:type_name -> google.protobuf.Timestamp
-	78,  // 27: agentmesh.v1.Reopen.requested_by:type_name -> agentmesh.v1.Actor
-	78,  // 28: agentmesh.v1.Message.from:type_name -> agentmesh.v1.Actor
+	78,  // 26: agentmesh.v1.Reopen.requested_at:type_name -> google.protobuf.Timestamp
+	79,  // 27: agentmesh.v1.Reopen.requested_by:type_name -> agentmesh.v1.Actor
+	79,  // 28: agentmesh.v1.Message.from:type_name -> agentmesh.v1.Actor
 	7,   // 29: agentmesh.v1.Message.type:type_name -> agentmesh.v1.MessageType
-	77,  // 30: agentmesh.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	77,  // 31: agentmesh.v1.Message.delivered_at:type_name -> google.protobuf.Timestamp
-	77,  // 32: agentmesh.v1.Message.read_at:type_name -> google.protobuf.Timestamp
-	77,  // 33: agentmesh.v1.Message.wait_until:type_name -> google.protobuf.Timestamp
-	77,  // 34: agentmesh.v1.Event.time:type_name -> google.protobuf.Timestamp
-	78,  // 35: agentmesh.v1.Event.actor:type_name -> agentmesh.v1.Actor
-	42,  // 36: agentmesh.v1.Event.run_started:type_name -> agentmesh.v1.RunStarted
-	43,  // 37: agentmesh.v1.Event.agent_spawned:type_name -> agentmesh.v1.AgentSpawned
-	44,  // 38: agentmesh.v1.Event.agent_state_changed:type_name -> agentmesh.v1.AgentStateChanged
-	45,  // 39: agentmesh.v1.Event.message_sent:type_name -> agentmesh.v1.MessageSent
-	46,  // 40: agentmesh.v1.Event.message_delivered:type_name -> agentmesh.v1.MessageDelivered
-	49,  // 41: agentmesh.v1.Event.agent_exited:type_name -> agentmesh.v1.AgentExited
-	50,  // 42: agentmesh.v1.Event.agent_adopted:type_name -> agentmesh.v1.AgentAdopted
-	62,  // 43: agentmesh.v1.Event.hook_decode_failed:type_name -> agentmesh.v1.HookDecodeFailed
-	63,  // 44: agentmesh.v1.Event.setting_changed:type_name -> agentmesh.v1.SettingChanged
-	51,  // 45: agentmesh.v1.Event.agent_reopen_requested:type_name -> agentmesh.v1.AgentReopenRequested
-	52,  // 46: agentmesh.v1.Event.agent_reopened:type_name -> agentmesh.v1.AgentReopened
-	59,  // 47: agentmesh.v1.Event.agent_phase_changed:type_name -> agentmesh.v1.AgentPhaseChanged
-	53,  // 48: agentmesh.v1.Event.agent_reopen_dropped:type_name -> agentmesh.v1.AgentReopenDropped
-	68,  // 49: agentmesh.v1.Event.device_paired:type_name -> agentmesh.v1.DevicePaired
-	69,  // 50: agentmesh.v1.Event.device_revoked:type_name -> agentmesh.v1.DeviceRevoked
-	54,  // 51: agentmesh.v1.Event.agent_retired:type_name -> agentmesh.v1.AgentRetired
-	55,  // 52: agentmesh.v1.Event.run_stopped:type_name -> agentmesh.v1.RunStopped
-	58,  // 53: agentmesh.v1.Event.reserve_changed:type_name -> agentmesh.v1.ReserveChanged
-	61,  // 54: agentmesh.v1.Event.agent_role_changed:type_name -> agentmesh.v1.AgentRoleChanged
-	81,  // 55: agentmesh.v1.Event.agent_compacted:type_name -> agentmesh.v1.AgentCompacted
-	82,  // 56: agentmesh.v1.Event.root_reset_requested:type_name -> agentmesh.v1.RootResetRequested
-	83,  // 57: agentmesh.v1.Event.root_reset_finished:type_name -> agentmesh.v1.RootResetFinished
-	47,  // 58: agentmesh.v1.Event.doorbell_failed:type_name -> agentmesh.v1.DoorbellFailed
-	48,  // 59: agentmesh.v1.Event.doorbell_held:type_name -> agentmesh.v1.DoorbellHeld
+	78,  // 30: agentmesh.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	78,  // 31: agentmesh.v1.Message.delivered_at:type_name -> google.protobuf.Timestamp
+	78,  // 32: agentmesh.v1.Message.read_at:type_name -> google.protobuf.Timestamp
+	78,  // 33: agentmesh.v1.Message.wait_until:type_name -> google.protobuf.Timestamp
+	78,  // 34: agentmesh.v1.Event.time:type_name -> google.protobuf.Timestamp
+	79,  // 35: agentmesh.v1.Event.actor:type_name -> agentmesh.v1.Actor
+	43,  // 36: agentmesh.v1.Event.run_started:type_name -> agentmesh.v1.RunStarted
+	44,  // 37: agentmesh.v1.Event.agent_spawned:type_name -> agentmesh.v1.AgentSpawned
+	45,  // 38: agentmesh.v1.Event.agent_state_changed:type_name -> agentmesh.v1.AgentStateChanged
+	46,  // 39: agentmesh.v1.Event.message_sent:type_name -> agentmesh.v1.MessageSent
+	47,  // 40: agentmesh.v1.Event.message_delivered:type_name -> agentmesh.v1.MessageDelivered
+	50,  // 41: agentmesh.v1.Event.agent_exited:type_name -> agentmesh.v1.AgentExited
+	51,  // 42: agentmesh.v1.Event.agent_adopted:type_name -> agentmesh.v1.AgentAdopted
+	63,  // 43: agentmesh.v1.Event.hook_decode_failed:type_name -> agentmesh.v1.HookDecodeFailed
+	64,  // 44: agentmesh.v1.Event.setting_changed:type_name -> agentmesh.v1.SettingChanged
+	52,  // 45: agentmesh.v1.Event.agent_reopen_requested:type_name -> agentmesh.v1.AgentReopenRequested
+	53,  // 46: agentmesh.v1.Event.agent_reopened:type_name -> agentmesh.v1.AgentReopened
+	60,  // 47: agentmesh.v1.Event.agent_phase_changed:type_name -> agentmesh.v1.AgentPhaseChanged
+	54,  // 48: agentmesh.v1.Event.agent_reopen_dropped:type_name -> agentmesh.v1.AgentReopenDropped
+	69,  // 49: agentmesh.v1.Event.device_paired:type_name -> agentmesh.v1.DevicePaired
+	70,  // 50: agentmesh.v1.Event.device_revoked:type_name -> agentmesh.v1.DeviceRevoked
+	55,  // 51: agentmesh.v1.Event.agent_retired:type_name -> agentmesh.v1.AgentRetired
+	56,  // 52: agentmesh.v1.Event.run_stopped:type_name -> agentmesh.v1.RunStopped
+	59,  // 53: agentmesh.v1.Event.reserve_changed:type_name -> agentmesh.v1.ReserveChanged
+	62,  // 54: agentmesh.v1.Event.agent_role_changed:type_name -> agentmesh.v1.AgentRoleChanged
+	82,  // 55: agentmesh.v1.Event.agent_compacted:type_name -> agentmesh.v1.AgentCompacted
+	83,  // 56: agentmesh.v1.Event.root_reset_requested:type_name -> agentmesh.v1.RootResetRequested
+	84,  // 57: agentmesh.v1.Event.root_reset_finished:type_name -> agentmesh.v1.RootResetFinished
+	48,  // 58: agentmesh.v1.Event.doorbell_failed:type_name -> agentmesh.v1.DoorbellFailed
+	49,  // 59: agentmesh.v1.Event.doorbell_held:type_name -> agentmesh.v1.DoorbellHeld
 	31,  // 60: agentmesh.v1.Event.worktree_created:type_name -> agentmesh.v1.WorktreeCreated
-	84,  // 61: agentmesh.v1.Event.pull_request_changed:type_name -> agentmesh.v1.PullRequestChanged
+	85,  // 61: agentmesh.v1.Event.pull_request_changed:type_name -> agentmesh.v1.PullRequestChanged
 	27,  // 62: agentmesh.v1.Event.prompt_queued:type_name -> agentmesh.v1.PromptQueued
 	28,  // 63: agentmesh.v1.Event.prompt_typed:type_name -> agentmesh.v1.PromptTyped
 	29,  // 64: agentmesh.v1.Event.prompt_withdrawn:type_name -> agentmesh.v1.PromptWithdrawn
 	38,  // 65: agentmesh.v1.Event.run_renamed:type_name -> agentmesh.v1.RunRenamed
 	39,  // 66: agentmesh.v1.Event.permission_changed:type_name -> agentmesh.v1.PermissionChanged
-	41,  // 67: agentmesh.v1.Event.agent_archived:type_name -> agentmesh.v1.AgentArchived
-	40,  // 68: agentmesh.v1.Event.user_notice:type_name -> agentmesh.v1.UserNotice
-	56,  // 69: agentmesh.v1.Event.run_deleted:type_name -> agentmesh.v1.RunDeleted
+	42,  // 67: agentmesh.v1.Event.agent_archived:type_name -> agentmesh.v1.AgentArchived
+	41,  // 68: agentmesh.v1.Event.user_notice:type_name -> agentmesh.v1.UserNotice
+	57,  // 69: agentmesh.v1.Event.run_deleted:type_name -> agentmesh.v1.RunDeleted
 	32,  // 70: agentmesh.v1.Event.run_headline_changed:type_name -> agentmesh.v1.RunHeadlineChanged
 	33,  // 71: agentmesh.v1.Event.agent_about_changed:type_name -> agentmesh.v1.AgentAboutChanged
 	36,  // 72: agentmesh.v1.Event.decision_recorded:type_name -> agentmesh.v1.DecisionRecorded
 	37,  // 73: agentmesh.v1.Event.mode_changed:type_name -> agentmesh.v1.ModeChanged
-	72,  // 74: agentmesh.v1.Event.knowledge_changed:type_name -> agentmesh.v1.KnowledgeChanged
-	73,  // 75: agentmesh.v1.Event.host_owned_changed:type_name -> agentmesh.v1.HostOwnedChanged
-	75,  // 76: agentmesh.v1.Event.secret_changed:type_name -> agentmesh.v1.SecretChanged
-	74,  // 77: agentmesh.v1.Event.deployed:type_name -> agentmesh.v1.Deployed
-	57,  // 78: agentmesh.v1.Event.agents_deleted:type_name -> agentmesh.v1.AgentsDeleted
+	73,  // 74: agentmesh.v1.Event.knowledge_changed:type_name -> agentmesh.v1.KnowledgeChanged
+	74,  // 75: agentmesh.v1.Event.host_owned_changed:type_name -> agentmesh.v1.HostOwnedChanged
+	76,  // 76: agentmesh.v1.Event.secret_changed:type_name -> agentmesh.v1.SecretChanged
+	75,  // 77: agentmesh.v1.Event.deployed:type_name -> agentmesh.v1.Deployed
+	58,  // 78: agentmesh.v1.Event.agents_deleted:type_name -> agentmesh.v1.AgentsDeleted
 	35,  // 79: agentmesh.v1.Event.language_changed:type_name -> agentmesh.v1.LanguageChanged
-	60,  // 80: agentmesh.v1.Event.agent_atis_changed:type_name -> agentmesh.v1.AgentAtisChanged
+	61,  // 80: agentmesh.v1.Event.agent_atis_changed:type_name -> agentmesh.v1.AgentAtisChanged
 	34,  // 81: agentmesh.v1.Event.worker_noted:type_name -> agentmesh.v1.WorkerNoted
 	13,  // 82: agentmesh.v1.Event.run_lead_changed:type_name -> agentmesh.v1.RunLeadChanged
 	23,  // 83: agentmesh.v1.Event.run_news:type_name -> agentmesh.v1.RunNews
 	24,  // 84: agentmesh.v1.Event.read_marked:type_name -> agentmesh.v1.ReadMarked
 	25,  // 85: agentmesh.v1.Event.agent_step_changed:type_name -> agentmesh.v1.AgentStepChanged
 	4,   // 86: agentmesh.v1.AgentStepChanged.to:type_name -> agentmesh.v1.AgentStep
-	77,  // 87: agentmesh.v1.QueuedPrompt.created_at:type_name -> google.protobuf.Timestamp
-	78,  // 88: agentmesh.v1.QueuedPrompt.from:type_name -> agentmesh.v1.Actor
+	78,  // 87: agentmesh.v1.QueuedPrompt.created_at:type_name -> google.protobuf.Timestamp
+	79,  // 88: agentmesh.v1.QueuedPrompt.from:type_name -> agentmesh.v1.Actor
 	26,  // 89: agentmesh.v1.PromptQueued.prompt:type_name -> agentmesh.v1.QueuedPrompt
-	77,  // 90: agentmesh.v1.Worktree.created_at:type_name -> google.protobuf.Timestamp
+	78,  // 90: agentmesh.v1.Worktree.created_at:type_name -> google.protobuf.Timestamp
 	30,  // 91: agentmesh.v1.WorktreeCreated.worktree:type_name -> agentmesh.v1.Worktree
 	14,  // 92: agentmesh.v1.DecisionRecorded.decision:type_name -> agentmesh.v1.RunDecision
-	11,  // 93: agentmesh.v1.RunStarted.run:type_name -> agentmesh.v1.Run
-	16,  // 94: agentmesh.v1.AgentSpawned.agent:type_name -> agentmesh.v1.Agent
-	3,   // 95: agentmesh.v1.AgentStateChanged.from:type_name -> agentmesh.v1.AgentState
-	3,   // 96: agentmesh.v1.AgentStateChanged.to:type_name -> agentmesh.v1.AgentState
-	20,  // 97: agentmesh.v1.MessageSent.message:type_name -> agentmesh.v1.Message
-	19,  // 98: agentmesh.v1.AgentReopenRequested.reopen:type_name -> agentmesh.v1.Reopen
-	19,  // 99: agentmesh.v1.AgentReopened.reopen:type_name -> agentmesh.v1.Reopen
-	19,  // 100: agentmesh.v1.AgentReopenDropped.reopen:type_name -> agentmesh.v1.Reopen
-	5,   // 101: agentmesh.v1.AgentPhaseChanged.from:type_name -> agentmesh.v1.AgentPhase
-	5,   // 102: agentmesh.v1.AgentPhaseChanged.to:type_name -> agentmesh.v1.AgentPhase
-	2,   // 103: agentmesh.v1.AgentRoleChanged.from:type_name -> agentmesh.v1.AgentRole
-	2,   // 104: agentmesh.v1.AgentRoleChanged.to:type_name -> agentmesh.v1.AgentRole
-	85,  // 105: agentmesh.v1.SettingChanged.value:type_name -> google.protobuf.Value
-	85,  // 106: agentmesh.v1.SettingChanged.previous:type_name -> google.protobuf.Value
-	85,  // 107: agentmesh.v1.Setting.value:type_name -> google.protobuf.Value
-	85,  // 108: agentmesh.v1.Setting.default:type_name -> google.protobuf.Value
-	64,  // 109: agentmesh.v1.Setting.schema:type_name -> agentmesh.v1.SettingSchema
-	77,  // 110: agentmesh.v1.Setting.updated_at:type_name -> google.protobuf.Timestamp
-	78,  // 111: agentmesh.v1.Setting.updated_by:type_name -> agentmesh.v1.Actor
-	86,  // 112: agentmesh.v1.Device.class:type_name -> agentmesh.v1.ActorClass
-	77,  // 113: agentmesh.v1.Device.created_at:type_name -> google.protobuf.Timestamp
-	77,  // 114: agentmesh.v1.Device.revoked_at:type_name -> google.protobuf.Timestamp
-	67,  // 115: agentmesh.v1.Device.push:type_name -> agentmesh.v1.PushRegistration
-	77,  // 116: agentmesh.v1.PushRegistration.registered_at:type_name -> google.protobuf.Timestamp
-	77,  // 117: agentmesh.v1.PushRegistration.last_ok_at:type_name -> google.protobuf.Timestamp
-	77,  // 118: agentmesh.v1.PushRegistration.failing_since:type_name -> google.protobuf.Timestamp
-	66,  // 119: agentmesh.v1.DevicePaired.device:type_name -> agentmesh.v1.Device
-	77,  // 120: agentmesh.v1.Host.added_at:type_name -> google.protobuf.Timestamp
-	77,  // 121: agentmesh.v1.Host.last_seen_at:type_name -> google.protobuf.Timestamp
-	77,  // 122: agentmesh.v1.RemoteRun.created_at:type_name -> google.protobuf.Timestamp
-	8,   // 123: agentmesh.v1.Account.auth:type_name -> agentmesh.v1.AccountAuth
-	77,  // 124: agentmesh.v1.Account.created_at:type_name -> google.protobuf.Timestamp
-	125, // [125:125] is the sub-list for method output_type
-	125, // [125:125] is the sub-list for method input_type
-	125, // [125:125] is the sub-list for extension type_name
-	125, // [125:125] is the sub-list for extension extendee
-	0,   // [0:125] is the sub-list for field type_name
+	40,  // 93: agentmesh.v1.PermissionChanged.answer:type_name -> agentmesh.v1.PermissionAnswer
+	79,  // 94: agentmesh.v1.PermissionAnswer.by:type_name -> agentmesh.v1.Actor
+	78,  // 95: agentmesh.v1.PermissionAnswer.at:type_name -> google.protobuf.Timestamp
+	11,  // 96: agentmesh.v1.RunStarted.run:type_name -> agentmesh.v1.Run
+	16,  // 97: agentmesh.v1.AgentSpawned.agent:type_name -> agentmesh.v1.Agent
+	3,   // 98: agentmesh.v1.AgentStateChanged.from:type_name -> agentmesh.v1.AgentState
+	3,   // 99: agentmesh.v1.AgentStateChanged.to:type_name -> agentmesh.v1.AgentState
+	20,  // 100: agentmesh.v1.MessageSent.message:type_name -> agentmesh.v1.Message
+	19,  // 101: agentmesh.v1.AgentReopenRequested.reopen:type_name -> agentmesh.v1.Reopen
+	19,  // 102: agentmesh.v1.AgentReopened.reopen:type_name -> agentmesh.v1.Reopen
+	19,  // 103: agentmesh.v1.AgentReopenDropped.reopen:type_name -> agentmesh.v1.Reopen
+	5,   // 104: agentmesh.v1.AgentPhaseChanged.from:type_name -> agentmesh.v1.AgentPhase
+	5,   // 105: agentmesh.v1.AgentPhaseChanged.to:type_name -> agentmesh.v1.AgentPhase
+	2,   // 106: agentmesh.v1.AgentRoleChanged.from:type_name -> agentmesh.v1.AgentRole
+	2,   // 107: agentmesh.v1.AgentRoleChanged.to:type_name -> agentmesh.v1.AgentRole
+	86,  // 108: agentmesh.v1.SettingChanged.value:type_name -> google.protobuf.Value
+	86,  // 109: agentmesh.v1.SettingChanged.previous:type_name -> google.protobuf.Value
+	86,  // 110: agentmesh.v1.Setting.value:type_name -> google.protobuf.Value
+	86,  // 111: agentmesh.v1.Setting.default:type_name -> google.protobuf.Value
+	65,  // 112: agentmesh.v1.Setting.schema:type_name -> agentmesh.v1.SettingSchema
+	78,  // 113: agentmesh.v1.Setting.updated_at:type_name -> google.protobuf.Timestamp
+	79,  // 114: agentmesh.v1.Setting.updated_by:type_name -> agentmesh.v1.Actor
+	87,  // 115: agentmesh.v1.Device.class:type_name -> agentmesh.v1.ActorClass
+	78,  // 116: agentmesh.v1.Device.created_at:type_name -> google.protobuf.Timestamp
+	78,  // 117: agentmesh.v1.Device.revoked_at:type_name -> google.protobuf.Timestamp
+	68,  // 118: agentmesh.v1.Device.push:type_name -> agentmesh.v1.PushRegistration
+	78,  // 119: agentmesh.v1.PushRegistration.registered_at:type_name -> google.protobuf.Timestamp
+	78,  // 120: agentmesh.v1.PushRegistration.last_ok_at:type_name -> google.protobuf.Timestamp
+	78,  // 121: agentmesh.v1.PushRegistration.failing_since:type_name -> google.protobuf.Timestamp
+	67,  // 122: agentmesh.v1.DevicePaired.device:type_name -> agentmesh.v1.Device
+	78,  // 123: agentmesh.v1.Host.added_at:type_name -> google.protobuf.Timestamp
+	78,  // 124: agentmesh.v1.Host.last_seen_at:type_name -> google.protobuf.Timestamp
+	78,  // 125: agentmesh.v1.RemoteRun.created_at:type_name -> google.protobuf.Timestamp
+	8,   // 126: agentmesh.v1.Account.auth:type_name -> agentmesh.v1.AccountAuth
+	78,  // 127: agentmesh.v1.Account.created_at:type_name -> google.protobuf.Timestamp
+	128, // [128:128] is the sub-list for method output_type
+	128, // [128:128] is the sub-list for method input_type
+	128, // [128:128] is the sub-list for extension type_name
+	128, // [128:128] is the sub-list for extension extendee
+	0,   // [0:128] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_types_proto_init() }
@@ -8123,7 +8305,7 @@ func file_agentmesh_v1_types_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_types_proto_rawDesc), len(file_agentmesh_v1_types_proto_rawDesc)),
 			NumEnums:      10,
-			NumMessages:   67,
+			NumMessages:   68,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

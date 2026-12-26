@@ -164,7 +164,7 @@ func pipedKill(line string) bool {
 // ssh is data, not commands (a script an agent writes): it is left out (withoutHeredocData).
 func MatchLiveDaemonStop(cmdline string) string {
 	// An ssh option's command (ProxyCommand…) runs on this machine, wherever the ssh stands: read as a command of its own.
-	cmdline = ExposeSSHLocalCommands(withoutMeshRemote(withoutHeredocData(cmdline)))
+	cmdline = ExposeSSHLocalCommands(withoutMeshRemote(withoutHeredocData(cmdline, false)))
 	if m := winDaemonStopRE.FindStringSubmatch(cmdline); m != nil {
 		return "stops or removes agent-mesh's logon task (" + strings.TrimSpace(m[1]) + ")"
 	}

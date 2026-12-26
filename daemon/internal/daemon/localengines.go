@@ -418,6 +418,7 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 			if rec, ok := disk[name]; ok && rec.URL == spec.URL {
 				e.served, e.slots = rec.Models, rec.Slots // what it served before the restart, until a probe says
 				e.vramMiB, e.excludes, e.coexists = rec.VRAMMiB, rec.Excludes, rec.Coexists
+				e.startedByMesh = rec.StartedByMesh // a probe that finds it gone forgets it
 			}
 			lr.engines[name] = e
 		}
@@ -1120,6 +1121,7 @@ func (d *Daemon) noteEngineProbe(ctx context.Context, name string, p engineProbe
 		} else {
 			e.loadingSince, e.restarted = time.Time{}, false
 			if wasDown && e.waking == nil {
+				save = save || e.startedByMesh
 				e.startedByMesh = false // gone for two probes, not one slow answer: the next one up may be the user's
 			}
 			e.loaded, e.hasLoadedInfo = nil, false
@@ -1655,6 +1657,7 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 			e.startedByMesh = true
 		}
 		lr.mu.Unlock()
+		d.saveLocalServed()
 		from = d.now()
 	}
 	noteWakeDur := func() {
@@ -1965,6 +1968,7 @@ func (d *Daemon) stopEngine(name, why string, idleFor time.Duration) {
 			}
 		}
 		lr.mu.Unlock()
+		d.saveLocalServed()
 		close(done)
 		if err != nil {
 			d.log.Warn("stopping a local engine", "engine", name, "err", err)
@@ -2428,6 +2432,8 @@ type localServedRec struct {
 	VRAMMiB  int64                          `json:"vram_mib,omitempty"`
 	Excludes []string                       `json:"excludes,omitempty"`
 	Coexists []string                       `json:"coexists,omitempty"`
+	// meshd started it, so after a restart it may still stop it to make room.
+	StartedByMesh bool `json:"started_by_mesh,omitempty"`
 }
 
 func (d *Daemon) localServedPath() string { return filepath.Join(d.cfg.StateDir, "local-served.json") }
@@ -2453,9 +2459,9 @@ func (d *Daemon) saveLocalServed() {
 	lr.mu.Lock()
 	out := map[string]localServedRec{}
 	for name, e := range lr.engines {
-		if len(e.served) > 0 || e.vramMiB > 0 || len(e.excludes) > 0 || len(e.coexists) > 0 {
+		if len(e.served) > 0 || e.vramMiB > 0 || len(e.excludes) > 0 || len(e.coexists) > 0 || e.startedByMesh {
 			out[name] = localServedRec{URL: e.spec.URL, Models: e.served, Slots: e.slots,
-				VRAMMiB: e.vramMiB, Excludes: slices.Clone(e.excludes), Coexists: slices.Clone(e.coexists)}
+				VRAMMiB: e.vramMiB, Excludes: slices.Clone(e.excludes), Coexists: slices.Clone(e.coexists), StartedByMesh: e.startedByMesh}
 		}
 	}
 	b, err := json.Marshal(out)
