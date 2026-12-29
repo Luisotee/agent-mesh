@@ -9,10 +9,12 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 )
@@ -168,13 +170,59 @@ func (d *Daemon) webURL() string {
 	return "http://" + d.info.Web + "/"
 }
 
-// webSkippedNotice tells the user, outside any run, that the web client's address could not be taken. A busy port is
-// loud because another local process may be holding it: it would serve the page's own origin and could read the token the
-// page keeps (`daemon/README.md`, "Web client"). A dev meshd beside the live one is the harmless cause; the notice says both.
+// webPortsTried is how many ports after the default one a busy web client looks at.
+const webPortsTried = 20
+
+// listenWeb listens for the web client: at the address it had last time, else the configured one, else (Config.WebMoves)
+// the next free port. The one it got is kept in the state dir, since a browser's sign-in belongs to the page's address.
+func (d *Daemon) listenWeb() (net.Listener, error) {
+	want, kept := d.cfg.Web, filepath.Join(d.paths.Dir, "web-address")
+	if !d.cfg.WebMoves {
+		return listenLoopback(want)
+	}
+	if raw, err := os.ReadFile(kept); err == nil && strings.TrimSpace(string(raw)) != "" {
+		want = strings.TrimSpace(string(raw))
+	}
+	l, err := listenLoopback(want)
+	if err == nil {
+		return l, nil
+	}
+	host, port, serr := net.SplitHostPort(d.cfg.Web)
+	first, perr := strconv.Atoi(port)
+	if serr != nil || perr != nil || first == 0 {
+		return nil, err
+	}
+	for p := first; p <= first+webPortsTried; p++ {
+		addr := net.JoinHostPort(host, strconv.Itoa(p))
+		if addr == want {
+			continue
+		}
+		l, lerr := listenLoopback(addr)
+		if lerr != nil {
+			continue
+		}
+		if werr := fsutil.WriteAtomic(kept, []byte(addr+"\n"), 0o600); werr != nil {
+			d.log.Warn("keeping the web client's address", "err", werr)
+		}
+		d.log.Warn("the web client moved: its address was busy", "from", want, "to", addr, "err", err)
+		d.webMovedFrom = want
+		return l, nil
+	}
+	return nil, err
+}
+
+// webSkippedNotice tells the user, outside any run, that the web client's address could not be taken: it moved to
+// another one, or is not served. A busy port is loud because another local process may be holding it: it would serve the
+// page's own origin and could read the token the page keeps (`daemon/README.md`, "Web client"). A dev meshd beside the
+// live one, or the one in WSL beside Windows' own, is the harmless cause; the notice says both.
 func (d *Daemon) webSkippedNotice(ctx context.Context) {
 	n := &notice.Notice{Kind: notice.Error, Title: say.Say("The web client is not served"),
 		Body: say.Say("meshd could not listen on {address}. Another meshd may hold it; if nothing of yours does, another program on this machine does: do not sign in a browser at that address.", d.cfg.Web),
 		Tab:  notice.TabOverview, ForUser: true, Tag: "web-listener"}
+	if d.webMovedFrom != "" {
+		n.Title = say.Say("The web client has a new address")
+		n.Body = say.Say("It is at {address} now, because another program holds {old}: another meshd, or something that is not yours. Sign browsers in at the new address, never at the old one.", d.info.Web, d.webMovedFrom)
+	}
 	if d.push != nil {
 		d.push.announce(ctx, &v1.Event{}, n)
 	} else {

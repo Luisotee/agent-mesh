@@ -154,7 +154,7 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 		directURL = d.tailnetDirectURL(ctx)
 	}
 	if directURL == "" && d.info.Listen != "" {
-		if host, _, err := net.SplitHostPort(d.info.Listen); err == nil && host != "" && host != "0.0.0.0" && host != "::" {
+		if host, _, err := net.SplitHostPort(d.info.Listen); err == nil && host != "" && host != "0.0.0.0" && host != "::" && !isLoopbackIP(host) {
 			directURL = "https://" + d.info.Listen
 		}
 	}
@@ -170,12 +170,21 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 			return nil, invalid("a web link cannot be a host link")
 		}
 		if d.webURL() == "" {
+			if d.webSkipped != "" {
+				return nil, failedPrecondition("%s", d.webSkipped)
+			}
 			return nil, failedPrecondition("this host serves no web client: start meshd with --web (a loopback address) and a --web-dir that holds the web build")
 		}
 		relayURL, relayTCP, directURL, ourRelay = "", "", "", false
 	} else if relayURL == "" && directURL == "" {
 		// A link with no address in it can't be redeemed from anywhere: say why, so the user can give the host one.
 		return nil, failedPrecondition("%s", d.noRouteCause())
+	} else if ourRelay && directURL == "" {
+		// The relay is the link's only way here: one made while this host is off it fails on the device, as "offline" or as
+		// a bad code, where nobody can tell why.
+		if err := d.waitRelay(ctx); err != nil {
+			return nil, err
+		}
 	}
 
 	out := &v1.CreatePairingResponse{}
@@ -254,6 +263,34 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("pairing already redeemed"))
 	}
 	return connect.NewResponse(out), nil
+}
+
+// relayWait is how long a pairing waits for the relay connection: a daemon that just started is a moment from it.
+const relayWait = 5 * time.Second
+
+// waitRelay waits for this host to be on its relay, and says why it isn't.
+func (d *Daemon) waitRelay(ctx context.Context) error {
+	for deadline := time.Now().Add(relayWait); !d.RelayOnline(); {
+		if time.Now().After(deadline) {
+			why := ""
+			if _, e := d.relayState(); e != "" {
+				why = " (" + e + ")"
+			}
+			return connect.NewError(connect.CodeUnavailable, fmt.Errorf(
+				"this host is not connected to its relay %s right now%s, so a code would not work: check its internet connection and try again", d.cfg.Relay.URL, why))
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	return nil
+}
+
+func isLoopbackIP(host string) bool {
+	ip := net.ParseIP(host)
+	return host == "localhost" || ip != nil && ip.IsLoopback()
 }
 
 // noRouteCause says why this host has no address a device could pair over, and the ways to give it one.

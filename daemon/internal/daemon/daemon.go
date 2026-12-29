@@ -84,6 +84,9 @@ type Config struct {
 	// the API to its page (auth.BrowserPolicy). "127.0.0.1:0" picks a port. A busy address is logged and skipped, never
 	// fatal: a second meshd (a dev one) must start beside the first.
 	Web string
+	// WebMoves lets the web client take the next free port when Web's is busy, and keep it from then on: Web is meshd's
+	// own default then, not an address somebody asked for.
+	WebMoves bool
 	// WebDir is the web client's build (an index.html and its assets). Empty, or with no index.html, the daemon serves
 	// no page.
 	WebDir string
@@ -215,6 +218,8 @@ type Daemon struct {
 	// webSkipped says why the web listener is not up although it was asked for and a build exists (the address is taken by
 	// another process, which could then serve the page's own origin): Hello's warning and a notice. Set before serving.
 	webSkipped string
+	// webMovedFrom is the address the web client was looked for at when another one had to be taken (listenWeb).
+	webMovedFrom string
 	// vapid is the host's key for web push to a browser (nil when it could not be made or read: browsers are then refused).
 	vapid *webpush.VAPID
 	// notify, when set, is told that an agent has a message to deliver.
@@ -673,7 +678,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 		d.info.TCP = tl.Addr().String()
 	}
 	if d.cfg.Web != "" && d.web != nil {
-		if wl, err := listenLoopback(d.cfg.Web); err != nil {
+		if wl, err := d.listenWeb(); err != nil {
 			d.log.Warn("web listener skipped", "addr", d.cfg.Web, "err", err)
 			d.webSkipped = fmt.Sprintf("the web client is not served: %s could not be listened on (%v)", d.cfg.Web, err)
 		} else {
@@ -751,7 +756,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 	d.runBackground(bg)
 	// In bgWG: close() closes the store only once the pusher and its senders, which read it, have stopped.
 	d.goBG(func() { d.push.run(bg) })
-	if d.webSkipped != "" {
+	if d.webSkipped != "" || d.webMovedFrom != "" {
 		d.goBG(func() { d.webSkippedNotice(bg) })
 	}
 	d.goBG(func() { d.recordingsResume(bg) })
