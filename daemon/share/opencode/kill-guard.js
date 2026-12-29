@@ -77,7 +77,7 @@ const killsWindows = (command) => {
 }
 
 const killsByPattern = (raw) => {
-  // a heredoc that is only text (a note, a commit message, a script an agent writes) runs nothing
+  // a heredoc that is only text (a note, a commit message, a script an agent writes) runs nothing; code fed to an interpreter does
   const command = withoutHeredocData(raw, true)
   return (
     killers.test(command) ||
@@ -334,9 +334,15 @@ const quoteScan = (open, s) => {
   }
   return [open, tainted]
 }
-// with `scripts`, an interpreter's stdin and a message's (`git commit -F -`, `mesh send --body -`) are data too
-const textFeeders = ["python", "python3", "node", "ruby", "perl", "php", "git", "gh", "mesh"]
-const dataFeeder = (before, scripts) => {
+// a message fed to a command (`git commit -F -`, `mesh send --body -`)
+const messageFeeder = (name, args) =>
+  (name === "git" && ["commit", "tag", "notes"].some((w) => args.includes(w))) ||
+  (name === "gh" && ["pr", "issue", "release", "api"].includes(args[0])) ||
+  (name === "mesh" && ["send", "ask", "spawn"].includes(args[0]))
+// an interpreter on a heredoc's line, behind a wrapper or a pipe too
+const interpreter = /(?:^|[\s/;&|(])(?:python[\d.]*|node|bun|deno|ruby|perl|php)(?:\.exe)?(?:\s|$)/
+// with `textOnly` a message is data and what an ssh runs on another host is not; without, the other way round
+const dataFeeder = (before, textOnly) => {
   let quote = ""
   for (let i = 0; i < before.length; i++) {
     // the last separator outside quotes starts the command
@@ -354,12 +360,14 @@ const dataFeeder = (before, scripts) => {
   const at = commandIndex(all)
   if (at >= all.length) return false
   const name = baseName(all[at])
-  if (name === "cat" || name === "tee" || (scripts && textFeeders.includes(name))) return true
+  if (name === "cat" || name === "tee") return true
+  if (textOnly) return messageFeeder(name, all.slice(at + 1))
   if (name !== "ssh") return false
   const found = sshDestination(all.slice(at + 1))
   return found !== null && !sshRunsHere(found.dest, before)
 }
-const withoutHeredocData = (line, scripts = false) => {
+// with `textOnly`, code fed to an interpreter is also read string by string: `os.system("…")` runs what it quotes
+const withoutHeredocData = (line, textOnly = false) => {
   if (!line.includes("<<") || line.includes("<<<")) return line
   const lines = line.split("\n")
   const out = []
@@ -396,8 +404,9 @@ const withoutHeredocData = (line, scripts = false) => {
     }
     const body = end > i ? lines.slice(i + 1, end).join("\n") : ""
     const after = l.slice(m.index + m[0].length)
-    if (end < 0 || !dataFeeder(l.slice(0, m.index), scripts) || after.includes("|") || (!quoted && (body.includes("$(") || body.includes("`")))) {
+    if (end < 0 || !dataFeeder(l.slice(0, m.index), textOnly) || after.includes("|") || after.includes(">(") || (!quoted && (body.includes("$(") || body.includes("`")))) {
       keep()
+      if (textOnly && interpreter.test(l.slice(0, m.index) + " " + after)) out.push(body.replace(/["']/g, "\n"))
       continue
     }
     const kept = l.slice(0, m.index) + " " + after

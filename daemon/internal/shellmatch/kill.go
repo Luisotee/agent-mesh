@@ -22,9 +22,10 @@ var patternKillers = map[string]bool{"pkill": true, "killall": true, "killall5":
 // PID (`taskkill /PID`, `Stop-Process -Id`) passes. From WSL, `cmd.exe /c` and `powershell.exe -Command` kill Windows'
 // processes, so what they run is read the same on every system.
 //
-// A heredoc that is only text (a note, a commit message, a script an agent writes) is not read.
+// A heredoc that is only text (a note, a commit message, a script an agent writes) is not read. Code fed to an
+// interpreter runs, so it is, the commands in its strings too.
 func MatchPatternKill(cmdline string) string {
-	cmdline = withoutHeredocData(cmdline, true)
+	cmdline = withoutHeredocData(cmdline, textOnly)
 	inWindows := cmdline
 	if runtime.GOOS != "windows" {
 		inWindows = ""
@@ -179,7 +180,7 @@ func pipedKill(line string) bool {
 // ssh is data, not commands (a script an agent writes): it is left out (withoutHeredocData).
 func MatchLiveDaemonStop(cmdline string) string {
 	// An ssh option's command (ProxyCommand…) runs on this machine, wherever the ssh stands: read as a command of its own.
-	cmdline = ExposeSSHLocalCommands(withoutMeshRemote(withoutHeredocData(cmdline, false)))
+	cmdline = ExposeSSHLocalCommands(withoutMeshRemote(withoutHeredocData(cmdline, textRemote)))
 	if m := winDaemonStopRE.FindStringSubmatch(cmdline); m != nil {
 		return "stops or removes agent-mesh's logon task (" + strings.TrimSpace(m[1]) + ")"
 	}

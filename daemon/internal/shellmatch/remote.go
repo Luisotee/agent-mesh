@@ -4,6 +4,7 @@ import (
 	"net"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -141,13 +142,24 @@ func isLocalHost(dest string) bool {
 
 var heredocRE = regexp.MustCompile(`<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([A-Za-z0-9_]+))`)
 
+// heredocText is which heredocs, beside those of `cat` and `tee`, a check takes for text it need not read.
+type heredocText int
+
+const (
+	textOnly   heredocText = iota // a message's (`git commit -F -`, `mesh send --body -`); code an interpreter is fed is read, its strings too
+	textRemote                    // what an ssh runs on another host
+	textCode                      // all of them, and what an interpreter is fed
+)
+
+// interpreterRE is an interpreter on a heredoc's line, behind a wrapper or a pipe too.
+var interpreterRE = regexp.MustCompile(`(?:^|[\s/;&|(])(?:python[\d.]*|node|bun|deno|ruby|perl|php)(?:\.exe)?(?:\s|$)`)
+
 // withoutHeredocData is the line with the bodies of its data heredocs taken out: a heredoc whose command is `cat` or
-// `tee` (a script an agent writes) or an ssh to another host (its stdin runs there) and whose line goes on to no
-// pipe. The body of one with an unquoted delimiter that holds `$(` or a backquote stays (the local shell runs those),
+// `tee` (a script an agent writes), or another that `text` names, and whose line goes on to no pipe or `>(…)`. The body of one with an unquoted delimiter that holds `$(` or a backquote stays (the local shell runs those),
 // as does a body fed to anything else (`bash <<EOF`, `cat <<EOF | bash`), one with no terminator, and every body of a
 // line with more than one heredoc or a `<<<`. The operator itself is blanked so the line is no longer read whole.
-// With `interpreters`, one fed to `python3`, `node` and the like, or a message fed to `git`, `gh` or `mesh`, is data too (`dataHeredocFeeder`).
-func withoutHeredocData(line string, interpreters bool) string {
+// With textOnly, code fed to an interpreter is also read string by string: `os.system("…")` runs what it quotes.
+func withoutHeredocData(line string, text heredocText) string {
 	if !strings.Contains(line, "<<") || strings.Contains(line, "<<<") {
 		return line
 	}
@@ -193,10 +205,13 @@ func withoutHeredocData(line string, interpreters bool) string {
 		if end > i {
 			body = strings.Join(lines[i+1:end], "\n")
 		}
-		if end < 0 || !dataHeredocFeeder(l[:m[0]], interpreters) || strings.Contains(l[m[1]:], "|") ||
+		if end < 0 || !dataHeredocFeeder(l[:m[0]], text) || strings.Contains(l[m[1]:], "|") || strings.Contains(l[m[1]:], ">(") ||
 			(!quoted && (strings.Contains(body, "$(") || strings.Contains(body, "`"))) {
 			open, _ = quoteScan(open, l)
 			out = append(out, l)
+			if text == textOnly && interpreterRE.MatchString(l[:m[0]]+" "+l[m[1]:]) {
+				out = append(out, strings.NewReplacer(`"`, "\n", "'", "\n").Replace(body))
+			}
 			continue
 		}
 		kept := l[:m[0]] + " " + l[m[1]:]
@@ -235,9 +250,8 @@ func quoteScan(open byte, s string) (byte, bool) {
 }
 
 // dataHeredocFeeder says whether the text before a heredoc operator ends in a command that takes its stdin as data:
-// `cat`, `tee`, an ssh to another host or, with `interpreters`, a script interpreter or
-// a command that takes a message.
-func dataHeredocFeeder(before string, interpreters bool) bool {
+// `cat`, `tee`, or one that `text` names.
+func dataHeredocFeeder(before string, text heredocText) bool {
 	var quote byte
 	for i := 0; i < len(before); i++ { // the last separator outside quotes starts the command
 		switch c := before[i]; {
@@ -259,14 +273,21 @@ func dataHeredocFeeder(before string, interpreters bool) bool {
 	if i >= len(words) {
 		return false
 	}
+	args := words[i+1:]
 	switch CommandName(words[i]) {
 	case "cat", "tee":
 		return true
-	case "python", "python3", "node", "ruby", "perl", "php", "git", "gh", "mesh":
-		return interpreters
+	case "python", "python3", "node", "ruby", "perl", "php":
+		return text == textCode
+	case "git":
+		return text != textRemote && (slices.Contains(args, "commit") || slices.Contains(args, "tag") || slices.Contains(args, "notes"))
+	case "gh":
+		return text != textRemote && len(args) > 0 && slices.Contains([]string{"pr", "issue", "release", "api"}, args[0])
+	case "mesh":
+		return text != textRemote && len(args) > 0 && slices.Contains([]string{"send", "ask", "spawn"}, args[0])
 	case "ssh":
-		_, dest, ok := sshDestination(words[i+1:])
-		return ok && !sshRunsHere(dest, before)
+		_, dest, ok := sshDestination(args)
+		return text != textOnly && ok && !sshRunsHere(dest, before)
 	}
 	return false
 }
