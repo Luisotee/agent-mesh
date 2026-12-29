@@ -623,7 +623,10 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 			if raw, serr := d.readScreen(ctx, a.TerminalId); serr == nil {
 				paneRead = true
 				lines := opencode.ScreenLines(raw)
-				if reason, ok := opencode.MatchPaneDialog(lines); ok {
+				if reason, ok := opencode.MatchPaneDialog(lines); ok && d.perms.hasFor(a.Id) {
+					// The form is a question the plugin handed over: the user has it as a card already, and the answer goes
+					// back to the form.
+				} else if ok {
 					// An interactive form (the web search provider of the first search, and the like) waits on someone
 					// at the terminal; nothing in the mesh answers it and the DB still calls the turn working, so
 					// nobody would be told. The state says where it stopped; no card can answer it, so the detail
