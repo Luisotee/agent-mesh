@@ -174,11 +174,11 @@ func TestRelayRejectsPinMismatchAndOfflineAndBadAuth(t *testing.T) {
 		t.Fatalf("wrong pin: got %v, want ErrPinMismatch", err)
 	}
 	// Wrong client token fails at relay preamble before dial-back.
-	if _, err := DialRelayTCP(ctx, tcpAddr, "h-1", "amr_wrong", fp, "h2"); !errors.Is(err, ErrRefused) {
+	if _, err := DialRelayTCP(ctx, tcpAddr, "h-1", "amr_wrong", fp, "h2"); !errors.Is(err, ErrAuth) {
 		t.Fatalf("wrong token: got %v, want ErrAuth", err)
 	}
 	// Cross-host token reuse fails.
-	if _, err := DialRelayTCP(ctx, tcpAddr, "h-1", ClientToken(secret, "h-2"), fp, "h2"); !errors.Is(err, ErrRefused) {
+	if _, err := DialRelayTCP(ctx, tcpAddr, "h-1", ClientToken(secret, "h-2"), fp, "h2"); !errors.Is(err, ErrAuth) {
 		t.Fatalf("cross-host token: got %v, want ErrAuth", err)
 	}
 	// Offline daemon fails fast.
@@ -302,7 +302,7 @@ func TestRelayConnectorStopsOnBadToken(t *testing.T) {
 	defer cancel()
 	err = conn.Run(ctx)
 	if !errors.Is(err, ErrRefused) {
-		t.Fatalf("Run = %v, want ErrAuth", err)
+		t.Fatalf("Run = %v, want ErrRefused", err)
 	}
 }
 

@@ -185,7 +185,7 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
   if (shown.length === 0) return [o.loading ? LOADING : { loading: t('No CLI can start an agent here') }, ...tail]
   if (shown.length === 1) return [...modelsOf(shown[0]!), ...(o.loading ? [LOADING] : []), ...tail]
   // What can start here first, in the usual order.
-  const top = [...shown].sort((a, b) => Number(!!offAction(a)) - Number(!!offAction(b))).map((c): MenuEntry => {
+  const top = [...shown].sort((a, b) => Number(!!a.unavailable) - Number(!!b.unavailable)).map((c): MenuEntry => {
     const mine = c.kind === o.kind
     const off = cliRefusal(c)
     const fix = o.onOperator && offAction(c)

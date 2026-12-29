@@ -313,8 +313,11 @@ pub struct ModelRow {
 }
 
 /// The host's choices, with `kind` and `model` as what is chosen now (an empty model is the automatic pick).
+/// What can start here comes first, in the usual order.
 pub fn choices(clis: &[CliModels], kind: &str, model: &str) -> Vec<CliChoice> {
-    clis.iter().map(|c| choice(c, if c.kind == kind { model } else { "" })).collect()
+    let mut clis: Vec<&CliModels> = clis.iter().collect();
+    clis.sort_by_key(|c| !c.unavailable.is_empty());
+    clis.into_iter().map(|c| choice(c, if c.kind == kind { model } else { "" })).collect()
 }
 
 fn choice(c: &CliModels, model: &str) -> CliChoice {

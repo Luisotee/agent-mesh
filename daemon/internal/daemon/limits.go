@@ -1159,9 +1159,8 @@ func (d *Daemon) limitsAuto(r store.Reader) string {
 }
 
 // limitPass moves the agents at a usage limit on, as `limits.auto` says (with "off" it moves none, but still
-// settles a round member that can't answer in time). It looks at each LIMITED agent with no reopen pending; a root's
-// model is the user's, so only a chain lead and the operator are moved, and any lead is continued on its own model once
-// its limit ends (stops.go).
+// settles a round member that can't answer in time). It looks at each LIMITED agent with no reopen pending; a root is
+// moved only while nobody named its model, and any lead is continued on its own model once its limit ends (stops.go).
 func (d *Daemon) limitPass(ctx context.Context) {
 	r := d.store.Read(ctx)
 	auto := d.limitsAuto(r)
