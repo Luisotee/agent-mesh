@@ -46,7 +46,7 @@ var cliInstallURL = map[string]string{
 }
 
 // unixInstall and windowsInstall are the commands, run by bash and by PowerShell. None holds a single quote
-// (setupArgv quotes them with it).
+// (installArgv quotes them with it).
 var (
 	unixInstall = map[string]string{
 		claude.Kind:   "curl -fsSL https://claude.ai/install.sh | bash",
