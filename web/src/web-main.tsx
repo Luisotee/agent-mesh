@@ -1,5 +1,6 @@
 import './index.css'
 import { boot } from './boot'
+import { saidInsecure } from './insecure'
 import { loadLanguage } from './lang'
 import { createWebApi } from './web/api'
 import { watchInstall } from './web/install'
@@ -13,9 +14,11 @@ void Promise.race([fonts, new Promise((r) => setTimeout(r, 1000))])
   .catch(() => {})
   .then(loadLanguage)
   .then(() => {
+    const root = document.getElementById('root')!
+    if (saidInsecure(root)) return
     // The components that reach the platform directly (`window.platform?.openExternal`) find it here.
     window.platform = createWebApi()
-    boot(document.getElementById('root')!, window.platform)
+    boot(root, window.platform)
     // Installable, and quick to open again: the worker keeps only the build's hashed files (public-web/sw.js).
     if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {})
   })

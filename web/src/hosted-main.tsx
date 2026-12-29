@@ -1,5 +1,6 @@
 import './index.css'
 import { boot } from './boot'
+import { saidInsecure } from './insecure'
 import { loadLanguage } from './lang'
 import { watchInstall } from './web/install'
 import { createHostedApi } from './web/hosted'
@@ -13,7 +14,9 @@ void Promise.race([fonts, new Promise((r) => setTimeout(r, 1000))])
   .catch(() => {})
   .then(loadLanguage)
   .then(() => {
+    const root = document.getElementById('root')!
+    if (saidInsecure(root, true)) return
     window.platform = createHostedApi()
-    boot(document.getElementById('root')!, window.platform)
+    boot(root, window.platform)
     if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {})
   })
