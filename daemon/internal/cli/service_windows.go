@@ -23,6 +23,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
+	"github.com/Luisotee/agent-mesh/daemon/internal/clifiles"
 	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 )
@@ -141,7 +142,9 @@ func serviceInstall(env Env, o serviceOpts) error {
 		}
 	}
 	if !o.noUserFiles {
-		installUserFiles(env, o)
+		if err := clifiles.Install(cliFilesOptions(env, env.Getenv("USERPROFILE"), o.lib, "", false)); err != nil {
+			fmt.Fprintln(env.Stderr, "warning: the CLIs' skills, rules and hooks:", err)
+		}
 	}
 	// A running meshd is restarted on the new files; the terminal host keeps running its old program (and its agents)
 	// until it exits, as on Linux.
@@ -189,7 +192,7 @@ func installTree(env Env, o serviceOpts) error {
 				return fmt.Errorf("move the old %s aside: %w", dst, err)
 			}
 		}
-		if err := copyFile(filepath.Join(o.from, "bin", e.Name()), dst); err != nil {
+		if err := clifiles.CopyFile(filepath.Join(o.from, "bin", e.Name()), dst); err != nil {
 			return err
 		}
 	}
@@ -206,7 +209,7 @@ func installTree(env Env, o serviceOpts) error {
 		if raw, err := os.ReadFile(shippedPath); err == nil {
 			before = strings.Split(strings.TrimSpace(string(raw)), "\n")
 		}
-		files, err := copyTree(filepath.Join(o.from, part), dst)
+		files, err := clifiles.CopyTree(filepath.Join(o.from, part), dst)
 		if err != nil {
 			return err
 		}
@@ -222,150 +225,6 @@ func installTree(env Env, o serviceOpts) error {
 	}
 	fmt.Fprintf(env.Stdout, "installed bin, share, web and rules into %s\n", o.lib)
 	return nil
-}
-
-// installUserFiles puts the skills, the rules block and the guidance hooks into each CLI that is installed, as
-// install.sh does (copies, not links: a link on Windows needs developer mode). What it writes is recorded in
-// lib\installed.json for uninstall. A folder of the same name it didn't write is left alone, with a note.
-func installUserFiles(env Env, o serviceOpts) {
-	home := env.Getenv("USERPROFILE")
-	if home == "" {
-		fmt.Fprintln(env.Stderr, "warning: USERPROFILE is not set: no skills, rules or hooks installed")
-		return
-	}
-	share := filepath.Join(o.lib, "share")
-	manifestPath := filepath.Join(o.lib, "installed.json")
-	m := readManifest(manifestPath)
-	snippet, err := os.ReadFile(filepath.Join(o.lib, "rules", "global-snippet.md"))
-	if err != nil {
-		fmt.Fprintln(env.Stderr, "warning:", err)
-		return
-	}
-	has := func(cli string) bool { _, err := exec.LookPath(cli); return err == nil }
-	// userAgentsSkill: the user has their own frontend-design/animate in ~/.agents/skills, which several CLIs
-	// read beside the folders below: don't copy ours next to it (install.sh's user_skill, same rule; a mesh
-	// agent still gets ours per launch).
-	userAgentsSkill := func(skill string) bool {
-		if skill != "frontend-design" && skill != "animate" {
-			return false
-		}
-		_, err := os.Stat(filepath.Join(home, ".agents", "skills", skill))
-		return err == nil
-	}
-	warn := func(err error) {
-		if err != nil {
-			fmt.Fprintln(env.Stderr, "warning:", err)
-		}
-	}
-	// copyOwned copies one file, unless a file of that name is there that an earlier install didn't write (the
-	// user's own command or plugin): that one is left alone, with a note, and never recorded for uninstall.
-	copyOwned := func(src, dst string) {
-		if _, err := os.Stat(dst); err == nil && !slices.Contains(m.Files, dst) {
-			fmt.Fprintf(env.Stderr, "skip: %s exists and is not agent-mesh's\n", dst)
-			return
-		}
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			warn(err)
-			return
-		}
-		if err := copyFile(src, dst); err != nil {
-			warn(err)
-			return
-		}
-		m.Files = addOnce(m.Files, dst)
-	}
-	copySkill := func(src, dst string) {
-		if _, err := os.Stat(dst); err == nil && !slices.Contains(m.Dirs, dst) {
-			fmt.Fprintf(env.Stderr, "skip: %s exists and is not agent-mesh's\n", dst)
-			return
-		}
-		_ = os.RemoveAll(dst)
-		if _, err := copyTree(src, dst); err != nil {
-			warn(err)
-			return
-		}
-		m.Dirs = addOnce(m.Dirs, dst)
-	}
-	claudeDir := filepath.Join(home, ".claude")
-	xdgConfig := env.Getenv("XDG_CONFIG_HOME")
-	if xdgConfig == "" {
-		xdgConfig = filepath.Join(home, ".config")
-	}
-	for _, c := range []struct{ cli, skills, rules string }{
-		{"claude", filepath.Join(claudeDir, "skills"), filepath.Join(claudeDir, "CLAUDE.md")},
-		{"agy", filepath.Join(home, ".gemini", "config", "skills"), filepath.Join(home, ".gemini", "AGENTS.md")},
-	} {
-		if !has(c.cli) {
-			fmt.Fprintf(env.Stdout, "skip: %s is not on PATH, so nothing goes into %s (run this again after installing it)\n", c.cli, c.rules)
-			continue
-		}
-		if err := setRulesBlock(c.rules, string(snippet), true); err != nil {
-			warn(err)
-		} else {
-			m.Rules = addOnce(m.Rules, c.rules)
-			fmt.Fprintf(env.Stdout, "updated %s\n", c.rules)
-		}
-		for _, skill := range serviceSkills {
-			if c.cli == "claude" && claudePluginAtUserScope(claudeDir, skillPlugin(skill)) {
-				continue
-			}
-			// The official frontend-design plugin at user scope is the user's own copy in their Claude
-			// sessions (install.sh skips the link the same way; a lean mesh launch turns it off per launch).
-			if c.cli == "claude" && skill == "frontend-design" && claudePluginAtUserScope(claudeDir, "frontend-design") {
-				continue
-			}
-			if userAgentsSkill(skill) {
-				fmt.Fprintf(env.Stderr, "skip: %s: you already have your own %s skill in ~/.agents/skills, so ours is not copied there (a mesh agent still gets ours per launch)\n", filepath.Join(c.skills, skill), skill)
-				continue
-			}
-			copySkill(skillSource(share, skill), filepath.Join(c.skills, skill))
-		}
-	}
-	if has("claude") {
-		settings := filepath.Join(claudeDir, "settings.json")
-		plugin := claudePluginAtUserScope(claudeDir, "agent-mesh")
-		if err := claudeUserHooks(settings, hookMesh(o.lib), !plugin); err != nil {
-			warn(err)
-		} else if !plugin {
-			m.Settings = addOnce(m.Settings, settings)
-		}
-	}
-	if has("opencode") {
-		oc := filepath.Join(xdgConfig, "opencode")
-		copyOwned(filepath.Join(share, "opencode", "guidance-plugin.js"), filepath.Join(oc, "plugins", "agent-mesh-guidance.js"))
-		copySkill(filepath.Join(share, "opencode", "v2", "guidance"), filepath.Join(oc, "plugins", "agent-mesh-guidance-v2"))
-		copyOwned(filepath.Join(share, "opencode", "adopt-plugin.js"), filepath.Join(oc, "plugins", "agent-mesh-adopt.js"))
-		copySkill(filepath.Join(share, "opencode", "v2", "adopt"), filepath.Join(oc, "plugins", "agent-mesh-adopt-v2"))
-		for _, name := range openCodeCommands {
-			if userAgentsSkill(name) {
-				fmt.Fprintf(env.Stderr, "skip: %s: you already have your own %s skill in ~/.agents/skills, so ours is not copied there (a mesh agent still gets ours per launch)\n", filepath.Join(oc, "skills", name), name)
-			} else {
-				copySkill(skillSource(share, name), filepath.Join(oc, "skills", name))
-			}
-			copyOwned(filepath.Join(share, "opencode", "commands", name+".md"), filepath.Join(oc, "commands", name+".md"))
-		}
-		rules := filepath.Join(oc, "AGENTS.md")
-		if _, err := os.Stat(rules); err == nil || !has("claude") {
-			if err := setRulesBlock(rules, string(snippet), true); err != nil {
-				warn(err)
-			} else {
-				m.Rules = addOnce(m.Rules, rules)
-			}
-		}
-	}
-	warn(m.write(manifestPath))
-}
-
-// hookMesh is how the user's Claude hooks name mesh: lib's mesh.exe by its path with forward slashes, which Git Bash,
-// cmd and PowerShell all run unquoted (so the hooks work before a new PATH reaches Claude, and with --no-path); a path
-// that would need quotes (a space in the user's name) gives the bare `mesh`, since PowerShell won't run a quoted path
-// without `&`.
-func hookMesh(lib string) string {
-	p := filepath.ToSlash(filepath.Join(lib, "bin", "mesh.exe"))
-	if strings.ContainsAny(p, " \t\"'`$%&()[]{};,!^@#") {
-		return "mesh"
-	}
-	return p
 }
 
 func serviceUninstall(env Env, o serviceOpts) error {
@@ -387,22 +246,8 @@ func serviceUninstall(env Env, o serviceOpts) error {
 		}
 	}
 	if !o.noUserFiles {
-		m := readManifest(filepath.Join(o.lib, "installed.json"))
-		for _, d := range m.Dirs {
-			_ = os.RemoveAll(d)
-		}
-		for _, f := range m.Files {
-			_ = os.Remove(f)
-		}
-		for _, r := range m.Rules {
-			if err := setRulesBlock(r, "", false); err != nil {
-				fmt.Fprintln(env.Stderr, "warning:", err)
-			}
-		}
-		for _, s := range m.Settings {
-			if err := claudeUserHooks(s, hookMesh(o.lib), false); err != nil {
-				fmt.Fprintln(env.Stderr, "warning:", err)
-			}
+		if err := clifiles.Remove(cliFilesOptions(env, env.Getenv("USERPROFILE"), o.lib, "", false)); err != nil {
+			fmt.Fprintln(env.Stderr, "warning: the CLIs' skills, rules and hooks:", err)
 		}
 	}
 	// lib goes; a program still running from it (this mesh.exe, when run from lib) is renamed aside and left.

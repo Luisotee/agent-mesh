@@ -28,6 +28,9 @@ public  final class HelloResponse extends
     relayClientToken_ = "";
     cliInfo_ = emptyProtobufList();
     localEngines_ = emptyProtobufList();
+    relayError_ = "";
+    gitInstallCommand_ = "";
+    gitInstallNote_ = "";
   }
   private int bitField0_;
   public static final int DAEMON_ID_FIELD_NUMBER = 1;
@@ -1510,6 +1513,273 @@ public  final class HelloResponse extends
   private void removeLocalEngines(int index) {
     ensureLocalEnginesIsMutable();
     localEngines_.remove(index);
+  }
+
+  public static final int RELAY_STATE_FIELD_NUMBER = 19;
+  private int relayState_;
+  /**
+   * <pre>
+   * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+   * @return The enum numeric value on the wire for relayState.
+   */
+  @java.lang.Override
+  public int getRelayStateValue() {
+    return relayState_;
+  }
+  /**
+   * <pre>
+   * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+   * @return The relayState.
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.RelayState getRelayState() {
+    dev.agentmesh.gen.agentmesh.v1.RelayState result = dev.agentmesh.gen.agentmesh.v1.RelayState.forNumber(relayState_);
+    return result == null ? dev.agentmesh.gen.agentmesh.v1.RelayState.UNRECOGNIZED : result;
+  }
+  /**
+   * <pre>
+   * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+   * @param value The enum numeric value on the wire for relayState to set.
+   */
+  private void setRelayStateValue(int value) {
+      relayState_ = value;
+  }
+  /**
+   * <pre>
+   * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+   * @param value The relayState to set.
+   * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+   */
+  private void setRelayState(dev.agentmesh.gen.agentmesh.v1.RelayState value) {
+    relayState_ = value.getNumber();
+
+  }
+  /**
+   * <pre>
+   * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+   */
+  private void clearRelayState() {
+
+    relayState_ = 0;
+  }
+
+  public static final int RELAY_ERROR_FIELD_NUMBER = 20;
+  private java.lang.String relayError_;
+  /**
+   * <code>string relay_error = 20 [json_name = "relayError"];</code>
+   * @return The relayError.
+   */
+  @java.lang.Override
+  public java.lang.String getRelayError() {
+    return relayError_;
+  }
+  /**
+   * <code>string relay_error = 20 [json_name = "relayError"];</code>
+   * @return The bytes for relayError.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRelayErrorBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(relayError_);
+  }
+  /**
+   * <code>string relay_error = 20 [json_name = "relayError"];</code>
+   * @param value The relayError to set.
+   */
+  private void setRelayError(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    relayError_ = value;
+  }
+  /**
+   * <code>string relay_error = 20 [json_name = "relayError"];</code>
+   */
+  private void clearRelayError() {
+
+    relayError_ = getDefaultInstance().getRelayError();
+  }
+  /**
+   * <code>string relay_error = 20 [json_name = "relayError"];</code>
+   * @param value The bytes for relayError to set.
+   */
+  private void setRelayErrorBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    relayError_ = value.toStringUtf8();
+
+  }
+
+  public static final int GIT_MISSING_FIELD_NUMBER = 21;
+  private boolean gitMissing_;
+  /**
+   * <pre>
+   * Git is not installed: no agent can start, since each works in a git worktree.
+   * </pre>
+   *
+   * <code>bool git_missing = 21 [json_name = "gitMissing"];</code>
+   * @return The gitMissing.
+   */
+  @java.lang.Override
+  public boolean getGitMissing() {
+    return gitMissing_;
+  }
+  /**
+   * <pre>
+   * Git is not installed: no agent can start, since each works in a git worktree.
+   * </pre>
+   *
+   * <code>bool git_missing = 21 [json_name = "gitMissing"];</code>
+   * @param value The gitMissing to set.
+   */
+  private void setGitMissing(boolean value) {
+    
+    gitMissing_ = value;
+  }
+  /**
+   * <pre>
+   * Git is not installed: no agent can start, since each works in a git worktree.
+   * </pre>
+   *
+   * <code>bool git_missing = 21 [json_name = "gitMissing"];</code>
+   */
+  private void clearGitMissing() {
+
+    gitMissing_ = false;
+  }
+
+  public static final int GIT_INSTALL_COMMAND_FIELD_NUMBER = 22;
+  private java.lang.String gitInstallCommand_;
+  /**
+   * <pre>
+   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+   * a dialog on the machine: `git_install_note` then says what the user does there.
+   * </pre>
+   *
+   * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+   * @return The gitInstallCommand.
+   */
+  @java.lang.Override
+  public java.lang.String getGitInstallCommand() {
+    return gitInstallCommand_;
+  }
+  /**
+   * <pre>
+   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+   * a dialog on the machine: `git_install_note` then says what the user does there.
+   * </pre>
+   *
+   * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+   * @return The bytes for gitInstallCommand.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGitInstallCommandBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(gitInstallCommand_);
+  }
+  /**
+   * <pre>
+   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+   * a dialog on the machine: `git_install_note` then says what the user does there.
+   * </pre>
+   *
+   * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+   * @param value The gitInstallCommand to set.
+   */
+  private void setGitInstallCommand(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    gitInstallCommand_ = value;
+  }
+  /**
+   * <pre>
+   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+   * a dialog on the machine: `git_install_note` then says what the user does there.
+   * </pre>
+   *
+   * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+   */
+  private void clearGitInstallCommand() {
+
+    gitInstallCommand_ = getDefaultInstance().getGitInstallCommand();
+  }
+  /**
+   * <pre>
+   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+   * a dialog on the machine: `git_install_note` then says what the user does there.
+   * </pre>
+   *
+   * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+   * @param value The bytes for gitInstallCommand to set.
+   */
+  private void setGitInstallCommandBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    gitInstallCommand_ = value.toStringUtf8();
+
+  }
+
+  public static final int GIT_INSTALL_NOTE_FIELD_NUMBER = 23;
+  private java.lang.String gitInstallNote_;
+  /**
+   * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+   * @return The gitInstallNote.
+   */
+  @java.lang.Override
+  public java.lang.String getGitInstallNote() {
+    return gitInstallNote_;
+  }
+  /**
+   * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+   * @return The bytes for gitInstallNote.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGitInstallNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(gitInstallNote_);
+  }
+  /**
+   * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+   * @param value The gitInstallNote to set.
+   */
+  private void setGitInstallNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    gitInstallNote_ = value;
+  }
+  /**
+   * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+   */
+  private void clearGitInstallNote() {
+
+    gitInstallNote_ = getDefaultInstance().getGitInstallNote();
+  }
+  /**
+   * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+   * @param value The bytes for gitInstallNote to set.
+   */
+  private void setGitInstallNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    gitInstallNote_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.HelloResponse parseFrom(
@@ -3146,6 +3416,285 @@ public  final class HelloResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+     * @return The enum numeric value on the wire for relayState.
+     */
+    @java.lang.Override
+    public int getRelayStateValue() {
+      return instance.getRelayStateValue();
+    }
+    /**
+     * <pre>
+     * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+     * @param value The relayState to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setRelayStateValue(int value) {
+      copyOnWrite();
+      instance.setRelayStateValue(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+     * @return The relayState.
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.RelayState getRelayState() {
+      return instance.getRelayState();
+    }
+    /**
+     * <pre>
+     * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+     * @param value The enum numeric value on the wire for relayState to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRelayState(dev.agentmesh.gen.agentmesh.v1.RelayState value) {
+      copyOnWrite();
+      instance.setRelayState(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRelayState() {
+      copyOnWrite();
+      instance.clearRelayState();
+      return this;
+    }
+
+    /**
+     * <code>string relay_error = 20 [json_name = "relayError"];</code>
+     * @return The relayError.
+     */
+    @java.lang.Override
+    public java.lang.String getRelayError() {
+      return instance.getRelayError();
+    }
+    /**
+     * <code>string relay_error = 20 [json_name = "relayError"];</code>
+     * @return The bytes for relayError.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRelayErrorBytes() {
+      return instance.getRelayErrorBytes();
+    }
+    /**
+     * <code>string relay_error = 20 [json_name = "relayError"];</code>
+     * @param value The relayError to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRelayError(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRelayError(value);
+      return this;
+    }
+    /**
+     * <code>string relay_error = 20 [json_name = "relayError"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRelayError() {
+      copyOnWrite();
+      instance.clearRelayError();
+      return this;
+    }
+    /**
+     * <code>string relay_error = 20 [json_name = "relayError"];</code>
+     * @param value The bytes for relayError to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRelayErrorBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRelayErrorBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Git is not installed: no agent can start, since each works in a git worktree.
+     * </pre>
+     *
+     * <code>bool git_missing = 21 [json_name = "gitMissing"];</code>
+     * @return The gitMissing.
+     */
+    @java.lang.Override
+    public boolean getGitMissing() {
+      return instance.getGitMissing();
+    }
+    /**
+     * <pre>
+     * Git is not installed: no agent can start, since each works in a git worktree.
+     * </pre>
+     *
+     * <code>bool git_missing = 21 [json_name = "gitMissing"];</code>
+     * @param value The gitMissing to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGitMissing(boolean value) {
+      copyOnWrite();
+      instance.setGitMissing(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Git is not installed: no agent can start, since each works in a git worktree.
+     * </pre>
+     *
+     * <code>bool git_missing = 21 [json_name = "gitMissing"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGitMissing() {
+      copyOnWrite();
+      instance.clearGitMissing();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+     * a dialog on the machine: `git_install_note` then says what the user does there.
+     * </pre>
+     *
+     * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+     * @return The gitInstallCommand.
+     */
+    @java.lang.Override
+    public java.lang.String getGitInstallCommand() {
+      return instance.getGitInstallCommand();
+    }
+    /**
+     * <pre>
+     * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+     * a dialog on the machine: `git_install_note` then says what the user does there.
+     * </pre>
+     *
+     * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+     * @return The bytes for gitInstallCommand.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getGitInstallCommandBytes() {
+      return instance.getGitInstallCommandBytes();
+    }
+    /**
+     * <pre>
+     * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+     * a dialog on the machine: `git_install_note` then says what the user does there.
+     * </pre>
+     *
+     * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+     * @param value The gitInstallCommand to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGitInstallCommand(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setGitInstallCommand(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+     * a dialog on the machine: `git_install_note` then says what the user does there.
+     * </pre>
+     *
+     * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGitInstallCommand() {
+      copyOnWrite();
+      instance.clearGitInstallCommand();
+      return this;
+    }
+    /**
+     * <pre>
+     * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+     * a dialog on the machine: `git_install_note` then says what the user does there.
+     * </pre>
+     *
+     * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+     * @param value The bytes for gitInstallCommand to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGitInstallCommandBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setGitInstallCommandBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+     * @return The gitInstallNote.
+     */
+    @java.lang.Override
+    public java.lang.String getGitInstallNote() {
+      return instance.getGitInstallNote();
+    }
+    /**
+     * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+     * @return The bytes for gitInstallNote.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getGitInstallNoteBytes() {
+      return instance.getGitInstallNoteBytes();
+    }
+    /**
+     * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+     * @param value The gitInstallNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGitInstallNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setGitInstallNote(value);
+      return this;
+    }
+    /**
+     * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGitInstallNote() {
+      copyOnWrite();
+      instance.clearGitInstallNote();
+      return this;
+    }
+    /**
+     * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+     * @param value The bytes for gitInstallNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGitInstallNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setGitInstallNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HelloResponse)
   }
   @java.lang.Override
@@ -3183,12 +3732,18 @@ public  final class HelloResponse extends
             dev.agentmesh.gen.agentmesh.v1.CliInfo.class,
             "localEngines_",
             dev.agentmesh.gen.agentmesh.v1.LocalEngine.class,
+            "relayState_",
+            "relayError_",
+            "gitMissing_",
+            "gitInstallCommand_",
+            "gitInstallNote_",
           };
           java.lang.String info =
-              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\u0005\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0017\u0000\u0001\u0001\u0017\u0017\u0000\u0005\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009" +
               "\u0002\t\u021a\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u0007\u000f\u0208\u0010" +
-              "\u0208\u0011\u001b\u0012\u001b";
+              "\u0208\u0011\u001b\u0012\u001b\u0013\f\u0014\u0208\u0015\u0007\u0016\u0208\u0017" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -84,6 +84,9 @@ type Config struct {
 	// the API to its page (auth.BrowserPolicy). "127.0.0.1:0" picks a port. A busy address is logged and skipped, never
 	// fatal: a second meshd (a dev one) must start beside the first.
 	Web string
+	// WebMoves lets the web client take the next free port when Web's is busy, and keep it from then on: Web is meshd's
+	// own default then, not an address somebody asked for.
+	WebMoves bool
 	// WebDir is the web client's build (an index.html and its assets). Empty, or with no index.html, the daemon serves
 	// no page.
 	WebDir string
@@ -104,6 +107,9 @@ type Config struct {
 	// UpdateManaged says this binary is an install.sh release (not a dev or unmanaged copy): only then does the
 	// daemon check GitHub and install a newer release (update.go, internal/update).
 	UpdateManaged bool
+	// InstallRoot is the install this meshd runs from (clifiles.InstallRoot); empty for a dev one, which then never writes
+	// into the CLIs' folders.
+	InstallRoot string
 	// TailnetCheck, when set, says whether this binary can run a Tailscale node (SetTailnet asks before it turns one on).
 	TailnetCheck func() error
 	Now          func() time.Time
@@ -120,7 +126,8 @@ type Config struct {
 	Agents AgentConfig
 
 	// LoginPath is PATH resolved from a login shell at startup (meshd: ResolveLoginPath). A program run with a
-	// secret on this host gets it (an --agent-env PATH wins when set); empty keeps the fixed system PATH.
+	// secret on this host gets it (an --agent-env PATH wins when set); empty keeps the fixed system PATH, and says that
+	// PATH is pinned: the daemon then never adds a folder a CLI was installed into later (clipath.go).
 	LoginPath string
 
 	// Push tunes the push sender (push.go).
@@ -139,6 +146,9 @@ func ReadInfo(stateDir string) (Info, error) { return statedir.ReadInfo(stateDir
 // Daemon is a running meshd.
 type Daemon struct {
 	cliPaths     sync.Map      // CLI name -> cliPath (lookUpCLI)
+	pathMu       sync.Mutex    // one change of this process's PATH at a time (growPath)
+	shellPathMu  sync.Mutex    // one question to the interactive shell at a time
+	shellPathAt  time.Time     // when it was last asked, under shellPathMu
 	headlines    sync.Map      // run id -> headlineCount (sinceHeadline)
 	evidence     evidenceCache // evidence_cache.go
 	standstillAt time.Time     // when leadsStandstill last looked; only the accountability pass uses it
@@ -211,6 +221,11 @@ type Daemon struct {
 	// webSkipped says why the web listener is not up although it was asked for and a build exists (the address is taken by
 	// another process, which could then serve the page's own origin): Hello's warning and a notice. Set before serving.
 	webSkipped string
+	// cliFilesMu guards cliFilesFailed: why a CLI's skills, rules and hooks could not be written (clifiles.go).
+	cliFilesMu     sync.Mutex
+	cliFilesFailed map[string]string
+	// webMovedFrom is the address the web client was looked for at when another one had to be taken (listenWeb).
+	webMovedFrom string
 	// vapid is the host's key for web push to a browser (nil when it could not be made or read: browsers are then refused).
 	vapid *webpush.VAPID
 	// notify, when set, is told that an agent has a message to deliver.
@@ -328,7 +343,7 @@ func New(cfg Config) (*Daemon, error) {
 	d := &Daemon{cfg: cfg, paths: Paths{Dir: dir}, log: cfg.Logger, now: cfg.Now, stopping: make(chan struct{}),
 		outboxWake: make(chan struct{}, 1),
 		instanceID: ids.New("i", 10), mux: http.NewServeMux(),
-		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "hand_over", "schedules", "local_engines", "project_start", "setup_fresh"},
+		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "hand_over", "schedules", "local_engines", "project_start", "setup_fresh", "setup_terminal"},
 		streams:      map[string]map[uint64]context.CancelFunc{}}
 	if d.lock, err = fsutil.TryLock(d.paths.Lock()); err != nil {
 		if errors.Is(err, fsutil.ErrLocked) {
@@ -591,6 +606,17 @@ func (d *Daemon) CertFingerprint() string { return d.certFP }
 // RelayOnline reports whether the daemon's relay control connection is registered and healthy.
 func (d *Daemon) RelayOnline() bool { return d.relay != nil && d.relay.Online() }
 
+// relayState is Hello's word on the relay: whether a device away from this machine reaches this host now, else why not.
+func (d *Daemon) relayState() (v1.RelayState, string) {
+	switch {
+	case d.relay == nil:
+		return v1.RelayState_RELAY_STATE_OFF, ""
+	case d.relay.Online():
+		return v1.RelayState_RELAY_STATE_ONLINE, ""
+	}
+	return v1.RelayState_RELAY_STATE_OFFLINE, d.relay.LastError()
+}
+
 // apiReadMax is the largest request message the API reads, after decompression: room above the largest one a client
 // sends (a 10 MiB attachment or audio segment, maxAttachment and maxVoiceAudio).
 const apiReadMax = 32 << 20
@@ -658,7 +684,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 		d.info.TCP = tl.Addr().String()
 	}
 	if d.cfg.Web != "" && d.web != nil {
-		if wl, err := listenLoopback(d.cfg.Web); err != nil {
+		if wl, err := d.listenWeb(); err != nil {
 			d.log.Warn("web listener skipped", "addr", d.cfg.Web, "err", err)
 			d.webSkipped = fmt.Sprintf("the web client is not served: %s could not be listened on (%v)", d.cfg.Web, err)
 		} else {
@@ -736,7 +762,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 	d.runBackground(bg)
 	// In bgWG: close() closes the store only once the pusher and its senders, which read it, have stopped.
 	d.goBG(func() { d.push.run(bg) })
-	if d.webSkipped != "" {
+	if d.webSkipped != "" || d.webMovedFrom != "" {
 		d.goBG(func() { d.webSkippedNotice(bg) })
 	}
 	d.goBG(func() { d.recordingsResume(bg) })

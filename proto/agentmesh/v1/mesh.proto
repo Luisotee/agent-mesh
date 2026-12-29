@@ -3094,6 +3094,22 @@ service MeshService {
     };
   }
 
+  // Install an agent CLI or git, or sign the user in to a CLI (their own login, the default account), with the vendor's
+  // own command in a terminal of the host: no agent takes part, so it works on a computer with none. The commands are
+  // the daemon's, one per CLI and system (`CliInfo.install_command`, `login_command`), never text of the request. Watch and
+  // answer it with `OpenTerminal {login: terminal_id}`; it ends when the command does (a failed one waits for Enter, so its
+  // error can be read), and the next `Hello` then says what changed. The same setup already running is returned as it is.
+  // A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
+  // says what to do instead.
+  rpc OpenSetupTerminal(OpenSetupTerminalRequest) returns (OpenSetupTerminalResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "setup-terminal"
+      summary: "Install an agent CLI or git, or sign in to a CLI, in a terminal of the host"
+    };
+  }
+
   // Attach to a running agent's terminal, or reopen a stopped agent's conversation in your terminal outside any run.
   // Intentionally write: false (no RequestMeta): one-time terminal tickets must not be stored or replayed from
   // mutations, and standalone worktree preparation before exec is idempotent.
@@ -3140,6 +3156,30 @@ message CliInfo {
   string kind = 1;
   bool installed = 2;
   CliLogin login = 3;
+  // The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+  // none for this system: `install_url` is then the way.
+  string install_command = 4;
+  // The vendor's page on installing it.
+  string install_url = 5;
+  // The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+  string login_command = 6;
+  // The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+  // restart to see them.
+  bool session_files = 7;
+  // Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+  string session_files_note = 8;
+}
+
+// Whether this host is reachable through its relay now.
+enum RelayState {
+  // The daemon predates the field, or the caller is an agent.
+  RELAY_STATE_UNSPECIFIED = 0;
+  // It has no relay.
+  RELAY_STATE_OFF = 1;
+  // It has one and is not connected to it: `relay_error` says why, once a try failed. A device away from this machine
+  // can't reach it, and a pairing link made now would not work there.
+  RELAY_STATE_OFFLINE = 2;
+  RELAY_STATE_ONLINE = 3;
 }
 
 message HelloResponse {
@@ -3189,6 +3229,15 @@ message HelloResponse {
   // (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
   // can't run one now. Present only from a daemon with the `local_engines` capability.
   repeated LocalEngine local_engines = 18;
+  // Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+  RelayState relay_state = 19;
+  string relay_error = 20;
+  // Git is not installed: no agent can start, since each works in a git worktree.
+  bool git_missing = 21;
+  // With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+  // a dialog on the machine: `git_install_note` then says what the user does there.
+  string git_install_command = 22;
+  string git_install_note = 23;
 }
 
 // The state of a local model engine on this host.
@@ -4452,7 +4501,7 @@ message OpenTerminalRequest {
   bool input = 2;
   // A project shell's id (`ListShells`): a ticket for `/v1/shell/<id>`. Devices only.
   string shell = 3;
-  // A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/<id>`. It shows an account's
+  // A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/<id>`. It shows an account's
   // sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
   string login = 4;
 }
@@ -5437,6 +5486,28 @@ message LoginAccountResponse {
   string terminal_id = 2;
   // The first https URL the login screen showed, for a browser agent to open without seeing the screen. Empty if it
   // showed none yet.
+  string url = 3;
+}
+
+enum SetupStep {
+  SETUP_STEP_UNSPECIFIED = 0;
+  SETUP_STEP_INSTALL = 1;
+  // Sign in to an installed CLI.
+  SETUP_STEP_LOGIN = 2;
+}
+
+message OpenSetupTerminalRequest {
+  RequestMeta meta = 1;
+  // A CLI's kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`), or `git` (install only).
+  string target = 2;
+  SetupStep step = 3;
+}
+
+message OpenSetupTerminalResponse {
+  string terminal_id = 1;
+  // The command it runs.
+  string command = 2;
+  // For a login: the first https URL its screen showed, to open on the device. Empty if it showed none yet.
   string url = 3;
 }
 

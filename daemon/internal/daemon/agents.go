@@ -454,6 +454,7 @@ func (d *Daemon) adopt(ctx context.Context) error {
 				if err := d.loginExited(ctx, t.Id); err != nil {
 					return err
 				}
+				d.setupTerminalEnded(ctx, t.Labels)
 			} else {
 				d.log.Info("adopted login terminal", "terminal", t.Id, "cli", t.Labels["cli"], "account", t.Labels["account"])
 			}
@@ -625,6 +626,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 
 func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.resumeAfterRestart(ctx) })  // the agents a machine restart lost (restart.go)
+	d.goBG(func() { d.cliPathLoop(ctx) })         // CLIs installed since, into folders PATH lacks (clipath.go)
 	d.goBG(func() { d.restartAliveLoop(ctx) })    // the last-alive stamp those resumes are measured from (restart.go)
 	d.goBG(func() { d.reviewQueueLoop(ctx) })     // review rounds that wait for room (review_queue.go)
 	d.goBG(func() { d.settleStarts(ctx) })        // project starts the last daemon died in (project_start.go)
@@ -870,6 +872,7 @@ func (d *Daemon) watchTerminals(ctx context.Context) {
 						if err := d.loginExited(ctx, f.Exited.Id); err != nil && ctx.Err() == nil {
 							d.log.Error("forgetting a login terminal", "terminal", f.Exited.Id, "err", err)
 						}
+						d.setupTerminalEnded(ctx, f.Exited.Labels)
 						continue
 					}
 					if err := d.recordExit(ctx, f.Exited.Id, f.Exited.Labels["agent"], f.Exited.Labels["reopen"], f.Exited.ExitCode, f.Exited.Signal, ""); err != nil && ctx.Err() == nil {
@@ -1295,6 +1298,9 @@ func addWorktree(ctx context.Context, top string, args ...string) (string, error
 func git(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...) //nolint:gosec // G702: git runs with the daemon own argv, never through a shell
 	out, err := cmd.CombinedOutput()
+	if errors.Is(err, exec.ErrNotFound) {
+		return "", errNoGit
+	}
 	if err != nil {
 		return "", fmt.Errorf("git %s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 	}

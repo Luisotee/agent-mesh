@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
+	"github.com/Luisotee/agent-mesh/daemon/internal/clifiles"
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
@@ -54,7 +55,7 @@ func main() {
 	applyUpdate := flag.String("apply-update", "", "internal: install the release in this plan file and restart the service (started by a running meshd; not for use by hand)")
 	checkDefaults := flag.Bool("check-defaults", false, "validate the embedded maintainers' chains (defaults/chains.json) against the settings schema and exit (used by check.sh)")
 	tcp := flag.String("tcp", defaultTCP, "also listen (plain HTTP) on this loopback address, e.g. 127.0.0.1:0 (the default on Windows)")
-	web := flag.String("web", "127.0.0.1:47600", "serve the web client on this loopback address (plain HTTP; empty turns it off; a busy address is skipped, not fatal). Needs the build in --web-dir")
+	web := flag.String("web", "127.0.0.1:47600", "serve the web client on this loopback address (plain HTTP; empty turns it off; a busy address is skipped, not fatal, and the default one moves to the next free port and stays there). Needs the build in --web-dir")
 	webDir := flag.String("web-dir", filepath.Join(here, "..", "web"), "the web client's build (an index.html and its assets): <lib>/web installed, web/dist-web in a checkout; without it meshd serves no page")
 	superviseFlag := flag.Bool("supervise", false, "run meshd as a child and start it again when it exits 75 (a restart asked for), crashes or is stopped by anything but this process: the service manager where there is no systemd (the Windows logon task)")
 	logFile := flag.String("log-file", "", "with --supervise, write meshd's output to this file, size-capped with one older file kept (default <state>/meshd.log on Windows, stderr elsewhere)")
@@ -124,7 +125,11 @@ func main() {
 		*mesh = abs
 	}
 	shareGiven := false
-	flag.Visit(func(f *flag.Flag) { shareGiven = shareGiven || f.Name == "share" })
+	webGiven := false
+	flag.Visit(func(f *flag.Flag) {
+		shareGiven = shareGiven || f.Name == "share"
+		webGiven = webGiven || f.Name == "web"
+	})
 	if abs, err := filepath.Abs(*share); err == nil {
 		if st, err := os.Stat(filepath.Join(abs, "protocol")); err == nil && st.IsDir() {
 			*share = abs
@@ -242,6 +247,7 @@ func main() {
 		PolicyFile: *policyFile,
 		TCP:        *tcp,
 		Web:        *web,
+		WebMoves:   !webGiven,
 		WebDir:     *webDir,
 		Listen:     *listen,
 		Relay: daemon.RelayConfig{
@@ -257,6 +263,7 @@ func main() {
 		TailnetCheck:    tailnet.CheckBuild,
 		Restart:         restart,
 		UpdateManaged:   updateManaged(),
+		InstallRoot:     installRoot(),
 		Logger:          log,
 		Now:             time.Now,
 		Agents:          agents,
@@ -338,6 +345,21 @@ func shippedInstall() bool {
 	}
 	_, err = os.Stat(filepath.Join(filepath.Dir(filepath.Dir(self)), "share", ".shipped"))
 	return err == nil
+}
+
+// installRoot is the install this binary belongs to; "" for a checkout's build.
+func installRoot() string {
+	if !shippedInstall() {
+		return ""
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if real, err := filepath.EvalSymlinks(self); err == nil {
+		self = real // macOS names the program by the path it was started with, which goes through `current`
+	}
+	return clifiles.InstallRoot(self)
 }
 
 // stopDumpAfter is how long a stop may take before meshd writes every goroutine's stack to its log: under the

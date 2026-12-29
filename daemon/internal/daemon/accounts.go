@@ -634,7 +634,7 @@ func (d *Daemon) LoginAccount(ctx context.Context, req *connect.Request[v1.Login
 		return nil, invalid("cli %q: one of %s", m.Cli, strings.Join(accountKinds, ", "))
 	}
 	if id := strings.TrimSpace(m.Id); id == "" || id == accountDefaultName {
-		return nil, invalid("the default account is your own login: sign in to %s itself", kind)
+		return nil, invalid("the default account is your own login: sign in to %s itself, or with `mesh setup-terminal --target %s --step login`", kind, kind)
 	}
 	if d.rt == nil || d.rt.term == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("this daemon runs without a terminal host"))
@@ -739,19 +739,23 @@ func (d *Daemon) accountLogin(kind, id string) ([]string, map[string]string, err
 	for k, v := range d.accountEnvFor(kind, id) {
 		env[k] = v
 	}
-	switch kind {
-	case claude.Kind:
-		return []string{bin, "auth", "login"}, env, nil
-	case agy.Kind:
-		return []string{bin, "login"}, env, nil
-	case copilot.Kind:
-		return []string{bin, "login"}, env, nil
-	case codex.Kind:
-		return []string{bin, "login"}, env, nil
-	case cursor.Kind:
-		return []string{bin, "login"}, env, nil
+	if kind != opencode.Kind {
+		if args := loginArgs(kind); args != nil {
+			return append([]string{bin}, args...), env, nil
+		}
 	}
 	return nil, nil, failedPrecondition("%s accounts are bound by a key: `mesh account key`", kind)
+}
+
+// loginArgs are the arguments that make a CLI sign in, nil for one it doesn't know.
+func loginArgs(kind string) []string {
+	switch kind {
+	case claude.Kind, opencode.Kind:
+		return []string{"auth", "login"}
+	case agy.Kind, copilot.Kind, codex.Kind, cursor.Kind:
+		return []string{"login"}
+	}
+	return nil
 }
 
 // loginURL reads a login terminal until it shows an https URL, for a browser agent or the apps to open: the first one

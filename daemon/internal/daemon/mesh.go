@@ -290,12 +290,20 @@ func (d *Daemon) Hello(ctx context.Context, req *connect.Request[v1.HelloRequest
 			fmt.Errorf("protocol %d is not this daemon's %d: upgrade %s", v, ProtocolVersion, side))
 	}
 	actor := auth.ActorFrom(ctx)
-	clis, engines := d.helloParts(actor != nil && !IsAgent(actor.Class)) // an agent is never told a server address
+	person := actor != nil && !IsAgent(actor.Class)
+	clis, engines := d.helloParts(person) // an agent is never told a server address
 	out := &v1.HelloResponse{
 		DaemonId: d.daemonID, InstanceId: d.instanceID, StartedAt: tsOf(d.startedAt),
 		ProtocolVersion: ProtocolVersion, Version: Version, Capabilities: d.capabilities,
 		Actor: actor, ServerTime: tsOf(d.now()), Clis: clis.installed, CliInfo: clis.info,
 		LocalEngines: engines,
+	}
+	if clis.noGit {
+		out.GitMissing = true
+		out.GitInstallCommand, out.GitInstallNote = d.gitInstall()
+	}
+	if person {
+		out.RelayState, out.RelayError = d.relayState()
 	}
 	if d.vapid != nil {
 		out.VapidPublicKey = d.vapid.PublicKey()

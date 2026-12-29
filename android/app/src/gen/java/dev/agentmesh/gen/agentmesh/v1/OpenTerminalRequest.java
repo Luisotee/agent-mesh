@@ -195,7 +195,7 @@ public  final class OpenTerminalRequest extends
   private java.lang.String login_;
   /**
    * <pre>
-   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
    * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
    * </pre>
    *
@@ -208,7 +208,7 @@ public  final class OpenTerminalRequest extends
   }
   /**
    * <pre>
-   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
    * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
    * </pre>
    *
@@ -222,7 +222,7 @@ public  final class OpenTerminalRequest extends
   }
   /**
    * <pre>
-   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
    * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
    * </pre>
    *
@@ -237,7 +237,7 @@ public  final class OpenTerminalRequest extends
   }
   /**
    * <pre>
-   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
    * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
    * </pre>
    *
@@ -249,7 +249,7 @@ public  final class OpenTerminalRequest extends
   }
   /**
    * <pre>
-   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
    * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
    * </pre>
    *
@@ -540,7 +540,7 @@ public  final class OpenTerminalRequest extends
 
     /**
      * <pre>
-     * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+     * A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
      * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
      * </pre>
      *
@@ -553,7 +553,7 @@ public  final class OpenTerminalRequest extends
     }
     /**
      * <pre>
-     * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+     * A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
      * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
      * </pre>
      *
@@ -567,7 +567,7 @@ public  final class OpenTerminalRequest extends
     }
     /**
      * <pre>
-     * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+     * A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
      * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
      * </pre>
      *
@@ -583,7 +583,7 @@ public  final class OpenTerminalRequest extends
     }
     /**
      * <pre>
-     * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+     * A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
      * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
      * </pre>
      *
@@ -597,7 +597,7 @@ public  final class OpenTerminalRequest extends
     }
     /**
      * <pre>
-     * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+     * A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
      * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
      * </pre>
      *

@@ -16,6 +16,10 @@ public  final class CliInfo extends
     CliInfoOrBuilder {
   private CliInfo() {
     kind_ = "";
+    installCommand_ = "";
+    installUrl_ = "";
+    loginCommand_ = "";
+    sessionFilesNote_ = "";
   }
   public static final int KIND_FIELD_NUMBER = 1;
   private java.lang.String kind_;
@@ -131,6 +135,320 @@ public  final class CliInfo extends
   private void clearLogin() {
 
     login_ = 0;
+  }
+
+  public static final int INSTALL_COMMAND_FIELD_NUMBER = 4;
+  private java.lang.String installCommand_;
+  /**
+   * <pre>
+   * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+   * none for this system: `install_url` is then the way.
+   * </pre>
+   *
+   * <code>string install_command = 4 [json_name = "installCommand"];</code>
+   * @return The installCommand.
+   */
+  @java.lang.Override
+  public java.lang.String getInstallCommand() {
+    return installCommand_;
+  }
+  /**
+   * <pre>
+   * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+   * none for this system: `install_url` is then the way.
+   * </pre>
+   *
+   * <code>string install_command = 4 [json_name = "installCommand"];</code>
+   * @return The bytes for installCommand.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getInstallCommandBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(installCommand_);
+  }
+  /**
+   * <pre>
+   * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+   * none for this system: `install_url` is then the way.
+   * </pre>
+   *
+   * <code>string install_command = 4 [json_name = "installCommand"];</code>
+   * @param value The installCommand to set.
+   */
+  private void setInstallCommand(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    installCommand_ = value;
+  }
+  /**
+   * <pre>
+   * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+   * none for this system: `install_url` is then the way.
+   * </pre>
+   *
+   * <code>string install_command = 4 [json_name = "installCommand"];</code>
+   */
+  private void clearInstallCommand() {
+
+    installCommand_ = getDefaultInstance().getInstallCommand();
+  }
+  /**
+   * <pre>
+   * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+   * none for this system: `install_url` is then the way.
+   * </pre>
+   *
+   * <code>string install_command = 4 [json_name = "installCommand"];</code>
+   * @param value The bytes for installCommand to set.
+   */
+  private void setInstallCommandBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    installCommand_ = value.toStringUtf8();
+
+  }
+
+  public static final int INSTALL_URL_FIELD_NUMBER = 5;
+  private java.lang.String installUrl_;
+  /**
+   * <pre>
+   * The vendor's page on installing it.
+   * </pre>
+   *
+   * <code>string install_url = 5 [json_name = "installUrl"];</code>
+   * @return The installUrl.
+   */
+  @java.lang.Override
+  public java.lang.String getInstallUrl() {
+    return installUrl_;
+  }
+  /**
+   * <pre>
+   * The vendor's page on installing it.
+   * </pre>
+   *
+   * <code>string install_url = 5 [json_name = "installUrl"];</code>
+   * @return The bytes for installUrl.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getInstallUrlBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(installUrl_);
+  }
+  /**
+   * <pre>
+   * The vendor's page on installing it.
+   * </pre>
+   *
+   * <code>string install_url = 5 [json_name = "installUrl"];</code>
+   * @param value The installUrl to set.
+   */
+  private void setInstallUrl(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    installUrl_ = value;
+  }
+  /**
+   * <pre>
+   * The vendor's page on installing it.
+   * </pre>
+   *
+   * <code>string install_url = 5 [json_name = "installUrl"];</code>
+   */
+  private void clearInstallUrl() {
+
+    installUrl_ = getDefaultInstance().getInstallUrl();
+  }
+  /**
+   * <pre>
+   * The vendor's page on installing it.
+   * </pre>
+   *
+   * <code>string install_url = 5 [json_name = "installUrl"];</code>
+   * @param value The bytes for installUrl to set.
+   */
+  private void setInstallUrlBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    installUrl_ = value.toStringUtf8();
+
+  }
+
+  public static final int LOGIN_COMMAND_FIELD_NUMBER = 6;
+  private java.lang.String loginCommand_;
+  /**
+   * <pre>
+   * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+   * </pre>
+   *
+   * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+   * @return The loginCommand.
+   */
+  @java.lang.Override
+  public java.lang.String getLoginCommand() {
+    return loginCommand_;
+  }
+  /**
+   * <pre>
+   * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+   * </pre>
+   *
+   * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+   * @return The bytes for loginCommand.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLoginCommandBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(loginCommand_);
+  }
+  /**
+   * <pre>
+   * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+   * </pre>
+   *
+   * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+   * @param value The loginCommand to set.
+   */
+  private void setLoginCommand(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    loginCommand_ = value;
+  }
+  /**
+   * <pre>
+   * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+   * </pre>
+   *
+   * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+   */
+  private void clearLoginCommand() {
+
+    loginCommand_ = getDefaultInstance().getLoginCommand();
+  }
+  /**
+   * <pre>
+   * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+   * </pre>
+   *
+   * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+   * @param value The bytes for loginCommand to set.
+   */
+  private void setLoginCommandBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    loginCommand_ = value.toStringUtf8();
+
+  }
+
+  public static final int SESSION_FILES_FIELD_NUMBER = 7;
+  private boolean sessionFiles_;
+  /**
+   * <pre>
+   * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+   * restart to see them.
+   * </pre>
+   *
+   * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+   * @return The sessionFiles.
+   */
+  @java.lang.Override
+  public boolean getSessionFiles() {
+    return sessionFiles_;
+  }
+  /**
+   * <pre>
+   * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+   * restart to see them.
+   * </pre>
+   *
+   * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+   * @param value The sessionFiles to set.
+   */
+  private void setSessionFiles(boolean value) {
+    
+    sessionFiles_ = value;
+  }
+  /**
+   * <pre>
+   * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+   * restart to see them.
+   * </pre>
+   *
+   * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+   */
+  private void clearSessionFiles() {
+
+    sessionFiles_ = false;
+  }
+
+  public static final int SESSION_FILES_NOTE_FIELD_NUMBER = 8;
+  private java.lang.String sessionFilesNote_;
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @return The sessionFilesNote.
+   */
+  @java.lang.Override
+  public java.lang.String getSessionFilesNote() {
+    return sessionFilesNote_;
+  }
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @return The bytes for sessionFilesNote.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getSessionFilesNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(sessionFilesNote_);
+  }
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @param value The sessionFilesNote to set.
+   */
+  private void setSessionFilesNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    sessionFilesNote_ = value;
+  }
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   */
+  private void clearSessionFilesNote() {
+
+    sessionFilesNote_ = getDefaultInstance().getSessionFilesNote();
+  }
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @param value The bytes for sessionFilesNote to set.
+   */
+  private void setSessionFilesNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    sessionFilesNote_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.CliInfo parseFrom(
@@ -354,6 +672,330 @@ public  final class CliInfo extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+     * none for this system: `install_url` is then the way.
+     * </pre>
+     *
+     * <code>string install_command = 4 [json_name = "installCommand"];</code>
+     * @return The installCommand.
+     */
+    @java.lang.Override
+    public java.lang.String getInstallCommand() {
+      return instance.getInstallCommand();
+    }
+    /**
+     * <pre>
+     * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+     * none for this system: `install_url` is then the way.
+     * </pre>
+     *
+     * <code>string install_command = 4 [json_name = "installCommand"];</code>
+     * @return The bytes for installCommand.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getInstallCommandBytes() {
+      return instance.getInstallCommandBytes();
+    }
+    /**
+     * <pre>
+     * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+     * none for this system: `install_url` is then the way.
+     * </pre>
+     *
+     * <code>string install_command = 4 [json_name = "installCommand"];</code>
+     * @param value The installCommand to set.
+     * @return This builder for chaining.
+     */
+    public Builder setInstallCommand(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setInstallCommand(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+     * none for this system: `install_url` is then the way.
+     * </pre>
+     *
+     * <code>string install_command = 4 [json_name = "installCommand"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearInstallCommand() {
+      copyOnWrite();
+      instance.clearInstallCommand();
+      return this;
+    }
+    /**
+     * <pre>
+     * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+     * none for this system: `install_url` is then the way.
+     * </pre>
+     *
+     * <code>string install_command = 4 [json_name = "installCommand"];</code>
+     * @param value The bytes for installCommand to set.
+     * @return This builder for chaining.
+     */
+    public Builder setInstallCommandBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setInstallCommandBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The vendor's page on installing it.
+     * </pre>
+     *
+     * <code>string install_url = 5 [json_name = "installUrl"];</code>
+     * @return The installUrl.
+     */
+    @java.lang.Override
+    public java.lang.String getInstallUrl() {
+      return instance.getInstallUrl();
+    }
+    /**
+     * <pre>
+     * The vendor's page on installing it.
+     * </pre>
+     *
+     * <code>string install_url = 5 [json_name = "installUrl"];</code>
+     * @return The bytes for installUrl.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getInstallUrlBytes() {
+      return instance.getInstallUrlBytes();
+    }
+    /**
+     * <pre>
+     * The vendor's page on installing it.
+     * </pre>
+     *
+     * <code>string install_url = 5 [json_name = "installUrl"];</code>
+     * @param value The installUrl to set.
+     * @return This builder for chaining.
+     */
+    public Builder setInstallUrl(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setInstallUrl(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The vendor's page on installing it.
+     * </pre>
+     *
+     * <code>string install_url = 5 [json_name = "installUrl"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearInstallUrl() {
+      copyOnWrite();
+      instance.clearInstallUrl();
+      return this;
+    }
+    /**
+     * <pre>
+     * The vendor's page on installing it.
+     * </pre>
+     *
+     * <code>string install_url = 5 [json_name = "installUrl"];</code>
+     * @param value The bytes for installUrl to set.
+     * @return This builder for chaining.
+     */
+    public Builder setInstallUrlBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setInstallUrlBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+     * </pre>
+     *
+     * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+     * @return The loginCommand.
+     */
+    @java.lang.Override
+    public java.lang.String getLoginCommand() {
+      return instance.getLoginCommand();
+    }
+    /**
+     * <pre>
+     * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+     * </pre>
+     *
+     * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+     * @return The bytes for loginCommand.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLoginCommandBytes() {
+      return instance.getLoginCommandBytes();
+    }
+    /**
+     * <pre>
+     * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+     * </pre>
+     *
+     * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+     * @param value The loginCommand to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLoginCommand(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLoginCommand(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+     * </pre>
+     *
+     * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLoginCommand() {
+      copyOnWrite();
+      instance.clearLoginCommand();
+      return this;
+    }
+    /**
+     * <pre>
+     * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+     * </pre>
+     *
+     * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+     * @param value The bytes for loginCommand to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLoginCommandBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLoginCommandBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+     * restart to see them.
+     * </pre>
+     *
+     * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+     * @return The sessionFiles.
+     */
+    @java.lang.Override
+    public boolean getSessionFiles() {
+      return instance.getSessionFiles();
+    }
+    /**
+     * <pre>
+     * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+     * restart to see them.
+     * </pre>
+     *
+     * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+     * @param value The sessionFiles to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSessionFiles(boolean value) {
+      copyOnWrite();
+      instance.setSessionFiles(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+     * restart to see them.
+     * </pre>
+     *
+     * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSessionFiles() {
+      copyOnWrite();
+      instance.clearSessionFiles();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+     * </pre>
+     *
+     * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+     * @return The sessionFilesNote.
+     */
+    @java.lang.Override
+    public java.lang.String getSessionFilesNote() {
+      return instance.getSessionFilesNote();
+    }
+    /**
+     * <pre>
+     * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+     * </pre>
+     *
+     * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+     * @return The bytes for sessionFilesNote.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getSessionFilesNoteBytes() {
+      return instance.getSessionFilesNoteBytes();
+    }
+    /**
+     * <pre>
+     * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+     * </pre>
+     *
+     * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+     * @param value The sessionFilesNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSessionFilesNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setSessionFilesNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+     * </pre>
+     *
+     * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSessionFilesNote() {
+      copyOnWrite();
+      instance.clearSessionFilesNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+     * </pre>
+     *
+     * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+     * @param value The bytes for sessionFilesNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSessionFilesNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setSessionFilesNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CliInfo)
   }
   @java.lang.Override
@@ -373,10 +1015,15 @@ public  final class CliInfo extends
             "kind_",
             "installed_",
             "login_",
+            "installCommand_",
+            "installUrl_",
+            "loginCommand_",
+            "sessionFiles_",
+            "sessionFilesNote_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
-              "\u0003\f";
+              "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\f" +
+              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0007\b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

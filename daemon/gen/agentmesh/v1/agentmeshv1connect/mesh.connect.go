@@ -619,6 +619,9 @@ const (
 	MeshServiceSetTailnetProcedure = "/agentmesh.v1.MeshService/SetTailnet"
 	// MeshServiceRingAgentProcedure is the fully-qualified name of the MeshService's RingAgent RPC.
 	MeshServiceRingAgentProcedure = "/agentmesh.v1.MeshService/RingAgent"
+	// MeshServiceOpenSetupTerminalProcedure is the fully-qualified name of the MeshService's
+	// OpenSetupTerminal RPC.
+	MeshServiceOpenSetupTerminalProcedure = "/agentmesh.v1.MeshService/OpenSetupTerminal"
 	// MeshServiceOpenAgentProcedure is the fully-qualified name of the MeshService's OpenAgent RPC.
 	MeshServiceOpenAgentProcedure = "/agentmesh.v1.MeshService/OpenAgent"
 	// MeshServiceUpdateDaemonProcedure is the fully-qualified name of the MeshService's UpdateDaemon
@@ -1299,6 +1302,14 @@ type MeshServiceClient interface {
 	SetTailnet(context.Context, *connect.Request[v1.SetTailnetRequest]) (*connect.Response[v1.SetTailnetResponse], error)
 	// Re-ring an agent that has unread mail now, through the doorbell delivery path and draft guard.
 	RingAgent(context.Context, *connect.Request[v1.RingAgentRequest]) (*connect.Response[v1.RingAgentResponse], error)
+	// Install an agent CLI or git, or sign the user in to a CLI (their own login, the default account), with the vendor's
+	// own command in a terminal of the host: no agent takes part, so it works on a computer with none. The commands are
+	// the daemon's, one per CLI and system (`CliInfo.install_command`, `login_command`), never text of the request. Watch and
+	// answer it with `OpenTerminal {login: terminal_id}`; it ends when the command does (a failed one waits for Enter, so its
+	// error can be read), and the next `Hello` then says what changed. The same setup already running is returned as it is.
+	// A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
+	// says what to do instead.
+	OpenSetupTerminal(context.Context, *connect.Request[v1.OpenSetupTerminalRequest]) (*connect.Response[v1.OpenSetupTerminalResponse], error)
 	// Attach to a running agent's terminal, or reopen a stopped agent's conversation in your terminal outside any run.
 	// Intentionally write: false (no RequestMeta): one-time terminal tickets must not be stored or replayed from
 	// mutations, and standalone worktree preparation before exec is idempotent.
@@ -2683,6 +2694,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("RingAgent")),
 			connect.WithClientOptions(opts...),
 		),
+		openSetupTerminal: connect.NewClient[v1.OpenSetupTerminalRequest, v1.OpenSetupTerminalResponse](
+			httpClient,
+			baseURL+MeshServiceOpenSetupTerminalProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("OpenSetupTerminal")),
+			connect.WithClientOptions(opts...),
+		),
 		openAgent: connect.NewClient[v1.OpenAgentRequest, v1.OpenAgentResponse](
 			httpClient,
 			baseURL+MeshServiceOpenAgentProcedure,
@@ -2927,6 +2944,7 @@ type meshServiceClient struct {
 	openInEditor           *connect.Client[v1.OpenInEditorRequest, v1.OpenInEditorResponse]
 	setTailnet             *connect.Client[v1.SetTailnetRequest, v1.SetTailnetResponse]
 	ringAgent              *connect.Client[v1.RingAgentRequest, v1.RingAgentResponse]
+	openSetupTerminal      *connect.Client[v1.OpenSetupTerminalRequest, v1.OpenSetupTerminalResponse]
 	openAgent              *connect.Client[v1.OpenAgentRequest, v1.OpenAgentResponse]
 	updateDaemon           *connect.Client[v1.UpdateDaemonRequest, v1.UpdateDaemonResponse]
 }
@@ -4066,6 +4084,11 @@ func (c *meshServiceClient) RingAgent(ctx context.Context, req *connect.Request[
 	return c.ringAgent.CallUnary(ctx, req)
 }
 
+// OpenSetupTerminal calls agentmesh.v1.MeshService.OpenSetupTerminal.
+func (c *meshServiceClient) OpenSetupTerminal(ctx context.Context, req *connect.Request[v1.OpenSetupTerminalRequest]) (*connect.Response[v1.OpenSetupTerminalResponse], error) {
+	return c.openSetupTerminal.CallUnary(ctx, req)
+}
+
 // OpenAgent calls agentmesh.v1.MeshService.OpenAgent.
 func (c *meshServiceClient) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgentRequest]) (*connect.Response[v1.OpenAgentResponse], error) {
 	return c.openAgent.CallUnary(ctx, req)
@@ -4749,6 +4772,14 @@ type MeshServiceHandler interface {
 	SetTailnet(context.Context, *connect.Request[v1.SetTailnetRequest]) (*connect.Response[v1.SetTailnetResponse], error)
 	// Re-ring an agent that has unread mail now, through the doorbell delivery path and draft guard.
 	RingAgent(context.Context, *connect.Request[v1.RingAgentRequest]) (*connect.Response[v1.RingAgentResponse], error)
+	// Install an agent CLI or git, or sign the user in to a CLI (their own login, the default account), with the vendor's
+	// own command in a terminal of the host: no agent takes part, so it works on a computer with none. The commands are
+	// the daemon's, one per CLI and system (`CliInfo.install_command`, `login_command`), never text of the request. Watch and
+	// answer it with `OpenTerminal {login: terminal_id}`; it ends when the command does (a failed one waits for Enter, so its
+	// error can be read), and the next `Hello` then says what changed. The same setup already running is returned as it is.
+	// A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
+	// says what to do instead.
+	OpenSetupTerminal(context.Context, *connect.Request[v1.OpenSetupTerminalRequest]) (*connect.Response[v1.OpenSetupTerminalResponse], error)
 	// Attach to a running agent's terminal, or reopen a stopped agent's conversation in your terminal outside any run.
 	// Intentionally write: false (no RequestMeta): one-time terminal tickets must not be stored or replayed from
 	// mutations, and standalone worktree preparation before exec is idempotent.
@@ -6129,6 +6160,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("RingAgent")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceOpenSetupTerminalHandler := connect.NewUnaryHandler(
+		MeshServiceOpenSetupTerminalProcedure,
+		svc.OpenSetupTerminal,
+		connect.WithSchema(meshServiceMethods.ByName("OpenSetupTerminal")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceOpenAgentHandler := connect.NewUnaryHandler(
 		MeshServiceOpenAgentProcedure,
 		svc.OpenAgent,
@@ -6597,6 +6634,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceSetTailnetHandler.ServeHTTP(w, r)
 		case MeshServiceRingAgentProcedure:
 			meshServiceRingAgentHandler.ServeHTTP(w, r)
+		case MeshServiceOpenSetupTerminalProcedure:
+			meshServiceOpenSetupTerminalHandler.ServeHTTP(w, r)
 		case MeshServiceOpenAgentProcedure:
 			meshServiceOpenAgentHandler.ServeHTTP(w, r)
 		case MeshServiceUpdateDaemonProcedure:
@@ -7516,6 +7555,10 @@ func (UnimplementedMeshServiceHandler) SetTailnet(context.Context, *connect.Requ
 
 func (UnimplementedMeshServiceHandler) RingAgent(context.Context, *connect.Request[v1.RingAgentRequest]) (*connect.Response[v1.RingAgentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RingAgent is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) OpenSetupTerminal(context.Context, *connect.Request[v1.OpenSetupTerminalRequest]) (*connect.Response[v1.OpenSetupTerminalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.OpenSetupTerminal is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) OpenAgent(context.Context, *connect.Request[v1.OpenAgentRequest]) (*connect.Response[v1.OpenAgentResponse], error) {

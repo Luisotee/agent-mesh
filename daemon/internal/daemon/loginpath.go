@@ -28,6 +28,20 @@ func resolveLoginPathWithTimeout(ctx context.Context, shell, home, currentPath s
 		// No login shell to ask: a logon task already starts with the user's environment, PATH included.
 		return fallback, nil
 	}
+	loginPath, err := shellPath(ctx, shell, home, currentPath, false, timeout)
+	if err != nil {
+		return fallback, err
+	}
+	return mergePaths(home, loginPath, currentPath), nil
+}
+
+// shellPath is the PATH the user's login shell ends up with, or with interactive the one a terminal's shell has (its rc
+// files are read too). The shell has no terminal, no input and timeout to answer.
+func shellPath(ctx context.Context, shell, home, currentPath string, interactive bool, timeout time.Duration) (string, error) {
+	flags := "-lc"
+	if interactive {
+		flags = "-lic"
+	}
 	if shell == "" {
 		shell = "/bin/sh"
 	}
@@ -36,11 +50,11 @@ func resolveLoginPathWithTimeout(ctx context.Context, shell, home, currentPath s
 
 	const marker = "__AGENT_MESH_LOGIN_PATH__"
 	script := fmt.Sprintf(`printf "%s\0"; printenv PATH; printf "\0%s"`, marker, marker)
-	cmd := exec.CommandContext(runCtx, shell, "-lc", script)
+	cmd := exec.CommandContext(runCtx, shell, flags, script) //nolint:gosec // G702: the user's own $SHELL, with a fixed script
 	cmd.Stdin = nil
 	env := filteredLoginEnv(os.Environ(), home, shell, currentPath)
 	cmd.Env = env
-	group := proc.Isolate(cmd, false)
+	group := proc.Isolate(cmd, interactive) // its own session: an interactive shell must not take a terminal meshd was started in
 	defer group.Close()
 	cmd.Cancel = group.Kill
 	cmd.WaitDelay = 300 * time.Millisecond
@@ -58,25 +72,25 @@ func resolveLoginPathWithTimeout(ctx context.Context, shell, home, currentPath s
 	if err != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if msg != "" {
-			return fallback, fmt.Errorf("%s -lc failed: %w (%s)", shell, err, msg)
+			return "", fmt.Errorf("%s %s failed: %w (%s)", shell, flags, err, msg)
 		}
-		return fallback, fmt.Errorf("%s -lc failed: %w", shell, err)
+		return "", fmt.Errorf("%s %s failed: %w", shell, flags, err)
 	}
 	raw := stdout.Bytes()
 	start := bytes.Index(raw, []byte(marker+"\x00"))
 	if start < 0 {
-		return fallback, fmt.Errorf("%s -lc produced no PATH sentinel", shell)
+		return "", fmt.Errorf("%s %s produced no PATH sentinel", shell, flags)
 	}
 	rest := raw[start+len(marker)+1:]
 	end := bytes.Index(rest, []byte("\x00"+marker))
 	if end < 0 {
-		return fallback, fmt.Errorf("%s -lc produced an incomplete PATH sentinel", shell)
+		return "", fmt.Errorf("%s %s produced an incomplete PATH sentinel", shell, flags)
 	}
 	loginPath := strings.TrimRight(string(rest[:end]), "\r\n")
 	if loginPath == "" {
-		return fallback, fmt.Errorf("%s -lc returned an empty PATH", shell)
+		return "", fmt.Errorf("%s %s returned an empty PATH", shell, flags)
 	}
-	return mergePaths(home, loginPath, currentPath), nil
+	return loginPath, nil
 }
 
 func filteredLoginEnv(base []string, home, shell, currentPath string) []string {

@@ -184,6 +184,9 @@ func (d *Daemon) lookUpCLI(name string) (string, bool) {
 	}
 	c := cliPath{at: time.Now()}
 	c.path, c.ok = d.searchCLI(name)
+	if !c.ok && d.growPathCheaply() {
+		c.path, c.ok = d.searchCLI(name)
+	}
 	d.cliPaths.Store(name, c)
 	return c.path, c.ok
 }

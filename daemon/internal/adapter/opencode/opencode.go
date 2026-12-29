@@ -1004,7 +1004,8 @@ func readOnlyBash(browser bool) []orderedKV {
 		"git branch*-f*", "git branch*-u*", "git branch*-t*", "git branch*--edit*",
 		"go test*-o *", "go test*-o=*", "go test*-c", "go test*-c *", "go test*profile*", "go test*-trace*",
 		"go test*-outputdir*", "go test*-fuzz*", "go vet*-vettool*", "go env*-w*", "go env*-u*", "go build*/../*",
-		"gofmt*-w*")
+		"gofmt*-w*",
+		"*cli-files*") // writes the user's own CLI folders (mesh refuses it to an agent too)
 	return p
 }
 

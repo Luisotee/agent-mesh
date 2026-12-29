@@ -458,6 +458,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/NoteWorker
   /agentmesh.v1.MeshService/OpenAgent
   /agentmesh.v1.MeshService/OpenInEditor
+  /agentmesh.v1.MeshService/OpenSetupTerminal
   /agentmesh.v1.MeshService/OpenShell
   /agentmesh.v1.MeshService/OpenTerminal
   /agentmesh.v1.MeshService/OpenView
@@ -521,6 +522,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SetLanguage
   /agentmesh.v1.MeshService/SetMode
   /agentmesh.v1.MeshService/SetModelHold
+  /agentmesh.v1.MeshService/SetPresence
   /agentmesh.v1.MeshService/SetProfile
   /agentmesh.v1.MeshService/SetPullRequestClass
   /agentmesh.v1.MeshService/SetReserve

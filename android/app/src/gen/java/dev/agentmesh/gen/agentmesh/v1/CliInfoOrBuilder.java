@@ -38,4 +38,97 @@ public interface CliInfoOrBuilder extends
    * @return The login.
    */
   dev.agentmesh.gen.agentmesh.v1.CliLogin getLogin();
+
+  /**
+   * <pre>
+   * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+   * none for this system: `install_url` is then the way.
+   * </pre>
+   *
+   * <code>string install_command = 4 [json_name = "installCommand"];</code>
+   * @return The installCommand.
+   */
+  java.lang.String getInstallCommand();
+  /**
+   * <pre>
+   * The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+   * none for this system: `install_url` is then the way.
+   * </pre>
+   *
+   * <code>string install_command = 4 [json_name = "installCommand"];</code>
+   * @return The bytes for installCommand.
+   */
+  com.google.protobuf.ByteString
+      getInstallCommandBytes();
+
+  /**
+   * <pre>
+   * The vendor's page on installing it.
+   * </pre>
+   *
+   * <code>string install_url = 5 [json_name = "installUrl"];</code>
+   * @return The installUrl.
+   */
+  java.lang.String getInstallUrl();
+  /**
+   * <pre>
+   * The vendor's page on installing it.
+   * </pre>
+   *
+   * <code>string install_url = 5 [json_name = "installUrl"];</code>
+   * @return The bytes for installUrl.
+   */
+  com.google.protobuf.ByteString
+      getInstallUrlBytes();
+
+  /**
+   * <pre>
+   * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+   * </pre>
+   *
+   * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+   * @return The loginCommand.
+   */
+  java.lang.String getLoginCommand();
+  /**
+   * <pre>
+   * The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+   * </pre>
+   *
+   * <code>string login_command = 6 [json_name = "loginCommand"];</code>
+   * @return The bytes for loginCommand.
+   */
+  com.google.protobuf.ByteString
+      getLoginCommandBytes();
+
+  /**
+   * <pre>
+   * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+   * restart to see them.
+   * </pre>
+   *
+   * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+   * @return The sessionFiles.
+   */
+  boolean getSessionFiles();
+
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @return The sessionFilesNote.
+   */
+  java.lang.String getSessionFilesNote();
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @return The bytes for sessionFilesNote.
+   */
+  com.google.protobuf.ByteString
+      getSessionFilesNoteBytes();
 }
