@@ -273,11 +273,17 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         },
         pair = { nav.navigate(Routes.PAIR) }, addHost = { nav.navigate(Routes.ADD) },
     )
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     // A CLI that is missing or signed out is installed or signed in from any model sheet: by the host itself, else (an
     // older one) by asking its Operator.
     val fixCli: (dev.agentmesh.android.HostRuntime, CliFix) -> Unit = fix@{ rt, (kind, step, request) ->
-        if ("setup_terminal" in rt.state.value.daemon?.capabilitiesList.orEmpty()) {
-            nav.navigate(Routes.setup(rt.hostId, kind, step)) { launchSingleTop = true }
+        val daemon = rt.state.value.daemon
+        if ("setup_terminal" in daemon?.capabilitiesList.orEmpty()) {
+            val cli = daemon?.cliInfoList?.firstOrNull { it.kind == kind }
+            // A CLI with no command for that system has its vendor's page.
+            if (step == SetupStepName.Install && cli != null && cli.installCommand.isEmpty()) {
+                if (cli.installUrl.startsWith("https://")) uri.openUri(cli.installUrl)
+            } else nav.navigate(Routes.setup(rt.hostId, kind, step)) { launchSingleTop = true }
             return@fix
         }
         scope.launch {
@@ -345,8 +351,30 @@ private fun Routed(
         }
         composable(Routes.PAIR) {
             // The screen takes a waiting link (and any that arrives while it is up) itself, once.
-            // Paired: the host's home, which says what the computer still lacks. No agent starts by itself.
-            PairScreen(null, onBack = { nav.popBackStack() }, onPaired = { nav.popBackStack(Routes.HOME, inclusive = false) })
+            PairScreen(
+                null, onBack = { nav.popBackStack() },
+                // Paired: the host's home, which says what the computer still lacks, and no agent starts by itself. A
+                // host too old to say (no `setup_terminal`) still gets a fresh install's first chat with its Operator.
+                // Suspends in PairScreen's own coroutine so its spinner stays up, and leaving the screen cancels the wait.
+                onPaired = onPaired@{ hostId ->
+                    val rt = if (container.hosts.hosts.value.size != 1) null else withTimeoutOrNull(5_000) { container.runtimes.first { it.containsKey(hostId) } }?.get(hostId)
+                    if (rt == null || !rt.awaitReady() || "setup_terminal" in rt.state.value.daemon?.capabilitiesList.orEmpty()) {
+                        nav.popBackStack(Routes.HOME, inclusive = false)
+                        return@onPaired
+                    }
+                    try {
+                        val started = rt.startSetup()
+                        nav.popBackStack(Routes.HOME, inclusive = false)
+                        openAgent(hostId, started.agent.id, Tab.Chat)
+                        if (started.note.isNotEmpty()) Toast.makeText(context, tr(started.note), Toast.LENGTH_LONG).show()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        onProblem(dev.agentmesh.android.chat.say(e))
+                        nav.popBackStack(Routes.HOME, inclusive = false)
+                    }
+                },
+            )
         }
         composable(Routes.ADD) { HostFormScreen(null) { nav.popBackStack() } }
         composable(Routes.EDIT) { HostFormScreen(it.arguments?.getString("id")) { nav.popBackStack() } }
