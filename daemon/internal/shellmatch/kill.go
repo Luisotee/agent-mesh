@@ -19,9 +19,20 @@ var patternKillers = map[string]bool{"pkill": true, "killall": true, "killall5":
 //
 // On Windows the same by name: `taskkill /IM` or `/FI`, `Stop-Process -Name` (`kill -Name`, `spps`), a Stop-Process or
 // `.Kill()` fed by `Get-Process <name>`, `wmic process … delete|terminate` and a `Win32_Process` Terminate; a kill by
-// PID (`taskkill /PID`, `Stop-Process -Id`) passes.
+// PID (`taskkill /PID`, `Stop-Process -Id`) passes. From WSL, `cmd.exe /c` and `powershell.exe -Command` kill Windows'
+// processes, so what they run is read the same on every system.
+//
+// A heredoc that is only text (a note, a commit message, a script an agent writes) is not read.
 func MatchPatternKill(cmdline string) string {
-	if runtime.GOOS == "windows" && windowsLookupKill(cmdline) {
+	cmdline = withoutHeredocData(cmdline, true)
+	inWindows := cmdline
+	if runtime.GOOS != "windows" {
+		inWindows = ""
+		if at := powershellRE.FindStringIndex(cmdline); at != nil {
+			inWindows = cmdline[at[0]:]
+		}
+	}
+	if windowsLookupKill(inWindows) {
 		return "Stop-Process of a Get-Process result"
 	}
 	switch got := matchLine(cmdline, 0, killFinal); got {
@@ -42,8 +53,9 @@ func killFinal(tokens []string, piped bool) string {
 		return cmd
 	case cmd == "taskkill":
 		for _, a := range tokens[1:] {
-			if f := strings.ToLower(a); f == "/im" || f == "-im" || f == "/fi" || f == "-fi" {
-				return "taskkill " + strings.ToUpper(f)
+			// Git Bash takes `//IM`
+			if f := strings.ToLower(strings.TrimLeft(a, "/-")); len(f) < len(a) && (f == "im" || f == "fi") {
+				return "taskkill /" + strings.ToUpper(f)
 			}
 		}
 		return ""
@@ -83,8 +95,11 @@ var (
 )
 
 var (
+	// PowerShell started as a command, from another shell (WSL's or Git Bash's)
+	powershellRE = regexp.MustCompile("(?i)(?:^|[;&|({`\\n]|\\s-c\\s+[\"'])\\s*(?:(?:sudo|env|nohup|timeout|time|exec|command)\\s+(?:-\\S+\\s+|\\d+\\w?\\s+)*)*" +
+		"[\"']?(?:[^\\s\"';&|]*[\\\\/])?(?:powershell|pwsh)(?:\\.exe)?[\"']?\\s")
 	// a Get-Process (gps, ps) whose result reaches a Stop-Process (spps, kill) or a .Kill() in the same line; read on
-	// Windows only, so a Linux `ps aux | grep x` or a line quoting these forms (a grep, a commit message) is not refused
+	// Windows, and in what a PowerShell started elsewhere runs, so a Linux `ps aux | grep x` or a line quoting these forms (a grep, a commit message) is not refused
 	psLookupKillRE = regexp.MustCompile(`(?i)\b(?:get-process|gps|ps)\b[^|;]*\|[^;]*\b(?:stop-process|spps|kill)\b|` +
 		`(?i)\b(?:get-process|gps|ps)\b[^;]*\.kill\(\)|(?i)win32_process\b.*\bterminate\b`)
 )

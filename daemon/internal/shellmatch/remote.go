@@ -146,7 +146,7 @@ var heredocRE = regexp.MustCompile(`<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([
 // pipe. The body of one with an unquoted delimiter that holds `$(` or a backquote stays (the local shell runs those),
 // as does a body fed to anything else (`bash <<EOF`, `cat <<EOF | bash`), one with no terminator, and every body of a
 // line with more than one heredoc or a `<<<`. The operator itself is blanked so the line is no longer read whole.
-// With `interpreters`, one fed to `python3`, `node` and the like is data too (`dataHeredocFeeder`).
+// With `interpreters`, one fed to `python3`, `node` and the like, or a message fed to `git`, `gh` or `mesh`, is data too (`dataHeredocFeeder`).
 func withoutHeredocData(line string, interpreters bool) string {
 	if !strings.Contains(line, "<<") || strings.Contains(line, "<<<") {
 		return line
@@ -235,7 +235,8 @@ func quoteScan(open byte, s string) (byte, bool) {
 }
 
 // dataHeredocFeeder says whether the text before a heredoc operator ends in a command that takes its stdin as data:
-// `cat`, `tee`, an ssh to another host or, with `interpreters`, a script interpreter.
+// `cat`, `tee`, an ssh to another host or, with `interpreters`, a script interpreter or
+// a command that takes a message.
 func dataHeredocFeeder(before string, interpreters bool) bool {
 	var quote byte
 	for i := 0; i < len(before); i++ { // the last separator outside quotes starts the command
@@ -261,7 +262,7 @@ func dataHeredocFeeder(before string, interpreters bool) bool {
 	switch CommandName(words[i]) {
 	case "cat", "tee":
 		return true
-	case "python", "python3", "node", "ruby", "perl", "php":
+	case "python", "python3", "node", "ruby", "perl", "php", "git", "gh", "mesh":
 		return interpreters
 	case "ssh":
 		_, dest, ok := sshDestination(words[i+1:])
