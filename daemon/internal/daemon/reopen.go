@@ -1612,6 +1612,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		if err := d.ledRefusal(tx.Reader, a, model); err != nil {
 			return err
 		}
+		if model != was && d.recordingRun(tx.Reader, a.RunId) && d.recordingTrainsModel(tx.Reader, a.Kind, model) {
+			return failedPrecondition("%s", recordingTrainsWhy(model))
+		}
 		// No level the new model would silently drop is sent, whichever path above set the effort
 		// (a named effort on a switch or `next` reaches here unfitted; the fitted paths are no-ops).
 		effort, _ = d.fitEffort(ctx, tx.Reader, a.Kind, model, effort)
@@ -1685,6 +1688,12 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		// (prompt file, tab group, submitted chat) before it touches the page again.
 		if isCourier(a) {
 			if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, d.courierResumeNote(tx.Reader, a)); err != nil {
+				return err
+			}
+		}
+		// Nothing would start its turn again: the user moved it off its limit so that it goes on.
+		if a.State == v1.AgentState_AGENT_STATE_LIMITED && isUser(tx.Reader, tx.Actor) && !a.Plain && !isCourier(a) && (model != was || account != wasAccount) {
+			if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, movedOffLimit(was, model)); err != nil {
 				return err
 			}
 		}

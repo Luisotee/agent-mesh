@@ -1009,7 +1009,10 @@ impl Keeper {
             Reading::Waiting => read!(self.api.list_waiting(ListWaitingRequest::default()), |k: &mut Self, r: crate::proto::ListWaitingResponse| k.state.set_waiting(r.waiting)),
             Reading::Waits => {
                 let asked = self.state.agent_waits.clone();
-                read!(self.api.list_agent_waits(ListAgentWaitsRequest::default()), move |k: &mut Self, r: crate::proto::ListAgentWaitsResponse| k.state.set_agent_waits(r.waits, &asked));
+                read!(self.api.list_agent_waits(ListAgentWaitsRequest::default()), move |k: &mut Self, r: crate::proto::ListAgentWaitsResponse| {
+                    k.state.set_agent_waits(r.waits, &asked);
+                    k.state.set_stops(r.stops);
+                });
             }
             Reading::Permissions => {
                 read!(self.api.list_permissions(ListPermissionsRequest::default()), |k: &mut Self, r: crate::proto::ListPermissionsResponse| k.state.set_permissions(r.permissions));

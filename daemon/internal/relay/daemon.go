@@ -25,9 +25,10 @@ import (
 )
 
 var (
-	errControlAuthFailed = errors.New("relay rejected daemon token")
-	errControlReplaced   = errors.New("relay control connection replaced by another session")
-	errControlRefused    = errors.New("relay refused the registration: the host id is held by another session or bound to another key")
+	// ErrRefused means the relay refused the daemon's secret: the connector stops trying.
+	ErrRefused         = errors.New("relay rejected daemon token")
+	errControlReplaced = errors.New("relay control connection replaced by another session")
+	errControlRefused  = errors.New("relay refused the registration: the host id is held by another session or bound to another key")
 )
 
 // ConnectorConfig configures a daemon's outbound connection to a relay Server.
@@ -75,8 +76,8 @@ type Connector struct {
 	quiet bool
 
 	online atomic.Bool
-	// lastErr is what the last try that failed said (a string), "" once registered.
-	lastErr atomic.Value
+	// lastErr is why the last try failed, nil once registered.
+	lastErr atomic.Pointer[error]
 
 	// liveMu guards the registered control connection (live, liveWrite) that Drop writes on, and the acks Drop waits
 	// for by drop id.
@@ -162,10 +163,12 @@ func (c *Connector) clientTokens() ([]*relayv1.ClientToken, error) {
 // Online reports whether the control connection is registered and healthy.
 func (c *Connector) Online() bool { return c.online.Load() }
 
-// LastError is why the connector is not online: what its last failed try said, "" when none has failed since it was.
-func (c *Connector) LastError() string {
-	s, _ := c.lastErr.Load().(string)
-	return s
+// LastError is why the connector is not online: its last failed try's, nil when none has failed since it was.
+func (c *Connector) LastError() error {
+	if err := c.lastErr.Load(); err != nil {
+		return *err
+	}
+	return nil
 }
 
 // Run keeps the control connection open with exponential backoff until ctx is canceled or authentication
@@ -186,9 +189,9 @@ func (c *Connector) Run(ctx context.Context) error {
 			return nil
 		}
 		if err != nil {
-			c.lastErr.Store(err.Error())
+			c.lastErr.Store(&err)
 		}
-		if errors.Is(err, errControlAuthFailed) {
+		if errors.Is(err, ErrRefused) {
 			c.log.Error("relay authentication failed; stopping reconnect", "err", err)
 			return err
 		}
@@ -333,7 +336,7 @@ func (c *Connector) connectOnce(ctx context.Context) (heartbeatAcked bool, err e
 	dcancel()
 	if err != nil {
 		if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
-			return false, errControlAuthFailed
+			return false, ErrRefused
 		}
 		return false, err
 	}
@@ -383,7 +386,7 @@ func (c *Connector) connectOnce(ctx context.Context) (heartbeatAcked bool, err e
 		return false, errors.New("expected Registered frame from relay")
 	}
 
-	c.lastErr.Store("")
+	c.lastErr.Store(nil)
 	c.online.Store(true)
 	c.log.Info("connected to relay", "url", c.cfg.RelayURL, "host", c.cfg.HostID)
 

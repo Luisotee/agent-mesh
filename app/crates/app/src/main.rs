@@ -44,6 +44,7 @@ mod shelf;
 mod shell;
 mod sidebar;
 mod slash;
+mod stop;
 mod suggestion;
 mod terminal_view;
 mod theme;

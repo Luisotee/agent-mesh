@@ -32,6 +32,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -125,7 +127,7 @@ fun DraftModelChip(kind: String, model: String, effort: String, account: String 
  * CLI the agent can't move to is greyed with the host's reason.
  */
 @Composable
-private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (String) -> Unit, onDismiss: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val clis = rememberModelChoices(runtime, agent = agent.id)
     var error by remember { mutableStateOf("") }
@@ -227,12 +229,13 @@ internal fun ModelSheet(
     var typing by remember { mutableStateOf(false) }
     var other by remember { mutableStateOf("") }
     val reduced = LocalReducedMotion.current
-    val shown = clis
+    // What can start here first, in the usual order.
+    val shown = clis?.sortedBy { it.unavailable.isNotEmpty() }
     val open = shown?.firstOrNull { it.kind == page }?.takeIf { shown.size > 1 }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("model-sheet"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             AnimatedContent(
-                targetState = open?.kind, label = "model-pages",
+                targetState = open?.kind, Modifier.weight(1f, fill = false), label = "model-pages",
                 transitionSpec = {
                     // A page slides in from its side (the second from the right, the first back from the left); under reduced motion it just changes.
                     if (reduced) EnterTransition.None togetherWith ExitTransition.None

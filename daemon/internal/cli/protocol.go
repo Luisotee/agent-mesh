@@ -16,6 +16,9 @@ import (
 // the next heading, `protocol` (all of PROTOCOL.md), `root-card` and `root.<n>` (the Root section's numbered
 // step n). The files are in $AGENT_MESH_SHARE/protocol, else in `share/protocol` beside the binary.
 
+// setupTopic begins the name of a part of SETUP_TOPICS.md.
+const setupTopic = "setup-"
+
 var (
 	nonSlug    = regexp.MustCompile(`[^a-z0-9]+`)
 	headingRE  = regexp.MustCompile(`^#{2,3} `)
@@ -53,7 +56,7 @@ func Sections(dir string) (names []string, parts map[string]string) {
 		}
 		parts[name] = text
 	}
-	for _, file := range []string{"ORCHESTRATE.md", "PROTOCOL.md"} {
+	for _, file := range []string{"ORCHESTRATE.md", "PROTOCOL.md", "SETUP_TOPICS.md"} {
 		b, err := os.ReadFile(filepath.Join(dir, file))
 		if err != nil {
 			continue
@@ -138,6 +141,9 @@ func Protocol(env Env, args []string) int {
 	if fs.NArg() == 0 {
 		fmt.Fprintln(env.Stdout, "mesh protocol <name> prints one part of ORCHESTRATE.md or PROTOCOL.md (about 4 characters a token):")
 		for _, n := range names {
+			if strings.HasPrefix(n, setupTopic) {
+				continue // the setup agent's alone: SETUP.md names them
+			}
 			fmt.Fprintf(env.Stdout, "  %-26s %6d chars\n", n, len(parts[n]))
 		}
 		return ExitOK

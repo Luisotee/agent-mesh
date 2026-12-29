@@ -35,7 +35,7 @@ pub struct Other {
 }
 
 /// A filled button of a card.
-fn action(id: impl Into<ElementId>, label: impl Into<SharedString>, fill: Hsla, ink: Hsla, cx: &App) -> Button {
+pub(crate) fn action(id: impl Into<ElementId>, label: impl Into<SharedString>, fill: Hsla, ink: Hsla, cx: &App) -> Button {
     Button::new(id)
         .custom(ButtonCustomVariant::new(cx).color(fill).foreground(ink).hover(fill).active(fill))
         .bg(fill)
@@ -47,7 +47,7 @@ fn action(id: impl Into<ElementId>, label: impl Into<SharedString>, fill: Hsla, 
 }
 
 /// The frame of a card that waits on the user.
-fn need_card(title: impl Into<SharedString>, rail: &Rail) -> Div {
+pub(crate) fn need_card(title: impl Into<SharedString>, rail: &Rail) -> Div {
     v_flex()
         .ml(px(45.))
         .my(px(8.))
@@ -226,6 +226,7 @@ impl Shell {
                 rows.push(card);
             }
         }
+        rows.extend(self.stop_card(&agent, cx));
         rows.extend(self.activity_card(&agent, cx));
         v_flex().w_full().pb(px(12.)).children(rows).into_any_element()
     }

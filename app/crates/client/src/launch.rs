@@ -291,7 +291,7 @@ pub fn launch_flags(kind: &str) -> &'static [(&'static str, &'static str)] {
     const BROWSE: (&str, &str) = ("--chrome", en!("Your browser (browse)"));
     match kind {
         "claude" => &[("--chrome", en!("Your Chrome (Claude in Chrome)"))],
-        "agy" => &[BROWSE, ("--sandbox", en!("Run in agy’s sandbox"))],
+        "agy" => &[BROWSE, ("--sandbox", en!("Run in Antigravity’s sandbox"))],
         "opencode" => &[BROWSE, ("--print-logs", en!("Print logs to stderr"))],
         "codex" | "cursor" => &[BROWSE],
         _ => &[],

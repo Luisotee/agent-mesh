@@ -3,7 +3,7 @@ import type { MeshClient } from './actions'
 import { listAgentWaits, listPermissions, listPullRequests, listWaiting } from './actions'
 import { realTimers, type Timers } from './connection'
 import { AgentSchema, MessageType, RunStatus, type Agent, type Event } from './gen/agentmesh/v1/types_pb'
-import { agentWaitsFailed, setAgentWaits, setGithubProblem, setPermissions, setPullRequests, setWaiting, type HostStore } from './store'
+import { agentWaitsFailed, setAgentWaits, setGithubProblem, setPermissions, setPullRequests, setStops, setWaiting, type HostStore } from './store'
 
 /**
  * Three things the event stream doesn't carry, read from the host again when they may have changed.
@@ -108,7 +108,7 @@ export function hostRefresher(
       const res = await listAgentWaits(client as MeshClient)
       if (stopped) return
       waitsComplained = false
-      store.setState(setAgentWaits(res.waits, store.getState(), asked))
+      store.setState({ ...setAgentWaits(res.waits, store.getState(), asked), ...setStops(res.stops, store.getState()) })
     } catch (e) {
       // An older host doesn't know the action; said once. The words stay as they were.
       if (!waitsComplained) log(`couldn't list what the idle agents wait on: ${e instanceof Error ? e.message : String(e)}`)

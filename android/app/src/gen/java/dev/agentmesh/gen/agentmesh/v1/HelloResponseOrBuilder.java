@@ -421,7 +421,8 @@ public interface HelloResponseOrBuilder extends
 
   /**
    * <pre>
-   * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+   * Whether the relay connection is up, and why not, in plain words with what to check (once a try failed). Never told to
+   * an agent.
    * </pre>
    *
    * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
@@ -430,7 +431,8 @@ public interface HelloResponseOrBuilder extends
   int getRelayStateValue();
   /**
    * <pre>
-   * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+   * Whether the relay connection is up, and why not, in plain words with what to check (once a try failed). Never told to
+   * an agent.
    * </pre>
    *
    * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
@@ -462,8 +464,9 @@ public interface HelloResponseOrBuilder extends
 
   /**
    * <pre>
-   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
-   * a dialog on the machine: `git_install_note` then says what the user does there.
+   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. It asks for
+   * the administrator's password there where it needs it. Empty where there is no such command: `git_install_note` then says
+   * why, and what the user does.
    * </pre>
    *
    * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
@@ -472,8 +475,9 @@ public interface HelloResponseOrBuilder extends
   java.lang.String getGitInstallCommand();
   /**
    * <pre>
-   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
-   * a dialog on the machine: `git_install_note` then says what the user does there.
+   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. It asks for
+   * the administrator's password there where it needs it. Empty where there is no such command: `git_install_note` then says
+   * why, and what the user does.
    * </pre>
    *
    * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>

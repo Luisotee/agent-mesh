@@ -120,6 +120,8 @@ func (d *Daemon) ListAgentWaits(ctx context.Context, req *connect.Request[v1.Lis
 				}
 			case v1.AgentState_AGENT_STATE_IDLE:
 				out.Waits = append(out.Waits, &v1.AgentWaitRow{AgentId: a.Id, Wait: w.of(a)})
+			case v1.AgentState_AGENT_STATE_LIMITED, v1.AgentState_AGENT_STATE_ERROR:
+				out.Stops = append(out.Stops, d.agentStop(r, auth.ActorFrom(ctx), a))
 			}
 		}
 	}

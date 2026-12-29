@@ -131,7 +131,9 @@ impl Shell {
         }
         self.operator_starting = true;
         let uploads: Vec<Upload> = tiles.iter().filter_map(|t| t.upload.clone()).collect();
-        let start = api.start_setup(StartSetupRequest::default());
+        // Its first message where the host takes one; files are stored under an agent, so theirs follows once it is there.
+        let takes = uploads.is_empty() && self.host_can("setup_message");
+        let start = api.start_setup(StartSetupRequest { message: if takes { text.clone() } else { String::new() }, ..Default::default() });
         let typed = text.clone();
         cx.spawn_in(window, async move |this, cx| {
             // Once it is there, the page shows its box, and what was not sent belongs in that one.
@@ -142,6 +144,9 @@ impl Shell {
                 let _ = this.update_in(cx, |this, window, cx| this.say_note(&started.note, window, cx));
                 let agent = started.agent.as_ref().map(|a| a.id.clone()).unwrap_or_default();
                 there = Some(agent.clone());
+                if takes {
+                    return Ok(started);
+                }
                 let mut paths = Vec::new();
                 for file in uploads {
                     paths.push(host.upload(&agent, file).await?);
@@ -207,6 +212,9 @@ impl Shell {
                 .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg)),
         );
         let composer = self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx).max_w(px(COLUMN));
+        // Nothing can answer a message until an agent can run here: the card of what is missing stands alone.
+        let alone =
+            !self.operator_starting && self.slot().is_some_and(|s| s.state.connection == Connection::Ready && machine::is_needed(&s.state) && self.setup.skipped.as_deref() != Some(s.host.id()));
         let body = match self.render_welcome(window, cx).or_else(|| self.render_lacking(cx)).filter(|_| !self.operator_starting) {
             Some(welcome) => welcome,
             None => v_flex()
@@ -241,7 +249,7 @@ impl Shell {
                 })))
                 .into_any_element(),
         };
-        v_flex().size_full().child(body).child(h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).child(composer)).into_any_element()
+        v_flex().size_full().child(body).when(!alone, |el| el.child(h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).child(composer))).into_any_element()
     }
 
     /// The card of what this computer lacks, on a host that is past its first start.

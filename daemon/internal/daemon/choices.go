@@ -482,9 +482,36 @@ func (d *Daemon) choiceModels(ctx context.Context, r store.Reader, a *v1.Agent, 
 				c.WhyNot = errMessage(err)
 			}
 		}
+		if c.WhyNot == "" {
+			if until := d.heldUntil(r, a, kind, id); !until.IsZero() {
+				c.Note = withNote("at its limit until "+holdWhen(until, d.nowTime()), c.Note)
+			}
+		}
 		out = append(out, c)
 	}
 	return out
+}
+
+// heldUntil is when a model at its limit on every login it could run on is back, zero when one has quota. For an agent
+// already on that CLI only its own login counts: a pick of a model keeps it there.
+func (d *Daemon) heldUntil(r store.Reader, a *v1.Agent, kind, id string) time.Time {
+	accounts := []string{""}
+	if a != nil && a.Kind == kind {
+		accounts = []string{a.Account}
+	} else if all := d.accountTryOrder(r, kind, id, ""); len(all) > 0 {
+		accounts = all
+	}
+	var soonest time.Time
+	for _, account := range accounts {
+		until, _ := d.entryHold(r, kind, account, id, d.nowTime())
+		if until.IsZero() {
+			return time.Time{}
+		}
+		if soonest.IsZero() || until.Before(soonest) {
+			soonest = until
+		}
+	}
+	return soonest
 }
 
 // localChoiceNote is a short developer-facing residency tag on local model choices when 2+ local models exist.

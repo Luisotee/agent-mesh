@@ -195,6 +195,9 @@ function heading(kind: string, from: string): string {
   }
 }
 
+/** The task the host gives an Operator the user wrote nothing to yet (`setup.go`, `setupHello`): between the two of them, never shown. */
+const SETUP_HELLO = 'The user has just opened this chat and written nothing yet.' // lang:ok: matched against the host's text
+
 /** What the chat's timeline shows: the conversation's blocks and, where they were sent, the agent's mesh messages. */
 export type Item = Block | { kind: 'message'; id: string; at: number; message: Message } | { kind: 'answer'; id: string; at: number; answer: PermissionAnswer }
 
@@ -210,6 +213,7 @@ export function timeline(blocks: Block[], messages: Message[] | undefined, atSta
   const from = atStart || blocks.length === 0 ? -Infinity : blocks[0]!.at
   const cards: Item[] = [
     ...(messages ?? [])
+      .filter((m) => !m.body.startsWith(SETUP_HELLO))
       .map((m) => ({ kind: 'message' as const, id: `m-${m.id}`, at: ms(m.createdAt), message: m }))
       .filter((c) => c.at >= from || open.has(c.message.id)),
     ...answers.map((a) => ({ kind: 'answer' as const, id: `a-${a.id}`, at: ms(a.at), answer: a })).filter((c) => c.at >= from),

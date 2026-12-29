@@ -301,8 +301,8 @@ func TestRelayConnectorStopsOnBadToken(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	err = conn.Run(ctx)
-	if !errors.Is(err, errControlAuthFailed) {
-		t.Fatalf("Run = %v, want errControlAuthFailed", err)
+	if !errors.Is(err, ErrRefused) {
+		t.Fatalf("Run = %v, want ErrRefused", err)
 	}
 }
 

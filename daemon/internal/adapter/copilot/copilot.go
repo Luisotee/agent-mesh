@@ -85,8 +85,11 @@ func SecretRules(env map[string]string) []string {
 
 // KillRules are the `--deny-tool` rules every agent runs under: no kill by pattern (`pkill`, `killall`), which on a
 // shared host signals other sessions' processes too. Copilot fires no hooks, so a prefix rule is all it has: it
-// misses `kill $(pgrep …)`, which the protocol's rule covers (whether it matches `sudo pkill` or `/usr/bin/pkill` is not live-checked).
-func KillRules() []string { return []string{"shell(pkill:*)", "shell(killall:*)", "shell(killall5:*)"} }
+// misses `kill $(pgrep …)` and what `cmd.exe /c` or `powershell.exe` runs, which the protocol's rule covers (whether it matches `sudo pkill` or `/usr/bin/pkill` is not live-checked).
+// taskkill is refused whole, since a rule can't tell its /IM from its /PID: `Stop-Process -Id` is left for a PID.
+func KillRules() []string {
+	return []string{"shell(pkill:*)", "shell(killall:*)", "shell(killall5:*)", "shell(taskkill:*)", "shell(taskkill.exe:*)"}
+}
 
 // Adapter is the Copilot CLI adapter.
 type Adapter struct {

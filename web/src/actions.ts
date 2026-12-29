@@ -95,8 +95,8 @@ export const spawnAgent = (c: MeshClient, { launch, ...input }: SpawnInput) => c
  * Starts the setup agent, or lands on the one that runs: a lead agent in a run of its own that helps connect repos,
  * machines and devices (the host's `protocol/SETUP.md`). Asked again it returns the same agent.
  */
-/** `fresh`: a new chat whatever there is, on a host whose capabilities list `setup_fresh`. */
-export const startSetup = (c: MeshClient, kind = '', tier = '', fresh = false) => c.startSetup({ meta: meta(), kind, tier, fresh })
+/** `fresh`: a new chat whatever there is, on a host whose capabilities list `setup_fresh`. `message`: the user's first words, on one that lists `setup_message`. */
+export const startSetup = (c: MeshClient, kind = '', tier = '', fresh = false, message = '') => c.startSetup({ meta: meta(), kind, tier, fresh, message })
 
 /** Asks the host again what it has: an install or sign-in shows at once rather than at the next heartbeat. */
 export const hello = (c: MeshClient) => c.hello({ client: 'agent-mesh-desktop', protocolVersion: PROTOCOL_VERSION })

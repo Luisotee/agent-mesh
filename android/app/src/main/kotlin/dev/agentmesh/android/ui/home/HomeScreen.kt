@@ -384,6 +384,12 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
     val setups = model.hosts.filter { it.up }.mapNotNull { h -> runtimes[h.hostId]?.let { rt -> key(h.hostId) { rememberSetup(rt) }?.let { Triple(h, rt, it) } } }
     val unready = setups.filter { it.third.blocked }.map { it.first.hostId }.toSet()
     val startable = model.writable.filter { it.hostId !in unready }
+    // The first time, what a lead is; with nothing to start one on, only that none runs.
+    val noLead = when {
+        startable.isEmpty() -> t("No lead is running.")
+        earlier.size + unread + unreadable > 0 -> t("No lead is running. Tap New lead to start one.")
+        else -> t("No lead is running. A lead is the agent you talk to: it works in one of your projects and can start more agents. Tap New lead to start one.")
+    }
     Page(
         rail.page, squareStart = firstOpen,
         foot = {
@@ -404,7 +410,7 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         }
         if (model.loading) item(key = "loading") { SkeletonRows(t("Loading the leads"), Modifier.padding(horizontal = 18.dp, vertical = 12.dp), rows = 6) }
         // With every host away the line above says so, and what runs there is not known.
-        else if (leads.isEmpty() && starts.isEmpty() && setups.isEmpty() && model.hosts.any { it.up }) item(key = "empty") { Text(t("No lead is running."), Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        else if (leads.isEmpty() && starts.isEmpty() && setups.isEmpty() && model.hosts.any { it.up }) item(key = "empty") { Text(noLead, Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(starts, key = { "start:${it.second.id}" }, contentType = { "start" }) { (h, s) -> Box(motionItem()) { StartRow(s, if (model.many) h.name else "") { a.openStart(h.hostId, s.id) } } }
         items(leads, key = { it.second.key }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
         // The leads that are over, of every project: one with nothing else has no tab of its own.

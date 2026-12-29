@@ -13,7 +13,7 @@ const lead =
   "(?:(?:if|then|else|elif|do|while|until|!)\\s+|[A-Za-z_]\\w*=\\S*\\s+|" +
   "(?:sudo|doas|env|nohup|setsid|timeout|time|exec|command|nice|ionice|stdbuf|xargs|systemd-run)\\s+(?:" +
   "(?:-[puEMH]|--(?:property|unit|setenv|description|slice|uid|gid|machine|host|working-directory|nice))\\s+\\S+\\s+|-\\S+\\s+|\\d+[smhd]?\\s+|[A-Za-z_]\\w*=\\S*\\s+|\\{\\}\\s+)*)*"
-const start = "(?:^|[;&|(`{\\n]|\\$\\(|\\s-c\\s+[\"'])\\s*"
+const start = "(?:^|[;&|(`{\\n]|\\$\\(|\\s-\\w*c\\s+[\"'])\\s*"
 const killers = new RegExp(start + lead + "(?:\\S*/)?(?:pkill|killall5?)(?=\\s|$|[;&|)`])")
 const hasKill = new RegExp("(?:" + start + ")" + lead + "(?:\\S*/)?kill(?!\\s+-[0lL]\\b)(?=\\s|$|[;&|)`])")
 
@@ -32,25 +32,62 @@ const pipedPs = /\bps\b[^;&|)`\n]*\|\s*(?:grep|awk)\b[^;&\n]*\|[^;&\n]*\bxargs\b
 // the same by name on Windows, where OpenCode without Git Bash runs PowerShell or cmd (`shellmatch.MatchPatternKill`):
 // taskkill by image name or filter, Stop-Process (spps, PowerShell's kill) by -Name, a Stop-Process or .Kill() fed by
 // Get-Process, wmic's and Win32_Process's terminate. A kill by PID (`taskkill /PID`, `Stop-Process -Id`) passes.
-const winStart = "(?:^|[;&|(`{\\n]|\\$\\(|\\s)\\s*(?:\\S*[\\\\/])?"
+const winStart = "(?:^|[;&|(`{\\n\"']|\\$\\(|\\s)\\s*(?:[^\\s\"';&|]*[\\\\/])?"
 const winKillers = [
-  new RegExp(winStart + "taskkill(?:\\.exe)?\\b[^;&|\\n]*\\s[/-](?:im|fi)\\b", "i"),
+  new RegExp(winStart + "taskkill(?:\\.exe)?\\b[^;&|\\n]*\\s(?:-|//?)(?:im|fi)\\b", "i"),
   new RegExp(winStart + "(?:stop-process|spps|kill)\\b[^;&|\\n]*\\s-(?:n|na|nam|name|processname)\\b(?!:?\\s*\\d+\\b)", "i"),
+  /\bwmic(?:\.exe)?\b(?![^;&|\n]*processid)[^;&|\n]*\bprocess\b[^;&|\n]*\b(?:delete|terminate)\b/i,
+]
+const winLookupKillers = [
   /\b(?:get-process|gps|ps)\b(?![^|;]*-id\b)[^|;]*\|[^;]*\b(?:stop-process|spps|kill)\b/i,
   /\b(?:get-process|gps|ps)\b(?![^;]*-id\b)[^;]*\.kill\(\)/i,
-  /\bwmic(?:\.exe)?\b(?![^;&|\n]*processid)[^;&|\n]*\bprocess\b[^;&|\n]*\b(?:delete|terminate)\b/i,
   /\bwin32_process\b.*\bterminate\b/i,
 ]
-
-// The Windows forms are read on Windows only: on Linux `ps aux | grep x` is not a kill, and a line quoting them (a grep,
-// a commit message) is not refused.
+// PowerShell's lookups are read where PowerShell runs: on Linux `ps aux | grep x` is not a kill.
 const WIN = process.platform === "win32"
+// a shell that reads its argument as a command. From WSL, cmd.exe and powershell.exe kill Windows' processes, so what
+// they run is read on every system.
+const shellRun = new RegExp(
+  start + lead + "(?:\"[^\"\\n]*[\\\\/]|'[^'\\n]*[\\\\/]|[\"']?(?:[^\\s\"';&|]*[\\\\/])?)(cmd|powershell|pwsh|start-process|saps|start|iex|invoke-expression|eval|(?:ba|z|da)?sh)(?:\\.exe)?[\"']?(?=\\s)",
+  "gi",
+)
+// the line without its quoted texts of more than one word: a grep or a commit message that names a kill runs none
+// (every quoted text is stepped over in turn, so an apostrophe inside "don't" opens none)
+const quotedText = WIN ? /"[^"\n]*"|'[^'\n]*'/g : /\\.|"(?:\\.|[^"\\\n])*"|'[^'\n]*'/g
+const withoutQuotedText = (s) => s.replace(quotedText, (q) => (/^["'][^]*\s/.test(q) ? '""' : q))
+// what a shell started before `at` is given: up to the end of its command, quotes included
+const commandFrom = (s, at) => {
+  let quote = ""
+  for (let i = at; i < s.length; i++) {
+    if (!WIN && s[i] === "\\" && quote !== "'") i++ // `\|` is the started shell's own pipe
+    else if (quote) {
+      if (s[i] === quote) quote = ""
+    } else if (s[i] === "'" || s[i] === '"') quote = s[i]
+    else if (";&|\n".includes(s[i])) return s.slice(at, i)
+  }
+  return s.slice(at)
+}
 
-const killsByPattern = (command) =>
-  killers.test(command) ||
-  (WIN && winKillers.some((re) => re.test(command))) ||
-  (hasKill.test(command) &&
-    (capturedPs.test(command) || pipedPs.test(command) || unscopedIn(captured, command) || unscopedIn(pipedLookup, command)))
+const killsWindows = (command) => {
+  const bare = withoutQuotedText(command)
+  if (winKillers.some((re) => re.test(bare)) || (WIN && winLookupKillers.some((re) => re.test(bare)))) return true
+  return [...command.matchAll(shellRun)].some((m) => {
+    const run = commandFrom(command, m.index + m[0].length)
+    const windows = WIN || /^(?:cmd|powershell|pwsh|start-process|saps|start)$/i.test(m[1])
+    return winKillers.some((re) => re.test(run)) || (windows && winLookupKillers.some((re) => re.test(run)))
+  })
+}
+
+const killsByPattern = (raw) => {
+  // a heredoc that is only text (a note, a commit message, a script an agent writes) runs nothing; code fed to an interpreter does
+  const command = withoutHeredocData(raw, true)
+  return (
+    killers.test(command) ||
+    killsWindows(command) ||
+    (hasKill.test(command) &&
+      (capturedPs.test(command) || pipedPs.test(command) || unscopedIn(captured, command) || unscopedIn(pipedLookup, command)))
+  )
+}
 
 // a stop of the live daemon every agent runs under (`shellmatch.MatchLiveDaemonStop`): systemctl's or service's stop,
 // restart, disable, mask or kill verb and an agent-mesh unit in the same command, in either order (`service agent-mesh
@@ -299,7 +336,15 @@ const quoteScan = (open, s) => {
   }
   return [open, tainted]
 }
-const dataFeeder = (before) => {
+// a message fed to a command (`git commit -F -`, `mesh send --body -`)
+const messageFeeder = (name, args) =>
+  (name === "git" && ["commit", "tag", "notes"].some((w) => args.includes(w))) ||
+  (name === "gh" && ["pr", "issue", "release", "api"].includes(args[0])) ||
+  (name === "mesh" && ["send", "ask", "spawn"].includes(args[0]))
+// an interpreter on a heredoc's line, behind a wrapper or a pipe too
+const interpreter = /(?:^|[\s/;&|(])(?:python[\d.]*|node|bun|deno|ruby|perl|php)(?:\.exe)?(?:\s|$)/
+// with `textOnly` a message is data and what an ssh runs on another host is not; without, the other way round
+const dataFeeder = (before, textOnly) => {
   let quote = ""
   for (let i = 0; i < before.length; i++) {
     // the last separator outside quotes starts the command
@@ -318,11 +363,13 @@ const dataFeeder = (before) => {
   if (at >= all.length) return false
   const name = baseName(all[at])
   if (name === "cat" || name === "tee") return true
+  if (textOnly) return messageFeeder(name, all.slice(at + 1))
   if (name !== "ssh") return false
   const found = sshDestination(all.slice(at + 1))
   return found !== null && !sshRunsHere(found.dest, before)
 }
-const withoutHeredocData = (line) => {
+// with `textOnly`, code fed to an interpreter is also read string by string: `os.system("…")` runs what it quotes
+const withoutHeredocData = (line, textOnly = false) => {
   if (!line.includes("<<") || line.includes("<<<")) return line
   const lines = line.split("\n")
   const out = []
@@ -359,8 +406,9 @@ const withoutHeredocData = (line) => {
     }
     const body = end > i ? lines.slice(i + 1, end).join("\n") : ""
     const after = l.slice(m.index + m[0].length)
-    if (end < 0 || !dataFeeder(l.slice(0, m.index)) || after.includes("|") || (!quoted && (body.includes("$(") || body.includes("`")))) {
+    if (end < 0 || !dataFeeder(l.slice(0, m.index), textOnly) || after.includes("|") || after.includes(">(") || (!quoted && (body.includes("$(") || body.includes("`")))) {
       keep()
+      if (textOnly && interpreter.test(l.slice(0, m.index) + " " + after)) out.push(body.replace(/["']/g, "\n"))
       continue
     }
     const kept = l.slice(0, m.index) + " " + after

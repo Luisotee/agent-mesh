@@ -281,7 +281,7 @@ private fun AddAccountDialog(runtime: HostRuntime, kind: String, accounts: List<
                     Text(t("Mark it paid"), style = MaterialTheme.typography.bodySmall)
                 }
                 if (kind == "agy") Text(
-                    t("An agy account is signed in by hand, and agent-mesh never switches agy accounts automatically: Google treats automatic account switching as abuse and suspends accounts for it (discuss.ai.google.dev/t/185460). A second account for another project's quota is fine."),
+                    t("An Antigravity account is signed in by hand, and agent-mesh never switches Antigravity accounts automatically: Google treats automatic account switching as abuse and suspends accounts for it (discuss.ai.google.dev/t/185460). A second account for another project's quota is fine."),
                     Modifier.testTag("account-agy-warning"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

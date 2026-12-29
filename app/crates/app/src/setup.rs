@@ -5,10 +5,9 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use agent_mesh_client::proto::{CliInfo, CliLogin, HelloResponse, OpenSetupTerminalRequest, SetupStep};
-use agent_mesh_client::{Host, TerminalOf, is_web_link, setup, t};
+use agent_mesh_client::{Host, TerminalOf, is_web_link, lang, setup, t};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -77,12 +76,12 @@ impl Shell {
             if git_main {
                 git = git.line(t!("Agents use it to work on their own copy of your code.")).action(run_button(host, setup::GIT, SetupStep::Install, true, cx));
             } else {
-                let note = daemon.git_install_note.clone();
-                // A command between backticks is one to copy.
-                if let Some(command) = note.split('`').nth(1) {
-                    git = git.action(Clipboard::new("copy-git").value(command.to_owned()));
+                // An older host marks a command with backticks.
+                let note = daemon.git_install_note.replace('`', "");
+                if let Some(page) = note.split_whitespace().find(|w| w.starts_with("https://") && is_web_link(w)) {
+                    git = git.action(page_button("page-git".into(), page, t!("Open install page"), cx));
                 }
-                git = git.line(note);
+                git = git.line(lang::tr(&note).into_owned());
             }
         } else {
             git = git.chip(kit::tinted(t!("Ready"), rail.done, cx));

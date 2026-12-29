@@ -167,6 +167,12 @@ impl Shell {
 
     /// Opens the page of a new lead with nothing chosen: the list of places is open.
     pub(crate) fn open_new_lead(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hosts.is_empty() {
+            // The page of the first computer stays, and says why.
+            t!("A lead runs on a computer: set up this one or connect another first.").clone_into(&mut self.local.error);
+            cx.notify();
+            return;
+        }
         let picked = self.whereto.pick.is_some();
         self.nav = Nav { page: Page::NewLead, host: self.nav.host.take(), ..Nav::default() };
         self.whereto.bare = true;

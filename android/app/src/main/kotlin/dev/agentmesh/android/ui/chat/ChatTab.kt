@@ -98,6 +98,8 @@ import dev.agentmesh.android.ui.Lucide
 import dev.agentmesh.android.ui.ModelChoice
 import dev.agentmesh.android.ui.messages.ChatLine
 import dev.agentmesh.android.ui.messages.RunAsk
+import dev.agentmesh.android.ui.messages.StopCard
+import dev.agentmesh.android.ui.messages.cantAnswer
 import dev.agentmesh.android.ui.rail
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -341,7 +343,7 @@ fun ChatTab(
     // What a take-back said (the host refused, or the prompt was already typed): here, not in the queue, which may be gone by then.
     var queueNote by remember { mutableStateOf("") }
     // The queue stands under the conversation as one more item: the end is that, when there is a queue.
-    val tail = entries.size + (if (prompts.isNotEmpty()) 1 else 0) + asks.size + if (queued.isNotEmpty() || outgoing.isNotEmpty()) 1 else 0
+    val tail = entries.size + (if (prompts.isNotEmpty()) 1 else 0) + (if (cantAnswer(agent)) 1 else 0) + asks.size + if (queued.isNotEmpty() || outgoing.isNotEmpty()) 1 else 0
     val lastChat = entries.lastOrNull { it is Entry.Chat }
     // A tool block above a trailing card grows too: follow that as well.
     val lastTools = (lastChat as? Entry.Chat)?.block as? Block.Tools
@@ -478,7 +480,8 @@ fun ChatTab(
                         when (e) {
                             is Entry.Chat -> ChatBlock(
                                 e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null,
-                                onBack = if (canGoBack && (e.block as? Block.User)?.entry?.midTurn != true) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt,
+                                // The task it started with is a message, no turn to go back to.
+                                onBack = if (canGoBack && !e.id.startsWith("msg:") && (e.block as? Block.User)?.entry?.midTurn != true) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt,
                             )
                             is Entry.Answer -> AnswerLine(e.answer, if (e.answer.agentId == agentId) "" else runtime.state.value.agents[e.answer.agentId]?.let(::shortName) ?: e.answer.agentName)
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
@@ -489,6 +492,7 @@ fun ChatTab(
             }
             if (went != null && entries.isEmpty()) item(key = "went") { wentLine() }
             if (prompts.isNotEmpty()) item(key = "prompts", contentType = "prompts") { PromptCards(runtime, prompts, canAct = !readOnly) }
+            if (cantAnswer(agent)) item(key = "stop", contentType = "stop") { StopCard(runtime, agent, screen.stop, canAct = !readOnly, enabled = connected) { onOpenAgent(it, Tab.Chat) } }
             // What the lead's agents wait for, answered here as well.
             items(asks, key = { "ask:${it.first.kind}:${it.first.key}" }, contentType = { "ask" }) { (w, held) -> Box(motionItem(glide = false)) { RunAsk(runtime, w, held, canAct = !readOnly) { a, tab -> onOpenAgent(a.id, tab) } } }
             if (queued.isNotEmpty() || outgoing.isNotEmpty()) item(key = "queued", contentType = "queued") { QueuedList(runtime, agentId, queued, outgoing, bubble, canTake = !readOnly, canFill = promptRefusal(agent, readOnly).isEmpty(), connected = connected, scope, draftState, attachments) { queueNote = it } }

@@ -419,8 +419,11 @@ fun flatten(trees: List<RunTree>, expanded: (Run) -> Boolean): List<Row> {
 }
 
 /** The messages an agent sent or was sent, oldest first. */
+/** How the task begins that the host gives an Operator the user wrote nothing to yet (`setup.go`, `setupHello`): between the two of them, never shown. */
+private const val SETUP_HELLO = "The user has just opened this chat and written nothing yet." // lang:ok: matched against the host's text
+
 fun messagesOf(messages: Map<String, Message>, agentId: String): List<Message> =
-    messages.values.filter { it.toId == agentId || it.from.id == agentId }.sortedWith(MessageOrder)
+    messages.values.filter { (it.toId == agentId || it.from.id == agentId) && !it.body.startsWith(SETUP_HELLO) }.sortedWith(MessageOrder)
 
 fun messageLabel(type: MessageType): String = when (type) {
     MessageType.MESSAGE_TYPE_TASK -> t("Task")

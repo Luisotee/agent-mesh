@@ -46,6 +46,9 @@ export function SetupCard({ host, setup, className }: { host: HostRuntime; setup
   const first = setup.gitMissing && daemon.gitInstallCommand ? GIT : installed.find((c) => c.login === CliLogin.OUT)?.kind
   const act = (kind: string, step: SetupStepName, label: string) =>
     !readOnly && <Action fill={first === kind && setup.needed ? 'accent' : 'soft'} onClick={() => openSetup(app.api, host, kind, step)}>{label}</Action>
+  // An older host marks a command with backticks.
+  const gitNote = setup.gitMissing && !daemon.gitInstallCommand && tr(daemon.gitInstallNote.replaceAll('`', ''))
+  const gitPage = (gitNote || '').match(/https:\/\/\S+/)?.[0]
   const row = (c: CliInfo) => {
     const out = c.installed && c.login === CliLogin.OUT
     return (
@@ -61,8 +64,8 @@ export function SetupCard({ host, setup, className }: { host: HostRuntime; setup
       <p className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground"><Monitor aria-hidden className="size-3.5" />{host.info.name}</p>
       <ul className="mt-3 divide-y">
         <Row icon={<GitBranch aria-hidden className="size-5" />} name="Git" state={setup.gitMissing ? 'missing' : 'ready'} // lang:ok: a name
-          notes={[setup.gitMissing && t('Agents use it to work on their own copy of your code.'), setup.gitMissing && !daemon.gitInstallCommand && daemon.gitInstallNote]}
-          action={setup.gitMissing && !!daemon.gitInstallCommand && act(GIT, 'install', t('Install'))} />
+          notes={[setup.gitMissing && t('Agents use it to work on their own copy of your code.'), setup.gitMissing && gitNote]}
+          action={setup.gitMissing && (daemon.gitInstallCommand ? act(GIT, 'install', t('Install')) : !!gitPage && <Action fill="soft" onClick={() => void app.api.openExternal(gitPage)}>{t('Open install page')}</Action>)} />
         {installed.map(row)}
       </ul>
       {installed.length === 0 && <h3 className="mt-3 border-t pt-4 text-sm font-bold">{t('Install one of these')}</h3>}

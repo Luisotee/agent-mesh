@@ -363,22 +363,12 @@ export default {
       if (timer.unref) timer.unref()
     }
 
-    // a permission prompt: the daemon holds the hook until it is decided, the answer is replied in process
-    const askPermission = (data) => {
-      const id = data?.id
+    // hold asks the daemon about a prompt that is open: `mesh hook` runs until somebody decides, and `answer` replies in
+    // process with what it printed (`{decision, reason, answers}`). Nothing readable is no answer: the prompt stays open.
+    const hold = (id, event, sessionID, properties, answer) => {
       if (!mine || !id || pending.has(id)) return
-      const resources = Array.isArray(data.resources) ? data.resources : []
-      // The daemon knows the shell by OpenCode 1's name for it.
-      const action = data.action === "shell" ? "bash" : data.action
-      const properties = {
-        id,
-        sessionID: data.sessionID ?? "",
-        permission: action,
-        patterns: resources,
-        metadata: { ...(data.action === "shell" ? { command: resources.join("\n") } : {}), required: data.metadata?.required === true },
-      }
       try {
-        const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, "permission-request"], {
+        const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, event], {
           stdio: ["pipe", "pipe", "ignore"],
         })
         pending.set(id, child)
@@ -408,14 +398,59 @@ export default {
           }
           if (r?.decision !== "allow" && r?.decision !== "deny") return
           replied.add(id)
-          const body =
-            r.decision === "allow"
-              ? { sessionID: data.sessionID, requestID: id, decision: "once" }
-              : { sessionID: data.sessionID, requestID: id, decision: "reject", message: r.reason || undefined }
-          ctx.permission.reply(body).catch(() => replied.delete(id))
+          answer(r).catch(() => replied.delete(id))
         })
-        child.stdin.end(JSON.stringify({ event: "permission-request", sessionID: data.sessionID ?? "", requestID: id, properties }))
+        child.stdin.end(JSON.stringify({ event, sessionID, requestID: id, properties }))
       } catch {}
+    }
+
+    const askPermission = (data) => {
+      const id = data?.id
+      const resources = Array.isArray(data?.resources) ? data.resources : []
+      const sessionID = data?.sessionID ?? ""
+      const properties = {
+        id,
+        sessionID,
+        permission: data?.action === "shell" ? "bash" : data?.action, // the daemon knows the shell by OpenCode 1's name for it
+        patterns: resources,
+        metadata: { ...(data?.action === "shell" ? { command: resources.join("\n") } : {}), required: data?.metadata?.required === true },
+      }
+      hold(id, "permission-request", sessionID, properties, async (r) =>
+        ctx.permission.reply(
+          r.decision === "allow"
+            ? { sessionID, requestID: id, decision: "once" }
+            : { sessionID, requestID: id, decision: "reject", message: r.reason || undefined },
+        ),
+      )
+    }
+
+    // The question tool draws a form (kind `question`, one field a question). It goes to the daemon in OpenCode 1's shape,
+    // so the user answers it in an app as well as at the terminal. No other form is answered here, and an OpenCode 2 whose
+    // plugins can't answer one leaves it at the terminal, where the daemon's screen read finds it.
+    const forms = typeof ctx.session.form?.reply === "function" && typeof ctx.session.form?.cancel === "function"
+    const askQuestion = (form) => {
+      const fields = Array.isArray(form?.fields) ? form.fields : []
+      if (!forms || form?.metadata?.kind !== "question" || !fields.length) return
+      const { id, sessionID } = form
+      const questions = fields.map((f) => ({
+        question: f.description || f.title || "",
+        header: f.title ?? "",
+        multiple: f.type === "multiselect",
+        options: (f.options ?? []).map((o) => ({ label: o.label ?? o.value, description: o.description ?? "" })),
+      }))
+      hold(id, "question-request", sessionID, { id, sessionID, questions }, async (r) => {
+        if (r.decision !== "allow" || !Array.isArray(r.answers)) {
+          return ctx.session.form.cancel({ sessionID, formID: id, message: r.reason || undefined })
+        }
+        const answer = {}
+        fields.forEach((f, i) => {
+          const value = (label) => (f.options ?? []).find((o) => (o.label ?? o.value) === label)?.value ?? label
+          const picked = (r.answers[i] ?? []).map(value)
+          if (f.type === "multiselect") answer[f.key] = picked
+          else if (picked.length) answer[f.key] = picked[0]
+        })
+        return ctx.session.form.reply({ sessionID, formID: id, answer })
+      })
     }
     // Under `--auto` the TUI answers every request but a `required` one, at once: the daemon hears only of one that is
     // still open after that (a person turned the auto-accept off), or its lead would be asked about a call already running.
@@ -430,8 +465,7 @@ export default {
       if (timer.unref) timer.unref()
       settling.set(id, { timer, sessionID: data.sessionID })
     }
-    const endedAtTerminal = (data) => {
-      const id = data?.requestID
+    const endedAtTerminal = (id, sessionID) => {
       if (!id) return
       if (settling.has(id)) {
         clearTimeout(settling.get(id).timer)
@@ -446,7 +480,7 @@ export default {
           child.kill()
         } catch {}
       }
-      report("permission-ended", data.sessionID ?? "", { requestID: id })
+      report("permission-ended", sessionID ?? "", { requestID: id })
     }
 
     // a turn's end
@@ -486,6 +520,7 @@ export default {
       "session.tool.input.delta",
       "permission.asked",
       "permission.replied",
+      ...(forms ? ["form.created", "form.replied", "form.cancelled"] : []),
     ]
     ;(async () => {
       for await (const ev of ctx.event.subscribe({ types })) {
@@ -537,7 +572,12 @@ export default {
           } else if (type === "permission.asked") {
             asked(data)
           } else if (type === "permission.replied") {
-            endedAtTerminal(data)
+            endedAtTerminal(data.requestID, data.sessionID)
+          } else if (type === "form.created") {
+            askQuestion(data.form)
+          } else if (type === "form.replied" || type === "form.cancelled") {
+            // Every form ends here, the ones never held too: only a held question's end is news to the daemon.
+            if (pending.has(data.id) || replied.has(data.id)) endedAtTerminal(data.id, data.sessionID)
           } else {
             beat()
           }

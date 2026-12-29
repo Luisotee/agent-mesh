@@ -17,6 +17,7 @@ public  final class StartSetupRequest extends
   private StartSetupRequest() {
     kind_ = "";
     tier_ = "";
+    message_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -244,6 +245,83 @@ public  final class StartSetupRequest extends
   private void clearFresh() {
 
     fresh_ = false;
+  }
+
+  public static final int MESSAGE_FIELD_NUMBER = 5;
+  private java.lang.String message_;
+  /**
+   * <pre>
+   * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+   * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+   * `setup_message`.
+   * </pre>
+   *
+   * <code>string message = 5 [json_name = "message"];</code>
+   * @return The message.
+   */
+  @java.lang.Override
+  public java.lang.String getMessage() {
+    return message_;
+  }
+  /**
+   * <pre>
+   * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+   * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+   * `setup_message`.
+   * </pre>
+   *
+   * <code>string message = 5 [json_name = "message"];</code>
+   * @return The bytes for message.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getMessageBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(message_);
+  }
+  /**
+   * <pre>
+   * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+   * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+   * `setup_message`.
+   * </pre>
+   *
+   * <code>string message = 5 [json_name = "message"];</code>
+   * @param value The message to set.
+   */
+  private void setMessage(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    message_ = value;
+  }
+  /**
+   * <pre>
+   * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+   * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+   * `setup_message`.
+   * </pre>
+   *
+   * <code>string message = 5 [json_name = "message"];</code>
+   */
+  private void clearMessage() {
+
+    message_ = getDefaultInstance().getMessage();
+  }
+  /**
+   * <pre>
+   * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+   * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+   * `setup_message`.
+   * </pre>
+   *
+   * <code>string message = 5 [json_name = "message"];</code>
+   * @param value The bytes for message to set.
+   */
+  private void setMessageBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    message_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.StartSetupRequest parseFrom(
@@ -576,6 +654,85 @@ public  final class StartSetupRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+     * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+     * `setup_message`.
+     * </pre>
+     *
+     * <code>string message = 5 [json_name = "message"];</code>
+     * @return The message.
+     */
+    @java.lang.Override
+    public java.lang.String getMessage() {
+      return instance.getMessage();
+    }
+    /**
+     * <pre>
+     * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+     * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+     * `setup_message`.
+     * </pre>
+     *
+     * <code>string message = 5 [json_name = "message"];</code>
+     * @return The bytes for message.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getMessageBytes() {
+      return instance.getMessageBytes();
+    }
+    /**
+     * <pre>
+     * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+     * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+     * `setup_message`.
+     * </pre>
+     *
+     * <code>string message = 5 [json_name = "message"];</code>
+     * @param value The message to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMessage(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setMessage(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+     * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+     * `setup_message`.
+     * </pre>
+     *
+     * <code>string message = 5 [json_name = "message"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMessage() {
+      copyOnWrite();
+      instance.clearMessage();
+      return this;
+    }
+    /**
+     * <pre>
+     * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+     * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+     * `setup_message`.
+     * </pre>
+     *
+     * <code>string message = 5 [json_name = "message"];</code>
+     * @param value The bytes for message to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMessageBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setMessageBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.StartSetupRequest)
   }
   @java.lang.Override
@@ -597,10 +754,11 @@ public  final class StartSetupRequest extends
             "kind_",
             "tier_",
             "fresh_",
+            "message_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0007";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0007\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

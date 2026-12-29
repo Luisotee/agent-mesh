@@ -1159,8 +1159,8 @@ func (d *Daemon) limitsAuto(r store.Reader) string {
 }
 
 // limitPass moves the agents at a usage limit on, as `limits.auto` says (with "off" it moves none, but still
-// settles a round member that can't answer in time). It looks at each non-root LIMITED agent with no reopen
-// pending; the root's model is the user's, so the root or the user moves a root.
+// settles a round member that can't answer in time). It looks at each LIMITED agent with no reopen pending; a root is
+// moved only while nobody named its model, and any lead is continued on its own model once its limit ends (stops.go).
 func (d *Daemon) limitPass(ctx context.Context) {
 	r := d.store.Read(ctx)
 	auto := d.limitsAuto(r)
@@ -1173,9 +1173,8 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	for _, a := range agents {
 		if a.State == v1.AgentState_AGENT_STATE_LIMITED && a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 			// A chain lead at its limit moves to the next usable entry under `limits.auto` `switch` — only
-			// one stamped `lead_entry` at an unnamed-kind chain spawn. Every other root keeps today's
-			// hands-off rule ("the root's model is the user's"), and with no entry usable the lead stays
-			// LIMITED (the existing lead-limit notice stands).
+			// one stamped `lead_entry` at an unnamed-kind chain spawn. With no entry usable it stays LIMITED, like
+			// every other root, until its reset (settleRoot).
 			if auto == "switch" && !a.Plain && leadEntryOf(a) != "" && a.PendingReopen == nil && atPrompt(a.State) {
 				reason := "its pool reached its usage limit"
 				if s := strings.TrimSpace(a.StateDetail); s != "" {
@@ -1183,6 +1182,15 @@ func (d *Daemon) limitPass(ctx context.Context) {
 				}
 				if err := d.switchLead(ctx, a, reason); err != nil && ctx.Err() == nil {
 					d.log.Warn("lead failover", "agent", a.Name, "err", err)
+				}
+			}
+			if auto != "off" && a.PendingReopen == nil && !handsOff(a) {
+				if a.Kind == opencode.Kind && !warmedOpenCode {
+					d.warmOpenCodeModels(ctx, opencode.Kind)
+					warmedOpenCode = true
+				}
+				if err := d.settleRoot(ctx, a.Id, auto); err != nil && ctx.Err() == nil {
+					d.log.Warn("lead at its limit", "agent", a.Name, "err", err)
 				}
 			}
 			continue
@@ -1549,17 +1557,10 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 			return err
 		}
 		if held.IsZero() && !known {
-			// A limit with no recorded hold (e.g. a legacy DB before migration): hold it briefly, on the Go group for
-			// a Go model: a Claude hold on the model would read as a canary failure and never stop the Go entry.
-			kind, model, acct := a.Kind, a.Model, a.Account
-			if goModel(a.Kind, a.Model) {
-				kind, acct = opencode.Kind, goHoldAccount(a.Kind, a.Account)
-			}
-			if err := tx.PutModelLimit(kind, acct, model, now.Add(d.holdTime(tx.Reader))); err != nil {
+			if err := d.holdUnrecorded(tx, a, now); err != nil {
 				return err
 			}
-			held, allHeld, _, err = d.limitHolds(tx.Reader, a, now)
-			if err != nil {
+			if held, allHeld, _, err = d.limitHolds(tx.Reader, a, now); err != nil {
 				return err
 			}
 		}
@@ -1731,6 +1732,16 @@ func (d *Daemon) settleLimitedMember(tx *store.Tx, a *v1.Agent, until time.Time,
 		return nil, tx.PutAsk(ask)
 	}
 	return d.settleMember(tx, ask, idx, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "limited", line, "")
+}
+
+// holdUnrecorded holds a limit that has no recorded hold (a legacy database before its migration) briefly, on the Go
+// group for a Go model: a Claude hold on the model would read as a canary failure and never stop the Go entry.
+func (d *Daemon) holdUnrecorded(tx *store.Tx, a *v1.Agent, now time.Time) error {
+	kind, account := a.Kind, a.Account
+	if goModel(a.Kind, a.Model) {
+		kind, account = opencode.Kind, goHoldAccount(a.Kind, a.Account)
+	}
+	return tx.PutModelLimit(kind, account, a.Model, now.Add(d.holdTime(tx.Reader)))
 }
 
 func limitDetail(a *v1.Agent) string {

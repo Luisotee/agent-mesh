@@ -19,9 +19,21 @@ var patternKillers = map[string]bool{"pkill": true, "killall": true, "killall5":
 //
 // On Windows the same by name: `taskkill /IM` or `/FI`, `Stop-Process -Name` (`kill -Name`, `spps`), a Stop-Process or
 // `.Kill()` fed by `Get-Process <name>`, `wmic process … delete|terminate` and a `Win32_Process` Terminate; a kill by
-// PID (`taskkill /PID`, `Stop-Process -Id`) passes.
+// PID (`taskkill /PID`, `Stop-Process -Id`) passes. From WSL, `cmd.exe /c` and `powershell.exe -Command` kill Windows'
+// processes, so what they run is read the same on every system.
+//
+// A heredoc that is only text (a note, a commit message, a script an agent writes) is not read. Code fed to an
+// interpreter runs, so it is, the commands in its strings too.
 func MatchPatternKill(cmdline string) string {
-	if runtime.GOOS == "windows" && windowsLookupKill(cmdline) {
+	cmdline = withoutHeredocData(cmdline, textOnly)
+	inWindows := cmdline
+	if runtime.GOOS != "windows" {
+		inWindows = ""
+		if at := powershellRE.FindStringIndex(cmdline); at != nil {
+			inWindows = cmdline[at[0]:]
+		}
+	}
+	if windowsLookupKill(inWindows) {
 		return "Stop-Process of a Get-Process result"
 	}
 	switch got := matchLine(cmdline, 0, killFinal); got {
@@ -42,8 +54,9 @@ func killFinal(tokens []string, piped bool) string {
 		return cmd
 	case cmd == "taskkill":
 		for _, a := range tokens[1:] {
-			if f := strings.ToLower(a); f == "/im" || f == "-im" || f == "/fi" || f == "-fi" {
-				return "taskkill " + strings.ToUpper(f)
+			// Git Bash takes `//IM`
+			if f := strings.ToLower(strings.TrimLeft(a, "/-")); len(f) < len(a) && (f == "im" || f == "fi") {
+				return "taskkill /" + strings.ToUpper(f)
 			}
 		}
 		return ""
@@ -83,8 +96,11 @@ var (
 )
 
 var (
+	// PowerShell started as a command, from another shell (WSL's, Git Bash's or cmd's), its path quoted when it has a space
+	powershellRE = regexp.MustCompile("(?i)(?:^|[;&|({`\\n]|\\s(?:-\\w*c|//?[ck])\\s+[\"']?)\\s*(?:(?:sudo|env|nohup|timeout|time|exec|command)\\s+(?:-\\S+\\s+|\\d+\\w?\\s+)*)*" +
+		"(?:\"[^\"\\n]*[\\\\/]|'[^'\\n]*[\\\\/]|[\"']?(?:[^\\s\"';&|]*[\\\\/])?)(?:powershell|pwsh)(?:\\.exe)?[\"']?\\s")
 	// a Get-Process (gps, ps) whose result reaches a Stop-Process (spps, kill) or a .Kill() in the same line; read on
-	// Windows only, so a Linux `ps aux | grep x` or a line quoting these forms (a grep, a commit message) is not refused
+	// Windows, and in what a PowerShell started elsewhere runs, so a Linux `ps aux | grep x` or a line quoting these forms (a grep, a commit message) is not refused
 	psLookupKillRE = regexp.MustCompile(`(?i)\b(?:get-process|gps|ps)\b[^|;]*\|[^;]*\b(?:stop-process|spps|kill)\b|` +
 		`(?i)\b(?:get-process|gps|ps)\b[^;]*\.kill\(\)|(?i)win32_process\b.*\bterminate\b`)
 )
@@ -164,7 +180,7 @@ func pipedKill(line string) bool {
 // ssh is data, not commands (a script an agent writes): it is left out (withoutHeredocData).
 func MatchLiveDaemonStop(cmdline string) string {
 	// An ssh option's command (ProxyCommand…) runs on this machine, wherever the ssh stands: read as a command of its own.
-	cmdline = ExposeSSHLocalCommands(withoutMeshRemote(withoutHeredocData(cmdline, false)))
+	cmdline = ExposeSSHLocalCommands(withoutMeshRemote(withoutHeredocData(cmdline, textRemote)))
 	if m := winDaemonStopRE.FindStringSubmatch(cmdline); m != nil {
 		return "stops or removes agent-mesh's logon task (" + strings.TrimSpace(m[1]) + ")"
 	}

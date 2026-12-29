@@ -979,6 +979,9 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 			if err := d.noteLimit(tx, a, rl, ev.Time.AsTime()); err != nil {
 				return err
 			}
+			if err := noteRootLimit(tx, a, s.State, limitNamedReset(rl, ev.Time.AsTime())); err != nil {
+				return err
+			}
 		}
 		prevState := s.State
 		s = reducer.Reduce(s, ev)
@@ -986,6 +989,9 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 		// dropped as a failure never reaches here).
 		if ev.GetTurnEnded() != nil && prevState == v1.AgentState_AGENT_STATE_WORKING && s.State == v1.AgentState_AGENT_STATE_IDLE {
 			if err := d.clearFreeHold(tx, a, served...); err != nil {
+				return err
+			}
+			if err := endRootLimit(tx, a); err != nil {
 				return err
 			}
 			// A lead's reply to the user's own word is new for them; a turn agents' mail started is not.
@@ -2133,7 +2139,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	pinWhy, pinBy := "", ""
 	if carry, ok := pinCarryOf(ctx); ok {
 		pinWhy, pinBy = carry.why, carry.by
-	} else if ctx.Value(daemonPickCtxKey{}) == nil && ctx.Value(leadChosenCtxKey{}) == nil && (m.Kind != "" || m.Model != "") { // a leads.chain successor's entry was routing's pick, not a hand pick
+	} else if ctx.Value(daemonPickCtxKey{}) == nil && ctx.Value(leadChosenCtxKey{}) == nil && (m.Model != "" || m.Kind != "" && role != v1.AgentRole_AGENT_ROLE_ROOT) { // a lead's CLI alone names no model: the apps send it with the default one; a leads.chain successor's entry was routing's pick, not a hand pick
 		pinWhy, pinBy = m.Why, actorName(actor)
 	}
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind, Account: account, AccountPinned: accountPinned, PinWhy: pinWhy, PinBy: pinBy,
@@ -2235,7 +2241,10 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 			}
 		}
 		if strings.TrimSpace(m.Task) != "" {
-			task := withOpenCodeBodyNote(kind, m.Task)
+			task := m.Task
+			if role != v1.AgentRole_AGENT_ROLE_ROOT { // a lead reports to nobody, and its task is the user's own words
+				task = withOpenCodeBodyNote(kind, task)
+			}
 			if workTold != "" {
 				task += "\n\n" + workTold
 			}
@@ -2244,7 +2253,11 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 					task += "\n\n" + left
 				}
 			}
-			msg := &v1.Message{Id: ids.New("m", 10), RunId: runID, From: tx.Actor, ToId: agent.Id, ToName: name,
+			from := tx.Actor
+			if ctx.Value(meshTaskCtxKey{}) != nil {
+				from = meshActor
+			}
+			msg := &v1.Message{Id: ids.New("m", 10), RunId: runID, From: from, ToId: agent.Id, ToName: name,
 				Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: task, CreatedAt: timestamppb.New(tx.Now())}
 			if err := tx.PutMessage(msg); err != nil {
 				return err

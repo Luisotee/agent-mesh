@@ -20,6 +20,7 @@ import dev.agentmesh.android.store.HostState
 import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.AgentStop
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.Message
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
@@ -53,6 +54,8 @@ data class ChatScreenState(
     val asks: List<Pair<Waiting, List<PendingPermission>>> = emptyList(),
     /** What was allowed or denied that this chat shows. */
     val answers: List<PermissionAnswer> = emptyList(),
+    /** Why it can't answer, at a limit or after a failed turn; null from a host that doesn't say. */
+    val stop: AgentStop? = null,
 )
 
 fun HostState.chatScreenState(agentId: String): ChatScreenState {
@@ -73,6 +76,7 @@ fun HostState.chatScreenState(agentId: String): ChatScreenState {
         asks = if (agent == null) emptyList() else runAsks(agent),
         // Its own (a question shows in its transcript already) and, in a lead's chat, its run's other agents'.
         answers = answers[runId].orEmpty().filter { if (it.agentId == agentId) it.kind != "question" else agent?.let(::isLead) == true },
+        stop = stops[agentId],
     )
 }
 

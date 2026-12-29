@@ -4,7 +4,7 @@ import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { AgentState, RunStatus } from './gen/agentmesh/v1/types_pb'
 import { create, equals } from '@bufbuild/protobuf'
-import { AgentWaitKind, AgentWaitSchema, type AgentWait, type AgentWaitRow, type HelloResponse, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
+import { AgentStopSchema, AgentWaitKind, AgentWaitSchema, type AgentStop, type AgentWait, type AgentWaitRow, type HelloResponse, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 import type { PendingPermission } from './gen/agentmesh/v1/mesh_pb'
 import type { PermissionAnswer } from './gen/agentmesh/v1/types_pb'
 import type { AgentPullRequests } from './gen/agentmesh/v1/pr_pb'
@@ -42,6 +42,8 @@ export interface HostState {
   waitingAll: WaitingRow[]
   /** What each idle agent waits on (ListAgentWaits), by agent id, kept up to date by `refresh.ts`; empty until the host first answers (an agent with no entry is worded as waiting for a message). One of no kind: its turn has just ended and the host was not asked yet. */
   agentWaits: Record<string, AgentWait>
+  /** Why each agent at a limit or after a failed turn can't answer, by agent id: said with the waits, and gone once its state changes. */
+  stops: Record<string, AgentStop>
   /** The host answered the last time it was asked for them. */
   waitsRead: boolean
   /** Each change worker's pull requests (ListPullRequests), by agent id: read at connect and every minute by `refresh.ts`, and kept by PullRequestChanged events; empty until the host first answers. */
@@ -187,7 +189,7 @@ export function dropAgents(s: HostState, gone: Set<string>): HostState {
 const without = <T,>(o: Record<string, T>, drop: (k: string, v: T) => boolean) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !drop(k, v)))
 
 export function emptyHost(): HostState {
-  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, waitsRead: false, pullRequests: {}, githubProblem: '', permissions: [], answers: {}, decisions: {}, runEpoch: {}, modeEpoch: 0, storeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], changes: [], log: [] }
+  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, stops: {}, waitsRead: false, pullRequests: {}, githubProblem: '', permissions: [], answers: {}, decisions: {}, runEpoch: {}, modeEpoch: 0, storeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], changes: [], log: [] }
 }
 
 const MAX_LOG = 200
@@ -283,7 +285,7 @@ function applyEvent(s: HostState, e: Event): HostState {
         // Gone quiet is no activity.
         lastActivity: p.value.to === AgentState.UNKNOWN ? a.lastActivity : (e.time ?? a.lastActivity),
       }
-      return { ...next, agents: { ...s.agents, [a.id]: changed }, agentWaits: waitsAfter(s, a, changed.state) }
+      return { ...next, agents: { ...s.agents, [a.id]: changed }, agentWaits: waitsAfter(s, a, changed.state), stops: a.id in s.stops ? without(s.stops, (id) => id === a.id) : s.stops }
     }
     case 'agentExited': {
       const a = s.agents[e.agentId]
@@ -583,6 +585,13 @@ export function setAgentWaits(rows: AgentWaitRow[], s: HostState, asked: Record<
   const keys = Object.keys(next)
   if (keys.length === Object.keys(last).length && keys.every((k) => next[k] === last[k])) return s.waitsRead ? {} : { waitsRead: true }
   return { waitsRead: true, agentWaits: next }
+}
+
+/** The rows of the same answer that say why an agent can't answer; one that did not change keeps its object. */
+export function setStops(rows: AgentStop[], s: HostState): Partial<HostState> {
+  const next = Object.fromEntries(rows.map((r) => [r.agentId, s.stops[r.agentId] && equals(AgentStopSchema, s.stops[r.agentId]!, r) ? s.stops[r.agentId]! : r]))
+  const keys = Object.keys(next)
+  return keys.length === Object.keys(s.stops).length && keys.every((k) => next[k] === s.stops[k]) ? {} : { stops: next }
 }
 
 /** The host's answer to ListPullRequests, which replaces the last one. */

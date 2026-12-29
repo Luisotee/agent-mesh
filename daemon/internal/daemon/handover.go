@@ -946,6 +946,14 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 	if run, down := stoodDown(r, pred); down {
 		return nil, failedPrecondition("%s handed its run over: give %s back to it first (`mesh hand-over --run-id %s --back`), or switch the lead it has now", pred.Name, runLabel(run), run.Id)
 	}
+	if d.recordingRun(r, pred.RunId) && d.recordingNoTraining(r) {
+		if m.Model == "" {
+			return nil, failedPrecondition("%s holds a recording's text, which no model that trains on prompts may read (`recordings.no_training_models`): name the model to switch it to", pred.Name)
+		}
+		if d.recordingTrainsModel(r, target, m.Model) {
+			return nil, failedPrecondition("%s", recordingTrainsWhy(m.Model))
+		}
+	}
 	slug, err := rootSlug(r, pred)
 	if err != nil {
 		return nil, err
@@ -970,6 +978,9 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 	spawnCtx := spawnCtxIn
 	if spawnCtx == nil {
 		spawnCtx = ctx
+	}
+	if stamp == "" && d.holdsPrivate(r, pred) {
+		spawnCtx = context.WithValue(spawnCtx, paidOnlyCtxKey{}, true) // its successor gets its notes and mail
 	}
 	spawnAccount := ""
 	if stamp != "" {

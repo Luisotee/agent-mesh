@@ -503,6 +503,9 @@ impl View {
             }
         }
         parts.push(kit::group(facts, cx));
+        if let Some(why) = crate::phone::unreachable(&state) {
+            parts.push(kit::nothing(why, cx));
+        }
         if ready && local {
             let devices: Vec<Device> = state.devices.iter().flat_map(|d| d.iter()).filter(|d| d.revoked_at.is_none()).cloned().collect();
             let rows = match (&state.devices, self.devices.error.is_empty()) {

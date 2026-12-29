@@ -73,4 +73,28 @@ public interface StartSetupRequestOrBuilder extends
    * @return The fresh.
    */
   boolean getFresh();
+
+  /**
+   * <pre>
+   * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+   * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+   * `setup_message`.
+   * </pre>
+   *
+   * <code>string message = 5 [json_name = "message"];</code>
+   * @return The message.
+   */
+  java.lang.String getMessage();
+  /**
+   * <pre>
+   * What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+   * `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+   * `setup_message`.
+   * </pre>
+   *
+   * <code>string message = 5 [json_name = "message"];</code>
+   * @return The bytes for message.
+   */
+  com.google.protobuf.ByteString
+      getMessageBytes();
 }

@@ -28,6 +28,7 @@ import { Find, finding } from './find'
 import { ChatLine, GoBackCard, useRewinds, WentBack, type Prompt } from './go-back'
 import { Bubble, ItemView, group } from './items'
 import { say, useChat, type Chat } from './state'
+import { StopCard } from './stop'
 import { en, t, tn, tr } from '@/lang'
 
 export interface Open { at: HostLists; project?: Project; lead?: Lead; agent: Agent }
@@ -251,6 +252,7 @@ function Tail({ open: o, c, asked, toTerminal }: { open: Open; c: Chat; asked: M
       {under.map((p) => <PromptCard key={p.id} host={host} prompt={p} readOnly={c.readOnly} from={s.agents[p.agentId] && { agent: s.agents[p.agentId]!, lists }} />)}
       {toMerge.length > 0 && prs.filter((p) => p.state === 'open' && !p.draft).map((p) => <NeedCard key={p.url} title={t('Pull request #{number} is ready', { number: p.number })}><Action fill="need" className="self-start" onClick={() => window.platform?.openExternal(p.url)}>{t('Open on GitHub')}</Action></NeedCard>)}
       {c.wait?.kind === AgentWaitKind.DIALOG && <NeedCard title={t("Stopped at a dialog in its terminal")}><Action fill="need" className="self-start" onClick={toTerminal}>{t('Open its terminal')}</Action></NeedCard>}
+      {c.loaded && <StopCard host={host} agent={a} readOnly={c.readOnly} />}
       {c.sending.map((x) => <Bubble key={x.id} host={host} agentId={a.id} body={x.body} faint />)}
       {c.heldPrompts.map((h) => <HeldRow key={h.id} host={host} agentId={a.id} h={h} c={c} />)}
       {c.queued.map((q) => <QueuedRow key={q.id} host={host} agentId={a.id} q={q} readOnly={c.readOnly} />)}
