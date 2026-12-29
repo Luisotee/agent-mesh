@@ -15,6 +15,7 @@ import { IconButton } from '../parts/bits'
 import { openForm } from './form'
 import { Blank, Btn, Column, Exactly, CopyButton, Group, More, Page, Problem, Row, RowsSkeleton, Section, Tag, tell, usePageHost, useAct, useRead, useReadOnly, useUnreached } from './kit'
 import { t, tn } from '@/lang'
+import { openSetup } from '@/setup'
 
 const TerminalView = lazy(() => import('@/components/terminal-view').then((t) => ({ default: t.TerminalView })))
 
@@ -42,6 +43,15 @@ export function AccountsPage() {
     const r = await loginAccount(host.client, a.cli, a.id)
     setLogin({ title: `${cliName(a.cli)}: ${nameOf(a)}`, url: r.url, terminal: r.terminalId })
   })
+  // The user's own login: the host runs it where it can, else the command to run by hand is shown.
+  const runsSignIn = (cli: string) => {
+    const daemon = host.store.getState().daemon
+    return !!daemon?.capabilities.includes('setup_terminal') && !!daemon.cliInfo.find((c) => c.kind === cli)?.loginCommand
+  }
+  const ownSignIn = (cli: string) => {
+    if (runsSignIn(cli)) openSetup(app.api, host, cli, 'login')
+    else setHow(cli)
+  }
   const setKey = (a: Account) => openForm({
     title: t('Key of “{name}”', { name: a.name }), about: t('Kept on the computer and never shown again.'), verb: t('Save'),
     fields: [{ key: 'key', label: t('API key'), kind: 'secret' }, ...(a.cli === 'opencode' ? [{ kind: 'note' as const, text: t('Make one at'), link: { label: 'opencode.ai/auth', url: 'https://opencode.ai/auth' } }] : [])], // lang:ok: a web address
@@ -102,10 +112,10 @@ export function AccountsPage() {
                   {mine.map((a) => {
                     const place = added.indexOf(a)
                     const full = quota.find((q) => q.vendor === modelVendor(cli) && q.account === a.id)
-                    return <AccountRow key={a.id} account={a} used={full && Math.round(quotaWorst(full.lines).used)} place={place} count={added.length} busy={busy} readOnly={readOnly}
+                    return <AccountRow key={a.id} account={a} used={full && Math.round(quotaWorst(full.lines).used)} place={place} count={added.length} busy={busy} readOnly={readOnly} runs={runsSignIn(cli)}
                       // Positions count from 1 among the added ones.
                       onMove={(to) => act(() => written(() => updateAccount(host.client, { cli, id: a.id, position: to + 1 })))}
-                      onSign={() => (a.id === '' ? setHow(cli) : a.method === 'key' ? setKey(a) : signIn(a))}
+                      onSign={() => (a.id === '' ? ownSignIn(cli) : a.method === 'key' ? setKey(a) : signIn(a))}
                       onRename={() => rename(a)}
                       onPlan={() => act(() => written(() => updateAccount(host.client, { cli, id: a.id, plan: planOf({ ...a, paid: !a.paid }) })))}
                       onRemove={() => remove(a)}
@@ -118,7 +128,7 @@ export function AccountsPage() {
         </Column>
       ))}
       <Dialog open={!!how} onOpenChange={(o) => !o && setHow('')}>
-        <DialogContent title={t('Log in to {cli}', { cli: cliName(how) })} description={t('Run this in a terminal on {name}:', { name: host.info.name })}>
+        <DialogContent title={t('Sign in to {name}', { name: cliName(how) })} description={t('Run this in a terminal on {name}:', { name: host.info.name })}>
           {/* lang:ok: a command */}
           <div className="flex items-center gap-2"><Exactly>{LOGIN[how] ?? `${how} login`}</Exactly><CopyButton text={LOGIN[how] ?? `${how} login`} of={t('command')} /></div>
         </DialogContent>
@@ -127,10 +137,10 @@ export function AccountsPage() {
   )
 }
 
-function AccountRow({ account: a, used, place, count, busy, readOnly, onMove, onSign, onRename, onPlan, onRemove }: { account: Account; used?: number; place: number; count: number; busy: boolean; readOnly: boolean; onMove: (to: number) => void; onSign: () => void; onRename: () => void; onPlan: () => void; onRemove: () => void }) {
+function AccountRow({ account: a, used, place, count, busy, readOnly, runs, onMove, onSign, onRename, onPlan, onRemove }: { account: Account; used?: number; place: number; count: number; busy: boolean; readOnly: boolean; /** The host runs this CLI's own sign-in itself. */ runs: boolean; onMove: (to: number) => void; onSign: () => void; onRename: () => void; onPlan: () => void; onRemove: () => void }) {
   const own = a.id === ''
   const name = nameOf(a)
-  const [verb, icon] = own ? [t('How to log in'), Terminal] as const : a.method === 'key' ? [t('Set key'), KeyRound] as const : [t('Log in'), LogIn] as const
+  const [verb, icon] = own && !runs ? [t('How to sign in'), Terminal] as const : a.method === 'key' ? [t('Set key'), KeyRound] as const : [t('Sign in'), LogIn] as const
   return (
     <Row
       mark={<VendorIcon decorative kind={a.cli} vendor={modelVendor(a.cli)} className="size-[18px]" />}

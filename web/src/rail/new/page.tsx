@@ -37,7 +37,8 @@ function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pi
   const up = useHostState(host, (s) => s.conn.kind === 'ready')
   useEffect(() => void (up && load()), [up, load])
   const choices = useMemo(() => cliChoices(settings, daemon), [settings, daemon])
-  const auto = firstUsableCli(choices) ?? ''
+  const off = jsonOf(settings['agents.kinds_off'])
+  const auto = firstUsableCli(choices, Array.isArray(off) ? (off as string[]) : []) ?? ''
   const kind = pick.kind || auto
   const cli = clis.find((c) => c.kind === kind)
   const why = choices.find((c) => c.kind === kind)
@@ -64,7 +65,7 @@ function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pi
       <EffortChip value={pick.effort} shown={cli?.default?.effort} efforts={effortsOf(cli, pick.model)} onOpen={load} onPick={(effort) => setPick({ ...pick, effort })} />
     </>
   )
-  return { kind, chips, problem: !kind ? (up ? t('No agent CLI can start on this computer yet. Install one and log in to it.') : '') : why ? cliUnavailable(why) ?? '' : '' }
+  return { kind, chips, problem: !kind ? (up ? t('No agent CLI can start on this computer yet. Install one and sign in to it.') : '') : why ? cliUnavailable(why) ?? '' : '' }
 }
 
 /** The mode and pace a new lead gets: its project's or the host's, unless others are picked. */

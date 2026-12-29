@@ -10,6 +10,8 @@ import { Count, Disc, GroupTile, NewDot, Tile, Working } from '../parts/disc'
 import { LeadSaid, MORE } from '../parts/lead-lights'
 import { useStarting } from '../new/starts'
 import { href, projectRoute, type Route } from '../router'
+import { SetupCard, useSetupCard } from '../setup'
+import type { HostRuntime } from '@/model'
 import type { HostLists } from '../use'
 import { doing, leadLine, leadTitle, shortTime } from '../words'
 import { allLeads, everyProject, isNew, useRail } from './rail'
@@ -100,6 +102,7 @@ export function LeadsList({ all }: { all: HostLists[] }) {
   const earlier = all.flatMap((at) => at.lists.projects.flatMap((project) => project.earlier.map((lead) => ({ at, project, lead })))).sort((a, b) => b.lead.last - a.lead.last)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 pb-28">
+      {all.map((h) => h.up && <PhoneSetup key={h.host.info.id} host={h.host} />)}
       <ul aria-label={t("Leads")}>
         {rows.map((r) => <Row key={r.lead.run.id} {...r} projects={projects} />)}
       </ul>
@@ -112,6 +115,12 @@ export function LeadsList({ all }: { all: HostLists[] }) {
       )}
     </div>
   )
+}
+
+/** The phone lands on the leads: what its computer lacks is said there. */
+function PhoneSetup({ host }: { host: HostRuntime }) {
+  const setup = useSetupCard(host)
+  return setup && <SetupCard host={host} setup={setup} className="mx-3 mb-3 w-auto" />
 }
 
 function Row({ at, project, lead, projects }: { at: HostLists; project?: Project; lead: Lead; projects: Project[] }) {

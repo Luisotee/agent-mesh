@@ -66,7 +66,7 @@ function statusLine(s: TermState, shared: string, sending: boolean): string {
  * xterm.js on the terminal stream. The session (src/terminal/session.ts) speaks the protocol;
  * this wires it to xterm, sizes the terminal to its box, and adds search and links.
  */
-export function TerminalView({ host, agentId = '', shellId = '', loginId = '', active }: { host: HostRuntime; agentId?: string; shellId?: string; loginId?: string; active: boolean }) {
+export function TerminalView({ host, agentId = '', shellId = '', loginId = '', active, onEnd }: { host: HostRuntime; agentId?: string; shellId?: string; loginId?: string; active: boolean; /** The terminal's process ended. */ onEnd?: (exitCode: number) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal>(null)
   const search = useRef<SearchAddon>(null)
@@ -74,6 +74,11 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
   const refitRef = useRef<() => void>(undefined)
   const [state, setState] = useState<TermState>({ kind: 'connecting' })
   const [shared, setShared] = useState('')
+  const exitCode = state.kind === 'exited' ? (state.signal ? -1 : state.exitCode) : undefined
+  useEffect(() => {
+    if (exitCode !== undefined) onEnd?.(exitCode)
+    // Told once an exit, whatever the parent's function is by then.
+  }, [exitCode])
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const root = useRef<HTMLDivElement>(null)
