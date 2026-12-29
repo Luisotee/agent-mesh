@@ -248,8 +248,9 @@ impl Run {
         let name = setup::product(&self.target);
         let line = |icon: AnyElement, words: String| h_flex().gap(px(10.)).items_center().child(icon).child(div().font_weight(FontWeight(620.)).child(words)).into_any_element();
         if self.done() {
-            let signed = self.step == SetupStep::Login || self.host.state().daemon.as_deref().and_then(|d| self.cli(d)).is_some_and(|c| c.login() == CliLogin::In);
-            let words = if signed { t!("{name} is ready", name = name) } else { t!("{name} is installed", name = name) };
+            // "Installed" while there is more to do with it: git, or a sign-in still to come. As the phone and browser say it.
+            let more = self.step == SetupStep::Install && (self.target == setup::GIT || self.host.state().daemon.as_deref().and_then(|d| self.cli(d)).is_some_and(|c| c.login() == CliLogin::Out));
+            let words = if more { t!("{name} is installed", name = name) } else { t!("{name} is ready", name = name) };
             let restart = self.step == SetupStep::Install && self.host.state().daemon.as_deref().and_then(|d| self.cli(d)).is_some_and(|c| c.session_files);
             let check = parts::icon(IconName::CircleCheck, 20.).text_color(rail.done).into_any_element();
             return Some(
