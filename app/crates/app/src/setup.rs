@@ -14,7 +14,7 @@ use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::model_list::mark_of;
+use crate::model_list::{cli_title, mark_of};
 use crate::pages::kit::{self, Row};
 use crate::parts;
 use crate::shell::Shell;
@@ -32,19 +32,6 @@ pub struct Card {
     pub(crate) skipped: Option<String>,
     /// What a host lacked while the card was up: a session already open needs a restart to see it.
     missing: HashSet<(String, String)>,
-}
-
-/// The CLI's row of the card, as a model source names it.
-fn source_name(kind: &str) -> &str {
-    match kind {
-        "claude" => "Claude",     // lang:ok: a source's name
-        "agy" => "Antigravity",   // lang:ok: a source's name
-        "opencode" => "OpenCode", // lang:ok: a source's name
-        "copilot" => "Copilot",   // lang:ok: a source's name
-        "codex" => "Codex",       // lang:ok: a source's name
-        "cursor" => "Grok",       // lang:ok: a source's name
-        other => other,
-    }
 }
 
 fn run_button(host: &Host, target: &str, step: SetupStep, main: bool, cx: &App) -> Button {
@@ -107,7 +94,7 @@ impl Shell {
             .into_iter()
             .map(|cli| {
                 let kind = cli.kind.as_str();
-                let mut row = Row::with(parts::vendor_mark(mark_of(source_name(kind)), 18.), setup::product(kind).to_owned()).chip(state_chip(cli, cx));
+                let mut row = Row::with(parts::vendor_mark(mark_of(cli_title(kind)), 18.), setup::product(kind).to_owned()).chip(state_chip(cli, cx));
                 if !cli.installed {
                     if kind == "opencode" {
                         row = row.line(t!("Has free models, no sign-in needed"));
