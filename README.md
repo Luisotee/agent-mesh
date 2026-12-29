@@ -40,7 +40,7 @@
 
 <img src="docs/media/feature-knowledge.jpg" alt="Knowledge: a server with its address, its login and what runs on it" width="100%">
 
-**Keep working from your phone.** Answer what needs you, read an agent and send it a message from the Android app.
+**Keep working from your phone.** Answer what needs you, read an agent and send it a message from the Android app: [get it](https://agent-mesh.luisotee.com/android). On an iPhone, use the [web app](https://agent-mesh.luisotee.com/app/).
 
 <img src="docs/media/feature-android.jpg" alt="The Android app: every lead with the ones that need you first, and a plan to approve in a lead's chat" width="100%">
 

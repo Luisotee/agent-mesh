@@ -1,9 +1,7 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.ui.openWebPage
 import dev.agentmesh.android.ui.PageBar
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +35,7 @@ import dev.agentmesh.android.lang.t
 fun LoginScreen(runtime: HostRuntime, loginId: String, url: String, onBack: () -> Unit) {
     val context = LocalContext.current
     Scaffold(topBar = {
-        PageBar(t("Log in an account"), onBack)
+        PageBar(t("Sign in to an account"), onBack)
     }) { pad ->
         Column(Modifier.inScaffold(pad).fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -45,17 +43,7 @@ fun LoginScreen(runtime: HostRuntime, loginId: String, url: String, onBack: () -
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(url, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         OutlinedButton(
-                            onClick = {
-                                // The URL comes from the CLI's screen: only a web sign-in is opened, never another scheme.
-                                val link = Uri.parse(url)
-                                if (link.scheme == "https") {
-                                    try {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                    } catch (_: ActivityNotFoundException) {
-                                        // No browser: the URL is on screen to copy.
-                                    }
-                                }
-                            },
+                            onClick = { openWebPage(context, url) },
                             modifier = Modifier.heightIn(min = 48.dp).testTag("login-open-url"),
                         ) { Text(t("Open")) }
                     }

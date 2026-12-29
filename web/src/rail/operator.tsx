@@ -12,6 +12,7 @@ import { t, tr } from '@/lang'
 import { refusal } from '@/models'
 import { jsonOf } from '@/prefs'
 import type { HostRuntime } from '@/model'
+import { openSetup, type SetupStepName } from '@/setup'
 import { said } from './changed'
 import { tell } from './groups'
 import { MessageBox, useBox } from './new/box'
@@ -20,13 +21,16 @@ import { Action } from './parts/bits'
 import { MODES } from './parts/chips'
 import { Disc } from './parts/disc'
 import { go, href } from './router'
+import { SetupCard, useSetupCard } from './setup'
 import type { HostLists } from './use'
 import { shortTime } from './words'
 
 /** Asks the Operator to do something on this computer, starting it when none runs, and opens its chat. */
 export function useAskOperator(host: HostRuntime) {
   const app = useApp()
-  return (request: string) =>
+  return (request: string, kind?: string, step?: SetupStepName) => {
+    // Installing and signing in need no agent where the host can run them itself.
+    if (kind && step && host.store.getState().daemon?.capabilities.includes('setup_terminal')) return openSetup(app.api, host, kind, step)
     void (async () => {
       const { agent, run, note } = await startSetup(host.client)
       if (note) app.notify(tr(note))
@@ -35,6 +39,7 @@ export function useAskOperator(host: HostRuntime) {
       await promptAgent(host.client, agent.id, request)
       go({ at: 'agent', host: host.info.id, agent: agent.id }, true)
     })().catch((e: unknown) => app.notify(refusal(e), 'error'))
+  }
 }
 
 /** The Operator before it runs: what it is for, and the box that starts it. */
@@ -45,6 +50,8 @@ export function OperatorStart({ at }: { at: HostLists }) {
   const field = useRef<HTMLTextAreaElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // With nothing to run an agent on, the card is the whole page: the box would only be refused.
+  const setup = useSetupCard(host)
   const written = !!box.text.trim() || box.files.length > 0
   async function send() {
     if (!written || busy || !at.up) return
@@ -72,6 +79,12 @@ export function OperatorStart({ at }: { at: HostLists }) {
     [t('Change a setting'), SlidersHorizontal, () => (box.setText(t('Change this setting: ')), field.current?.focus())],
     [t('Add an account'), CircleUser, () => go({ at: 'page', page: 'accounts' })],
   ]
+  if (setup?.blocked)
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 md:px-7">
+        <SetupCard host={host} setup={setup} className="m-auto my-6 max-w-[560px] shrink-0" />
+      </div>
+    )
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 md:px-7">
@@ -81,6 +94,7 @@ export function OperatorStart({ at }: { at: HostLists }) {
           <div className="flex flex-wrap justify-center gap-2.5">
             {chips.map(([label, Icon, act]) => <button key={label} type="button" onClick={act} className="flex h-10 cursor-pointer items-center gap-2.5 rounded-full bg-soft px-4 text-[14.5px] font-medium hover:bg-hover coarse:h-11"><Icon aria-hidden className="size-4 text-muted-foreground" />{label}</button>)}
           </div>
+          {setup && <SetupCard host={host} setup={setup} className="max-w-[560px]" />}
           <FirstSteps at={at} />
         </div>
       </div>
@@ -101,8 +115,11 @@ function FirstSteps({ at }: { at: HostLists }) {
   const mode = useHostState(host, (s) => s.settings['mode'])
   const training = useHostState(host, (s) => jsonOf(s.settings['models.training']))
   if (at.loading || !at.up || at.lists.projects.some((p) => p.leads.length + p.earlier.length > 0)) return null
-  const clis = hostCliStates(daemon)?.filter((c) => c.installed)
+  // Where the host can set itself up, the card above says what its CLIs lack.
+  const clis = daemon?.capabilities.includes('setup_terminal') ? undefined : hostCliStates(daemon)?.filter((c) => c.installed)
   const set = (key: string, value: string) => void tell(app, setSetting(host.client, key, value))
+  const asksMode = !!mode && !mode.isSet
+  if (!clis && !asksMode && training !== 'unanswered') return null
   const ask = (question: string, answers: ReactNode) => <div className="flex flex-col items-center gap-2.5"><p className="text-[15px]">{question}</p><div className="flex flex-wrap justify-center gap-2">{answers}</div></div>
   return (
     <div className="mt-2 flex w-full flex-col items-center gap-6 rounded-2xl bg-card px-5 py-6">
@@ -113,7 +130,7 @@ function FirstSteps({ at }: { at: HostLists }) {
           const look = 'flex h-9 items-center gap-2 rounded-[11px] bg-soft px-3 text-sm font-semibold coarse:h-11'
           return c.login === 'out' ? <a key={c.kind} href={href({ at: 'page', page: 'accounts' })} className={`${look} hover:bg-hover`}>{body}</a> : <span key={c.kind} className={look}>{body}</span>
         })))}
-      {mode && !mode.isSet && ask(t('How should agents spend your plans?'), MODES.map(([id, name, Icon]) => <Action key={id} fill={jsonOf(mode) === id ? 'accent' : 'soft'} onClick={() => set('mode', id)}><Icon aria-hidden />{tr(name)}</Action>))}
+      {asksMode && ask(t('How should agents spend your plans?'), MODES.map(([id, name, Icon]) => <Action key={id} fill={jsonOf(mode) === id ? 'accent' : 'soft'} onClick={() => set('mode', id)}><Icon aria-hidden />{tr(name)}</Action>))}
       {training === 'unanswered' && ask(t('Some models, free ones above all, may train on what they read. May they see your code?'), <><Action onClick={() => set('models.training', 'accept')}>{t('Yes')}</Action><Action onClick={() => set('models.training', 'avoid')}>{t('No')}</Action></>)}
     </div>
   )

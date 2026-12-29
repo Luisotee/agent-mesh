@@ -63,6 +63,7 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
     <div className="flex flex-col gap-5">
       {fromLink && <Beware>{t('This page was opened with a sign-in code for the relay {relay}. Sign in only if it came from your own device just now: a code someone sent you signs this browser in to their host.', { relay: fromLink.relay })}</Beware>}
       {foreign && !fromLink && <Beware>{foreign.relay ? t('This is a sign-in for the relay {relay}. Sign in only if it came from your own device just now: one someone sent you signs this browser in to their host. Press Sign in again to go on.', { relay: foreign.relay }) : t('This is a sign-in link. Sign in only if it came from your own device just now: one someone sent you signs this browser in to their host. Press Sign in again to go on.')}</Beware>}
+      {!fromLink && <p className="text-muted-foreground">{t('On your computer, open agent-mesh, choose Phone, then “iPhone or browser”, and scan its code with this device’s camera. Or use a code here.')}</p>}
       <Segments label={t("How to sign in")} options={[['show', t('Show a code')], ['enter', t('Enter a code')]]} value={mode} onPick={setMode} />
       {mode === 'show' ? <ShowCode relay={relay} onLink={add} onError={setError} /> : <EnterCode initial={fromLink?.code} busy={busy} onCode={submit} />}
       <Failed why={error} />

@@ -30,6 +30,8 @@ agent-mesh-Setup-0.2.0.exe (x64 and arm64), agent-mesh-0.2.0-win.zip, -arm64-win
   latest.yml                                                                   (--apps: Windows, with the daemon)
 agent-mesh_v0.2.0_android.apk                                                  (--apps: signed with the release keystore)
 agent-mesh_v0.2.0_android.aab                                                  (--apps: the bundle Google Play takes, same key)
+agent-mesh-android.apk, agent-mesh-windows-setup.exe,
+  agent-mesh-linux-amd64.deb, agent-mesh-linux-amd64.AppImage                  (--apps: copies under names that never change, for the website)
 SHA256SUMS
 SHA256SUMS.minisig
 ```

@@ -86,8 +86,14 @@ fun cliChoices(settingKeys: Collection<String>, daemon: HelloResponse?): List<Cl
     return byKind.values.sortedWith(compareBy({ rank(it.kind) }, { it.kind }))
 }
 
-/** The first CLI that can start an agent here (installed, not known logged out), or null when none can. */
-fun firstUsableCli(choices: List<CliStateInfo>): String? = choices.firstOrNull { cliUnavailable(it) == null }?.kind
+/**
+ * The first CLI that can start an agent here (installed, not known logged out), or null when none can. One in [off]
+ * (`agents.kinds_off`) is taken only when nothing else can.
+ */
+fun firstUsableCli(choices: List<CliStateInfo>, off: Collection<String> = emptyList()): String? {
+    val usable = choices.filter { cliUnavailable(it) == null }
+    return (usable.firstOrNull { it.kind !in off } ?: usable.firstOrNull())?.kind
+}
 
 /** The daemon's own limit on a branch and agent name (`daemon/internal/daemon/agents.go`). */
 const val SLUG_MAX = 40

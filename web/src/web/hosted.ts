@@ -1,3 +1,4 @@
+import { refusal } from '@/models'
 import type { PlatformApi, HostInfo } from '../../shared/api'
 import { t } from '@/lang'
 import { createWebApi } from './api'
@@ -52,6 +53,25 @@ export function createHostedApi(): PlatformApi {
   const base = createWebApi(undefined, () => loadHosts()[0]?.hostId)
   const find = (id: string) => loadHosts().find((h) => h.hostId === id)
 
+  /**
+   * Redeems a pairing link. A relay that has only just been told of a code may refuse it once, so its refusal
+   * (`wire.ErrAuth`) is believed the second time; a spent code is said in the words every client uses.
+   */
+  async function redeemLink(w: Awaited<ReturnType<typeof meshWasm>>, link: string, name: string): Promise<string> {
+    const relayRefused = (e: unknown) => refusal(e).includes('relay rejected client token')
+    const spent = (e: unknown) => relayRefused(e) || /the host refused the sign-in: .*(expired|already used|unknown)/.test(refusal(e))
+    const once = () => w.redeem(link, name)
+    try {
+      return await once().catch(async (e: unknown) => {
+        if (!relayRefused(e)) throw e
+        await new Promise((r) => setTimeout(r, 2000))
+        return once()
+      })
+    } catch (e) {
+      throw spent(e) ? new Error(t('This code no longer works: it expired or was used. Make a new one on your computer.')) : e
+    }
+  }
+
   async function redeem(link: string, name: string): Promise<HostInfo> {
     const w = await meshWasm()
     const c = codeOf(link)
@@ -71,7 +91,7 @@ export function createHostedApi(): PlatformApi {
     if (old && norm(old.fingerprint) !== norm(q.get('fp') ?? '')) {
       throw new Error(t('{host} is already signed in here with another certificate: this code is for a different machine using its id. If that host really was set up again, remove it first, then sign in.', { host: old.hostName || old.hostId }))
     }
-    const h = JSON.parse(await w.redeem(pairLink, name)) as RelayHost
+    const h = JSON.parse(await redeemLink(w, pairLink, name)) as RelayHost
     saveHosts([...loadHosts().filter((x) => x.hostId !== h.hostId), h])
     return info(h)
   }

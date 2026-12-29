@@ -26,6 +26,6 @@ export default defineConfig({
   build: {
     assetsDir: "site",
     assetsInlineLimit: 0,
-    rolldownOptions: { input: ["index.html", "privacy.html"].map((page) => resolve(import.meta.dirname, page)) },
+    rolldownOptions: { input: ["index.html", "privacy.html", "android.html"].map((page) => resolve(import.meta.dirname, page)) },
   },
 })

@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import dev.agentmesh.android.ui.settings.SettingsGroup
 import dev.agentmesh.android.ui.settings.PageRow
 import dev.agentmesh.android.ui.home.WithMenu
@@ -132,13 +133,12 @@ fun RemoveHostDialog(hostName: String, canUnpair: Boolean, unpair: suspend (afte
 @Composable
 internal fun EmptyHosts(modifier: Modifier, recovered: Boolean, onAdd: () -> Unit, onPair: () -> Unit) {
     Column(modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(t("Pair with your computer"), style = MaterialTheme.typography.headlineSmall)
-        Text(
-            t("Run mesh pair on the machine your agents work on, then scan its code."),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp),
-        )
+        Text(t("Connect to your computer"), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(t("Coding agents run on your computer. From this phone you follow them and answer them."), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(t("On your computer, open agent-mesh and choose Phone."), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        Text(t("No window there? Run mesh pair in a terminal."), Modifier.padding(top = 4.dp, bottom = 20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (recovered) Text(t("The saved host list couldn't be read, so it was set aside (hosts.json.bad in the app's files). Add your hosts again."), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp))
-        Button(onClick = onPair, modifier = Modifier.testTag("pair-host")) { Text(t("Pair")) }
+        Button(onClick = onPair, modifier = Modifier.heightIn(min = 52.dp).testTag("pair-host")) { Text(t("Continue")) }
         TextButton(onClick = onAdd) { Text(t("Add by address")) }
     }
 }

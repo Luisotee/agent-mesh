@@ -137,6 +137,9 @@ import dev.agentmesh.gen.agentmesh.v1.ClearModelHoldRequest
 import dev.agentmesh.gen.agentmesh.v1.ClearModelHoldResponse
 import dev.agentmesh.gen.agentmesh.v1.ListAccountsRequest
 import dev.agentmesh.gen.agentmesh.v1.LoginAccountRequest
+import dev.agentmesh.gen.agentmesh.v1.OpenSetupTerminalRequest
+import dev.agentmesh.gen.agentmesh.v1.OpenSetupTerminalResponse
+import dev.agentmesh.gen.agentmesh.v1.SetupStep
 import dev.agentmesh.gen.agentmesh.v1.LoginAccountResponse
 import dev.agentmesh.gen.agentmesh.v1.RemoveAccountRequest
 import dev.agentmesh.gen.agentmesh.v1.RemoveAccountResponse
@@ -224,7 +227,7 @@ val UI_ACTIONS = listOf(
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "listPlaces", "checkPlace", "startProject", "listProjectStarts", "endProjectStart", "markRead", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "previewRewind", "rewindAgent", "listRewinds", "undoRewind", "openShell", "listShells", "closeShell",
-    "listAccounts", "addAccount", "updateAccount", "removeAccount", "loginAccount", "setAccountKey",
+    "listAccounts", "addAccount", "updateAccount", "removeAccount", "loginAccount", "setAccountKey", "openSetupTerminal",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent", "handOverRun",
     "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "setSecretPolicy", "decideSecretUse", "revokeSecretGrant", "listConnectors", "connectConnector", "finishConnector", "disconnectConnector", "renameConnectorAccount", "setConnectorAccess", "listConnectorRequests", "decideConnectorRequest", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
 )
@@ -311,6 +314,9 @@ interface MeshApi {
 
     /** Logs an account's CLI in, in a daemon terminal: the answer names the terminal and the first https URL its screen showed. */
     suspend fun loginAccount(cli: String, id: String): LoginAccountResponse = error("not supported") // lang:ok: default interface stub
+
+    /** Runs a vendor's install or login command ([target]: a CLI or `git`) in a terminal; asked again, the one that runs. */
+    suspend fun openSetupTerminal(target: String, step: SetupStep): OpenSetupTerminalResponse = error("not supported") // lang:ok: default interface stub
 
     /** Stores an account's API key, which the host checks before saving when the provider has a check; never returned. */
     suspend fun setAccountKey(cli: String, id: String, key: String): Account = error("not supported") // lang:ok: default interface stub
@@ -958,6 +964,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun removeAccount(cli: String, id: String): RemoveAccountResponse =
         service.removeAccount(RemoveAccountRequest.newBuilder().setMeta(newMeta()).setCli(cli).setId(id).build()).ok()
+
+    override suspend fun openSetupTerminal(target: String, step: SetupStep): OpenSetupTerminalResponse =
+        service.openSetupTerminal(OpenSetupTerminalRequest.newBuilder().setMeta(newMeta()).setTarget(target).setStep(step).build()).ok()
 
     override suspend fun loginAccount(cli: String, id: String): LoginAccountResponse =
         service.loginAccount(LoginAccountRequest.newBuilder().setMeta(newMeta()).setCli(cli).setId(id).build()).ok()

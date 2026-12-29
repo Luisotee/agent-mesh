@@ -1,3 +1,4 @@
+import { Download } from "lucide-react"
 import type { ReactNode } from "react"
 import { COUNTED } from "@/analytics"
 import { Card } from "@/app/card"
@@ -6,9 +7,10 @@ import { CopyCommand } from "@/components/copy-command"
 import { Link } from "@/components/link"
 import { Logo } from "@/components/logo"
 import { Mark } from "@/components/marks"
-import { AUTHOR, COST, INSTALL, NEEDS, PERMISSIONS, PROMPT, RELAY, RELEASES, SYSTEMS, doc } from "@/content"
+import { buttonVariants } from "@/components/ui/button"
+import { AUTHOR, COST, INSTALL, LINUX_APPIMAGE, LINUX_DEB, NEEDS, PERMISSIONS, PROMPT, RELAY, RELEASES, SYSTEMS, WEB_APP, WINDOWS_SETUP, doc } from "@/content"
 import { CLIS, TASKS, ember, sonnet } from "@/facts"
-import { currentLanguage, en, privacyOf, t, tr, tx } from "@/lang"
+import { androidOf, currentLanguage, en, privacyOf, t, tr, tx } from "@/lang"
 import { cn } from "@/lib/utils"
 import { BackToInstall } from "./back-to-install"
 import { Header } from "./header"
@@ -19,6 +21,19 @@ import { SuperProject } from "./super"
 const WIDTH = "mx-auto max-w-[80rem] px-5 sm:px-10 xl:px-0"
 /** What the app says for a window a plan doesn't have (daemon/internal/daemon/usagegaps.go). */
 const NO_LIMIT = en("No limit")
+
+const DOWNLOAD = cn(buttonVariants({ size: "lg", variant: "secondary" }), "h-12 gap-2 self-start rounded-full px-6 text-lg")
+const WAY_NOTE = "text-base leading-relaxed text-white/85"
+
+/** One way to install: what it is for, and what to press. */
+function Way({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-4 border-t border-white/25 pt-6">
+      <h3 className="text-2xl font-bold tracking-tight">{title}</h3>
+      {children}
+    </div>
+  )
+}
 
 function Heading({ title, text }: { title: string; text?: ReactNode }) {
   return (
@@ -69,6 +84,9 @@ function Notes({ of }: { of: { title: string; text: ReactNode }[] }) {
 }
 
 export function Page() {
+  // The two ways onto a phone, for the sentence that names them.
+  const android = <Link href={androidOf()}>{t("get the Android app")}</Link>
+  const browser = <Link href={WEB_APP}>{t("open the web app")}</Link>
   return (
     <>
       <a href="#content" className="sr-only z-30 rounded-full bg-foreground px-5 py-3 text-base text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
@@ -174,16 +192,41 @@ export function Page() {
           <div className={cn(WIDTH, "py-20 sm:py-28")}>
             {/* lang:ok */}
             <h2 className="text-4xl font-bold tracking-tight sm:text-6xl">{tx("Install {name}", { name: <span className="whitespace-nowrap">agent-mesh</span> })}</h2>
-            {/* The prompt as a message you send, right-aligned like the story's: the same block as docs/install.md. */}
-            <div className="mt-9 flex justify-end">
-              <CopyCommand
-                command={PROMPT}
-                label={t("Copy the prompt")}
-                prose
-                className="w-full max-w-2xl rounded-2xl rounded-br-[5px] bg-white/12 py-4 pr-4 pl-5 sm:pr-4 sm:pl-6"
-              />
+            {/* The three ways side by side; the prompt is the widest, being a message rather than a button. */}
+            <div className="mt-12 grid gap-x-10 gap-y-12 lg:grid-cols-[1fr_1fr_1.7fr]">
+              {/* lang:ok */}
+              <Way title="Windows">
+                <a href={WINDOWS_SETUP} data-count="download windows" className={DOWNLOAD}>
+                  <Download aria-hidden />
+                  {t("Download the installer")}
+                </a>
+                <p className={WAY_NOTE}>{t("The installer isn't code-signed yet: if Windows warns you, choose More info, then Run anyway.")}</p>
+              </Way>
+              {/* lang:ok */}
+              <Way title="Linux">
+                <div className="flex flex-wrap gap-2.5">
+                  <a href={LINUX_DEB} data-count="download deb" className={DOWNLOAD}>
+                    <Download aria-hidden />
+                    {/* lang:ok */}
+                    .deb
+                  </a>
+                  <a href={LINUX_APPIMAGE} data-count="download appimage" className={DOWNLOAD}>
+                    <Download aria-hidden />
+                    {/* lang:ok */}
+                    AppImage
+                  </a>
+                </div>
+                <p className={WAY_NOTE}>{tx("For x86-64. Arm builds and checksums are in the {link}.", { link: <Link href={RELEASES}>{t("latest release")}</Link> })}</p>
+              </Way>
+              <Way title={t("macOS, WSL or a server")}>
+                {/* The prompt as a message you send: the same block as docs/install.md. */}
+                <CopyCommand command={PROMPT} label={t("Copy the prompt")} prose className="rounded-2xl rounded-br-[5px] bg-white/12 py-4 pr-4 pl-5 sm:pr-4 sm:pl-6" />
+                <p className={WAY_NOTE}>{t("Paste this into your coding agent. It tells you what it will change and waits for your yes.")}</p>
+              </Way>
             </div>
-            <p className="mt-4 ml-auto max-w-2xl text-right text-lg leading-relaxed text-white/85">{t("It tells you what it will change and waits for your yes.")}</p>
+            <p className="mt-12 text-lg leading-relaxed">
+              {tx("Then use it from your phone: {android}, or on an iPhone {browser}.", { android, browser })}
+            </p>
             <h3 className="mt-16 border-t border-white/25 pt-10 text-2xl font-bold tracking-tight">{t("Or by hand")}</h3>
             <CopyCommand command={INSTALL} className="mt-6 max-w-3xl bg-white/12" />
             <p className="mt-5 max-w-[60ch] text-lg leading-relaxed">

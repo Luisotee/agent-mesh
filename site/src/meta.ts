@@ -9,4 +9,5 @@ export const meta = () => ({
   sharedDescription: t("Say what is wrong and get back a reviewed fix, built on the coding plans you already pay for."),
   sharedImage: t("The message “Some members get charged twice. Find out why and fix it.” beside the agent's answer in the app."),
   privacy: t("agent-mesh: privacy policy"),
+  android: t("agent-mesh for Android"),
 })

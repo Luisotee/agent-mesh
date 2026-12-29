@@ -86,8 +86,9 @@ export type ModelMenuInput = {
   onAccount?(account: string): void
   /** "Other model…", for a model id the lists don't have. */
   onOther?(): void
-  /** Asks the Operator to install a CLI or log it in: its row does that instead of being greyed. */
-  onOperator?(request: string): void
+  /** Installs a CLI or signs it in: its row does that instead of being greyed. `request` is the Operator's, for a host
+   * that can't do it itself. */
+  onOperator?(request: string, kind: string, step: 'install' | 'login'): void
 }
 
 const LOADING = { loading: en('Reading the models') } as const
@@ -98,11 +99,11 @@ function cliRefusal(c: CliModels): string | undefined {
 }
 
 /** What the Operator can do about a CLI that can't start anything (the words the host's reasons carry). */
-function offAction(c: CliModels): { what: string; action: string; request: string } | undefined {
+function offAction(c: CliModels): { what: string; action: string; request: string; step: 'install' | 'login' } | undefined {
   const why = c.unavailable
   const name = cliName(c.kind)
-  if (why.includes('not installed')) return { what: t('Not installed'), action: t('Install'), request: `Install ${name} on this computer.` } // lang:ok read by the agent
-  if (why.includes('not logged in')) return { what: t('Not logged in'), action: t('Log in'), request: `Log in ${name} on this computer.` } // lang:ok read by the agent
+  if (why.includes('not installed')) return { what: t('Not installed'), action: t('Install'), step: 'install', request: `Install ${name} on this computer.` } // lang:ok read by the agent
+  if (why.includes('not logged in')) return { what: t('Not signed in'), action: t('Sign in'), step: 'login', request: `Log in ${name} on this computer.` } // lang:ok read by the agent
   return undefined
 }
 
@@ -188,7 +189,7 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
     const off = cliRefusal(c)
     const fix = o.onOperator && offAction(c)
     if (fix) {
-      return { label: cliName(c.kind), icon: <VendorIcon kind={c.kind} decorative />, hint: `${fix.what} · ${fix.action}`, onSelect: () => o.onOperator!(fix.request) }
+      return { label: cliName(c.kind), icon: <VendorIcon kind={c.kind} decorative />, hint: `${fix.what} · ${fix.action}`, onSelect: () => o.onOperator!(fix.request, c.kind, fix.step) }
     }
     return {
       label: cliName(c.kind),
