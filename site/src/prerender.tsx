@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server"
 import { type Catalog, use } from "../../web/src/lang"
 import { PAGES } from "./lang"
 import { meta } from "./meta"
+import { Android } from "./page/android"
 import { Page } from "./page/page"
 import { Privacy } from "./page/privacy"
 
@@ -15,5 +16,5 @@ const draw = (page: ReactNode) => renderToString(<StrictMode>{page}</StrictMode>
 export function render(tag: string, catalog: Catalog) {
   use(tag, catalog)
   const head = meta()
-  return { meta: head, page: draw(<Page />), privacy: draw(<Privacy />) }
+  return { meta: head, page: draw(<Page />), privacy: draw(<Privacy />), android: draw(<Android />) }
 }

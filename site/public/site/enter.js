@@ -1,19 +1,29 @@
-// Runs before the page is painted, on the front and the privacy page.
+// Runs before the page is painted, on the front, the privacy and the Android page.
 //
 // 1. The browser client used to live at this address and is now at /app/. Its old links and the installed web app go on there;
 //    everyone else sees this page, also in a browser that is paired.
 //    The target is always this site's own /app/, and nothing of the address is kept: its part after "#" can hold a pairing code.
 // 2. An English address goes on to the visitor's language: the one picked here, else the browser's. An address with a
 //    language in it always shows that language.
-// 3. The language menu of the header, links that work without the page's own script (the privacy page has none).
+// 3. The language menu of the header, links that work without the page's own script (the privacy and Android pages have
+//    none).
+// 4. There is no iPhone app: an iPhone or iPad that asks for the Android one is sent to the browser client.
 ;(() => {
   const { pathname, search, hash } = location
   const query = new URLSearchParams(search)
-  const privacy = /\/privacy(\.html)?$/.test(pathname)
+  // The page's name in its address: "" for the front page.
+  const page = /\/(privacy|android)(\.html)?$/.exec(pathname)?.[1] ?? ""
+  // An iPad says it is a Mac: a Mac with a touch screen is one.
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  if (page === "android" && apple) {
+    document.documentElement.dataset.forwarding = ""
+    location.replace("/app/")
+    return
+  }
   const link = hash.startsWith("#pair=") || hash.startsWith("#/") || query.has("agent")
   // The installed app starts here; its own link back to this page has "?home".
   const standalone = matchMedia("(display-mode: standalone)").matches
-  if (!privacy && (link || (standalone && !query.has("home")))) {
+  if (!page && (link || (standalone && !query.has("home")))) {
     // The page counts no visit for someone who is only passing through (src/analytics.ts).
     document.documentElement.dataset.forwarding = ""
     location.replace(`/app/${search}${hash}`)
@@ -29,7 +39,7 @@
       return null // storage is blocked
     }
   }
-  const address = (tag) => `${tag === "en" ? "/" : `/${encodeURIComponent(tag.toLowerCase())}/`}${privacy ? "privacy" : ""}`
+  const address = (tag) => `${tag === "en" ? "/" : `/${encodeURIComponent(tag.toLowerCase())}/`}${page}`
 
   document.addEventListener("click", (event) => {
     const link = event.target.closest?.("a[data-language]")
@@ -47,7 +57,7 @@
     to.delete("lang")
     // Without storage, this alone keeps the English page from going on to the browser's language.
     if (tag === "en" && chosen() !== "en") to.set("lang", "en")
-    if (standalone && !privacy) to.set("home", "")
+    if (standalone && !page) to.set("home", "")
     // In place: "back" would otherwise land on an English address that only sends on again.
     const kept = to.toString()
     location.replace(`${address(tag)}${kept && `?${kept}`}${location.hash}`)

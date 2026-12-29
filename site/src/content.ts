@@ -5,6 +5,12 @@ export const REPO = "https://github.com/Luisotee/agent-mesh"
 /** The browser client, at the same address as this page. */
 export const WEB_APP = "/app/"
 export const RELEASES = `${REPO}/releases/latest`
+/** The newest release's files under names that never change (scripts/release.sh copies them), so these links hold. */
+const download = (file: string) => `${RELEASES}/download/${file}`
+export const WINDOWS_SETUP = download("agent-mesh-windows-setup.exe") // lang:ok
+export const LINUX_DEB = download("agent-mesh-linux-amd64.deb") // lang:ok
+export const LINUX_APPIMAGE = download("agent-mesh-linux-amd64.AppImage") // lang:ok
+export const ANDROID_APK = download("agent-mesh-android.apk") // lang:ok
 /** Who made agent-mesh, for the foot of the page. */
 export const AUTHOR = {
   email: "mailto:luisotaviomgrcont@gmail.com",

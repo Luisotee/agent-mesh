@@ -11,6 +11,11 @@ export const PAGES = LANGUAGES.filter(([tag]) => tag === "en" || __LANGS__.inclu
 /** A language's front page, and its privacy page. */
 export const home = (tag = currentLanguage()) => (tag === "en" ? "/" : `/${tag.toLowerCase()}/`)
 export const privacyOf = (tag = currentLanguage()) => `${home(tag)}privacy`
+/** The page that gets the Android app onto a phone. */
+export const androidOf = (tag = currentLanguage()) => `${home(tag)}android`
+/** A page besides the front one, as its address names it. */
+export type SubPage = "privacy" | "android"
+export const pageOf = (page: SubPage | undefined, tag = currentLanguage()) => `${home(tag)}${page ?? ""}`
 
 /** A sentence with elements in it: `tx("Write that to {name}.", { name: <b>agent-mesh</b> })`. */
 export function tx(text: string, parts: Record<string, ReactNode>): ReactNode {

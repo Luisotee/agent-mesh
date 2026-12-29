@@ -14,7 +14,8 @@ const address = (tag, path) => `${ORIGIN}/${tag === "en" ? "" : `${tag.toLowerCa
 /** Every language's address of one page, for search engines: `x-default` is the English one. */
 const alternates = (path) => (tags.length < 2 ? [] : [...tags.map((t) => [t, address(t, path)]), ["x-default", address("en", path)]])
 
-const shells = { "index.html": await readFile(new URL("index.html", dist), "utf8"), "privacy.html": await readFile(new URL("privacy.html", dist), "utf8") }
+const shells = {}
+for (const name of ["index.html", "privacy.html", "android.html"]) shells[name] = await readFile(new URL(name, dist), "utf8")
 for (const [name, shell] of Object.entries(shells)) if (!shell.includes("<!--page-->")) throw new Error(`${name} has no place for the page`)
 // Browsers keep enter.js for hours, and the page and it change together: its address carries what it holds.
 const enter = createHash("sha256").update(await readFile(new URL("site/enter.js", dist))).digest("hex").slice(0, 10)
@@ -27,12 +28,13 @@ const catalog = async (tag) => (tag === "en" ? {} : JSON.parse(await readFile(ne
 const english = render("en", {}).meta
 
 for (const tag of tags) {
-  const { meta, page, privacy } = render(tag, await catalog(tag))
+  const { meta, page, privacy, android } = render(tag, await catalog(tag))
   const dir = tag === "en" ? dist : new URL(`${tag.toLowerCase()}/`, dist)
   await mkdir(dir, { recursive: true })
   for (const [name, html, path] of [
     ["index.html", page, ""],
     ["privacy.html", privacy, "privacy"],
+    ["android.html", android, "android"],
   ]) {
     let out = shells[name]
     if (tag === "en") {
@@ -53,7 +55,7 @@ for (const tag of tags) {
   }
 }
 
-const urls = ["", "privacy"].flatMap((path) => tags.map((tag) => `  <url><loc>${address(tag, path)}</loc></url>`))
+const urls = ["", "privacy", "android"].flatMap((path) => tags.map((tag) => `  <url><loc>${address(tag, path)}</loc></url>`))
 await writeFile(new URL("sitemap.xml", dist), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`)
 
 // /install.md is docs/install.md (one source): the build fails if a section it depends on is gone or README's prompt differs.

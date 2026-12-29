@@ -91,7 +91,8 @@ verify() {
     v="$(basename "$(find "$dir" -maxdepth 1 -name 'agent-mesh_*_linux_amd64.tar.gz' | head -1)" _linux_amd64.tar.gz)"; v="${v#agent-mesh_v}"
     for f in "agent-mesh-desktop_${v}_amd64.deb" "agent-mesh-desktop_${v}_arm64.deb" "agent-mesh-$v.AppImage" "agent-mesh-$v-arm64.AppImage" \
       "agent-mesh-Setup-$v.exe" "agent-mesh-$v-win.zip" "agent-mesh-$v-arm64-win.zip" latest.yml latest-linux.yml latest-linux-arm64.yml \
-      "agent-mesh_v${v}_android.apk" "agent-mesh_v${v}_android.aab"; do
+      "agent-mesh_v${v}_android.apk" "agent-mesh_v${v}_android.aab" \
+      agent-mesh-android.apk agent-mesh-windows-setup.exe agent-mesh-linux-amd64.deb agent-mesh-linux-amd64.AppImage; do
       [[ -f "$dir/$f" ]] || { echo "release.sh: the release has apps, but no $f" >&2; exit 1; }
     done
   fi
@@ -397,6 +398,14 @@ elif [[ "$apps" == 1 ]]; then
   echo "android bundle: signed by $want"
   cp -f "$aab" "$out/agent-mesh_${version}_android.aab"
   app_assets+=("agent-mesh_${version}_android.aab")
+fi
+# Copies under names that never change, which the website's download buttons point at (site/src/content.ts).
+if [[ "$apps" == 1 && "$stage_only" == 0 ]]; then
+  for pair in "agent-mesh_${version}_android.apk:agent-mesh-android.apk" "agent-mesh-Setup-${version#v}.exe:agent-mesh-windows-setup.exe" \
+    "agent-mesh-desktop_${version#v}_amd64.deb:agent-mesh-linux-amd64.deb" "agent-mesh-${version#v}.AppImage:agent-mesh-linux-amd64.AppImage"; do
+    cp -f "$out/${pair%:*}" "$out/${pair#*:}"
+    app_assets+=("${pair#*:}")
+  done
 fi
 [[ -z "$remote" ]] || remote_cleanup
 if [[ "$stage_only" == 1 ]]; then
