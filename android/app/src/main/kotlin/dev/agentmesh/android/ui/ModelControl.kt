@@ -125,7 +125,7 @@ fun DraftModelChip(kind: String, model: String, effort: String, account: String 
  * CLI the agent can't move to is greyed with the host's reason.
  */
 @Composable
-private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (String) -> Unit, onDismiss: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val clis = rememberModelChoices(runtime, agent = agent.id)
     var error by remember { mutableStateOf("") }

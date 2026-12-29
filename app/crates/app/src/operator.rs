@@ -131,7 +131,9 @@ impl Shell {
         }
         self.operator_starting = true;
         let uploads: Vec<Upload> = tiles.iter().filter_map(|t| t.upload.clone()).collect();
-        let start = api.start_setup(StartSetupRequest::default());
+        // Its first message where the host takes one; files are stored under an agent, so theirs follows once it is there.
+        let takes = uploads.is_empty() && self.host_can("setup_message");
+        let start = api.start_setup(StartSetupRequest { message: if takes { text.clone() } else { String::new() }, ..Default::default() });
         let typed = text.clone();
         cx.spawn_in(window, async move |this, cx| {
             // Once it is there, the page shows its box, and what was not sent belongs in that one.
@@ -142,6 +144,9 @@ impl Shell {
                 let _ = this.update_in(cx, |this, window, cx| this.say_note(&started.note, window, cx));
                 let agent = started.agent.as_ref().map(|a| a.id.clone()).unwrap_or_default();
                 there = Some(agent.clone());
+                if takes {
+                    return Ok(started);
+                }
                 let mut paths = Vec::new();
                 for file in uploads {
                     paths.push(host.upload(&agent, file).await?);

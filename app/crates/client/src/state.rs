@@ -17,8 +17,8 @@ use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
-    Account, ActorClass, Agent, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission,
-    PermissionAnswer, Profile, QueuedPrompt, Run, RunDecision, RunStatus, Setting, SettingChanged, Shell, ShellChange, UserNotice, Waiting,
+    Account, ActorClass, Agent, AgentPullRequests, AgentRole, AgentState, AgentStop, AgentWait, AgentWaitKind, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message,
+    PendingPermission, PermissionAnswer, Profile, QueuedPrompt, Run, RunDecision, RunStatus, Setting, SettingChanged, Shell, ShellChange, UserNotice, Waiting,
 };
 use crate::usage::Usage;
 
@@ -204,6 +204,9 @@ pub struct HostState {
     pub waiting: Arc<Vec<Waiting>>,
     /// What each idle agent waits on, by agent id. One of no kind: its turn has just ended and the host was not asked yet.
     pub agent_waits: Map<AgentWait>,
+    /// Why each agent at a limit or after a failed turn can't answer, by agent id: said with the waits, gone once its state
+    /// changes.
+    pub stops: Map<AgentStop>,
     /// The host answered the last time it was asked for them.
     waits_read: bool,
     /// Each change worker's pull requests, by agent id.
@@ -344,6 +347,7 @@ impl HostState {
             accounts,
             waiting,
             agent_waits,
+            stops,
             waits_read,
             pull_requests,
             github_problem,
@@ -402,6 +406,7 @@ impl HostState {
             && Arc::ptr_eq(accounts, &had.accounts)
             && Arc::ptr_eq(waiting, &had.waiting)
             && Arc::ptr_eq(agent_waits, &had.agent_waits)
+            && Arc::ptr_eq(stops, &had.stops)
             && Arc::ptr_eq(pull_requests, &had.pull_requests)
             && Arc::ptr_eq(permissions, &had.permissions)
             && Arc::ptr_eq(answers, &had.answers)
@@ -862,6 +867,7 @@ impl HostState {
         retain(&mut self.prompts, |id, _| !gone.contains(id));
         retain(&mut self.pull_requests, |id, _| !gone.contains(id));
         retain(&mut self.agent_waits, |id, _| !gone.contains(id));
+        retain(&mut self.stops, |id, _| !gone.contains(id));
         retain_vec(&mut self.waiting, |w| !gone.contains(w.agent_id.as_str()));
         retain_vec(&mut self.permissions, |p| !gone.contains(p.agent_id.as_str()));
         retain_queue(&mut self.unread, |a| !gone.contains(a.notice.agent_id.as_str()));
@@ -993,6 +999,10 @@ impl HostState {
         replace_map(&mut self.agent_waits, next);
     }
 
+    pub(crate) fn set_stops(&mut self, rows: Vec<AgentStop>) {
+        replace_map(&mut self.stops, rows.into_iter().map(|r| (r.agent_id.clone(), r)));
+    }
+
     /// The host could not say them: an agent whose turn ended meanwhile is idle, as far as anyone knows.
     pub(crate) fn agent_waits_failed(&mut self) {
         self.waits_read = false;
@@ -1002,6 +1012,7 @@ impl HostState {
     /// A wait is of the turn before it. Until the host says the new one, which it is asked at once, the agent is not
     /// shown as idle for a moment: it may be waiting.
     fn turn_changed(&mut self, agent: &str, to: AgentState) {
+        retain(&mut self.stops, |id, _| id != agent);
         if to != AgentState::Idle {
             retain(&mut self.agent_waits, |id, _| id != agent);
         } else if self.waits_read && self.agents.get(agent).is_some_and(|a| a.state() == AgentState::Working) {

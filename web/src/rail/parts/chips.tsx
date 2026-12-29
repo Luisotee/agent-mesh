@@ -114,17 +114,24 @@ export function EffortChip({ value, efforts, shown, onPick, onOpen, disabled }: 
   )
 }
 
-/** The model, effort and account of an agent that is there. A pick on its own CLI reopens the same conversation; another CLI asks first. */
-export function AgentChips({ host, agent, disabled }: { host: HostRuntime; agent: Agent; disabled?: boolean }) {
+/** Moves an agent to another model, effort, account or CLI, and follows the work to the agent that took it over. */
+export function useSwitch(host: HostRuntime, agent: Agent) {
   const app = useApp()
-  const accounts = useHostState(host, (s) => s.accounts)
-  const askOperator = useAskOperator(host)
-  const { clis, loading, load } = useModelChoices(host, { agent: agent.id }, agent.state)
-  const pick = async (to: { kind?: string; model?: string; effort?: string; account?: string; now?: boolean }) => {
+  return async (to: Parameters<typeof switchAgent>[2]) => {
     const { executor } = await switchAgent(host.client, agent.id, to)
     // The work moved to another agent: its chat, not the one of an agent that just ended.
     if (executor?.id && executor.id !== agent.id && app.store.getState().agentId === agent.id) go({ at: 'agent', host: host.info.id, agent: executor.id })
   }
+}
+
+/** The menu of what an agent that is there runs on. A pick on its own CLI reopens the same conversation; another CLI asks first. */
+export function ModelMenu({ host, agent, trigger, choices }: { host: HostRuntime; agent: Agent; trigger: React.ReactElement<Record<string, unknown>>; /** Read already by who shows it. */ choices?: ReturnType<typeof useModelChoices> }) {
+  const app = useApp()
+  const accounts = useHostState(host, (s) => s.accounts)
+  const askOperator = useAskOperator(host)
+  const own = useModelChoices(host, { agent: agent.id }, agent.state)
+  const { clis, loading, load } = choices ?? own
+  const pick = useSwitch(host, agent)
   const tried = (to: Parameters<typeof pick>[0]) => void pick(to).catch((e: unknown) => app.notify(refusal(e), 'error'))
   const move = (cli: CliModels, model: string) =>
     ask({
@@ -133,33 +140,47 @@ export function AgentChips({ host, agent, disabled }: { host: HostRuntime; agent
       action: cli.busy ? t('Move now') : t('Move'),
       run: () => pick({ kind: cli.kind, model: model || cli.default?.model || '', effort: (model ? keptEffort(cli, model, shownEffort(agent)) : cli.default?.effort) || undefined, now: cli.busy || undefined }),
     })
+  return (
+    <ActionMenu
+      side="top"
+      onOpenChange={(o) => o && load()}
+      entries={modelMenuEntries({
+        clis, loading, accounts, kind: agent.kind, model: shownModel(agent), effort: agent.effort, account: agent.account, onOperator: askOperator,
+        onModel: (kind, m) => {
+          const cli = clis.find((c) => c.kind === kind)
+          if (cli && kind !== agent.kind) move(cli, m)
+          else tried({ model: m, effort: keptEffort(cli, m, shownEffort(agent)) || undefined })
+        },
+        onEffort: (effort) => agent.effort !== effort && tried({ effort }),
+        onAccount: (account) => agent.account !== account && tried({ account }),
+        onOther: () => ask({ title: t('Other model'), text: t('A model id of {cli} that is not in the list.', { cli: cliName(agent.kind) }), action: t('Switch'), line: { label: t('Model id'), value: '' }, run: (m) => pick({ model: m }) }),
+      })}
+      trigger={trigger}
+    />
+  )
+}
+
+/** The model and effort of an agent that is there. */
+export function AgentChips({ host, agent, disabled }: { host: HostRuntime; agent: Agent; disabled?: boolean }) {
+  const app = useApp()
+  const choices = useModelChoices(host, { agent: agent.id }, agent.state)
+  const { clis, load } = choices
+  const pick = useSwitch(host, agent)
   const model = shownModel(agent)
   const pending = pendingText(agent)
   const next = agent.pendingReopen?.model || model
   const efforts = effortsOf(clis.find((c) => c.kind === agent.kind), model)
   return (
     <>
-      <ActionMenu
-        side="top"
-        onOpenChange={(o) => o && load()}
-        entries={modelMenuEntries({
-          clis, loading, accounts, kind: agent.kind, model, effort: agent.effort, account: agent.account, onOperator: askOperator,
-          onModel: (kind, m) => {
-            const cli = clis.find((c) => c.kind === kind)
-            if (cli && kind !== agent.kind) move(cli, m)
-            else tried({ model: m, effort: keptEffort(cli, m, shownEffort(agent)) || undefined })
-          },
-          onEffort: (effort) => agent.effort !== effort && tried({ effort }),
-          onAccount: (account) => agent.account !== account && tried({ account }),
-          onOther: () => ask({ title: t('Other model'), text: t('A model id of {cli} that is not in the list.', { cli: cliName(agent.kind) }), action: t('Switch'), line: { label: t('Model id'), value: '' }, run: (m) => pick({ model: m }) }),
-        })}
+      <ModelMenu
+        host={host} agent={agent} choices={choices}
         trigger={
           <Chip label={pending || t('Model: {name}', { name: model ? modelLabel(model) : cliName(agent.kind) })} disabled={disabled} onPointerEnter={load} className={cn(pending && 'text-needtx')} icon={<VendorIcon decorative kind={agent.kind} vendor={modelVendor(agent.kind, next)} className="size-4" />}>
             {next ? <><span className="max-md:hidden">{modelLabel(next)}</span><span className="md:hidden">{modelLabel(next).split(' ')[0]}</span></> : cliName(agent.kind)}
           </Chip>
         }
       />
-      <EffortChip value={agent.pendingReopen?.effort || agent.effort} shown={shownEffort(agent)} efforts={efforts} onOpen={load} onPick={(effort) => tried({ effort })} disabled={disabled || agent.state === AgentState.STARTING} />
+      <EffortChip value={agent.pendingReopen?.effort || agent.effort} shown={shownEffort(agent)} efforts={efforts} onOpen={load} onPick={(effort) => void pick({ effort }).catch((e: unknown) => app.notify(refusal(e), 'error'))} disabled={disabled || agent.state === AgentState.STARTING} />
     </>
   )
 }

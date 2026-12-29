@@ -7,8 +7,9 @@ import (
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 )
 
-// OpenCode's prompts reach the daemon through the mesh plugin (`share/opencode/mesh-plugin.js`), which sees the
-// `permission.asked` and `question.asked` events and asks `mesh hook opencode permission-request|question-request`.
+// OpenCode's prompts reach the daemon through the mesh plugin (`share/opencode/mesh-plugin.js`, 2.x: `v2/mesh`), which
+// sees the `permission.asked` and `question.asked` events (2.x: a `form.created` of kind `question`, given the same
+// shape) and asks `mesh hook opencode permission-request|question-request`.
 // The tool of a permission prompt is OpenCode's lowercase permission name (`bash`, `edit`, `external_directory`);
 // a question's is ToolQuestion.
 

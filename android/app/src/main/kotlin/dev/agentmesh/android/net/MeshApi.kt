@@ -148,8 +148,8 @@ import dev.agentmesh.gen.agentmesh.v1.UpdateAccountRequest
 import dev.agentmesh.gen.agentmesh.v1.GetUsageRequest
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.HoldPullRequestRequest
-import dev.agentmesh.gen.agentmesh.v1.AgentWaitRow
 import dev.agentmesh.gen.agentmesh.v1.ListAgentWaitsRequest
+import dev.agentmesh.gen.agentmesh.v1.ListAgentWaitsResponse
 import dev.agentmesh.gen.agentmesh.v1.ListAgentsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPullRequestsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListWaitingRequest
@@ -431,7 +431,7 @@ interface MeshApi {
     suspend fun listWaiting(): List<Waiting>
 
     /** What each idle agent waits on (its background job, a wait it declared, an answer owed), as the host says. */
-    suspend fun listAgentWaits(): List<AgentWaitRow>
+    suspend fun listAgentWaits(): ListAgentWaitsResponse
 
     /** An agent's progress: its context size and window, and where the host acts on the conversation ([GetAgentProgressResponse.marks]). */
     suspend fun getAgentProgress(agent: String): GetAgentProgressResponse
@@ -865,8 +865,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun listWaiting(): List<Waiting> = service.listWaiting(ListWaitingRequest.getDefaultInstance()).ok().waitingList
 
-    override suspend fun listAgentWaits(): List<AgentWaitRow> =
-        service.listAgentWaits(ListAgentWaitsRequest.getDefaultInstance()).ok().waitsList
+    override suspend fun listAgentWaits(): ListAgentWaitsResponse =
+        service.listAgentWaits(ListAgentWaitsRequest.getDefaultInstance()).ok()
 
     override suspend fun getAgentProgress(agent: String): GetAgentProgressResponse =
         service.getAgentProgress(GetAgentProgressRequest.newBuilder().setAgent(agent).build()).ok()

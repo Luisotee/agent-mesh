@@ -16,6 +16,7 @@ public  final class ListAgentWaitsResponse extends
     ListAgentWaitsResponseOrBuilder {
   private ListAgentWaitsResponse() {
     waits_ = emptyProtobufList();
+    stops_ = emptyProtobufList();
   }
   public static final int WAITS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow> waits_;
@@ -109,6 +110,144 @@ public  final class ListAgentWaitsResponse extends
   private void removeWaits(int index) {
     ensureWaitsIsMutable();
     waits_.remove(index);
+  }
+
+  public static final int STOPS_FIELD_NUMBER = 2;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.AgentStop> stops_;
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.AgentStop> getStopsList() {
+    return stops_;
+  }
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.AgentStopOrBuilder> 
+      getStopsOrBuilderList() {
+    return stops_;
+  }
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  @java.lang.Override
+  public int getStopsCount() {
+    return stops_.size();
+  }
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.AgentStop getStops(int index) {
+    return stops_.get(index);
+  }
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.AgentStopOrBuilder getStopsOrBuilder(
+      int index) {
+    return stops_.get(index);
+  }
+  private void ensureStopsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.AgentStop> tmp = stops_;
+    if (!tmp.isModifiable()) {
+      stops_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  private void setStops(
+      int index, dev.agentmesh.gen.agentmesh.v1.AgentStop value) {
+    java.util.Objects.requireNonNull(value);
+    ensureStopsIsMutable();
+    stops_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  private void addStops(dev.agentmesh.gen.agentmesh.v1.AgentStop value) {
+    java.util.Objects.requireNonNull(value);
+    ensureStopsIsMutable();
+    stops_.add(value);
+  }
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  private void addStops(
+      int index, dev.agentmesh.gen.agentmesh.v1.AgentStop value) {
+    java.util.Objects.requireNonNull(value);
+    ensureStopsIsMutable();
+    stops_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  private void addAllStops(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.AgentStop> values) {
+    ensureStopsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, stops_);
+  }
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  private void clearStops() {
+    stops_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  private void removeStops(int index) {
+    ensureStopsIsMutable();
+    stops_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ListAgentWaitsResponse parseFrom(
@@ -310,6 +449,156 @@ public  final class ListAgentWaitsResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.AgentStop> getStopsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getStopsList());
+    }
+    /**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    @java.lang.Override
+    public int getStopsCount() {
+      return instance.getStopsCount();
+    }/**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.AgentStop getStops(int index) {
+      return instance.getStops(index);
+    }
+    /**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    public Builder setStops(
+        int index, dev.agentmesh.gen.agentmesh.v1.AgentStop value) {
+      copyOnWrite();
+      instance.setStops(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    public Builder setStops(
+        int index, dev.agentmesh.gen.agentmesh.v1.AgentStop.Builder builderForValue) {
+      copyOnWrite();
+      instance.setStops(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    public Builder addStops(dev.agentmesh.gen.agentmesh.v1.AgentStop value) {
+      copyOnWrite();
+      instance.addStops(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    public Builder addStops(
+        int index, dev.agentmesh.gen.agentmesh.v1.AgentStop value) {
+      copyOnWrite();
+      instance.addStops(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    public Builder addStops(
+        dev.agentmesh.gen.agentmesh.v1.AgentStop.Builder builderForValue) {
+      copyOnWrite();
+      instance.addStops(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    public Builder addStops(
+        int index, dev.agentmesh.gen.agentmesh.v1.AgentStop.Builder builderForValue) {
+      copyOnWrite();
+      instance.addStops(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    public Builder addAllStops(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.AgentStop> values) {
+      copyOnWrite();
+      instance.addAllStops(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    public Builder clearStops() {
+      copyOnWrite();
+      instance.clearStops();
+      return this;
+    }
+    /**
+     * <pre>
+     * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+     */
+    public Builder removeStops(int index) {
+      copyOnWrite();
+      instance.removeStops(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ListAgentWaitsResponse)
   }
   @java.lang.Override
@@ -328,9 +617,12 @@ public  final class ListAgentWaitsResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "waits_",
             dev.agentmesh.gen.agentmesh.v1.AgentWaitRow.class,
+            "stops_",
+            dev.agentmesh.gen.agentmesh.v1.AgentStop.class,
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0001\u0000\u0001\u001b";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0002\u0000\u0001\u001b\u0002\u001b" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

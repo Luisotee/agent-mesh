@@ -8590,6 +8590,11 @@ pub struct StartSetupRequest {
     /// nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
     #[prost(bool, tag = "4")]
     pub fresh: bool,
+    /// What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
+    /// `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
+    /// `setup_message`.
+    #[prost(string, tag = "5")]
+    pub message: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct StartSetupResponse {
@@ -8999,6 +9004,48 @@ pub struct ListAgentWaitsRequest {
 pub struct ListAgentWaitsResponse {
     #[prost(message, repeated, tag = "1")]
     pub waits: ::prost::alloc::vec::Vec<AgentWaitRow>,
+    /// The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+    #[prost(message, repeated, tag = "2")]
+    pub stops: ::prost::alloc::vec::Vec<AgentStop>,
+}
+/// Why an agent that is not idle can't answer, for a chat to say where the answer would be. Its state says which it is, a
+/// limit or a failed turn.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentStop {
+    #[prost(string, tag = "1")]
+    pub agent_id: ::prost::alloc::string::String,
+    /// What its CLI said.
+    #[prost(string, tag = "2")]
+    pub detail: ::prost::alloc::string::String,
+    /// When its limit ends, unset when nothing says; `until_guess`: the CLI named no time, so it is the host's estimate.
+    #[prost(message, optional, tag = "3")]
+    pub until: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, tag = "4")]
+    pub until_guess: bool,
+    /// It goes on by itself: the host moves it to another model, or continues it when the limit ends.
+    #[prost(bool, tag = "5")]
+    pub goes_on: bool,
+    /// Only a person gets it going: no lead is told of it and the host does nothing by itself.
+    #[prost(bool, tag = "6")]
+    pub needs_user: bool,
+    /// At a limit, the CLI and model to go on with (`SwitchAgent`), its own CLI first. Empty when none can run here.
+    #[prost(string, tag = "7")]
+    pub next_kind: ::prost::alloc::string::String,
+    #[prost(string, tag = "8")]
+    pub next_model: ::prost::alloc::string::String,
+    /// The added login it has quota on, when that is not the one the agent is on (`SwitchAgentRequest.account`).
+    #[prost(string, tag = "11")]
+    pub next_account: ::prost::alloc::string::String,
+    /// What the user should know before a move to another CLI (`CliModels.move_note`); empty on its own CLI, which keeps the
+    /// conversation.
+    #[prost(string, tag = "12")]
+    pub next_note: ::prost::alloc::string::String,
+    /// Set when nothing has quota left now: `next_model` is the one that is back first, then.
+    #[prost(message, optional, tag = "9")]
+    pub next_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// Its login has expired or was refused: signing in to its CLI gets it going.
+    #[prost(bool, tag = "10")]
+    pub sign_in: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct AgentWaitRow {

@@ -1688,6 +1688,12 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				return err
 			}
 		}
+		// Nothing would start its turn again: the user moved it off its limit so that it goes on.
+		if a.State == v1.AgentState_AGENT_STATE_LIMITED && isUser(tx.Reader, tx.Actor) && !a.Plain && !isCourier(a) && (model != was || account != wasAccount) {
+			if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, movedOffLimit(was, model)); err != nil {
+				return err
+			}
+		}
 		if (account != wasAccount || model != was || effort != wasEffort) && !d.loginOffers(a.Kind, account, model, orDefault(effort, namedEffort)) {
 			return loginLacks(d, tx.Reader, a.Kind, account, model, effort) // the launch would fail once its process is closed
 		}

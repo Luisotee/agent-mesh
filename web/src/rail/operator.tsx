@@ -25,6 +25,17 @@ import { SetupCard, useSetupCard } from './setup'
 import type { HostLists } from './use'
 import { shortTime } from './words'
 
+/** Starts the Operator, or finds it running, with what the user wrote: its first message where the host takes one, else a prompt once it is there. */
+async function startWith(app: ReturnType<typeof useApp>, host: HostRuntime, text: string, files: Parameters<typeof upload>[2] = []) { // lang:ok: types
+  const takes = files.length === 0 && !!host.store.getState().daemon?.capabilities.includes('setup_message')
+  const { agent, run, note } = await startSetup(host.client, '', '', false, takes ? text : '')
+  if (note) app.notify(tr(note))
+  if (!agent) throw new Error(t('the host started no Operator'))
+  keep(host, agent, run)
+  if (!takes) await promptAgent(host.client, agent.id, withFiles(await upload(host, agent.id, files), text))
+  return agent
+}
+
 /** Asks the Operator to do something on this computer, starting it when none runs, and opens its chat. */
 export function useAskOperator(host: HostRuntime) {
   const app = useApp()
@@ -32,11 +43,7 @@ export function useAskOperator(host: HostRuntime) {
     // Installing and signing in need no agent where the host can run them itself.
     if (kind && step && host.store.getState().daemon?.capabilities.includes('setup_terminal')) return openSetup(app.api, host, kind, step)
     void (async () => {
-      const { agent, run, note } = await startSetup(host.client)
-      if (note) app.notify(tr(note))
-      if (!agent) throw new Error(t('the host started no Operator'))
-      keep(host, agent, run)
-      await promptAgent(host.client, agent.id, request)
+      const agent = await startWith(app, host, request)
       go({ at: 'agent', host: host.info.id, agent: agent.id }, true)
     })().catch((e: unknown) => app.notify(refusal(e), 'error'))
   }
@@ -59,11 +66,7 @@ export function OperatorStart({ at }: { at: HostLists }) {
     setError('')
     const [text, files] = [box.text.trim(), box.files]
     try {
-      const { agent, run, note } = await startSetup(host.client)
-      if (note) app.notify(tr(note))
-      if (!agent) throw new Error(t('the host started no Operator'))
-      keep(host, agent, run)
-      await promptAgent(host.client, agent.id, withFiles(await upload(host, agent.id, files), text))
+      const agent = await startWith(app, host, text, files)
       box.setText('')
       box.setFiles([])
       go({ at: 'agent', host: host.info.id, agent: agent.id }, true)

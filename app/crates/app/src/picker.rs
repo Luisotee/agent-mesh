@@ -303,24 +303,32 @@ impl Shell {
             .p_0()
             .open(shown)
             .on_open_change(cx.listener(move |this, open: &bool, window, cx| {
-                this.picker.open = open.then(|| open_for.clone());
                 if *open {
-                    this.load_choices(open_for.clone(), cx);
-                    this.picker.at = 0;
-                    this.picker.jumped = None;
-                    this.picker.scroll.scroll_to_top_of_item(0);
-                    if let Some((search, _)) = &this.picker.search {
-                        search.clone().update(cx, |s, cx| {
-                            s.set_value("", window, cx);
-                            s.focus(window, cx);
-                        });
-                    }
+                    this.open_models(open_for.clone(), window, cx);
+                } else {
+                    this.picker.open = None;
+                    cx.notify();
                 }
-                cx.notify();
             }))
             .trigger(trigger)
             .content(move |_, _, cx| model_list(&me, &of, cx))
             .into_any_element()
+    }
+
+    /// Opens the list of models of `target`'s chip.
+    pub(crate) fn open_models(&mut self, target: Target, window: &mut Window, cx: &mut Context<Self>) {
+        self.picker.open = Some(target.clone());
+        self.load_choices(target, cx);
+        self.picker.at = 0;
+        self.picker.jumped = None;
+        self.picker.scroll.scroll_to_top_of_item(0);
+        if let Some((search, _)) = &self.picker.search {
+            search.clone().update(cx, |s, cx| {
+                s.set_value("", window, cx);
+                s.focus(window, cx);
+            });
+        }
+        cx.notify();
     }
 
     pub(crate) fn pick_model(&mut self, target: &Target, kind: &str, model: &str, account: &str, window: &mut Window, cx: &mut Context<Self>) {

@@ -41,8 +41,10 @@ const HELD_KEEP: usize = 400;
 /// A prompt the record never shows (it went nowhere) stops showing as on its way once the agent rested this long. One sent
 /// into a turn is in the record only once the turn takes it, after the tool that runs.
 const SENDING_FOR: Duration = Duration::from_secs(30);
-/// What the host types to the setup agent it starts (`daemon/internal/daemon/setup.go`, `setupTask`).
+/// What an older host (before 0.12) types to the setup agent it starts.
 const SETUP_SEED: &str = "Start the first-run setup with the user: follow SETUP.md."; // lang:ok: the seed text sent to the setup agent
+/// How the task begins that the host gives an Operator the user wrote nothing to yet (`daemon/internal/daemon/setup.go`, `setupHello`).
+const SETUP_HELLO: &str = "The user has just opened this chat and written nothing yet."; // lang:ok: matched against the host's text
 
 /// What a chat shows now.
 #[derive(Clone, Debug, Default)]
@@ -885,7 +887,7 @@ impl Reader {
             .filter(|m| m.head.to_id == self.agent || m.head.from.as_ref().is_some_and(|f| f.id == self.agent))
             .filter(|m| millis(m.head.created_at) >= from || open.contains(m.head.id.as_str()))
             // The setup agent's task is the host's own line, not something the user said.
-            .filter(|m| m.head.body.trim() != SETUP_SEED)
+            .filter(|m| m.head.body.trim() != SETUP_SEED && !m.head.body.starts_with(SETUP_HELLO))
             .collect();
         mine.sort_by_cached_key(|m| MessageKey::of(&m.head));
         // One shown before is not unpacked again, and one no longer shown is forgotten.

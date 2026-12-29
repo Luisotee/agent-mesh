@@ -23,4 +23,30 @@ public interface ListAgentWaitsResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.AgentWaitRow waits = 1 [json_name = "waits"];</code>
    */
   int getWaitsCount();
+
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.AgentStop> 
+      getStopsList();
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.AgentStop getStops(int index);
+  /**
+   * <pre>
+   * The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AgentStop stops = 2 [json_name = "stops"];</code>
+   */
+  int getStopsCount();
 }

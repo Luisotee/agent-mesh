@@ -892,9 +892,9 @@ func (d *Daemon) protocolPointerOf(a *v1.Agent, share string) string {
 	// A plain agent is the user's own conversation: a mesh message brought to it is read by the messaging rules, never the root's card.
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !a.Plain {
 		if d.isSetupRun(d.store.Read(context.Background()), a.RunId) {
-			return " (first one here: read " + filepath.Join(protocol, "PROTOCOL.md") + " once, then " + filepath.Join(protocol, setupFile) + ", and follow it)"
+			return " (first one here: read " + filepath.Join(protocol, setupFile) + " and follow it)"
 		}
-		return " (first one here: read " + filepath.Join(protocol, "ROOT_CARD.md") + " and follow it)"
+		return " (first one here: a plain question you know the answer to, with nothing to change, look up in the code or research, you answer now and read nothing more; for anything else first read " + filepath.Join(protocol, "ROOT_CARD.md") + " and follow it)"
 	}
 	if a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER && !a.Plain {
 		return " (first one here: read " + filepath.Join(protocol, "REVIEWER.md") + " and follow it)"

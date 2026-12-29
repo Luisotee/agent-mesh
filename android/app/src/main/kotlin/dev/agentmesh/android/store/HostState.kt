@@ -4,6 +4,7 @@ import dev.agentmesh.gen.agentmesh.v1.PermissionAnswer
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.AgentStop
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
 import dev.agentmesh.gen.agentmesh.v1.AgentWaitRow
@@ -92,6 +93,8 @@ data class HostState(
      * just ended and the host was not asked yet.
      */
     val agentWaits: Map<String, AgentWait> = emptyMap(),
+    /** Why each agent at a limit or after a failed turn can't answer, by agent id: said with the waits, gone once its state changes. */
+    val stops: Map<String, AgentStop> = emptyMap(),
     /** The host answered the last time it was asked for them. */
     val waitsRead: Boolean = false,
     /** Each change worker's pull requests (`ListPullRequests`) by agent id: read at connect and every minute, and kept by `PullRequestChanged`. */
@@ -266,7 +269,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
             val b = a.toBuilder().setState(ch.to).setStateDetail(ch.detail).setNeedsInput(ch.needsInput)
             // Gone quiet is no activity.
             if (e.hasTime() && ch.to != AgentState.AGENT_STATE_UNKNOWN) b.setLastActivity(e.time)
-            next.copy(agents = s.agents + (a.id to b.build()), agentWaits = waitsAfter(s, a, ch.to))
+            next.copy(agents = s.agents + (a.id to b.build()), agentWaits = waitsAfter(s, a, ch.to), stops = s.stops - a.id)
         }
         Event.PayloadCase.AGENT_EXITED -> {
             val a = s.agents[e.agentId] ?: return next
@@ -464,6 +467,10 @@ fun withAgentWaits(s: HostState, rows: List<AgentWaitRow>, asked: Map<String, Ag
     if (next.keys == s.agentWaits.keys && next.all { (k, v) -> s.agentWaits[k] === v }) return if (s.waitsRead) s else s.copy(waitsRead = true)
     return s.copy(agentWaits = next, waitsRead = true)
 }
+
+/** The rows of the same answer that say why an agent can't answer. */
+fun withStops(s: HostState, rows: List<AgentStop>): HostState =
+    rows.associateBy { it.agentId }.let { if (it == s.stops) s else s.copy(stops = it) }
 
 /** The host could not say them: an agent whose turn ended meanwhile is idle, as far as anyone knows. */
 fun withoutAgentWaits(s: HostState): HostState = s.copy(waitsRead = false, agentWaits = s.agentWaits.filterValues { it.kind != AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED })
