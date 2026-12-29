@@ -603,6 +603,11 @@ fn approve_code(host: &Host, window: &mut Window, cx: &mut App) {
 
 // ── a link or a code to use elsewhere ───────────────────────────────────────────────────────────────────────────────
 
+/// The pairing, and the devices there were before it; none while they are not listed, when any would look new.
+fn known(host: &Host, pairing: String) -> Option<(String, Vec<String>)> {
+    host.state().devices.as_ref().map(|all| (pairing, all.iter().map(|d| d.id.clone()).collect()))
+}
+
 /// A pairing link, or a browser's code, until it is used or expires.
 pub(crate) struct Shown {
     host: Host,
@@ -616,12 +621,12 @@ pub(crate) struct Shown {
 
 impl Shown {
     pub(crate) fn of_pairing(host: &Host, made: CreatePairingResponse) -> Self {
-        let known = host.state().devices.iter().flat_map(|d| d.iter()).map(|d| d.id.clone()).collect();
-        Self { host: host.clone(), link: made.uri, code: String::new(), expires: made.expires_at, pairing: Some((made.pairing_id, known)) }
+        Self { host: host.clone(), link: made.uri, code: String::new(), expires: made.expires_at, pairing: known(host, made.pairing_id) }
     }
 
     pub(crate) fn of_browser(host: &Host, made: PairBrowserResponse) -> Self {
-        Self { host: host.clone(), link: made.url, code: made.code, expires: made.expires_at, pairing: None }
+        // The host names no pairing here: the browser is known by the name it gives one.
+        Self { host: host.clone(), link: made.url, code: made.code, expires: made.expires_at, pairing: known(host, String::new()) }
     }
 
     /// A link made by `mesh pair` in a WSL distro: who used it isn't told to this app.
@@ -643,6 +648,9 @@ impl Shown {
         let (pairing, known) = self.pairing.as_ref()?;
         let state = self.host.state();
         let fresh: Vec<&Device> = state.devices.iter().flat_map(|d| d.iter()).filter(|d| !known.contains(&d.id)).collect();
+        if pairing.is_empty() {
+            return fresh.iter().find(|d| d.name.starts_with("browser")).map(|d| d.name.clone()); // lang:ok: the host's name for one
+        }
         let exact = fresh.iter().find(|d| state.paired_via.get(&d.id) == Some(pairing));
         // A host that does not say which link was used: the only new device it is.
         let only = fresh.first().filter(|d| fresh.len() == 1 && !state.paired_via.contains_key(&d.id));
@@ -652,6 +660,11 @@ impl Shown {
     fn left(&self) -> u64 {
         let now = self.host.state().host_now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs();
         u64::try_from(millis(self.expires) / 1000).unwrap_or(0).saturating_sub(now)
+    }
+
+    /// There is a page to scan for: a relay of one's own may have none.
+    pub(crate) fn has_link(&self) -> bool {
+        !self.link.is_empty()
     }
 
     pub(crate) fn is_expired(&self) -> bool {

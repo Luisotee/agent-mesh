@@ -226,7 +226,10 @@ impl Render for Phone {
         };
         let code = match (self.blocked(), &self.shown) {
             (Some(why), _) => div().w_full().py(px(20.)).text_center().text_color(rail.needtx).child(why).into_any_element(),
-            (None, Some(shown)) => v_flex().w_full().items_center().gap(px(14.)).child(words(asks)).child(shown.body(cx)).into_any_element(),
+            (None, Some(shown)) => {
+                let asks = if shown.has_link() { asks } else { t!("This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.") };
+                v_flex().w_full().items_center().gap(px(14.)).when(!shown.is_expired(), |el| el.child(words(asks))).child(shown.body(cx)).into_any_element()
+            }
             (None, None) if self.error.is_empty() => div().w_full().child(kit::skeleton(3, cx)).into_any_element(),
             (None, None) => kit::problem("phone-retry", &self.error, cx.listener(|this, _, window, cx| this.renew(window, cx)), cx),
         };
