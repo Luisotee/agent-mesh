@@ -625,6 +625,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 
 func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.resumeAfterRestart(ctx) })  // the agents a machine restart lost (restart.go)
+	d.goBG(func() { d.cliPathLoop(ctx) })         // CLIs installed since, into folders PATH lacks (clipath.go)
 	d.goBG(func() { d.restartAliveLoop(ctx) })    // the last-alive stamp those resumes are measured from (restart.go)
 	d.goBG(func() { d.reviewQueueLoop(ctx) })     // review rounds that wait for room (review_queue.go)
 	d.goBG(func() { d.settleStarts(ctx) })        // project starts the last daemon died in (project_start.go)

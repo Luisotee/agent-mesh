@@ -120,7 +120,8 @@ type Config struct {
 	Agents AgentConfig
 
 	// LoginPath is PATH resolved from a login shell at startup (meshd: ResolveLoginPath). A program run with a
-	// secret on this host gets it (an --agent-env PATH wins when set); empty keeps the fixed system PATH.
+	// secret on this host gets it (an --agent-env PATH wins when set); empty keeps the fixed system PATH, and says that
+	// PATH is pinned: the daemon then never adds a folder a CLI was installed into later (clipath.go).
 	LoginPath string
 
 	// Push tunes the push sender (push.go).
@@ -139,6 +140,9 @@ func ReadInfo(stateDir string) (Info, error) { return statedir.ReadInfo(stateDir
 // Daemon is a running meshd.
 type Daemon struct {
 	cliPaths     sync.Map      // CLI name -> cliPath (lookUpCLI)
+	pathMu       sync.Mutex    // one change of this process's PATH at a time (growPath)
+	shellPathMu  sync.Mutex    // one question to the interactive shell at a time
+	shellPathAt  time.Time     // when it was last asked, under shellPathMu
 	headlines    sync.Map      // run id -> headlineCount (sinceHeadline)
 	evidence     evidenceCache // evidence_cache.go
 	standstillAt time.Time     // when leadsStandstill last looked; only the accountability pass uses it
