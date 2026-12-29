@@ -382,7 +382,7 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
     // What a computer still lacks comes first: with nothing to run an agent on, its card is the one thing to do here.
     val runtimes by LocalContainer.current.runtimes.collectAsStateWithLifecycleCompat()
     val setups = model.hosts.filter { it.up }.mapNotNull { h -> runtimes[h.hostId]?.let { rt -> key(h.hostId) { rememberSetup(rt) }?.let { Triple(h, rt, it) } } }
-    val unready = setups.filter { it.third.needed }.map { it.first.hostId }.toSet()
+    val unready = setups.filter { it.third.blocked }.map { it.first.hostId }.toSet()
     val startable = model.writable.filter { it.hostId !in unready }
     Page(
         rail.page, squareStart = firstOpen,

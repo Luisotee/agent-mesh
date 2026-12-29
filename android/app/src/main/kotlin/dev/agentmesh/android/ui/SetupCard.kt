@@ -77,7 +77,7 @@ fun SetupCard(runtime: HostRuntime, hostName: String, setup: Setup, onRun: (kind
     val installed = setup.clis.filter { it.installed }
     val missing = setup.clis.filter { !it.installed }
     // The one filled button: the first thing left to do. With no CLI installed none is chosen for the user.
-    val first = if (setup.gitMissing) GIT else installed.firstOrNull { it.login == CliLogin.CLI_LOGIN_OUT }?.kind
+    val first = if (setup.gitMissing && setup.gitCommand.isNotEmpty()) GIT else installed.firstOrNull { it.login == CliLogin.CLI_LOGIN_OUT }?.kind
     @Composable
     fun Act(kind: String, label: String, onClick: () -> Unit) {
         if (readOnly) return

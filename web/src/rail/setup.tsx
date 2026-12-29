@@ -43,7 +43,7 @@ export function SetupCard({ host, setup, className }: { host: HostRuntime; setup
   const installed = setup.clis.filter((c) => c.installed)
   const missing = setup.clis.filter((c) => !c.installed)
   // The one filled button: the first thing left to do. With no CLI installed none is chosen for the user.
-  const first = setup.gitMissing ? GIT : installed.find((c) => c.login === CliLogin.OUT)?.kind
+  const first = setup.gitMissing && daemon.gitInstallCommand ? GIT : installed.find((c) => c.login === CliLogin.OUT)?.kind
   const act = (kind: string, step: SetupStepName, label: string) =>
     !readOnly && <Action fill={first === kind && setup.needed ? 'accent' : 'soft'} onClick={() => openSetup(app.api, host, kind, step)}>{label}</Action>
   const row = (c: CliInfo) => {

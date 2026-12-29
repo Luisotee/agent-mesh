@@ -31,8 +31,9 @@ export function setupOf(daemon: HelloResponse | undefined, off: readonly string[
   if (!daemon?.capabilities.includes('setup_terminal')) return undefined
   const rank = (c: CliInfo) => (ORDER.indexOf(c.kind) < 0 ? ORDER.length : ORDER.indexOf(c.kind))
   const clis = daemon.cliInfo.filter((c) => !off.includes(c.kind)).sort((a, b) => rank(a) - rank(b))
-  const usable = clis.some((c) => c.installed && c.login !== CliLogin.OUT)
-  return { clis, gitMissing: daemon.gitMissing, needed: daemon.gitMissing || !usable }
+  const canRun = (c: CliInfo) => c.installed && c.login !== CliLogin.OUT
+  // `blocked`: nothing can start here. A turned-off CLI still can (it is the default when no other is).
+  return { clis, gitMissing: daemon.gitMissing, needed: daemon.gitMissing || !clis.some(canRun), blocked: daemon.gitMissing || !daemon.cliInfo.some(canRun) }
 }
 
 type ByHost = Record<string, boolean>

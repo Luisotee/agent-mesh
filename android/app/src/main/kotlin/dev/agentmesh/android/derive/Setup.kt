@@ -28,15 +28,20 @@ fun productName(kind: String): String = when (kind) {
 }
 
 /** The host's own word on what it has, the CLIs it turned off left out. */
-data class Setup(val clis: List<CliInfo>, val gitMissing: Boolean, val gitCommand: String, val gitNote: String) {
-    val needed: Boolean get() = gitMissing || clis.none { it.installed && it.login != CliLogin.CLI_LOGIN_OUT }
+data class Setup(val clis: List<CliInfo>, val gitMissing: Boolean, val gitCommand: String, val gitNote: String, private val anyCanRun: Boolean) {
+    val needed: Boolean get() = gitMissing || clis.none { it.canRun }
+
+    /** Nothing can start here. A turned-off CLI still can (it is the default when no other is), so it blocks nothing. */
+    val blocked: Boolean get() = gitMissing || !anyCanRun
 }
+
+private val CliInfo.canRun: Boolean get() = installed && login != CliLogin.CLI_LOGIN_OUT
 
 /** Null from a daemon that opens no setup terminal, which leaves the screens as they were. */
 fun setupOf(daemon: HelloResponse?, off: Collection<String>): Setup? {
     if (daemon == null || "setup_terminal" !in daemon.capabilitiesList) return null
     val clis = daemon.cliInfoList.filter { it.kind !in off }.sortedBy { c -> CLI_KINDS.indexOf(c.kind).let { if (it < 0) CLI_KINDS.size else it } }
-    return Setup(clis, daemon.gitMissing, daemon.gitInstallCommand, daemon.gitInstallNote)
+    return Setup(clis, daemon.gitMissing, daemon.gitInstallCommand, daemon.gitInstallNote, daemon.cliInfoList.any { it.canRun })
 }
 
 /** The CLIs a host turned off (`agents.kinds_off`), from the setting's value. */

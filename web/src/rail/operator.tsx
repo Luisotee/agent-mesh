@@ -79,7 +79,7 @@ export function OperatorStart({ at }: { at: HostLists }) {
     [t('Change a setting'), SlidersHorizontal, () => (box.setText(t('Change this setting: ')), field.current?.focus())],
     [t('Add an account'), CircleUser, () => go({ at: 'page', page: 'accounts' })],
   ]
-  if (setup?.needed)
+  if (setup?.blocked)
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 md:px-7">
         <SetupCard host={host} setup={setup} className="m-auto my-6 max-w-[560px] shrink-0" />
