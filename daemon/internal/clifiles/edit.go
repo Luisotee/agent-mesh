@@ -142,7 +142,7 @@ func (w *work) claudeHooks(file string, add bool) error {
 		return odd
 	}
 	hooks := &hujson.Object{}
-	if v := member(top, "hooks"); v != nil {
+	if v := member(top, "hooks"); v != nil && !isNull(v) {
 		if hooks, ok = v.Value.(*hujson.Object); !ok {
 			return odd
 		}
@@ -170,7 +170,7 @@ func (w *work) claudeHooks(file string, add bool) error {
 		{"PreToolUse", "memory-hook claude", group("Write|Edit|MultiEdit", 10, "memory-hook claude")},
 	} {
 		groups := &hujson.Array{}
-		if v := member(hooks, e.event); v != nil {
+		if v := member(hooks, e.event); v != nil && !isNull(v) {
 			if groups, ok = v.Value.(*hujson.Array); !ok {
 				return odd
 			}
@@ -275,6 +275,8 @@ func member(o *hujson.Object, name string) *hujson.Value {
 	}
 	return nil
 }
+
+func isNull(v *hujson.Value) bool { return v.Value.Kind() == 'n' }
 
 // setMember sets a member (at the end when it is new), or removes it.
 func setMember(o *hujson.Object, name string, v hujson.ValueTrimmed, keep bool) {
