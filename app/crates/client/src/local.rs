@@ -60,7 +60,7 @@ pub enum LocalState {
 pub enum LocalFix {
     /// Starts the installed service.
     Start,
-    /// Has the daemon of a WSL distro listen on 127.0.0.1:9443 (a systemd drop-in, and a restart; running agents keep
+    /// Has the daemon of a WSL distro listen on a local port, 9443 when it is free (a systemd drop-in, and a restart; running agents keep
     /// their terminals).
     Listen,
     /// Downloads the newest release, checks its signature and runs its installer.
@@ -113,6 +113,14 @@ impl Client {
         })
     }
 
+    /// A link a phone pairs with, for the daemon of a distro: only a host's own device may pair, and there this app is a
+    /// paired device itself. So `mesh pair` is run in the distro, which offers no loopback address to the phone.
+    pub fn pair_phone_in(&self, distro: &str, ttl_seconds: u64, read_only: bool) -> Call<String> {
+        let script = PHONE.replace("TTL", &ttl_seconds.to_string()).replace("ONLY", if read_only { "--read-only" } else { "" });
+        let distro = distro.to_owned();
+        self.spawn(async move { made_in(&distro, &script).await })
+    }
+
     /// Does one of the fixes the scan offered, waits for the daemon to settle, and looks again.
     pub fn fix_local(&self, id: &str, fix: LocalFix) -> Call<Vec<LocalDaemon>> {
         let (client, id) = (self.clone(), id.to_owned());
@@ -150,7 +158,7 @@ impl Client {
         let log = if cfg!(windows) && id == NATIVE { state_dir()?.join("meshd.log").display().to_string() } else { "journalctl --user -u agent-mesh".into() };
         Err(Error::unreachable(match fix {
             LocalFix::Start => t!("Started it, but the daemon still isn't answering. Look at its log: {log}", log = log),
-            LocalFix::Listen => t!("Restarted it, but the daemon isn't listening yet. Is port 9443 in use? Look at its log: {log}", log = log),
+            LocalFix::Listen => t!("Restarted it, but the daemon isn't listening yet. Look at its log: {log}", log = log),
             LocalFix::Install => t!("The installer finished, but no daemon answers. Look at its log: {log}", log = log),
         }))
     }
@@ -525,7 +533,10 @@ const LISTEN: &str = r#"
 d="$HOME/.config/systemd/user/agent-mesh.service.d"
 f="$d/listen.conf"
 if [ -e "$f" ]; then echo "@@MESH err=$f exists already: edit it to set AGENT_MESH_LISTEN"; exit 0; fi
-mkdir -p "$d" && printf '[Service]\nEnvironment="AGENT_MESH_LISTEN=127.0.0.1:9443"\n' > "$f" \
+# 9443, or the next port nothing listens on.
+p=9443
+while [ "$p" -lt 9463 ] && [ -n "$(ss -Htln "sport = :$p" 2>/dev/null)" ]; do p=$((p+1)); done
+mkdir -p "$d" && printf '[Service]\nEnvironment="AGENT_MESH_LISTEN=127.0.0.1:%s"\n' "$p" > "$f" \
   && systemctl --user daemon-reload </dev/null && systemctl --user restart agent-mesh </dev/null && echo "@@MESH ok=1" \
   || echo "@@MESH err=could not write $f and restart agent-mesh"
 "#;
@@ -539,19 +550,33 @@ if p=$(mesh pair --format json --name Desktop --ttl-seconds 120 --direct-url htt
 rm -f "$e"
 "#;
 
+/// `TTL` is replaced by a number, `ONLY` by `--read-only` or nothing.
+// lang:ok: a shell script run in WSL
+const PHONE: &str = r#"
+PATH="$HOME/.local/bin:$HOME/.local/lib/agent-mesh/current/bin:$PATH"
+e=$(mktemp)
+if p=$(mesh pair --format json --ttl-seconds TTL ONLY 2>"$e" </dev/null); then echo "@@MESH pair=$(printf '%s' "$p" | tr -d '\n')"; else echo "@@MESH err=$(tr '\n' ' ' < "$e")"; fi
+rm -f "$e"
+"#;
+
 async fn in_distro(distro: &str, script: &str, most: Duration) -> Result<Output> {
     run("wsl.exe", &["-d", distro, "-e", "sh", "-l", "-s"], script, most).await
 }
 
 async fn pair_in(distro: &str, port: u16) -> Result<PairingLink> {
+    PairingLink::parse(&made_in(distro, &PAIR.replace("PORT", &port.to_string())).await?)
+}
+
+/// The link a script that runs `mesh pair` in a distro made.
+async fn made_in(distro: &str, script: &str) -> Result<String> {
     #[derive(Deserialize)]
     struct Pair {
         uri: String,
     }
-    let o = in_distro(distro, &PAIR.replace("PORT", &port.to_string()), Duration::from_secs(30)).await?;
+    let o = in_distro(distro, script, Duration::from_secs(30)).await?;
     let pair = o.marked("pair").ok_or_else(|| Error::internal(o.marked("err").unwrap_or_else(|| t!("couldn't make a pairing link in {distro}", distro = distro))))?;
     let pair: Pair = serde_json::from_str(&pair).map_err(|_| Error::internal(t!("{distro} answered, but not with a pairing link", distro = distro)))?;
-    PairingLink::parse(&pair.uri)
+    Ok(pair.uri)
 }
 
 /// What the probe found in a distro.

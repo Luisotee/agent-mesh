@@ -39,6 +39,7 @@ mod route;
 mod rpc;
 pub mod run;
 pub mod settings;
+pub mod setup;
 pub mod state;
 mod store;
 mod terminal;

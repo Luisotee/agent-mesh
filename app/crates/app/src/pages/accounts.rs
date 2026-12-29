@@ -1,10 +1,11 @@
 //! The accounts of each CLI: the user's own login first, the added ones in the order new agents fill them, how much of
 //! each plan is used, and the terminal where one is signed in.
 
-use agent_mesh_client::TerminalOf;
 use agent_mesh_client::models::{Vendor, cli_name};
+use agent_mesh_client::proto::SetupStep;
 use agent_mesh_client::proto::{Account, AccountAuth, AccountPlan, AddAccountRequest, LoginAccountRequest, RemoveAccountRequest, SetAccountKeyRequest, UpdateAccountRequest};
 use agent_mesh_client::{Host, is_web_link};
+use agent_mesh_client::{TerminalOf, setup as machine};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::menu::PopupMenuItem;
@@ -15,6 +16,7 @@ use super::kit::{self, Field, FormSpec, Row};
 use super::{Ctx, Screen, empty, loading, page, unavailable};
 use crate::look;
 use crate::parts;
+use crate::setup;
 use crate::terminal_view::TerminalPane;
 use crate::theme::Rail;
 use crate::toast::Toasting as _;
@@ -199,16 +201,21 @@ impl View {
         }
         let by_login = a.method != "key";
         let account = a.clone();
+        let by_host = machine::of(&state).is_some_and(|d| d.cli_info.iter().any(|c| c.kind == a.cli && c.installed));
         let (verb, icon) = match (own, by_login) {
+            (true, _) if by_host => (t!("Sign in"), IconName::LogIn),
             (true, _) => (t!("How to log in"), IconName::Terminal),
-            (_, true) => (t!("Log in"), IconName::LogIn),
+            (_, true) => (t!("Sign in"), IconName::LogIn),
             _ => (t!("Set key"), IconName::KeyRound),
         };
         let sign = kit::button(SharedString::from(format!("sign-{key}")), verb, Some(icon), cx)
             .accessibility_label(SharedString::from(t!("{verb}: {cli} {name}", verb = verb, cli = cli_name(&a.cli), name = name)))
             .on_click(cx.listener(move |this, _, window, cx| {
                 if own {
-                    how_to_log_in(&account.cli, window, cx);
+                    match this.ctx.host.as_ref().filter(|_| by_host) {
+                        Some(host) => setup::open(host, &account.cli, SetupStep::Login, window, cx),
+                        None => how_to_log_in(&account.cli, window, cx),
+                    }
                 } else if by_login {
                     this.sign_in(&account, window, cx);
                 } else if let Some(host) = &this.ctx.host {

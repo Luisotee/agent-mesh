@@ -7,6 +7,7 @@ use gpui_kit::*;
 
 use crate::pages::Screen;
 use crate::parts;
+use crate::phone;
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 use agent_mesh_client::t;
@@ -46,9 +47,25 @@ impl Shell {
                         .size(px(34.))
                         .child(parts::icon(IconName::Search, 18.).text_color(rail.muted)),
                 ))
+                .children(self.render_phone(cx).map(in_bar))
                 .child(in_bar(self.tool(Screen::Recording, cx)))
                 .child(in_bar(self.render_bell(cx)))
                 .children(TOOLS.map(|screen| in_bar(self.tool(screen, cx)))),
+        )
+    }
+
+    /// The way to the phone, named: a phone's app asks the user to choose it.
+    fn render_phone(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let host = self.slot().filter(|s| phone::is_offered(&s.state))?.host.clone();
+        let rail = Rail::of(cx);
+        Some(
+            parts::plain("phone", 10., None, cx)
+                .accessibility_label(t!("Use it from your phone"))
+                .tip(t!("Use it from your phone"))
+                .h(px(34.))
+                .on_click(cx.listener(move |this, _, window, cx| phone::open(this.client.clone(), host.clone(), window, cx)))
+                .child(h_flex().px(px(10.)).gap(px(7.)).items_center().text_size(px(13.5)).text_color(rail.muted).child(parts::icon(IconName::Smartphone, 17.)).child(t!("Phone")))
+                .into_any_element(),
         )
     }
 

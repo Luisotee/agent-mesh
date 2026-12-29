@@ -41,7 +41,7 @@ pub struct Local {
 fn fix_words(fix: LocalFix) -> (&'static str, &'static str) {
     match fix {
         LocalFix::Start => (t!("Start it"), t!("Starts the installed service.")),
-        LocalFix::Listen => (t!("Let Windows reach it"), t!("Adds a systemd drop-in so the daemon listens on 127.0.0.1:9443, and restarts it. Running agents keep their terminals.")),
+        LocalFix::Listen => (t!("Let Windows reach it"), t!("Adds a systemd drop-in so the daemon listens on a local port, and restarts it. Running agents keep their terminals.")),
         LocalFix::Install => (t!("Install"), t!("Downloads the newest release, checks its signature and runs its installer.")),
     }
 }
@@ -259,6 +259,9 @@ impl Shell {
                     .max_w(px(COLUMN))
                     .gap(px(26.))
                     .child(head)
+                    .when(!self.local.open, |el| {
+                        el.child(div().text_size(px(15.)).text_color(rail.muted).child(t!("agent-mesh runs coding agents on a computer. You follow and answer them from this app or your phone.")))
+                    })
                     .when(!self.local.error.is_empty(), |el| {
                         el.child(
                             h_flex()

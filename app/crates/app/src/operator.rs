@@ -5,6 +5,8 @@ use agent_mesh_client::HostState;
 use agent_mesh_client::changes::said;
 use agent_mesh_client::launch::{Upload, with_attachments};
 use agent_mesh_client::proto::{PromptAgentRequest, ResetSettingRequest, SetSettingRequest, SettingChanged, StartSetupRequest};
+use agent_mesh_client::setup as machine;
+use agent_mesh_client::state::Connection;
 use agent_mesh_client::words::short_time;
 use agent_mesh_client::{en, lang, t};
 use gpui_kit::assets::IconName;
@@ -22,6 +24,7 @@ use crate::parts::{self, Avatar, Tip as _};
 use crate::shell::Shell;
 use crate::theme::Rail;
 use crate::toast::Toasting as _;
+use crate::welcome;
 
 const ACTIONS: [(&str, &str, IconName); 2] = [("setting", en!("Change a setting"), IconName::SlidersHorizontal), ("account", en!("Add an account"), IconName::UserPlus)];
 
@@ -204,7 +207,7 @@ impl Shell {
                 .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg)),
         );
         let composer = self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx).max_w(px(COLUMN));
-        let body = match self.render_welcome(window, cx).filter(|_| !self.operator_starting) {
+        let body = match self.render_welcome(window, cx).or_else(|| self.render_lacking(cx)).filter(|_| !self.operator_starting) {
             Some(welcome) => welcome,
             None => v_flex()
                 .flex_1()
@@ -239,5 +242,22 @@ impl Shell {
                 .into_any_element(),
         };
         v_flex().size_full().child(body).child(h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).child(composer)).into_any_element()
+    }
+
+    /// The card of what this computer lacks, on a host that is past its first start.
+    fn render_lacking(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let slot = self.slot()?;
+        let (host, state) = (slot.host.clone(), slot.state.clone());
+        let daemon = machine::of(&state).filter(|d| !machine::is_ready(d))?;
+        if state.connection != Connection::Ready || self.setup.skipped.as_deref() == Some(host.id()) {
+            return None;
+        }
+        let at = host.id().to_owned();
+        let skip = kit::button("setup-skip", t!("Skip for now"), None, cx).on_click(cx.listener(move |this, _, _, cx| {
+            this.setup.skipped = Some(at.clone());
+            cx.notify();
+        }));
+        let card = self.render_setup_card(&host, daemon, skip.into_any_element(), cx);
+        Some(welcome::page("lacking", v_flex().w_full().max_w(px(COLUMN)).child(card)))
     }
 }

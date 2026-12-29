@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::io::AsyncWriteExt as _;
 
-use crate::error::{Error, Result};
+use crate::error::{Code, Error, Result};
 use crate::http::{Endpoint, Link};
 use crate::link::{PairingLink, target_of};
 use crate::local::is_here;
@@ -207,10 +207,23 @@ pub(crate) async fn redeem(link: &PairingLink, name: &str, device: &str, key_fil
     let request = RedeemPairingRequest { token: link.token.clone(), device_name: device, redeem_id, ..Default::default() };
     let http = Link::new(Endpoint::Paired { dialer: Dialer::new(link.route.clone())?, token: String::new() });
     let body = prost::Message::encode_to_vec(&request);
-    let answer = tokio::time::timeout(std::time::Duration::from_secs(30), http.unary("/agentmesh.v1.PairingService/RedeemPairing", body.into(), false))
-        .await
-        .map_err(|_| Error::unreachable(t!("couldn't reach the host to pair: it did not answer")))?
-        .map_err(|e| Error::new(e.code, t!("the pairing failed: {why}", why = e.message)))?;
+    let body = bytes::Bytes::from(body);
+    let send = async || {
+        tokio::time::timeout(std::time::Duration::from_secs(30), http.unary("/agentmesh.v1.PairingService/RedeemPairing", body.clone(), false))
+            .await
+            .map_err(|_| Error::unreachable(t!("couldn't reach the host to pair: it did not answer")))?
+    };
+    // The relay may not have a link made a moment ago yet, so a refusal is tried once more before it is believed.
+    let refused = |e: &Error| matches!(e.code, Code::PermissionDenied | Code::Unauthenticated);
+    let mut answer = send().await;
+    if answer.as_ref().is_err_and(refused) {
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        answer = send().await;
+    }
+    let answer = answer.map_err(|e| {
+        let why = if refused(&e) { t!("This code no longer works: it expired or was used. Make a new one on your computer.").to_owned() } else { t!("the pairing failed: {why}", why = e.message) };
+        Error::new(e.code, why)
+    })?;
     let got: RedeemPairingResponse = decode(&answer)?;
     if got.device_token.is_empty() || got.device_id.is_empty() {
         return Err(Error::internal(t!("the host answered without a device token")));

@@ -436,6 +436,17 @@ impl Host {
     }
 
     /// Reads the accounts again: they have no event, so read them when their screen opens and after each write.
+    /// Asks `Hello` now rather than at the next heartbeat: what a setup command left, or a relay coming back, is waited for.
+    pub fn load_hello(&self) {
+        let host = self.clone();
+        // It goes on without its handle; a failure is the heartbeat's to tell.
+        drop(Call::spawn(self.runtime(), async move {
+            let answer = crate::connection::hello(host.api()).await?;
+            host.run(move |k| k.hello(*answer));
+            Ok(())
+        }));
+    }
+
     pub fn load_accounts(&self) {
         self.run(Keeper::read_accounts);
     }
