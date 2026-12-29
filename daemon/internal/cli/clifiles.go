@@ -25,6 +25,12 @@ func CLIFiles(env Env, args []string) int {
 		fmt.Fprint(env.Stderr, cliFilesUsage)
 		return 2
 	}
+	// It writes and removes files in the user's home, from a folder the caller may name: never for an agent, whose read-only
+	// fence may let any `mesh` command through. install.sh takes these variables away, for a lead that runs it.
+	if env.Getenv("AGENT_MESH_AGENT") != "" || env.Getenv("AGENT_MESH_TOKEN") != "" {
+		fmt.Fprintln(env.Stderr, "mesh cli-files: not from an agent's session: the installers and meshd run it")
+		return 1
+	}
 	home, lib := env.Getenv("HOME"), filepath.Join(env.Getenv("HOME"), ".local", "lib", "agent-mesh")
 	if runtime.GOOS == "windows" {
 		home, lib = env.Getenv("USERPROFILE"), filepath.Join(env.Getenv("LOCALAPPDATA"), "agent-mesh", "lib")
