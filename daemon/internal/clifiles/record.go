@@ -84,6 +84,11 @@ type paths struct {
 	copilotRules                              string
 }
 
+// rules are the files that may hold the block.
+func (p paths) rules() []string {
+	return append([]string{p.claudeRules, p.agyRules, p.openCodeRules, p.grokRules}, p.codexRules...)
+}
+
 func (w *work) paths() paths {
 	env := w.rec.Env
 	if env == nil {

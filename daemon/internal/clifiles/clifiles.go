@@ -137,20 +137,11 @@ func Remove(o Options) error {
 	for _, g := range openCodePlugins {
 		w.take(filepath.Join(p.openCode, "plugins", g[1]))
 	}
-	for _, path := range slices.Concat(w.rec.Dirs, w.rec.Files) {
-		w.take(path)
-	}
 	w.cleanOld()
-	files := append([]string{p.claudeRules, p.agyRules, p.openCodeRules, p.grokRules}, p.codexRules...)
-	for _, r := range w.rec.Rules {
-		files = once(files, r)
-	}
-	for _, f := range files {
+	for _, f := range p.rules() {
 		w.note(w.rules(f, false))
 	}
-	for _, s := range once(slices.Clone(w.rec.Settings), p.claudeSettings) {
-		w.note(w.claudeHooks(s, false))
-	}
+	w.note(w.claudeHooks(p.claudeSettings, false))
 	if len(w.errs) == 0 {
 		_ = os.Remove(recordPath(o.Lib))
 		_ = os.Remove(filepath.Join(o.Lib, "cli-files.lock"))
@@ -183,7 +174,32 @@ func open(o Options) (*work, func(), error) {
 		lock.Release()
 		return nil, nil, err
 	}
-	return &work{o: o, rec: rec, share: filepath.Join(Current(o.Lib), "share")}, lock.Release, nil
+	w := &work{o: o, rec: rec, share: filepath.Join(Current(o.Lib), "share")}
+	w.trim()
+	return w, lock.Release, nil
+}
+
+// trim drops from the record every path this package never writes: what is in it may be removed whole, so a damaged or
+// planted record must not name anything else.
+func (w *work) trim() {
+	p := w.paths()
+	copies := map[string]bool{}
+	if runtime.GOOS == "windows" { // elsewhere everything is a link, and a link says itself whose it is
+		for _, s := range slices.Concat(Skills, RetiredSkills) {
+			for _, root := range []string{p.claudeSkills, p.agySkills, p.openCodeSkills, p.codexSkills, p.grokSkills} {
+				copies[filepath.Join(root, s)] = true
+			}
+			copies[filepath.Join(p.openCode, "commands", s+".md")] = true
+		}
+		for _, g := range openCodePlugins {
+			copies[filepath.Join(p.openCode, "plugins", g[1])] = true
+		}
+	}
+	notCopy := func(path string) bool { return !copies[path] }
+	w.rec.Dirs = slices.DeleteFunc(w.rec.Dirs, notCopy)
+	w.rec.Files = slices.DeleteFunc(w.rec.Files, notCopy)
+	w.rec.Rules = slices.DeleteFunc(w.rec.Rules, func(f string) bool { return !slices.Contains(p.rules(), f) })
+	w.rec.Settings = slices.DeleteFunc(w.rec.Settings, func(f string) bool { return f != p.claudeSettings })
 }
 
 func (w *work) note(err error) {
