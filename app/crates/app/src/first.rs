@@ -32,7 +32,7 @@ pub struct Local {
     /// What the last look found.
     daemons: Vec<LocalDaemon>,
     looking: bool,
-    error: String,
+    pub error: String,
     /// The screen is up although there is a host: "Check this computer".
     pub open: bool,
     link: Option<Entity<InputState>>,

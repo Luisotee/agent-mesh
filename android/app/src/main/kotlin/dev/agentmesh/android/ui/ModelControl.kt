@@ -230,7 +230,7 @@ internal fun ModelSheet(
     var other by remember { mutableStateOf("") }
     val reduced = LocalReducedMotion.current
     // What can start here first, in the usual order.
-    val shown = clis?.sortedBy { offAction(it) != null }
+    val shown = clis?.sortedBy { it.unavailable.isNotEmpty() }
     val open = shown?.firstOrNull { it.kind == page }?.takeIf { shown.size > 1 }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("model-sheet"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
