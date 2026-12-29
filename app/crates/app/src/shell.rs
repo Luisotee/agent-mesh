@@ -44,6 +44,7 @@ use crate::projects;
 use crate::rail;
 use crate::rewind::{GoBack, Rewinds};
 use crate::right::{self, Panel, Side};
+use crate::setup;
 use crate::shelf::{self, Grouping, Naming};
 use crate::sidebar;
 use crate::slash::Slash;
@@ -169,6 +170,8 @@ pub struct Shell {
     /// The forms MCP servers ask for, by prompt.
     pub(crate) forms: HashMap<String, Form>,
     pub(crate) picker: Picker,
+    /// What the card of a computer that lacks something remembers.
+    pub(crate) setup: setup::Card,
     pub(crate) terminal: Option<Entity<TerminalPane>>,
     /// The right sidebar: which panel this device has open, what it reads while open, and its terminal.
     pub(crate) panel: Option<Panel>,
@@ -325,6 +328,7 @@ impl Shell {
             dictation: Dictation::default(),
             local: Local::default(),
             welcome: None,
+            setup: setup::Card::default(),
             suggestion: Suggestion::default(),
             going_back: None,
             rewinds: Rewinds::default(),

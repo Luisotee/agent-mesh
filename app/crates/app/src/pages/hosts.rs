@@ -23,6 +23,7 @@ use gpui_kit::*;
 use super::kit::{self, Field, FormSpec, Load, Row};
 use super::{Ctx, Screen, empty, page};
 use crate::parts;
+use crate::phone;
 use crate::shell::{Page, Shell};
 use crate::theme::{MONO, Rail};
 use agent_mesh_client::t;
@@ -46,7 +47,7 @@ pub struct View {
     no_tailnet: bool,
 }
 
-fn is_local(state: &HostState) -> bool {
+pub(crate) fn is_local(state: &HostState) -> bool {
     state.daemon.as_ref().and_then(|d| d.actor.as_ref()).is_some_and(|a| a.id == LOCAL_DEVICE)
 }
 
@@ -212,7 +213,7 @@ impl View {
         let shell = self.ctx.shell.clone();
         let form = FormSpec {
             title: t!("Add a host").into(),
-            about: t!("Make its link on the host: Hosts, Pair device, or mesh pair in a terminal."),
+            about: t!("Make its link on the host: Phone, or mesh pair in a terminal."),
             verb: t!("Continue"),
             fields: vec![Field::line("link", t!("Pairing link"), "").placeholder("agentmesh://pair?…"), Field::line("name", t!("Name"), "").placeholder(t!("The host's own name"))], // lang:ok: example pairing URI
         };
@@ -318,39 +319,6 @@ impl View {
     }
 
     // ── devices ─────────────────────────────────────────────────────────────────────────────────────────────────
-
-    fn pair_device(&self, host: &Host, window: &mut Window, cx: &mut Context<Self>) {
-        let state = host.state();
-        let tailnet = self.tailnet.value.as_ref().filter(|t| runs(t) && !t.direct_url.is_empty()).map(|t| t.direct_url.clone());
-        let mut ways = vec![("", t!("Automatic"))];
-        if tailnet.is_some() {
-            ways.push(("tailnet", t!("Tailscale")));
-        }
-        ways.push(("address", t!("Address")));
-        let mut fields = vec![
-            Field::line("name", t!("Name"), "").placeholder(t!("Its own name when empty")),
-            Field::segments("ttl", t!("Link lasts"), &[("600", t!("10 min")), ("3600", t!("1 hour")), ("86400", t!("24 hours"))], "600"),
-            Field::segments("way", t!("Reached through"), &ways, ""),
-            Field::line("address", t!("This host's address"), "").placeholder("https://192.168.1.5:9443").when(|v| v.raw("way") == "address"),
-            Field::switch("read_only", t!("Only look, not act"), false),
-        ];
-        if !can(&state, "relay") && !can(&state, "tls") && tailnet.is_none() {
-            fields.insert(0, Field::note(t!("Other machines can't reach this host yet: turn Tailscale on, or start meshd with --listen or a relay.")));
-        }
-        let (api, of) = (host.api().clone(), host.clone());
-        let save = move |v: &kit::Values| {
-            let direct_url = match v.raw("way") {
-                "tailnet" => tailnet.clone().unwrap_or_default(),
-                "address" if v.text("address").is_empty() => return Err(t!("Enter the address.").into()),
-                "address" => v.text("address"),
-                _ => String::new(),
-            };
-            let request = CreatePairingRequest { name: v.text("name"), read_only: v.on("read_only"), ttl_seconds: v.raw("ttl").parse().unwrap_or(600), direct_url, ..Default::default() };
-            kit::sent(api.create_pairing(request))
-        };
-        let form = FormSpec { title: t!("Pair a device").into(), about: "", verb: t!("Make link"), fields };
-        kit::open_form(form, window, cx, save, move |made, window, cx| Shown::pairing(&of, made, window, cx));
-    }
 
     fn device(&self, i: usize, d: &Device, host: &Host, cx: &mut Context<Self>) -> AnyElement {
         let icon = match d.class() {
@@ -494,10 +462,10 @@ impl View {
         let ready = state.connection == Connection::Ready;
         let local = is_local(&state);
         let mut actions = Vec::new();
-        if ready && local {
-            let h = host.clone();
+        if phone::is_offered(&state) {
+            let (h, client) = (host.clone(), self.ctx.client.clone());
             actions.push(
-                kit::main_button("pair", t!("Pair device…"), Some(IconName::Smartphone), cx).on_click(cx.listener(move |this, _, window, cx| this.pair_device(&h, window, cx))).into_any_element(),
+                kit::main_button("pair", t!("Phone\u{2026}"), Some(IconName::Smartphone), cx).on_click(move |_, window, cx| phone::open(client.clone(), h.clone(), window, cx)).into_any_element(),
             );
         }
         let (h, me, fixed) = (host.clone(), cx.weak_entity(), self.ctx.client.is_fixed());
@@ -613,7 +581,7 @@ fn show_code(host: &Host, window: &mut Window, cx: &mut App) {
     let fields = own_relay(host).into_iter().chain([Field::switch("read_only", t!("Only look, not act"), false)]).collect();
     let form = FormSpec { title: t!("Sign in a browser").into(), about: t!("It gets this app's access, until you revoke it."), verb: t!("Show code"), fields };
     let save = move |v: &kit::Values| kit::sent(api.pair_browser(PairBrowserRequest { read_only: v.on("read_only"), ..Default::default() }));
-    kit::open_form(form, window, cx, save, move |shown, window, cx| Shown::browser(&of, shown, window, cx));
+    kit::open_form(form, window, cx, save, move |made, window, cx| Shown::of_browser(&of, made).open(t!("Browser code"), window, cx));
 }
 
 fn approve_code(host: &Host, window: &mut Window, cx: &mut App) {
@@ -636,7 +604,7 @@ fn approve_code(host: &Host, window: &mut Window, cx: &mut App) {
 // ── a link or a code to use elsewhere ───────────────────────────────────────────────────────────────────────────────
 
 /// A pairing link, or a browser's code, until it is used or expires.
-struct Shown {
+pub(crate) struct Shown {
     host: Host,
     /// What the QR code holds; empty for a code without a page.
     link: String,
@@ -647,15 +615,18 @@ struct Shown {
 }
 
 impl Shown {
-    fn pairing(host: &Host, made: CreatePairingResponse, window: &mut Window, cx: &mut App) {
+    pub(crate) fn of_pairing(host: &Host, made: CreatePairingResponse) -> Self {
         let known = host.state().devices.iter().flat_map(|d| d.iter()).map(|d| d.id.clone()).collect();
-        let shown = Self { host: host.clone(), link: made.uri, code: String::new(), expires: made.expires_at, pairing: Some((made.pairing_id, known)) };
-        shown.open(t!("Pairing link"), window, cx);
+        Self { host: host.clone(), link: made.uri, code: String::new(), expires: made.expires_at, pairing: Some((made.pairing_id, known)) }
     }
 
-    fn browser(host: &Host, made: PairBrowserResponse, window: &mut Window, cx: &mut App) {
-        let shown = Self { host: host.clone(), link: made.url, code: made.code, expires: made.expires_at, pairing: None };
-        shown.open(t!("Browser code"), window, cx);
+    pub(crate) fn of_browser(host: &Host, made: PairBrowserResponse) -> Self {
+        Self { host: host.clone(), link: made.url, code: made.code, expires: made.expires_at, pairing: None }
+    }
+
+    /// A link made by `mesh pair` in a WSL distro: who used it isn't told to this app.
+    pub(crate) fn of_link(host: &Host, link: String, expires: Timestamp) -> Self {
+        Self { host: host.clone(), link, code: String::new(), expires: Some(expires), pairing: None }
     }
 
     fn open(self, title: &'static str, window: &mut Window, cx: &mut App) {
@@ -668,7 +639,7 @@ impl Shown {
     }
 
     /// The name of the device that used the link, once it did.
-    fn used_by(&self) -> Option<String> {
+    pub(crate) fn used_by(&self) -> Option<String> {
         let (pairing, known) = self.pairing.as_ref()?;
         let state = self.host.state();
         let fresh: Vec<&Device> = state.devices.iter().flat_map(|d| d.iter()).filter(|d| !known.contains(&d.id)).collect();
@@ -682,10 +653,13 @@ impl Shown {
         let now = self.host.state().host_now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs();
         u64::try_from(millis(self.expires) / 1000).unwrap_or(0).saturating_sub(now)
     }
-}
 
-impl Render for Shown {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn is_expired(&self) -> bool {
+        self.expires.is_some() && self.left() == 0
+    }
+
+    /// The QR code with its link to copy, or what became of it.
+    pub(crate) fn body(&self, cx: &App) -> Div {
         let rail = Rail::of(cx);
         let body = v_flex().w_full().items_center().gap(px(16.));
         if let Some(name) = self.used_by() {
@@ -695,13 +669,13 @@ impl Render for Shown {
                 t!("Paired: {name}", name = name)
             }));
         }
-        let left = self.left();
-        if self.expires.is_some() && left == 0 {
-            return body.py(px(20.)).child(parts::icon(IconName::Clock, 40.).text_color(rail.muted)).child(t!("Expired: make another one"));
+        if self.is_expired() {
+            return body.py(px(20.)).child(parts::icon(IconName::Clock, 40.).text_color(rail.muted)).child(t!("This code expired"));
         }
+        let left = self.left();
         let copied = if self.link.is_empty() { &self.code } else { &self.link };
         let time = if left >= 3600 { t!("{h} h {m} min", h = left / 3600, m = left / 60 % 60) } else { format!("{}:{:02}", left / 60, left % 60) };
-        body.when(!self.link.is_empty(), |el| el.child(qr_code(&self.link, 260.)))
+        body.when(!self.link.is_empty(), |el| el.child(qr_code(&self.link, 240.)))
             .when(!self.code.is_empty(), |el| el.child(div().font_family(MONO).text_size(px(20.)).child(self.code.clone())))
             .child(
                 h_flex()
@@ -720,8 +694,14 @@ impl Render for Shown {
     }
 }
 
+impl Render for Shown {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.body(cx)
+    }
+}
+
 /// Text as a QR code, dark on light whatever the theme: a camera needs it so.
-fn qr_code(text: &str, size: f32) -> AnyElement {
+pub(crate) fn qr_code(text: &str, size: f32) -> AnyElement {
     let Ok(code) = qrcodegen::QrCode::encode_text(text, qrcodegen::QrCodeEcc::Medium) else {
         return div().into_any_element();
     };

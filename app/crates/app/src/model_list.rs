@@ -5,8 +5,9 @@
 use crate::parts::Tip as _;
 use std::collections::HashMap;
 
-use agent_mesh_client::HostState;
 use agent_mesh_client::models::{Vendor, choices, refusal_word};
+use agent_mesh_client::proto::SetupStep;
+use agent_mesh_client::{HostState, is_web_link, setup as machine};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Enter, Input, MoveDown, MoveUp};
 use gpui_kit::component::{h_flex, v_flex};
@@ -17,6 +18,7 @@ use crate::look;
 use crate::pages::Screen;
 use crate::parts;
 use crate::picker::Target;
+use crate::setup;
 use crate::shell::Shell;
 use crate::theme::Rail;
 use agent_mesh_client::{en, lang, t, tn};
@@ -105,7 +107,7 @@ fn sources(state: &HostState, clis: &[agent_mesh_client::proto::CliModels], kind
             continue;
         }
         if why.contains("not logged in") {
-            absent.push((cli.kind.clone(), (en!("Not logged in"), en!("Log in"))));
+            absent.push((cli.kind.clone(), (en!("Not signed in"), en!("Sign in"))));
             continue;
         }
         for pool in cli.pools {
@@ -512,6 +514,7 @@ fn heading(me: &Entity<Shell>, source: Option<&Source>, picked: &HashMap<String,
 fn off_row(me: &Entity<Shell>, source: &Source, rail: &Rail, cx: &App) -> AnyElement {
     let Some((what, action)) = source.off else { return div().into_any_element() };
     let (me, name) = (me.clone(), source.name.clone());
+    let kind = source.clis.first().cloned().unwrap_or_default();
     h_flex()
         .w_full()
         .flex_none()
@@ -522,10 +525,21 @@ fn off_row(me: &Entity<Shell>, source: &Source, rail: &Rail, cx: &App) -> AnyEle
         .child(div().flex_1().text_size(px(13.5)).text_color(rail.muted).child(lang::tr(what).into_owned()))
         .child(
             parts::plain(SharedString::from(format!("off-{name}")), 8., Some(rail.soft), cx)
-                .accessibility_label(SharedString::from(if action == "Install" { t!("Install {name}", name = name) } else { t!("Log in {name}", name = name) }))
+                .accessibility_label(SharedString::from(if action == "Install" { t!("Install {name}", name = name) } else { t!("Sign in to {name}", name = name) }))
                 .on_click(move |_, window, cx| {
                     me.update(cx, |this, cx| {
                         this.picker.open = None;
+                        // The host runs the vendor's command itself: with no usable CLI there is no agent to ask.
+                        if let Some(slot) = this.slot()
+                            && let Some(daemon) = machine::of(&slot.state)
+                        {
+                            let cli = daemon.cli_info.iter().find(|c| c.kind == kind);
+                            match cli.filter(|c| action == "Install" && c.install_command.is_empty() && is_web_link(&c.install_url)) {
+                                Some(cli) => cx.open_url(&cli.install_url),
+                                None => setup::open(&slot.host, &kind, if action == "Install" { SetupStep::Install } else { SetupStep::Login }, window, cx),
+                            }
+                            return;
+                        }
                         this.open_operator(window, cx);
                         this.ask_operator(/* lang:ok read by the agent */ format!("{action} {name} on this computer."), window, cx);
                     });

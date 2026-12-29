@@ -7,7 +7,7 @@ mod agent;
 mod earlier;
 mod guidance;
 mod history;
-mod hosts;
+pub(crate) mod hosts;
 pub mod kit;
 mod knowledge;
 mod lead;

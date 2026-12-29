@@ -291,7 +291,7 @@ fn relay_refusal(line: &str) -> Error {
     let message = t!("the relay says: {text}", text = text);
     match code {
         "offline" | "timeout" | "unavailable" | "busy" => Error::unreachable(message),
-        "auth" => Error::refused(message),
+        "auth" => Error::new(Code::PermissionDenied, message),
         _ => Error::unreachable(message),
     }
 }

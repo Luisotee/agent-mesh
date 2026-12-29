@@ -8,10 +8,10 @@ use std::collections::BTreeMap;
 
 use agent_mesh_client::json::to_value;
 use agent_mesh_client::lists::{LOOKS, SHOWN};
-use agent_mesh_client::proto::{ActorClass, CliLogin, ListProjectsRequest, SetSettingRequest};
+use agent_mesh_client::proto::{ActorClass, CliLogin, ListProjectsRequest, SetSettingRequest, SetupStep};
 use agent_mesh_client::state::Connection;
 use agent_mesh_client::words::repo_name;
-use agent_mesh_client::{Host, HostState};
+use agent_mesh_client::{Host, HostState, setup as machine};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
@@ -25,6 +25,8 @@ use crate::model_list::{cli_title, mark_of};
 use crate::pages::Screen;
 use crate::pages::kit;
 use crate::parts::{self, Avatar};
+use crate::phone;
+use crate::setup;
 use crate::shell::Shell;
 use crate::theme::{self, Rail};
 use agent_mesh_client::{t, tn};
@@ -36,6 +38,10 @@ const TRAINING: &str = "models.training";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Step {
+    /// The computer lacks Git or a signed-in coding agent.
+    Ready,
+    /// The way to the phone, where this app can make one.
+    Phone,
     Repos,
     Mode,
     Training,
@@ -93,6 +99,11 @@ fn says(text: impl Into<SharedString>, rail: &Rail) -> Div {
         .child(div().flex_1().min_w_0().text_size(px(15.)).line_height(px(23.)).child(text.into()))
 }
 
+/// The first start's column, scrolled.
+pub(crate) fn page(id: &'static str, content: Div) -> AnyElement {
+    v_flex().id(id).flex_1().min_h_0().w_full().overflow_y_scroll().items_center().px(px(28.)).py(px(28.)).child(content).into_any_element()
+}
+
 /// The frame of the open question.
 fn card(rail: &Rail) -> Div {
     v_flex().ml(px(44.)).p(px(14.)).gap(px(12.)).rounded(px(16.)).bg(rail.needbg).border(px(1.5)).border_color(rail.need)
@@ -121,9 +132,10 @@ impl Shell {
             }
             _ => {}
         });
+        let step = if machine::is_needed(&self.state().clone()) { Step::Ready } else { self.after_ready() };
         self.welcome = Some(Welcome {
             host: host.id().to_owned(),
-            step: Step::Repos,
+            step,
             said: Vec::new(),
             repos: None,
             error: String::new(),
@@ -133,7 +145,27 @@ impl Shell {
             busy: false,
             _keys: keys,
         });
-        self.look_for_repos(cx);
+        if step != Step::Ready {
+            self.look_for_repos(cx);
+        }
+    }
+
+    /// The question after the computer is ready.
+    fn after_ready(&self) -> Step {
+        // A WSL distro of this computer is found a moment after its host: the step waits for it.
+        if phone::is_offered(self.state()) || self.slot().is_some_and(|s| s.host.info().here) { Step::Phone } else { Step::Repos }
+    }
+
+    /// Goes past a step that is no question of the Operator's: the card, or the phone.
+    fn go_on(&mut self, next: Step, cx: &mut Context<Self>) {
+        if let Some(w) = &mut self.welcome {
+            w.step = next;
+            // The repos are looked for once git may be there.
+            if w.repos.is_none() {
+                self.look_for_repos(cx);
+            }
+        }
+        cx.notify();
     }
 
     fn look_for_repos(&mut self, cx: &mut Context<Self>) {
@@ -267,7 +299,7 @@ impl Shell {
             w.said.push((false, answer.to_owned()));
         }
         w.step = next;
-        if next != Step::Repos {
+        if !matches!(next, Step::Ready | Step::Phone | Step::Repos) {
             let mut welcomed: Vec<String> = self.client.store().get(DONE).unwrap_or_default();
             if !welcomed.contains(&w.host) {
                 welcomed.push(w.host.clone());
@@ -328,14 +360,21 @@ impl Shell {
         }
         // Work started some other way since: there is nothing to welcome to, unless the user is at it.
         let begun = has_projects(self.state());
-        self.welcome.take_if(|w| begun && w.step == Step::Repos && w.picked.is_empty() && !w.busy);
+        self.welcome.take_if(|w| begun && matches!(w.step, Step::Ready | Step::Phone | Step::Repos) && w.picked.is_empty() && !w.busy);
         if self.welcome.is_none() && self.first_start() {
             self.start_welcome(window, cx);
         }
         let rail = Rail::of(cx);
         let state = self.state().clone();
+        let step = self.welcome.as_ref()?.step;
+        if step == Step::Ready {
+            // Nothing else is asked until agents can run here: one thing on the screen.
+            return Some(self.render_ready(&state, cx));
+        }
         let w = self.welcome.as_ref()?;
         let question = match w.step {
+            Step::Ready => None,
+            Step::Phone => Some(self.render_phone_step(cx)),
             Step::Repos => Some(self.render_repos(w, cx)),
             Step::Mode => {
                 let at = state.setting(MODE).and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
@@ -361,8 +400,44 @@ impl Shell {
             .iter()
             .enumerate()
             .map(|(i, (mine, text))| if *mine { user_bubble(&format!("welcome-{i}"), text, 0, None, None, None, &rail).into_any_element() } else { says(text.clone(), &rail).into_any_element() });
-        let thread = v_flex().w_full().max_w(px(COLUMN)).gap(px(16.)).children(opening).child(says(asks, &rail)).children(said).children(question);
-        Some(v_flex().id("welcome").flex_1().min_h_0().w_full().overflow_y_scroll().items_center().px(px(28.)).py(px(28.)).child(thread).into_any_element())
+        let asks = (w.step != Step::Phone).then(|| says(asks, &rail));
+        let thread = v_flex().w_full().max_w(px(COLUMN)).gap(px(16.)).children(opening).children(asks).children(said).children(question);
+        Some(page("welcome", thread))
+    }
+
+    /// The card of what this computer lacks, as the first thing of the first start.
+    fn render_ready(&mut self, state: &HostState, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let next = self.after_ready();
+        let Some((host, daemon)) = self.welcome_host().zip(machine::of(state)) else { return div().into_any_element() };
+        let footer = if machine::is_ready(daemon) {
+            kit::main_button("setup-continue", t!("Continue"), None, cx).on_click(cx.listener(move |this, _, _, cx| this.go_on(next, cx)))
+        } else {
+            let at = host.id().to_owned();
+            kit::button("setup-skip", t!("Skip for now"), None, cx).on_click(cx.listener(move |this, _, _, cx| {
+                this.setup.skipped = Some(at.clone());
+                this.go_on(next, cx);
+            }))
+        };
+        let what = says(t!("Welcome to agent-mesh. It runs coding agents on this computer, and you follow and answer them here or from your phone."), &rail);
+        let card = self.render_setup_card(&host, daemon, footer.into_any_element(), cx);
+        page("welcome", v_flex().w_full().max_w(px(COLUMN)).gap(px(22.)).child(what).child(card))
+    }
+
+    fn render_phone_step(&self, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let set_up = kit::main_button("welcome-phone", t!("Set up my phone\u{2026}"), Some(IconName::Smartphone), cx).on_click(cx.listener(|this, _, window, cx| {
+            let Some(host) = this.welcome_host() else { return };
+            phone::open(this.client.clone(), host, window, cx);
+            this.go_on(Step::Repos, cx);
+        }));
+        let set_up = kit::off(set_up, !phone::is_offered(self.state()));
+        let skip = kit::button("welcome-no-phone", t!("Not now"), None, cx).on_click(cx.listener(|this, _, _, cx| this.go_on(Step::Repos, cx)));
+        v_flex()
+            .gap(px(16.))
+            .child(says(t!("Do you want to use it from your phone too? You can follow your agents and answer them from anywhere."), &rail))
+            .child(card(&rail).child(h_flex().gap(px(8.)).child(set_up).child(skip)))
+            .into_any_element()
     }
 
     /// The CLIs of the host, each with whether it is signed in.
@@ -378,6 +453,7 @@ impl Shell {
         let chips = clis.into_iter().map(|(kind, login)| {
             let name = cli_title(&kind).to_owned();
             let out = login == CliLogin::Out;
+            let at = kind.clone();
             let chip = h_flex()
                 .h(px(36.))
                 .px(px(13.))
@@ -392,7 +468,10 @@ impl Shell {
             if out {
                 parts::plain(SharedString::from(format!("cli-{kind}")), 11., Some(rail.soft), cx)
                     .accessibility_label(SharedString::from(t!("Sign in to {name}", name = name)))
-                    .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Accounts, window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| match this.slot().filter(|s| machine::of(&s.state).is_some()) {
+                        Some(slot) => setup::open(&slot.host, &at, SetupStep::Login, window, cx),
+                        None => this.open_screen(Screen::Accounts, window, cx),
+                    }))
                     .child(chip)
                     .into_any_element()
             } else {
