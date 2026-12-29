@@ -273,7 +273,6 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         },
         pair = { nav.navigate(Routes.PAIR) }, addHost = { nav.navigate(Routes.ADD) },
     )
-    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     // A CLI that is missing or signed out is installed or signed in from any model sheet: by the host itself, else (an
     // older one) by asking its Operator.
     val fixCli: (dev.agentmesh.android.HostRuntime, CliFix) -> Unit = fix@{ rt, (kind, step, request) ->
@@ -282,7 +281,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             val cli = daemon?.cliInfoList?.firstOrNull { it.kind == kind }
             // A CLI with no command for that system has its vendor's page.
             if (step == SetupStepName.Install && cli != null && cli.installCommand.isEmpty()) {
-                if (cli.installUrl.startsWith("https://")) uri.openUri(cli.installUrl)
+                openWebPage(context, cli.installUrl)
             } else nav.navigate(Routes.setup(rt.hostId, kind, step)) { launchSingleTop = true }
             return@fix
         }

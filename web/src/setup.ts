@@ -1,7 +1,9 @@
 import { createStore } from 'zustand/vanilla'
 import { CliLogin, type CliInfo, type HelloResponse } from '@/gen/agentmesh/v1/mesh_pb'
 import type { PlatformApi } from '../shared/api'
+import type { Setting } from './gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from './model'
+import { jsonOf } from './prefs'
 
 /** What a computer still lacks before an agent can run on it, and the install or sign-in that is open. */
 
@@ -11,6 +13,12 @@ export const GIT = 'git'
 // lang:ok: product names
 const PRODUCTS: Record<string, string> = { git: 'Git', claude: 'Claude Code', agy: 'Antigravity', opencode: 'OpenCode', copilot: 'GitHub Copilot', codex: 'Codex', cursor: 'Grok Build' }
 const ORDER = ['claude', 'agy', 'opencode', 'copilot', 'codex', 'cursor']
+
+/** The CLIs a host turned off, from its settings (`agents.kinds_off`). */
+export function kindsOff(settings: Record<string, Setting | undefined>): string[] {
+  const v = jsonOf(settings['agents.kinds_off'])
+  return Array.isArray(v) ? (v as string[]) : []
+}
 
 /** The name a CLI (or git) is installed under. */
 export const productName = (kind: string): string => PRODUCTS[kind] ?? kind

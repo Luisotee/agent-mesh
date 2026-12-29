@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { kindsOff } from '@/setup'
 import { setMode, setPace } from '@/actions'
 import { cliChoices, cliName, cliUnavailable, firstUsableCli } from '@/cli'
 import { accountName } from '@/accounts'
@@ -37,8 +38,7 @@ function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pi
   const up = useHostState(host, (s) => s.conn.kind === 'ready')
   useEffect(() => void (up && load()), [up, load])
   const choices = useMemo(() => cliChoices(settings, daemon), [settings, daemon])
-  const off = jsonOf(settings['agents.kinds_off'])
-  const auto = firstUsableCli(choices, Array.isArray(off) ? (off as string[]) : []) ?? ''
+  const auto = firstUsableCli(choices, kindsOff(settings)) ?? ''
   const kind = pick.kind || auto
   const cli = clis.find((c) => c.kind === kind)
   const why = choices.find((c) => c.kind === kind)

@@ -11,8 +11,7 @@ import { t, tr } from '@/lang'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { refusal } from '@/models'
-import { jsonOf } from '@/prefs'
-import { GIT, openSetup, productName, setupOf, setupStore, type SetupStepName } from '@/setup'
+import { GIT, kindsOff, openSetup, productName, setupOf, setupStore, type SetupStepName } from '@/setup'
 import { useReadOnly } from './pages/kit'
 import { Action } from './parts/bits'
 
@@ -21,7 +20,7 @@ const TerminalView = lazy(() => import('@/components/terminal-view').then((m) =>
 /** The host's setup state and whether its card is on screen: while something is missing, and until Continue after it. */
 export function useSetupCard(host: HostRuntime) {
   const daemon = useHostState(host, (s) => s.daemon)
-  const off = useHostState(host, (s) => JSON.stringify(jsonOf(s.settings['agents.kinds_off']) ?? []))
+  const off = useHostState(host, (s) => JSON.stringify(kindsOff(s.settings)))
   const id = host.info.id
   const skipped = useStore(setupStore, (s) => !!s.skipped[id])
   const seen = useStore(setupStore, (s) => !!s.seen[id])
@@ -132,6 +131,7 @@ function Running({ host, kind, step, onClose }: { host: HostRuntime; kind: strin
     ? (cli?.login === CliLogin.IN && !term.wasIn) || (exit === 0 && cli?.login !== CliLogin.OUT)
     : kind === GIT ? !daemon.gitMissing : !!cli?.installed)
   const name = productName(kind)
+  const signInNext = done && step === 'install' && cli?.login === CliLogin.OUT
 
   useEffect(() => {
     if (!term || done || late) return
@@ -179,7 +179,7 @@ function Running({ host, kind, step, onClose }: { host: HostRuntime; kind: strin
   return (
     <>
       {!done && !failed && <code className="font-mono text-[12.5px] break-all text-muted-foreground">{term.command}</code>}
-      {done && <p role="status" className="flex items-center gap-2 text-[15px] font-bold transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none"><Check aria-hidden className="size-5 text-state-done" />{step === 'login' || cli?.login !== CliLogin.OUT && kind !== GIT ? t('{name} is ready', { name }) : t('{name} is installed', { name })}</p>}
+      {done && <p role="status" className="flex items-center gap-2 text-[15px] font-bold transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none"><Check aria-hidden className="size-5 text-state-done" />{step === 'install' && (signInNext || kind === GIT) ? t('{name} is installed', { name }) : t('{name} is ready', { name })}</p>}
       {failed && <p role="alert" className="text-sm font-semibold text-needtx">{step === 'login' ? t('{name} is still not signed in. The terminal says why.', { name }) : t('{name} is still not installed. The terminal says why.', { name })}</p>}
       {!done && /^https:\/\//.test(term.url) && <Action fill="accent" className="self-start" onClick={() => app.api.openExternal(term.url)}>{t('Open the sign-in page')}</Action>}
       {/* Kept once it has ended: what it printed is why it failed. */}
@@ -187,9 +187,9 @@ function Running({ host, kind, step, onClose }: { host: HostRuntime; kind: strin
         <Suspense fallback={<Skeleton className="m-2 h-40 rounded-xl" />}><TerminalView key={term.id} host={host} loginId={term.id} active onEnd={setExit} /></Suspense>
       </div>
       <div className="flex justify-end gap-2">
-        <Action fill={done && !(step === 'install' && cli?.login === CliLogin.OUT) ? 'accent' : 'soft'} onClick={onClose}>{t('Close')}</Action>
+        <Action fill={done && !signInNext ? 'accent' : 'soft'} onClick={onClose}>{t('Close')}</Action>
         {failed && <Action fill="accent" disabled={busy} onClick={() => void start()}>{t('Try again')}</Action>}
-        {done && step === 'install' && cli?.login === CliLogin.OUT && <Action fill="accent" onClick={() => setupStore.setState({ run: { hostId: host.info.id, kind, step: 'login' } })}>{t('Sign in')}</Action>}
+        {signInNext && <Action fill="accent" onClick={() => setupStore.setState({ run: { hostId: host.info.id, kind, step: 'login' } })}>{t('Sign in')}</Action>}
       </div>
     </>
   )

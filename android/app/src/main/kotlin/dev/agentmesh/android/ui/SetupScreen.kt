@@ -1,6 +1,7 @@
 package dev.agentmesh.android.ui
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -45,6 +46,17 @@ import dev.agentmesh.gen.agentmesh.v1.SetupStep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Opens a web page a host named (a sign-in, a vendor's install page), never another scheme: it may come off a CLI's screen. */
+internal fun openWebPage(context: Context, url: String) {
+    val link = Uri.parse(url)
+    if (link.scheme != "https") return
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        // No browser: the address is on screen to copy.
+    }
+}
 
 /**
  * One install or sign-in on the host: the command first, then its terminal until the host says it came true
@@ -105,18 +117,6 @@ fun SetupScreen(runtime: HostRuntime, hostName: String, kind: String, step: Setu
         }
     }
 
-    fun openSignIn() {
-        // The URL comes from the CLI's screen: only a web sign-in is opened, never another scheme.
-        val link = Uri.parse(url)
-        if (link.scheme == "https") {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: ActivityNotFoundException) {
-                // No browser: the terminal shows the address to copy.
-            }
-        }
-    }
-
     Scaffold(topBar = { PageBar(if (install) t("Install {name}", "name" to name) else t("Sign in to {name}", "name" to name), onBack) }) { pad ->
         Column(Modifier.inScaffold(pad).fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -144,7 +144,7 @@ fun SetupScreen(runtime: HostRuntime, hostName: String, kind: String, step: Setu
                     Text(if (install) t("{name} is still not installed. The terminal says why.", "name" to name) else t("{name} is still not signed in. The terminal says why.", "name" to name), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
                     Button(onClick = ::start, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(t("Try again")) }
                 }
-                if (!done && !failed && url.startsWith("https://")) Button(onClick = ::openSignIn, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("setup-open-url")) { Text(t("Open the sign-in page")) }
+                if (!done && !failed && url.startsWith("https://")) Button(onClick = { openWebPage(context, url) }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("setup-open-url")) { Text(t("Open the sign-in page")) }
                 if (done || failed) TextButton(onClick = onBack, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("setup-close")) { Text(t("Close")) }
             }
             // Kept once it has ended without coming true: what it printed is why.

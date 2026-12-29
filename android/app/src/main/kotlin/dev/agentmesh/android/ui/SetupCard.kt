@@ -27,7 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
@@ -72,7 +72,7 @@ fun SetupCard(runtime: HostRuntime, hostName: String, setup: Setup, onRun: (kind
     val id = runtime.hostId
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val readOnly = isReadOnlyDevice(state)
-    val uri = LocalUriHandler.current
+    val context = LocalContext.current
     var others by rememberSaveable(id) { mutableStateOf(false) }
     val installed = setup.clis.filter { it.installed }
     val missing = setup.clis.filter { !it.installed }
@@ -98,7 +98,7 @@ fun SetupCard(runtime: HostRuntime, hostName: String, setup: Setup, onRun: (kind
             else if (!c.installed) {
                 // A CLI with no command for that system has its vendor's page.
                 if (c.installCommand.isNotEmpty()) Act(c.kind, t("Install")) { onRun(c.kind, SetupStepName.Install) }
-                else Act(c.kind, t("Open install page")) { if (c.installUrl.startsWith("https://")) uri.openUri(c.installUrl) }
+                else Act(c.kind, t("Open install page")) { openWebPage(context, c.installUrl) }
             }
         }
     }
