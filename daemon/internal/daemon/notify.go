@@ -123,7 +123,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 					return
 				}
 				if asks := d.perms.asks(id); asks != "" { // the card may have come after the state did
-					n.Body = asks
+					n.Body, n.Tab = asks, notice.TabChat
 					p.announce(ctx, e, n)
 					return
 				}

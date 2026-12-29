@@ -138,8 +138,12 @@ func (d *Daemon) lastFree(r store.Reader, a *v1.Agent, alone bool) (pickOn, bool
 	if off, _ := d.kindFiltered(r, a.Kind, "plan"); off {
 		return pickOn{}, false
 	}
-	// A chain the user wrote is all they want tried.
-	if chain, err := d.Setting(r, "tiers."+a.Kind+"."+orDefault(phaseRoute(a), "strong")+".model"); err != nil || len(chain.([]any)) > 0 {
+	// A chain the user wrote, or a profile of theirs, is all they want tried.
+	route := orDefault(phaseRoute(a), "strong")
+	if strings.HasPrefix(route, "@") {
+		return pickOn{}, false
+	}
+	if chain, err := d.Setting(r, "tiers."+a.Kind+"."+route+".model"); err != nil || len(chain.([]any)) > 0 {
 		return pickOn{}, false
 	}
 	bare, recording, now := rootLimitOf(r, a.Id).Bare, d.recordingRun(r, a.RunId), d.now()
