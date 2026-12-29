@@ -1,5 +1,7 @@
 package dev.agentmesh.android.ui.home
 
+import dev.agentmesh.android.ui.SetupCard
+import dev.agentmesh.android.ui.rememberSetup
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.selected
@@ -377,6 +379,11 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
     OlderRuns(model, open)
     val starts = model.hosts.flatMap { h -> h.starts.map { h to it } }
     val list = rememberLitList(LeadLightsState.LEADS)
+    // What a computer still lacks comes first: with nothing to run an agent on, its card is the one thing to do here.
+    val runtimes by LocalContainer.current.runtimes.collectAsStateWithLifecycleCompat()
+    val setups = model.hosts.filter { it.up }.mapNotNull { h -> runtimes[h.hostId]?.let { rt -> key(h.hostId) { rememberSetup(rt) }?.let { Triple(h, rt, it) } } }
+    val unready = setups.filter { it.third.blocked }.map { it.first.hostId }.toSet()
+    val startable = model.writable.filter { it.hostId !in unready }
     Page(
         rail.page, squareStart = firstOpen,
         foot = {
@@ -386,15 +393,18 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
                 Box { FootButton(Lucide.Ellipsis, t("More"), "leads-more", open); NeedCount(model.tabs.operators.values.sumOf { it.asks }, Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp)) }
             }
             Box(Modifier.weight(1f))
-            if (model.writable.isNotEmpty()) WithMenu({ d -> model.writable.forEach { h -> MenuItem(t("On {host}", "host" to h.name), tag = "new-lead-${h.name}") { d(); a.newLead(h.hostId, "", "") } } }) { open ->
-                NewLead(rail.drawn, MaterialTheme.colorScheme.background) { model.writable.singleOrNull()?.let { a.newLead(it.hostId, "", "") } ?: open() }
+            if (startable.isNotEmpty()) WithMenu({ d -> startable.forEach { h -> MenuItem(t("On {host}", "host" to h.name), tag = "new-lead-${h.name}") { d(); a.newLead(h.hostId, "", "") } } }) { open ->
+                NewLead(rail.drawn, MaterialTheme.colorScheme.background) { startable.singleOrNull()?.let { a.newLead(it.hostId, "", "") } ?: open() }
             }
         },
         list = list,
     ) {
+        items(setups, key = { "setup:${it.first.hostId}" }, contentType = { "setup" }) { (h, rt, setup) ->
+            SetupCard(rt, h.name, setup, { kind, step -> a.setup(h.hostId, kind, step) }, Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp))
+        }
         if (model.loading) item(key = "loading") { SkeletonRows(t("Loading the leads"), Modifier.padding(horizontal = 18.dp, vertical = 12.dp), rows = 6) }
         // With every host away the line above says so, and what runs there is not known.
-        else if (leads.isEmpty() && starts.isEmpty() && model.hosts.any { it.up }) item(key = "empty") { Text(t("No lead is running."), Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        else if (leads.isEmpty() && starts.isEmpty() && setups.isEmpty() && model.hosts.any { it.up }) item(key = "empty") { Text(t("No lead is running."), Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(starts, key = { "start:${it.second.id}" }, contentType = { "start" }) { (h, s) -> Box(motionItem()) { StartRow(s, if (model.many) h.name else "") { a.openStart(h.hostId, s.id) } } }
         items(leads, key = { it.second.key }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
         // The leads that are over, of every project: one with nothing else has no tab of its own.

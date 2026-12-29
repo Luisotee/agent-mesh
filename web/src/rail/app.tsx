@@ -41,6 +41,7 @@ import { AllLeads, AllProjects } from './shell/all'
 import { LeadsList, NewLeadButton, PhoneTabs } from './shell/phone'
 import { HostedSignIn, ServedSignIn } from './sign-in'
 import { PageAt } from './pages'
+import { SetupDialog } from './setup'
 import { Forms } from './pages/form'
 import { Rail, everyProject } from './shell/rail'
 import { PhoneTop, TitleBar } from './shell/title-bar'
@@ -98,6 +99,7 @@ function Shell({ opened, onOpenedDone }: { opened?: OpenedLink; onOpenedDone: ()
       <Frame layout={layout} />
       <ViewToasts />
       <LoginTerminalDialog />
+      <SetupDialog />
       <HandOverDialog />
     </>
   )

@@ -88,7 +88,7 @@ fun termSentence(s: TermState): String = when (s) {
  * It attaches while this tab shows and lets go when it doesn't.
  */
 @Composable
-fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modifier, shell: Boolean = false, phoneSized: Boolean = false, login: Boolean = false) {
+fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modifier, shell: Boolean = false, phoneSized: Boolean = false, login: Boolean = false, onEnd: (exitCode: Int) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val host by runtime.state.collectAsStateWithLifecycleCompat()
     // A relaunch reopens the agent in a new terminal: a view already open must attach to the new one, not keep the
@@ -120,6 +120,7 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
     }
     val state by client.state.collectAsStateWithLifecycleCompat()
     val typing by client.typing.collectAsStateWithLifecycleCompat()
+    LaunchedEffect(state) { (state as? TermState.Exited)?.let { onEnd(if (it.signal != 0) -1 else it.exitCode) } }
     // The size it was attached at is the view's then: a change after (and a view that was measured late) is sent once it types.
     LaunchedEffect(client, viewport, typing) {
         val v = viewport ?: return@LaunchedEffect

@@ -72,7 +72,11 @@ export function cliChoices(settings: Record<string, unknown>, daemon: { capabili
   return [...byKind.values()].sort((a, b) => rank(a.kind) - rank(b.kind) || a.kind.localeCompare(b.kind))
 }
 
-/** The first CLI that can start an agent here (installed, not known logged out), or undefined when none can. */
-export function firstUsableCli(choices: readonly CliStateInfo[]): string | undefined {
-  return choices.find((c) => !cliUnavailable(c))?.kind
+/**
+ * The first CLI that can start an agent here (installed, not known logged out), or undefined when none can. The ones the
+ * host turned off (`agents.kinds_off`) are passed over unless no other can.
+ */
+export function firstUsableCli(choices: readonly CliStateInfo[], off: readonly string[]): string | undefined {
+  const usable = choices.filter((c) => !cliUnavailable(c))
+  return (usable.find((c) => !off.includes(c.kind)) ?? usable[0])?.kind
 }

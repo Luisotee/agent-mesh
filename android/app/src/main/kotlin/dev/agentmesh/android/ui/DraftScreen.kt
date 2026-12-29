@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.derive.kindsOff
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.WindowInsets
 import dev.agentmesh.android.ui.chat.paceIcon
@@ -114,7 +115,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     val choices = remember(state.settings.keys, state.daemon) { cliChoices(state.settings.keys, state.daemon) }
     val kinds = choices.map { it.kind }
     val unavailable = remember(choices) { choices.mapNotNull { c -> cliUnavailable(c)?.let { c.kind to it } }.toMap() }
-    val firstUsable = firstUsableCli(choices)
+    val firstUsable = firstUsableCli(choices, kindsOff(state.settings["agents.kinds_off"]?.value))
     var kind by remember {
         // The spec's CLI when it can start here, else the first that can; none when none can (send stays off).
         mutableStateOf(spec.kind.takeIf { it.isNotEmpty() && it !in unavailable } ?: firstUsable.orEmpty())
@@ -270,7 +271,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     }
     if (picking) ModelSheet(
         title = t("Model"), note = "", clis = clis, kind = kind, model = model, effort = effort, automatic = true,
-        accounts = state.accounts, account = account, onOperator = askOperatorOn(runtime),
+        accounts = state.accounts, account = account, onFix = fixCliOn(runtime),
         enabled = true, error = "", offline = false,
         // A model of another CLI changes the CLI too, and what belonged to the old one (its account, its launch options) goes; the effort stays where the new model takes it.
         onModel = { k, m -> effort = keptEffort(clis?.firstOrNull { it.kind == k }, m, effort); if (k != kind) { kind = k; account = ""; launch = null }; model = m; picking = false },

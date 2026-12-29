@@ -4,7 +4,7 @@ import type { CSSProperties } from "react"
 import { Link } from "@/components/link"
 import { Button } from "@/components/ui/button"
 import { REPO } from "@/content"
-import { PAGES, currentLanguage, home, privacyOf, t } from "@/lang"
+import { PAGES, type SubPage, currentLanguage, pageOf, t } from "@/lang"
 import { cn } from "@/lib/utils"
 
 /** By each language's own name, in the order of the alphabets: Latin, then Greek, Cyrillic, Korean, Japanese and Chinese.
@@ -19,7 +19,7 @@ const APPS_FONT = ["vi", "ru", "uk", "bg"]
 
 /** The button and its list. The browser's popover opens and closes it (Escape, a click outside, focus back on the button),
  * with no script of the page; public/site/enter.js goes to the language picked. */
-export function LanguageMenu({ privacy }: { privacy?: boolean }) {
+export function LanguageMenu({ page }: { page?: SubPage }) {
   if (PAGES.length < 2) return null
   const current = currentLanguage()
   const rows = (columns: number) => Math.ceil(PAGES.length / columns)
@@ -50,7 +50,7 @@ export function LanguageMenu({ privacy }: { privacy?: boolean }) {
           {ordered().map(([tag, name]) => (
             <li key={tag}>
               <a
-                href={privacy ? privacyOf(tag) : home(tag)}
+                href={pageOf(page, tag)}
                 hrefLang={tag}
                 lang={tag}
                 data-language={tag}

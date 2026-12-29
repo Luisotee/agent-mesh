@@ -2,6 +2,7 @@ package dev.agentmesh.android.ui
 
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
+import dev.agentmesh.android.derive.SetupStepName
 import dev.agentmesh.android.derive.projectKey
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.tween
@@ -86,6 +87,8 @@ object Routes {
     const val ACCOUNTS = "host/{id}/accounts"
     /** An account's login terminal, started by `LoginAccount` (`LoginScreen`). */
     const val LOGIN = "host/{id}/login/{login}?url={url}"
+    /** Installs `kind` (a CLI or git) on the host, or signs it in: the command, then its terminal (`SetupScreen`). */
+    const val SETUP = "host/{id}/setup/{kind}/{step}"
     /** Every project, lead and agent by name. */
     const val SEARCH = "search"
     const val AGENT = "host/{id}/agent/{agent}?tab={tab}"
@@ -105,6 +108,7 @@ object Routes {
     fun knowledge(id: String) = "host/$id/knowledge"
     fun accounts(id: String) = "host/$id/accounts"
     fun login(id: String, login: String, url: String = "") = "host/$id/login/$login?url=${android.net.Uri.encode(url)}"
+    fun setup(id: String, kind: String, step: SetupStepName) = "host/$id/setup/$kind/${step.name}"
     fun shell(id: String, shell: String) = "host/$id/shell/$shell"
     fun agent(id: String, agent: String, tab: Tab = Tab.Chat) = "host/$id/agent/$agent?tab=${tab.name}"
     fun draft(d: DraftSpec): String {
@@ -256,6 +260,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             }
         },
         openShell = ::openShell,
+        setup = { h, kind, step -> nav.navigate(Routes.setup(h, kind, step)) { launchSingleTop = true } },
         // A terminal in the project's folder: started on the host, then its screen. A refusal (an unknown folder, a device that may not) is said.
         newShell = { h, repo, group ->
             scope.launch {
@@ -268,8 +273,18 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         },
         pair = { nav.navigate(Routes.PAIR) }, addHost = { nav.navigate(Routes.ADD) },
     )
-    // A CLI that is missing or logged out is asked of the Operator, from any model sheet.
-    val askOperator: (dev.agentmesh.android.HostRuntime, String) -> Unit = { rt, request ->
+    // A CLI that is missing or signed out is installed or signed in from any model sheet: by the host itself, else (an
+    // older one) by asking its Operator.
+    val fixCli: (dev.agentmesh.android.HostRuntime, CliFix) -> Unit = fix@{ rt, (kind, step, request) ->
+        val daemon = rt.state.value.daemon
+        if ("setup_terminal" in daemon?.capabilitiesList.orEmpty()) {
+            val cli = daemon?.cliInfoList?.firstOrNull { it.kind == kind }
+            // A CLI with no command for that system has its vendor's page.
+            if (step == SetupStepName.Install && cli != null && cli.installCommand.isEmpty()) {
+                openWebPage(context, cli.installUrl)
+            } else nav.navigate(Routes.setup(rt.hostId, kind, step)) { launchSingleTop = true }
+            return@fix
+        }
         scope.launch {
             try {
                 val started = rt.startSetup()
@@ -283,7 +298,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             }
         }
     }
-    CompositionLocalProvider(LocalAskOperator provides askOperator) {
+    CompositionLocalProvider(LocalFixCli provides fixCli) {
         Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             if (beside) Box(Modifier.width(layout.listWidth).fillMaxHeight()) { HomeScreen(model, actions, open = open) }
             Box(Modifier.weight(1f).fillMaxHeight()) { Routed(nav, runtimes, model, actions, ::openAgent, beside) { startProblem = it } }
@@ -337,29 +352,25 @@ private fun Routed(
             // The screen takes a waiting link (and any that arrives while it is up) itself, once.
             PairScreen(
                 null, onBack = { nav.popBackStack() },
-                // A fresh install's first host: go straight to its chat with the Operator, once the new connection has answered. The
-                // pairing can be slow to reach a host, so give up quietly to Home (the Operator is still in the leads' menu).
-                // Suspend into PairScreen's own coroutine so its spinner stays up, and leaving the screen cancels the wait.
-                onPaired = { hostId ->
-                    if (container.hosts.hosts.value.size != 1) {
+                // Paired: the host's home, which says what the computer still lacks, and no agent starts by itself. A
+                // host too old to say (no `setup_terminal`) still gets a fresh install's first chat with its Operator.
+                // Suspends in PairScreen's own coroutine so its spinner stays up, and leaving the screen cancels the wait.
+                onPaired = onPaired@{ hostId ->
+                    val rt = if (container.hosts.hosts.value.size != 1) null else withTimeoutOrNull(5_000) { container.runtimes.first { it.containsKey(hostId) } }?.get(hostId)
+                    if (rt == null || !rt.awaitReady() || "setup_terminal" in rt.state.value.daemon?.capabilitiesList.orEmpty()) {
                         nav.popBackStack(Routes.HOME, inclusive = false)
-                    } else {
-                        val rt = withTimeoutOrNull(5_000) { container.runtimes.first { it.containsKey(hostId) } }?.get(hostId)
-                        if (rt == null || !rt.awaitReady()) {
-                            nav.popBackStack(Routes.HOME, inclusive = false)
-                        } else {
-                            try {
-                                val started = rt.startSetup()
-                                nav.popBackStack(Routes.HOME, inclusive = false)
-                                openAgent(hostId, started.agent.id, Tab.Chat)
-                                if (started.note.isNotEmpty()) Toast.makeText(context, tr(started.note), Toast.LENGTH_LONG).show()
-                            } catch (e: kotlinx.coroutines.CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                onProblem(dev.agentmesh.android.chat.say(e))
-                                nav.popBackStack(Routes.HOME, inclusive = false)
-                            }
-                        }
+                        return@onPaired
+                    }
+                    try {
+                        val started = rt.startSetup()
+                        nav.popBackStack(Routes.HOME, inclusive = false)
+                        openAgent(hostId, started.agent.id, Tab.Chat)
+                        if (started.note.isNotEmpty()) Toast.makeText(context, tr(started.note), Toast.LENGTH_LONG).show()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        onProblem(dev.agentmesh.android.chat.say(e))
+                        nav.popBackStack(Routes.HOME, inclusive = false)
                     }
                 },
             )
@@ -384,6 +395,15 @@ private fun Routed(
         composable(Routes.LOGIN, arguments = listOf(navArgument("url") { type = NavType.StringType; defaultValue = "" })) { e ->
             val host = e.arguments!!.getString("id")!!
             runtimes[host]?.let { rt -> LoginScreen(rt, e.arguments!!.getString("login")!!, e.arguments?.getString("url").orEmpty()) { nav.popBackStack() } } ?: Gone { nav.popBackStack() }
+        }
+        composable(Routes.SETUP) { e ->
+            val host = e.arguments!!.getString("id")!!
+            val kind = e.arguments!!.getString("kind")!!
+            val step = runCatching { SetupStepName.valueOf(e.arguments!!.getString("step").orEmpty()) }.getOrDefault(SetupStepName.Install)
+            val hosts by container.hosts.hosts.collectAsStateWithLifecycleCompat()
+            runtimes[host]?.let { rt ->
+                SetupScreen(rt, hosts.firstOrNull { it.id == host }?.name.orEmpty(), kind, step, onSignIn = { nav.navigate(Routes.setup(host, kind, SetupStepName.Login)) { popUpTo(Routes.SETUP) { inclusive = true } } }) { nav.popBackStack() }
+            } ?: Gone { nav.popBackStack() }
         }
         composable(
             Routes.DRAFT,

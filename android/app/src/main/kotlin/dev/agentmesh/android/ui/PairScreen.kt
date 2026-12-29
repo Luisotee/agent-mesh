@@ -1,7 +1,8 @@
 package dev.agentmesh.android.ui
 
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import android.Manifest
@@ -119,11 +120,11 @@ fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: suspend (Stri
         }
     }
     Scaffold(topBar = {
-        PageBar(t("Pair with a host"), onBack)
+        PageBar(t("Connect to your computer"), onBack)
     }) { pad ->
         if (scanning) {
             Column(Modifier.padding(pad).fillMaxSize()) {
-                Text(t("Point the camera at the QR code from mesh pair."), Modifier.padding(16.dp))
+                Text(t("Point the camera at the code on your computer."), Modifier.padding(16.dp))
                 QrScanner(
                     onCode = { text = it; scanning = false }, onError = { cameraError = it; scanning = false },
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("scanner"),
@@ -133,11 +134,12 @@ fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: suspend (Stri
             return@Scaffold
         }
         Column(Modifier.inScaffoldWithKeyboard(pad).padding(horizontal = 20.dp, vertical = 12.dp).fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                t("Run mesh pair on the host, or open Pair a device in the desktop app."),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            FilledTonalButton(onClick = ::scan, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("scan"), enabled = !busy) { Icon(Lucide.QrCode, null, Modifier.size(20.dp)); Text(t("Scan the QR code"), Modifier.padding(start = 10.dp)) }
+            Text(t("On your computer, open agent-mesh and choose Phone. Then scan the code it shows."), style = MaterialTheme.typography.bodyLarge)
+            Text(t("No window there? Run mesh pair in a terminal."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val scanLabel: @Composable RowScope.() -> Unit = { Icon(Lucide.QrCode, null, Modifier.size(20.dp)); Text(t("Scan the QR code"), Modifier.padding(start = 10.dp)) }
+            val scanModifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("scan")
+            if (text.isBlank()) Button(::scan, scanModifier, enabled = !busy, content = scanLabel)
+            else FilledTonalButton(::scan, scanModifier, enabled = !busy, content = scanLabel)
             cameraError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             OutlinedTextField(
                 text, { text = it; error = null }, Modifier.fillMaxWidth().testTag("link"), label = { Text(t("Pairing link")) },
