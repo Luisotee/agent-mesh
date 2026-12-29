@@ -90,16 +90,15 @@ func (d *Daemon) growPathFromShell(ctx context.Context, gap time.Duration) bool 
 	return d.growPath(filepath.SplitList(path)) || grew
 }
 
-// cliPathLoop asks the shell once at start, and again while this host has no CLI an agent could run on.
+// cliPathLoop asks the shell once at start, and again while this host has no CLI an agent could run on. Each time round it
+// sees to the files of a CLI that is new.
 func (d *Daemon) cliPathLoop(ctx context.Context) {
-	if !d.livePath() {
-		return
-	}
 	t := time.NewTicker(shellPathEvery)
 	defer t.Stop()
 	for {
 		d.growPathFromShell(ctx, shellPathGap)
 		for {
+			d.addCLIFiles(ctx)
 			select {
 			case <-ctx.Done():
 				return

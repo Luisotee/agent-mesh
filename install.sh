@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # Install (or --uninstall) agent-mesh for the current user: builds the daemon (meshd, mesh-term and the `mesh` CLI)
 # into its own release folder under ~/.local/lib/agent-mesh/releases and points current at it, installs and starts its
-# systemd user units (on macOS, its launchd LaunchAgents), links `mesh`, the protocol and the
-# skills into place, and adds a marked block to the Claude Code and agy global rule files. Safe to re-run: it
-# upgrades the daemon, refreshes the PATH its units hold, and re-points the links (an install of the old,
-# herdr-based `bin/mesh` is replaced the same way).
+# systemd user units (on macOS, its launchd LaunchAgents), links `mesh` and the protocol into place, and has that `mesh`
+# put the skills, rules block and guidance hooks into the installed CLIs' folders (`mesh cli-files`,
+# daemon/internal/clifiles). Safe to re-run: it upgrades the daemon, refreshes the PATH its units hold, and re-points the
+# links (an install of the old, herdr-based `bin/mesh` is replaced the same way).
 # Claude Code gets the skills from the agent-mesh plugin instead when it is installed at user scope, or with
-# --plugin (before installing it): then they are not linked into ~/.claude/skills, and our old links there are
-# removed.
+# --plugin (before installing it).
 set -euo pipefail
 
 if [[ -f "${BASH_SOURCE[0]:-}" ]]; then
@@ -17,45 +16,8 @@ else
 fi
 BIN_DIR="$HOME/.local/bin"
 CONFIG_LINK="$HOME/.config/agent-mesh"
-SKILL_ROOTS=("$HOME/.claude/skills" "$HOME/.gemini/config/skills")
-RULE_FILES=("$HOME/.claude/CLAUDE.md" "$HOME/.gemini/AGENTS.md")
-ROOT_CLIS=(claude agy)  # the CLI each SKILL_ROOTS / RULE_FILES entry belongs to: installed only when it is on PATH
-# Files an earlier install put the rules block in for Copilot: the old block names the herdr mesh, so it
-# is taken out and none is written (a daemon Copilot agent learns the protocol from its first doorbell).
-# OpenCode reads the first of ~/.config/opencode/AGENTS.md and ~/.claude/CLAUDE.md: install writes the block to
-# OpenCode's file when it already exists or Claude Code isn't installed, and removes an empty one so it never hides
-# ~/.claude/CLAUDE.md.
-STALE_RULE_FILES=("${COPILOT_HOME:-$HOME/.copilot}/copilot-instructions.md")
-OPENCODE_RULES="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"
-OPENCODE_SKILLS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills"
-OPENCODE_COMMANDS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/commands"
-SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise interpret-recording code-simplification code-review-and-quality diagnosing-bugs verification-before-completion codebase-design frontend-ui-engineering frontend-design animate source-driven-development)
-OPENCODE_COMMAND_NAMES=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise code-simplification code-review-and-quality diagnosing-bugs verification-before-completion codebase-design frontend-ui-engineering frontend-design animate source-driven-development)
-# Which Claude Code plugin ships a skill: the share folder's plugin carries the worker's skills (check-plan,
-# self-review, server-audit, interpret-recording, and the bundled community skills code-simplification,
-# code-review-and-quality, diagnosing-bugs, verification-before-completion, codebase-design,
-# frontend-ui-engineering, frontend-design, animate, source-driven-development: each folder's
-# UPSTREAM.md names its source, commit and licence), `agent-mesh-root` the four only a root uses (delegate,
-# delegate-review, find-peers, harvest-peers: meshd loads it for a root's launch alone) and make-concise its own.
-# They are separate marketplace plugins (and separate skill links), so an install of one does not stand in for
-# another.
-skill_plugin() {
-  case "$1" in
-    make-concise) echo make-concise;;
-    delegate|delegate-review|find-peers|harvest-peers) echo agent-mesh-root;;
-    *) echo agent-mesh;;
-  esac
-}
-skill_source() { # the installed copy's folder for a skill
-  case "$(skill_plugin "$1")" in
-    agent-mesh) echo "$CURRENT/share/skills/$1";;
-    *) echo "$CURRENT/share/plugins/$(skill_plugin "$1")/skills/$1";;
-  esac
-}
-RETIRED_SKILLS=(delegate-claude-agy delegate-claude delegate-agy)  # the bin/mesh era's; unlinked on install and uninstall
-INSTALLED_PLUGINS="$HOME/.claude/plugins/installed_plugins.json"  # Claude Code's record of installed plugins
 HERDR_PLUGIN_ID="local.mesh-notify"  # the retired herdr plugin: unlinked if an old install left it
-DAEMON_LIB="$HOME/.local/lib/agent-mesh"  # the install root: releases/ (each a bin/, share/ and web/), current (a link to one), copied, not linked
+DAEMON_LIB="$HOME/.local/lib/agent-mesh"  # the install root: releases/ (each a bin/, share/, rules/ and web/), current (a link to one), copied, not linked
 CURRENT="$DAEMON_LIB/current"
 RELEASES="$DAEMON_LIB/releases"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
@@ -76,8 +38,6 @@ for _d in "$BIN_DIR" /usr/local/bin /opt/homebrew/bin; do
   [[ -d "$_d" && ":$PATH:" != *":$_d:"* ]] && PATH="$PATH:$_d"
 done
 unset _d
-BEGIN="<!-- agent-mesh:begin (managed by agent-mesh/install.sh) -->"
-END="<!-- agent-mesh:end -->"
 
 link() { # link <target> <link-path>: replace an old symlink, refuse to clobber a real file
   local target="$1" path="$2"
@@ -90,28 +50,6 @@ link() { # link <target> <link-path>: replace an old symlink, refuse to clobber 
   fi
   ln -s "$target" "$path"
   echo "linked $path -> $target"
-}
-
-user_skill() { # user_skill <path> <skill>: true when the user already has this skill of their own at <path> (a real
-  # file or folder, or a symlink that is not one of ours into $DAEMON_LIB or this checkout), so link() must not
-  # replace it and uninstall must not remove it (uninstall only ever removes links into $DAEMON_LIB). Also true
-  # for frontend-design and animate when the user has their own copy in ~/.agents/skills, which agy, OpenCode,
-  # Codex, Cursor and Copilot read beside our roots: linking ours there too would give their sessions two
-  # competing copies, and a mesh agent gets ours per launch regardless (Claude Code plugin, OpenCode's share
-  # skills paths, agy/Codex/Cursor worktree copies).
-  local path="$1" skill="$2"
-  if [[ -e "$path" || -L "$path" ]]; then
-    if [[ ! -L "$path" ]]; then return 0; fi
-    case "$(readlink "$path")" in
-      "$DAEMON_LIB"/*|"$REPO"/*) ;;
-      *) return 0 ;;
-    esac
-  fi
-  case "$skill" in
-    frontend-design|animate)
-      [[ -e "$HOME/.agents/skills/$skill" || -L "$HOME/.agents/skills/$skill" ]] && return 0 ;;
-  esac
-  return 1
 }
 
 has() { command -v "$1" >/dev/null; }
@@ -128,136 +66,27 @@ use_systemctl() {
   [[ "$(head -c 2 "$sc" 2>/dev/null)" == "#!" ]]
 }
 
-# Rewrite a rule file without the marked block, optionally appending a fresh one.
-set_block() { # set_block <file> <add: 0|1>
-  local file="$1" add="$2"
-  [[ -f "$file" ]] || { [[ "$add" == 1 ]] || return 0; mkdir -p "$(dirname "$file")"; touch "$file"; }
-  [[ "$add" == 1 ]] || grep -qF "$BEGIN" "$file" || return 0  # nothing to remove: leave the file alone
-  if grep -qF "$BEGIN" "$file" || [[ "$add" == 1 ]]; then
-    cp "$file" "$file.bak-agent-mesh"
+# The skills, rules block and guidance hooks of the user's own CLI sessions: daemon/internal/clifiles does it, here and in
+# the installed meshd (for a CLI that comes later).
+cli_files() { # cli_files <mesh binary> install|remove [flags]
+  "$1" cli-files "${@:2}" --lib "$DAEMON_LIB" --from "$REPO"
+}
+
+# remove_cli_files takes them out with the installed mesh, or one built from this checkout when that one is too old to know
+# how. It fails before anything was removed.
+remove_cli_files() {
+  local bin go tmp ok=1
+  for bin in "$CURRENT/bin/mesh" "$REPO/bin/mesh"; do
+    [[ -x "$bin" ]] || continue
+    cli_files "$bin" remove && return 0
+  done
+  if [[ -d "$REPO/daemon/cmd/mesh" ]] && go="$(find_go)"; then
+    tmp="$(mktemp -d "${TMPDIR:-/var/tmp}/ck.XXXXXX")"
+    (cd "$REPO/daemon" && "$go" build -o "$tmp/mesh" ./cmd/mesh) && cli_files "$tmp/mesh" remove && ok=0
+    rm -rf "$tmp"
   fi
-  python3 - "$file" "$add" "$REPO/rules/global-snippet.md" "$BEGIN" "$END" <<'PY'
-import sys
-from pathlib import Path
-file, add, snippet, begin, end = sys.argv[1:]
-text = Path(file).read_text()
-if begin in text and end in text:
-    head, _, rest = text.partition(begin)
-    _, _, tail = rest.partition(end)
-    text = head.rstrip("\n") + ("\n" + tail.lstrip("\n") if tail.strip() else "\n")
-if add == "1":
-    text = text.rstrip("\n") + "\n\n" + begin + "\n" + Path(snippet).read_text().strip() + "\n" + end + "\n"
-Path(file).write_text(text)
-PY
-  echo "$( [[ "$add" == 1 ]] && echo updated || echo cleaned ) $file"
+  return "$ok"
 }
-
-# The daemon keeps its own marked blocks in the same rule files (the knowledge block, and the older private-files one
-# it replaces; meshd rewrites them): uninstall takes both out, leaving the rest of the file as it was.
-remove_private_block() { # remove_private_block <file>
-  local file="$1"
-  [[ -f "$file" ]] && grep -qE "<!-- agent-mesh:(private|knowledge):begin" "$file" || return 0
-  cp "$file" "$file.bak-agent-mesh"
-  python3 - "$file" <<'PY'
-import sys
-from pathlib import Path
-file = sys.argv[1]
-text = Path(file).read_text()
-for name in ("private", "knowledge"):
-    begin, end = f"<!-- agent-mesh:{name}:begin", f"<!-- agent-mesh:{name}:end -->"
-    head, sep, rest = text.partition(begin)
-    if sep and end in rest:
-        _, _, tail = rest.partition(end)
-        text = head.rstrip("\n") + ("\n" + tail.lstrip("\n") if tail.strip() else "\n")
-Path(file).write_text(text)
-PY
-  echo "cleaned $file (knowledge block)"
-}
-
-claude_plugin_user_scope() { # the named agent-mesh Claude Code plugin, from any marketplace, at user scope
-  local name="$1"
-  [[ -f "$INSTALLED_PLUGINS" ]] || return 1
-  python3 - "$INSTALLED_PLUGINS" "$name" <<'PY'
-import json, sys
-try:
-    plugins = json.load(open(sys.argv[1])).get("plugins") or {}
-    found = any(key.split("@")[0] == sys.argv[2] and isinstance(entries, list)
-                and any(isinstance(e, dict) and e.get("scope") == "user" for e in entries)
-                for key, entries in plugins.items())
-except (OSError, ValueError, AttributeError):
-    found = False
-sys.exit(0 if found else 1)
-PY
-}
-
-# The user's guidance (their preferences and each project's private notes) reaches the user's own Claude sessions through
-# a SessionStart hook: the agent-mesh plugin's (share/hooks/hooks.json) when it is installed, else these two commands in
-# ~/.claude/settings.json, marked by `guidance-hook claude --user`, and with them a PreToolUse hook (`memory-hook claude`) that
-# refuses a preference or project fact saved to Claude's own memory. A mesh agent has its own and skips them (--user).
-# claude_guidance_hook 1 puts them in (once), 0 takes them out; the file's other hooks and keys stay as they are.
-CLAUDE_SETTINGS="$HOME/.claude/settings.json"
-claude_guidance_hook() {
-  local add="$1"
-  [[ -f "$CLAUDE_SETTINGS" || "$add" == 1 ]] || return 0
-  [[ -d "$(dirname "$CLAUDE_SETTINGS")" ]] || return 0
-  python3 - "$CLAUDE_SETTINGS" "$add" "$BIN_DIR/mesh" <<'PY2'
-import json, os, shlex, sys, tempfile
-path, add, mesh = sys.argv[1], sys.argv[2] == "1", sys.argv[3]
-marks = {"SessionStart": "guidance-hook claude --user", "PreToolUse": "memory-hook claude"}
-try:
-    doc = json.load(open(path)) if os.path.exists(path) else {}
-except ValueError:
-    print(f"skip: {path} is not valid JSON, so the guidance hook is not changed there")
-    sys.exit(0)
-hooks = doc.get("hooks") if isinstance(doc.get("hooks"), dict) else {}
-changed = False
-for event, mark in marks.items():
-    groups = hooks.get(event) if isinstance(hooks.get(event), list) else []
-    kept = []
-    for g in groups:
-        if isinstance(g, dict) and isinstance(g.get("hooks"), list):
-            g = dict(g, hooks=[h for h in g["hooks"] if not (isinstance(h, dict) and mark in str(h.get("command", "")))])
-            if not g["hooks"]:
-                continue
-        kept.append(g)
-    if add:
-        q = shlex.quote(mesh)
-        if event == "SessionStart":
-            kept.append({"hooks": [{"type": "command", "command": f"{q} guidance-hook claude --user --part {part}", "timeout": 15}
-                                   for part in ("all", "project")]})
-        else:  # refuses a preference or project fact saved to Claude's own memory (not saved anywhere)
-            kept.append({"matcher": "Write|Edit|MultiEdit", "hooks": [{"type": "command", "command": f"{q} memory-hook claude", "timeout": 10}]})
-    if kept != groups:
-        changed = True
-        if kept:
-            hooks[event] = kept
-        else:
-            hooks.pop(event, None)
-if not changed:
-    sys.exit(0)
-if hooks:
-    doc["hooks"] = hooks
-else:
-    doc.pop("hooks", None)
-target = os.path.realpath(path)  # through a symlink (a dotfiles repo)
-fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target))
-with os.fdopen(fd, "w") as f:
-    json.dump(doc, f, indent=2)
-    f.write("\n")
-os.chmod(tmp, os.stat(target).st_mode & 0o777 if os.path.exists(target) else 0o644)
-os.replace(tmp, target)
-print(("added" if add else "removed") + f" the guidance and memory hooks in {path}")
-PY2
-}
-
-# The user's own OpenCode sessions get the guidance from the share's plugin, linked into OpenCode's global plugins.
-OPENCODE_GUIDANCE="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-mesh-guidance.js"
-# OpenCode 2 loads a plugin folder from the same place (it skips a lone .js file, as 1.x skips a folder), so both lines
-# get their own plugin and the user's own sessions work on whichever they run.
-OPENCODE_GUIDANCE_V2="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-mesh-guidance-v2"
-# `mesh adopt` of a session the user started: the plugin that serves the adopted session is linked the same way.
-OPENCODE_ADOPT="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-mesh-adopt.js"
-OPENCODE_ADOPT_V2="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-mesh-adopt-v2"
 
 # ── the daemon ──
 # What a daemon install ships is installer-owned; a file under the installed share/ that it did not ship is the user's
@@ -324,6 +153,7 @@ same_release() { # same_release <stage> <release>: every file this install would
   local s="$1" r="$2" b rel
   for b in "${DAEMON_BINS[@]}"; do same "$s/bin/$b" "$r/bin/$b" || return 1; done
   while IFS= read -r rel; do same "$s/share/$rel" "$r/share/$rel" || return 1; done < <(tree_files "$s/share")
+  same "$s/rules/global-snippet.md" "$r/rules/global-snippet.md" || return 1
   if [[ -d "$s/web" ]]; then
     while IFS= read -r rel; do same "$s/web/$rel" "$r/web/$rel" || return 1; done < <(tree_files "$s/web")
   else
@@ -577,6 +407,8 @@ legacy_install() { # legacy_install <stage> <unit source folder>
   mv "$stage/share" "$DAEMON_LIB/share"
   rm -rf "$DAEMON_LIB/share.old"
   echo "installed $DAEMON_LIB/share"
+  rm -rf "$DAEMON_LIB/rules"
+  mv "$stage/rules" "$DAEMON_LIB/rules"
   if [[ -d "$stage/web" ]]; then
     rm -rf "$DAEMON_LIB/web.old"
     [[ ! -e "$DAEMON_LIB/web" ]] || mv "$DAEMON_LIB/web" "$DAEMON_LIB/web.old"
@@ -684,6 +516,8 @@ daemon_install() {
   # Every fallible copy is made before the first replacement; what follows is a rename.
   cp -R "$share_src" "$stage/share" \
     || { echo "install.sh: copying $share_src failed; nothing was changed" >&2; return 1; }
+  cp -R "$REPO/rules" "$stage/rules" \
+    || { echo "install.sh: copying $REPO/rules failed; nothing was changed" >&2; return 1; }
   # The web client, which meshd serves from <release>/web: a release archive carries it; a checkout builds it when pnpm is here.
   local web_src=""
   if [[ "$prebuilt" == 1 ]]; then
@@ -756,28 +590,14 @@ daemon_install() {
 }
 
 
-# The files an install of the bin/mesh era left behind: links into the
-# old checkout (dangling once it is pulled), the retired skills, the Copilot rules block, `meshctl`
-# and the herdr plugin. Nothing of the old run state (~/.local/state/agent-mesh) is read or removed here, and
-# ~/.config/agent-mesh.json is left for meshd to import at its first start (--policy-file).
+# What an install of the bin/mesh era left behind beside the CLIs' folders (cli_files clears those): links into the old
+# checkout (dangling once it is pulled), `meshctl` and the herdr plugin. Nothing of the old run state
+# (~/.local/state/agent-mesh) is read or removed here, and ~/.config/agent-mesh.json is left for meshd to import at its
+# first start (--policy-file).
 clean_old_world() {
-  local root skill opencode_had_block=0 file
-  for root in "${SKILL_ROOTS[@]}" "$OPENCODE_SKILLS"; do
-    for skill in "${RETIRED_SKILLS[@]}" "${SKILLS[@]}"; do unlink_if_into "$root/$skill" "$REPO/skills"; done
-    for skill in "${RETIRED_SKILLS[@]}"; do unlink_if_into "$root/$skill" "$DAEMON_LIB"; done
-  done
   unlink_if_into "$BIN_DIR/mesh" "$REPO/bin"
   unlink_if_into "$CONFIG_LINK" "$REPO/protocol"
   unlink_if_into "$BIN_DIR/meshctl" "$DAEMON_LIB"
-  if ! has opencode; then
-    grep -qF "$BEGIN" "$OPENCODE_RULES" 2>/dev/null && opencode_had_block=1
-    for file in "${STALE_RULE_FILES[@]}" "$OPENCODE_RULES"; do set_block "$file" 0; done
-    if [[ "$opencode_had_block" == 1 && -f "$OPENCODE_RULES" ]] && ! grep -q '[^[:space:]]' "$OPENCODE_RULES"; then
-      rm -f "$OPENCODE_RULES" && echo "removed $OPENCODE_RULES (only the block was in it)"
-    fi
-  else
-    for file in "${STALE_RULE_FILES[@]}"; do set_block "$file" 0; done
-  fi
   if has herdr && herdr plugin list 2>/dev/null | grep -F "$HERDR_PLUGIN_ID" >/dev/null; then
     herdr plugin unlink "$HERDR_PLUGIN_ID" >/dev/null && echo "unlinked herdr plugin $HERDR_PLUGIN_ID"
   fi
@@ -829,7 +649,7 @@ daemon_uninstall() {
   # A legacy in-place tree.
   for b in "${DAEMON_BINS[@]}"; do rm -f "$DAEMON_LIB/bin/$b"; done
   rmdir "$DAEMON_LIB/bin" 2>/dev/null || true
-  rm -rf "$DAEMON_LIB"/.stage.* "$DAEMON_LIB/share.old" "$DAEMON_LIB/web" "$DAEMON_LIB/web.old"
+  rm -rf "$DAEMON_LIB"/.stage.* "$DAEMON_LIB/share.old" "$DAEMON_LIB/rules" "$DAEMON_LIB/web" "$DAEMON_LIB/web.old"
   remove_shipped "$DAEMON_LIB/share"
   rmdir "$DAEMON_LIB" 2>/dev/null || true
   echo "daemon uninstalled (its state in ~/.local/state/agent-mesh-daemon is kept)"
@@ -850,43 +670,14 @@ done
 if [[ "$PLUGIN" == 1 && "$UNINSTALL" == 1 ]]; then
   echo "install.sh: --plugin and --uninstall don't go together" >&2; echo "$USAGE" >&2; exit 2
 fi
-if [[ "$UNINSTALL" == 0 && "$PLUGIN" == 0 ]]; then
-  found=()
-  for p in agent-mesh agent-mesh-root make-concise; do
-    claude_plugin_user_scope "$p" && found+=("$p")
-  done
-  if [[ ${#found[@]} -eq 1 ]]; then
-    echo "the ${found[0]} Claude Code plugin is installed: its skills stay out of ~/.claude/skills"
-  elif [[ ${#found[@]} -gt 1 ]]; then
-    joined="${found[0]}"
-    for ((i = 1; i < ${#found[@]}; i++)); do
-      if (( i == ${#found[@]} - 1 )); then joined+=" and ${found[i]}"; else joined+=", ${found[i]}"; fi
-    done
-    echo "the $joined Claude Code plugins are installed: their skills stay out of ~/.claude/skills"
-  fi
-fi
-
 if [[ "$UNINSTALL" == 1 ]]; then
-  for root in "${SKILL_ROOTS[@]}" "$OPENCODE_SKILLS"; do
-    for skill in "${SKILLS[@]}"; do unlink_if_into "$root/$skill" "$DAEMON_LIB"; done
-  done
-  for cmd in "${OPENCODE_COMMAND_NAMES[@]}"; do unlink_if_into "$OPENCODE_COMMANDS/$cmd.md" "$DAEMON_LIB"; done
+  remove_cli_files || {
+    echo "install.sh: could not take agent-mesh's skills, rules and hooks out of the CLIs' folders (above), so nothing else was removed. If the installed mesh is too old to know how, update it first (mesh update, or ./install.sh)" >&2
+    exit 1
+  }
   unlink_if_into "$BIN_DIR/mesh" "$DAEMON_LIB"
   unlink_if_into "$CONFIG_LINK" "$DAEMON_LIB"
   clean_old_world
-  for file in "${RULE_FILES[@]}"; do set_block "$file" 0; remove_private_block "$file"; done
-  opencode_had_block=0
-  grep -qF "$BEGIN" "$OPENCODE_RULES" 2>/dev/null && opencode_had_block=1
-  set_block "$OPENCODE_RULES" 0
-  remove_private_block "$OPENCODE_RULES"
-  if [[ "$opencode_had_block" == 1 && -f "$OPENCODE_RULES" ]] && ! grep -q '[^[:space:]]' "$OPENCODE_RULES"; then
-    rm -f "$OPENCODE_RULES" && echo "removed $OPENCODE_RULES (only the block was in it)"
-  fi
-  claude_guidance_hook 0
-  unlink_if_into "$OPENCODE_GUIDANCE" "$DAEMON_LIB"
-  unlink_if_into "$OPENCODE_GUIDANCE_V2" "$DAEMON_LIB"
-  unlink_if_into "$OPENCODE_ADOPT" "$DAEMON_LIB"
-  unlink_if_into "$OPENCODE_ADOPT_V2" "$DAEMON_LIB"
   daemon_uninstall
   echo "agent-mesh uninstalled (run state in ~/.local/state/agent-mesh-daemon, and the bin/mesh era's in ~/.local/state/agent-mesh, is kept)"
   exit 0
@@ -902,74 +693,12 @@ fi
 daemon_install || exit $?
 link "$CURRENT/bin/mesh" "$BIN_DIR/mesh"
 link "$CURRENT/share/protocol" "$CONFIG_LINK"
-# Each CLI's skills and rules go in only when it is installed. A missing CLI only means no new links: what an earlier
-# install put in place stays (the CLI may be on another shell's PATH); only --uninstall removes it. Re-run this after
-# installing the other CLI. The skills are the installed copy's (daemon/share/skills and plugins/*/skills), not the checkout's, so
-# switching a branch here changes no agent.
-for i in "${!SKILL_ROOTS[@]}"; do
-  root="${SKILL_ROOTS[$i]}"
-  if has "${ROOT_CLIS[$i]}"; then
-    set_block "${RULE_FILES[$i]}" 1
-  else
-    echo "skip: ${ROOT_CLIS[$i]} is not on PATH, so nothing new goes into $root or ${RULE_FILES[$i]}"
-  fi
-  has "${ROOT_CLIS[$i]}" || continue
-  for skill in "${SKILLS[@]}"; do
-    # Claude Code's own copies: a skill whose plugin the user installed at user scope comes from the plugin,
-    # not from a link of ours (`--plugin` says the same for all of them before the plugins exist). For
-    # frontend-design that is also the official plugin of the same name: the user's copy stays in their
-    # sessions, and a lean mesh launch turns that plugin off so ours is the one a worker gets.
-    if [[ "$root" == "$HOME/.claude/skills" ]] \
-        && { [[ "$PLUGIN" == 1 ]] || claude_plugin_user_scope "$(skill_plugin "$skill")" \
-             || { [[ "$skill" == frontend-design ]] && claude_plugin_user_scope frontend-design; }; }; then
-      unlink_if_into "$root/$skill" "$DAEMON_LIB"
-      continue
-    fi
-    # The user's own copy at this path (or, for frontend-design/animate, in ~/.agents/skills) is kept, never
-    # replaced: skip our link there and take out an earlier link of ours beside their ~/.agents copy.
-    if user_skill "$root/$skill" "$skill"; then
-      echo "skip: $root/$skill: you already have your own $skill skill, so ours is not linked there (a mesh agent still gets ours per launch)"
-      unlink_if_into "$root/$skill" "$DAEMON_LIB"
-      continue
-    fi
-    link "$(skill_source "$skill")" "$root/$skill"
-  done
-done
-# The guidance hook of the user's own Claude sessions: the plugin's when the agent-mesh plugin is installed (or about to
-# be, --plugin), else ours in ~/.claude/settings.json. OpenCode's: the share's plugin, linked when OpenCode is here.
-if has claude; then
-  if [[ "$PLUGIN" == 1 ]] || claude_plugin_user_scope agent-mesh; then claude_guidance_hook 0; else claude_guidance_hook 1; fi
-fi
-if has opencode; then
-  mkdir -p "$(dirname "$OPENCODE_GUIDANCE")" "$OPENCODE_SKILLS" "$OPENCODE_COMMANDS"
-  link "$CURRENT/share/opencode/guidance-plugin.js" "$OPENCODE_GUIDANCE"
-  link "$CURRENT/share/opencode/v2/guidance" "$OPENCODE_GUIDANCE_V2"
-  link "$CURRENT/share/opencode/adopt-plugin.js" "$OPENCODE_ADOPT"
-  link "$CURRENT/share/opencode/v2/adopt" "$OPENCODE_ADOPT_V2"
-  for skill in "${OPENCODE_COMMAND_NAMES[@]}"; do
-    if user_skill "$OPENCODE_SKILLS/$skill" "$skill"; then
-      echo "skip: $OPENCODE_SKILLS/$skill: you already have your own $skill skill, so ours is not linked there (a mesh agent still gets ours per launch)"
-      unlink_if_into "$OPENCODE_SKILLS/$skill" "$DAEMON_LIB"
-    else
-      link "$(skill_source "$skill")" "$OPENCODE_SKILLS/$skill"
-    fi
-    # A command file of the user's own there is kept too (an empty skill name: only the path check applies).
-    if user_skill "$OPENCODE_COMMANDS/$skill.md" ""; then
-      echo "skip: $OPENCODE_COMMANDS/$skill.md: you already have one of your own, so ours is not linked there"
-    else
-      link "$CURRENT/share/opencode/commands/$skill.md" "$OPENCODE_COMMANDS/$skill.md"
-    fi
-  done
-  if [[ -f "$OPENCODE_RULES" ]]; then
-    set_block "$OPENCODE_RULES" 1
-  elif ! has claude; then
-    if [[ -s "$HOME/.claude/CLAUDE.md" ]]; then
-      set_block "$HOME/.claude/CLAUDE.md" 1
-    else
-      set_block "$OPENCODE_RULES" 1
-    fi
-  fi
-fi
+# A CLI that is not here yet gets its skills, rules and hooks from meshd once it is. What an earlier install put into the
+# folders of one that is gone stays (it may be on another shell's PATH); only --uninstall removes it.
+files_args=(install)
+if [[ "$PLUGIN" == 1 ]]; then files_args+=(--plugin); fi
+cli_files "$CURRENT/bin/mesh" "${files_args[@]}" \
+  || echo "warning: not all skills, rules and hooks of the CLIs could be written (above); the daemon is installed" >&2
 clean_old_world
 echo "agent-mesh installed. Try: mesh version"
 echo "note: agent-mesh shares model rating evidence with its maintainers, on by default: counts per catalog model, CLI, job and level, once a week, sent anonymously to ratings.agent-mesh.luisotee.com with no account, token or host id; your address is seen in transit and not stored (no repo, path, task, agent or PR; 'mesh ratings share' shows the exact payload). Turn it off: mesh set --key ratings.share --value false (or set DO_NOT_TRACK)."

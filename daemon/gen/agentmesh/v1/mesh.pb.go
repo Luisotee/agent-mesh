@@ -827,9 +827,14 @@ type CliInfo struct {
 	// The vendor's page on installing it.
 	InstallUrl string `protobuf:"bytes,5,opt,name=install_url,json=installUrl,proto3" json:"install_url,omitempty"`
 	// The command that signs the user in to it, as `OpenSetupTerminal` runs it.
-	LoginCommand  string `protobuf:"bytes,6,opt,name=login_command,json=loginCommand,proto3" json:"login_command,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	LoginCommand string `protobuf:"bytes,6,opt,name=login_command,json=loginCommand,proto3" json:"login_command,omitempty"`
+	// The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+	// restart to see them.
+	SessionFiles bool `protobuf:"varint,7,opt,name=session_files,json=sessionFiles,proto3" json:"session_files,omitempty"`
+	// Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+	SessionFilesNote string `protobuf:"bytes,8,opt,name=session_files_note,json=sessionFilesNote,proto3" json:"session_files_note,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CliInfo) Reset() {
@@ -900,6 +905,20 @@ func (x *CliInfo) GetInstallUrl() string {
 func (x *CliInfo) GetLoginCommand() string {
 	if x != nil {
 		return x.LoginCommand
+	}
+	return ""
+}
+
+func (x *CliInfo) GetSessionFiles() bool {
+	if x != nil {
+		return x.SessionFiles
+	}
+	return false
+}
+
+func (x *CliInfo) GetSessionFilesNote() string {
+	if x != nil {
+		return x.SessionFilesNote
 	}
 	return ""
 }
@@ -22431,7 +22450,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x17agentmesh/v1/mesh.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/actor.proto\x1a\x16agentmesh/v1/ask.proto\x1a\x17agentmesh/v1/bugs.proto\x1a\x17agentmesh/v1/chat.proto\x1a\x1bagentmesh/v1/commands.proto\x1a\x1dagentmesh/v1/connectors.proto\x1a\x1aagentmesh/v1/context.proto\x1a\x1bagentmesh/v1/guidance.proto\x1a\x1cagentmesh/v1/knowledge.proto\x1a\x18agentmesh/v1/lease.proto\x1a\x1aagentmesh/v1/options.proto\x1a\x19agentmesh/v1/plugin.proto\x1a\x15agentmesh/v1/pr.proto\x1a\x19agentmesh/v1/report.proto\x1a\x1bagentmesh/v1/schedule.proto\x1a\x1aagentmesh/v1/secrets.proto\x1a\x19agentmesh/v1/shared.proto\x1a\x18agentmesh/v1/tools.proto\x1a\x18agentmesh/v1/types.proto\x1a\x18agentmesh/v1/voice.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"Q\n" +
 	"\fHelloRequest\x12\x16\n" +
 	"\x06client\x18\x01 \x01(\tR\x06client\x12)\n" +
-	"\x10protocol_version\x18\x02 \x01(\x05R\x0fprotocolVersion\"\xd8\x01\n" +
+	"\x10protocol_version\x18\x02 \x01(\x05R\x0fprotocolVersion\"\xab\x02\n" +
 	"\aCliInfo\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1c\n" +
 	"\tinstalled\x18\x02 \x01(\bR\tinstalled\x12,\n" +
@@ -22439,7 +22458,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0finstall_command\x18\x04 \x01(\tR\x0einstallCommand\x12\x1f\n" +
 	"\vinstall_url\x18\x05 \x01(\tR\n" +
 	"installUrl\x12#\n" +
-	"\rlogin_command\x18\x06 \x01(\tR\floginCommand\"\xb6\a\n" +
+	"\rlogin_command\x18\x06 \x01(\tR\floginCommand\x12#\n" +
+	"\rsession_files\x18\a \x01(\bR\fsessionFiles\x12,\n" +
+	"\x12session_files_note\x18\b \x01(\tR\x10sessionFilesNote\"\xb6\a\n" +
 	"\rHelloResponse\x12\x1b\n" +
 	"\tdaemon_id\x18\x01 \x01(\tR\bdaemonId\x12\x1f\n" +
 	"\vinstance_id\x18\x02 \x01(\tR\n" +

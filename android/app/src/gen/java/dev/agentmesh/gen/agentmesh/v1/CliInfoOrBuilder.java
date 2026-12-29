@@ -100,4 +100,35 @@ public interface CliInfoOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLoginCommandBytes();
+
+  /**
+   * <pre>
+   * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+   * restart to see them.
+   * </pre>
+   *
+   * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+   * @return The sessionFiles.
+   */
+  boolean getSessionFiles();
+
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @return The sessionFilesNote.
+   */
+  java.lang.String getSessionFilesNote();
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @return The bytes for sessionFilesNote.
+   */
+  com.google.protobuf.ByteString
+      getSessionFilesNoteBytes();
 }

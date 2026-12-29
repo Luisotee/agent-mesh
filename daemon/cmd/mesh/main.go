@@ -1,6 +1,6 @@
 // Command mesh is agent-mesh's CLI for agents and users. Its commands
 // are the action registry's, derived from the schemas at run time (internal/cli); only `hook` (what a CLI's
-// hooks run), `guidance-hook` (the user's guidance for a session's context), `memory-hook` (refuses a preference saved to Claude's own memory), `service` (the Windows install), `version`, `whoami`, `dir`, `offload` (a command on a build host) and `local-hold` (it runs the held job) are written
+// hooks run), `guidance-hook` (the user's guidance for a session's context), `memory-hook` (refuses a preference saved to Claude's own memory), `service` (the Windows install), `cli-files` (our files in the CLIs' folders), `version`, `whoami`, `dir`, `offload` (a command on a build host) and `local-hold` (it runs the held job) are written
 // by hand.
 package main
 
@@ -29,6 +29,7 @@ func main() {
 		"guidance-hook": cli.GuidanceHook,
 		"memory-hook":   cli.MemoryHook,
 		"service":       cli.Service,
+		"cli-files":     cli.CLIFiles,
 		"dir":           cli.Dir,
 		"protocol":      cli.Protocol,
 		"ssh":           cli.SSH,

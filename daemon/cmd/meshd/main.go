@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
+	"github.com/Luisotee/agent-mesh/daemon/internal/clifiles"
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
@@ -262,6 +263,7 @@ func main() {
 		TailnetCheck:    tailnet.CheckBuild,
 		Restart:         restart,
 		UpdateManaged:   updateManaged(),
+		InstallRoot:     installRoot(),
 		Logger:          log,
 		Now:             time.Now,
 		Agents:          agents,
@@ -343,6 +345,21 @@ func shippedInstall() bool {
 	}
 	_, err = os.Stat(filepath.Join(filepath.Dir(filepath.Dir(self)), "share", ".shipped"))
 	return err == nil
+}
+
+// installRoot is the install this binary belongs to; "" for a checkout's build.
+func installRoot() string {
+	if !shippedInstall() {
+		return ""
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if real, err := filepath.EvalSymlinks(self); err == nil {
+		self = real // macOS names the program by the path it was started with, which goes through `current`
+	}
+	return clifiles.InstallRoot(self)
 }
 
 // stopDumpAfter is how long a stop may take before meshd writes every goroutine's stack to its log: under the

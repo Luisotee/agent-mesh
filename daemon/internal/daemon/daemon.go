@@ -107,6 +107,9 @@ type Config struct {
 	// UpdateManaged says this binary is an install.sh release (not a dev or unmanaged copy): only then does the
 	// daemon check GitHub and install a newer release (update.go, internal/update).
 	UpdateManaged bool
+	// InstallRoot is the install this meshd runs from (clifiles.InstallRoot); empty for a dev one, which then never writes
+	// into the CLIs' folders.
+	InstallRoot string
 	// TailnetCheck, when set, says whether this binary can run a Tailscale node (SetTailnet asks before it turns one on).
 	TailnetCheck func() error
 	Now          func() time.Time
@@ -218,6 +221,9 @@ type Daemon struct {
 	// webSkipped says why the web listener is not up although it was asked for and a build exists (the address is taken by
 	// another process, which could then serve the page's own origin): Hello's warning and a notice. Set before serving.
 	webSkipped string
+	// cliFilesMu guards cliFilesFailed: why a CLI's skills, rules and hooks could not be written (clifiles.go).
+	cliFilesMu     sync.Mutex
+	cliFilesFailed map[string]string
 	// webMovedFrom is the address the web client was looked for at when another one had to be taken (listenWeb).
 	webMovedFrom string
 	// vapid is the host's key for web push to a browser (nil when it could not be made or read: browsers are then refused).

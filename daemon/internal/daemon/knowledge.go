@@ -17,6 +17,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/clifiles"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -649,6 +650,14 @@ func (d *Daemon) syncRulesBlocks(ctx context.Context) {
 	block := ""
 	if d.hasKnowledgeStore(r) {
 		block = knowledgeBlock
+	}
+	if root := d.installRoot(); root != "" {
+		lock, err := clifiles.Lock(root) // an installer edits the same files
+		if err != nil {
+			d.log.Warn("knowledge block", "err", err)
+			return
+		}
+		defer lock.Release()
 	}
 	for _, kind := range []string{claude.Kind, "agy"} {
 		path := ruleFileOf(home, kind)

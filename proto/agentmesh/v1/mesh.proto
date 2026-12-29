@@ -3163,6 +3163,11 @@ message CliInfo {
   string install_url = 5;
   // The command that signs the user in to it, as `OpenSetupTerminal` runs it.
   string login_command = 6;
+  // The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+  // restart to see them.
+  bool session_files = 7;
+  // Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+  string session_files_note = 8;
 }
 
 // Whether this host is reachable through its relay now.

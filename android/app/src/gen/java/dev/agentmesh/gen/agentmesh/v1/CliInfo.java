@@ -19,6 +19,7 @@ public  final class CliInfo extends
     installCommand_ = "";
     installUrl_ = "";
     loginCommand_ = "";
+    sessionFilesNote_ = "";
   }
   public static final int KIND_FIELD_NUMBER = 1;
   private java.lang.String kind_;
@@ -339,6 +340,114 @@ public  final class CliInfo extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     loginCommand_ = value.toStringUtf8();
+
+  }
+
+  public static final int SESSION_FILES_FIELD_NUMBER = 7;
+  private boolean sessionFiles_;
+  /**
+   * <pre>
+   * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+   * restart to see them.
+   * </pre>
+   *
+   * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+   * @return The sessionFiles.
+   */
+  @java.lang.Override
+  public boolean getSessionFiles() {
+    return sessionFiles_;
+  }
+  /**
+   * <pre>
+   * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+   * restart to see them.
+   * </pre>
+   *
+   * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+   * @param value The sessionFiles to set.
+   */
+  private void setSessionFiles(boolean value) {
+    
+    sessionFiles_ = value;
+  }
+  /**
+   * <pre>
+   * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+   * restart to see them.
+   * </pre>
+   *
+   * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+   */
+  private void clearSessionFiles() {
+
+    sessionFiles_ = false;
+  }
+
+  public static final int SESSION_FILES_NOTE_FIELD_NUMBER = 8;
+  private java.lang.String sessionFilesNote_;
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @return The sessionFilesNote.
+   */
+  @java.lang.Override
+  public java.lang.String getSessionFilesNote() {
+    return sessionFilesNote_;
+  }
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @return The bytes for sessionFilesNote.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getSessionFilesNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(sessionFilesNote_);
+  }
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @param value The sessionFilesNote to set.
+   */
+  private void setSessionFilesNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    sessionFilesNote_ = value;
+  }
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   */
+  private void clearSessionFilesNote() {
+
+    sessionFilesNote_ = getDefaultInstance().getSessionFilesNote();
+  }
+  /**
+   * <pre>
+   * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+   * </pre>
+   *
+   * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+   * @param value The bytes for sessionFilesNote to set.
+   */
+  private void setSessionFilesNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    sessionFilesNote_ = value.toStringUtf8();
 
   }
 
@@ -775,6 +884,118 @@ public  final class CliInfo extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+     * restart to see them.
+     * </pre>
+     *
+     * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+     * @return The sessionFiles.
+     */
+    @java.lang.Override
+    public boolean getSessionFiles() {
+      return instance.getSessionFiles();
+    }
+    /**
+     * <pre>
+     * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+     * restart to see them.
+     * </pre>
+     *
+     * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+     * @param value The sessionFiles to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSessionFiles(boolean value) {
+      copyOnWrite();
+      instance.setSessionFiles(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+     * restart to see them.
+     * </pre>
+     *
+     * <code>bool session_files = 7 [json_name = "sessionFiles"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSessionFiles() {
+      copyOnWrite();
+      instance.clearSessionFiles();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+     * </pre>
+     *
+     * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+     * @return The sessionFilesNote.
+     */
+    @java.lang.Override
+    public java.lang.String getSessionFilesNote() {
+      return instance.getSessionFilesNote();
+    }
+    /**
+     * <pre>
+     * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+     * </pre>
+     *
+     * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+     * @return The bytes for sessionFilesNote.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getSessionFilesNoteBytes() {
+      return instance.getSessionFilesNoteBytes();
+    }
+    /**
+     * <pre>
+     * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+     * </pre>
+     *
+     * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+     * @param value The sessionFilesNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSessionFilesNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setSessionFilesNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+     * </pre>
+     *
+     * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSessionFilesNote() {
+      copyOnWrite();
+      instance.clearSessionFilesNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+     * </pre>
+     *
+     * <code>string session_files_note = 8 [json_name = "sessionFilesNote"];</code>
+     * @param value The bytes for sessionFilesNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSessionFilesNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setSessionFilesNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CliInfo)
   }
   @java.lang.Override
@@ -797,10 +1018,12 @@ public  final class CliInfo extends
             "installCommand_",
             "installUrl_",
             "loginCommand_",
+            "sessionFiles_",
+            "sessionFilesNote_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
-              "\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208";
+              "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\f" +
+              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0007\b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

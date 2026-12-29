@@ -8006,6 +8006,13 @@ pub struct CliInfo {
     /// The command that signs the user in to it, as `OpenSetupTerminal` runs it.
     #[prost(string, tag = "6")]
     pub login_command: ::prost::alloc::string::String,
+    /// The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a
+    /// restart to see them.
+    #[prost(bool, tag = "7")]
+    pub session_files: bool,
+    /// Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
+    #[prost(string, tag = "8")]
+    pub session_files_note: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 #[prost(skip_debug)]

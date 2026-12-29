@@ -261,5 +261,6 @@ func (d *Daemon) setupTerminalEnded(ctx context.Context, labels map[string]strin
 	d.goBG(func() {
 		d.cliPaths.Clear()
 		d.growPathFromShell(context.WithoutCancel(ctx), 0)
+		d.addCLIFiles(context.WithoutCancel(ctx))
 	})
 }

@@ -303,6 +303,8 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.CliInfo.install_command":                        "The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has none for this system: `install_url` is then the way.",
 	"agentmesh.v1.CliInfo.install_url":                            "The vendor's page on installing it.",
 	"agentmesh.v1.CliInfo.login_command":                          "The command that signs the user in to it, as `OpenSetupTerminal` runs it.",
+	"agentmesh.v1.CliInfo.session_files":                          "The sessions the user starts themselves in it have agent-mesh's skills, rules and hooks. One already open needs a restart to see them.",
+	"agentmesh.v1.CliInfo.session_files_note":                     "Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.",
 	"agentmesh.v1.CliModels.busy":                                 "The agent is mid-turn: a move to this CLI must stop its turn (`SwitchAgentRequest.now`).",
 	"agentmesh.v1.CliModels.default":                              "What a pick naming no model runs on this CLI.",
 	"agentmesh.v1.CliModels.move_note":                            "The words of a move: why it is refused, or what happens (for a confirmation).",
