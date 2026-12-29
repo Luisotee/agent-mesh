@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -213,7 +214,7 @@ func (d *Daemon) isBare(ctx context.Context, r store.Reader, a *v1.Agent) bool {
 	if err != nil {
 		return false
 	}
-	res, err := ad.ReadTranscript(ctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, "")}))
+	res, err := ad.ReadTranscript(ctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: -1, Backward: true})) // back from the end: AtStart is then all of it
 	if err != nil || !res.Msg.AtStart {
 		return false
 	}
@@ -223,10 +224,14 @@ func (d *Daemon) isBare(ctx context.Context, r store.Reader, a *v1.Agent) bool {
 		return false
 	}
 	asked := len(queued)
-	for _, e := range res.Msg.Entries {
+	// Pending is the turn the limit cut: what it read and said is in the conversation as well.
+	for _, e := range slices.Concat(res.Msg.Entries, res.Msg.Pending) {
 		switch e.Kind {
 		case v1.TranscriptKind_TRANSCRIPT_KIND_MESH: // a doorbell: what it is about is read with a tool, or is the task
 		case v1.TranscriptKind_TRANSCRIPT_KIND_USER:
+			if holdsFile(e.Text) {
+				return false
+			}
 			asked++
 		default:
 			return false
@@ -236,12 +241,21 @@ func (d *Daemon) isBare(ctx context.Context, r store.Reader, a *v1.Agent) bool {
 		switch {
 		case m.TookOver != "", m.From.GetId() == meshActor.Id && m.Body == setupHello:
 		case m.Type == v1.MessageType_MESSAGE_TYPE_TASK:
+			if holdsFile(m.Body) {
+				return false
+			}
 			asked++
 		default:
 			return false
 		}
 	}
 	return asked <= 1
+}
+
+// holdsFile is whether a prompt may carry a file: one attached in an app, or named with "@", whose text OpenCode adds to
+// the prompt without showing it.
+func holdsFile(text string) bool {
+	return strings.Contains(text, "@") || strings.Contains(text, "[file: ") || strings.Contains(text, "[image: ")
 }
 
 // goesOnAlone is whether a root at its limit needs nobody: it moves to another model, or goes on at the reset.
