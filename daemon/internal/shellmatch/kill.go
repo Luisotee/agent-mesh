@@ -96,9 +96,9 @@ var (
 )
 
 var (
-	// PowerShell started as a command, from another shell (WSL's or Git Bash's)
-	powershellRE = regexp.MustCompile("(?i)(?:^|[;&|({`\\n]|\\s-c\\s+[\"'])\\s*(?:(?:sudo|env|nohup|timeout|time|exec|command)\\s+(?:-\\S+\\s+|\\d+\\w?\\s+)*)*" +
-		"[\"']?(?:[^\\s\"';&|]*[\\\\/])?(?:powershell|pwsh)(?:\\.exe)?[\"']?\\s")
+	// PowerShell started as a command, from another shell (WSL's, Git Bash's or cmd's), its path quoted when it has a space
+	powershellRE = regexp.MustCompile("(?i)(?:^|[;&|({`\\n]|\\s(?:-\\w*c|//?[ck])\\s+[\"']?)\\s*(?:(?:sudo|env|nohup|timeout|time|exec|command)\\s+(?:-\\S+\\s+|\\d+\\w?\\s+)*)*" +
+		"(?:\"[^\"\\n]*[\\\\/]|'[^'\\n]*[\\\\/]|[\"']?(?:[^\\s\"';&|]*[\\\\/])?)(?:powershell|pwsh)(?:\\.exe)?[\"']?\\s")
 	// a Get-Process (gps, ps) whose result reaches a Stop-Process (spps, kill) or a .Kill() in the same line; read on
 	// Windows, and in what a PowerShell started elsewhere runs, so a Linux `ps aux | grep x` or a line quoting these forms (a grep, a commit message) is not refused
 	psLookupKillRE = regexp.MustCompile(`(?i)\b(?:get-process|gps|ps)\b[^|;]*\|[^;]*\b(?:stop-process|spps|kill)\b|` +

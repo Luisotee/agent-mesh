@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -188,12 +189,15 @@ func (d *Daemon) nextModel(r store.Reader, a *v1.Agent, kind string, lighter boo
 		pin = a.Account
 	}
 	now := d.now()
+	there := proto.CloneOf(a) // what keeps it off free models is asked of the CLI it would go to
+	there.Kind = kind
+	freeOff, recording := d.freeOffAgent(r, there), d.recordingRun(r, a.RunId)
 	for _, tier := range dedupe([]string{orDefault(phaseRoute(a), "strong"), "strong", "mid", "light"}) {
 		if own := levelOfTier(orDefault(phaseRoute(a), "strong")); levelOfTier(tier) > own || !lighter && levelOfTier(tier) < own {
 			continue
 		}
-		model, _, account, err := d.pickInJobOn(r, a.Repo, d.freeOffAgent(r, a), kind, tier, "", "", "", a.Name, isReviewer(a), a.Job, pin, lean{})
-		if err != nil || model == "" {
+		model, _, account, err := d.pickInJobOn(r, a.Repo, freeOff, kind, tier, "", "", "", a.Name, isReviewer(a), a.Job, pin, lean{})
+		if err != nil || model == "" || recording && d.recordingTrainsModel(r, kind, model) {
 			continue
 		}
 		until, _ := d.entryHold(r, kind, account, model, now)

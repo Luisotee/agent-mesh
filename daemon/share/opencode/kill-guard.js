@@ -13,7 +13,7 @@ const lead =
   "(?:(?:if|then|else|elif|do|while|until|!)\\s+|[A-Za-z_]\\w*=\\S*\\s+|" +
   "(?:sudo|doas|env|nohup|setsid|timeout|time|exec|command|nice|ionice|stdbuf|xargs|systemd-run)\\s+(?:" +
   "(?:-[puEMH]|--(?:property|unit|setenv|description|slice|uid|gid|machine|host|working-directory|nice))\\s+\\S+\\s+|-\\S+\\s+|\\d+[smhd]?\\s+|[A-Za-z_]\\w*=\\S*\\s+|\\{\\}\\s+)*)*"
-const start = "(?:^|[;&|(`{\\n]|\\$\\(|\\s-c\\s+[\"'])\\s*"
+const start = "(?:^|[;&|(`{\\n]|\\$\\(|\\s-\\w*c\\s+[\"'])\\s*"
 const killers = new RegExp(start + lead + "(?:\\S*/)?(?:pkill|killall5?)(?=\\s|$|[;&|)`])")
 const hasKill = new RegExp("(?:" + start + ")" + lead + "(?:\\S*/)?kill(?!\\s+-[0lL]\\b)(?=\\s|$|[;&|)`])")
 
@@ -43,19 +43,24 @@ const winLookupKillers = [
   /\b(?:get-process|gps|ps)\b(?![^;]*-id\b)[^;]*\.kill\(\)/i,
   /\bwin32_process\b.*\bterminate\b/i,
 ]
+// PowerShell's lookups are read where PowerShell runs: on Linux `ps aux | grep x` is not a kill.
+const WIN = process.platform === "win32"
 // a shell that reads its argument as a command. From WSL, cmd.exe and powershell.exe kill Windows' processes, so what
 // they run is read on every system.
 const shellRun = new RegExp(
-  start + lead + "[\"']?(?:[^\\s\"';&|]*[\\\\/])?(cmd|powershell|pwsh|iex|invoke-expression|eval|(?:ba|z|da)?sh)(?:\\.exe)?[\"']?(?=\\s)",
+  start + lead + "(?:\"[^\"\\n]*[\\\\/]|'[^'\\n]*[\\\\/]|[\"']?(?:[^\\s\"';&|]*[\\\\/])?)(cmd|powershell|pwsh|start-process|saps|start|iex|invoke-expression|eval|(?:ba|z|da)?sh)(?:\\.exe)?[\"']?(?=\\s)",
   "gi",
 )
 // the line without its quoted texts of more than one word: a grep or a commit message that names a kill runs none
-const withoutQuotedText = (s) => s.replace(/"[^"\n]*\s[^"\n]*"|'[^'\n]*\s[^'\n]*'/g, '""')
+// (every quoted text is stepped over in turn, so an apostrophe inside "don't" opens none)
+const quotedText = WIN ? /"[^"\n]*"|'[^'\n]*'/g : /\\.|"(?:\\.|[^"\\\n])*"|'[^'\n]*'/g
+const withoutQuotedText = (s) => s.replace(quotedText, (q) => (/^["'][^]*\s/.test(q) ? '""' : q))
 // what a shell started before `at` is given: up to the end of its command, quotes included
 const commandFrom = (s, at) => {
   let quote = ""
   for (let i = at; i < s.length; i++) {
-    if (quote) {
+    if (!WIN && s[i] === "\\" && quote !== "'") i++ // `\|` is the started shell's own pipe
+    else if (quote) {
       if (s[i] === quote) quote = ""
     } else if (s[i] === "'" || s[i] === '"') quote = s[i]
     else if (";&|\n".includes(s[i])) return s.slice(at, i)
@@ -63,15 +68,12 @@ const commandFrom = (s, at) => {
   return s.slice(at)
 }
 
-// PowerShell's lookups are read where PowerShell runs: on Linux `ps aux | grep x` is not a kill.
-const WIN = process.platform === "win32"
-
 const killsWindows = (command) => {
   const bare = withoutQuotedText(command)
   if (winKillers.some((re) => re.test(bare)) || (WIN && winLookupKillers.some((re) => re.test(bare)))) return true
   return [...command.matchAll(shellRun)].some((m) => {
     const run = commandFrom(command, m.index + m[0].length)
-    const windows = WIN || /^(?:cmd|powershell|pwsh)$/i.test(m[1])
+    const windows = WIN || /^(?:cmd|powershell|pwsh|start-process|saps|start)$/i.test(m[1])
     return winKillers.some((re) => re.test(run)) || (windows && winLookupKillers.some((re) => re.test(run)))
   })
 }

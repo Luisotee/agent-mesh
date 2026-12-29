@@ -78,8 +78,8 @@ impl Shell {
             } else {
                 // An older host marks a command with backticks.
                 let note = daemon.git_install_note.replace('`', "");
-                if let Some(at) = note.find("https://") {
-                    git = git.action(page_button("page-git".into(), &note[at..], t!("Open install page"), cx));
+                if let Some(page) = note.split_whitespace().find(|w| w.starts_with("https://") && is_web_link(w)) {
+                    git = git.action(page_button("page-git".into(), page, t!("Open install page"), cx));
                 }
                 git = git.line(lang::tr(&note).into_owned());
             }

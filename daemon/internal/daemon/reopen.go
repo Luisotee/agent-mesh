@@ -1612,6 +1612,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		if err := d.ledRefusal(tx.Reader, a, model); err != nil {
 			return err
 		}
+		if model != was && d.recordingRun(tx.Reader, a.RunId) && d.recordingTrainsModel(tx.Reader, a.Kind, model) {
+			return failedPrecondition("%s", recordingTrainsWhy(model))
+		}
 		// No level the new model would silently drop is sent, whichever path above set the effort
 		// (a named effort on a switch or `next` reaches here unfitted; the fitted paths are no-ops).
 		effort, _ = d.fitEffort(ctx, tx.Reader, a.Kind, model, effort)
