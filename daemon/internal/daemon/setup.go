@@ -103,11 +103,11 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 	d.setupMu.Lock()
 	defer d.setupMu.Unlock()
 
+	if !d.hasGit() || !slices.ContainsFunc(setupKinds, d.usableCLI) {
+		d.growPathFromShell(ctx, shellPathGap) // it may have been installed a moment ago
+	}
 	if !d.hasGit() {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w: the setup agent was not started", errNoGit))
-	}
-	if !slices.ContainsFunc(setupKinds, d.usableCLI) {
-		d.growPathFromShell(ctx, shellPathGap) // one may have been installed a moment ago
 	}
 	run, err := d.setupRun(ctx, req.Msg.Meta)
 	if err != nil {
