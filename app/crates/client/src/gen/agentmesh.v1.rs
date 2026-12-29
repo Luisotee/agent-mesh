@@ -7996,6 +7996,16 @@ pub struct CliInfo {
     pub installed: bool,
     #[prost(enumeration = "CliLogin", tag = "3")]
     pub login: i32,
+    /// The vendor's own command that installs it on this host, as `OpenSetupTerminal` runs it. Empty when the vendor has
+    /// none for this system: `install_url` is then the way.
+    #[prost(string, tag = "4")]
+    pub install_command: ::prost::alloc::string::String,
+    /// The vendor's page on installing it.
+    #[prost(string, tag = "5")]
+    pub install_url: ::prost::alloc::string::String,
+    /// The command that signs the user in to it, as `OpenSetupTerminal` runs it.
+    #[prost(string, tag = "6")]
+    pub login_command: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 #[prost(skip_debug)]
@@ -8064,6 +8074,20 @@ pub struct HelloResponse {
     /// can't run one now. Present only from a daemon with the `local_engines` capability.
     #[prost(message, repeated, tag = "18")]
     pub local_engines: ::prost::alloc::vec::Vec<LocalEngine>,
+    /// Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+    #[prost(enumeration = "RelayState", tag = "19")]
+    pub relay_state: i32,
+    #[prost(string, tag = "20")]
+    pub relay_error: ::prost::alloc::string::String,
+    /// Git is not installed: no agent can start, since each works in a git worktree.
+    #[prost(bool, tag = "21")]
+    pub git_missing: bool,
+    /// With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+    /// a dialog on the machine: `git_install_note` then says what the user does there.
+    #[prost(string, tag = "22")]
+    pub git_install_command: ::prost::alloc::string::String,
+    #[prost(string, tag = "23")]
+    pub git_install_note: ::prost::alloc::string::String,
 }
 /// One model a local engine serves.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -9719,7 +9743,7 @@ pub struct OpenTerminalRequest {
     /// A project shell's id (`ListShells`): a ticket for `/v1/shell/<id>`. Devices only.
     #[prost(string, tag = "3")]
     pub shell: ::prost::alloc::string::String,
-    /// A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/<id>`. It shows an account's
+    /// A login terminal's id (`LoginAccountResponse.terminal_id`, `OpenSetupTerminalResponse.terminal_id`): a ticket for `/v1/login/<id>`. It shows an account's
     /// sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
     #[prost(string, tag = "4")]
     pub login: ::prost::alloc::string::String,
@@ -11087,6 +11111,27 @@ pub struct LoginAccountResponse {
     pub url: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OpenSetupTerminalRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    /// A CLI's kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`), or `git` (install only).
+    #[prost(string, tag = "2")]
+    pub target: ::prost::alloc::string::String,
+    #[prost(enumeration = "SetupStep", tag = "3")]
+    pub step: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OpenSetupTerminalResponse {
+    #[prost(string, tag = "1")]
+    pub terminal_id: ::prost::alloc::string::String,
+    /// The command it runs.
+    #[prost(string, tag = "2")]
+    pub command: ::prost::alloc::string::String,
+    /// For a login: the first https URL its screen showed, to open on the device. Empty if it showed none yet.
+    #[prost(string, tag = "3")]
+    pub url: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 #[prost(skip_debug)]
 pub struct SetAccountKeyRequest {
     #[prost(message, optional, tag = "1")]
@@ -12384,6 +12429,43 @@ impl CliLogin {
         }
     }
 }
+/// Whether this host is reachable through its relay now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum RelayState {
+    /// The daemon predates the field, or the caller is an agent.
+    Unspecified = 0,
+    /// It has no relay.
+    Off = 1,
+    /// It has one and is not connected to it: `relay_error` says why, once a try failed. A device away from this machine
+    /// can't reach it, and a pairing link made now would not work there.
+    Offline = 2,
+    Online = 3,
+}
+impl RelayState {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "RELAY_STATE_UNSPECIFIED",
+            Self::Off => "RELAY_STATE_OFF",
+            Self::Offline => "RELAY_STATE_OFFLINE",
+            Self::Online => "RELAY_STATE_ONLINE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "RELAY_STATE_UNSPECIFIED" => Some(Self::Unspecified),
+            "RELAY_STATE_OFF" => Some(Self::Off),
+            "RELAY_STATE_OFFLINE" => Some(Self::Offline),
+            "RELAY_STATE_ONLINE" => Some(Self::Online),
+            _ => None,
+        }
+    }
+}
 /// The state of a local model engine on this host.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
@@ -12588,6 +12670,36 @@ impl UsageGapReason {
             "USAGE_GAP_REASON_NO_LIMIT" => Some(Self::NoLimit),
             "USAGE_GAP_REASON_OFF" => Some(Self::Off),
             "USAGE_GAP_REASON_NOT_REPORTED" => Some(Self::NotReported),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SetupStep {
+    Unspecified = 0,
+    Install = 1,
+    /// Sign in to an installed CLI.
+    Login = 2,
+}
+impl SetupStep {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SETUP_STEP_UNSPECIFIED",
+            Self::Install => "SETUP_STEP_INSTALL",
+            Self::Login => "SETUP_STEP_LOGIN",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SETUP_STEP_UNSPECIFIED" => Some(Self::Unspecified),
+            "SETUP_STEP_INSTALL" => Some(Self::Install),
+            "SETUP_STEP_LOGIN" => Some(Self::Login),
             _ => None,
         }
     }
@@ -13966,6 +14078,17 @@ impl crate::rpc::Mesh {
     pub fn ring_agent(&self, mut request: RingAgentRequest) -> crate::rpc::Call<RingAgentResponse> {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("RingAgent", &request)
+    }
+    /// Install an agent CLI or git, or sign the user in to a CLI (their own login, the default account), with the vendor's
+    /// own command in a terminal of the host: no agent takes part, so it works on a computer with none. The commands are
+    /// the daemon's, one per CLI and system (`CliInfo.install_command`, `login_command`), never text of the request. Watch and
+    /// answer it with `OpenTerminal {login: terminal_id}`; it ends when the command does (a failed one waits for Enter, so its
+    /// error can be read), and the next `Hello` then says what changed. The same setup already running is returned as it is.
+    /// A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
+    /// says what to do instead.
+    pub fn open_setup_terminal(&self, mut request: OpenSetupTerminalRequest) -> crate::rpc::Call<OpenSetupTerminalResponse> {
+        request.meta.get_or_insert_with(crate::rpc::meta);
+        self.unary("OpenSetupTerminal", &request)
     }
     /// Attach to a running agent's terminal, or reopen a stopped agent's conversation in your terminal outside any run.
     /// Intentionally write: false (no RequestMeta): one-time terminal tickets must not be stored or replayed from

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -92,14 +93,22 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s: the setup agent was not started", notInstalled(requested)))
 		}
 	}
-	tier := req.Msg.Tier
-	if tier == "" {
-		tier = "mid"
+	// Without a tier asked for, a lighter one is better than a model at its limit: a CLI's mid models may all draw on a
+	// plan that is spent, while its light ones are free.
+	tiers := []string{req.Msg.Tier}
+	if req.Msg.Tier == "" {
+		tiers = []string{"mid", "light"}
 	}
 	// One at a time, so two apps (or a double click) can't make two setup runs.
 	d.setupMu.Lock()
 	defer d.setupMu.Unlock()
 
+	if !d.hasGit() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w: the setup agent was not started", errNoGit))
+	}
+	if !slices.ContainsFunc(setupKinds, d.usableCLI) {
+		d.growPathFromShell(ctx, shellPathGap) // one may have been installed a moment ago
+	}
 	run, err := d.setupRun(ctx, req.Msg.Meta)
 	if err != nil {
 		return nil, err
@@ -164,7 +173,7 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 	if first == "" && root != nil {
 		first = root.Kind // the CLI the user had it on, while it can run
 	}
-	agent, err := d.newSetupAgent(ctx, req.Msg.Meta, run, root, d.setupOrder(first, requested != ""), tier)
+	agent, err := d.newSetupAgent(ctx, req.Msg.Meta, run, root, d.setupOrder(first, requested != ""), tiers)
 	if err != nil {
 		return nil, err
 	}
@@ -225,10 +234,10 @@ func (d *Daemon) setupOrder(first string, only bool) []string {
 	return out
 }
 
-// newSetupAgent starts a new setup agent in the run, on the first CLI of kinds that has a model with quota, else on the
-// first that starts at all. The old one, if any, is retired only once there is a CLI to try, and is brought back when
+// newSetupAgent starts a new setup agent in the run, on the first CLI of kinds that has a model with quota in the first of
+// tiers, then in the next, else on the first that starts at all. The old one, if any, is retired only once there is a CLI to try, and is brought back when
 // nothing started and it was running.
-func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v1.Run, old *v1.Agent, kinds []string, tier string) (*v1.Agent, error) {
+func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v1.Run, old *v1.Agent, kinds, tiers []string) (*v1.Agent, error) {
 	if len(kinds) == 0 {
 		return nil, d.setupNoCLI()
 	}
@@ -264,7 +273,7 @@ func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v
 	if err := d.retireStoppedSetup(ctx, run.Id); err != nil {
 		return nil, err
 	}
-	spawn := func(kind string) (*v1.Agent, error) {
+	spawn := func(kind, tier string) (*v1.Agent, error) {
 		res, err := d.SpawnAgent(withDaemonPick(ctx), connect.NewRequest(&v1.SpawnAgentRequest{Meta: meta, RunId: run.Id, Repo: repo,
 			Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: kind, Tier: tier, Task: setupTask}))
 		if err != nil {
@@ -272,28 +281,26 @@ func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v
 		}
 		return res.Msg.Agent, nil
 	}
-	var later []string
 	var failed error
-	for _, k := range kinds {
-		if len(kinds) > 1 && !d.setupHasQuota(ctx, k, tier) {
-			later = append(later, k)
-			continue
-		}
-		agent, err := spawn(k)
-		if err == nil {
-			return agent, nil
-		}
-		if failed == nil {
+	try := func(kind, tier string) *v1.Agent {
+		agent, err := spawn(kind, tier)
+		if err != nil && failed == nil {
 			failed = err
+		}
+		return agent
+	}
+	for _, tier := range tiers {
+		for _, k := range kinds {
+			if d.setupHasQuota(ctx, k, tier) {
+				if agent := try(k, tier); agent != nil {
+					return agent, nil
+				}
+			}
 		}
 	}
-	for _, k := range later {
-		agent, err := spawn(k)
-		if err == nil {
+	for _, k := range kinds {
+		if agent := try(k, tiers[0]); agent != nil {
 			return agent, nil
-		}
-		if failed == nil {
-			failed = err
 		}
 	}
 	if ran {
@@ -333,7 +340,7 @@ func (d *Daemon) retireStoppedSetup(ctx context.Context, runID string) error {
 
 // setupHasQuota reports whether a CLI's tier has a model that may run and is held at no limit now.
 func (d *Daemon) setupHasQuota(ctx context.Context, kind, tier string) bool {
-	d.warmOpenCodeModels(ctx, kind)
+	d.warmForPick(ctx, kind, tier, "", "") // a new host has read no meter yet
 	r := d.store.Read(ctx)
 	model, _, account, err := d.pickInJobOn(r, "", "", kind, tier, "", "", "", "the operator", false, "", "", lean{})
 	if err != nil {
@@ -352,19 +359,19 @@ func setupFreeSlug(r store.Reader, runID string) (string, error) {
 // setupNoCLI is the refusal when no CLI can start the setup agent: none installed, or every installed one
 // proven logged out (the message names the login that unblocks it, rather than starting one that cannot run).
 func (d *Daemon) setupNoCLI() error {
-	var loggedOut []string
+	var out []string
 	for _, k := range setupKinds {
 		if d.installed(k) {
-			loggedOut = append(loggedOut, binaryName(k))
+			out = append(out, fmt.Sprintf("%s (`%s`)", cliName(k), loginCommand(k)))
 		}
 	}
-	if len(loggedOut) > 0 {
+	if len(out) > 0 {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-			"every agent CLI installed here is logged out (%s): run one and log in, then start the setup again",
-			strings.Join(loggedOut, ", ")))
+			"every agent CLI on %s is logged out: sign in to one there, or from the app's list of CLIs, then try again: %s",
+			d.hostName, strings.Join(out, ", ")))
 	}
-	return connect.NewError(connect.CodeFailedPrecondition, errors.New(
-		"no agent CLI is installed (claude, agy, opencode, copilot, codex or grok): install and log in to one, then start the setup again"))
+	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+		"no agent CLI is installed on %s: install Claude Code, Antigravity, OpenCode, Copilot, Codex or Grok Build there, or from the app's list of CLIs, then try again", d.hostName))
 }
 
 // setupRun finds the open setup run or makes it.

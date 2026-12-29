@@ -64,6 +64,7 @@ func (p *helloPart[T]) get(d *Daemon, who, name string, wait time.Duration, read
 type helloCLIInfo struct {
 	installed []string
 	info      []*v1.CliInfo
+	noGit     bool
 }
 
 // helloParts reads Hello's slow parts side by side: the CLIs of this host and, with engines set, its local engines.
@@ -73,7 +74,7 @@ func (d *Daemon) helloParts(engines bool) (clis helloCLIInfo, local []*v1.LocalE
 		wg.Go(func() { local = d.helloEngines.get(d, "Hello", "local engines", helloPartWait, d.localEnginesInfoAll) })
 	}
 	clis = d.helloCLIs.get(d, "Hello", "CLIs", helloPartWait, func(context.Context) helloCLIInfo {
-		return helloCLIInfo{installed: d.installedCLIs(), info: d.cliInfo()}
+		return helloCLIInfo{installed: d.installedCLIs(), info: d.cliInfo(), noGit: !d.hasGit()}
 	})
 	wg.Wait()
 	return clis, local

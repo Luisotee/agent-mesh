@@ -75,6 +75,8 @@ type Connector struct {
 	quiet bool
 
 	online atomic.Bool
+	// lastErr is what the last try that failed said (a string), "" once registered.
+	lastErr atomic.Value
 
 	// liveMu guards the registered control connection (live, liveWrite) that Drop writes on, and the acks Drop waits
 	// for by drop id.
@@ -160,6 +162,12 @@ func (c *Connector) clientTokens() ([]*relayv1.ClientToken, error) {
 // Online reports whether the control connection is registered and healthy.
 func (c *Connector) Online() bool { return c.online.Load() }
 
+// LastError is why the connector is not online: what its last failed try said, "" when none has failed since it was.
+func (c *Connector) LastError() string {
+	s, _ := c.lastErr.Load().(string)
+	return s
+}
+
 // Run keeps the control connection open with exponential backoff until ctx is canceled or authentication
 // permanently fails (HTTP 401/403). A session the relay replaced (close code 4001) or a registration it refused
 // (4002: the host id is held by a live session or bound to another key) is retried with the same backoff, so the
@@ -176,6 +184,9 @@ func (c *Connector) Run(ctx context.Context) error {
 		c.online.Store(false)
 		if ctx.Err() != nil {
 			return nil
+		}
+		if err != nil {
+			c.lastErr.Store(err.Error())
 		}
 		if errors.Is(err, errControlAuthFailed) {
 			c.log.Error("relay authentication failed; stopping reconnect", "err", err)
@@ -372,6 +383,7 @@ func (c *Connector) connectOnce(ctx context.Context) (heartbeatAcked bool, err e
 		return false, errors.New("expected Registered frame from relay")
 	}
 
+	c.lastErr.Store("")
 	c.online.Store(true)
 	c.log.Info("connected to relay", "url", c.cfg.RelayURL, "host", c.cfg.HostID)
 

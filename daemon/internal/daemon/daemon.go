@@ -332,7 +332,7 @@ func New(cfg Config) (*Daemon, error) {
 	d := &Daemon{cfg: cfg, paths: Paths{Dir: dir}, log: cfg.Logger, now: cfg.Now, stopping: make(chan struct{}),
 		outboxWake: make(chan struct{}, 1),
 		instanceID: ids.New("i", 10), mux: http.NewServeMux(),
-		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "hand_over", "schedules", "local_engines", "project_start", "setup_fresh"},
+		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "hand_over", "schedules", "local_engines", "project_start", "setup_fresh", "setup_terminal"},
 		streams:      map[string]map[uint64]context.CancelFunc{}}
 	if d.lock, err = fsutil.TryLock(d.paths.Lock()); err != nil {
 		if errors.Is(err, fsutil.ErrLocked) {
@@ -594,6 +594,17 @@ func (d *Daemon) CertFingerprint() string { return d.certFP }
 
 // RelayOnline reports whether the daemon's relay control connection is registered and healthy.
 func (d *Daemon) RelayOnline() bool { return d.relay != nil && d.relay.Online() }
+
+// relayState is Hello's word on the relay: whether a device away from this machine reaches this host now, else why not.
+func (d *Daemon) relayState() (v1.RelayState, string) {
+	switch {
+	case d.relay == nil:
+		return v1.RelayState_RELAY_STATE_OFF, ""
+	case d.relay.Online():
+		return v1.RelayState_RELAY_STATE_ONLINE, ""
+	}
+	return v1.RelayState_RELAY_STATE_OFFLINE, d.relay.LastError()
+}
 
 // apiReadMax is the largest request message the API reads, after decompression: room above the largest one a client
 // sends (a 10 MiB attachment or audio segment, maxAttachment and maxVoiceAudio).

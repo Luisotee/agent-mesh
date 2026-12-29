@@ -3625,6 +3625,27 @@ public class MeshServiceClient(
 
 
   /**
+   *  Install an agent CLI or git, or sign the user in to a CLI (their own login, the default account), with the vendor's
+   *  own command in a terminal of the host: no agent takes part, so it works on a computer with none. The commands are
+   *  the daemon's, one per CLI and system (`CliInfo.install_command`, `login_command`), never text of the request. Watch and
+   *  answer it with `OpenTerminal {login: terminal_id}`; it ends when the command does (a failed one waits for Enter, so its
+   *  error can be read), and the next `Hello` then says what changed. The same setup already running is returned as it is.
+   *  A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
+   *  says what to do instead.
+   */
+  override suspend fun openSetupTerminal(request: OpenSetupTerminalRequest, headers: Headers): ResponseMessage<OpenSetupTerminalResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/OpenSetupTerminal",
+      dev.agentmesh.gen.agentmesh.v1.OpenSetupTerminalRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.OpenSetupTerminalResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Attach to a running agent's terminal, or reopen a stopped agent's conversation in your terminal outside any run.
    *  Intentionally write: false (no RequestMeta): one-time terminal tickets must not be stored or replayed from
    *  mutations, and standalone worktree preparation before exec is idempotent.

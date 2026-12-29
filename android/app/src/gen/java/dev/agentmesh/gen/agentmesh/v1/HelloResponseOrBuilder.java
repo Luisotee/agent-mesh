@@ -418,4 +418,79 @@ public interface HelloResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
    */
   int getLocalEnginesCount();
+
+  /**
+   * <pre>
+   * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+   * @return The enum numeric value on the wire for relayState.
+   */
+  int getRelayStateValue();
+  /**
+   * <pre>
+   * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RelayState relay_state = 19 [json_name = "relayState"];</code>
+   * @return The relayState.
+   */
+  dev.agentmesh.gen.agentmesh.v1.RelayState getRelayState();
+
+  /**
+   * <code>string relay_error = 20 [json_name = "relayError"];</code>
+   * @return The relayError.
+   */
+  java.lang.String getRelayError();
+  /**
+   * <code>string relay_error = 20 [json_name = "relayError"];</code>
+   * @return The bytes for relayError.
+   */
+  com.google.protobuf.ByteString
+      getRelayErrorBytes();
+
+  /**
+   * <pre>
+   * Git is not installed: no agent can start, since each works in a git worktree.
+   * </pre>
+   *
+   * <code>bool git_missing = 21 [json_name = "gitMissing"];</code>
+   * @return The gitMissing.
+   */
+  boolean getGitMissing();
+
+  /**
+   * <pre>
+   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+   * a dialog on the machine: `git_install_note` then says what the user does there.
+   * </pre>
+   *
+   * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+   * @return The gitInstallCommand.
+   */
+  java.lang.String getGitInstallCommand();
+  /**
+   * <pre>
+   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
+   * a dialog on the machine: `git_install_note` then says what the user does there.
+   * </pre>
+   *
+   * <code>string git_install_command = 22 [json_name = "gitInstallCommand"];</code>
+   * @return The bytes for gitInstallCommand.
+   */
+  com.google.protobuf.ByteString
+      getGitInstallCommandBytes();
+
+  /**
+   * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+   * @return The gitInstallNote.
+   */
+  java.lang.String getGitInstallNote();
+  /**
+   * <code>string git_install_note = 23 [json_name = "gitInstallNote"];</code>
+   * @return The bytes for gitInstallNote.
+   */
+  com.google.protobuf.ByteString
+      getGitInstallNoteBytes();
 }
