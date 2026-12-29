@@ -103,6 +103,9 @@ impl Shell {
                     } else if is_web_link(&cli.install_url) {
                         row = row.action(page_button(format!("page-{kind}"), &cli.install_url, t!("Open install page"), cx));
                     }
+                    if !cli.install_note.is_empty() {
+                        row = row.line(lang::tr(&cli.install_note).into_owned());
+                    }
                     return row.build(cx);
                 }
                 if cli.login() == CliLogin::Out {
@@ -314,7 +317,7 @@ impl Render for Run {
                     }))
                 });
                 let main_close = done && sign_in.is_none();
-                body.child(div().w_full().h(px(320.)).child(terminal.clone()))
+                body.child(v_flex().w_full().h(px(320.)).child(terminal.clone())) // a column: the terminal takes its height from one
                     .children(self.outcome(*over, cx))
                     .child(buttons.children(link).children(again).child(close(t!("Close"), main_close, cx)).children(sign_in))
             }

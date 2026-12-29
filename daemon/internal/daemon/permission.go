@@ -651,7 +651,11 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 				return err
 			}
 		}
-		if err := d.holdInput(tx, a.Id, tool); err != nil {
+		asks := tool
+		if p.Kind == v1.PermissionKind_PERMISSION_KIND_QUESTION && len(p.Questions) > 0 {
+			asks = notice.Brief(p.Questions[0].Question) // the rows show it: the tool's name says nothing
+		}
+		if err := d.holdInput(tx, a.Id, asks); err != nil {
 			return err
 		}
 		d.perms.add(p)
@@ -935,13 +939,13 @@ const dialogDetail = "stopped at a dialog: "
 // ask_question): NEEDS_INPUT, as Claude's Notification hook does for its own. It runs in the write that lists the
 // prompt, so a decision (which can come only once that write commits) always finds it. Only a WORKING agent moves:
 // a turn that ended meanwhile, or an agent already needing input, stays as it is.
-func (d *Daemon) holdInput(tx *store.Tx, agentID, tool string) error {
+func (d *Daemon) holdInput(tx *store.Tx, agentID, asks string) error {
 	cur, err := tx.GetAgent(agentID)
 	if err != nil || cur.Kind == claude.Kind || cur.State != v1.AgentState_AGENT_STATE_WORKING {
 		return err
 	}
 	return d.applyEvents(tx, cur, []*adapterv1.AgentEvent{{Time: timestamppb.New(d.now()),
-		Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: waitingDetail + tool}}}})
+		Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: waitingDetail + asks}}}})
 }
 
 // releaseInput is holdInput undone, once the last prompt of an agent that was waiting on one is answered: the CLI goes

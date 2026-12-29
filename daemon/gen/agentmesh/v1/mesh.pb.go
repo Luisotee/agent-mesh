@@ -833,8 +833,10 @@ type CliInfo struct {
 	SessionFiles bool `protobuf:"varint,7,opt,name=session_files,json=sessionFiles,proto3" json:"session_files,omitempty"`
 	// Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
 	SessionFilesNote string `protobuf:"bytes,8,opt,name=session_files_note,json=sessionFilesNote,proto3" json:"session_files_note,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+	InstallNote   string `protobuf:"bytes,9,opt,name=install_note,json=installNote,proto3" json:"install_note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CliInfo) Reset() {
@@ -919,6 +921,13 @@ func (x *CliInfo) GetSessionFiles() bool {
 func (x *CliInfo) GetSessionFilesNote() string {
 	if x != nil {
 		return x.SessionFilesNote
+	}
+	return ""
+}
+
+func (x *CliInfo) GetInstallNote() string {
+	if x != nil {
+		return x.InstallNote
 	}
 	return ""
 }
@@ -22616,7 +22625,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x17agentmesh/v1/mesh.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/actor.proto\x1a\x16agentmesh/v1/ask.proto\x1a\x17agentmesh/v1/bugs.proto\x1a\x17agentmesh/v1/chat.proto\x1a\x1bagentmesh/v1/commands.proto\x1a\x1dagentmesh/v1/connectors.proto\x1a\x1aagentmesh/v1/context.proto\x1a\x1bagentmesh/v1/guidance.proto\x1a\x1cagentmesh/v1/knowledge.proto\x1a\x18agentmesh/v1/lease.proto\x1a\x1aagentmesh/v1/options.proto\x1a\x19agentmesh/v1/plugin.proto\x1a\x15agentmesh/v1/pr.proto\x1a\x19agentmesh/v1/report.proto\x1a\x1bagentmesh/v1/schedule.proto\x1a\x1aagentmesh/v1/secrets.proto\x1a\x19agentmesh/v1/shared.proto\x1a\x18agentmesh/v1/tools.proto\x1a\x18agentmesh/v1/types.proto\x1a\x18agentmesh/v1/voice.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"Q\n" +
 	"\fHelloRequest\x12\x16\n" +
 	"\x06client\x18\x01 \x01(\tR\x06client\x12)\n" +
-	"\x10protocol_version\x18\x02 \x01(\x05R\x0fprotocolVersion\"\xab\x02\n" +
+	"\x10protocol_version\x18\x02 \x01(\x05R\x0fprotocolVersion\"\xce\x02\n" +
 	"\aCliInfo\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1c\n" +
 	"\tinstalled\x18\x02 \x01(\bR\tinstalled\x12,\n" +
@@ -22626,7 +22635,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"installUrl\x12#\n" +
 	"\rlogin_command\x18\x06 \x01(\tR\floginCommand\x12#\n" +
 	"\rsession_files\x18\a \x01(\bR\fsessionFiles\x12,\n" +
-	"\x12session_files_note\x18\b \x01(\tR\x10sessionFilesNote\"\xb6\a\n" +
+	"\x12session_files_note\x18\b \x01(\tR\x10sessionFilesNote\x12!\n" +
+	"\finstall_note\x18\t \x01(\tR\vinstallNote\"\xb6\a\n" +
 	"\rHelloResponse\x12\x1b\n" +
 	"\tdaemon_id\x18\x01 \x01(\tR\bdaemonId\x12\x1f\n" +
 	"\vinstance_id\x18\x02 \x01(\tR\n" +

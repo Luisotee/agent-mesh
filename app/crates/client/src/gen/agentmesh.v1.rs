@@ -1068,6 +1068,12 @@ pub struct Message {
     /// host's record of the person is not in its own daemon.
     #[prost(bool, tag = "28")]
     pub person_refused: bool,
+    /// On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+    /// took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+    #[prost(string, tag = "29")]
+    pub limit_model: ::prost::alloc::string::String,
+    #[prost(string, tag = "30")]
+    pub took_over: ::prost::alloc::string::String,
 }
 /// Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't
 /// be resumed: the stream starts over from a snapshot.
@@ -8013,6 +8019,9 @@ pub struct CliInfo {
     /// Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
     #[prost(string, tag = "8")]
     pub session_files_note: ::prost::alloc::string::String,
+    /// With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+    #[prost(string, tag = "9")]
+    pub install_note: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 #[prost(skip_debug)]

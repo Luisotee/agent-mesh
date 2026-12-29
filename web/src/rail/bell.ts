@@ -53,6 +53,9 @@ export function headline(s: HostState, agent: string, kind: string, title: strin
   return { title: under, body: !said || own === under ? said : `${own}: ${said}`, told }
 }
 
+/** The first words of a question the host holds for the user, of this agent. */
+const held = (s: HostState, agent: string) => firstLine(s.permissions.find((p) => p.forUser && p.agentId === agent)?.questions[0]?.question ?? '')
+
 /** `cleared`: what was just cleared here and its host is not told of yet, as `host/seq`. */
 export function bellOf(all: HostLists[], cleared?: ReadonlySet<string>): Bell {
   const waiting: Line[] = []
@@ -67,7 +70,7 @@ export function bellOf(all: HostLists[], cleared?: ReadonlySet<string>): Bell {
       const lead = lists.projects.flatMap((p) => p.leads).find((l) => l.agent?.id === agent)
       // What it asks, where it asked in words; else what its row says.
       const asked = s.waiting.find((w) => w.agentId === agent && w.forUser && w.kind === WaitingKind.QUESTION)?.message?.body
-      const body = firstLine(asked ?? '').replace(/^[#>\s-]+|\*\*|`/g, '') || (lead ? leadLine(s, lists, lead) : a.state && a.stateDetail ? noteLine(a.stateDetail) : '') || tr(doing(s, lists, a))
+      const body = firstLine(asked ?? '').replace(/^[#>\s-]+|\*\*|`/g, '') || held(s, agent) || (lead ? leadLine(s, lists, lead) : a.state && a.stateDetail ? noteLine(a.stateDetail) : '') || tr(doing(s, lists, a))
       waiting.push({ key: `w/${id}/${agent}`, host: id, agent, run: a.runId, at, seq: 0n, kind: 'needs', title: titled(s, a), body, seqs: [], failed: false })
     }
     const rows = new Map<string, Line>()

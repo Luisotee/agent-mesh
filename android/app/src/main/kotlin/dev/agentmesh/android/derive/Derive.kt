@@ -13,6 +13,7 @@ import dev.agentmesh.android.store.isBefore
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tn
+import dev.agentmesh.gen.agentmesh.v1.PendingPermission
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
@@ -309,12 +310,16 @@ data class Waiting(val kind: WaitingKind, val agent: Agent, val run: Run?, val m
     val key: String get() = message?.id ?: prUrl.ifEmpty { if (kind == WaitingKind.Lead) run?.id ?: agent.id else agent.id }
 }
 
-/** Where a row of the waiting list opens: a pull request in its owner's Details (where the pull requests are), a prompt in the terminal, the rest in the messages. */
-fun Waiting.tab(): Tab = when (kind) {
+/** Where a row of the waiting list opens: a pull request in its owner's Details (where the pull requests are), a prompt in the terminal unless the host holds it ([permissions]: its card is in the chat), the rest in the messages. */
+fun Waiting.tab(permissions: List<PendingPermission>): Tab = when (kind) {
     WaitingKind.Pr -> Tab.Details
-    WaitingKind.Input -> if (atCliPrompt()) Tab.Terminal else Tab.Messages
+    WaitingKind.Input -> if (atCliPrompt()) answerTab(Tab.Terminal, permissions, agent.id) else Tab.Messages
     else -> Tab.Messages
 }
+
+/** [tab] for [agentId], or its chat when that would be its terminal while a card there answers what it asks. */
+fun answerTab(tab: Tab, permissions: List<PendingPermission>, agentId: String): Tab =
+    if (tab == Tab.Terminal && promptsFor(permissions, agentId).isNotEmpty()) Tab.Chat else tab
 
 /**
  * Whether an INPUT row is a prompt at the agent's CLI (answered in its terminal). One of an agent that is not at a prompt is a

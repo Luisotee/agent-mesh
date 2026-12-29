@@ -92,6 +92,7 @@ fun SetupCard(runtime: HostRuntime, hostName: String, setup: Setup, onRun: (kind
             t("Has free models, no sign-in needed").takeIf { !c.installed && c.kind == "opencode" },
             t("Sessions already open need a restart").takeIf { c.installed && c.sessionFiles && SetupMemory.installed["$id/${c.kind}"] == true },
             c.sessionFilesNote.takeIf { c.installed && it.isNotEmpty() }?.let { tr(it) },
+            c.installNote.takeIf { !c.installed && it.isNotEmpty() }?.let { tr(it) },
         )
         SetupRow(productName(c.kind), if (!c.installed) RowState.Missing else if (out) RowState.Out else RowState.Ready, notes, { VendorIcon(c.kind, size = 20.dp) }) {
             if (out) Act(c.kind, t("Sign in")) { onRun(c.kind, SetupStepName.Login) }

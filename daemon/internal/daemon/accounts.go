@@ -705,7 +705,7 @@ func (d *Daemon) openLoginTerminal(ctx context.Context, req *v1.OpenTerminalRequ
 		if t.Id != req.Login || t.Labels["kind"] != accountLoginKind {
 			continue
 		}
-		if t.Exited {
+		if t.Exited && t.Labels[setupLabel] == "" { // an install or login of the setup is kept to be read (setupKept)
 			return nil, failedPrecondition("login terminal %s has ended: open a new one with `mesh account login`", req.Login)
 		}
 		path, tk, input, exp := d.issueTicket(actor, ticket{loginID: t.Id, terminalID: t.Id}, req.Input, "/v1/login/"+t.Id)

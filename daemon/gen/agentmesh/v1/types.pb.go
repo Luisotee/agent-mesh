@@ -2498,6 +2498,10 @@ type Message struct {
 	// With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
 	// host's record of the person is not in its own daemon.
 	PersonRefused bool `protobuf:"varint,28,opt,name=person_refused,json=personRefused,proto3" json:"person_refused,omitempty"`
+	// On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+	// took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+	LimitModel    string `protobuf:"bytes,29,opt,name=limit_model,json=limitModel,proto3" json:"limit_model,omitempty"`
+	TookOver      string `protobuf:"bytes,30,opt,name=took_over,json=tookOver,proto3" json:"took_over,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2726,6 +2730,20 @@ func (x *Message) GetPersonRefused() bool {
 		return x.PersonRefused
 	}
 	return false
+}
+
+func (x *Message) GetLimitModel() string {
+	if x != nil {
+		return x.LimitModel
+	}
+	return ""
+}
+
+func (x *Message) GetTookOver() string {
+	if x != nil {
+		return x.TookOver
+	}
+	return ""
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't
@@ -7539,7 +7557,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\frequested_by\x18\b \x01(\v2\x13.agentmesh.v1.ActorR\vrequestedBy\x12\x14\n" +
 	"\x05fresh\x18\t \x01(\bR\x05fresh\x12\x18\n" +
 	"\aaccount\x18\n" +
-	" \x01(\tR\aaccount\"\x98\a\n" +
+	" \x01(\tR\aaccount\"\xd6\a\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12'\n" +
@@ -7574,7 +7592,10 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x04only\x18\x19 \x01(\tR\x04only\x12\x18\n" +
 	"\adefault\x18\x1a \x01(\tR\adefault\x12\x1c\n" +
 	"\tmeanwhile\x18\x1b \x01(\tR\tmeanwhile\x12%\n" +
-	"\x0eperson_refused\x18\x1c \x01(\bR\rpersonRefused\":\n" +
+	"\x0eperson_refused\x18\x1c \x01(\bR\rpersonRefused\x12\x1f\n" +
+	"\vlimit_model\x18\x1d \x01(\tR\n" +
+	"limitModel\x12\x1b\n" +
+	"\ttook_over\x18\x1e \x01(\tR\btookOver\":\n" +
 	"\x06Cursor\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\tR\n" +

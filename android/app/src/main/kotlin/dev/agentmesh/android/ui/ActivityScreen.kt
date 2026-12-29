@@ -45,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.agentmesh.android.derive.WaitingKind
+import dev.agentmesh.android.derive.answerTab
 import dev.agentmesh.android.derive.askText
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.lastActivityMillis
@@ -93,7 +94,7 @@ private fun bellOf(hostId: String, name: String, s: HostState, seen: Long, clear
     val waits = waitingFor(s).distinctBy { it.kind to it.key }
     val waiting = waits.map { w ->
         val lead = isLead(w.agent) && !w.run?.title.isNullOrEmpty()
-        BellLine("$hostId:w:${w.kind}:${w.key}", hostId, name, w.agent.id, if (lead) w.run!!.title else shownName(w.agent, w.run), askText(w), (w.message?.createdAt?.toMillis() ?: w.agent.lastActivityMillis()) - s.clockSkewMs, w.tab(), run = w.agent.runId)
+        BellLine("$hostId:w:${w.kind}:${w.key}", hostId, name, w.agent.id, if (lead) w.run!!.title else shownName(w.agent, w.run), askText(w), (w.message?.createdAt?.toMillis() ?: w.agent.lastActivityMillis()) - s.clockSkewMs, w.tab(s.permissions), run = w.agent.runId)
     }
     val asking = waits.mapTo(HashSet()) { it.agent.id }
     val leads = s.agents.values.filter(::isLead).associateBy { it.runId }
@@ -122,7 +123,7 @@ private fun bellOf(hostId: String, name: String, s: HostState, seen: Long, clear
             a != null -> told
             else -> ""
         }
-        val tab = if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat
+        val tab = if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") answerTab(Tab.Terminal, s.permissions, n.agentId) else Tab.Chat
         rows[runId.ifEmpty { "${item.seq}" }] = BellLine("$hostId:${item.seq}", hostId, name, a?.id.orEmpty(), title, body, item.atMs - s.clockSkewMs, tab, listOf(item.seq), failed, runId)
     }
     // By the number each row carries, so one that came before the app was opened is seen too.

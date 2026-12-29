@@ -1068,7 +1068,7 @@ private val BUBBLE = RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)
 
 /** Whether an entry is the agent's own: what it said, did, or sent. */
 private fun speaks(e: Entry): Boolean = when (e) {
-    is Entry.Card -> true
+    is Entry.Card -> e.message.tookOver.isEmpty()
     is Entry.Answer -> false
     is Entry.Chat -> e.block is Block.Assistant || e.block is Block.Tools || e.block is Block.Asked
 }

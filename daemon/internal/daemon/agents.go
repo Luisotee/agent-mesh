@@ -213,6 +213,7 @@ type runtime struct {
 	worktrees     map[string]*sync.Mutex           // worktree path → its git lock (independent of agentLock so ResumeAgent never deadlocks with reopen)
 	launching     map[string]bool                  // reopen id → its new process died while a newer reopen replaced it
 	introduced    map[string]bool                  // terminal id → its first doorbell has named the protocol
+	carried       map[string][]string              // agent id → the messages its doorbell said in full, until its turn ends (readCarried)
 	rings         map[string]*ring                 // agent id → its doorbell in flight (delivery.go)
 	noticed       map[string]map[string]noticeMark // agent id → message id → its busy notices (busynotice.go)
 	held          map[string]*held                 // agent id → its doorbell kept back by a human's draft
@@ -265,7 +266,7 @@ func newRuntime(cfg AgentConfig) (*runtime, error) {
 		return nil, err
 	}
 	return &runtime{cfg: cfg, adapters: reg, sys: resolveSystemOps(cfg.Sys), lastOutput: map[string]time.Time{}, firstOutput: map[string]time.Time{},
-		tickets: map[string]ticket{}, delivering: map[string]*sync.Mutex{}, launching: map[string]bool{}, introduced: map[string]bool{},
+		tickets: map[string]ticket{}, delivering: map[string]*sync.Mutex{}, launching: map[string]bool{}, introduced: map[string]bool{}, carried: map[string][]string{},
 		rings: map[string]*ring{}, noticed: map[string]map[string]noticeMark{}, held: map[string]*held{}, givenUp: map[string]givenUpInfo{}, relaunched: map[string]int{}, nativeOff: map[string]time.Time{}, boxless: map[string]boxlessScreen{}, deliverQueued: map[string]bool{}, stuckNoticed: map[string]time.Time{}, promptHeld: map[string]string{}, promptTyped: map[string]time.Time{}, lastEsc: map[string]time.Time{}, shared: newSharedRT()}, nil
 }
 
@@ -454,7 +455,9 @@ func (d *Daemon) adopt(ctx context.Context) error {
 				if err := d.loginExited(ctx, t.Id); err != nil {
 					return err
 				}
-				d.setupTerminalEnded(ctx, t.Labels)
+				if t.Labels[setupLabel] != "" {
+					d.setupTerminalEnded(ctx, t.Labels)
+				}
 			} else {
 				d.log.Info("adopted login terminal", "terminal", t.Id, "cli", t.Labels["cli"], "account", t.Labels["account"])
 			}
@@ -869,10 +872,9 @@ func (d *Daemon) watchTerminals(ctx context.Context) {
 						continue
 					}
 					if f.Exited.Labels["kind"] == accountLoginKind {
-						if err := d.loginExited(ctx, f.Exited.Id); err != nil && ctx.Err() == nil {
+						if err := d.loginTerminalEnded(ctx, f.Exited.Id, f.Exited.Labels); err != nil && ctx.Err() == nil {
 							d.log.Error("forgetting a login terminal", "terminal", f.Exited.Id, "err", err)
 						}
-						d.setupTerminalEnded(ctx, f.Exited.Labels)
 						continue
 					}
 					if err := d.recordExit(ctx, f.Exited.Id, f.Exited.Labels["agent"], f.Exited.Labels["reopen"], f.Exited.ExitCode, f.Exited.Signal, ""); err != nil && ctx.Err() == nil {
@@ -992,6 +994,9 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 				return err
 			}
 			if err := endRootLimit(tx, a); err != nil {
+				return err
+			}
+			if err := d.readCarried(tx, a.Id, ev.Time.AsTime()); err != nil {
 				return err
 			}
 			// A lead's reply to the user's own word is new for them; a turn agents' mail started is not.

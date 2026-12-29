@@ -131,4 +131,24 @@ public interface CliInfoOrBuilder extends
    */
   com.google.protobuf.ByteString
       getSessionFilesNoteBytes();
+
+  /**
+   * <pre>
+   * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+   * </pre>
+   *
+   * <code>string install_note = 9 [json_name = "installNote"];</code>
+   * @return The installNote.
+   */
+  java.lang.String getInstallNote();
+  /**
+   * <pre>
+   * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+   * </pre>
+   *
+   * <code>string install_note = 9 [json_name = "installNote"];</code>
+   * @return The bytes for installNote.
+   */
+  com.google.protobuf.ByteString
+      getInstallNoteBytes();
 }

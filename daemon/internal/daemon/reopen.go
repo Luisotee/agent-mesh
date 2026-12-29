@@ -1693,7 +1693,12 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		}
 		// Nothing would start its turn again: the user moved it off its limit so that it goes on.
 		if a.State == v1.AgentState_AGENT_STATE_LIMITED && isUser(tx.Reader, tx.Actor) && !a.Plain && !isCourier(a) && (model != was || account != wasAccount) {
-			if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, movedOffLimit(was, model)); err != nil {
+			if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+				err = storeTookOver(tx, a, was, model)
+			} else {
+				_, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, movedOffLimit(was, model))
+			}
+			if err != nil {
 				return err
 			}
 		}

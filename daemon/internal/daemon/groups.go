@@ -62,7 +62,11 @@ func (d *Daemon) isGroupFolder(p string) bool {
 // groupRepo makes (or brings up to date) the scratch repo of a super project and returns it. The generated files are
 // committed, so the agent's worktree, made from the repo's HEAD, holds them.
 func (d *Daemon) groupRepo(ctx context.Context, name string, members []string) (string, error) {
-	dir := d.groupDir(name)
+	return d.rulesRepo(ctx, d.groupDir(name), groupRules(name, members), "super project "+name)
+}
+
+// rulesRepo makes (or brings up to date) a scratch repo of the mesh's own that holds only the rules its agents' CLIs load.
+func (d *Daemon) rulesRepo(ctx context.Context, dir, body, message string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
@@ -71,7 +75,6 @@ func (d *Daemon) groupRepo(ctx context.Context, name string, members []string) (
 			return "", connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 	}
-	body := groupRules(name, members)
 	for _, f := range []string{"AGENTS.md", "CLAUDE.md"} {
 		if cur, err := os.ReadFile(filepath.Join(dir, f)); err != nil || string(cur) != body {
 			if err := os.WriteFile(filepath.Join(dir, f), []byte(body), 0o644); err != nil {
@@ -84,8 +87,9 @@ func (d *Daemon) groupRepo(ctx context.Context, name string, members []string) (
 	}
 	_, headErr := git(ctx, dir, "rev-parse", "--verify", "-q", "HEAD^{commit}")
 	if st, _ := git(ctx, dir, "status", "--porcelain"); headErr != nil || strings.TrimSpace(st) != "" {
+		// The user's own git settings (signing, hooks) are for their repos, not this one.
 		if _, err := git(ctx, dir, "-c", "user.name=agent-mesh", "-c", "user.email=meshd@localhost", "-c", "commit.gpgsign=false",
-			"commit", "-q", "--allow-empty", "--no-verify", "-m", "super project "+name); err != nil {
+			"commit", "-q", "--allow-empty", "--no-verify", "-m", message); err != nil {
 			return "", connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 	}
