@@ -368,7 +368,10 @@ export function createAppModel(api: PlatformApi): AppModel {
   let coldClick: { hostId: string; agentId: string; tab: AgentTab } | undefined
   function goTo(c: { hostId: string; agentId: string; tab: AgentTab }) {
     // A click on a notification of a host that has since been removed goes nowhere.
-    if (store.getState().hosts.some((h) => h.info.id === c.hostId)) model.selectAgent(c.hostId, c.agentId, c.tab)
+    const host = store.getState().hosts.find((h) => h.info.id === c.hostId)
+    // A question the host holds has its card in the chat: that is where it is answered.
+    const held = host?.store.getState().permissions.some((p) => p.forUser && p.agentId === c.agentId)
+    if (host) model.selectAgent(c.hostId, c.agentId, held ? 'chat' : c.tab)
   }
   api.shell.onNotificationClick((c) => {
     if (store.getState().loaded) goTo(c)

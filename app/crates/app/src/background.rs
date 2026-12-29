@@ -363,7 +363,12 @@ impl Background {
 
     /// The user clicked a notification.
     fn answered(&mut self, tag: &str, cx: &mut Context<Self>) {
-        let target = self.targets.get(tag).cloned();
+        let mut target = self.targets.get(tag).cloned();
+        // A question the host holds has its card in the chat: that is where it is answered.
+        if let Some(t) = target.as_mut().filter(|t| t.terminal) {
+            let host = self.client.hosts().iter().find(|h| h.id() == t.host).map(|h| h.state());
+            t.terminal = !host.is_some_and(|s| s.permissions.iter().any(|p| p.for_user && p.agent_id == t.agent));
+        }
         let update = tag == UPDATE;
         let act = move |shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
             if update {

@@ -71,7 +71,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			n := at(notice.Input, say.Say("{agent} needs you", a.Name), say.Say("It is stopped at a prompt in its terminal."))
 			asks := d.perms.asks(a.Id)
 			if asks != "" {
-				n.Body = asks
+				n.Body, n.Tab = asks, notice.TabChat // its card is there, answered with a tap
 			}
 			if !mine {
 				// A worker's tool prompt is held for its lead for `permission.wait`: the lead's to answer. What is still
@@ -95,7 +95,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 					}
 					n.ForUser = true
 					if asks := d.perms.asks(id); asks != "" { // the card may have come after the state did
-						n.Body = asks
+						n.Body, n.Tab = asks, notice.TabChat
 					} else {
 						p.noteTypedPrompt(id) // typed in the terminal; a card is answered from an app and must not tell one
 					}

@@ -3,6 +3,7 @@ package dev.agentmesh.android.ui
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import dev.agentmesh.android.derive.SetupStepName
+import dev.agentmesh.android.derive.answerTab
 import dev.agentmesh.android.derive.projectKey
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.tween
@@ -143,7 +144,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         if (there == null) return@LaunchedEffect
         // `popUpTo` drops whatever is open (an agent already on screen included), so the stack is always home, the agent,
         // however often a notification is tapped (NavTest).
-        openAgent(l.hostId, l.agentId, l.tab)
+        openAgent(l.hostId, l.agentId, answerTab(l.tab, there[l.hostId]?.state?.value?.permissions.orEmpty(), l.agentId))
     }
     // An agentmesh://pair link opened from outside: the pairing screen, with the link in its field (nothing is sent until Pair).
     val pairLink by container.pairLink.collectAsStateWithLifecycleCompat()
