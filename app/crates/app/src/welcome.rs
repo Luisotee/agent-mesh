@@ -431,12 +431,15 @@ impl Shell {
             phone::open(this.client.clone(), host, window, cx);
             this.go_on(Step::Repos, cx);
         }));
-        let set_up = kit::off(set_up, !phone::is_offered(self.state()));
+        let waits = !phone::is_offered(self.state());
+        let set_up = kit::off(set_up, waits);
         let skip = kit::button("welcome-no-phone", t!("Not now"), None, cx).on_click(cx.listener(|this, _, _, cx| this.go_on(Step::Repos, cx)));
         v_flex()
             .gap(px(16.))
             .child(says(t!("Do you want to use it from your phone too? You can follow your agents and answer them from anywhere."), &rail))
-            .child(card(&rail).child(h_flex().gap(px(8.)).child(set_up).child(skip)))
+            .child(card(&rail).child(h_flex().gap(px(8.)).child(set_up).child(skip)).when(waits, |el| {
+                el.child(div().text_size(px(13.5)).text_color(rail.muted).child(t!("Still looking for the WSL distro that runs agent-mesh. The Phone button at the top appears once it is found.")))
+            }))
             .into_any_element()
     }
 

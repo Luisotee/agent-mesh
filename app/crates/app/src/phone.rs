@@ -77,7 +77,8 @@ impl Phone {
         if !self.android && daemon.relay_state() == RelayState::Off {
             return Some(t!("The browser way needs the relay, which is off on this computer.").into());
         }
-        if daemon.relay_state() != RelayState::Offline || (self.android && !self.options.way.is_empty()) {
+        // A link with a way of its own works without the relay: one the user chose, or Tailscale, which the host takes itself.
+        if daemon.relay_state() != RelayState::Offline || (self.android && (!self.options.way.is_empty() || self.tailnet.is_some())) {
             return None;
         }
         let why = &daemon.relay_error;

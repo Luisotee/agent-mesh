@@ -603,9 +603,12 @@ fn approve_code(host: &Host, window: &mut Window, cx: &mut App) {
 
 // ── a link or a code to use elsewhere ───────────────────────────────────────────────────────────────────────────────
 
-/// The pairing, and the devices there were before it; none while they are not listed, when any would look new.
-fn known(host: &Host, pairing: String) -> Option<(String, Vec<String>)> {
-    host.state().devices.as_ref().map(|all| (pairing, all.iter().map(|d| d.id.clone()).collect()))
+/// The pairing, and from when a device is one it made, by the host's clock. Not a list of the devices there were: it may
+/// not have been read yet.
+fn since(host: &Host, pairing: String) -> Option<(String, i64)> {
+    // The host's clock is known to a second or so.
+    let from = host.state().host_now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().saturating_sub(Duration::from_secs(5));
+    Some((pairing, i64::try_from(from.as_millis()).unwrap_or(i64::MAX)))
 }
 
 /// A pairing link, or a browser's code, until it is used or expires.
@@ -615,18 +618,18 @@ pub(crate) struct Shown {
     link: String,
     code: String,
     expires: Option<Timestamp>,
-    /// The pairing, and the devices there were before it.
-    pairing: Option<(String, Vec<String>)>,
+    /// The pairing, and when its code was made.
+    pairing: Option<(String, i64)>,
 }
 
 impl Shown {
     pub(crate) fn of_pairing(host: &Host, made: CreatePairingResponse) -> Self {
-        Self { host: host.clone(), link: made.uri, code: String::new(), expires: made.expires_at, pairing: known(host, made.pairing_id) }
+        Self { host: host.clone(), link: made.uri, code: String::new(), expires: made.expires_at, pairing: since(host, made.pairing_id) }
     }
 
     pub(crate) fn of_browser(host: &Host, made: PairBrowserResponse) -> Self {
         // The host names no pairing here: the browser is known by the name it gives one.
-        Self { host: host.clone(), link: made.url, code: made.code, expires: made.expires_at, pairing: known(host, String::new()) }
+        Self { host: host.clone(), link: made.url, code: made.code, expires: made.expires_at, pairing: since(host, String::new()) }
     }
 
     /// A link made by `mesh pair` in a WSL distro: who used it isn't told to this app.
@@ -645,9 +648,9 @@ impl Shown {
 
     /// The name of the device that used the link, once it did.
     pub(crate) fn used_by(&self) -> Option<String> {
-        let (pairing, known) = self.pairing.as_ref()?;
+        let (pairing, from) = self.pairing.as_ref()?;
         let state = self.host.state();
-        let fresh: Vec<&Device> = state.devices.iter().flat_map(|d| d.iter()).filter(|d| !known.contains(&d.id)).collect();
+        let fresh: Vec<&Device> = state.devices.iter().flat_map(|d| d.iter()).filter(|d| millis(d.created_at) >= *from).collect();
         if pairing.is_empty() {
             return fresh.iter().find(|d| d.name.starts_with("browser")).map(|d| d.name.clone()); // lang:ok: the host's name for one
         }
