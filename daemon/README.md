@@ -67,6 +67,7 @@ cd daemon && go build -tags ts_omit_logtail,ts_omit_peerapiserver -o bin/ ./cmd/
   | Grok Build | `~/.grok/skills`, only without Claude Code, whose files it reads | `~/.grok/AGENTS.md`, likewise | |
 
   - Copilot gets nothing, and an old block in its file is taken out.
+  - `mesh cli-files` refuses in an agent's session, and OpenCode's read-only fence denies it: a reviewer of an untrusted PR may run `mesh`, and could name a folder of that PR as `--lib`. The record is trusted only for the paths this package writes.
   - A skill, command or link of the user's own is left alone, and so is our `frontend-design` or `animate` beside theirs in `~/.agents/skills`; a mesh agent still gets ours per launch.
   - A rules file or `settings.json` is rewritten only when something changes: atomically, through a symlink, with its mode, and the text before in `<file>.bak-agent-mesh`. One with a broken block or invalid JSON is left as it is, with a warning.
   - **A CLI installed later gets its files from meshd**, at start, after a setup terminal ends and every 5 minutes. `<lib>/installed.json` records the CLIs done, `--plugin` and the folders the user's shell moved (`XDG_CONFIG_HOME`, `CODEX_HOME`, `GROK_HOME`, `COPILOT_HOME`). meshd acts only on a CLI missing from it, so a skill the user deleted stays away until the next install. Only the installed meshd writes, never a dev one (`installRoot`), and `<lib>/cli-files.lock` keeps it and an installer apart.
