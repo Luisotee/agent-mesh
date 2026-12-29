@@ -10,7 +10,11 @@
 # removed.
 set -euo pipefail
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -f "${BASH_SOURCE[0]:-}" ]]; then
+  REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+else
+  REPO=/dev/null  # piped into bash: no checkout or release beside it, so it can only uninstall (docs/install.md)
+fi
 BIN_DIR="$HOME/.local/bin"
 CONFIG_LINK="$HOME/.config/agent-mesh"
 SKILL_ROOTS=("$HOME/.claude/skills" "$HOME/.gemini/config/skills")
@@ -67,7 +71,8 @@ SYSTEMD_DEFAULT_PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/b
 # A GUI-launched app, which can install the daemon from its first run, hands a short PATH (no ~/.local/bin, no Homebrew).
 # Append the usual CLI folders: the units and the skills links then find claude, agy or opencode, and nothing moves ahead
 # of what the caller's PATH already resolves.
-for _d in "$HOME/.local/bin" /usr/local/bin /opt/homebrew/bin; do
+mkdir -p "$BIN_DIR"  # before the units' PATH is written: the CLIs' own installers put their programs there
+for _d in "$BIN_DIR" /usr/local/bin /opt/homebrew/bin; do
   [[ -d "$_d" && ":$PATH:" != *":$_d:"* ]] && PATH="$PATH:$_d"
 done
 unset _d
@@ -624,7 +629,8 @@ daemon_install() {
   fi
   local share_src="$REPO/daemon/share" unit_src="$REPO/daemon/packaging/$SERVICE_DIR"
   if [[ "$prebuilt" == 1 ]]; then share_src="$REPO/share"; unit_src="$REPO/packaging/$SERVICE_DIR"; fi
-  has claude || has agy || has opencode || echo "warning: neither Claude Code (claude), agy nor OpenCode (opencode) is on PATH; the daemon needs at least one to run agents (and its units get this PATH)" >&2
+  has claude || has agy || has opencode || has codex || has grok || has copilot \
+    || echo "note: no agent CLI is on PATH yet; the daemon needs one to run agents, and finds one you install later" >&2
   # The folders this run creates are removed again if it fails before installing anything.
   d="$DAEMON_LIB"
   while [[ ! -d "$d" ]]; do created+=("$d"); d="$(dirname "$d")"; done
@@ -884,6 +890,11 @@ if [[ "$UNINSTALL" == 1 ]]; then
   daemon_uninstall
   echo "agent-mesh uninstalled (run state in ~/.local/state/agent-mesh-daemon, and the bin/mesh era's in ~/.local/state/agent-mesh, is kept)"
   exit 0
+fi
+
+if [[ "$REPO" == /dev/null ]]; then
+  echo "install.sh: installing needs the rest of the repo or release beside it: run ./install.sh there (docs/install.md)" >&2
+  exit 1
 fi
 
 # The daemon is built and installed first: a failed build or copy leaves every link as it was, so an install of the
