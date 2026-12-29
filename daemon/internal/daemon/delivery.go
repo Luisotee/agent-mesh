@@ -828,6 +828,9 @@ func (d *Daemon) readCarried(tx *store.Tx, agentID string, ended time.Time) erro
 		}
 		if m.ReadAt == nil {
 			m.ReadAt = tsOf(tx.Now())
+			if m.DeliveredAt == nil {
+				m.DeliveredAt = m.ReadAt
+			}
 			if err := tx.PutMessage(m); err != nil {
 				return err
 			}
