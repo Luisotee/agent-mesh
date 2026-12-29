@@ -192,8 +192,10 @@ func (d *Daemon) nextModel(r store.Reader, a *v1.Agent, kind string, lighter boo
 	there := proto.CloneOf(a) // what keeps it off free models is asked of the CLI it would go to
 	there.Kind = kind
 	freeOff, recording := d.freeOffAgent(r, there), d.recordingRun(r, a.RunId)
-	for _, tier := range dedupe([]string{orDefault(phaseRoute(a), "strong"), "strong", "mid", "light"}) {
-		if own := levelOfTier(orDefault(phaseRoute(a), "strong")); levelOfTier(tier) > own || !lighter && levelOfTier(tier) < own {
+	route := orDefault(phaseRoute(a), "strong")
+	own := levelOfTier(orDefault(d.levelOfRoute(r, a.Kind, route), "strong")) // a profile's is its base tier's
+	for _, tier := range dedupe([]string{route, "strong", "mid", "light"}) {
+		if level := levelOfTier(tier); tier != route && (level > own || !lighter && level < own) {
 			continue
 		}
 		model, _, account, err := d.pickInJobOn(r, a.Repo, freeOff, kind, tier, "", "", "", a.Name, isReviewer(a), a.Job, pin, lean{})
