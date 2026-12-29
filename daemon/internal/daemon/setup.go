@@ -235,7 +235,8 @@ func (d *Daemon) setupOrder(first string, only bool) []string {
 }
 
 // newSetupAgent starts a new setup agent in the run, on the first CLI of kinds that has a model with quota in the first of
-// tiers, then in the next, else on the first that starts at all. The old one, if any, is retired only once there is a CLI to try, and is brought back when
+// tiers, then in the next, else on the first that starts at all.
+// The old one, if any, is retired only once there is a CLI to try, and is brought back when
 // nothing started and it was running.
 func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v1.Run, old *v1.Agent, kinds, tiers []string) (*v1.Agent, error) {
 	if len(kinds) == 0 {
@@ -282,7 +283,12 @@ func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v
 		return res.Msg.Agent, nil
 	}
 	var failed error
+	tried := map[string]bool{}
 	try := func(kind, tier string) *v1.Agent {
+		if tried[kind+"/"+tier] {
+			return nil
+		}
+		tried[kind+"/"+tier] = true
 		agent, err := spawn(kind, tier)
 		if err != nil && failed == nil {
 			failed = err
