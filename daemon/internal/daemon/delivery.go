@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -84,6 +86,7 @@ type ring struct {
 	attempts   int             // doorbells typed or written, and tries that found the box unreadable
 	typed      bool            // a doorbell has been typed into the terminal by this ring (a retry is stricter)
 	first      bool            // it carried the protocol pointer
+	carried    []string        // the messages it said in full (carried): read once the turn ends well
 
 	failed         bool      // given up: nothing more is typed until the agent's activity moves, or it is rung once more (settle)
 	failedActivity time.Time // its last activity when it was given up
@@ -611,6 +614,9 @@ func (d *Daemon) endRing(agentID string, rg *ring, introduced bool) {
 	if introduced && rg.first {
 		d.rt.introduced[rg.terminalID] = true
 	}
+	if introduced && len(rg.carried) > 0 {
+		d.rt.carried[agentID] = append(d.rt.carried[agentID], rg.carried...)
+	}
 	d.rt.mu.Unlock()
 }
 
@@ -671,6 +677,15 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 		}
 	}()
 	line := Doorbell(msgs, rg.token)
+	said := d.carried(a, msgs)
+	if said != nil {
+		line = carriedLine(said, rg.token)
+		for _, m := range msgs {
+			if m.Id == said.Id || m.TookOver != "" {
+				rg.carried = append(rg.carried, m.Id)
+			}
+		}
+	}
 	if rg.first {
 		line += d.protocolPointer(a)
 	}
@@ -685,6 +700,7 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 			d.setRing(a.Id, rg)
 			d.clearHold(a.Id)
 			sent = true
+			d.noteUserWrote(ctx, said.GetFrom(), a.Id)
 			return ringOutcome{rung: true, via: "socket"}, nil
 		} else if reason != "" {
 			d.log.Debug("doorbell not written to the inbox socket", "agent", a.Name, "reason", reason)
@@ -747,7 +763,84 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 	rg.attempts++
 	rg.typed, sent = true, true
 	d.setRing(a.Id, rg)
+	d.noteUserWrote(ctx, said.GetFrom(), a.Id)
 	return ringOutcome{rung: true, via: "pty"}, nil
+}
+
+// maxCarried bounds what a doorbell carries itself: with its pointer it stays one line an input box and agy's inbox take.
+const maxCarried = 600
+
+// carried is the one message among msgs that a lead's doorbell says in full instead of sending it to its inbox: what the
+// user wrote as it started, or that another model took over. A weak model that has to fetch the user's question with a
+// command answers about the command. nil when there is more to read, or the text doesn't fit on a typed line.
+func (d *Daemon) carried(a *v1.Agent, msgs []*v1.Message) *v1.Message {
+	if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || handsOff(a) {
+		return nil
+	}
+	r := d.store.Read(context.Background())
+	var task, note *v1.Message
+	for _, m := range msgs {
+		switch {
+		case m.TookOver != "":
+			note = m
+		case m.Type == v1.MessageType_MESSAGE_TYPE_TASK && task == nil && (isUser(r, m.From) || m.From.GetId() == meshActor.Id):
+			task = m
+		case m.Quiet:
+		default:
+			return nil
+		}
+	}
+	if task == nil {
+		return note
+	}
+	// "@" opens a CLI's file list as it is typed.
+	if len(task.Body) > maxCarried || strings.ContainsFunc(task.Body, func(c rune) bool { return unicode.IsControl(c) || c == '@' }) ||
+		strings.Contains(strings.ToLower(task.Body), "system_message") {
+		return nil
+	}
+	return task
+}
+
+// carriedLine is the doorbell that says m itself. It opens as every doorbell does: the apps know one by that.
+func carriedLine(m *v1.Message, token string) string {
+	if m.From.GetId() == meshActor.Id {
+		return "📬 [mesh] " + strings.ToLower(strings.TrimPrefix(m.Type.String(), "MESSAGE_TYPE_")) + " from mesh (ref " + token + "): " + m.Body
+	}
+	return "📬 [mesh] task from user (ref " + token + "): the user wrote to you: \"" + strings.TrimSpace(m.Body) + "\" Answer that, or do it. Say nothing about this line."
+}
+
+// readCarried marks read what a doorbell said in full, once the turn it started ended well: a turn cut by a limit leaves
+// it unread, so the model that takes over is told it again.
+func (d *Daemon) readCarried(tx *store.Tx, agentID string, ended time.Time) error {
+	d.rt.mu.Lock()
+	ids := slices.Clone(d.rt.carried[agentID])
+	if rg := d.rt.rings[agentID]; rg != nil && ended.After(rg.at) {
+		ids = append(ids, rg.carried...) // a turn that was over before the doorbell was confirmed
+	}
+	d.rt.mu.Unlock()
+	for _, id := range ids {
+		m, err := tx.Message(agentID, id)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if m.ReadAt == nil {
+			m.ReadAt = tsOf(tx.Now())
+			if err := tx.PutMessage(m); err != nil {
+				return err
+			}
+		}
+	}
+	if len(ids) > 0 {
+		tx.AfterCommit(func() {
+			d.rt.mu.Lock()
+			delete(d.rt.carried, agentID)
+			d.rt.mu.Unlock()
+		})
+	}
+	return nil
 }
 
 var refInText = regexp.MustCompile(`\(ref ([0-9a-f]{6})\b`)
@@ -892,6 +985,9 @@ func (d *Daemon) protocolPointerOf(a *v1.Agent, share string) string {
 	// A plain agent is the user's own conversation: a mesh message brought to it is read by the messaging rules, never the root's card.
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !a.Plain {
 		if d.isSetupRun(d.store.Read(context.Background()), a.RunId) {
+			if pathExists(filepath.Join(a.Worktree, "AGENTS.md")) {
+				return "" // its CLI loaded them (setupRepo)
+			}
 			return " (first one here: read " + filepath.Join(protocol, setupFile) + " and follow it)"
 		}
 		return " (first one here: a plain question you know the answer to, with nothing to change, look up in the code or research, you answer now and read nothing more; for anything else first read " + filepath.Join(protocol, "ROOT_CARD.md") + " and follow it)"

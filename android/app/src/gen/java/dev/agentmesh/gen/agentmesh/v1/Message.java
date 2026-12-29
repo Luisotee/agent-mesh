@@ -32,6 +32,8 @@ public  final class Message extends
     only_ = "";
     default_ = "";
     meanwhile_ = "";
+    limitModel_ = "";
+    tookOver_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -1583,6 +1585,125 @@ public  final class Message extends
   private void clearPersonRefused() {
 
     personRefused_ = false;
+  }
+
+  public static final int LIMIT_MODEL_FIELD_NUMBER = 29;
+  private java.lang.String limitModel_;
+  /**
+   * <pre>
+   * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+   * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+   * </pre>
+   *
+   * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+   * @return The limitModel.
+   */
+  @java.lang.Override
+  public java.lang.String getLimitModel() {
+    return limitModel_;
+  }
+  /**
+   * <pre>
+   * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+   * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+   * </pre>
+   *
+   * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+   * @return The bytes for limitModel.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLimitModelBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(limitModel_);
+  }
+  /**
+   * <pre>
+   * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+   * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+   * </pre>
+   *
+   * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+   * @param value The limitModel to set.
+   */
+  private void setLimitModel(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    limitModel_ = value;
+  }
+  /**
+   * <pre>
+   * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+   * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+   * </pre>
+   *
+   * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+   */
+  private void clearLimitModel() {
+
+    limitModel_ = getDefaultInstance().getLimitModel();
+  }
+  /**
+   * <pre>
+   * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+   * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+   * </pre>
+   *
+   * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+   * @param value The bytes for limitModel to set.
+   */
+  private void setLimitModelBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    limitModel_ = value.toStringUtf8();
+
+  }
+
+  public static final int TOOK_OVER_FIELD_NUMBER = 30;
+  private java.lang.String tookOver_;
+  /**
+   * <code>string took_over = 30 [json_name = "tookOver"];</code>
+   * @return The tookOver.
+   */
+  @java.lang.Override
+  public java.lang.String getTookOver() {
+    return tookOver_;
+  }
+  /**
+   * <code>string took_over = 30 [json_name = "tookOver"];</code>
+   * @return The bytes for tookOver.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTookOverBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(tookOver_);
+  }
+  /**
+   * <code>string took_over = 30 [json_name = "tookOver"];</code>
+   * @param value The tookOver to set.
+   */
+  private void setTookOver(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    tookOver_ = value;
+  }
+  /**
+   * <code>string took_over = 30 [json_name = "tookOver"];</code>
+   */
+  private void clearTookOver() {
+
+    tookOver_ = getDefaultInstance().getTookOver();
+  }
+  /**
+   * <code>string took_over = 30 [json_name = "tookOver"];</code>
+   * @param value The bytes for tookOver to set.
+   */
+  private void setTookOverBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    tookOver_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Message parseFrom(
@@ -3293,6 +3414,129 @@ public  final class Message extends
       return this;
     }
 
+    /**
+     * <pre>
+     * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+     * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+     * </pre>
+     *
+     * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+     * @return The limitModel.
+     */
+    @java.lang.Override
+    public java.lang.String getLimitModel() {
+      return instance.getLimitModel();
+    }
+    /**
+     * <pre>
+     * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+     * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+     * </pre>
+     *
+     * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+     * @return The bytes for limitModel.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLimitModelBytes() {
+      return instance.getLimitModelBytes();
+    }
+    /**
+     * <pre>
+     * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+     * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+     * </pre>
+     *
+     * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+     * @param value The limitModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLimitModel(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLimitModel(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+     * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+     * </pre>
+     *
+     * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLimitModel() {
+      copyOnWrite();
+      instance.clearLimitModel();
+      return this;
+    }
+    /**
+     * <pre>
+     * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+     * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+     * </pre>
+     *
+     * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+     * @param value The bytes for limitModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLimitModelBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLimitModelBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string took_over = 30 [json_name = "tookOver"];</code>
+     * @return The tookOver.
+     */
+    @java.lang.Override
+    public java.lang.String getTookOver() {
+      return instance.getTookOver();
+    }
+    /**
+     * <code>string took_over = 30 [json_name = "tookOver"];</code>
+     * @return The bytes for tookOver.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTookOverBytes() {
+      return instance.getTookOverBytes();
+    }
+    /**
+     * <code>string took_over = 30 [json_name = "tookOver"];</code>
+     * @param value The tookOver to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTookOver(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTookOver(value);
+      return this;
+    }
+    /**
+     * <code>string took_over = 30 [json_name = "tookOver"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTookOver() {
+      copyOnWrite();
+      instance.clearTookOver();
+      return this;
+    }
+    /**
+     * <code>string took_over = 30 [json_name = "tookOver"];</code>
+     * @param value The bytes for tookOver to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTookOverBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTookOverBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Message)
   }
   @java.lang.Override
@@ -3338,13 +3582,16 @@ public  final class Message extends
             "default_",
             "meanwhile_",
             "personRefused_",
+            "limitModel_",
+            "tookOver_",
           };
           java.lang.String info =
-              "\u0000\u001c\u0000\u0001\u0001\u001c\u001c\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u001e\u0000\u0001\u0001\u001e\u001e\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u1009\u0001\t\u1009" +
               "\u0002\n\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208\u000e\u0007\u000f\u0208\u0010" +
               "\u0208\u0011\u0208\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0208\u0017" +
-              "\u0007\u0018\u0208\u0019\u0208\u001a\u0208\u001b\u0208\u001c\u0007";
+              "\u0007\u0018\u0208\u0019\u0208\u001a\u0208\u001b\u0208\u001c\u0007\u001d\u0208\u001e" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

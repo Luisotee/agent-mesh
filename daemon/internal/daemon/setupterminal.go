@@ -71,18 +71,37 @@ var (
 
 const windowsGit = "winget install --id Git.Git -e --source winget"
 
-// cliInstallCommand is the command that installs a CLI on this host, "" when its vendor has none that would work here.
-func (d *Daemon) cliInstallCommand(kind string) string {
+// cliInstallCommand is the command that installs a CLI on this host, "" when its vendor has none that would work here. A
+// Unix one is preceded by the system's own for the tools it needs and this host lacks (Ubuntu's desktop ships no curl);
+// note says what is missing where that takes somebody else.
+func (d *Daemon) cliInstallCommand(kind string) (command, note string) {
 	if !isWindows {
-		return unixInstall[kind]
+		command = unixInstall[kind]
+		var lacks []string
+		for _, tool := range []string{"curl", "bash"} {
+			if _, ok := d.lookUpCLI(tool); !ok {
+				lacks = append(lacks, tool)
+			}
+		}
+		if command == "" || len(lacks) == 0 {
+			return command, ""
+		}
+		first, admin := d.packageInstall(lacks...)
+		switch {
+		case first != "":
+			return first + " && " + command, ""
+		case admin != "":
+			return "", say.Say("Its installer needs {tools}, which this system lacks. Its administrator runs: {command}", strings.Join(lacks, ", "), admin)
+		}
+		return "", say.Say("Its installer needs {tools}, which this system lacks: install it with the system's package manager.", strings.Join(lacks, ", "))
 	}
 	cmd := windowsInstall[kind]
 	if tool, _, _ := strings.Cut(cmd, " "); tool == "npm" || tool == "winget" {
 		if _, ok := d.lookUpCLI(tool); !ok {
-			return ""
+			return "", ""
 		}
 	}
-	return cmd
+	return cmd, ""
 }
 
 // loginCommand is what the user would type to sign in to a CLI.
@@ -120,20 +139,35 @@ func (d *Daemon) gitInstall() (command, note string) {
 		}
 		return "", say.Say("macOS installs it from a dialog on the Mac itself: run {command} in a terminal there.", "xcode-select --install")
 	}
-	cmd := distroGit()
-	switch _, sudo := d.lookUpCLI("sudo"); {
-	case cmd == "":
-		return "", say.Say("Install it with this system's package manager.")
-	case os.Geteuid() == 0:
-		return strings.ReplaceAll(cmd, "sudo ", ""), ""
-	case !sudo:
-		return "", say.Say("Installing it takes this system's administrator, who runs: {command}", strings.ReplaceAll(cmd, "sudo ", ""))
+	switch cmd, admin := d.packageInstall("git"); {
+	case cmd != "":
+		return cmd, ""
+	case admin != "":
+		return "", say.Say("Installing it takes this system's administrator, who runs: {command}", admin)
+	}
+	return "", say.Say("Install it with this system's package manager.")
+}
+
+// packageInstall is this Linux distribution's command to install packages, as this user can run it; admin is the one its
+// administrator runs where this user can't. Both are empty on a system it doesn't know.
+func (d *Daemon) packageInstall(packages ...string) (command, admin string) {
+	cmd := distroInstall()
+	if cmd == "" {
+		return "", ""
+	}
+	cmd += " " + strings.Join(packages, " ")
+	plain := strings.ReplaceAll(cmd, "sudo ", "")
+	if os.Geteuid() == 0 {
+		return plain, ""
+	}
+	if _, ok := d.lookUpCLI("sudo"); !ok {
+		return "", plain
 	}
 	return cmd, ""
 }
 
-// distroGit is this Linux distribution's command to install git, "" for one it doesn't know.
-func distroGit() string {
+// distroInstall is how this Linux distribution installs the packages named after it, "" for one it doesn't know.
+func distroInstall() string {
 	f, err := os.Open("/etc/os-release")
 	if err != nil {
 		return ""
@@ -149,11 +183,11 @@ func distroGit() string {
 		cmd string
 		ids []string
 	}{
-		{"sudo apt-get update && sudo apt-get install -y git", []string{"debian", "ubuntu"}},
-		{"sudo dnf install -y git", []string{"fedora", "rhel", "centos"}},
-		{"sudo pacman -S --noconfirm git", []string{"arch"}},
-		{"sudo zypper --non-interactive install git", []string{"suse", "opensuse"}},
-		{"sudo apk add git", []string{"alpine"}},
+		{"sudo apt-get update && sudo apt-get install -y", []string{"debian", "ubuntu"}},
+		{"sudo dnf install -y", []string{"fedora", "rhel", "centos"}},
+		{"sudo pacman -S --noconfirm", []string{"arch"}},
+		{"sudo zypper --non-interactive install", []string{"suse", "opensuse"}},
+		{"sudo apk add", []string{"alpine"}},
 	} {
 		if slices.ContainsFunc(c.ids, func(id string) bool { return slices.Contains(ids, id) }) {
 			return c.cmd
@@ -162,16 +196,17 @@ func distroGit() string {
 	return ""
 }
 
-// installArgv runs an install command in the shell its vendor wrote it for. It shows the command first, and one that
-// failed waits for Enter: the terminal goes away with its process, and the error with it.
+// installArgv runs an install command in the shell its vendor wrote it for. It shows the command first, and ends with it:
+// the apps read the end, and what it printed is kept a while (setupTerminalEnded). A system without bash gets it from the
+// command itself (cliInstallCommand), so the shell around it is sh.
 func installArgv(command string) []string {
 	if isWindows {
 		return []string{"powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
 			"$c = '" + command + "'; Write-Host \"> $c`n\"; & powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command $c; " +
-				"$s = $LASTEXITCODE; if ($s -ne 0) { Read-Host \"`nIt failed (exit $s). Press Enter to close\" | Out-Null }; exit $s"}
+				"$s = $LASTEXITCODE; if ($s -ne 0) { Write-Host \"`nIt failed (exit $s).\" }; exit $s"}
 	}
-	return []string{"bash", "-c", `printf '$ %s\n\n' "$1"; bash -o pipefail -c "$1"; s=$?; ` +
-		`if [ "$s" -ne 0 ]; then printf '\nIt failed (exit %s). Press Enter to close. ' "$s"; read -r _; fi; exit "$s"`, "setup", command}
+	return []string{"sh", "-c", `printf '$ %s\n\n' "$1"; if command -v bash >/dev/null 2>&1; then bash -o pipefail -c "$1"; else sh -o pipefail -c "$1"; fi; s=$?; ` +
+		`if [ "$s" -ne 0 ]; then printf '\nIt failed (exit %s).\n' "$s"; fi; exit "$s"`, "setup", command}
 }
 
 // setupLabel is on a login terminal that OpenSetupTerminal opened: its step and target.
@@ -195,16 +230,18 @@ func (d *Daemon) OpenSetupTerminal(ctx context.Context, req *connect.Request[v1.
 		return nil, invalid("target %q: one of %s, %s", m.Target, strings.Join(setupKinds, ", "), gitTarget)
 	}
 	var argv []string
-	var command, step string
+	var command, note, step string
 	switch m.Step {
 	case v1.SetupStep_SETUP_STEP_INSTALL:
 		step = "install"
 		if target == gitTarget {
-			var note string
 			if command, note = d.gitInstall(); command == "" {
 				return nil, failedPrecondition("git can't be installed from here. %s", note)
 			}
-		} else if command = d.cliInstallCommand(target); command == "" {
+		} else if command, note = d.cliInstallCommand(target); command == "" {
+			if note != "" {
+				return nil, failedPrecondition("%s can't be installed from here. %s", cliName(target), note)
+			}
 			return nil, failedPrecondition("%s has no install command for this computer: see %s", cliName(target), cliInstallURL[target])
 		}
 		argv = installArgv(command)
@@ -270,12 +307,34 @@ func (d *Daemon) setupEnv() map[string]string {
 	return env
 }
 
+// setupKept is how long an install or login terminal that ended can still be opened. One that fails at once is over before
+// an app has it on screen, and what it printed is why it failed.
+const setupKept = 10 * time.Minute
+
+// loginTerminalEnded forgets a login terminal that ended, one of OpenSetupTerminal only after setupKept.
+func (d *Daemon) loginTerminalEnded(ctx context.Context, id string, labels map[string]string) error {
+	if labels[setupLabel] == "" {
+		return d.loginExited(ctx, id)
+	}
+	d.setupTerminalEnded(ctx, labels)
+	d.goBG(func() {
+		ctx, cancel := d.stopCtx()
+		defer cancel()
+		select {
+		case <-ctx.Done(): // the next daemon forgets it as it adopts
+			return
+		case <-time.After(setupKept):
+		}
+		if err := d.loginExited(ctx, id); err != nil && ctx.Err() == nil {
+			d.log.Error("forgetting a setup terminal", "terminal", id, "err", err)
+		}
+	})
+	return nil
+}
+
 // setupTerminalEnded looks for what an install or login left: the program's folder may be new to PATH, and an earlier
 // search that found nothing is remembered.
 func (d *Daemon) setupTerminalEnded(ctx context.Context, labels map[string]string) {
-	if labels[setupLabel] == "" {
-		return
-	}
 	d.goBG(func() {
 		d.cliPaths.Clear()
 		d.growPathFromShell(context.WithoutCancel(ctx), 0)

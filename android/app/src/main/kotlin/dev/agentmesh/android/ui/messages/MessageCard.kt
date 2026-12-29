@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.cliRefusal
 import dev.agentmesh.android.derive.keptEffort
+import dev.agentmesh.android.derive.modelLabel
 import dev.agentmesh.android.derive.approvePick
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.plannerOf
@@ -113,6 +116,19 @@ fun messageWords(m: Message, viewing: String, name: (id: String, name: String) -
 fun MessageCard(runtime: HostRuntime, m: Message, viewing: String, open: Boolean, skewMs: Long, canAnswer: Boolean = true) {
     val agents = remember(m.id) { runtime.state.value.agents }
     fun name(id: String, said: String): String = agents[id]?.let { if (isLead(it)) t("the lead") else shortName(it) } ?: said.ifEmpty { if (id == "user") t("you") else id }
+    // Which model goes on after a usage limit: a line, with nothing in it to open.
+    if (m.tookOver.isNotEmpty()) {
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("took-over"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Lucide.Info, null, Modifier.size(16.dp), tint = quiet)
+            Text(
+                if (m.limitModel == m.tookOver) t("The limit is over: {model} goes on.", "model" to modelLabel(m.tookOver))
+                else t("{was} was at its limit. {model} took over.", "was" to modelLabel(m.limitModel), "model" to modelLabel(m.tookOver)),
+                style = MaterialTheme.typography.bodyMedium, color = quiet,
+            )
+        }
+        return
+    }
     var expanded by rememberSaveable(m.id) { mutableStateOf(false) }
     val long = isLong(m.body)
     if (open) {

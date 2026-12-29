@@ -186,7 +186,7 @@ impl Shell {
                 let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };
                 match TerminalPane::open(&slot.host, TerminalOf::Login(terminal), window, cx) {
                     Ok(pane) => {
-                        window.open_dialog(cx, move |dialog, _, _| dialog.title(t!("Sign in")).w(px(760.)).child(div().w_full().h(px(360.)).child(pane.clone())));
+                        window.open_dialog(cx, move |dialog, _, _| dialog.title(t!("Sign in")).w(px(760.)).child(v_flex().w_full().h(px(360.)).child(pane.clone())));
                     }
                     Err(e) => window.toast(kit::failed(&t!("The terminal couldn't start: {e}", e = e)), cx),
                 }

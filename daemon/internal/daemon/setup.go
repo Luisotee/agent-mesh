@@ -436,27 +436,13 @@ func (d *Daemon) setupRun(ctx context.Context, meta *v1.RequestMeta) (*v1.Run, e
 	return out.Run, err
 }
 
-// setupRepo makes the scratch git repo the setup agent's worktree comes from (<state>/setup), once: the worktree
-// machinery needs a repo, and the agent has no project of its own.
+// setupRepo makes the scratch git repo the setup agent's worktree comes from (<state>/setup): the worktree machinery needs a
+// repo, and the agent has no project of its own. It holds SETUP.md as the rules every CLI loads by itself, so the first
+// thing a model does is answer, not read a file.
 func (d *Daemon) setupRepo(ctx context.Context) (string, error) {
-	dir := filepath.Join(d.paths.Dir, "setup")
-	// Ready only with a commit to branch from, in a repo of its own: a first try that was cut off after `git init` is
-	// finished, not trusted, and a folder with no .git is not ready because an enclosing repo (a dotfiles repo
-	// around the state dir) has a HEAD.
-	if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-		if _, err := git(ctx, dir, "rev-parse", "--verify", "-q", "HEAD^{commit}"); err == nil {
-			return dir, nil
-		}
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	rules, err := os.ReadFile(filepath.Join(d.rt.cfg.Share, "protocol", setupFile))
+	if err != nil {
 		return "", err
 	}
-	if _, err := git(ctx, dir, "init", "-q"); err != nil {
-		return "", connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	// The user's own git settings (signing, hooks) are for their repos, not this one.
-	if _, err := git(ctx, dir, "-c", "user.name=agent-mesh", "-c", "user.email=meshd@localhost", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "--no-verify", "-m", "setup agent's scratch repo"); err != nil {
-		return "", connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	return dir, nil
+	return d.rulesRepo(ctx, filepath.Join(d.paths.Dir, "setup"), string(rules), "setup agent's instructions")
 }

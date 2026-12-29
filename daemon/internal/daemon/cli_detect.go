@@ -61,7 +61,7 @@ func (d *Daemon) cliInfo() []*v1.CliInfo {
 	files := d.cliFilesState()
 	for _, st := range states {
 		info := &v1.CliInfo{Kind: st.kind, Installed: st.installed, Login: st.login, InstallUrl: cliInstallURL[st.kind], LoginCommand: loginCommand(st.kind)}
-		info.InstallCommand = d.cliInstallCommand(st.kind)
+		info.InstallCommand, info.InstallNote = d.cliInstallCommand(st.kind)
 		if st.installed {
 			info.SessionFiles, info.SessionFilesNote = files(st.kind)
 		}

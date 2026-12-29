@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_summary};
 use agent_mesh_client::launch::split_attachments;
+use agent_mesh_client::models::model_label;
 use agent_mesh_client::prompts::answers_from_result;
 use agent_mesh_client::proto::PermissionAnswer;
 use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, MessageType, TranscriptEntry};
@@ -378,6 +379,7 @@ impl Shell {
                         details.push(tool_calls(calls, &rail));
                     }
                 }
+                ItemKind::Message(m) if !m.took_over.is_empty() => chips.push(note(IconName::Info, took_over(m), rail.muted)),
                 ItemKind::Message(m) => {
                     chips.push(self.message_chip(&item.id, m, cx));
                     if self.expanded.contains(&item.id) {
@@ -577,6 +579,12 @@ pub(crate) fn user_bubble(id: &str, text: &str, at: i64, files: Option<Div>, bac
             .children(files)
             .when(!text.is_empty(), |el| el.child(div().max_w_full().child(parts::markdown(SharedString::from(format!("me-{id}")), text.to_owned())))),
     )
+}
+
+/// Which model goes on after a usage limit.
+fn took_over(m: &Message) -> String {
+    let now = model_label(&m.took_over);
+    if m.limit_model == m.took_over { t!("The limit is over: {model} goes on.", model = now) } else { t!("{was} was at its limit. {model} took over.", was = model_label(&m.limit_model), model = now) }
 }
 
 /// A quiet note of what the CLI or the mesh wrote itself.

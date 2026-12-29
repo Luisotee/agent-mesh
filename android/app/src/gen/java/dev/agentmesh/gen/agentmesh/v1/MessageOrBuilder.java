@@ -442,4 +442,38 @@ public interface MessageOrBuilder extends
    * @return The personRefused.
    */
   boolean getPersonRefused();
+
+  /**
+   * <pre>
+   * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+   * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+   * </pre>
+   *
+   * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+   * @return The limitModel.
+   */
+  java.lang.String getLimitModel();
+  /**
+   * <pre>
+   * On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+   * took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+   * </pre>
+   *
+   * <code>string limit_model = 29 [json_name = "limitModel"];</code>
+   * @return The bytes for limitModel.
+   */
+  com.google.protobuf.ByteString
+      getLimitModelBytes();
+
+  /**
+   * <code>string took_over = 30 [json_name = "tookOver"];</code>
+   * @return The tookOver.
+   */
+  java.lang.String getTookOver();
+  /**
+   * <code>string took_over = 30 [json_name = "tookOver"];</code>
+   * @return The bytes for tookOver.
+   */
+  com.google.protobuf.ByteString
+      getTookOverBytes();
 }

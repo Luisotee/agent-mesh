@@ -53,7 +53,7 @@ export function SetupCard({ host, setup, className }: { host: HostRuntime; setup
     const out = c.installed && c.login === CliLogin.OUT
     return (
       <Row key={c.kind} icon={<VendorIcon decorative kind={c.kind} className="size-5" />} name={productName(c.kind)} state={!c.installed ? 'missing' : out ? 'out' : 'ready'}
-        notes={[!c.installed && c.kind === 'opencode' && t('Has free models, no sign-in needed'), c.installed && c.sessionFiles && fresh[`${id}/${c.kind}`] && t('Sessions already open need a restart'), c.installed && c.sessionFilesNote && tr(c.sessionFilesNote)]}
+        notes={[!c.installed && c.kind === 'opencode' && t('Has free models, no sign-in needed'), c.installed && c.sessionFiles && fresh[`${id}/${c.kind}`] && t('Sessions already open need a restart'), c.installed && c.sessionFilesNote && tr(c.sessionFilesNote), !c.installed && c.installNote && tr(c.installNote)]}
         action={out ? act(c.kind, 'login', t('Sign in')) : !c.installed && act(c.kind, 'install', c.installCommand ? t('Install') : t('Open install page'))} />
     )
   }

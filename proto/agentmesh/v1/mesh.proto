@@ -3168,6 +3168,8 @@ message CliInfo {
   bool session_files = 7;
   // Why they don't, for an installed CLI; empty when they do, and for the moment until meshd has written them.
   string session_files_note = 8;
+  // With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+  string install_note = 9;
 }
 
 // Whether this host is reachable through its relay now.

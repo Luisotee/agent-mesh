@@ -548,6 +548,10 @@ message Message {
   // With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
   // host's record of the person is not in its own daemon.
   bool person_refused = 28;
+  // On the daemon's info that a lead's model changed because of a usage limit: the model at its limit, and the one that
+  // took over. The same twice: the limit is over and it goes on. The apps draw it as one line, not as a message.
+  string limit_model = 29;
+  string took_over = 30;
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't

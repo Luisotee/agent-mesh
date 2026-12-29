@@ -7,11 +7,16 @@ import (
 	"slices"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -33,6 +38,10 @@ type rootLimit struct {
 	// end, so another try would most likely fail the same way.
 	Continued bool `json:"continued,omitempty"`
 	Again     bool `json:"again,omitempty"`
+	// Bare: the conversation holds the user's first question and nothing else, no answer and no tool. Looked: it was read
+	// and held more (lookBare).
+	Bare   bool `json:"bare,omitempty"`
+	Looked bool `json:"looked,omitempty"`
 }
 
 const rootLimitKey = "root-limit:"
@@ -101,13 +110,138 @@ func (d *Daemon) rootGoesOn(r store.Reader, a *v1.Agent) bool {
 func (d *Daemon) movesOffLimit(a *v1.Agent) bool { return a.PinBy == "" && !handsOff(a) }
 
 // offLimit is the model a root moves to by itself. The operator, and a root on a free model, go on with whatever has
-// quota; another lead only with a model of its own tier, so its work doesn't go to a lesser one unasked.
+// quota, at last with a free model that no rating recommends (lastFree); another lead only with a model of its own tier,
+// so its work doesn't go to a lesser one unasked.
 func (d *Daemon) offLimit(r store.Reader, a *v1.Agent) (pickOn, bool) {
 	if !d.movesOffLimit(a) {
 		return pickOn{}, false
 	}
 	next, at := d.nextModel(r, a, a.Kind, d.freeModel(a.Kind, a.Model) || d.isSetupRun(r, a.RunId))
-	return next, next.Model != "" && at.IsZero()
+	if next.Model != "" && at.IsZero() {
+		return next, true
+	}
+	return d.lastFree(r, a, true)
+}
+
+// lastFree is a free OpenCode model with quota for the operator, or a root on a free model, once every model its tiers
+// rank is at its limit: a rank leaves out the ones rated unsuitable for a lead's work, and one of those can still answer
+// a question. The best at looking things up first. All rules on what may see the conversation hold (nextModel's), and one
+// that read the knowledge store, a secret or a key never comes here, whatever training the user accepts. With
+// alone, nobody is asked: then a root that has begun its work keeps off them all, and the operator off one the catalog
+// recommends for nothing or doesn't know, whose terms may bar what it was told since the first question.
+func (d *Daemon) lastFree(r store.Reader, a *v1.Agent, alone bool) (pickOn, bool) {
+	setup := d.isSetupRun(r, a.RunId)
+	if a.Kind != opencode.Kind || !setup && !d.freeModel(a.Kind, a.Model) || d.freeOffAgent(r, a) != "" || d.readStore(r, a) {
+		return pickOn{}, false
+	}
+	if off, _ := d.kindFiltered(r, a.Kind, "plan"); off {
+		return pickOn{}, false
+	}
+	// A chain the user wrote is all they want tried.
+	if chain, err := d.Setting(r, "tiers."+a.Kind+"."+orDefault(phaseRoute(a), "strong")+".model"); err != nil || len(chain.([]any)) > 0 {
+		return pickOn{}, false
+	}
+	bare, recording, now := rootLimitOf(r, a.Id).Bare, d.recordingRun(r, a.RunId), d.now()
+	rated := map[string]settings.CatalogModel{}
+	for _, m := range d.catalog(r) {
+		if rt, ok := m.Routes[a.Kind]; ok {
+			rated[rt.ID] = m
+		}
+	}
+	best, top := "", -1
+	for _, model := range d.expandChain(a.Kind, []string{opencode.FreeFamily}) {
+		m, known := rated[model]
+		if model == a.Model || m.Routes[a.Kind].NamedOnly || d.skipForJob(r, a.Kind, model, a.Job) || recording && d.recordingTrainsModel(r, a.Kind, model) {
+			continue
+		}
+		if ok, _ := d.pickAllowed(r, a.Kind, model); !ok {
+			continue
+		}
+		if until, _ := d.entryHold(r, a.Kind, a.Account, model, now); !until.IsZero() {
+			continue
+		}
+		score := 0
+		if known {
+			score = catalogBreadth(m)
+		}
+		if alone && !bare && (!setup || score == 0) {
+			continue
+		}
+		if known {
+			score += 100 * int(routing.LevelOf(m.Fit[string(routing.Lookup)].Rating))
+		}
+		if score > top {
+			best, top = model, score
+		}
+	}
+	return pickOn{best, a.Account}, best != ""
+}
+
+// lookBare reads the conversation of a root at its limit for rootLimit.Bare, again at each pass while it is bare: the user
+// may have written more since. One it can't read is not bare, nor is one that goes on from another agent's.
+func (d *Daemon) lookBare(ctx context.Context, agentID string) {
+	r := d.store.Read(ctx)
+	a, err := r.GetAgent(agentID)
+	if err != nil || a.Kind != opencode.Kind || a.SessionId == "" || !d.movesOffLimit(a) {
+		return
+	}
+	was := rootLimitOf(r, a.Id)
+	if was.At.IsZero() || was.Looked {
+		return
+	}
+	bare := d.isBare(ctx, r, a)
+	if was.Bare == bare && bare {
+		return
+	}
+	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		l := rootLimitOf(tx.Reader, a.Id)
+		if l.At.IsZero() {
+			return nil // over by now
+		}
+		l.Bare, l.Looked = bare, !bare
+		return putRootLimit(tx, a.Id, l)
+	}); err != nil {
+		d.log.Warn("noting what a lead at its limit was told", "agent", a.Name, "err", err)
+	}
+}
+
+func (d *Daemon) isBare(ctx context.Context, r store.Reader, a *v1.Agent) bool {
+	if a.ResumedFromAgentId != "" || d.recordingRun(r, a.RunId) {
+		return false
+	}
+	ad, err := d.rt.adapters.Get(a.Kind)
+	if err != nil {
+		return false
+	}
+	res, err := ad.ReadTranscript(ctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, "")}))
+	if err != nil || !res.Msg.AtStart {
+		return false
+	}
+	queued, qerr := r.QueuedPrompts(a.Id)
+	mail, err := r.Inbox(a.Id, true)
+	if err != nil || qerr != nil {
+		return false
+	}
+	asked := len(queued)
+	for _, e := range res.Msg.Entries {
+		switch e.Kind {
+		case v1.TranscriptKind_TRANSCRIPT_KIND_MESH: // a doorbell: what it is about is read with a tool, or is the task
+		case v1.TranscriptKind_TRANSCRIPT_KIND_USER:
+			asked++
+		default:
+			return false
+		}
+	}
+	for _, m := range mail {
+		switch {
+		case m.TookOver != "", m.From.GetId() == meshActor.Id && m.Body == setupHello:
+		case m.Type == v1.MessageType_MESSAGE_TYPE_TASK:
+			asked++
+		default:
+			return false
+		}
+	}
+	return asked <= 1
 }
 
 // goesOnAlone is whether a root at its limit needs nobody: it moves to another model, or goes on at the reset.
@@ -123,6 +257,9 @@ func (d *Daemon) settleRoot(ctx context.Context, agentID, auto string) error {
 	mu := d.agentLock(agentID)
 	mu.Lock()
 	defer mu.Unlock()
+	if auto == "switch" {
+		d.lookBare(ctx, agentID)
+	}
 	moved := false
 	err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		a, err := tx.GetAgent(agentID)
@@ -138,12 +275,11 @@ func (d *Daemon) settleRoot(ctx context.Context, agentID, auto string) error {
 			return d.holdUnrecorded(tx, a, now) // the next pass goes by it
 		}
 		model, effort, deny := target(a)
-		body, why, account := "", "limit reset", a.Account
+		was, why, account := model, "limit reset", a.Account
 		if held.IsZero() && allHeld.IsZero() {
 			if !d.rootGoesOn(tx.Reader, a) {
 				return nil
 			}
-			body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. Continue exactly where you stopped.", orDefaultModel(model))
 			l := rootLimitOf(tx.Reader, a.Id)
 			l.Continued = true
 			if err := putRootLimit(tx, a.Id, l); err != nil {
@@ -156,10 +292,9 @@ func (d *Daemon) settleRoot(ctx context.Context, agentID, auto string) error {
 			}
 			mode, _ := d.modeFor(tx.Reader, a.RunId, a.Repo)
 			effort = d.effortForAgent(ctx, tx.Reader, a, a.Kind, next.Model, effort, mode)
-			body = movedOffLimit(model, next.Model)
 			why, model, account = "quota", next.Model, next.Account
 		}
-		if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, body); err != nil {
+		if err := storeTookOver(tx, a, was, model); err != nil {
 			return err
 		}
 		if _, err := requestReopenOn(tx, a, model, effort, deny, why, "automatic: "+limitDetail(a), account); err != nil {
@@ -178,6 +313,37 @@ func (d *Daemon) settleRoot(ctx context.Context, agentID, auto string) error {
 func movedOffLimit(was, now string) string {
 	return fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s, in the same conversation. "+
 		"Continue exactly where you stopped.", orDefaultModel(was), now)
+}
+
+// storeTookOver tells a root that `now` goes on after `was` met its limit (the same model: the limit is over), and the user,
+// whose app draws it as one line. Several limits before an answer are one line, about the last. While the user's own
+// first words still wait unread it rings for nothing: the doorbell carries those (carried).
+func storeTookOver(tx *store.Tx, a *v1.Agent, was, now string) error {
+	body := fmt.Sprintf("%s is at its usage limit, so you are on %s now, in the same conversation.", orDefaultModel(was), orDefaultModel(now))
+	if was == now {
+		body = fmt.Sprintf("Your usage limit is over: you are on %s again, in the same conversation.", orDefaultModel(now))
+	}
+	body += " Answer what the user wrote last, or go on exactly where you stopped. Say nothing about this change or this line."
+	unread, err := tx.Inbox(a.Id, false)
+	if err != nil {
+		return err
+	}
+	m := &v1.Message{Id: ids.New("m", 10), RunId: a.RunId, From: meshActor, ToId: a.Id, ToName: a.Name,
+		Type: v1.MessageType_MESSAGE_TYPE_INFO, CreatedAt: timestamppb.New(tx.Now())}
+	quiet := false
+	for _, u := range unread {
+		if u.TookOver != "" {
+			m = u
+		} else if u.Type == v1.MessageType_MESSAGE_TYPE_TASK {
+			quiet = true
+		}
+	}
+	m.Body, m.LimitModel, m.TookOver, m.Quiet, m.DeliveredAt = body, orDefault(was, "default"), orDefault(now, "default"), quiet, nil
+	if err := tx.PutMessage(m); err != nil {
+		return err
+	}
+	_, err = tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: m}}})
+	return err
 }
 
 // nextModel is the model of a CLI that an agent at its limit could go on with, on the login that has quota, by the picks
@@ -234,6 +400,11 @@ func (d *Daemon) agentStop(r store.Reader, actor *v1.Actor, a *v1.Agent) *v1.Age
 	}
 	if !led && !a.Bridge && !isAdopted(a) {
 		d.suggestNext(r, actor, a, out)
+		if out.NextModel == "" || out.NextAt != nil {
+			if last, ok := d.lastFree(r, a, false); ok {
+				out.NextKind, out.NextModel, out.NextAccount, out.NextNote, out.NextAt = a.Kind, last.Model, "", "", nil
+			}
+		}
 		if next, ok := d.offLimit(r, a); auto == "switch" && ok {
 			// At the next pass, not at the reset.
 			out.GoesOn, out.Until, out.NextKind, out.NextModel, out.NextAccount, out.NextNote, out.NextAt = true, nil, a.Kind, next.Model, next.Account, "", nil

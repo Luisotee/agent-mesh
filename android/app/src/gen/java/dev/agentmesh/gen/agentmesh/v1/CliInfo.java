@@ -20,6 +20,7 @@ public  final class CliInfo extends
     installUrl_ = "";
     loginCommand_ = "";
     sessionFilesNote_ = "";
+    installNote_ = "";
   }
   public static final int KIND_FIELD_NUMBER = 1;
   private java.lang.String kind_;
@@ -448,6 +449,73 @@ public  final class CliInfo extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     sessionFilesNote_ = value.toStringUtf8();
+
+  }
+
+  public static final int INSTALL_NOTE_FIELD_NUMBER = 9;
+  private java.lang.String installNote_;
+  /**
+   * <pre>
+   * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+   * </pre>
+   *
+   * <code>string install_note = 9 [json_name = "installNote"];</code>
+   * @return The installNote.
+   */
+  @java.lang.Override
+  public java.lang.String getInstallNote() {
+    return installNote_;
+  }
+  /**
+   * <pre>
+   * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+   * </pre>
+   *
+   * <code>string install_note = 9 [json_name = "installNote"];</code>
+   * @return The bytes for installNote.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getInstallNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(installNote_);
+  }
+  /**
+   * <pre>
+   * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+   * </pre>
+   *
+   * <code>string install_note = 9 [json_name = "installNote"];</code>
+   * @param value The installNote to set.
+   */
+  private void setInstallNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    installNote_ = value;
+  }
+  /**
+   * <pre>
+   * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+   * </pre>
+   *
+   * <code>string install_note = 9 [json_name = "installNote"];</code>
+   */
+  private void clearInstallNote() {
+
+    installNote_ = getDefaultInstance().getInstallNote();
+  }
+  /**
+   * <pre>
+   * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+   * </pre>
+   *
+   * <code>string install_note = 9 [json_name = "installNote"];</code>
+   * @param value The bytes for installNote to set.
+   */
+  private void setInstallNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    installNote_ = value.toStringUtf8();
 
   }
 
@@ -996,6 +1064,75 @@ public  final class CliInfo extends
       return this;
     }
 
+    /**
+     * <pre>
+     * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+     * </pre>
+     *
+     * <code>string install_note = 9 [json_name = "installNote"];</code>
+     * @return The installNote.
+     */
+    @java.lang.Override
+    public java.lang.String getInstallNote() {
+      return instance.getInstallNote();
+    }
+    /**
+     * <pre>
+     * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+     * </pre>
+     *
+     * <code>string install_note = 9 [json_name = "installNote"];</code>
+     * @return The bytes for installNote.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getInstallNoteBytes() {
+      return instance.getInstallNoteBytes();
+    }
+    /**
+     * <pre>
+     * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+     * </pre>
+     *
+     * <code>string install_note = 9 [json_name = "installNote"];</code>
+     * @param value The installNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setInstallNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setInstallNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+     * </pre>
+     *
+     * <code>string install_note = 9 [json_name = "installNote"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearInstallNote() {
+      copyOnWrite();
+      instance.clearInstallNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * With no `install_command` though its vendor has one: what is missing here first, and who gets it.
+     * </pre>
+     *
+     * <code>string install_note = 9 [json_name = "installNote"];</code>
+     * @param value The bytes for installNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setInstallNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setInstallNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CliInfo)
   }
   @java.lang.Override
@@ -1020,10 +1157,11 @@ public  final class CliInfo extends
             "loginCommand_",
             "sessionFiles_",
             "sessionFilesNote_",
+            "installNote_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\f" +
-              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0007\b\u0208";
+              "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\f" +
+              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0007\b\u0208\t\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

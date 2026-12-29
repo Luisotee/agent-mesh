@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, Copy, FileText, MessageCircleQuestionMark, Paperclip, Undo2, Wrench, X } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, Copy, FileText, Info, MessageCircleQuestionMark, Paperclip, Undo2, Wrench, X } from 'lucide-react'
 import { Fragment, memo, useEffect, useState, type ReactNode } from 'react'
 import { fetchThumb, isImagePath, shownName, splitImages, thumbs } from '@/attachments'
 import { Markdown } from '@/components/markdown'
@@ -9,6 +9,7 @@ import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { Message, PermissionAnswer } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
+import { modelLabel } from '@/models'
 import { answersFromResult } from '@/prompts'
 import { doorbellLine, sameBlock, type Block, type Item, type ToolCall } from '@/transcript'
 import type { Lists } from '../lists'
@@ -211,6 +212,9 @@ function QuietLine({ items, running, lists, agentId }: { items: Quiet[]; running
               )
             }
             case 'message': {
+              const m = i.message
+              if (m.tookOver)
+                return <span key={i.id} className="flex max-w-full items-center gap-2 px-2 py-1 text-[13.5px] text-muted-foreground"><Info aria-hidden className="size-4 shrink-0" />{m.limitModel === m.tookOver ? t('The limit is over: {model} goes on.', { model: modelLabel(m.tookOver) }) : t('{was} was at its limit. {model} took over.', { was: modelLabel(m.limitModel), model: modelLabel(m.tookOver) })}</span>
               const sent = i.message.from?.id === agentId
               const other = sent ? i.message.toId : (i.message.from?.id ?? '')
               const name = lists.views[other]?.name ?? (sent ? i.message.toName : i.message.from?.name) ?? ''
