@@ -50,7 +50,7 @@ func shellPath(ctx context.Context, shell, home, currentPath string, interactive
 
 	const marker = "__AGENT_MESH_LOGIN_PATH__"
 	script := fmt.Sprintf(`printf "%s\0"; printenv PATH; printf "\0%s"`, marker, marker)
-	cmd := exec.CommandContext(runCtx, shell, flags, script)
+	cmd := exec.CommandContext(runCtx, shell, flags, script) //nolint:gosec // G702: the user's own $SHELL, with a fixed script
 	cmd.Stdin = nil
 	env := filteredLoginEnv(os.Environ(), home, shell, currentPath)
 	cmd.Env = env
