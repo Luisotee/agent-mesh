@@ -190,7 +190,7 @@ A declarative plugin is a folder with a `plugin.json` that ships skills, and not
 
 ## The apps
 
-The **desktop app** (`app/`, Windows and Linux) and the **Android app** (`android/`) are clients of the same daemon: they list the runs and agents, show an agent's terminal, answer plans and questions, and change settings, on this machine or on another one you pair. On the host, `mesh pair --name "my phone"` prints the one-time link a device redeems; the hosted relay reaches a host that has no open port with nothing to set up, and your own relay or Tailscale works the same ([`relay.md`](relay.md), [`self-hosting.md`](self-hosting.md)).
+The **desktop app** (`app/`, Windows and Linux) and the **Android app** (`android/`) are clients of the same daemon: they list the runs and agents, show an agent's terminal, answer plans and questions, and change settings, on this machine or on another one you pair. On the host, the desktop app's **Phone** button shows the codes for a phone (Android: the app, then the pairing code; iPhone: the web client, signed in), and `mesh pair --name "my phone"` prints the one-time link a device redeems; the hosted relay reaches a host that has no open port with nothing to set up, and your own relay or Tailscale works the same ([`relay.md`](relay.md), [`self-hosting.md`](self-hosting.md)).
 
 - **The run as a pipeline:** the side panel shows each worker's road to a merged PR (Plan, Build, Review, Checks, Merged) and what it does now, with the run's mode and what it used of each subscription.
 - **Knowledge:** Settings › Knowledge lists your hosts, notes and secrets (a secret's value is typed into a password field and never shown again).
