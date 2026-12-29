@@ -245,7 +245,7 @@ private fun AccountRow(
         if (dflt || readOnly) return@Row
         val home = a.method == "home"
         // Signed out, the way in is a button of its own; everything else is in the menu.
-        if (out) TextButton(onClick = if (home) onLogin else onKey, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).testTag(if (home) "account-login" else "account-key")) { Text(if (home) t("Log in") else t("Set key")) }
+        if (out) TextButton(onClick = if (home) onLogin else onKey, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).testTag(if (home) "account-login" else "account-key")) { Text(if (home) t("Sign in") else t("Set key")) }
         WithMenu({ d ->
             if (!out) MenuItem(if (home) t("Sign in again") else t("Replace the key"), if (home) Lucide.LogIn else Lucide.KeyRound, enabled = !busy) { d(); if (home) onLogin() else onKey() }
             MenuItem(t("Rename"), Lucide.Pencil, enabled = !busy) { d(); onRename() }

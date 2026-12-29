@@ -707,6 +707,9 @@ class HostRuntime(
     /** Starts (or finds) the first-run setup assistant on [kind] and returns its agent, which the drawer's Setup row opens, with the host's note (`tr`) when it is not back as it was. */
     suspend fun startSetup(kind: String = ""): StartSetupResponse = connectedApi().startSetup(kind)
 
+    /** Asks the host again what it has: an install or sign-in shows at once rather than at the next heartbeat. */
+    suspend fun refreshHello() = onHello(connectedApi().hello())
+
     /**
      * Approves the plan an agent is waiting on (`ApproveAgent`: a planning worker moves to its execution model in the same
      * conversation, any other agent just gets the approval; the host takes it only while the agent's newest report is a

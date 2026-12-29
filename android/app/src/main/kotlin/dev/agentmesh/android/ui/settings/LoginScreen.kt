@@ -37,7 +37,7 @@ import dev.agentmesh.android.lang.t
 fun LoginScreen(runtime: HostRuntime, loginId: String, url: String, onBack: () -> Unit) {
     val context = LocalContext.current
     Scaffold(topBar = {
-        PageBar(t("Log in an account"), onBack)
+        PageBar(t("Sign in to an account"), onBack)
     }) { pad ->
         Column(Modifier.inScaffold(pad).fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

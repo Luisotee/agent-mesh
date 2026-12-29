@@ -79,6 +79,8 @@ object Lucide {
     val Gauge by icon("M12 14l4 -4M3.34 19a10 10 0 1 1 17.32 0")
     val Moon by icon("M20.985 12.486a9 9 0 1 1 -9.473 -9.472c.405 -.022 .617 .46 .402 .803a6 6 0 0 0 8.268 8.268c.344 -.215 .825 -.004 .803 .401")
     val Check by icon("M20 6L9 17l-5 -5")
+    val Monitor by icon("M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2H4a2 2 0 0 1 -2 -2V5a2 2 0 0 1 2 -2zM8 21h8M12 17v4")
+    val GitBranch by icon("M6 3v12M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M18 9a9 9 0 0 1 -9 9")
     val X by icon("M18 6L6 18M6 6l12 12")
     val Wrench by icon(WRENCH)
     val GitPullRequest by icon("M15 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M13 6h3a2 2 0 0 1 2 2v7M6 9L6 21")

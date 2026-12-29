@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.home
 
+import dev.agentmesh.android.derive.SetupStepName
 import dev.agentmesh.android.ui.news
 import androidx.compose.runtime.getValue
 import dev.agentmesh.android.ui.GroupAsk
@@ -136,6 +137,8 @@ class HomeActions(
     val openShell: (hostId: String, shellId: String) -> Unit = { _, _ -> },
     /** [group] (a super project's name) instead of [repo]: the shell opens in the group's own folder. */
     val newShell: (hostId: String, repo: String, group: String) -> Unit = { _, _, _ -> },
+    /** Installs a CLI (or git) on the host, or signs it in. */
+    val setup: (hostId: String, kind: String, step: SetupStepName) -> Unit = { _, _, _ -> },
     val pair: () -> Unit = {},
     val addHost: () -> Unit = {},
 )
