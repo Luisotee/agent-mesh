@@ -8,9 +8,10 @@ import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 /** The CLIs the host knows how to run, for the form's choices (it takes any adapter name the host has: a typed one is sent as it is). */
 val CLI_KINDS = listOf("claude", "agy", "opencode", "copilot", "codex", "cursor")
 
-/** The name a CLI is shown by ("Claude", "agy"); an unknown kind as it is. The desktop's `cliName`. */
+/** The name a CLI is shown by ("Claude", "Antigravity"); an unknown kind as it is. The desktop's `cliName`. */
 fun cliName(kind: String): String = when (kind) {
     "claude" -> "Claude" /* lang:ok: a CLI name */
+    "agy" -> "Antigravity" /* lang:ok: a CLI name */
     "opencode" -> "OpenCode" /* lang:ok: a CLI name */
     "copilot" -> "Copilot" /* lang:ok: a CLI name */
     "codex" -> "Codex" /* lang:ok: a CLI name */

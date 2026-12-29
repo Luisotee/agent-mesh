@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use agent_mesh_client::proto::{ActorClass, CreatePairingRequest, PairBrowserRequest, RelayState, TailnetStatusRequest};
 use agent_mesh_client::state::Connection;
-use agent_mesh_client::{Client, Host, HostState, Timestamp, t};
+use agent_mesh_client::{Client, Host, HostState, Timestamp, lang, t};
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -22,6 +22,12 @@ const ANDROID_PAGE: &str = "https://agent-mesh.luisotee.com/android";
 pub fn is_offered(state: &HostState) -> bool {
     let device = state.daemon.as_ref().and_then(|d| d.actor.as_ref()).is_some_and(|a| a.class() == ActorClass::Device);
     state.connection == Connection::Ready && device && (is_local(state) || state.distro.is_some())
+}
+
+/// Why no phone reaches this computer through its relay now, once a try to connect to it failed.
+pub fn unreachable(state: &HostState) -> Option<String> {
+    let daemon = state.daemon.as_deref().filter(|d| state.connection == Connection::Ready && d.relay_state() == RelayState::Offline && !d.relay_error.is_empty())?;
+    Some(format!("{} {}", t!("This computer isn't connected to the relay, so a phone can't reach it yet."), lang::tr(&daemon.relay_error)))
 }
 
 #[derive(Clone)]
@@ -83,7 +89,7 @@ impl Phone {
         }
         let why = &daemon.relay_error;
         let said = t!("This computer isn't connected to the relay, so a phone can't reach it yet.").to_owned();
-        Some(if why.is_empty() { said } else { format!("{said} {}", kit::said(why)) })
+        Some(if why.is_empty() { said } else { format!("{said} {}", lang::tr(why)) })
     }
 
     /// Once a second: the time left, the device once it is there, and the code once one can be made.
@@ -218,7 +224,12 @@ impl Render for Phone {
                 this.has_app = true;
                 this.renew(window, cx);
             }));
-            return body.child(words(t!("First, get the Android app: scan this with your phone's camera."))).child(qr_code(ANDROID_PAGE, 240.)).child(aside(ANDROID_PAGE)).child(next);
+            return body
+                .child(words(t!("First, get the Android app: scan this with your phone's camera.")))
+                .child(qr_code(ANDROID_PAGE, 240.))
+                .child(aside(ANDROID_PAGE))
+                .child(aside(t!("This code only gets the app. The code that connects your phone comes next.")))
+                .child(next);
         }
         let asks = if self.android {
             t!("In the agent-mesh app, tap \u{201c}Scan the QR code\u{201d} and point it at this code.")

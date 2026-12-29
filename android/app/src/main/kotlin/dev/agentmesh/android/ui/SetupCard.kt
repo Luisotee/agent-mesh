@@ -102,6 +102,9 @@ fun SetupCard(runtime: HostRuntime, hostName: String, setup: Setup, onRun: (kind
             }
         }
     }
+    // An older host marks a command with backticks.
+    val gitNote = tr(setup.gitNote.replace("`", ""))
+    val gitPage = Regex("https://\\S+").find(gitNote)?.value
     Surface(modifier.fillMaxWidth().testTag("setup-card"), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.animateContentSize().padding(horizontal = 16.dp, vertical = 18.dp)) {
             Text(t("Get this computer ready"), style = MaterialTheme.typography.titleLarge)
@@ -112,9 +115,10 @@ fun SetupCard(runtime: HostRuntime, hostName: String, setup: Setup, onRun: (kind
             }
             SetupRow(productName(GIT), if (setup.gitMissing) RowState.Missing else RowState.Ready, listOfNotNull(
                 t("Agents use it to work on their own copy of your code.").takeIf { setup.gitMissing },
-                setup.gitNote.takeIf { setup.gitMissing && setup.gitCommand.isEmpty() && it.isNotEmpty() },
+                gitNote.takeIf { setup.gitMissing && setup.gitCommand.isEmpty() && it.isNotEmpty() },
             ), { Icon(Lucide.GitBranch, null, Modifier.size(20.dp)) }) {
                 if (setup.gitMissing && setup.gitCommand.isNotEmpty()) Act(GIT, t("Install")) { onRun(GIT, SetupStepName.Install) }
+                else if (setup.gitMissing) gitPage?.let { page -> Act(GIT, t("Open install page")) { openWebPage(context, page) } }
             }
             installed.forEach { HorizontalDivider(); Cli(it) }
             if (installed.isEmpty()) {

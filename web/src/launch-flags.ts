@@ -17,7 +17,7 @@ export const LAUNCH_FLAGS: Record<string, LaunchFlag[]> = {
   claude: [{ flag: '--chrome', label: en('Your Chrome (Claude in Chrome)') }],
   agy: [
     { flag: '--chrome', label: en('Your browser (browse)') },
-    { flag: '--sandbox', label: en('Run in agy’s sandbox') },
+    { flag: '--sandbox', label: en('Run in Antigravity’s sandbox') },
   ],
   opencode: [
     { flag: '--chrome', label: en('Your browser (browse)') },

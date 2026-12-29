@@ -276,7 +276,8 @@ export type HelloResponse = Message<"agentmesh.v1.HelloResponse"> & {
   localEngines: LocalEngine[];
 
   /**
-   * Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+   * Whether the relay connection is up, and why not, in plain words with what to check (once a try failed). Never told to
+   * an agent.
    *
    * @generated from field: agentmesh.v1.RelayState relay_state = 19;
    */
@@ -295,8 +296,9 @@ export type HelloResponse = Message<"agentmesh.v1.HelloResponse"> & {
   gitMissing: boolean;
 
   /**
-   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
-   * a dialog on the machine: `git_install_note` then says what the user does there.
+   * With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. It asks for
+   * the administrator's password there where it needs it. Empty where there is no such command: `git_install_note` then says
+   * why, and what the user does.
    *
    * @generated from field: string git_install_command = 22;
    */

@@ -4,7 +4,11 @@ import dev.agentmesh.gen.agentmesh.v1.PermissionAnswer
 import dev.agentmesh.android.lang.bestDatePattern
 import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.store.toMillis
+import dev.agentmesh.gen.agentmesh.v1.ActorClass
 import dev.agentmesh.gen.agentmesh.v1.Message
+import dev.agentmesh.gen.agentmesh.v1.MessageType
+import dev.agentmesh.gen.agentmesh.v1.TranscriptEntry
+import dev.agentmesh.gen.agentmesh.v1.TranscriptKind
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
@@ -25,6 +29,11 @@ sealed interface Entry {
     /** How a held permission prompt was answered. */
     data class Answer(val answer: PermissionAnswer) : Entry { override val id get() = "answer:${answer.id}" }
 }
+
+/** What the user wrote to an agent as it started (its task): their words, drawn as every other thing they said. */
+private fun said(m: Message): Entry =
+    if (m.type != MessageType.MESSAGE_TYPE_TASK || m.from.class_ != ActorClass.ACTOR_CLASS_DEVICE) Entry.Card(m)
+    else Entry.Chat(Block.User("msg:${m.id}", TranscriptEntry.newBuilder().setId("msg:${m.id}").setKind(TranscriptKind.TRANSCRIPT_KIND_USER).setText(m.body).setTime(m.createdAt).build()))
 
 private fun delivered(m: Message): Long = if (m.hasDeliveredAt()) m.deliveredAt.toMillis() else 0L
 
@@ -57,10 +66,10 @@ fun mergeTimeline(blocks: List<Block>, messages: List<Message>, cards: Boolean, 
     for (b in blocks) {
         if (cards && b is Block.Mesh) continue
         clock = maxOf(clock, b.at)
-        while (pending.isNotEmpty() && pending.first().second in 1..clock) out.add(pending.removeFirst().first)
+        while (pending.isNotEmpty() && pending.first().second in 1..clock) out.add(said(pending.removeFirst().first.message))
         out.add(Entry.Chat(b))
     }
-    out.addAll(pending.map { it.first })
+    out.addAll(pending.map { said(it.first.message) })
     for (a in answers) {
         val entry = Entry.Answer(a)
         if (!whole && entry.at < first) continue

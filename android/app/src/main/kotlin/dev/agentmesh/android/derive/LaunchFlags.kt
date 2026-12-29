@@ -15,7 +15,7 @@ val LAUNCH_FLAGS: Map<String, List<LaunchFlag>> = mapOf(
     "claude" to listOf(LaunchFlag("--chrome", en("Your Chrome (Claude in Chrome)"))),
     "agy" to listOf(
         LaunchFlag("--chrome", en("Your browser (browse)")),
-        LaunchFlag("--sandbox", en("Run in agy’s sandbox")),
+        LaunchFlag("--sandbox", en("Run in Antigravity’s sandbox")),
     ),
     "opencode" to listOf(
         LaunchFlag("--chrome", en("Your browser (browse)")),

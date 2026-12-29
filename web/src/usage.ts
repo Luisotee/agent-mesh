@@ -218,8 +218,8 @@ export function usageView(u: GetUsageResponse): UsageView {
   const go = goWindows(u.go ?? [])
   const pools = u.pools.filter((p) => p.tokensPerPercent > 0).map((p) => ({ label: poolLabel(p.pool), tokensPerPercent: p.tokensPerPercent, measuredAt: date(p.measuredAt) })).sort((a, b) => b.tokensPerPercent - a.tokensPerPercent)
   const freeLimits = (u.freeLimits ?? []).map((f) => ({ model: f.model, hits: f.hits, lastHit: date(f.lastHit), resetsAt: date(f.resetsAt), estDailyTokens: Number(f.estDailyTokens) }))
-  const warnings = [...claude.filter((w) => w.atReserve).map((w) => t('Claude {label}', { label: w.label })), ...agy.filter((r) => r.atReserve).map((r) => t('agy {group} {label}', { group: r.group, label: r.label }))]
-  const reviewsOnlyWarnings = [...claude.filter((w) => w.reviewsOnly).map((w) => t('Claude {label}', { label: w.label })), ...agy.filter((r) => r.reviewsOnly).map((r) => t('agy {group} {label}', { group: r.group, label: r.label }))]
+  const warnings = [...claude.filter((w) => w.atReserve).map((w) => t('Claude {label}', { label: w.label })), ...agy.filter((r) => r.atReserve).map((r) => t('Antigravity {group} {label}', { group: r.group, label: r.label }))]
+  const reviewsOnlyWarnings = [...claude.filter((w) => w.reviewsOnly).map((w) => t('Claude {label}', { label: w.label })), ...agy.filter((r) => r.reviewsOnly).map((r) => t('Antigravity {group} {label}', { group: r.group, label: r.label }))]
   return {
     reserve,
     reserveWeekly,
@@ -398,8 +398,8 @@ function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliW
   const chosen = [...main, ...byLeft.filter((r) => !main.includes(r) && (r.atReserve || r.reviewsOnly || inUse.has(r.group)))]
   // Two pools can share a label ("Weekly Limit Remaining"): the group then says which.
   const clash = (r: AgyRow) => chosen.filter((o) => (o.label || o.group) === (r.label || r.group)).length > 1
-  const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${ofUse(r.label)}`.trim() : ofUse(r.label) || r.group, title: t('agy {group} {label}', { group: r.group, label: ofUse(r.label) }).trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, ...agyReset(r.resets), elapsed: r.elapsed, pace: r.pace, worth: r.worth, minor: gemini && !isGeminiRow(r) }))
-  if (agy.length > 0) sections.push({ vendor: 'gemini', name: accountName ? t('agy ({account})', { account: accountName }) : en('agy'), account, lines: agy, gaps: gaps('agy', account) })
+  const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${ofUse(r.label)}`.trim() : ofUse(r.label) || r.group, title: t('Antigravity {group} {label}', { group: r.group, label: ofUse(r.label) }).trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, ...agyReset(r.resets), elapsed: r.elapsed, pace: r.pace, worth: r.worth, minor: gemini && !isGeminiRow(r) }))
+  if (agy.length > 0) sections.push({ vendor: 'gemini', name: accountName ? t('Antigravity ({account})', { account: accountName }) : en('agy'), account, lines: agy, gaps: gaps('agy', account) })
   const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: t('OpenCode Go {label}', { label: w.label }), used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: '' }))
   if (go.length > 0) sections.push({ vendor: 'opencode', name: accountName ? t('OpenCode Go ({account})', { account: accountName }) : en('OpenCode Go'), account, lines: go, gaps: gaps('opencode', account) })
   // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column of the bar).

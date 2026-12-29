@@ -192,34 +192,37 @@ impl Client {
         let label = t!("This computer");
         if dir.join("meshd.sock").exists() {
             return if self.answers(dir).await {
-                found(NATIVE, label, LocalState::Ready, t!("A daemon is running here ({dir}).", dir = dir.display()), &[], &[])
+                found(NATIVE, label, LocalState::Ready, t!("agent-mesh is running here."), &[], &[])
             } else {
-                let detail = t!("A daemon left its socket in {dir} but doesn't answer: it isn't running (or this app can't read its device token).", dir = dir.display());
+                let detail = t!("agent-mesh is installed but doesn't answer.");
                 found(NATIVE, label, LocalState::NotRunning, detail, &[LocalFix::Start], &[])
             };
         }
-        let Ok(unit) = service_file() else { return found(NATIVE, label, LocalState::NotInstalled, t!("No agent-mesh daemon found."), &[], &INSTALL) };
+        let Ok(unit) = service_file() else {
+            return found(NATIVE, label, LocalState::NotInstalled, t!("agent-mesh isn't installed on this computer yet. Run these in a terminal, then look again."), &[], &INSTALL);
+        };
         if unit.exists() {
-            let detail = t!("agent-mesh is installed but its daemon isn't running (no socket in {dir}).", dir = dir.display());
+            let detail = t!("agent-mesh is installed but isn't running.");
             return found(NATIVE, label, LocalState::NotRunning, detail, &[LocalFix::Start], &[]);
         }
-        let detail = t!("No agent-mesh daemon found (no service at {service}). Install it, then look again.", service = unit.display());
         // Only the shipped app may install: a development run must not touch the user's real service.
-        let fixes: &[LocalFix] = if self.config().installed && archive_target().is_some() { &[LocalFix::Install] } else { &[] };
-        found(NATIVE, label, LocalState::NotInstalled, detail, fixes, &INSTALL)
+        if self.config().installed && archive_target().is_some() {
+            return found(NATIVE, label, LocalState::NotInstalled, t!("agent-mesh isn't installed on this computer yet."), &[LocalFix::Install], &[]);
+        }
+        found(NATIVE, label, LocalState::NotInstalled, t!("agent-mesh isn't installed on this computer yet. Run these in a terminal, then look again."), &[], &INSTALL)
     }
 
     async fn scan_task(&self, dir: &Path) -> LocalDaemon {
         let label = t!("This computer");
         if dir.join("meshd.json").exists() && self.answers(dir).await {
-            return found(NATIVE, label, LocalState::Ready, t!("A daemon is running here ({dir}).", dir = dir.display()), &[], &[]);
+            return found(NATIVE, label, LocalState::Ready, t!("agent-mesh is running here."), &[], &[]);
         }
         // lang:ok: a command argument
         if run("schtasks", &["/Query", "/TN", TASK], "", Duration::from_secs(15)).await.is_ok_and(|o| o.ok) {
-            let detail = t!("agent-mesh is installed but its daemon isn't running (the logon task {task}).", task = TASK);
+            let detail = t!("agent-mesh is installed but isn't running.");
             return found(NATIVE, label, LocalState::NotRunning, detail, &[LocalFix::Start], &[]);
         }
-        let detail = t!("No agent-mesh daemon is set up on this computer. Reinstall the app to set it up (its installer does), or connect to a daemon in WSL or on another machine.");
+        let detail = t!("agent-mesh isn't set up on this computer. Reinstall the app to set it up (its installer does), or connect to one in WSL or on another machine.");
         found(NATIVE, label, LocalState::NotInstalled, detail, &[], &[])
     }
 }

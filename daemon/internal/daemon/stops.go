@@ -15,8 +15,8 @@ import (
 )
 
 // An agent that can't answer: at a usage limit, or after a failed turn. agentStop is what an app says of it where the
-// answer would be. The rest is a lead at its limit, which has no lead of its own to move it: the operator goes on with
-// another model of its CLI, and any lead goes on with its own model once the limit ends (settleRoot).
+// answer would be. The rest is a lead at its limit, which has no lead of its own to move it: one whose model nobody
+// named goes on with another of its CLI, and any lead goes on with its own model once the limit ends (settleRoot).
 
 // handsOff is a root the daemon never types to by itself: the user's own conversation, or another host's agent.
 func handsOff(a *v1.Agent) bool {
@@ -96,12 +96,28 @@ func (d *Daemon) rootGoesOn(r store.Reader, a *v1.Agent) bool {
 	return err == nil && !on.moved() // on its own model only
 }
 
-// movesOffLimit is whether the daemon gives a root another model by itself: the operator, while nobody named its model.
-func (d *Daemon) movesOffLimit(r store.Reader, a *v1.Agent) bool {
-	return a.PinBy == "" && phaseRoute(a) != "" && !handsOff(a) && d.isSetupRun(r, a.RunId)
+// movesOffLimit is whether the daemon gives a root another model of its CLI by itself: while nobody named its model.
+func (d *Daemon) movesOffLimit(a *v1.Agent) bool { return a.PinBy == "" && !handsOff(a) }
+
+// offLimit is the model a root moves to by itself. The operator, and a root on a free model, go on with whatever has
+// quota; another lead only with a model of its own tier, so its work doesn't go to a lesser one unasked.
+func (d *Daemon) offLimit(r store.Reader, a *v1.Agent) (pickOn, bool) {
+	if !d.movesOffLimit(a) {
+		return pickOn{}, false
+	}
+	next, at := d.nextModel(r, a, a.Kind, d.freeModel(a.Kind, a.Model) || d.isSetupRun(r, a.RunId))
+	return next, next.Model != "" && at.IsZero()
 }
 
-// settleRoot moves the operator off its limit, or continues a root whose limit has ended, in the same conversation.
+// goesOnAlone is whether a root at its limit needs nobody: it moves to another model, or goes on at the reset.
+func (d *Daemon) goesOnAlone(r store.Reader, a *v1.Agent) bool {
+	if _, ok := d.offLimit(r, a); ok && d.limitsAuto(r) == "switch" {
+		return true
+	}
+	return d.rootGoesOn(r, a)
+}
+
+// settleRoot moves a root whose model nobody named off its limit, or continues a root whose limit has ended, in the same conversation.
 func (d *Daemon) settleRoot(ctx context.Context, agentID, auto string) error {
 	mu := d.agentLock(agentID)
 	mu.Lock()
@@ -133,11 +149,8 @@ func (d *Daemon) settleRoot(ctx context.Context, agentID, auto string) error {
 				return err
 			}
 		} else {
-			if auto != "switch" || !d.movesOffLimit(tx.Reader, a) {
-				return nil
-			}
-			next, at := d.nextModel(tx.Reader, a, a.Kind)
-			if next.Model == "" || !at.IsZero() {
+			next, ok := d.offLimit(tx.Reader, a)
+			if auto != "switch" || !ok {
 				return nil
 			}
 			mode, _ := d.modeFor(tx.Reader, a.RunId, a.Repo)
@@ -168,15 +181,15 @@ func movedOffLimit(was, now string) string {
 
 // nextModel is the model of a CLI that an agent at its limit could go on with, on the login that has quota, by the picks
 // and rules a new agent gets: its own tier first, then the lighter ones, which may be free or on another allowance. at is
-// set when none has quota now: it is then the one that is back first, and when.
-func (d *Daemon) nextModel(r store.Reader, a *v1.Agent, kind string) (next pickOn, at time.Time) {
+// set when none has quota now: it is then the one that is back first, and when. Without `lighter`, its own tier alone.
+func (d *Daemon) nextModel(r store.Reader, a *v1.Agent, kind string, lighter bool) (next pickOn, at time.Time) {
 	pin := ""
 	if kind == a.Kind && a.AccountPinned {
 		pin = a.Account
 	}
 	now := d.now()
 	for _, tier := range dedupe([]string{orDefault(phaseRoute(a), "strong"), "strong", "mid", "light"}) {
-		if levelOfTier(tier) > levelOfTier(orDefault(phaseRoute(a), "strong")) {
+		if own := levelOfTier(orDefault(phaseRoute(a), "strong")); levelOfTier(tier) > own || !lighter && levelOfTier(tier) < own {
 			continue
 		}
 		model, _, account, err := d.pickInJobOn(r, a.Repo, d.freeOffAgent(r, a), kind, tier, "", "", "", a.Name, isReviewer(a), a.Job, pin, lean{})
@@ -215,8 +228,9 @@ func (d *Daemon) agentStop(r store.Reader, actor *v1.Actor, a *v1.Agent) *v1.Age
 	}
 	if !led && !a.Bridge && !isAdopted(a) {
 		d.suggestNext(r, actor, a, out)
-		if auto == "switch" && out.NextKind == a.Kind && out.NextAt == nil && d.movesOffLimit(r, a) {
-			out.GoesOn, out.Until = true, nil // at the next pass, not at the reset
+		if next, ok := d.offLimit(r, a); auto == "switch" && ok {
+			// At the next pass, not at the reset.
+			out.GoesOn, out.Until, out.NextKind, out.NextModel, out.NextAccount, out.NextNote, out.NextAt = true, nil, a.Kind, next.Model, next.Account, "", nil
 		}
 	}
 	out.NeedsUser = !led && !out.GoesOn
@@ -239,7 +253,7 @@ func (d *Daemon) suggestNext(r store.Reader, actor *v1.Actor, a *v1.Agent, out *
 			}
 			note = why
 		}
-		next, at := d.nextModel(r, a, kind)
+		next, at := d.nextModel(r, a, kind, true)
 		if next.Model == "" || (!at.IsZero() && !soonest.IsZero() && !at.Before(soonest)) {
 			continue
 		}

@@ -157,7 +157,7 @@ fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: suspend (Stri
                 Column(Modifier.fillMaxWidth().testTag("summary"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(t("This code is for"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     for (line in pairingSummary(ok)) Text(line)
-                    saved?.let { Text(t("Already paired as {host}: its routes and token will be updated.", "host" to it.name), modifier = Modifier.testTag("pair-existing")) }
+                    if (error == null) saved?.let { Text(t("This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.", "host" to it.name), modifier = Modifier.testTag("pair-existing")) }
                 }
                 OutlinedTextField(deviceName, { deviceName = it }, Modifier.fillMaxWidth(), label = { Text(t("Name of this device")) }, singleLine = true, enabled = !busy)
             }

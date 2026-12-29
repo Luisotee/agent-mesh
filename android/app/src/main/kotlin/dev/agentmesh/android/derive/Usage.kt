@@ -200,8 +200,8 @@ fun usageView(u: GetUsageResponse): UsageView {
         .map { PoolView(poolLabel(it.pool), it.tokensPerPercent, if (it.hasMeasuredAt()) it.measuredAt.toMillis() else null) }
         .sortedByDescending { it.tokensPerPercent }
     val freeLimits = u.freeLimitsList.map { FreeLimit(it.model, it.hits, if (it.hasLastHit()) it.lastHit.toMillis() else null, if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.estDailyTokens) }
-    val warnings = claude.filter { it.atReserve }.map { t("Claude {label}", "label" to it.label) } + agy.filter { it.atReserve }.map { t("agy {group} {label}", "group" to it.group, "label" to it.label) }
-    val reviewsOnlyWarnings = claude.filter { it.reviewsOnly }.map { t("Claude {label}", "label" to it.label) } + agy.filter { it.reviewsOnly }.map { t("agy {group} {label}", "group" to it.group, "label" to it.label) }
+    val warnings = claude.filter { it.atReserve }.map { t("Claude {label}", "label" to it.label) } + agy.filter { it.atReserve }.map { t("Antigravity {group} {label}", "group" to it.group, "label" to it.label) }
+    val reviewsOnlyWarnings = claude.filter { it.reviewsOnly }.map { t("Claude {label}", "label" to it.label) } + agy.filter { it.reviewsOnly }.map { t("Antigravity {group} {label}", "group" to it.group, "label" to it.label) }
     // The top-level fields are the default login's; an added account carries its own reading.
     val accounts = u.accountsList.map {
         AccountUsageView(
@@ -379,7 +379,7 @@ private fun sectionsOf(
             minor = gemini && !it.isGemini(), elapsed = it.elapsed, pace = it.pace, short = "${it.group} ${ofUse(it.label)}".trim(),
         )
     }
-    if (agy.isNotEmpty()) sections.add(QuotaSection("agy", if (suffix.isEmpty()) "agy" /* lang:ok: a CLI name */ else t("agy ({account})", "account" to suffix), agy, account, gaps("agy", account, agy)))
+    if (agy.isNotEmpty()) sections.add(QuotaSection("agy", if (suffix.isEmpty()) "agy" /* lang:ok: a CLI name */ else t("Antigravity ({account})", "account" to suffix), agy, account, gaps("agy", account, agy)))
     val go = goReadings.map { w -> QuotaLine(w.label, t("Go {label}", "label" to w.label), w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace, short = w.label) }
     if (go.isNotEmpty()) sections.add(QuotaSection("go", if (suffix.isEmpty()) "OpenCode Go" /* lang:ok: a product name */ else t("OpenCode Go ({account})", "account" to suffix), go, account, gaps("opencode", account, go)))
     // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column of the bar).

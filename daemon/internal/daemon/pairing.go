@@ -274,10 +274,10 @@ func (d *Daemon) waitRelay(ctx context.Context) error {
 		if time.Now().After(deadline) {
 			why := ""
 			if _, e := d.relayState(); e != "" {
-				why = " (" + e + ")"
+				why = " " + e
 			}
 			return connect.NewError(connect.CodeUnavailable, fmt.Errorf(
-				"this host is not connected to its relay %s right now%s, so a code would not work: check its internet connection and try again", d.cfg.Relay.URL, why))
+				"this computer isn't connected to the relay (%s), so a phone or browser can't reach it and a code would not work yet.%s", d.cfg.Relay.URL, why))
 		}
 		select {
 		case <-ctx.Done():

@@ -614,7 +614,7 @@ func (d *Daemon) relayState() (v1.RelayState, string) {
 	case d.relay.Online():
 		return v1.RelayState_RELAY_STATE_ONLINE, ""
 	}
-	return v1.RelayState_RELAY_STATE_OFFLINE, d.relay.LastError()
+	return v1.RelayState_RELAY_STATE_OFFLINE, relayTrouble(d.relay.LastError())
 }
 
 // apiReadMax is the largest request message the API reads, after decompression: room above the largest one a client

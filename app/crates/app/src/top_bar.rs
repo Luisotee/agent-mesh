@@ -56,15 +56,25 @@ impl Shell {
 
     /// The way to the phone, named: a phone's app asks the user to choose it.
     fn render_phone(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let host = self.slot().filter(|s| phone::is_offered(&s.state))?.host.clone();
+        let slot = self.slot().filter(|s| phone::is_offered(&s.state))?;
+        let (host, off) = (slot.host.clone(), phone::unreachable(&slot.state));
         let rail = Rail::of(cx);
         Some(
             parts::plain("phone", 10., None, cx)
-                .accessibility_label(t!("Use it from your phone"))
-                .tip(t!("Use it from your phone"))
+                .accessibility_label(SharedString::from(off.clone().unwrap_or_else(|| t!("Use it from your phone").to_owned())))
+                .tip(off.clone().unwrap_or_else(|| t!("Use it from your phone").to_owned()))
                 .h(px(34.))
                 .on_click(cx.listener(move |this, _, window, cx| phone::open(this.client.clone(), host.clone(), window, cx)))
-                .child(h_flex().px(px(10.)).gap(px(7.)).items_center().text_size(px(13.5)).text_color(rail.muted).child(parts::icon(IconName::Smartphone, 17.)).child(t!("Phone")))
+                .child(
+                    h_flex()
+                        .px(px(10.))
+                        .gap(px(7.))
+                        .items_center()
+                        .text_size(px(13.5))
+                        .text_color(if off.is_some() { rail.needtx } else { rail.muted })
+                        .child(parts::icon(IconName::Smartphone, 17.))
+                        .child(t!("Phone")),
+                )
                 .into_any_element(),
         )
     }

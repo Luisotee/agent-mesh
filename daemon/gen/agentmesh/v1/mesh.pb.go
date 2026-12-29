@@ -971,13 +971,15 @@ type HelloResponse struct {
 	// (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
 	// can't run one now. Present only from a daemon with the `local_engines` capability.
 	LocalEngines []*LocalEngine `protobuf:"bytes,18,rep,name=local_engines,json=localEngines,proto3" json:"local_engines,omitempty"`
-	// Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+	// Whether the relay connection is up, and why not, in plain words with what to check (once a try failed). Never told to
+	// an agent.
 	RelayState RelayState `protobuf:"varint,19,opt,name=relay_state,json=relayState,proto3,enum=agentmesh.v1.RelayState" json:"relay_state,omitempty"`
 	RelayError string     `protobuf:"bytes,20,opt,name=relay_error,json=relayError,proto3" json:"relay_error,omitempty"`
 	// Git is not installed: no agent can start, since each works in a git worktree.
 	GitMissing bool `protobuf:"varint,21,opt,name=git_missing,json=gitMissing,proto3" json:"git_missing,omitempty"`
-	// With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
-	// a dialog on the machine: `git_install_note` then says what the user does there.
+	// With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. It asks for
+	// the administrator's password there where it needs it. Empty where there is no such command: `git_install_note` then says
+	// why, and what the user does.
 	GitInstallCommand string `protobuf:"bytes,22,opt,name=git_install_command,json=gitInstallCommand,proto3" json:"git_install_command,omitempty"`
 	GitInstallNote    string `protobuf:"bytes,23,opt,name=git_install_note,json=gitInstallNote,proto3" json:"git_install_note,omitempty"`
 	unknownFields     protoimpl.UnknownFields

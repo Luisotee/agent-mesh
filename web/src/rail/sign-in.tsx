@@ -144,7 +144,8 @@ export function ServedSignIn() {
         app.addHost({ link: link.trim(), deviceName: deviceName() }).catch((err: unknown) => setError(refusal(err))).finally(() => setBusy(false))
       }}
     >
-      <p className="text-muted-foreground">{t('Run `mesh pair --web` on the computer agent-mesh runs on, and open the link it prints here, or paste it below. It works once.').split('`').map((part, i) => (i % 2 ? <Code key={i}>{part}</Code> : part))}</p>
+      <p className="text-muted-foreground">{t('On your computer, open agent-mesh, choose Phone, then “iPhone or browser”, and scan its code with this device’s camera.')}</p>
+      <p className="text-sm text-muted-foreground">{t('No window there? Run `mesh pair --web` in a terminal and open the link it prints here, or paste it below. It works once.').split('`').map((part, i) => (i % 2 ? <Code key={i}>{part}</Code> : part))}</p>
       <Field label={t('Sign-in link')}><Textarea required autoFocus rows={3} value={link} onChange={(e) => setLink(e.target.value)} placeholder={`${location.origin}/#pair=amp_…`} autoCapitalize="none" spellCheck={false} className="font-mono text-[13px]" /></Field>
       <Failed why={error} />
       <Btn main type="submit" disabled={busy} className="h-11">{busy ? t('Signing in…') : t('Sign in')}</Btn>

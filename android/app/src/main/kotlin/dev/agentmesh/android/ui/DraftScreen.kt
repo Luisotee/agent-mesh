@@ -176,7 +176,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
         if (busy || msg.isBlank() || asksProject && !where.ready) return
         if (kind.isEmpty() || kind in unavailable) {
             error = unavailable[kind]?.let { t("{cli} cannot start here: it is {why}. Pick another CLI in the model sheet.", "cli" to cliName(kind), "why" to it) }
-                ?: t("No agent CLI can start on this host yet: install one (Claude Code, agy, OpenCode, Copilot, Codex or Grok Build) and log in to it, then send again.")
+                ?: t("No agent CLI can start on this host yet: install one (Claude Code, Antigravity, OpenCode, Copilot, Codex or Grok Build) and log in to it, then send again.")
             return
         }
         sending = true

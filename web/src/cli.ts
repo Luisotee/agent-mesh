@@ -7,9 +7,9 @@ import { t } from '@/lang'
 const ORDER = ['claude', 'agy', 'opencode', 'copilot', 'codex', 'cursor']
 
 // lang:ok: CLI names
-const NAMES: Record<string, string> = { claude: 'Claude', agy: 'agy', opencode: 'OpenCode', copilot: 'Copilot', codex: 'Codex', cursor: 'Grok Build' }
+const NAMES: Record<string, string> = { claude: 'Claude', agy: 'Antigravity', opencode: 'OpenCode', copilot: 'Copilot', codex: 'Codex', cursor: 'Grok Build' }
 
-/** The name a CLI is shown by ("Claude", "agy"); an unknown kind as it is. */
+/** The name a CLI is shown by ("Claude", "Antigravity"); an unknown kind as it is. */
 export const cliName = (kind: string): string => NAMES[kind] ?? kind
 
 /** One CLI's detected state on a host: installed, and its login where the host can prove it cheaply. */

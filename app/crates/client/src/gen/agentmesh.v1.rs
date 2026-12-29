@@ -8081,7 +8081,8 @@ pub struct HelloResponse {
     /// can't run one now. Present only from a daemon with the `local_engines` capability.
     #[prost(message, repeated, tag = "18")]
     pub local_engines: ::prost::alloc::vec::Vec<LocalEngine>,
-    /// Whether the relay connection is up, and what the last failed try said. Never told to an agent.
+    /// Whether the relay connection is up, and why not, in plain words with what to check (once a try failed). Never told to
+    /// an agent.
     #[prost(enumeration = "RelayState", tag = "19")]
     pub relay_state: i32,
     #[prost(string, tag = "20")]
@@ -8089,8 +8090,9 @@ pub struct HelloResponse {
     /// Git is not installed: no agent can start, since each works in a git worktree.
     #[prost(bool, tag = "21")]
     pub git_missing: bool,
-    /// With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. Empty where that takes a password or
-    /// a dialog on the machine: `git_install_note` then says what the user does there.
+    /// With `git_missing`: the command that installs it, as `OpenSetupTerminal` runs it. It asks for
+    /// the administrator's password there where it needs it. Empty where there is no such command: `git_install_note` then says
+    /// why, and what the user does.
     #[prost(string, tag = "22")]
     pub git_install_command: ::prost::alloc::string::String,
     #[prost(string, tag = "23")]

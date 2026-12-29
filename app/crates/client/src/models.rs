@@ -17,6 +17,7 @@ pub fn effort_label(effort: &str) -> String {
 pub fn cli_name(kind: &str) -> &str {
     match kind {
         "claude" => "Claude",     // lang:ok: a CLI's name
+        "agy" => "Antigravity",   // lang:ok: a CLI's name
         "opencode" => "OpenCode", // lang:ok: a CLI's name
         "copilot" => "Copilot",   // lang:ok: a CLI's name
         "codex" => "Codex",       // lang:ok: a CLI's name

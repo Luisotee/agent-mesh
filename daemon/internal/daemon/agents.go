@@ -2139,7 +2139,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	pinWhy, pinBy := "", ""
 	if carry, ok := pinCarryOf(ctx); ok {
 		pinWhy, pinBy = carry.why, carry.by
-	} else if ctx.Value(daemonPickCtxKey{}) == nil && ctx.Value(leadChosenCtxKey{}) == nil && (m.Kind != "" || m.Model != "") { // a leads.chain successor's entry was routing's pick, not a hand pick
+	} else if ctx.Value(daemonPickCtxKey{}) == nil && ctx.Value(leadChosenCtxKey{}) == nil && (m.Model != "" || m.Kind != "" && role != v1.AgentRole_AGENT_ROLE_ROOT) { // a lead's CLI alone names no model: the apps send it with the default one; a leads.chain successor's entry was routing's pick, not a hand pick
 		pinWhy, pinBy = m.Why, actorName(actor)
 	}
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind, Account: account, AccountPinned: accountPinned, PinWhy: pinWhy, PinBy: pinBy,

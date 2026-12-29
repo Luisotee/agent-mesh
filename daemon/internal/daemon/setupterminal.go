@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	goruntime "runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -21,6 +23,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -92,26 +95,41 @@ func loginCommand(kind string) string {
 }
 
 func (d *Daemon) hasGit() bool {
-	_, ok := d.lookUpCLI("git")
+	path, ok := d.lookUpCLI("git")
+	if ok && goruntime.GOOS == "darwin" && path == "/usr/bin/git" {
+		// macOS's own is a stand-in until the developer tools are installed.
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return exec.CommandContext(ctx, "/usr/bin/xcode-select", "-p").Run() == nil
+	}
 	return ok
 }
 
-// gitInstall is the command OpenSetupTerminal installs git with, or what the user does at the machine: Linux asks for the
-// administrator's password, and macOS opens a dialog of its own.
+// gitInstall is the command OpenSetupTerminal installs git with, which asks for the administrator's password in that
+// terminal where it needs one, or why there is none and what the user does instead.
 func (d *Daemon) gitInstall() (command, note string) {
 	switch {
 	case isWindows:
 		if _, ok := d.lookUpCLI("winget"); ok {
 			return windowsGit, ""
 		}
-		return "", "Install Git for Windows from " + gitURL
+		return "", say.Say("This Windows has no winget to install it with. Get Git for Windows from {url}", gitURL)
 	case goruntime.GOOS == "darwin":
-		return "", "Run `xcode-select --install` in a terminal on the Mac and accept its dialog"
+		if _, ok := d.lookUpCLI("brew"); ok {
+			return "brew install git", ""
+		}
+		return "", say.Say("macOS installs it from a dialog on the Mac itself: run {command} in a terminal there.", "xcode-select --install")
 	}
-	if cmd := distroGit(); cmd != "" {
-		return "", "Run `" + cmd + "` in a terminal on that computer"
+	cmd := distroGit()
+	switch _, sudo := d.lookUpCLI("sudo"); {
+	case cmd == "":
+		return "", say.Say("Install it with this system's package manager.")
+	case os.Geteuid() == 0:
+		return strings.ReplaceAll(cmd, "sudo ", ""), ""
+	case !sudo:
+		return "", say.Say("Installing it takes this system's administrator, who runs: {command}", strings.ReplaceAll(cmd, "sudo ", ""))
 	}
-	return "", "Install git with your system's package manager"
+	return cmd, ""
 }
 
 // distroGit is this Linux distribution's command to install git, "" for one it doesn't know.
@@ -131,10 +149,10 @@ func distroGit() string {
 		cmd string
 		ids []string
 	}{
-		{"sudo apt install git", []string{"debian", "ubuntu"}},
-		{"sudo dnf install git", []string{"fedora", "rhel", "centos"}},
-		{"sudo pacman -S git", []string{"arch"}},
-		{"sudo zypper install git", []string{"suse", "opensuse"}},
+		{"sudo apt-get update && sudo apt-get install -y git", []string{"debian", "ubuntu"}},
+		{"sudo dnf install -y git", []string{"fedora", "rhel", "centos"}},
+		{"sudo pacman -S --noconfirm git", []string{"arch"}},
+		{"sudo zypper --non-interactive install git", []string{"suse", "opensuse"}},
 		{"sudo apk add git", []string{"alpine"}},
 	} {
 		if slices.ContainsFunc(c.ids, func(id string) bool { return slices.Contains(ids, id) }) {
