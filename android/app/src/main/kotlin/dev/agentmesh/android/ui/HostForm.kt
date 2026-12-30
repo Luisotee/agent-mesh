@@ -92,7 +92,7 @@ fun HostFormScreen(hostId: String?, onDone: () -> Unit) {
                 supportingText = { Text(t("The contents of device.token in the host's state dir.")) },
             )
             OutlinedTextField(
-                pin, { pin = it }, label = { Text(t("Pinned certificate SHA-256 (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                pin, { pin = it }, label = { Text(t("Certificate SHA-256 (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 supportingText = { Text(t("For a host with its own certificate: only that certificate is accepted.")) },
             )
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

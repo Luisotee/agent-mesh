@@ -150,9 +150,9 @@ func SendControl(ctx context.Context, env map[string]string, cmd ControlCommand)
 		}
 		now := time.Now()
 		if _, err := os.Stat(file); err != nil {
-			// Gone: taken (the plugin renames it to `.taken` and removes that after writing the answer), or deleted by a
+			// Gone: taken (the plugin renames it to `<id>.json.taken` and removes that after writing the answer), or deleted by a
 			// plugin starting up, which clears the folder and took nothing.
-			if _, terr := os.Stat(file[:len(file)-len(".json")] + ".taken"); terr != nil {
+			if _, terr := os.Stat(file + ".taken"); terr != nil {
 				if _, oerr := os.Stat(out); oerr != nil {
 					return ControlResult{}, ErrControlNotReady
 				}

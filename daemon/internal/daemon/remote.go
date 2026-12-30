@@ -242,7 +242,7 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 		return nil, invalid("a root runs on this host: spawn a worker on the paired host instead")
 	}
 	if !slugRE.MatchString(m.Slug) {
-		return nil, invalid("slug %q: lowercase letters, digits and dashes", m.Slug)
+		return nil, slugInvalid(m.Slug)
 	}
 	r := d.store.Read(ctx)
 	run, err := r.GetRun(runID)

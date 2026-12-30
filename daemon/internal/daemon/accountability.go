@@ -646,7 +646,7 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) (string, bool) {
 		head = fmt.Sprintf("%s was refused by its CLI's policy (%s)%s and is at its prompt.", a.Name, detail, reset)
 		refused = true
 	} else if local {
-		head = fmt.Sprintf("%s's local engine is not answering or is loading its model and is at its prompt.", a.Name)
+		head = fmt.Sprintf("%s %s and is at its prompt.", a.Name, agentHit(a))
 	}
 	if a.SessionId == "" {
 		// Opened at its limit: its CLI has shown no conversation yet, and meshd moves an agent only in its conversation.
@@ -658,7 +658,11 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) (string, bool) {
 	quiet := !accountWide && !refused
 	resetWhen := "after the reset"
 	if local {
-		resetWhen = "once the engine answers"
+		resetWhen = "once the model can run"
+	}
+	if localNamed(a) && d.limitsAuto(r) == "switch" {
+		return head + fmt.Sprintf(" %s named that model, so meshd moves it only to another local model rated for its work, else continues it once the model "+
+			"loads, in the same conversation. `mesh switch %s --next` gives it the next model of its chain now.", a.PinBy, a.Name), quiet
 	}
 	switch d.limitsAuto(r) {
 	case "switch":

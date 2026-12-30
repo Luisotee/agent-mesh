@@ -251,6 +251,12 @@ func messagesFrom(db *sql.DB, t tables, session, where string, args ...any) ([]r
 	return out, rows.Err()
 }
 
+// refusedCall is whether OpenCode turned a call down for the shape of its arguments, as it does a weak model's. A
+// question refused so was never asked: it shows as any failed tool, its error behind it.
+func refusedCall(failure string) bool {
+	return strings.HasPrefix(failure, "Invalid arguments for tool") || strings.Contains(failure, "tool was called with invalid arguments")
+}
+
 // messageEntries is what one message shows: its text parts, and for an assistant its tool calls with their results.
 func messageEntries(db *sql.DB, t tables, m rowMessage) ([]*agentmeshv1.TranscriptEntry, error) {
 	if t.v2 {
@@ -297,7 +303,7 @@ func messageEntries(db *sql.DB, t tables, m rowMessage) ([]*agentmeshv1.Transcri
 			}
 		case p.Type == "tool" && msg.Role == "assistant":
 			e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL, Tool: p.Tool, ToolInput: transcript.Summarize(p.State.Input), ToolUseId: p.CallID}
-			if p.Tool == ToolQuestion {
+			if p.Tool == ToolQuestion && !refusedCall(p.State.Error) {
 				e.Questions = ParseQuestions(p.State.Input)
 			}
 			add(0, e)
@@ -365,7 +371,7 @@ func messageEntriesV2(db *sql.DB, m rowMessage) ([]*agentmeshv1.TranscriptEntry,
 		case p.Type == "tool":
 			callID := id
 			e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL, Tool: p.Name, ToolInput: transcript.Summarize(p.State.Input), ToolUseId: callID}
-			if p.Name == ToolQuestion {
+			if p.Name == ToolQuestion && !refusedCall(p.error()) {
 				e.Questions = ParseQuestions(p.State.Input)
 			}
 			add(":call", e)

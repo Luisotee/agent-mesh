@@ -1,5 +1,9 @@
 package dev.agentmesh.android.ui.home
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import dev.agentmesh.android.ui.SetupCard
 import dev.agentmesh.android.ui.rememberSetup
 import androidx.compose.foundation.layout.Spacer
@@ -368,6 +372,26 @@ private fun NewLead(container: Color, ink: Color, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Asked once, on the home of a paired phone: a card that says what the notifications are for, and the system's own
+ * question only once it is tapped, so it never opens over what is being read.
+ */
+@Composable
+private fun NotificationAsk() {
+    val container = LocalContainer.current
+    var show by remember { mutableStateOf(Build.VERSION.SDK_INT >= 33 && !container.prefs.askedForNotifications && !container.notifier.allowed()) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    if (!show) return
+    fun done() { container.prefs.askedForNotifications = true; show = false }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 4.dp).testTag("ask-notifications")) {
+        Text(t("Get a notification when an agent needs your answer or finishes."), style = MaterialTheme.typography.bodyLarge)
+        FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = ::done, Modifier.heightIn(min = 48.dp)) { Text(t("Not now")) }
+            TextButton(onClick = { done(); ask.launch(Manifest.permission.POST_NOTIFICATIONS) }, Modifier.heightIn(min = 48.dp).testTag("allow-notifications")) { Text(t("Allow notifications")) }
+        }
+    }
+}
+
 @Composable
 private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRecord: (String) -> Unit) {
     val now = rememberNowMs(false)
@@ -405,6 +429,7 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         },
         list = list,
     ) {
+        item(key = "notify", contentType = "notify") { NotificationAsk() }
         items(setups, key = { "setup:${it.first.hostId}" }, contentType = { "setup" }) { (h, rt, setup) ->
             SetupCard(rt, h.name, setup, { kind, step -> a.setup(h.hostId, kind, step) }, Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp))
         }

@@ -746,15 +746,16 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 }
 
 // leftUndone names what an agent leaves undone when it is retired: a task it was sent and has not reported on, an
-// approved plan it has not reported built, and (held true) the held work of its repo that no worker has started. It is a
+// approved plan it has not reported built, and (held true, a worker's only: a reviewer or an asker builds nothing) the
+// work held in its repo since it started that nobody has taken up. It is a
 // warning for whoever retires it: nothing is refused. Nothing it names is read from the text of a report.
 func leftUndone(r store.Reader, msgs []*v1.Message, a *v1.Agent, held bool) []string {
 	var out []string
-	if held && a.Repo != "" {
+	if held && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && a.Repo != "" {
 		items, err := r.BacklogItems(a.RunId)
 		if err == nil {
 			for _, b := range items {
-				if sameDir(b.Repo, a.Repo) {
+				if sameDir(b.Repo, a.Repo) && !b.CreatedAt.AsTime().Before(a.CreatedAt.AsTime()) {
 					out = append(out, heldLine(b)+" (held for later in "+filepath.Base(a.Repo)+")")
 				}
 			}

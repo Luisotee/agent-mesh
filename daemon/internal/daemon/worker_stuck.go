@@ -108,8 +108,8 @@ func limitedCandidate(a *v1.Agent) bool {
 
 // limitReport is what a successor moved off a usage limit is told about its predecessor.
 func limitReport(a *v1.Agent) string {
-	return fmt.Sprintf("meshd moved you here because %s hit its usage limit on %s and no other model of its own CLI was "+
-		"usable. Don't redo what its commits and last words show it did: carry on from there.", a.Name, orDefaultModel(a.Model))
+	return fmt.Sprintf("meshd moved you here because %s %s on %s and no other model of its own CLI was "+
+		"usable. Don't redo what its commits and last words show it did: carry on from there.", a.Name, agentHit(a), orDefaultModel(a.Model))
 }
 
 // collectedMember reports whether the agent is a pending member of an open collected ask: those keep their own soft

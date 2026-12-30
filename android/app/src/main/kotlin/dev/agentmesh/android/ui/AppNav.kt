@@ -347,12 +347,12 @@ private fun Routed(
             else HomeScreen(model, actions)
         }
         composable(Routes.BROWSER, arguments = listOf(navArgument("host") { type = NavType.StringType; defaultValue = "" })) { e ->
-            BrowserSignInScreen(e.arguments?.getString("host")?.ifEmpty { null }, onBack = { nav.popBackStack() })
+            BrowserSignInScreen(e.arguments?.getString("host")?.ifEmpty { null }, onBack = { nav.back() })
         }
         composable(Routes.PAIR) {
             // The screen takes a waiting link (and any that arrives while it is up) itself, once.
             PairScreen(
-                null, onBack = { nav.popBackStack() },
+                null, onBack = { nav.back() },
                 // Paired: the host's home, which says what the computer still lacks, and no agent starts by itself. A
                 // host too old to say (no `setup_terminal`) still gets a fresh install's first chat with its Operator.
                 // Suspends in PairScreen's own coroutine so its spinner stays up, and leaving the screen cancels the wait.
@@ -376,26 +376,26 @@ private fun Routed(
                 },
             )
         }
-        composable(Routes.ADD) { HostFormScreen(null) { nav.popBackStack() } }
-        composable(Routes.EDIT) { HostFormScreen(it.arguments?.getString("id")) { nav.popBackStack() } }
-        composable(Routes.ACTIVITY) { CompositionLocalProvider(LocalProjects provides model.tabs.byKey) { ActivityScreen(onBack = { nav.popBackStack() }, onOpen = { h, a, t -> openAgent(h, a, t) }) } }
+        composable(Routes.ADD) { HostFormScreen(null) { nav.back() } }
+        composable(Routes.EDIT) { HostFormScreen(it.arguments?.getString("id")) { nav.back() } }
+        composable(Routes.ACTIVITY) { CompositionLocalProvider(LocalProjects provides model.tabs.byKey) { ActivityScreen(onBack = { nav.back() }, onOpen = { h, a, t -> openAgent(h, a, t) }) } }
         composable(Routes.SETTINGS) { DeviceSettingsScreen(
-            onBack = { nav.popBackStack() },
+            onBack = { nav.back() },
             HostActions(
                 add = { nav.navigate(Routes.ADD) }, pair = { nav.navigate(Routes.PAIR) }, edit = { nav.navigate(Routes.edit(it)) },
                 settings = { nav.navigate(Routes.hostSettings(it)) }, log = { nav.navigate(Routes.log(it)) }, browser = { nav.navigate(Routes.browser(it)) }, accounts = { nav.navigate(Routes.accounts(it)) },
             ),
         ) }
-        composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.popBackStack() } } }
-        composable(Routes.SEARCH) { CompositionLocalProvider(LocalProjects provides model.tabs.byKey) { SearchScreen(model, actions) { nav.popBackStack() } } }
-        composable(Routes.HOST_SETTINGS, arguments = listOf(navArgument("key") { type = NavType.StringType; defaultValue = "" }, navArgument("group") { type = NavType.StringType; defaultValue = "" })) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onLocal = { nav.navigate(Routes.localEngines(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }, onAccounts = { nav.navigate(Routes.accounts(rt.hostId)) }, focusKey = e.arguments?.getString("key").orEmpty(), focusGroup = e.arguments?.getString("group").orEmpty()) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
-        composable(Routes.KNOWLEDGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { KnowledgeScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
-        composable(Routes.LOCAL_ENGINES) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LocalEnginesScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
-        composable(Routes.PLUGINS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { PluginsScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
-        composable(Routes.ACCOUNTS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> AccountsScreen(rt, onBack = { nav.popBackStack() }, onLogin = { id, url -> nav.navigate(Routes.login(rt.hostId, id, url)) }) } ?: Gone { nav.popBackStack() } }
+        composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.back() } } ?: Gone { nav.back() } }
+        composable(Routes.SEARCH) { CompositionLocalProvider(LocalProjects provides model.tabs.byKey) { SearchScreen(model, actions) { nav.back() } } }
+        composable(Routes.HOST_SETTINGS, arguments = listOf(navArgument("key") { type = NavType.StringType; defaultValue = "" }, navArgument("group") { type = NavType.StringType; defaultValue = "" })) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onLocal = { nav.navigate(Routes.localEngines(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }, onAccounts = { nav.navigate(Routes.accounts(rt.hostId)) }, focusKey = e.arguments?.getString("key").orEmpty(), focusGroup = e.arguments?.getString("group").orEmpty()) { nav.back() } } ?: Gone { nav.back() } }
+        composable(Routes.KNOWLEDGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { KnowledgeScreen(it) { nav.back() } } ?: Gone { nav.back() } }
+        composable(Routes.LOCAL_ENGINES) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LocalEnginesScreen(it) { nav.back() } } ?: Gone { nav.back() } }
+        composable(Routes.PLUGINS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { PluginsScreen(it) { nav.back() } } ?: Gone { nav.back() } }
+        composable(Routes.ACCOUNTS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> AccountsScreen(rt, onBack = { nav.back() }, onLogin = { id, url -> nav.navigate(Routes.login(rt.hostId, id, url)) }) } ?: Gone { nav.back() } }
         composable(Routes.LOGIN, arguments = listOf(navArgument("url") { type = NavType.StringType; defaultValue = "" })) { e ->
             val host = e.arguments!!.getString("id")!!
-            runtimes[host]?.let { rt -> LoginScreen(rt, e.arguments!!.getString("login")!!, e.arguments?.getString("url").orEmpty()) { nav.popBackStack() } } ?: Gone { nav.popBackStack() }
+            runtimes[host]?.let { rt -> LoginScreen(rt, e.arguments!!.getString("login")!!, e.arguments?.getString("url").orEmpty()) { nav.back() } } ?: Gone { nav.back() }
         }
         composable(Routes.SETUP) { e ->
             val host = e.arguments!!.getString("id")!!
@@ -403,8 +403,8 @@ private fun Routed(
             val step = runCatching { SetupStepName.valueOf(e.arguments!!.getString("step").orEmpty()) }.getOrDefault(SetupStepName.Install)
             val hosts by container.hosts.hosts.collectAsStateWithLifecycleCompat()
             runtimes[host]?.let { rt ->
-                SetupScreen(rt, hosts.firstOrNull { it.id == host }?.name.orEmpty(), kind, step, onSignIn = { nav.navigate(Routes.setup(host, kind, SetupStepName.Login)) { popUpTo(Routes.SETUP) { inclusive = true } } }) { nav.popBackStack() }
-            } ?: Gone { nav.popBackStack() }
+                SetupScreen(rt, hosts.firstOrNull { it.id == host }?.name.orEmpty(), kind, step, onSignIn = { nav.navigate(Routes.setup(host, kind, SetupStepName.Login)) { popUpTo(Routes.SETUP) { inclusive = true } } }) { nav.back() }
+            } ?: Gone { nav.back() }
         }
         composable(
             Routes.DRAFT,
@@ -415,11 +415,11 @@ private fun Routed(
             val role = runCatching { DraftRole.valueOf(a.getString("role").orEmpty()) }.getOrDefault(DraftRole.Lead)
             val spec = DraftSpec(host, role, a.getString("kind").orEmpty(), a.getString("repo").orEmpty(), a.getString("group").orEmpty(), a.getString("run").orEmpty(), a.getString("start").orEmpty())
             val hidden by container.prefs.hidden.collectAsStateWithLifecycleCompat()
-            runtimes[host]?.let { rt -> DraftScreen(rt, spec, { nav.popBackStack() }, tone = toneOf(model.tabs.tabOf(host, rt.state.value.runs[spec.runId])?.colour ?: colourOf(model, host, spec.repo, spec.group)), beside = beside, known = remember(model.tabs, hidden) { model.tabs.known(host, hidden) }) { id, why -> openAgent(host, id, Tab.Chat); why?.let(onProblem) } } ?: Gone { nav.popBackStack() }
+            runtimes[host]?.let { rt -> DraftScreen(rt, spec, { nav.back() }, tone = toneOf(model.tabs.tabOf(host, rt.state.value.runs[spec.runId])?.colour ?: colourOf(model, host, spec.repo, spec.group)), beside = beside, known = remember(model.tabs, hidden) { model.tabs.known(host, hidden) }) { id, why -> openAgent(host, id, Tab.Chat); why?.let(onProblem) } } ?: Gone { nav.back() }
         }
         composable(Routes.SHELL) { e ->
             val host = e.arguments!!.getString("id")!!
-            runtimes[host]?.let { ShellScreen(it, e.arguments!!.getString("shell")!!, { nav.popBackStack() }, tone = toneOf(colourOf(model, host, it.state.value.shells?.firstOrNull { sh -> sh.id == e.arguments!!.getString("shell") }?.repo.orEmpty())), beside = beside) } ?: Gone { nav.popBackStack() }
+            runtimes[host]?.let { ShellScreen(it, e.arguments!!.getString("shell")!!, { nav.back() }, tone = toneOf(colourOf(model, host, it.state.value.shells?.firstOrNull { sh -> sh.id == e.arguments!!.getString("shell") }?.repo.orEmpty())), beside = beside) } ?: Gone { nav.back() }
         }
         composable(
             Routes.AGENT,
@@ -435,11 +435,17 @@ private fun Routed(
                 val run = remember(model, agent) { rt.state.value.let { st -> st.agents[agent]?.let { st.runs[it.runId] } } }
                 // Its own project's, which may be another than its lead's; a super project's lead has none but its run's.
                 val look = remember(model, agent, run) { rt.state.value.agents[agent]?.let { model.tabs.byKey[projectKey(host, it.repo)] } ?: model.tabs.tabOf(host, run) }
-                CompositionLocalProvider(LocalProjects provides model.tabs.byKey) { AgentScreen(rt, agent, { nav.popBackStack() }, tab, tone = toneOf(look?.colour ?: preferredColour(host)), beside = beside, onAgent = { id, t -> openAgent(host, id, t) }) }
-            } ?: Gone { nav.popBackStack() }
+                CompositionLocalProvider(LocalProjects provides model.tabs.byKey) { AgentScreen(rt, agent, { nav.back() }, tab, tone = toneOf(look?.colour ?: preferredColour(host)), beside = beside, onAgent = { id, t -> openAgent(host, id, t) }) }
+            } ?: Gone { nav.back() }
         }
     }
 }
+
+/**
+ * Back one screen, never off the first: a screen still sliding away takes a second tap, which would empty the stack and
+ * leave the app drawing nothing.
+ */
+private fun NavHostController.back() { if (previousBackStackEntry != null) popBackStack() }
 
 /** The colour of the project a terminal or a draft is in: its tab's, else the host's. */
 private fun colourOf(model: HomeModel, host: String, repo: String, group: String = ""): Int =

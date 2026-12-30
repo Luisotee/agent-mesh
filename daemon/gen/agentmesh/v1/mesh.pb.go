@@ -5429,7 +5429,9 @@ type AgentStop struct {
 	// Set when nothing has quota left now: `next_model` is the one that is back first, then.
 	NextAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=next_at,json=nextAt,proto3" json:"next_at,omitempty"`
 	// Its login has expired or was refused: signing in to its CLI gets it going.
-	SignIn        bool `protobuf:"varint,10,opt,name=sign_in,json=signIn,proto3" json:"sign_in,omitempty"`
+	SignIn bool `protobuf:"varint,10,opt,name=sign_in,json=signIn,proto3" json:"sign_in,omitempty"`
+	// The host moves it to `next_model` at its next pass, so nothing has to be pressed.
+	Switching     bool `protobuf:"varint,13,opt,name=switching,proto3" json:"switching,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5544,6 +5546,13 @@ func (x *AgentStop) GetNextAt() *timestamppb.Timestamp {
 func (x *AgentStop) GetSignIn() bool {
 	if x != nil {
 		return x.SignIn
+	}
+	return false
+}
+
+func (x *AgentStop) GetSwitching() bool {
+	if x != nil {
+		return x.Switching
 	}
 	return false
 }
@@ -23338,7 +23347,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"y\n" +
 	"\x16ListAgentWaitsResponse\x120\n" +
 	"\x05waits\x18\x01 \x03(\v2\x1a.agentmesh.v1.AgentWaitRowR\x05waits\x12-\n" +
-	"\x05stops\x18\x02 \x03(\v2\x17.agentmesh.v1.AgentStopR\x05stops\"\x93\x03\n" +
+	"\x05stops\x18\x02 \x03(\v2\x17.agentmesh.v1.AgentStopR\x05stops\"\xb1\x03\n" +
 	"\tAgentStop\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\x120\n" +
@@ -23355,7 +23364,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\tnext_note\x18\f \x01(\tR\bnextNote\x123\n" +
 	"\anext_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x06nextAt\x12\x17\n" +
 	"\asign_in\x18\n" +
-	" \x01(\bR\x06signIn\"V\n" +
+	" \x01(\bR\x06signIn\x12\x1c\n" +
+	"\tswitching\x18\r \x01(\bR\tswitching\"V\n" +
 	"\fAgentWaitRow\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12+\n" +
 	"\x04wait\x18\x02 \x01(\v2\x17.agentmesh.v1.AgentWaitR\x04wait\"\xe5\x01\n" +

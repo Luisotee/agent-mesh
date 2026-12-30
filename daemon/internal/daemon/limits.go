@@ -1177,6 +1177,9 @@ func (d *Daemon) limitPass(ctx context.Context) {
 			// every other root, until its reset (settleRoot).
 			if auto == "switch" && !a.Plain && leadEntryOf(a) != "" && a.PendingReopen == nil && atPrompt(a.State) {
 				reason := "its pool reached its usage limit"
+				if isLocalModel(a.Model) {
+					reason = "its local model can't run"
+				}
 				if s := strings.TrimSpace(a.StateDetail); s != "" {
 					reason += ": " + s
 				}
@@ -1429,7 +1432,11 @@ func (d *Daemon) tellPinnedWait(ctx context.Context, agentID string) {
 	}
 	a, err := r.GetAgent(agentID)
 	if err != nil || a.State != v1.AgentState_AGENT_STATE_LIMITED || a.Role != v1.AgentRole_AGENT_ROLE_WORKER || a.PendingReopen != nil ||
-		phaseRoute(a) != "" || !userPinnedForReason(a) || d.workTier(r, a) == "" || stuckSameKindOnly(r, a) {
+		!localNamed(a) && (phaseRoute(a) != "" || !userPinnedForReason(a) || d.workTier(r, a) == "" || stuckSameKindOnly(r, a)) {
+		return
+	}
+	if localNamed(a) {
+		d.tellLocalWait(ctx, r, a)
 		return
 	}
 	text := fmt.Sprintf("%s hit its usage limit on %s, which the user named for a reason (%s): meshd does not move it to another model by "+
@@ -1480,8 +1487,8 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 		return nil // refused a moment ago (the cap, memory): not asked again on every pass
 	}
 	_, err = d.handOverStopped(ctx, a, pick, stopMove{
-		what: "at its usage limit", report: limitReport(a),
-		why: "automatic: its predecessor hit its usage limit", key: "limit", limited: true,
+		what: agentAt(a), report: limitReport(a),
+		why: "automatic: its predecessor " + agentHit(a), key: "limit", limited: true,
 	})
 	if err != nil {
 		if cur, gerr := d.store.Read(ctx).GetAgent(agentID); gerr == nil && !stopped(cur) {
@@ -1499,11 +1506,11 @@ const parkedMoveRetry = 10 * time.Minute
 // limitedMoveOK is whether a worker at its usage limit may move to another CLI: a worker on a routed tier, or one
 // started on a named model whose level the catalog knows (workTier: it moves as a new agent of that level would) unless
 // the user themself named the model for a reason (userPinnedForReason: lead and user are told once, tellPinnedWait), that a
-// successor can start from (`stuckSameKindOnly` keeps the rest). The
+// successor can start from (`stuckSameKindOnly` keeps the rest). One on a named local model never does (localNamed). The
 // other roles are not moved but replaced at their limit (limit_replace.go): an asker, a researcher and a courier take
 // their question to another CLI, a round's member is replaced by its round, and a root moves by `switchLead`.
 func (d *Daemon) limitedMoveOK(r store.Reader, a *v1.Agent) bool {
-	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && (phaseRoute(a) != "" || d.workTier(r, a) != "" && !userPinnedForReason(a)) && !stuckSameKindOnly(r, a)
+	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && !localNamed(a) && (phaseRoute(a) != "" || d.workTier(r, a) != "" && !userPinnedForReason(a)) && !stuckSameKindOnly(r, a)
 }
 
 // settleLimitTx is settleLimit's store write. cross reports that the worker's own chain is spent and it may move
@@ -1543,7 +1550,7 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 			if allHeld.After(until) {
 				until = allHeld
 			}
-			settled, err = d.settleLimitedMember(tx, a, until, "it was at its usage limit from the start and has no conversation to move", true)
+			settled, err = d.settleLimitedMember(tx, a, until, "it was so from the start and has no conversation to move", true)
 			return err
 		}
 		if auto == "off" {
@@ -1571,7 +1578,7 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 		case auto == "switch" && !held.IsZero():
 			// The limit is on the model, or on the account's whole allowance: the same model on the next account
 			// that has quota left, then the next model of the chain.
-			next, skipped, err := d.nextOnChain(tx.Reader, a, model, effort)
+			next, skipped, err := d.nextAtLimit(tx.Reader, a, model, effort)
 			if err != nil {
 				return err
 			}
@@ -1600,8 +1607,8 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 						"on account %s, in the same conversation. Continue exactly where you stopped.",
 						accountLabel(tx.Reader, a.Kind, a.Account), next.Model, accountLabel(tx.Reader, a.Kind, next.Account))
 				} else {
-					body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s on account %s, "+
-						"in the same conversation. Continue exactly where you stopped.", model, next.Model,
+					body = fmt.Sprintf("Your previous model (%s) %s; you are now on %s on account %s, "+
+						"in the same conversation. Continue exactly where you stopped.", model, modelHit(model), next.Model,
 						accountLabel(tx.Reader, a.Kind, next.Account))
 				}
 			} else if next.Model == model {
@@ -1609,8 +1616,8 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 				settled, err = d.settleLimitedMember(tx, a, held, "no other model to move to", false)
 				return err
 			} else {
-				body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s, in the same "+
-					"conversation. Continue exactly where you stopped.", model, next.Model)
+				body = fmt.Sprintf("Your previous model (%s) %s; you are now on %s, in the same "+
+					"conversation. Continue exactly where you stopped.", model, modelHit(model), next.Model)
 			}
 			account = next.Account
 			model = next.Model
@@ -1641,13 +1648,13 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 			}
 			why = "limit reset"
 			if on.moved() {
-				body = "Your usage limit has reset. " + movedNote(on) + ". Continue exactly where you stopped."
+				body = modelBack(model) + ". " + movedNote(on) + ". Continue exactly where you stopped."
 				why += "; " + movedWhy(on)
 				movedTo(a)
 				model, effort, account = on.model, on.effort, on.account
 			} else {
-				body = fmt.Sprintf("Your usage limit has reset; you are back on %s, in the same conversation. "+
-					"Continue exactly where you stopped.", model)
+				body = fmt.Sprintf("%s; you are back on %s, in the same conversation. "+
+					"Continue exactly where you stopped.", modelBack(model), model)
 			}
 		default: // the limit isn't over and no other model is free
 			until := held
@@ -1676,6 +1683,9 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 		// Its parent was told it stopped at the limit; now it is told what meshd did about it.
 		note := fmt.Sprintf("%s's usage limit on %s was dealt with: it is reopened on %s (%s), in the same conversation, and carries on.",
 			a.Name, a.Model, model, why)
+		if isLocalModel(a.Model) {
+			note = fmt.Sprintf("%s, which was waiting for its local model %s, is reopened on %s, in the same conversation, and carries on.", a.Name, a.Model, model)
+		}
 		if told, err = d.noteParentTx(tx, a, "moved", note, true); err != nil {
 			return err
 		}
@@ -1717,7 +1727,7 @@ func (d *Daemon) settleLimitedMember(tx *store.Tx, a *v1.Agent, until time.Time,
 	if !past && (!replaceable || until.Sub(tx.Now()) < d.limitWait(tx.Reader)) {
 		return nil, nil
 	}
-	line := "at its usage limit"
+	line := agentAt(a)
 	if !until.IsZero() {
 		line += " until " + until.UTC().Format(time.RFC3339)
 	}
@@ -1747,6 +1757,9 @@ func (d *Daemon) holdUnrecorded(tx *store.Tx, a *v1.Agent, now time.Time) error 
 func limitDetail(a *v1.Agent) string {
 	if s := strings.TrimSpace(a.StateDetail); s != "" {
 		return s
+	}
+	if isLocalModel(a.Model) {
+		return "its local model does not answer"
 	}
 	return "usage limit"
 }

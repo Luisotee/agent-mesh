@@ -1,5 +1,5 @@
-//! How a paired host is reached (docs/relay.md): straight over TLS, or through the relay's raw TCP listener, and
-//! either way end to end over TLS pinned to the host's certificate, the one fingerprint in the pairing link. The relay
+//! How a paired host is reached (docs/relay.md): straight over TLS, or through the relay's raw TCP listener (its
+//! WebSocket on 443 where a network blocks that port), and either way end to end over TLS pinned to the host's certificate, the one fingerprint in the pairing link. The relay
 //! sees only bytes it can't read. A pin that doesn't match is a hard failure: no fallback, no prompt.
 
 use std::net::IpAddr;
@@ -9,17 +9,19 @@ use std::time::{Duration, Instant};
 use aws_lc_rs::{digest, hmac};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use futures_util::{SinkExt as _, StreamExt as _};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::CryptoProvider;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{CertificateError, ClientConfig, DigitallySignedStruct, SignatureScheme};
 use serde::{Deserialize, Serialize};
-use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, BufReader, DuplexStream};
 use tokio::net::TcpStream;
 use tokio::sync::watch;
 use tokio::time::timeout;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
+use tokio_tungstenite::tungstenite::Message;
 
 use crate::error::{Code, Error, Result};
 use crate::t;
@@ -28,6 +30,8 @@ const DIRECT_TIMEOUT: Duration = Duration::from_secs(4);
 const RELAY_TIMEOUT: Duration = Duration::from_secs(15);
 /// How long the connections go straight to the relay after the direct address failed and the relay worked.
 const DIRECT_RETRY: Duration = Duration::from_secs(60);
+/// How long the relay's raw TCP port has to answer before its WebSocket on 443 is tried.
+const RAW_TIMEOUT: Duration = Duration::from_secs(5);
 /// The longest line the relay's preamble may have.
 const MAX_LINE: usize = 512;
 
@@ -116,8 +120,15 @@ enum Verdict {
     Down(Error),
 }
 
+/// What a pinned connection runs on: TCP to the host or the relay, or the relay's WebSocket.
+pub(crate) trait Transport: AsyncRead + AsyncWrite + Unpin + Send {}
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> Transport for T {}
+type Stream = Box<dyn Transport>;
+
 #[derive(Default)]
 struct Learned {
+    /// The relay's raw TCP port couldn't be reached then, and its WebSocket could.
+    raw_failed: Option<Instant>,
     /// The direct address failed then, and the relay worked.
     direct_failed: Option<Instant>,
     /// The direct attempt of the `connect` that is running: the calls that overlap it wait for its verdict.
@@ -163,7 +174,7 @@ impl Dialer {
     }
 
     /// A pinned TLS connection to the host: the direct address first, the relay when that can't be reached.
-    pub async fn connect(&self) -> Result<TlsStream<TcpStream>> {
+    pub async fn connect(&self) -> Result<TlsStream<Stream>> {
         let mut direct = Verdict::Pending;
         let mut owner = None;
         if let Some(address) = &self.route.direct {
@@ -225,7 +236,7 @@ impl Dialer {
         Ok(stream)
     }
 
-    async fn pinned(&self, relayed: Option<TcpStream>, address: &Address) -> Result<TlsStream<TcpStream>> {
+    async fn pinned(&self, relayed: Option<Stream>, address: &Address) -> Result<TlsStream<Stream>> {
         let limit = if relayed.is_some() { RELAY_TIMEOUT } else { DIRECT_TIMEOUT };
         let mut tls = self.tls.clone();
         let name = match address.host.parse::<IpAddr>() {
@@ -237,15 +248,15 @@ impl Dialer {
             Arc::make_mut(&mut tls).enable_sni = false;
         }
         let dial = async {
-            let tcp = match relayed {
-                Some(tcp) => tcp,
+            let transport: Stream = match relayed {
+                Some(relayed) => relayed,
                 None => {
                     let tcp = TcpStream::connect((address.host.as_str(), address.port)).await.map_err(|e| Error::unreachable(t!("the host: {e}", e = e)))?;
                     let _ = tcp.set_nodelay(true);
-                    tcp
+                    Box::new(tcp)
                 }
             };
-            TlsConnector::from(tls).connect(name, tcp).await.map_err(tls_error)
+            TlsConnector::from(tls).connect(name, transport).await.map_err(tls_error)
         };
         timeout(limit, dial).await.map_err(|_| Error::unreachable(t!("timed out connecting to the host")))?
     }
@@ -253,10 +264,9 @@ impl Dialer {
     /// The relay's MESH2 preamble: `MESH2 <host>`, the relay's `CHAL <nonce>`, our `AUTH <mac>` (an HMAC over the nonce,
     /// so the token never crosses the wire), then `OK`, after which the socket is the host's. There is no fallback to the
     /// old MESH1 line, which sends the token in the clear.
-    async fn through_relay(&self, relay: &Relay) -> Result<TcpStream> {
+    async fn through_relay(&self, relay: &Relay) -> Result<Stream> {
         let io = |e: std::io::Error| Error::unreachable(t!("the relay: {e}", e = e));
-        let mut tcp = TcpStream::connect((relay.host.as_str(), relay.port)).await.map_err(io)?;
-        let _ = tcp.set_nodelay(true);
+        let mut tcp = self.dial_relay(relay).await.map_err(|e| if e.kind() == std::io::ErrorKind::TimedOut { Error::unreachable(t!("the relay did not answer in time")) } else { io(e) })?;
         tcp.write_all(format!("MESH2 {}\n", self.route.host_id).as_bytes()).await.map_err(io)?;
         let line = read_line(&mut tcp).await?;
         let nonce = line.strip_prefix("CHAL ").filter(|n| (22..=86).contains(&n.len())).and_then(|n| URL_SAFE_NO_PAD.decode(n).ok()).ok_or_else(|| relay_refusal(&line))?;
@@ -265,10 +275,80 @@ impl Dialer {
         let line = read_line(&mut tcp).await?;
         if line == "OK" { Ok(tcp) } else { Err(relay_refusal(&line)) }
     }
+
+    /// The relay's raw TCP port, or, where a network lets only 443 through, its WebSocket there. The error of a relay
+    /// that can't be reached either way is the raw port's.
+    async fn dial_relay(&self, relay: &Relay) -> std::io::Result<Stream> {
+        let blocked = self.learned().raw_failed.is_some_and(|t| t.elapsed() < DIRECT_RETRY);
+        if blocked && let Ok(socket) = websocket_relay(&relay.host, &self.route.host_id).await {
+            return Ok(Box::new(socket));
+        }
+        let failed = match timeout(RAW_TIMEOUT, TcpStream::connect((relay.host.as_str(), relay.port))).await {
+            Ok(Ok(tcp)) => {
+                let _ = tcp.set_nodelay(true);
+                self.learned().raw_failed = None;
+                return Ok(Box::new(tcp));
+            }
+            Ok(Err(e)) => e,
+            Err(e) => e.into(),
+        };
+        let Ok(socket) = websocket_relay(&relay.host, &self.route.host_id).await else {
+            return Err(failed);
+        };
+        self.learned().raw_failed = Some(Instant::now());
+        Ok(Box::new(socket))
+    }
+}
+
+/// The relay's WebSocket endpoint (docs/relay.md, "Browser clients") made to look like its raw TCP one: the same
+/// MESH2 lines, each a text message (the host id is in the address), then the bytes as binary messages. TLS to the
+/// relay is checked against the public roots; the host's own pinned TLS runs inside, as on TCP.
+async fn websocket_relay(host: &str, host_id: &str) -> std::io::Result<DuplexStream> {
+    let other = |e: String| std::io::Error::other(e);
+    let config = crate::web::TLS.clone().map_err(|e| other(e.to_string()))?;
+    let name = ServerName::try_from(host.to_owned()).map_err(|e| other(e.to_string()))?;
+    let tcp = TcpStream::connect((host, 443)).await?;
+    let _ = tcp.set_nodelay(true);
+    let tls = TlsConnector::from(config).connect(name, tcp).await?;
+    let query: String = url::form_urlencoded::byte_serialize(host_id.as_bytes()).collect();
+    let authority = if host.contains(':') { format!("[{host}]") } else { host.to_owned() };
+    let (socket, _) = tokio_tungstenite::client_async(format!("wss://{authority}/v1/client/connect?host_id={query}"), tls).await.map_err(|e| other(e.to_string()))?;
+    let (ours, theirs) = tokio::io::duplex(64 * 1024);
+    let (mut send, mut receive) = socket.split();
+    let (from_app, mut to_app) = tokio::io::split(theirs);
+    tokio::spawn(async move {
+        while let Some(Ok(message)) = receive.next().await {
+            let written = match message {
+                Message::Binary(bytes) => to_app.write_all(&bytes).await,
+                Message::Text(line) => to_app.write_all(format!("{line}\n").as_bytes()).await,
+                Message::Close(_) => break,
+                _ => continue,
+            };
+            if written.is_err() {
+                break;
+            }
+        }
+        let _ = to_app.shutdown().await;
+    });
+    tokio::spawn(async move {
+        let mut from_app = BufReader::new(from_app);
+        // The `MESH2 <host>` line says nothing the address didn't; the `AUTH <mac>` line is a message of its own.
+        let (mut first, mut auth) = (String::new(), String::new());
+        if matches!(from_app.read_line(&mut first).await, Ok(1..)) && matches!(from_app.read_line(&mut auth).await, Ok(1..)) && send.send(Message::text(auth.trim_end())).await.is_ok() {
+            let mut buffer = vec![0; 32 * 1024];
+            while let Ok(n @ 1..) = from_app.read(&mut buffer).await {
+                if send.send(Message::binary(buffer[..n].to_vec())).await.is_err() {
+                    break;
+                }
+            }
+        }
+        let _ = send.close().await;
+    });
+    Ok(ours)
 }
 
 /// Reads one line a byte at a time: what follows the `OK` line is the host's, not ours to buffer.
-async fn read_line(tcp: &mut TcpStream) -> Result<String> {
+async fn read_line(tcp: &mut Stream) -> Result<String> {
     let mut line = Vec::new();
     loop {
         match tcp.read_u8().await {

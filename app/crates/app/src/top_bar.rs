@@ -8,8 +8,9 @@ use gpui_kit::*;
 use crate::pages::Screen;
 use crate::parts;
 use crate::phone;
-use crate::shell::{Page, Shell};
+use crate::shell::{HostSlot, Page, Shell};
 use crate::theme::Rail;
+use agent_mesh_client::state::Connection;
 use agent_mesh_client::t;
 
 /// The screens the bar leads to; the side pane lists the others once one is open.
@@ -56,15 +57,24 @@ impl Shell {
 
     /// The way to the phone, named: a phone's app asks the user to choose it.
     fn render_phone(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let slot = self.slot().filter(|s| phone::is_offered(&s.state))?;
-        let (host, off) = (slot.host.clone(), phone::unreachable(&slot.state));
+        // This computer's daemon not answering hides nothing: the button stays, and its click looks at what is wrong.
+        let down = |s: &HostSlot| s.host.info().here && matches!(s.state.connection, Connection::Reconnecting { .. } | Connection::Stopped { .. });
+        let slot = self.slot().filter(|s| phone::is_offered(&s.state) || down(s))?;
+        let down = down(slot);
+        let off = match &slot.state.connection {
+            // Stopped says why itself: this device refused, or another version.
+            Connection::Stopped { message, .. } if down => Some(message.clone()),
+            _ if down => Some(t!("agent-mesh on this computer isn't answering, so no phone can be linked.").to_owned()),
+            _ => phone::unreachable(&slot.state),
+        };
+        let host = slot.host.clone();
         let rail = Rail::of(cx);
         Some(
             parts::plain("phone", 10., None, cx)
                 .accessibility_label(SharedString::from(off.clone().unwrap_or_else(|| t!("Use it from your phone").to_owned())))
                 .tip(off.clone().unwrap_or_else(|| t!("Use it from your phone").to_owned()))
                 .h(px(34.))
-                .on_click(cx.listener(move |this, _, window, cx| phone::open(this.client.clone(), host.clone(), window, cx)))
+                .on_click(cx.listener(move |this, _, window, cx| if down { this.check_computer(window, cx) } else { phone::open(this.client.clone(), host.clone(), window, cx) }))
                 .child(
                     h_flex()
                         .px(px(10.))

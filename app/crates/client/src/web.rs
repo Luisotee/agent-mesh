@@ -28,7 +28,8 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(30);
 const STALL: Duration = Duration::from_secs(60);
 const MAX_REDIRECTS: usize = 5;
 
-static TLS: LazyLock<Result<Arc<ClientConfig>>> = LazyLock::new(|| {
+/// TLS checked against the public roots.
+pub(crate) static TLS: LazyLock<Result<Arc<ClientConfig>>> = LazyLock::new(|| {
     let roots = RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.into() };
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let config = ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().map_err(|e| Error::internal(e.to_string()))?;

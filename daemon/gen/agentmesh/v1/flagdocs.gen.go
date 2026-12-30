@@ -149,6 +149,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.AgentStop.next_kind":                            "At a limit, the CLI and model to go on with (`SwitchAgent`), its own CLI first. Empty when none can run here.",
 	"agentmesh.v1.AgentStop.next_note":                            "What the user should know before a move to another CLI (`CliModels.move_note`); empty on its own CLI, which keeps the conversation.",
 	"agentmesh.v1.AgentStop.sign_in":                              "Its login has expired or was refused: signing in to its CLI gets it going.",
+	"agentmesh.v1.AgentStop.switching":                            "The host moves it to `next_model` at its next pass, so nothing has to be pressed.",
 	"agentmesh.v1.AgentStop.until":                                "When its limit ends, unset when nothing says; `until_guess`: the CLI named no time, so it is the host's estimate.",
 	"agentmesh.v1.AgentWait.count":                                "How many agents, for `AGENTS`.",
 	"agentmesh.v1.AgentWait.from":                                 "A name (the parent's) or `user`.",

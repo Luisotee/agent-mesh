@@ -329,8 +329,8 @@ func (d *Daemon) settleRoot(ctx context.Context, agentID, auto string) error {
 
 // movedOffLimit is what an agent is told that goes on with another model after its own met a limit.
 func movedOffLimit(was, now string) string {
-	return fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s, in the same conversation. "+
-		"Continue exactly where you stopped.", orDefaultModel(was), now)
+	return fmt.Sprintf("Your previous model (%s) %s; you are now on %s, in the same conversation. "+
+		"Continue exactly where you stopped.", orDefaultModel(was), modelHit(was), now)
 }
 
 // storeTookOver tells a root that `now` goes on after `was` met its limit (the same model: the limit is over), and the user,
@@ -338,8 +338,14 @@ func movedOffLimit(was, now string) string {
 // first words still wait unread it rings for nothing: the doorbell carries those (carried).
 func storeTookOver(tx *store.Tx, a *v1.Agent, was, now string) error {
 	body := fmt.Sprintf("%s is at its usage limit, so you are on %s now, in the same conversation.", orDefaultModel(was), orDefaultModel(now))
+	if isLocalModel(was) {
+		body = fmt.Sprintf("%s %s, so you are on %s now, in the same conversation.", was, modelHit(was), orDefaultModel(now))
+	}
 	if was == now {
 		body = fmt.Sprintf("Your usage limit is over: you are on %s again, in the same conversation.", orDefaultModel(now))
+		if isLocalModel(now) {
+			body = fmt.Sprintf("%s: you are on %s, in the same conversation.", modelBack(now), now)
+		}
 	}
 	body += " Answer what the user wrote last, or go on exactly where you stopped. Say nothing about this change or this line."
 	unread, err := tx.Inbox(a.Id, false)
@@ -412,6 +418,9 @@ func (d *Daemon) agentStop(r store.Reader, actor *v1.Actor, a *v1.Agent) *v1.Age
 	if until, err := d.limitEnd(r, a, now); err == nil && !until.IsZero() {
 		out.Until, out.UntilGuess = timestamppb.New(until), assumedHold(r, a, until)
 	}
+	if isLocalModel(a.Model) {
+		out.Until, out.UntilGuess = nil, false // no limit with an end: Detail says why, and it goes on once the model loads
+	}
 	auto := d.limitsAuto(r)
 	if auto != "off" {
 		out.GoesOn = led || a.PendingReopen != nil || d.rootGoesOn(r, a)
@@ -425,6 +434,7 @@ func (d *Daemon) agentStop(r store.Reader, actor *v1.Actor, a *v1.Agent) *v1.Age
 		}
 		if next, ok := d.offLimit(r, a); auto == "switch" && ok {
 			// At the next pass, not at the reset.
+			out.Switching = true
 			out.GoesOn, out.Until, out.NextKind, out.NextModel, out.NextAccount, out.NextNote, out.NextAt = true, nil, a.Kind, next.Model, next.Account, "", nil
 		}
 	}

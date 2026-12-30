@@ -1,4 +1,5 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
+import { Info } from 'lucide-react'
 import { useState } from 'react'
 import { promptAgent } from '@/actions'
 import { cliName } from '@/cli'
@@ -44,7 +45,8 @@ export function StopCard({ host, agent, readOnly }: { host: HostRuntime; agent: 
   const needs = s?.needsUser ?? true
   const goOn = () => promptAgent(host.client, agent.id, t('Continue where you stopped.'))
   const model = shownModel(agent)
-  const title = limited ? t('{model} is at its limit', { model: model ? modelLabel(model) : cliName(agent.kind) }) : s?.signIn ? t('{cli} needs you to sign in again', { cli: cliName(agent.kind) }) : t('The last turn failed')
+  const local = limited && agent.model.startsWith('local/') // its own engine can't run it: no limit, and not the CLI's words
+  const title = local ? t("{model} can't run now", { model: modelLabel(model) }) : limited ? t('{model} is at its limit', { model: model ? modelLabel(model) : cliName(agent.kind) }) : s?.signIn ? t('{cli} needs you to sign in again', { cli: cliName(agent.kind) }) : t('The last turn failed')
   const next = limited && s?.nextModel ? { kind: s.nextKind, model: s.nextModel, account: s.nextAccount || undefined, name: modelLabel(s.nextModel) } : undefined
   const none = limited && needs && !!s && (!next || !!s.nextAt)
   const missing = none ? (setupOf(daemon, JSON.parse(off) as string[])?.clis ?? []).filter((c) => !c.installed || c.login === CliLogin.OUT) : []
@@ -57,14 +59,18 @@ export function StopCard({ host, agent, readOnly }: { host: HostRuntime; agent: 
     if (next.kind === agent.kind) act(() => take(next))
     else ask({ title: t('Move to {cli}?', { cli: cliName(next.kind) }), text: tr(s!.nextNote), action: t('Move'), run: () => take(next) })
   }
+  // The host moves it at its next pass: one quiet line, not a card for every model it goes through.
+  if (limited && !local && s?.switching && next)
+    return <p role="status" className="flex items-center gap-2 px-2 py-1 text-[13.5px] text-muted-foreground md:ml-[45px]"><Info aria-hidden className="size-4 shrink-0" />{t('{model} is at its limit. Another one takes over in a moment.', { model: model ? modelLabel(model) : cliName(agent.kind) })}</p>
   const detail = s?.detail || agent.stateDetail
   return (
     <article aria-label={title} className={cn('flex flex-col gap-3 rounded-[20px] p-4 md:ml-[45px] md:rounded-2xl', needs ? 'border-[1.5px] border-state-needs/60 bg-needbg' : 'bg-soft')}>
       <div role="status" className="flex flex-col gap-1.5">
         <h3 className={cn('text-[16px] font-bold', needs && 'text-needtx')}>{title}</h3>
-        {detail && <p className="text-[14px] break-words text-muted-foreground">{t('{cli} says: {text}', { cli: cliName(agent.kind), text: detail })}</p>}
-        {limited && when(s) && <p className="text-[14.5px]">{when(s)}</p>}
-        {none && <p className="text-[14.5px]">{next && s?.nextAt ? t('No other model here has quota left. {model} is back first, at {time}.', { model: next.name, time: shortTime(timestampMs(s.nextAt)) }) : t('No other model here can take over now.')}</p>}
+        {detail && <p className="text-[14px] break-words text-muted-foreground">{local ? detail : t('{cli} says: {text}', { cli: cliName(agent.kind), text: detail })}</p>}
+        {limited && !local && when(s) && <p className="text-[14.5px]">{when(s)}</p>}
+        {local && s?.goesOn && <p className="text-[14.5px]">{t('It goes on by itself once it can.')}</p>}
+        {none && <p className="text-[14.5px]">{next && s?.nextAt && !local ? t('No other model here has quota left. {model} is back first, at {time}.', { model: next.name, time: shortTime(timestampMs(s.nextAt)) }) : t('No other model here can take over now.')}</p>}
         {!limited && s && !needs && <p className="text-[14.5px]">{t('Its lead knows and deals with it.')}</p>}
       </div>
       {!readOnly && (

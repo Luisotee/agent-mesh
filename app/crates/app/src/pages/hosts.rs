@@ -12,7 +12,6 @@ use agent_mesh_client::proto::{
 use agent_mesh_client::state::{Connection, millis};
 use agent_mesh_client::{Code, Host, HostKind, HostState, PairingLink, Timestamp, is_web_link};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::switch::Switch;
@@ -692,23 +691,17 @@ impl Shown {
             return body.py(px(20.)).child(parts::icon(IconName::Clock, 40.).text_color(rail.muted)).child(t!("This code expired"));
         }
         let left = self.left();
-        let copied = if self.link.is_empty() { &self.code } else { &self.link };
+        let (copied, word) = if self.link.is_empty() { (self.code.clone(), t!("Copy code")) } else { (self.link.clone(), t!("Copy link")) };
         let time = if left >= 3600 { t!("{h} h {m} min", h = left / 3600, m = left / 60 % 60) } else { format!("{}:{:02}", left / 60, left % 60) };
         body.when(!self.link.is_empty(), |el| el.child(qr_code(&self.link, 240.)))
             .when(!self.code.is_empty(), |el| el.child(div().font_family(MONO).text_size(px(20.)).child(self.code.clone())))
-            .child(
-                h_flex()
-                    .w_full()
-                    .gap(px(8.))
-                    .items_center()
-                    .pl(px(14.))
-                    .pr(px(8.))
-                    .py(px(6.))
-                    .rounded(px(10.))
-                    .bg(rail.field)
-                    .child(div().flex_1().min_w_0().truncate().font_family(MONO).text_size(px(13.)).child(copied.clone()))
-                    .child(Clipboard::new("copy-link").value(copied.clone())),
-            )
+            .when(!self.link.is_empty(), |el| {
+                el.child(div().w_full().text_center().text_size(px(14.)).text_color(rail.muted).child(t!("Can\u{2019}t scan it? Copy the link and send it to that device.")))
+            })
+            .child(kit::button("copy-link", word, Some(IconName::Copy), cx).on_click(move |_, window, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+                window.toast(Toast::said(t!("Copied")), cx);
+            }))
             .child(div().text_size(px(14.)).text_color(rail.muted).child(t!("Works once, for {time}. Whoever has it gets in.", time = time)))
     }
 }

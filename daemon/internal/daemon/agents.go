@@ -1246,6 +1246,24 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 
 var slugRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 
+// slugInvalid refuses a slug slugRE did not match, naming its length when that is the fault (the regex caps
+// length too, and a message about characters alone hid it).
+func slugInvalid(slug string) error {
+	if len(slug) > 40 {
+		return invalid("slug %q: too long (at most 40 characters)", slug)
+	}
+	return invalid("slug %q: lowercase letters, digits and dashes", slug)
+}
+
+// slugFit is a slug candidate no longer than slugRE's 40 characters: stem cut (and a trailing dash left by the
+// cut dropped) to leave room for suffix.
+func slugFit(stem, suffix string) string {
+	if cut := 40 - len(suffix); len(stem) > cut {
+		stem = strings.TrimRight(stem[:cut], "-")
+	}
+	return stem + suffix
+}
+
 // mayStart is who may start which role: a device any, the root workers and read-only agents, a worker only
 // read-only agents.
 // roleEnvName is the agent's role as its environment names it (`AGENT_MESH_ROLE`), for a CLI plugin that must know
@@ -1508,7 +1526,21 @@ func impliedPlan(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest
 	if ctx.Value(successorCtxKey{}) != nil || ctx.Value(daemonPickCtxKey{}) != nil {
 		return false
 	}
-	return !isDirectTask(task) && !isReadOnlyTask(task)
+	return !isDirectTask(task) && !opensDirectBelow(task) && !isReadOnlyTask(task)
+}
+
+// nothingYet is whether a spawn starts in a repo with no file in it, a new project's: there is nothing to look into
+// before building, so no plan phase is implied, whatever the lead's model wrote. A `plan` it names still holds.
+func (d *Daemon) nothingYet(ctx context.Context, m *v1.SpawnAgentRequest) bool {
+	if m.Base != "" {
+		return false
+	}
+	top, err := d.repoTop(ctx, m.Repo)
+	if err != nil {
+		return false // the spawn says what is wrong with it
+	}
+	files, err := gitRO(ctx, top, "ls-tree", "--name-only", "HEAD")
+	return err == nil && files == ""
 }
 
 // spawnCLIJob is the job a spawn's CLI is chosen for when it names none: its plan phase's when it has one, UI work's
@@ -1523,10 +1555,17 @@ func spawnCLIJob(role v1.AgentRole, plan, ui bool) string {
 
 // SpawnAgent starts an agent in a new worktree of a repo, in a terminal of the host.
 func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAgentRequest]) (*connect.Response[v1.SpawnAgentResponse], error) {
+	if ctx.Value(daemonPickCtxKey{}) == nil {
+		d.retryNamed(req.Msg.Model)
+	}
 	res, err := d.spawnAgentOnce(ctx, req)
 	var lw *localWakeErr
-	if err == nil || !errors.As(err, &lw) || ctx.Err() != nil || req.Msg.Model != "" {
+	if err == nil || !errors.As(err, &lw) || ctx.Err() != nil {
 		return res, err
+	}
+	if req.Msg.Model != "" {
+		// Still a localWakeErr: an ask whose model was the daemon's pick picks again on it.
+		return nil, &localWakeErr{failedPrecondition("%s\n%s", lw.Error(), d.localElse(d.store.Read(ctx), req.Msg.Model))}
 	}
 	// The pick was the daemon's, and its local engine did not come up (a failed or stuck load): that engine is passed
 	// over now, so the same pick made again takes the next model. A model the caller named is its own to fail on.
@@ -1551,7 +1590,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		return nil, denied("%s may not start a %s", actor.Class, role)
 	}
 	work := spawnWork(ctx, role, m) // may make a drawings-only task a direct one, so before its plan phase is settled
-	implied := IsAgent(actor.Class) && impliedPlan(ctx, role, m)
+	implied := IsAgent(actor.Class) && impliedPlan(ctx, role, m) && !d.nothingYet(ctx, m)
 	if implied {
 		m.Plan = true
 	}
@@ -1732,7 +1771,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(reason))
 	}
 	if !slugRE.MatchString(m.Slug) {
-		return nil, invalid("slug %q: lowercase letters, digits and dashes", m.Slug)
+		return nil, slugInvalid(m.Slug)
 	}
 	groupDirs, groupMembers, err := d.groupLaunch(d.store.Read(ctx), m, kind)
 	if err != nil {

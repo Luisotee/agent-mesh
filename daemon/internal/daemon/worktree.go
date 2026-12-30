@@ -25,7 +25,7 @@ func (d *Daemon) CreateWorktree(ctx context.Context, req *connect.Request[v1.Cre
 	actor := auth.ActorFrom(ctx)
 	m := req.Msg
 	if !slugRE.MatchString(m.Slug) {
-		return nil, invalid("slug %q: lowercase letters, digits and dashes", m.Slug)
+		return nil, slugInvalid(m.Slug)
 	}
 	runID := m.RunId
 	if IsAgent(actor.Class) {

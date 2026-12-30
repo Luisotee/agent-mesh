@@ -76,7 +76,7 @@ Architecture: $deb
 Maintainer: agent-mesh developers <agent-mesh@users.noreply.github.com>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: libc6 (>= ${glibc#GLIBC_}), libgcc-s1, fontconfig-config, libxcb1, libxkbcommon0, libxkbcommon-x11-0
-Recommends: desktop-file-utils, libegl1, libvulkan1, libwayland-client0, libwayland-egl1, mesa-vulkan-drivers, pulseaudio-utils, xdg-utils
+Recommends: desktop-file-utils, libegl-mesa0, libegl1, libgl1-mesa-dri, libvulkan1, libwayland-client0, libwayland-egl1, mesa-vulkan-drivers, pulseaudio-utils, xdg-utils
 Conflicts: agent-mesh-app
 Replaces: agent-mesh-app
 Section: devel

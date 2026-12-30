@@ -141,7 +141,8 @@ export function Fact({ name, value, copy = true }: { name: string; value: string
     </li>
   )
 }
-export function CopyButton({ text, of }: { text: string; of: string }) {
+/** Copies `text`: an icon beside what it copies, or with `word` a button that says so. */
+export function CopyButton({ text, of, word }: { text: string; of: string; word?: string }) {
   const app = useApp()
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -151,6 +152,7 @@ export function CopyButton({ text, of }: { text: string; of: string }) {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setCopied(false), 1500)
   }, () => app.notify(t('This browser doesn’t let the page copy'), 'error'))
+  if (word) return <Btn icon={copied ? Check : Copy} onClick={copy}>{copied ? t('Copied') : word}</Btn>
   return <IconButton icon={copied ? Check : Copy} label={copied ? t('Copied') : t('Copy the {what}', { what: of })} size={16} onClick={copy} />
 }
 
