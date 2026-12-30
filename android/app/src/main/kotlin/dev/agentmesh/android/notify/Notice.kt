@@ -7,7 +7,12 @@ import dev.agentmesh.gen.agentmesh.v1.Event
 enum class NoticeKind(val key: String) {
     Input("input"), Plan("plan"), Question("question"), Notify("notify"), Report("report"), Failed("failed"), Exited("exited"), Limited("limited"), Error("error"),
     Finished("finished"), Ready("ready"), Guidance("guidance"), Answered("answered"), Experiments("experiments"),
+    /** A question about a local model's memory, and a game it is turned off for: of no agent, with buttons. */
+    Memory("memory"), Game("game"),
 }
+
+/** The kinds that are the host's own, of no agent. */
+val HOST_KINDS = setOf(NoticeKind.Memory, NoticeKind.Game)
 
 /** Where an agent opens: its chat, its terminal, its messages, or its Details sheet (where its pull requests are). */
 enum class Tab { Chat, Messages, Terminal, Details }
@@ -58,7 +63,7 @@ fun noticeFor(e: Event, nowMs: Long, clockSkewMs: Long = 0): Notice? {
     if (nowMs + clockSkewMs - at > LIVE_WITHIN_MS) return null
     val n = e.userNotice
     val kind = NoticeKind.entries.firstOrNull { it.key == n.kind } ?: return null
-    if (n.agentId.isEmpty()) return null
+    if (n.agentId.isEmpty() && kind !in HOST_KINDS) return null
     return Notice(kind, n.title, n.body, n.agentId, tabOf(kind, n.tab), e.seq)
 }
 

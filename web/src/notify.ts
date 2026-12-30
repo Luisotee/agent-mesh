@@ -1,7 +1,7 @@
 import type { Event } from './gen/agentmesh/v1/types_pb'
 import type { AgentTabId } from '../shared/api'
 
-export type NotifyKind = 'input' | 'plan' | 'question' | 'notify' | 'report' | 'failed' | 'exited' | 'limited' | 'error' | 'finished' | 'ready' | 'guidance' | 'answered' | 'experiments'
+export type NotifyKind = 'input' | 'plan' | 'question' | 'notify' | 'report' | 'failed' | 'exited' | 'limited' | 'error' | 'finished' | 'ready' | 'guidance' | 'answered' | 'experiments' | 'memory' | 'game'
 
 export interface Notice {
   kind: NotifyKind

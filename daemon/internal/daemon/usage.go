@@ -192,8 +192,9 @@ func bareDefault(l settings.Leaf) float64 {
 
 // reserveLimits are the lines of one CLI's quota: the percent used at which a short window and a weekly window take
 // no new work (`quota_stop.<plan>`, `quota_stop_weekly.<plan>`, falling back to the bare keys), and the one at which
-// the CLI takes only PR reviews (`quota_reviews_only.<kind>`; 100 is off). Shipped: Claude 90/90, agy and OpenCode
-// Go 100 (they may run out).
+// the CLI takes only PR reviews (`quota_reviews_only.<kind>`; 100 is off). Shipped: Claude and Codex 90/90; Grok
+// Build 90 on its one weekly pool (no five-hour window, so no `quota_stop.cursor` leaf: its short line falls back
+// to the bare `quota_stop`); agy and OpenCode Go 100 (they may run out).
 func (d *Daemon) reserveLimits(r store.Reader, kind string) reserveLimits {
 	plan := planOf(kind)
 	l := reserveLimits{

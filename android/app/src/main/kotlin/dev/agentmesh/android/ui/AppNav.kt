@@ -144,7 +144,9 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         if (there == null) return@LaunchedEffect
         // `popUpTo` drops whatever is open (an agent already on screen included), so the stack is always home, the agent,
         // however often a notification is tapped (NavTest).
-        openAgent(l.hostId, l.agentId, answerTab(l.tab, there[l.hostId]?.state?.value?.permissions.orEmpty(), l.agentId))
+        // The host's own questions about a local model's memory are of no agent: they are answered with its engines.
+        if (l.agentId.isEmpty()) nav.navigate(Routes.localEngines(l.hostId)) { popUpTo(Routes.HOME) }
+        else openAgent(l.hostId, l.agentId, answerTab(l.tab, there[l.hostId]?.state?.value?.permissions.orEmpty(), l.agentId))
     }
     // An agentmesh://pair link opened from outside: the pairing screen, with the link in its field (nothing is sent until Pair).
     val pairLink by container.pairLink.collectAsStateWithLifecycleCompat()

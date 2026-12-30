@@ -380,7 +380,9 @@ func (d *Daemon) movedBranchIsItsOwn(ctx context.Context, r store.Reader, self *
 }
 
 // branchOwnedByOthers reports whether another agent of the worker's repo or of the PR's repo is registered
-// on the PR's head branch or has it checked out, holds the PR in its record, or asked a round on it. Errors
+// on the PR's head branch or has it checked out, holds the PR in its record, or asked a round on it. An agent
+// that no longer runs owns nothing once its work passed to a successor (a successor reviews the PR it took
+// over); a stopped agent whose work nobody took over still owns, and only the root reviews its PR. Errors
 // count as owned (fail closed).
 func (d *Daemon) branchOwnedByOthers(ctx context.Context, r store.Reader, self *v1.Agent, top string, pr *prInfo) bool {
 	agents, err := r.ListAgents("")
@@ -390,6 +392,9 @@ func (d *Daemon) branchOwnedByOthers(ctx context.Context, r store.Reader, self *
 	for _, o := range agents {
 		if o.Id == self.Id || o.Repo == "" || !(sameDir(o.Repo, self.Repo) || sameDir(o.Repo, top)) {
 			continue
+		}
+		if stopped(o) && d.workHandedOver(r, o) {
+			continue // its branch and its PR passed to its successor
 		}
 		if o.Branch == pr.HeadRef || worktreeBranch(ctx, o) == pr.HeadRef {
 			return true
@@ -415,11 +420,24 @@ func (d *Daemon) branchOwnedByOthers(ctx context.Context, r store.Reader, self *
 		if a.CallerId == self.Id {
 			continue
 		}
-		if c, err := r.GetAgent(a.CallerId); err == nil && c.Role == v1.AgentRole_AGENT_ROLE_WORKER {
-			return true // another worker asked a round on it: it is theirs
+		if c, err := r.GetAgent(a.CallerId); err == nil && c.Role == v1.AgentRole_AGENT_ROLE_WORKER &&
+			(!stopped(c) || !d.workHandedOver(r, c)) {
+			return true // another worker asked a round on it: it is theirs, and it runs or stopped without handing over
 		}
 	}
 	return false
+}
+
+// workHandedOver reports whether a stopped agent's work passed to a successor: the executor link a handover gives
+// the agent it retires (ExecutorId), or the heir mark every handover sets — a planning agent's successor gets no
+// ExecutorId link (worker_stuck.go's planning branch), only the mark. Unlike handedOver (a move's refusal), a
+// successor since deleted still counts as a handover the work passed.
+func (d *Daemon) workHandedOver(r store.Reader, a *v1.Agent) bool {
+	if a.ExecutorId != "" {
+		return true
+	}
+	next, _ := d.browseHeirOf(r, a.Id)
+	return next != ""
 }
 
 // runBranchIsItsOwn reports whether a PR on another branch of the worker's own run is the worker's: a worker may

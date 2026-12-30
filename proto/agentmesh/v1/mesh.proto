@@ -1357,6 +1357,39 @@ service MeshService {
     };
   }
 
+  // What holds memory on this host's computer, for its local models, and the question up about it now. The names of
+  // what a person runs are private: no agent may call this.
+  rpc GetLocalMemory(GetLocalMemoryRequest) returns (GetLocalMemoryResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: false
+      cli: "local-memory"
+      summary: "What holds memory on this computer, for local models"
+    };
+  }
+
+  // The person's answer about room for a local model: a program's Ask, Always or Never, turning one back on, or a
+  // button of the question up now. No agent may call this.
+  rpc SetLocalMemory(SetLocalMemoryRequest) returns (SetLocalMemoryResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "set-local-memory"
+      summary: "Answer what may be closed to make room for a local model"
+    };
+  }
+
+  // The desktop app on the host's own computer says whether a game runs there, what holds memory when asked, and what
+  // came of the orders it was given; the answer is what to close or reopen now. Kept in memory only.
+  rpc SyncLocalMemory(SyncLocalMemoryRequest) returns (SyncLocalMemoryResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: false
+      cli: "sync-local-memory"
+      summary: "A computer's desktop app reports what holds memory and takes its orders"
+    };
+  }
+
   // Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
   rpc UnregisterPush(UnregisterPushRequest) returns (UnregisterPushResponse) {
     option (action) = {
@@ -3675,6 +3708,157 @@ message SetPresenceRequest {
 }
 
 message SetPresenceResponse {}
+
+// What may be done with something that holds memory.
+enum MemoryClass {
+  MEMORY_CLASS_UNSPECIFIED = 0;
+  // agent-mesh's own: closed by itself.
+  MEMORY_CLASS_OWN = 1;
+  // A program or feature agent-mesh can close and put back, by the person's answer.
+  MEMORY_CLASS_PROGRAM = 2;
+  // Only the person can turn it off.
+  MEMORY_CLASS_PERSON = 3;
+  // The system and what the agents run in: never touched.
+  MEMORY_CLASS_SYSTEM = 4;
+}
+
+// The person's answer for one program; unspecified is Ask.
+enum MemoryAnswer {
+  MEMORY_ANSWER_UNSPECIFIED = 0;
+  MEMORY_ANSWER_ASK = 1;
+  MEMORY_ANSWER_ALWAYS = 2;
+  MEMORY_ANSWER_NEVER = 3;
+}
+
+// Something that holds memory on the host's computer.
+message MemoryHolder {
+  // Where it is installed and who made it, as its computer's app reads them; for a built-in switch, its id.
+  string key = 1;
+  string name = 2;
+  // What the system says it holds, in MiB; 0 when not known. Shared memory may be counted more than once.
+  int64 gpu_mib = 3;
+  int64 ram_mib = 4;
+  MemoryClass class = 5;
+  // It has a window open.
+  bool window = 6;
+  // It is playing or recording sound.
+  bool sound = 7;
+  // The built-in instruction that turns it off and on ("nvidia-instant-replay"); empty for a program.
+  string instruction = 8;
+  // Where the person turns it off themselves (MEMORY_CLASS_PERSON).
+  string where = 9;
+  // The daemon fills these: the answer, whether agent-mesh has it closed now, and the graphics memory closing it
+  // really gave back the last time (0 when never measured).
+  MemoryAnswer answer = 10;
+  bool closed = 11;
+  int64 returned_mib = 12;
+}
+
+enum MemoryPromptKind {
+  MEMORY_PROMPT_KIND_UNSPECIFIED = 0;
+  // The model needs more memory: close something, move the work, or wait.
+  MEMORY_PROMPT_KIND_ROOM = 1;
+  // A game started: the model is turned off at the deadline unless kept.
+  MEMORY_PROMPT_KIND_GAME = 2;
+}
+
+// The question up now about a local model's memory.
+message MemoryPrompt {
+  string id = 1;
+  MemoryPromptKind kind = 2;
+  // The local engine and model it is about.
+  string engine = 3;
+  string model = 4;
+  // How much more graphics memory the model needs, MiB (room).
+  int64 short_mib = 5;
+  // What closing is offered (room): its key and name.
+  string holder_key = 6;
+  string holder_name = 7;
+  // The game (game).
+  string game = 8;
+  google.protobuf.Timestamp deadline = 9;
+}
+
+message GetLocalMemoryRequest {}
+
+message GetLocalMemoryResponse {
+  repeated MemoryHolder holders = 1;
+  MemoryPrompt prompt = 2;
+  // A desktop app on the host's computer reports what is open there: without one only agent-mesh's own things are
+  // freed and games go unseen.
+  bool app_here = 3;
+  // Games the model is never turned off for.
+  repeated string games_kept = 4;
+  // The game the local models are turned off for now; empty when none is.
+  string off_for_game = 5;
+}
+
+// What a button of the question up now does.
+enum MemoryChoice {
+  MEMORY_CHOICE_UNSPECIFIED = 0;
+  // Close what was offered (room).
+  MEMORY_CHOICE_CLOSE = 1;
+  // Move the work on now (room).
+  MEMORY_CHOICE_MOVE = 2;
+  // Keep waiting for this model (room).
+  MEMORY_CHOICE_WAIT = 3;
+  // Keep the model running until this game closes (game).
+  MEMORY_CHOICE_KEEP = 4;
+}
+
+message MemoryProgramAnswer {
+  string key = 1;
+  MemoryAnswer answer = 2;
+}
+
+message MemoryPromptChoice {
+  string prompt_id = 1;
+  MemoryChoice choice = 2;
+}
+
+message SetLocalMemoryRequest {
+  RequestMeta meta = 1;
+  oneof set {
+    MemoryProgramAnswer answer = 2;
+    MemoryPromptChoice choice = 3;
+    // Turn back on what agent-mesh closed (its key).
+    string reopen = 4;
+    // Never turn the model off for this game, or, taken off the list again, forget that.
+    string keep_game = 5;
+    string forget_game = 6;
+  }
+}
+
+message SetLocalMemoryResponse {}
+
+// What came of an order.
+message MemoryResult {
+  string key = 1;
+  bool done = 2;
+}
+
+message SyncLocalMemoryRequest {
+  // The game in front; empty when none.
+  string game = 1;
+  // `holders` is a fresh, whole list (only when the daemon asked for it).
+  bool listed = 2;
+  repeated MemoryHolder holders = 3;
+  repeated MemoryResult results = 4;
+}
+
+// One thing to close, or to put back.
+message MemoryOrder {
+  string key = 1;
+  bool reopen = 2;
+  // Set for a built-in switch.
+  string instruction = 3;
+}
+
+message SyncLocalMemoryResponse {
+  // Send a fresh list with the next call, soon.
+  bool want_holders = 1;
+  repeated MemoryOrder orders = 2;
+}
 
 message MarkReadRequest {
   RequestMeta meta = 1;

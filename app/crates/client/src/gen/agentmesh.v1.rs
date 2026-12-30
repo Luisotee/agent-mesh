@@ -8852,6 +8852,170 @@ pub struct SetPresenceRequest {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SetPresenceResponse {
 }
+/// Something that holds memory on the host's computer.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryHolder {
+    /// Where it is installed and who made it, as its computer's app reads them; for a built-in switch, its id.
+    #[prost(string, tag = "1")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub name: ::prost::alloc::string::String,
+    /// What the system says it holds, in MiB; 0 when not known. Shared memory may be counted more than once.
+    #[prost(int64, tag = "3")]
+    pub gpu_mib: i64,
+    #[prost(int64, tag = "4")]
+    pub ram_mib: i64,
+    #[prost(enumeration = "MemoryClass", tag = "5")]
+    pub class: i32,
+    /// It has a window open.
+    #[prost(bool, tag = "6")]
+    pub window: bool,
+    /// It is playing or recording sound.
+    #[prost(bool, tag = "7")]
+    pub sound: bool,
+    /// The built-in instruction that turns it off and on ("nvidia-instant-replay"); empty for a program.
+    #[prost(string, tag = "8")]
+    pub instruction: ::prost::alloc::string::String,
+    /// Where the person turns it off themselves (MEMORY_CLASS_PERSON).
+    #[prost(string, tag = "9")]
+    pub r#where: ::prost::alloc::string::String,
+    /// The daemon fills these: the answer, whether agent-mesh has it closed now, and the graphics memory closing it
+    /// really gave back the last time (0 when never measured).
+    #[prost(enumeration = "MemoryAnswer", tag = "10")]
+    pub answer: i32,
+    #[prost(bool, tag = "11")]
+    pub closed: bool,
+    #[prost(int64, tag = "12")]
+    pub returned_mib: i64,
+}
+/// The question up now about a local model's memory.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryPrompt {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(enumeration = "MemoryPromptKind", tag = "2")]
+    pub kind: i32,
+    /// The local engine and model it is about.
+    #[prost(string, tag = "3")]
+    pub engine: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub model: ::prost::alloc::string::String,
+    /// How much more graphics memory the model needs, MiB (room).
+    #[prost(int64, tag = "5")]
+    pub short_mib: i64,
+    /// What closing is offered (room): its key and name.
+    #[prost(string, tag = "6")]
+    pub holder_key: ::prost::alloc::string::String,
+    #[prost(string, tag = "7")]
+    pub holder_name: ::prost::alloc::string::String,
+    /// The game (game).
+    #[prost(string, tag = "8")]
+    pub game: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "9")]
+    pub deadline: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetLocalMemoryRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetLocalMemoryResponse {
+    #[prost(message, repeated, tag = "1")]
+    pub holders: ::prost::alloc::vec::Vec<MemoryHolder>,
+    #[prost(message, optional, tag = "2")]
+    pub prompt: ::core::option::Option<MemoryPrompt>,
+    /// A desktop app on the host's computer reports what is open there: without one only agent-mesh's own things are
+    /// freed and games go unseen.
+    #[prost(bool, tag = "3")]
+    pub app_here: bool,
+    /// Games the model is never turned off for.
+    #[prost(string, repeated, tag = "4")]
+    pub games_kept: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The game the local models are turned off for now; empty when none is.
+    #[prost(string, tag = "5")]
+    pub off_for_game: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryProgramAnswer {
+    #[prost(string, tag = "1")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(enumeration = "MemoryAnswer", tag = "2")]
+    pub answer: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryPromptChoice {
+    #[prost(string, tag = "1")]
+    pub prompt_id: ::prost::alloc::string::String,
+    #[prost(enumeration = "MemoryChoice", tag = "2")]
+    pub choice: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetLocalMemoryRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    #[prost(oneof = "set_local_memory_request::Set", tags = "2, 3, 4, 5, 6")]
+    pub set: ::core::option::Option<set_local_memory_request::Set>,
+}
+/// Nested message and enum types in `SetLocalMemoryRequest`.
+pub mod set_local_memory_request {
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
+    pub enum Set {
+        #[prost(message, tag = "2")]
+        Answer(super::MemoryProgramAnswer),
+        #[prost(message, tag = "3")]
+        Choice(super::MemoryPromptChoice),
+        /// Turn back on what agent-mesh closed (its key).
+        #[prost(string, tag = "4")]
+        Reopen(::prost::alloc::string::String),
+        /// Never turn the model off for this game, or, taken off the list again, forget that.
+        #[prost(string, tag = "5")]
+        KeepGame(::prost::alloc::string::String),
+        #[prost(string, tag = "6")]
+        ForgetGame(::prost::alloc::string::String),
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetLocalMemoryResponse {
+}
+/// What came of an order.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryResult {
+    #[prost(string, tag = "1")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(bool, tag = "2")]
+    pub done: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SyncLocalMemoryRequest {
+    /// The game in front; empty when none.
+    #[prost(string, tag = "1")]
+    pub game: ::prost::alloc::string::String,
+    /// `holders` is a fresh, whole list (only when the daemon asked for it).
+    #[prost(bool, tag = "2")]
+    pub listed: bool,
+    #[prost(message, repeated, tag = "3")]
+    pub holders: ::prost::alloc::vec::Vec<MemoryHolder>,
+    #[prost(message, repeated, tag = "4")]
+    pub results: ::prost::alloc::vec::Vec<MemoryResult>,
+}
+/// One thing to close, or to put back.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryOrder {
+    #[prost(string, tag = "1")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(bool, tag = "2")]
+    pub reopen: bool,
+    /// Set for a built-in switch.
+    #[prost(string, tag = "3")]
+    pub instruction: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SyncLocalMemoryResponse {
+    /// Send a fresh list with the next call, soon.
+    #[prost(bool, tag = "1")]
+    pub want_holders: bool,
+    #[prost(message, repeated, tag = "2")]
+    pub orders: ::prost::alloc::vec::Vec<MemoryOrder>,
+}
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct MarkReadRequest {
     #[prost(message, optional, tag = "1")]
@@ -12871,6 +13035,150 @@ impl LocalEngineState {
         }
     }
 }
+/// What may be done with something that holds memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MemoryClass {
+    Unspecified = 0,
+    /// agent-mesh's own: closed by itself.
+    Own = 1,
+    /// A program or feature agent-mesh can close and put back, by the person's answer.
+    Program = 2,
+    /// Only the person can turn it off.
+    Person = 3,
+    /// The system and what the agents run in: never touched.
+    System = 4,
+}
+impl MemoryClass {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEMORY_CLASS_UNSPECIFIED",
+            Self::Own => "MEMORY_CLASS_OWN",
+            Self::Program => "MEMORY_CLASS_PROGRAM",
+            Self::Person => "MEMORY_CLASS_PERSON",
+            Self::System => "MEMORY_CLASS_SYSTEM",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEMORY_CLASS_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEMORY_CLASS_OWN" => Some(Self::Own),
+            "MEMORY_CLASS_PROGRAM" => Some(Self::Program),
+            "MEMORY_CLASS_PERSON" => Some(Self::Person),
+            "MEMORY_CLASS_SYSTEM" => Some(Self::System),
+            _ => None,
+        }
+    }
+}
+/// The person's answer for one program; unspecified is Ask.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MemoryAnswer {
+    Unspecified = 0,
+    Ask = 1,
+    Always = 2,
+    Never = 3,
+}
+impl MemoryAnswer {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEMORY_ANSWER_UNSPECIFIED",
+            Self::Ask => "MEMORY_ANSWER_ASK",
+            Self::Always => "MEMORY_ANSWER_ALWAYS",
+            Self::Never => "MEMORY_ANSWER_NEVER",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEMORY_ANSWER_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEMORY_ANSWER_ASK" => Some(Self::Ask),
+            "MEMORY_ANSWER_ALWAYS" => Some(Self::Always),
+            "MEMORY_ANSWER_NEVER" => Some(Self::Never),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MemoryPromptKind {
+    Unspecified = 0,
+    /// The model needs more memory: close something, move the work, or wait.
+    Room = 1,
+    /// A game started: the model is turned off at the deadline unless kept.
+    Game = 2,
+}
+impl MemoryPromptKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEMORY_PROMPT_KIND_UNSPECIFIED",
+            Self::Room => "MEMORY_PROMPT_KIND_ROOM",
+            Self::Game => "MEMORY_PROMPT_KIND_GAME",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEMORY_PROMPT_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEMORY_PROMPT_KIND_ROOM" => Some(Self::Room),
+            "MEMORY_PROMPT_KIND_GAME" => Some(Self::Game),
+            _ => None,
+        }
+    }
+}
+/// What a button of the question up now does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MemoryChoice {
+    Unspecified = 0,
+    /// Close what was offered (room).
+    Close = 1,
+    /// Move the work on now (room).
+    Move = 2,
+    /// Keep waiting for this model (room).
+    Wait = 3,
+    /// Keep the model running until this game closes (game).
+    Keep = 4,
+}
+impl MemoryChoice {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEMORY_CHOICE_UNSPECIFIED",
+            Self::Close => "MEMORY_CHOICE_CLOSE",
+            Self::Move => "MEMORY_CHOICE_MOVE",
+            Self::Wait => "MEMORY_CHOICE_WAIT",
+            Self::Keep => "MEMORY_CHOICE_KEEP",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEMORY_CHOICE_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEMORY_CHOICE_CLOSE" => Some(Self::Close),
+            "MEMORY_CHOICE_MOVE" => Some(Self::Move),
+            "MEMORY_CHOICE_WAIT" => Some(Self::Wait),
+            "MEMORY_CHOICE_KEEP" => Some(Self::Keep),
+            _ => None,
+        }
+    }
+}
 /// What an idle agent waits on: something it started or asked for that is still coming, a word from someone, or nothing
 /// (`REPORTED`, `MESSAGE`). First match wins, in this order: BACKGROUND, DIALOG, CONTINUING, SUBAGENT, DECLARED or ANSWER
 /// (what it told its parent), ASK, QUEUED, AGENTS, ANSWER (of anyone else), NEXT_TASK, NO_REPORT, REPORTED, MESSAGE. Only
@@ -13257,7 +13565,7 @@ impl crate::rpc::Mesh {
         self.unary("Hello", &request)
     }
     pub fn start_run(&self, mut request: StartRunRequest) -> crate::rpc::Call<StartRunResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("StartRun", &request)
     }
     pub fn list_runs(&self, request: ListRunsRequest) -> crate::rpc::Call<ListRunsResponse> {
@@ -13271,7 +13579,7 @@ impl crate::rpc::Mesh {
     /// Start an agent in a repo's new worktree. A device starts any role, a root workers and read-only agents, a
     /// worker only read-only agents (askers, reviewers, researchers).
     pub fn spawn_agent(&self, mut request: SpawnAgentRequest) -> crate::rpc::Call<SpawnAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SpawnAgent", &request)
     }
     pub fn list_agents(&self, request: ListAgentsRequest) -> crate::rpc::Call<ListAgentsResponse> {
@@ -13282,7 +13590,7 @@ impl crate::rpc::Mesh {
     }
     /// Stop an agent's process (its whole process group). A device stops any agent, an agent only its children.
     pub fn stop_agent(&self, mut request: StopAgentRequest) -> crate::rpc::Call<StopAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("StopAgent", &request)
     }
     /// Approve an agent's plan: store the answer and move it to its execution tier (or model) by reopening its own
@@ -13290,58 +13598,58 @@ impl crate::rpc::Mesh {
     /// another CLI than the planner's takes the plan as `kind` does. Only its parent or a device, and only when its
     /// newest report since its last task or answer is a plan.
     pub fn approve_agent(&self, mut request: ApproveAgentRequest) -> crate::rpc::Call<ApproveAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ApproveAgent", &request)
     }
     /// Move an agent to another tier, model or effort, or to the next model of its chain (a quota), by reopening
     /// its own conversation. A move asked for mid-turn runs at its next IDLE.
     pub fn switch_agent(&self, mut request: SwitchAgentRequest) -> crate::rpc::Call<SwitchAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SwitchAgent", &request)
     }
     /// Reopen a stopped agent's conversation, with a new task or as it was.
     pub fn resume_agent(&self, mut request: ResumeAgentRequest) -> crate::rpc::Call<ResumeAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ResumeAgent", &request)
     }
     /// Stop an agent's process on purpose and keep its conversation: RETIRED, its token revoked, its worktree and
     /// branch kept. A message to it, or ResumeAgent, brings it back. Its parent or a device.
     pub fn retire_agent(&self, mut request: RetireAgentRequest) -> crate::rpc::Call<RetireAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RetireAgent", &request)
     }
     /// Change a run's title. A root may rename its own run; a device any.
     pub fn rename_run(&self, mut request: RenameRunRequest) -> crate::rpc::Call<RenameRunResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RenameRun", &request)
     }
     /// Say what an agent is for, one line of at most 80 characters (a parent or a device). It is shown beside the agent's
     /// name; a derived line (from its plan or task) never replaces it.
     pub fn set_agent_about(&self, mut request: SetAgentAboutRequest) -> crate::rpc::Call<SetAgentAboutResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetAgentAbout", &request)
     }
     /// Note how much help a worker needed on its task, one line of at most 400 characters (a parent or a device). It is
     /// kept beside the worker's ratings (`mesh ratings`) and never changes a rating.
     pub fn note_worker(&self, mut request: NoteWorkerRequest) -> crate::rpc::Call<NoteWorkerResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("NoteWorker", &request)
     }
     /// Write the run's headline: where it is and what comes next, one to three lines for the user who comes back to it.
     pub fn set_run_headline(&self, mut request: SetRunHeadlineRequest) -> crate::rpc::Call<SetRunHeadlineResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetRunHeadline", &request)
     }
     /// Note how far the user has read, for all their devices: a run's news (`run_id`), or the notices of every run. It only
     /// ever moves forward.
     pub fn mark_read(&self, mut request: MarkReadRequest) -> crate::rpc::Call<MarkReadResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("MarkRead", &request)
     }
     /// Record a decision the user may want to revisit (a declined finding, a design pick, a scope cut). `mesh brief` and
     /// the run's overview list them, so they need no entry in the notes.
     pub fn record_decision(&self, mut request: RecordDecisionRequest) -> crate::rpc::Call<RecordDecisionResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RecordDecision", &request)
     }
     /// One run as the user who comes back to it needs it: what waits on them, what broke, the lead's headline, who works
@@ -13353,7 +13661,7 @@ impl crate::rpc::Mesh {
     /// which show it as a toast the user opens or dismisses (and switch by themselves only when the user turned `app.open_views` on).
     /// An agent may ask once in 10 seconds.
     pub fn open_view(&self, mut request: OpenViewRequest) -> crate::rpc::Call<OpenViewResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("OpenView", &request)
     }
     /// Change who leads a run: take another run's lead (`run_id`), give your own run to another lead (`to`), give a run back
@@ -13361,13 +13669,13 @@ impl crate::rpc::Mesh {
     /// they get a new parent, and the old lead's unread mail, open plans and questions, asks and queued prompts go to the new
     /// one. What needs whose agreement is in daemon/README.md, "Handing a run to another lead". A run's lead or a device.
     pub fn hand_over_run(&self, mut request: HandOverRunRequest) -> crate::rpc::Call<HandOverRunResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("HandOverRun", &request)
     }
     /// Stop a run: retire every agent in it and close it. A clean worktree is removed, and its branch with it unless
     /// it moved past the commit it started at, or was pushed; a worktree with uncommitted changes stays.
     pub fn stop_run(&self, mut request: StopRunRequest) -> crate::rpc::Call<StopRunResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("StopRun", &request)
     }
     /// Delete an ended run: its agents, messages, events, asks, queued prompts, pull-request marks and files on the host
@@ -13377,7 +13685,7 @@ impl crate::rpc::Mesh {
     /// one total row (`deleted_runs`); the host also deletes runs on its own once they have been over for
     /// `housekeeping.prune_ended_runs_days` (0: never). A device only.
     pub fn delete_run(&self, mut request: DeleteRunRequest) -> crate::rpc::Call<DeleteRunResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DeleteRun", &request)
     }
     /// Delete an ended agent and the agents it started, all that have no process: their messages (sent and received), events,
@@ -13386,7 +13694,7 @@ impl crate::rpc::Mesh {
     /// while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
     /// the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
     pub fn delete_agent(&self, mut request: DeleteAgentRequest) -> crate::rpc::Call<DeleteAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DeleteAgent", &request)
     }
     /// Store a message for an agent and ring its doorbell. An agent sends to its parent, its children, its planner and its
@@ -13394,7 +13702,7 @@ impl crate::rpc::Mesh {
     /// or an info, by id, `<run>/<name>` or a unique name), and a worker replies to an agent of another run that wrote to
     /// it. A device sends to any agent.
     pub fn send_message(&self, mut request: SendMessageRequest) -> crate::rpc::Call<SendMessageResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SendMessage", &request)
     }
     /// The tasks held for a task that is not reported done yet (`SendMessage` with `after`), oldest first. A lead reads its
@@ -13405,19 +13713,19 @@ impl crate::rpc::Mesh {
     /// Drop a held task (it is never sent) or a queued question (`id` its ask's, before it starts). A worker drops only
     /// a question it asked itself.
     pub fn cancel_held_task(&self, mut request: CancelHeldTaskRequest) -> crate::rpc::Call<CancelHeldTaskResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("CancelHeldTask", &request)
     }
     /// Let a held task go that an earlier lead of the run left behind (`HeldTask.paused`): it is the caller's from now on, and is
     /// sent once what it waits for is done, at once when it is.
     pub fn send_held_task(&self, mut request: SendHeldTaskRequest) -> crate::rpc::Call<SendHeldTaskResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SendHeldTask", &request)
     }
     /// Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
     /// "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
     pub fn add_backlog_item(&self, mut request: AddBacklogItemRequest) -> crate::rpc::Call<AddBacklogItemResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("AddBacklogItem", &request)
     }
     /// The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
@@ -13427,12 +13735,12 @@ impl crate::rpc::Mesh {
     }
     /// Drop a held piece of work: it will not be started.
     pub fn remove_backlog_item(&self, mut request: RemoveBacklogItemRequest) -> crate::rpc::Call<RemoveBacklogItemResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RemoveBacklogItem", &request)
     }
     /// Ask the run's lead to start a held piece of work now (the user's "start now"); it is marked and the lead told.
     pub fn request_backlog_start(&self, mut request: RequestBacklogStartRequest) -> crate::rpc::Call<RequestBacklogStartResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RequestBacklogStart", &request)
     }
     /// Make a running Claude Code session the run's root, in place: the session keeps its terminal, and its `mesh`
@@ -13441,7 +13749,7 @@ impl crate::rpc::Mesh {
     /// accept in the user's own Claude settings: mesh never edits them). `mesh adopt` fills `pid` from the session
     /// it runs in.
     pub fn adopt_session(&self, mut request: AdoptSessionRequest) -> crate::rpc::Call<AdoptSessionResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("AdoptSession", &request)
     }
     /// A change worker's work at a glance: its branch's commits past the base, the diff stat, whether the tip is
@@ -13475,14 +13783,14 @@ impl crate::rpc::Mesh {
     }
     /// Set a setting. The value must fit its schema; a key no setting has is NotFound.
     pub fn set_setting(&self, mut request: SetSettingRequest) -> crate::rpc::Call<SetSettingResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetSetting", &request)
     }
     /// Carry bin/mesh's policy file (`~/.config/agent-mesh.json`) over: each leaf it names that this host has (or
     /// maps: `repos_dir`, `peers_dir`, `copilot_model`) is stored as a setting, except one already set unless
     /// `overwrite`. The file is only read; a key that can't be imported is reported and skipped.
     pub fn import_settings(&self, mut request: ImportSettingsRequest) -> crate::rpc::Call<ImportSettingsResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ImportSettings", &request)
     }
     /// The maintainers' signed model-chains feed as this host sees it: applied and embedded serials, the note,
@@ -13492,18 +13800,18 @@ impl crate::rpc::Mesh {
     }
     /// Fetch the maintainers' chains now, verify the signature, and apply a newer serial.
     pub fn check_defaults_feed(&self, mut request: CheckDefaultsFeedRequest) -> crate::rpc::Call<CheckDefaultsFeedResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("CheckDefaultsFeed", &request)
     }
     /// Build the next maintainers' chains file from the applied feed with this host's pins of feed keys
     /// folded in, and write it (serial bumped). Only a host with `defaults.maintain` may call it.
     pub fn propose_defaults(&self, mut request: ProposeDefaultsRequest) -> crate::rpc::Call<ProposeDefaultsResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ProposeDefaults", &request)
     }
     /// Put a setting back to its default.
     pub fn reset_setting(&self, mut request: ResetSettingRequest) -> crate::rpc::Call<ResetSettingResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ResetSetting", &request)
     }
     /// List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
@@ -13512,18 +13820,18 @@ impl crate::rpc::Mesh {
     }
     /// Store a user profile (`mesh profile-set`): its JSON object, the same fields the `profiles` setting holds.
     pub fn set_profile(&self, mut request: SetProfileRequest) -> crate::rpc::Call<SetProfileResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetProfile", &request)
     }
     /// Remove a user profile (`mesh profile-rm`). A plugin's or a built-in's is NotFound.
     pub fn delete_profile(&self, mut request: DeleteProfileRequest) -> crate::rpc::Call<DeleteProfileResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DeleteProfile", &request)
     }
     /// Reset the root's context (`mesh reset`): at a quiet prompt it relaunches lean or `/clear`s, then rings the
     /// bootstrap text. Acts on the caller's own run's root.
     pub fn reset_root(&self, mut request: ResetRootRequest) -> crate::rpc::Call<ResetRootResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ResetRoot", &request)
     }
     /// Each change worker's pull requests with their state and checks, read from GitHub (cached two minutes), and
@@ -13535,7 +13843,7 @@ impl crate::rpc::Mesh {
     /// brake on one PR, at any autonomy level; it is kept by the PR's url (outliving every record of it) and shown by
     /// ListPullRequests. A root may hold a PR of its own run, and may not release one: only the user does.
     pub fn hold_pull_request(&self, mut request: HoldPullRequestRequest) -> crate::rpc::Call<HoldPullRequestResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("HoldPullRequest", &request)
     }
     /// Propose or decide a pull request's review class (ORCHESTRATE.md, "Classes"): trivial, routine, security or
@@ -13544,7 +13852,7 @@ impl crate::rpc::Mesh {
     /// it. Every record is kept with its reason (ListPullRequestClasses). The daemon's diff patterns are hints beside
     /// it, and the class itself only where the PR's author has no lead.
     pub fn set_pull_request_class(&self, mut request: SetPullRequestClassRequest) -> crate::rpc::Call<SetPullRequestClassResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetPullRequestClass", &request)
     }
     /// The review-class records of pull requests (SetPullRequestClass), oldest first, with one line per PR (proposed,
@@ -13574,7 +13882,7 @@ impl crate::rpc::Mesh {
     /// The daemon owns the work from here: it goes on when the app closes, and a failed one keeps the lead's message until
     /// EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does.
     pub fn start_project(&self, mut request: StartProjectRequest) -> crate::rpc::Call<StartProjectResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("StartProject", &request)
     }
     /// The project starts at work or failed, and those done in the last day, newest first.
@@ -13584,7 +13892,7 @@ impl crate::rpc::Mesh {
     /// Cancel a project start at work, or forget one that failed. A half-made clone is removed, a finished one stays, and
     /// the run is stopped when no agent is in it.
     pub fn end_project_start(&self, mut request: EndProjectStartRequest) -> crate::rpc::Call<EndProjectStartResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("EndProjectStart", &request)
     }
     /// What a root (or any agent) needs to rebuild its picture of the run: the root card, notes, status, unread mail
@@ -13600,7 +13908,7 @@ impl crate::rpc::Mesh {
     /// daemon restart). Not an agent: no run, no row, no confinement. Needs the `terminal.input` right, and a project the
     /// host knows (a folder of `repos.dir`, or a repo an agent worked in: what `ListProjects` draws on).
     pub fn open_shell(&self, mut request: OpenShellRequest) -> crate::rpc::Call<OpenShellResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("OpenShell", &request)
     }
     /// The shells that are running (or exited and not yet seen to), oldest first.
@@ -13609,7 +13917,7 @@ impl crate::rpc::Mesh {
     }
     /// End a shell: SIGHUP, as closing a terminal window does (the shell passes it to its background jobs), then SIGTERM and SIGKILL after 3 s if it is still there; the host forgets it. A ticket already issued for it stops working.
     pub fn close_shell(&self, mut request: CloseShellRequest) -> crate::rpc::Call<CloseShellResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("CloseShell", &request)
     }
     /// An agent's conversation as its CLI recorded it, for the chat view: the prompts, replies and tool calls, a page at
@@ -13634,7 +13942,7 @@ impl crate::rpc::Mesh {
     /// with the terminal.input right may. Typed at once when the agent is at its prompt with an empty input box; else
     /// queued (the answer's `queued`) and typed at its next idle. Refused only for an agent with no terminal.
     pub fn prompt_agent(&self, mut request: PromptAgentRequest) -> crate::rpc::Call<PromptAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("PromptAgent", &request)
     }
     /// The prompts the user sent an agent that wait to be typed: sent while it worked, started, waited at a prompt or had
@@ -13645,14 +13953,14 @@ impl crate::rpc::Mesh {
     /// Take back a queued prompt before it is typed (the chat's Up arrow): the prompt is returned, to edit or drop. Refused
     /// once the daemon has started typing it, so a prompt is either withdrawn or typed, never both.
     pub fn withdraw_prompt(&self, mut request: WithdrawPromptRequest) -> crate::rpc::Call<WithdrawPromptResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("WithdrawPrompt", &request)
     }
     /// Type a queued prompt now although the agent's input box holds a draft (its `held` is "draft"): clears the box, as Ctrl-U
     /// does, and types the prompt. For a draft the caller was shown (`QueuedPrompt.held_text`) and confirmed to discard: refused
     /// when the box holds anything else by now, when someone is typing in the terminal, or when the agent is not at its prompt.
     pub fn send_prompt_anyway(&self, mut request: SendPromptAnywayRequest) -> crate::rpc::Call<SendPromptAnywayResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SendPromptAnyway", &request)
     }
     /// Interrupt an agent's turn: the CLI stops what it is doing and waits for a prompt. A device's interrupt is Esc in the
@@ -13660,7 +13968,7 @@ impl crate::rpc::Mesh {
     /// root may interrupt an agent of its own run, on any CLI, and its next message starts new work: where Esc would count
     /// as the user's stop (Claude), or no key is known, the agent's process is stopped and its conversation resumed.
     pub fn interrupt_agent(&self, mut request: InterruptAgentRequest) -> crate::rpc::Call<InterruptAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("InterruptAgent", &request)
     }
     /// Go back to before one of an agent's prompts: its conversation, its files, or both. Conversation: a copy of the
@@ -13670,7 +13978,7 @@ impl crate::rpc::Mesh {
     /// moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
     /// `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
     pub fn rewind_agent(&self, mut request: RewindAgentRequest) -> crate::rpc::Call<RewindAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RewindAgent", &request)
     }
     /// What going back to before a prompt would change and what would stay. Changes nothing.
@@ -13684,7 +13992,7 @@ impl crate::rpc::Mesh {
     /// Put back what a `RewindAgent` took: the conversation it left and the files as they were just before. A file changed
     /// since, outside the agent's turns, is kept unless `include` names it.
     pub fn undo_rewind(&self, mut request: UndoRewindRequest) -> crate::rpc::Call<UndoRewindResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("UndoRewind", &request)
     }
     /// Store a file for a prompt to an agent (the chat's paste, drop or file button, or a paste into its terminal) in
@@ -13693,7 +14001,7 @@ impl crate::rpc::Mesh {
     /// WebP) must be that image. The stored name keeps the file's own, plain. `agent` may be a run's id, for the files of
     /// a first message whose agent is not started yet.
     pub fn add_attachment(&self, mut request: AddAttachmentRequest) -> crate::rpc::Call<AddAttachmentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::upload_meta);
+        request.meta.get_or_insert_with(|| self.upload_meta());
         self.unary("AddAttachment", &request)
     }
     /// GetAttachment reads a file stored by `AddAttachment` inside the agent's own attachments folder so another
@@ -13710,23 +14018,23 @@ impl crate::rpc::Mesh {
     }
     /// Start a recording (a meeting, an interview, a note): the client then sends its segments as it captures them.
     pub fn start_recording(&self, mut request: StartRecordingRequest) -> crate::rpc::Call<StartRecordingResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("StartRecording", &request)
     }
     /// Add one segment of audio to a recording. The host transcribes it at once and deletes its audio.
     pub fn add_recording_segment(&self, mut request: AddRecordingSegmentRequest) -> crate::rpc::Call<AddRecordingSegmentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::upload_meta);
+        request.meta.get_or_insert_with(|| self.upload_meta());
         self.unary("AddRecordingSegment", &request)
     }
     /// End a recording: the host merges the transcripts of its segments (a failed one is tried again), picks the
     /// project or super project it is about, and opens a plain agent there that interprets the transcript.
     pub fn finish_recording(&self, mut request: FinishRecordingRequest) -> crate::rpc::Call<FinishRecordingResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("FinishRecording", &request)
     }
     /// Throw a recording away: its audio, its transcripts and its folder.
     pub fn discard_recording(&self, mut request: DiscardRecordingRequest) -> crate::rpc::Call<DiscardRecordingResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DiscardRecording", &request)
     }
     /// The recordings that are being captured, transcribed or failed (a finished one is an agent's run).
@@ -13737,29 +14045,29 @@ impl crate::rpc::Mesh {
     /// (a device) may reopen any; the plain agent of the recording's own run may reopen its own, and only in a place
     /// the host lists. The old agent is stopped and the new one told the correction.
     pub fn reopen_recording(&self, mut request: ReopenRecordingRequest) -> crate::rpc::Call<ReopenRecordingResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ReopenRecording", &request)
     }
     /// Add a whole audio file (a meeting recorded elsewhere) to a recording in chunks; the last chunk has the host cut
     /// it into ten-minute segments with ffmpeg and send them through the same transcription as a live recording.
     pub fn add_recording_file(&self, mut request: AddRecordingFileRequest) -> crate::rpc::Call<AddRecordingFileResponse> {
-        request.meta.get_or_insert_with(crate::rpc::upload_meta);
+        request.meta.get_or_insert_with(|| self.upload_meta());
         self.unary("AddRecordingFile", &request)
     }
     /// Replace the speaker labels of an opened recording's transcript (`Speaker A`, `Them`) with names.
     pub fn name_recording_speakers(&self, mut request: NameRecordingSpeakersRequest) -> crate::rpc::Call<NameRecordingSpeakersResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("NameRecordingSpeakers", &request)
     }
     /// Set the language the user dictates in for a run or for one agent of it (empty clears it).
     pub fn set_language(&self, mut request: SetLanguageRequest) -> crate::rpc::Call<SetLanguageResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetLanguage", &request)
     }
     /// Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
     /// the root of the setup run (`StartSetup`), may call this.
     pub fn create_pairing(&self, mut request: CreatePairingRequest) -> crate::rpc::Call<CreatePairingResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("CreatePairing", &request)
     }
     /// Sign a browser in through the relay with a code (`mesh pair-browser`; docs/relay.md, "Pairing drops"). With no
@@ -13768,7 +14076,7 @@ impl crate::rpc::Mesh {
     /// derived from the code and leaves it on its relay, which can't open it. The host's own device or a paired
     /// (not read-only) device may call it; the browser it signs in is never more than the caller. Needs a relay.
     pub fn pair_browser(&self, mut request: PairBrowserRequest) -> crate::rpc::Call<PairBrowserResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("PairBrowser", &request)
     }
     /// List paired devices. Only the host's own device, or the root of the setup run, may call this.
@@ -13777,20 +14085,20 @@ impl crate::rpc::Mesh {
     }
     /// Revoke a paired device's token and close its active streams. Only the host's own device may call this.
     pub fn revoke_device(&self, mut request: RevokeDeviceRequest) -> crate::rpc::Call<RevokeDeviceResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RevokeDevice", &request)
     }
     /// Revoke the calling device's own pairing and close its streams: how a paired app unpairs itself. The host's own
     /// device can't be revoked.
     pub fn revoke_self(&self, mut request: RevokeSelfRequest) -> crate::rpc::Call<RevokeSelfResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RevokeSelf", &request)
     }
     /// Register the calling device's UnifiedPush endpoint (WebPush, RFC 8030/8291) for notifications with the app
     /// closed. One endpoint per device: a new one replaces the old, and an endpoint another device held moves here.
     /// A device registers only itself; revoking the device deletes it.
     pub fn register_push(&self, mut request: RegisterPushRequest) -> crate::rpc::Call<RegisterPushResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RegisterPush", &request)
     }
     /// A computer says a person is at it (input lately, not locked). While one does, the host holds its pushes to the
@@ -13800,15 +14108,31 @@ impl crate::rpc::Mesh {
     pub fn set_presence(&self, request: SetPresenceRequest) -> crate::rpc::Call<SetPresenceResponse> {
         self.unary("SetPresence", &request)
     }
+    /// What holds memory on this host's computer, for its local models, and the question up about it now. The names of
+    /// what a person runs are private: no agent may call this.
+    pub fn get_local_memory(&self, request: GetLocalMemoryRequest) -> crate::rpc::Call<GetLocalMemoryResponse> {
+        self.unary("GetLocalMemory", &request)
+    }
+    /// The person's answer about room for a local model: a program's Ask, Always or Never, turning one back on, or a
+    /// button of the question up now. No agent may call this.
+    pub fn set_local_memory(&self, mut request: SetLocalMemoryRequest) -> crate::rpc::Call<SetLocalMemoryResponse> {
+        request.meta.get_or_insert_with(|| self.meta());
+        self.unary("SetLocalMemory", &request)
+    }
+    /// The desktop app on the host's own computer says whether a game runs there, what holds memory when asked, and what
+    /// came of the orders it was given; the answer is what to close or reopen now. Kept in memory only.
+    pub fn sync_local_memory(&self, request: SyncLocalMemoryRequest) -> crate::rpc::Call<SyncLocalMemoryResponse> {
+        self.unary("SyncLocalMemory", &request)
+    }
     /// Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
     pub fn unregister_push(&self, mut request: UnregisterPushRequest) -> crate::rpc::Call<UnregisterPushResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("UnregisterPush", &request)
     }
     /// Send a test notification to a device's push endpoint: the caller's own, or (the host's own device only)
     /// another device's. Answers once the push service took it, or with its error.
     pub fn test_push(&self, mut request: TestPushRequest) -> crate::rpc::Call<TestPushResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("TestPush", &request)
     }
     /// Start the first-run setup agent, or return the one that is running (a retired one is resumed, or, when it
@@ -13816,7 +14140,7 @@ impl crate::rpc::Mesh {
     /// run flagged `setup`, in a scratch repo of the host's own, that follows `protocol/SETUP.md` of the share folder.
     /// The apps call it once connected; `mesh setup` does the same.
     pub fn start_setup(&self, mut request: StartSetupRequest) -> crate::rpc::Call<StartSetupResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("StartSetup", &request)
     }
     /// The host's built-in Tailscale node (`meshd --tailscale`): its state, the login URL while it needs one, and its
@@ -13837,30 +14161,30 @@ impl crate::rpc::Mesh {
     /// Add an account of a CLI: a name, whether it is paid, and how it binds (a home login or an API key). A device or
     /// a root; the setup and browser agents add accounts this way.
     pub fn add_account(&self, mut request: AddAccountRequest) -> crate::rpc::Call<AddAccountResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("AddAccount", &request)
     }
     /// Rename an account, move it in the pick order, or mark it paid or free.
     pub fn update_account(&self, mut request: UpdateAccountRequest) -> crate::rpc::Call<UpdateAccountResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("UpdateAccount", &request)
     }
     /// Remove an account and its private dir. Refused while an agent is bound to it, naming the agents: move them first.
     /// The implicit default account cannot be removed.
     pub fn remove_account(&self, mut request: RemoveAccountRequest) -> crate::rpc::Call<RemoveAccountResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RemoveAccount", &request)
     }
     /// Log an account's CLI in, in a daemon terminal the user or a browser agent drives: opens a terminal named
     /// `login-<cli>-<id>` and answers the first https URL its screen shows, so a browser agent can open it unseen.
     pub fn login_account(&self, mut request: LoginAccountRequest) -> crate::rpc::Call<LoginAccountResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("LoginAccount", &request)
     }
     /// Store an account's API key, read from stdin (`@-`) and never returned. The daemon checks it before saving it when
     /// the provider has a check, and refuses a key that fails.
     pub fn set_account_key(&self, mut request: SetAccountKeyRequest) -> crate::rpc::Call<SetAccountKeyResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetAccountKey", &request)
     }
     /// What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
@@ -13873,30 +14197,30 @@ impl crate::rpc::Mesh {
     /// worktrees' dependency folders, orphan worktrees, the Go cache over its cap, the audit cache, the bin/mesh leftovers. It
     /// never removes uncommitted or unpushed work, a live agent's files or an open run's. Answers what went and what stayed.
     pub fn run_housekeeping(&self, mut request: RunHousekeepingRequest) -> crate::rpc::Call<RunHousekeepingResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RunHousekeeping", &request)
     }
     /// Let a run go on past the quota reserve (`off`), hold it to it again (`on`), or read its state.
     pub fn set_reserve(&self, mut request: SetReserveRequest) -> crate::rpc::Call<SetReserveResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetReserve", &request)
     }
     /// Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
     /// its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
     pub fn clear_model_hold(&self, mut request: ClearModelHoldRequest) -> crate::rpc::Call<ClearModelHoldResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ClearModelHold", &request)
     }
     /// Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool is read,
     /// but a hold can still be set by hand). A device only.
     pub fn set_model_hold(&self, mut request: SetModelHoldRequest) -> crate::rpc::Call<SetModelHoldResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetModelHold", &request)
     }
     /// Hold a web chat app's quota at its limit (a courier saw the page say so, or its browser is not connected), or lift
     /// the hold. A courier holds only the site it drives; a root or a device may also lift one.
     pub fn hold_webapp(&self, mut request: HoldWebappRequest) -> crate::rpc::Call<HoldWebappResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("HoldWebapp", &request)
     }
     /// The web chat apps this host knows (`webapps.sites`): each one's recipe, whether it is on, its hold and its couriers.
@@ -13905,20 +14229,20 @@ impl crate::rpc::Mesh {
     }
     /// Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of a run, or of a repo with `repo`.
     pub fn set_mode(&self, mut request: SetModeRequest) -> crate::rpc::Call<SetModeResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetMode", &request)
     }
     /// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
     /// again; a round of reviewers is collected into one answers file and one message to you. A device asks only peers, in a
     /// run it names (`run`): the answer goes to that run's lead.
     pub fn ask(&self, mut request: AskRequest) -> crate::rpc::Call<AskResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("Ask", &request)
     }
     /// Record the judge's verdict on one reviewer's findings of a PR's newest round: the PR author's (a worker: its
     /// own newest round, never one the root asked) or the root's (which replaces it).
     pub fn record_verdict(&self, mut request: RecordVerdictRequest) -> crate::rpc::Call<RecordVerdictResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RecordVerdict", &request)
     }
     /// List the asks and review rounds of a run.
@@ -13938,46 +14262,46 @@ impl crate::rpc::Mesh {
     /// Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
     /// resolved commit. Declarative only: installing runs no plugin code.
     pub fn install_plugin(&self, mut request: InstallPluginRequest) -> crate::rpc::Call<InstallPluginResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("InstallPlugin", &request)
     }
     /// Remove an installed plugin and its content. Built-in plugins cannot be removed.
     pub fn remove_plugin(&self, mut request: RemovePluginRequest) -> crate::rpc::Call<RemovePluginResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RemovePlugin", &request)
     }
     /// Register a project as a peer: clone a URL (or use a clone that exists) and give it a worktree of its own.
     pub fn add_peer(&self, mut request: AddPeerRequest) -> crate::rpc::Call<AddPeerResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("AddPeer", &request)
     }
     /// Change what a peer, or a group of peers, is said to be for.
     pub fn edit_peer(&self, mut request: EditPeerRequest) -> crate::rpc::Call<EditPeerResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("EditPeer", &request)
     }
     /// Remove a peer from the registry and its worktree (and, if asked, the clone the daemon made).
     pub fn remove_peer(&self, mut request: RemovePeerRequest) -> crate::rpc::Call<RemovePeerResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RemovePeer", &request)
     }
     /// Register the peers of bin/mesh's peers.json (read only): the clone, group, about and upstream. A conversation of
     /// bin/mesh does not come across (a peer's asker is a fresh one each ask).
     pub fn import_peers(&self, mut request: ImportPeersRequest) -> crate::rpc::Call<ImportPeersResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ImportPeers", &request)
     }
     /// Schedules: a daemon-level record, kept across the runs it starts, that starts a run or a worker on a cron spec
     /// or on an event of this host, with its own run history. Only a device may manage one (a schedule is host policy,
     /// not a run's work); a schedule records its creator and stops when that device is revoked.
     pub fn create_schedule(&self, mut request: CreateScheduleRequest) -> crate::rpc::Call<CreateScheduleResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("CreateSchedule", &request)
     }
     /// Replace a schedule's fields (the whole schedule, not a merge). A change of trigger or target on an enabled cron
     /// recomputes its next fire from now.
     pub fn update_schedule(&self, mut request: UpdateScheduleRequest) -> crate::rpc::Call<UpdateScheduleResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("UpdateSchedule", &request)
     }
     /// Every schedule, enabled or not, newest first.
@@ -13992,23 +14316,23 @@ impl crate::rpc::Mesh {
     /// schedule and starts nothing by itself; a schedule's own caps (the rolling-day limit, the quota reserve) bound
     /// what a spam of reports can start.
     pub fn record_deploy(&self, mut request: RecordDeployRequest) -> crate::rpc::Call<RecordDeployResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RecordDeploy", &request)
     }
     /// Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
     /// not replayed).
     pub fn enable_schedule(&self, mut request: EnableScheduleRequest) -> crate::rpc::Call<EnableScheduleResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("EnableSchedule", &request)
     }
     /// Turn a schedule off. A fire already under way is not cancelled.
     pub fn disable_schedule(&self, mut request: DisableScheduleRequest) -> crate::rpc::Call<DisableScheduleResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DisableSchedule", &request)
     }
     /// Delete a schedule and its history. A fire already under way is not cancelled.
     pub fn delete_schedule(&self, mut request: DeleteScheduleRequest) -> crate::rpc::Call<DeleteScheduleResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DeleteSchedule", &request)
     }
     /// A schedule's run history, newest first.
@@ -14020,7 +14344,7 @@ impl crate::rpc::Mesh {
     /// A root's request is held for the user (a prompt the apps show, `permission_id`): the host is paired only once
     /// the user allows it, and the root is told the outcome in a message.
     pub fn add_host(&self, mut request: AddHostRequest) -> crate::rpc::Call<AddHostResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("AddHost", &request)
     }
     /// The hosts paired to this one, newest first, with the last ping's result. Any device may list them (the apps pick
@@ -14030,12 +14354,12 @@ impl crate::rpc::Mesh {
     }
     /// Forget a paired host and its token here. The other host keeps its own record of this one.
     pub fn remove_host(&self, mut request: RemoveHostRequest) -> crate::rpc::Call<RemoveHostResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RemoveHost", &request)
     }
     /// Hello on a paired host over its stored route: whether it answers, its version, and its clock next to this one's.
     pub fn ping_host(&self, mut request: PingHostRequest) -> crate::rpc::Call<PingHostResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("PingHost", &request)
     }
     /// The user's knowledge store (hosts and notes), kept on one home host: this host's own when `knowledge.home` is
@@ -14051,26 +14375,26 @@ impl crate::rpc::Mesh {
     /// Add or replace a host in the knowledge store (on the home host, through the link when it is another). A root or
     /// worker that may be told the store may write it, as an agent: the entry shows who, and it reads as data to others.
     pub fn set_knowledge_host(&self, mut request: SetKnowledgeHostRequest) -> crate::rpc::Call<SetKnowledgeHostResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetKnowledgeHost", &request)
     }
     /// Say whether a host of the knowledge store is the user's own or an organisation's, without touching the rest of its entry.
     pub fn set_knowledge_host_owner(&self, mut request: SetKnowledgeHostOwnerRequest) -> crate::rpc::Call<SetKnowledgeHostOwnerResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetKnowledgeHostOwner", &request)
     }
     pub fn delete_knowledge_host(&self, mut request: DeleteKnowledgeHostRequest) -> crate::rpc::Call<DeleteKnowledgeHostResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DeleteKnowledgeHost", &request)
     }
     /// Add or replace a note in the knowledge store. A root or worker that may be told the store may write it (see
     /// SetKnowledgeHost); an `audit-<host>` note is held to a smaller size.
     pub fn set_knowledge_note(&self, mut request: SetKnowledgeNoteRequest) -> crate::rpc::Call<SetKnowledgeNoteResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetKnowledgeNote", &request)
     }
     pub fn delete_knowledge_note(&self, mut request: DeleteKnowledgeNoteRequest) -> crate::rpc::Call<DeleteKnowledgeNoteResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DeleteKnowledgeNote", &request)
     }
     /// The versions of a host or note, newest first, each with its author and the lines it changed (a deleted entry's too).
@@ -14079,7 +14403,7 @@ impl crate::rpc::Mesh {
     }
     /// Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
     pub fn revert_knowledge(&self, mut request: RevertKnowledgeRequest) -> crate::rpc::Call<RevertKnowledgeResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RevertKnowledge", &request)
     }
     /// What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its
@@ -14094,7 +14418,7 @@ impl crate::rpc::Mesh {
     /// and an agent's change is told to the user. The `all` scope reaches every agent, free models and reviewers
     /// included: only how the user works goes there, never a host, address, private path, organisation or project fact.
     pub fn set_guidance(&self, mut request: SetGuidanceRequest) -> crate::rpc::Call<SetGuidanceResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetGuidance", &request)
     }
     /// The versions of a scope's guidance, newest first, each with its diff.
@@ -14103,13 +14427,13 @@ impl crate::rpc::Mesh {
     }
     /// Put a scope's guidance back to an earlier version, as a new version.
     pub fn revert_guidance(&self, mut request: RevertGuidanceRequest) -> crate::rpc::Call<RevertGuidanceResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RevertGuidance", &request)
     }
     /// Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
     /// (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
     pub fn scan_knowledge_file(&self, mut request: ScanKnowledgeFileRequest) -> crate::rpc::Call<ScanKnowledgeFileResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ScanKnowledgeFile", &request)
     }
     /// Look for issues in agent-mesh's own tracker before reporting a bug in agent-mesh (the daemon, `mesh`, the
@@ -14122,7 +14446,7 @@ impl crate::rpc::Mesh {
     /// comments on the matching report (by signature, or the `issue` given) or files a new one, under the user's `gh`
     /// login. Never blocks: an error or a skip is the answer, and the agent carries on.
     pub fn report_bug(&self, mut request: ReportBugRequest) -> crate::rpc::Call<ReportBugResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ReportBug", &request)
     }
     /// Look for a feature request already made in agent-mesh's own tracker, before asking for a feature agent-mesh lacks.
@@ -14134,13 +14458,13 @@ impl crate::rpc::Mesh {
     /// the issue from a fixed template labelled `enhancement`, and comments on the matching request (by signature, or the
     /// `issue` given) or files a new one, under the user's `gh` login. Never blocks: an error or a skip is the answer.
     pub fn request_feature(&self, mut request: RequestFeatureRequest) -> crate::rpc::Call<RequestFeatureResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RequestFeature", &request)
     }
     /// Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
     /// default. Only the host's own device may call it.
     pub fn set_host_owned(&self, mut request: SetHostOwnedRequest) -> crate::rpc::Call<SetHostOwnedResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetHostOwned", &request)
     }
     /// The user's secrets, kept encrypted on the home host and never returned to anyone: an agent that may be told of the
@@ -14152,17 +14476,17 @@ impl crate::rpc::Mesh {
     /// Store a secret's value on the home host (through the link when it is another host). `mesh secret set` is the
     /// way to give the value: it asks with no echo.
     pub fn set_secret(&self, mut request: SetSecretRequest) -> crate::rpc::Call<SetSecretResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetSecret", &request)
     }
     /// Delete a secret. Only a device of the home host.
     pub fn delete_secret(&self, mut request: DeleteSecretRequest) -> crate::rpc::Call<DeleteSecretResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DeleteSecret", &request)
     }
     /// Say what may use a secret: the programs, the environment, an ssh key's host. Only a device of the home host.
     pub fn set_secret_policy(&self, mut request: SetSecretPolicyRequest) -> crate::rpc::Call<SetSecretPolicyResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetSecretPolicy", &request)
     }
     /// A host's ssh key as its public half: `mesh ssh` serves it to `ssh` as an agent whose signatures come from SSHSign.
@@ -14185,14 +14509,14 @@ impl crate::rpc::Mesh {
     /// behind a linked owned host whose meshd forwards it; a run's lead in the trusted tier decides a released-code
     /// request of a secret that allows it (leases, read-only devices and every other agent are refused).
     pub fn decide_secret_use(&self, mut request: DecideSecretUseRequest) -> crate::rpc::Call<DecideSecretUseResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DecideSecretUse", &request)
     }
     /// Revoke an approved (program, host, dir) pair for a secret. Only a device of the home host. Policy edits also
     /// drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to
     /// drop a pair whose program was never in allow.
     pub fn revoke_secret_grant(&self, mut request: RevokeSecretGrantRequest) -> crate::rpc::Call<RevokeSecretGrantResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RevokeSecretGrant", &request)
     }
     /// The user's connected services (Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Todoist) that agents of every
@@ -14202,38 +14526,38 @@ impl crate::rpc::Mesh {
     }
     /// Start signing in to an account whose services agents may then use. Only the user's device.
     pub fn connect_connector(&self, mut request: ConnectConnectorRequest) -> crate::rpc::Call<ConnectConnectorResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ConnectConnector", &request)
     }
     /// Finish a sign-in whose browser runs on another machine, with the address it ended on.
     pub fn finish_connector(&self, mut request: FinishConnectorRequest) -> crate::rpc::Call<FinishConnectorResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("FinishConnector", &request)
     }
     /// Forget an account's sign-in and withdraw it at the service.
     pub fn disconnect_connector(&self, mut request: DisconnectConnectorRequest) -> crate::rpc::Call<DisconnectConnectorResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DisconnectConnector", &request)
     }
     /// Name an account of a connected service, so the user and agents can tell two apart.
     pub fn rename_connector_account(&self, mut request: RenameConnectorAccountRequest) -> crate::rpc::Call<RenameConnectorAccountResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RenameConnectorAccount", &request)
     }
     /// Say which projects' agents may use an account, and what they may do as it. Only the user's device.
     pub fn set_connector_access(&self, mut request: SetConnectorAccessRequest) -> crate::rpc::Call<SetConnectorAccessResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetConnectorAccess", &request)
     }
     /// Record that agents may do something in a connected service without asking. The user's device; or an agent the user
     /// said it to in its chat, quoting them (`--said`), when `connectors.agents_record` is on.
     pub fn allow_connector(&self, mut request: AllowConnectorRequest) -> crate::rpc::Call<AllowConnectorResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("AllowConnector", &request)
     }
     /// Take a permission back. The user's device any one; an agent only what it recorded itself.
     pub fn disallow_connector(&self, mut request: DisallowConnectorRequest) -> crate::rpc::Call<DisallowConnectorResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DisallowConnector", &request)
     }
     /// A connected service's tools: one line each, or one in full.
@@ -14252,13 +14576,13 @@ impl crate::rpc::Mesh {
     /// Approve or decline a waiting call. The user's device, or the lead of the agent's run when the user turned
     /// `connectors.leads_approve` on.
     pub fn decide_connector_request(&self, mut request: DecideConnectorRequestRequest) -> crate::rpc::Call<DecideConnectorRequestResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DecideConnectorRequest", &request)
     }
     /// Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
     /// `mesh ssh` still gets in when the home or its relay is down.
     pub fn add_break_glass(&self, mut request: AddBreakGlassRequest) -> crate::rpc::Call<AddBreakGlassResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("AddBreakGlass", &request)
     }
     /// The break-glass keys this host holds, never their private half.
@@ -14271,7 +14595,7 @@ impl crate::rpc::Mesh {
     }
     /// Remove a host's break-glass key from the host and from this host.
     pub fn remove_break_glass(&self, mut request: RemoveBreakGlassRequest) -> crate::rpc::Call<RemoveBreakGlassResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RemoveBreakGlass", &request)
     }
     /// Run a command as root on a knowledge host with its sudo password, which stays on the home host: the home's meshd
@@ -14281,7 +14605,7 @@ impl crate::rpc::Mesh {
     }
     /// On the home: end a lease at once. The host that minted it, or a device of the home.
     pub fn revoke_lease(&self, mut request: RevokeLeaseRequest) -> crate::rpc::Call<RevokeLeaseResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RevokeLease", &request)
     }
     /// On the home: the knowledge leases, live ones first.
@@ -14307,12 +14631,12 @@ impl crate::rpc::Mesh {
     /// anonymously, as the daemon does daily (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
     /// `send` it shows the exact payload and sends nothing.
     pub fn share_ratings(&self, mut request: ShareRatingsRequest) -> crate::rpc::Call<ShareRatingsResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ShareRatings", &request)
     }
     /// Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
     pub fn check_models(&self, mut request: CheckModelsRequest) -> crate::rpc::Call<CheckModelsResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("CheckModels", &request)
     }
     /// What a spawn of a kind and tier would run now: the model and effort, and the tier's chain with each model's
@@ -14331,7 +14655,7 @@ impl crate::rpc::Mesh {
     /// a CLI's headless one-shot mode, and the answer comes back as text, or as JSON checked against a schema
     /// (`mesh llm`; daemon README, "One-shot calls").
     pub fn complete(&self, mut request: CompleteRequest) -> crate::rpc::Call<CompleteResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("Complete", &request)
     }
     /// Hold a local engine's GPU for a program: once no turn or call is in flight on it, the daemon stops the engine
@@ -14339,12 +14663,12 @@ impl crate::rpc::Mesh {
     /// command it runs, or `pid`) and ends within one probe of it exiting, when its agent stops, or at its TTL; the
     /// agents and runs that waited for the engine are told when it is free. `check` only reads the engine's state.
     pub fn hold_local_engine(&self, mut request: HoldLocalEngineRequest) -> crate::rpc::Call<HoldLocalEngineResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("HoldLocalEngine", &request)
     }
     /// End a hold on a local engine: its holder, the run's lead, any lead once the holder's process is gone, or the user.
     pub fn release_local_engine(&self, mut request: ReleaseLocalEngineRequest) -> crate::rpc::Call<ReleaseLocalEngineResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ReleaseLocalEngine", &request)
     }
     /// What only one agent can use at a time (`shared.things`): who has each thing and who waits for it.
@@ -14354,12 +14678,12 @@ impl crate::rpc::Mesh {
     /// Take a turn on a shared thing. An agent needs this only to keep it longer than it uses it: its first command that
     /// reaches the thing takes the turn by itself. Taken by another, it puts the agent in line. The user has it at once.
     pub fn take_shared(&self, mut request: TakeSharedRequest) -> crate::rpc::Call<TakeSharedResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("TakeShared", &request)
     }
     /// End a turn on a shared thing (the holder, its run's lead or the user), or leave its line.
     pub fn free_shared(&self, mut request: FreeSharedRequest) -> crate::rpc::Call<FreeSharedResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("FreeShared", &request)
     }
     /// What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
@@ -14381,12 +14705,12 @@ impl crate::rpc::Mesh {
     /// Add cut tools, skills, plugins, MCP servers, `anthropic-skills`, or `claude.ai` connectors back to a lean
     /// Claude session by reopening the same conversation at its next idle.
     pub fn add_tools(&self, mut request: AddToolsRequest) -> crate::rpc::Call<AddToolsResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("AddTools", &request)
     }
     /// Answer a worker's pending permission prompt: allow it, or deny it with a reason the worker reads.
     pub fn decide_permission(&self, mut request: DecidePermissionRequest) -> crate::rpc::Call<DecidePermissionResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("DecidePermission", &request)
     }
     /// The permission prompts waiting for an answer: the caller's own agents' (a device: every run's).
@@ -14399,7 +14723,7 @@ impl crate::rpc::Mesh {
     }
     /// Create a run worktree with no agent in it (e.g. for integration), cleaned up when the run stops.
     pub fn create_worktree(&self, mut request: CreateWorktreeRequest) -> crate::rpc::Call<CreateWorktreeResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("CreateWorktree", &request)
     }
     /// The run's events and messages as a timeline (sends, nudges, alerts, swaps...).
@@ -14432,24 +14756,24 @@ impl crate::rpc::Mesh {
     /// changes, and, without `force`, while the branch has commits no remote branch has. A message to the agent or
     /// ResumeAgent brings it back: the worktree is made again from the branch.
     pub fn archive_agent(&self, mut request: ArchiveAgentRequest) -> crate::rpc::Call<ArchiveAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("ArchiveAgent", &request)
     }
     /// Open a path of an agent's worktree in the host's editor (the `editor.command` setting, run without a shell with the
     /// path as one argument). The host's own device only: it runs a program on the host's machine.
     pub fn open_in_editor(&self, mut request: OpenInEditorRequest) -> crate::rpc::Call<OpenInEditorResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("OpenInEditor", &request)
     }
     /// Turn the built-in Tailscale node on or off. Takes effect at the next start of meshd: when it runs under a service
     /// manager it restarts itself. The host's own device only.
     pub fn set_tailnet(&self, mut request: SetTailnetRequest) -> crate::rpc::Call<SetTailnetResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetTailnet", &request)
     }
     /// Re-ring an agent that has unread mail now, through the doorbell delivery path and draft guard.
     pub fn ring_agent(&self, mut request: RingAgentRequest) -> crate::rpc::Call<RingAgentResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("RingAgent", &request)
     }
     /// Install an agent CLI or git, or sign the user in to a CLI (their own login, the default account), with the vendor's
@@ -14460,7 +14784,7 @@ impl crate::rpc::Mesh {
     /// A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
     /// says what to do instead.
     pub fn open_setup_terminal(&self, mut request: OpenSetupTerminalRequest) -> crate::rpc::Call<OpenSetupTerminalResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("OpenSetupTerminal", &request)
     }
     /// Attach to a running agent's terminal, or reopen a stopped agent's conversation in your terminal outside any run.
@@ -14474,7 +14798,7 @@ impl crate::rpc::Mesh {
     /// reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
     /// unmanaged build never checks or installs, and says so.
     pub fn update_daemon(&self, mut request: UpdateDaemonRequest) -> crate::rpc::Call<UpdateDaemonResponse> {
-        request.meta.get_or_insert_with(crate::rpc::meta);
+        request.meta.get_or_insert_with(|| self.meta());
         self.unary("UpdateDaemon", &request)
     }
 }

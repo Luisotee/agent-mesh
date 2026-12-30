@@ -1,5 +1,8 @@
 package dev.agentmesh.android.net
 
+import dev.agentmesh.gen.agentmesh.v1.GetLocalMemoryRequest
+import dev.agentmesh.gen.agentmesh.v1.GetLocalMemoryResponse
+import dev.agentmesh.gen.agentmesh.v1.SetLocalMemoryRequest
 import dev.agentmesh.gen.agentmesh.v1.PermissionAnswer
 import com.connectrpc.Code
 import com.connectrpc.ConnectException
@@ -353,6 +356,12 @@ interface MeshApi {
     suspend fun listHosts(): List<Host> = emptyList()
     suspend fun setSetting(key: String, value: Value): Setting
     suspend fun resetSetting(key: String): Setting
+
+    /** What holds memory on the host's computer for its local models, and the question up about it. */
+    suspend fun localMemory(): GetLocalMemoryResponse = GetLocalMemoryResponse.getDefaultInstance()
+
+    /** The person's answer about it. */
+    suspend fun setLocalMemory(request: SetLocalMemoryRequest.Builder) {}
 
     /** Asks a released, service-managed host about a newer version ([check]) or installs it ([force] skips waiting for idle agents); meshd restarts itself. */
     suspend fun updateDaemon(check: Boolean = false, force: Boolean = false): UpdateDaemonResponse
@@ -805,6 +814,12 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun resetSetting(key: String): Setting =
         service.resetSetting(ResetSettingRequest.newBuilder().setMeta(newMeta()).setKey(key).build()).ok().setting
+
+    override suspend fun localMemory(): GetLocalMemoryResponse = service.getLocalMemory(GetLocalMemoryRequest.getDefaultInstance()).ok()
+
+    override suspend fun setLocalMemory(request: SetLocalMemoryRequest.Builder) {
+        service.setLocalMemory(request.setMeta(newMeta()).build()).ok()
+    }
 
     override suspend fun updateDaemon(check: Boolean, force: Boolean): UpdateDaemonResponse =
         service.updateDaemon(UpdateDaemonRequest.newBuilder().setMeta(newMeta()).setCheck(check).setForce(force).build()).ok()
