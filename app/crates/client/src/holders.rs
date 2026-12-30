@@ -4,7 +4,7 @@
 //! A host names only what this app itself listed. What is run to close or reopen it is written here and in
 //! `holders.ps1`: no text of a host goes into a command. The names of what runs stay between this computer and its host.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -45,6 +45,7 @@ struct Handle {
     #[serde(skip)]
     pids: Vec<u32>,
     #[serde(skip)]
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // X11 windows
     windows: Vec<u32>,
 }
 
@@ -309,7 +310,7 @@ mod os {
 
 #[cfg(target_os = "linux")]
 mod os {
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, HashSet};
     use std::fs;
     use std::os::unix::fs::MetadataExt as _;
     use std::process::Stdio;

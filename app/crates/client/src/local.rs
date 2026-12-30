@@ -415,6 +415,7 @@ pub(crate) struct Output {
 }
 
 impl Output {
+    #[cfg(target_os = "linux")]
     pub(crate) fn ok(&self) -> bool {
         self.ok
     }
