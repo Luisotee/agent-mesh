@@ -93,6 +93,9 @@ class Where(repo: String, group: String) {
     /** Another folder name for a clone or a new project; what was found stays on screen until the host has looked again. */
     fun rename(name: String) { ask = ask?.copy(name = name); checked = false }
 
+    /** A new project with no name and no message yet, so what the host would call it says nothing. */
+    var unwritten by mutableStateOf(false)
+
     /** Whether [found] is about [ask] as it is now. */
     var checked by mutableStateOf(false)
 }
@@ -104,6 +107,7 @@ fun FollowWhere(runtime: HostRuntime, where: Where, message: String) {
     val task = if (ask?.new == true && ask.name.isEmpty()) message.trim() else ""
     LaunchedEffect(runtime, ask, task) {
         if (ask == null) return@LaunchedEffect
+        where.unwritten = ask.new && ask.name.isEmpty() && task.isEmpty()
         where.checked = false
         if (where.found != null) delay(500)
         try {
@@ -144,9 +148,9 @@ fun WhereField(runtime: HostRuntime, where: Where, known: List<KnownProject>, en
                 else -> Tile(Lucide.Folder)
             }
             Column(Modifier.weight(1f)) {
-                val name = picked?.name ?: where.group.ifEmpty { where.repo.takeIf { it.isNotEmpty() }?.let(::repoName) } ?: place?.name?.ifEmpty { null } ?: ask?.let { it.name.ifEmpty { it.path.ifEmpty { it.url.ifEmpty { t("New project") } } } }
+                val name = picked?.name ?: where.group.ifEmpty { where.repo.takeIf { it.isNotEmpty() }?.let(::repoName) } ?: place?.name?.takeUnless { it.isEmpty() || where.unwritten && ask?.new == true } ?: ask?.let { it.name.ifEmpty { it.path.ifEmpty { it.url.ifEmpty { t("New project") } } } }
                 Text(name ?: if (reposOnly) t("Pick a project") else t("Pick or add a project"), style = MaterialTheme.typography.titleSmall, fontWeight = if (name == null) FontWeight.Normal else FontWeight.Bold, color = if (name == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val line = if (place != null) placeLine(place) else if (ask != null && where.error.isEmpty()) t("Checking") else if (picked == null) where.repo else ""
+                val line = if (place != null && ask?.new == true && where.unwritten) t("A new folder, named from your first message") else if (place != null) placeLine(place) else if (ask != null && where.error.isEmpty()) t("Checking") else if (picked == null) where.repo else ""
                 if (line.isNotEmpty()) Text(line, Modifier.testTag("where-line"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Lucide.ChevronDown, null, Modifier.size(18.dp).rotate(if (where.open) 180f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -254,7 +258,7 @@ private fun WhereNotes(where: Where, enabled: Boolean) {
         )
         if (ask.path.isEmpty()) OutlinedTextField(
             ask.name, { n -> where.rename(n) }, Modifier.fillMaxWidth().testTag("where-name"), enabled = enabled, singleLine = true, label = { Text(t("Folder name")) },
-            placeholder = { Text(place?.name.orEmpty()) }, shape = RoundedCornerShape(14.dp),
+            placeholder = { Text(if (where.unwritten && ask.new) t("From the task") else place?.name.orEmpty()) }, shape = RoundedCornerShape(14.dp),
         )
         if (found != null && found.hasFirstCommit()) FirstCommitNote(found)
     }

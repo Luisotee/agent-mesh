@@ -52,6 +52,7 @@
   "A machine you pair as your own shares your servers, notes and keys.": "내 컴퓨터로 페어링한 기기는 서버, 노트, 키를 함께 써요.",
   "A model id of {cli} that is not in the list.": "목록에 없는 {cli}의 모델 ID예요.",
   "A new agent there gets the transcript.": "그곳의 새 에이전트가 녹취록을 받아요.",
+  "A new folder, named from your first message": "첫 메시지를 바탕으로 이름을 정하는 새 폴더",
   "A project appears once a lead has worked in it.": "리드가 프로젝트에서 작업하면 여기에 표시돼요.",
   "A project named here or on another account uses only the accounts it is named on.": "여기나 다른 계정에 지정된 프로젝트는 지정된 계정만 사용해요.",
   "A quota reading counts as fresh for": "사용 한도 측정값 유효 시간",

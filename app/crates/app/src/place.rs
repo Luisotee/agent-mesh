@@ -319,7 +319,7 @@ impl Shell {
 
     fn pick_place(&mut self, host: String, place: Place, named: bool, run: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let name = (place.kind() == PlaceKind::New).then(|| {
-            let name = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Name")));
+            let name = cx.new(|cx| InputState::new(window, cx).placeholder(t!("From the task")));
             name.update(cx, |input, cx| input.set_value(place.name.clone(), window, cx));
             let typed = cx.subscribe_in(&name, window, |this, input, event, window, cx| {
                 let InputEvent::Change = event else { return };
@@ -374,6 +374,7 @@ impl Shell {
             self.whereto.pick = None;
             return;
         }
+        let unwritten = self.new_box_is_empty(cx);
         let Some(pick) = &mut self.whereto.pick else { return };
         pick.checking = false;
         pick.problem = answer.problem;
@@ -385,8 +386,9 @@ impl Shell {
             if pick.named {
                 pick.place.name = typed; // the folder's name is in the line under it
             } else {
-                let name = pick.place.name.clone();
-                input.clone().update(cx, |input, cx| input.set_value(name, window, cx));
+                // A hint, not the field's value: the name follows the message until one is typed here.
+                let name = if unwritten { t!("From the task").to_owned() } else { pick.place.name.clone() };
+                input.clone().update(cx, |input, cx| input.set_placeholder(name, window, cx));
             }
         }
     }
@@ -597,6 +599,7 @@ impl Shell {
                 _ if pick.checking && shown.is_empty() => t!("Checking").to_owned(),
                 PlaceKind::Remote if place.size > 50 << 20 => t!("Clones it to {folder} ({size}), then starts", folder = shown, size = size_words(place.size.unsigned_abs())),
                 PlaceKind::Remote => t!("Clones it to {folder}, then starts", folder = shown),
+                PlaceKind::New if !pick.named && self.new_box_is_empty(cx) => t!("A new folder, named from your first message").to_owned(),
                 PlaceKind::New => t!("Creates {folder}, then starts", folder = shown),
                 PlaceKind::Folder => t!("Not a git repo yet: makes its first commit, then starts").to_owned(),
                 _ if place.project => t!("Starts right away").to_owned(),

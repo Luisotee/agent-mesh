@@ -52,6 +52,7 @@
   "A machine you pair as your own shares your servers, notes and keys.": "自分のマシンとしてペアリングしたマシンは、あなたのサーバー、メモ、キーを共有します。",
   "A model id of {cli} that is not in the list.": "一覧にない {cli} のモデル ID です。",
   "A new agent there gets the transcript.": "そこの新しいエージェントに文字起こしが渡されます。",
+  "A new folder, named from your first message": "新しいフォルダー。名前は最初のメッセージから付けます",
   "A project appears once a lead has worked in it.": "プロジェクトは、リードがそこで作業すると表示されます。",
   "A project named here or on another account uses only the accounts it is named on.": "このアカウントや他のアカウントで指定されたプロジェクトは、指定されたアカウントだけを使います。",
   "A quota reading counts as fresh for": "利用枠の読み取り値を最新とみなす時間",

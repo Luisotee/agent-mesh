@@ -52,6 +52,7 @@
   "A machine you pair as your own shares your servers, notes and keys.": "你配對為自有的機器，會共用你的伺服器、筆記和金鑰。",
   "A model id of {cli} that is not in the list.": "清單中沒有的 {cli} 模型 ID。",
   "A new agent there gets the transcript.": "那裡的新代理程式會取得逐字稿。",
+  "A new folder, named from your first message": "新資料夾，依你的第一則訊息命名",
   "A project appears once a lead has worked in it.": "主導代理程式在專案中工作過後，該專案就會出現在這裡。",
   "A project named here or on another account uses only the accounts it is named on.": "在此處或其他帳號中指定的專案，只能使用指定它的帳號。",
   "A quota reading counts as fresh for": "用量讀數視為最新的時間",

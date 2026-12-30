@@ -52,6 +52,7 @@
   "A machine you pair as your own shares your servers, notes and keys.": "En dator som du parkopplar som din egen delar dina servrar, anteckningar och nycklar.",
   "A model id of {cli} that is not in the list.": "Ett modell-id för {cli} som inte finns i listan.",
   "A new agent there gets the transcript.": "En ny agent där får transkriptionen.",
+  "A new folder, named from your first message": "En ny mapp, namngiven efter ditt första meddelande",
   "A project appears once a lead has worked in it.": "Ett projekt visas när en huvudagent har arbetat i det.",
   "A project named here or on another account uses only the accounts it is named on.": "Ett projekt som anges här eller på ett annat konto använder bara de konton det anges på.",
   "A quota reading counts as fresh for": "En kvotavläsning räknas som aktuell i",

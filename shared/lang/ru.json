@@ -52,6 +52,7 @@
   "A machine you pair as your own shares your servers, notes and keys.": "Компьютер, подключённый как ваш собственный, получает общий доступ к вашим серверам, заметкам и ключам.",
   "A model id of {cli} that is not in the list.": "ID модели {cli}, которой нет в списке.",
   "A new agent there gets the transcript.": "Новый агент там получит расшифровку.",
+  "A new folder, named from your first message": "Новая папка с названием из вашего первого сообщения",
   "A project appears once a lead has worked in it.": "Проект появится, когда в нём поработает ведущий агент.",
   "A project named here or on another account uses only the accounts it is named on.": "Проект, указанный здесь или в другом аккаунте, использует только те аккаунты, в которых он указан.",
   "A quota reading counts as fresh for": "Показания квоты актуальны в течение",

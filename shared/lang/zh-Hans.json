@@ -52,6 +52,7 @@
   "A machine you pair as your own shares your servers, notes and keys.": "配对为你自有的机器会共享你的服务器、笔记和密钥。",
   "A model id of {cli} that is not in the list.": "输入列表中没有的 {cli} 模型 ID。",
   "A new agent there gets the transcript.": "那里的新智能体会收到转写文本。",
+  "A new folder, named from your first message": "新文件夹，按你的第一条消息命名",
   "A project appears once a lead has worked in it.": "主智能体在项目中工作过后，该项目就会显示在这里。",
   "A project named here or on another account uses only the accounts it is named on.": "在此账号或其他账号上指定过的项目，只使用指定了它的账号。",
   "A quota reading counts as fresh for": "限额读数的有效期",

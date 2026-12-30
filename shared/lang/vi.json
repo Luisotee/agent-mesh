@@ -52,6 +52,7 @@
   "A machine you pair as your own shares your servers, notes and keys.": "Máy bạn ghép nối là máy của riêng mình sẽ dùng chung máy chủ, ghi chú và khóa của bạn.",
   "A model id of {cli} that is not in the list.": "ID của một model {cli} không có trong danh sách.",
   "A new agent there gets the transcript.": "Một agent mới ở đó sẽ nhận bản chép lời.",
+  "A new folder, named from your first message": "Một thư mục mới, đặt tên theo tin nhắn đầu tiên của bạn",
   "A project appears once a lead has worked in it.": "Dự án sẽ xuất hiện khi đã có trưởng nhóm làm việc trong đó.",
   "A project named here or on another account uses only the accounts it is named on.": "Dự án được ghi tên ở đây hoặc ở tài khoản khác chỉ dùng những tài khoản có ghi tên nó.",
   "A quota reading counts as fresh for": "Số liệu hạn mức được coi là mới trong",

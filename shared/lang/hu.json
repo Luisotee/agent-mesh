@@ -52,6 +52,7 @@
   "A machine you pair as your own shares your servers, notes and keys.": "A sajátodként párosított gép osztozik a szervereiden, jegyzeteiden és kulcsaidon.",
   "A model id of {cli} that is not in the list.": "Egy {cli} modellazonosító, amely nincs a listában.",
   "A new agent there gets the transcript.": "Egy ott indított új ügynök kapja meg az átiratot.",
+  "A new folder, named from your first message": "Új mappa, a neve az első üzenetedből lesz",
   "A project appears once a lead has worked in it.": "Egy projekt akkor jelenik meg, ha egy vezető már dolgozott benne.",
   "A project named here or on another account uses only the accounts it is named on.": "Az itt vagy egy másik fióknál megnevezett projekt csak azokat a fiókokat használja, amelyeknél szerepel.",
   "A quota reading counts as fresh for": "A kvótaleolvasás ennyi ideig számít frissnek",
