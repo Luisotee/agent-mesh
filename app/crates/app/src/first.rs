@@ -305,7 +305,12 @@ impl Shell {
                 .px(px(16.))
                 .py(px(8.))
                 .bg(rail.need.opacity(0.16))
-                .child(div().flex_1().min_w_0().truncate().child(t!("Can't reach {host}: {error}", host = host.info().name, error = error)))
+                // This computer's own daemon: the transport's words tell nothing, and the button beside them looks and starts it.
+                .child(div().flex_1().min_w_0().truncate().child(if here && matches!(self.state().connection, Connection::Reconnecting { .. }) {
+                    t!("agent-mesh on this computer isn't answering. Press Check this computer to start it.").to_owned()
+                } else {
+                    t!("Can't reach {host}: {error}", host = host.info().name, error = error)
+                }))
                 .child(Button::new("retry-host").label(t!("Retry")).on_click(move |_, _, _| retry.retry()))
                 .when(here, |el| el.child(Button::new("check-here").label(t!("Check this computer")).on_click(cx.listener(|this, _, window, cx| this.check_computer(window, cx)))))
                 .into_any_element(),

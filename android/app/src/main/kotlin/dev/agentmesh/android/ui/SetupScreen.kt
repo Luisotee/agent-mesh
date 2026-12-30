@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -139,6 +140,11 @@ fun SetupScreen(runtime: HostRuntime, hostName: String, kind: String, step: Setu
                         Text(if (install && (signInNext || kind == GIT)) t("{name} is installed", "name" to name) else t("{name} is ready", "name" to name), style = MaterialTheme.typography.titleMedium)
                     }
                     if (signInNext) Button(onClick = onSignIn, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("setup-sign-in")) { Text(t("Sign in")) }
+                }
+                // PowerShell's first start on a new Windows leaves the terminal blank for a while.
+                if (!done && install && exit == null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(t("Installing. The terminal can stay blank for a minute at first."), style = MaterialTheme.typography.bodyMedium)
                 }
                 if (failed) {
                     Text(if (install) t("{name} is still not installed. The terminal says why.", "name" to name) else t("{name} is still not signed in. The terminal says why.", "name" to name), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
