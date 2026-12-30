@@ -4137,7 +4137,7 @@
   "The local engine {engine} is back": "Локальний рушій {engine} знову працює",
   "The local engine {engine} is free again": "Локальний рушій {engine} знову вільний",
   "The local engine {engine} is not answering": "Локальний рушій {engine} не відповідає",
-  "The local model it was first given did not load ({reason}), so {model} took it.": "Локальна модель, призначена спочатку, не завантажилася ({reason}), тож роботу взяла {model}.",
+  "The local model it was first given did not load ({reason}), so {model} took it.": "Локальна модель, призначена спочатку, не завантажилася ({reason}), тож роботу взяла модель {model}.",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "Керівник запуску перейшов із {cli}/{model} на {new}, тому що {why}. Новий керівник ({agent}) бере на себе цей запуск.",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "Мала модель постійно дає збій: {reason}. Перевірте `titles.model` у налаштуваннях.",
   "They wait because you are using it. When you are done, run {command}.": "Вони очікують, бо ви зараз використовуєте цей ресурс. Коли завершите, виконайте {command}.",

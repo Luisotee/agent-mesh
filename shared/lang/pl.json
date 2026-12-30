@@ -4237,7 +4237,7 @@
    "other": "Wykonano merge {n} PR-a. Lider jest bezczynny i w przebiegu nie zostało nic do zrobienia."
   },
   "{reason}. It goes on by itself once it can.": "{reason}. Praca sama ruszy dalej, gdy tylko będzie to możliwe.",
-  "{reason}. It goes on by itself once the model loads. To go on now, give it another model in its chat.": "{reason}. Praca sama ruszy dalej, gdy model się załaduje. Aby kontynuować teraz, wybierz inny model w jego czacie.",
+  "{reason}. It goes on by itself once the model loads. To go on now, give it another model in its chat.": "{reason}. Praca sama ruszy dalej, gdy model się załaduje. Aby kontynuować teraz, wybierz inny model w czacie agenta.",
   "{run} finished": "{run}: Zakończono",
   "{run} has no lead": "{run}: brak lidera",
   "{scope}: `mesh guidance log --scope {of}` shows the change, `mesh guidance revert` undoes it": "{scope}: `mesh guidance log --scope {of}` pokazuje zmianę, `mesh guidance revert` ją cofa",

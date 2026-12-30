@@ -4141,7 +4141,7 @@
   "The local engine {engine} is back": "Локальный движок {engine} снова работает",
   "The local engine {engine} is free again": "Локальный движок {engine} снова свободен",
   "The local engine {engine} is not answering": "Локальный движок {engine} не отвечает",
-  "The local model it was first given did not load ({reason}), so {model} took it.": "Локальная модель, назначенная сначала, не загрузилась ({reason}), поэтому работу взяла {model}.",
+  "The local model it was first given did not load ({reason}), so {model} took it.": "Локальная модель, назначенная сначала, не загрузилась ({reason}), поэтому работу взяла модель {model}.",
   "The run's lead moved from {cli}/{model} to {new} because {why}. The new lead ({agent}) takes over this run.": "Ведущий агент запуска переведён с {cli}/{model} на {new}, так как {why}. Новый ведущий агент ({agent}) берёт этот запуск на себя.",
   "The small model keeps failing: {reason}. Check `titles.model` in Settings.": "Малая модель постоянно даёт сбой: {reason}. Проверьте `titles.model` в настройках.",
   "They wait because you are using it. When you are done, run {command}.": "Они ждут, потому что вы используете этот ресурс. Когда закончите, выполните {command}.",
@@ -4239,7 +4239,7 @@
    "other": "Слито {n} PR. Ведущий агент простаивает, в запуске не осталось дел."
   },
   "{reason}. It goes on by itself once it can.": "{reason}. Работа продолжится сама, как только это станет возможно.",
-  "{reason}. It goes on by itself once the model loads. To go on now, give it another model in its chat.": "{reason}. Работа продолжится сама, когда модель загрузится. Чтобы продолжить сейчас, выберите другую модель в его чате.",
+  "{reason}. It goes on by itself once the model loads. To go on now, give it another model in its chat.": "{reason}. Работа продолжится сама, когда модель загрузится. Чтобы продолжить сейчас, выберите другую модель в чате агента.",
   "{run} finished": "{run}: завершён",
   "{run} has no lead": "{run}: нет ведущего",
   "{scope}: `mesh guidance log --scope {of}` shows the change, `mesh guidance revert` undoes it": "{scope}: `mesh guidance log --scope {of}` показывает изменение, `mesh guidance revert` отменяет его",
