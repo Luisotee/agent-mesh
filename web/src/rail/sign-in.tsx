@@ -79,7 +79,7 @@ function EnterCode({ initial, busy, onCode }: { initial?: string; busy: boolean;
   const [code, setCode] = useState(initial ?? '')
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => (e.preventDefault(), onCode(code))}>
-      <Field label={t("Code")} hint={t('From a signed-in device: Hosts, Show a code; or mesh pair-browser on the host. A full link works too.')}>
+      <Field label={t("Code")} hint={t('Get it from a computer or phone that already uses agent-mesh: open Hosts, its list of your computers, and choose to show a browser code. Or run mesh pair-browser on your computer. A full link works too.')}>
         <Input required autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} className="h-12 font-mono text-lg placeholder:text-base" />
       </Field>
       <Btn main type="submit" disabled={busy} className="h-11">{busy ? t('Signing in…') : t('Sign in')}</Btn>
@@ -123,7 +123,7 @@ function ShowCode({ relay, onLink, onError }: { relay: string; onLink: (link: st
     <div className="flex flex-col items-center gap-4">
       {code ? <QrCode text={code.link} label={t("This browser’s sign-in code")} className="size-[min(260px,70vw)] rounded-xl" /> : <Skeleton className="size-[min(260px,70vw)] rounded-xl" />}
       <p className="min-h-7 font-mono text-xl select-all">{code?.code}</p>
-      <p className="text-center text-sm text-muted-foreground">{t('On a signed-in device, open Hosts, then Enter its code, or scan this with the phone app. It works for 5 minutes.')}</p>
+      <p className="text-center text-sm text-muted-foreground">{t('On a computer or phone that already uses agent-mesh, open Hosts, its list of your computers, and enter this code, or scan this with the phone app. It works for 5 minutes.')}</p>
     </div>
   )
 }
