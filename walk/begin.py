@@ -22,12 +22,12 @@ def start(name, args, extra=None):
 
 start("remote", [sys.executable, os.path.join(HERE, "remote.py")], {"WALK_KEY": key.decode()})
 ssh = r"C:\Windows\System32\OpenSSH\ssh.exe" if WINDOWS else "ssh"
-# The tunnel's operator sees only what remote.py encrypts.
-log = start("tunnel", [ssh, "-T", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=20", "-R", "80:127.0.0.1:8765", "nokey@localhost.run"])
+# No account, 60 minutes. The tunnel's operator sees only what remote.py encrypts.
+log = start("tunnel", [ssh, "-T", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=20", "-p", "443", "-R", "0:127.0.0.1:8765", "a.pinggy.io"])
 for _ in range(60):
     time.sleep(1)
     said = open(log, "rb").read()
-    found = re.search(rb"https://[a-z0-9-]+\.lhr\.life", said)
+    found = re.search(rb"https://[a-z0-9-]+\.(?:run\.pinggy-free\.link|free\.pinggy\.(?:net|link|io|online))", said)
     if found:
         break
 else:
