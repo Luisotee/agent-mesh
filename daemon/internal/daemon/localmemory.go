@@ -16,7 +16,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
-	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/say"
@@ -237,8 +236,9 @@ func (d *Daemon) memoryList(ctx context.Context, wait time.Duration) []*v1.Memor
 
 func (d *Daemon) freeGPUNow(ctx context.Context) int64 { return freeGPUMiB(readHostGPUs(ctx)) }
 
-// memoryOrder has the app close or reopen one thing and waits for its word; false when it did not do it.
-func (d *Daemon) memoryOrder(ctx context.Context, o *v1.MemoryOrder) bool {
+// memoryOrder has the app close or reopen one thing and waits for its word. `unknown`: the app took the order and has not
+// said what came of it.
+func (d *Daemon) memoryOrder(ctx context.Context, o *v1.MemoryOrder) (done, unknown bool) {
 	m := d.memory()
 	delete(m.results, o.Key)
 	m.orders = append(m.orders, o)
@@ -246,21 +246,25 @@ func (d *Daemon) memoryOrder(ctx context.Context, o *v1.MemoryOrder) bool {
 	for {
 		if done, ok := m.results[o.Key]; ok {
 			m.mu.Unlock()
-			return done
+			return done, false
 		}
 		ch := m.changed
 		m.mu.Unlock()
 		select {
 		case <-ch:
 		case <-ctx.Done():
-			return false
+			end = nil
 		case <-end:
-			m = d.memory()
-			m.orders = slices.DeleteFunc(m.orders, func(q *v1.MemoryOrder) bool { return q == o })
-			m.mu.Unlock()
-			return false
+			end = nil
 		}
 		m.mu.Lock()
+		if end == nil {
+			n := len(m.orders)
+			m.orders = slices.DeleteFunc(m.orders, func(q *v1.MemoryOrder) bool { return q == o })
+			unknown = n == len(m.orders)
+			m.mu.Unlock()
+			return false, unknown
+		}
 	}
 }
 
@@ -271,7 +275,10 @@ func (d *Daemon) memoryClose(ctx context.Context, h *v1.MemoryHolder) bool {
 	m.program(h.Key, h.Name, h.Instruction).ClosedAt = d.now()
 	d.saveMemoryLocked(m)
 	m.mu.Unlock()
-	if !d.memoryOrder(ctx, &v1.MemoryOrder{Key: h.Key, Instruction: h.Instruction}) {
+	if done, unknown := d.memoryOrder(ctx, &v1.MemoryOrder{Key: h.Key, Instruction: h.Instruction}); !done {
+		if unknown {
+			return false // it may be closed: kept as closed, and the next list says whether it still runs
+		}
 		m = d.memory()
 		m.program(h.Key, "", "").ClosedAt = time.Time{}
 		d.saveMemoryLocked(m)
@@ -592,9 +599,6 @@ func (d *Daemon) gameDue(id string) {
 
 // SyncLocalMemory is the desktop app's call: its game, its list when asked for, and what came of its orders.
 func (d *Daemon) SyncLocalMemory(ctx context.Context, req *connect.Request[v1.SyncLocalMemoryRequest]) (*connect.Response[v1.SyncLocalMemoryResponse], error) {
-	if auth.ActorFrom(ctx) == nil {
-		return nil, denied("only a device reports what holds memory")
-	}
 	msg := req.Msg
 	now := d.now()
 	m := d.memory()
@@ -648,9 +652,6 @@ func (d *Daemon) SyncLocalMemory(ctx context.Context, req *connect.Request[v1.Sy
 
 // GetLocalMemory is the list the apps show: what holds memory, with the answers, what is closed now and the question up.
 func (d *Daemon) GetLocalMemory(ctx context.Context, _ *connect.Request[v1.GetLocalMemoryRequest]) (*connect.Response[v1.GetLocalMemoryResponse], error) {
-	if auth.ActorFrom(ctx) == nil {
-		return nil, denied("only a device sees what holds memory")
-	}
 	list := d.memoryList(ctx, memoryLook)
 	var engines []*v1.MemoryHolder
 	for _, v := range d.localViews() {
@@ -685,9 +686,6 @@ func (d *Daemon) GetLocalMemory(ctx context.Context, _ *connect.Request[v1.GetLo
 
 // SetLocalMemory takes the person's answer.
 func (d *Daemon) SetLocalMemory(ctx context.Context, req *connect.Request[v1.SetLocalMemoryRequest]) (*connect.Response[v1.SetLocalMemoryResponse], error) {
-	if auth.ActorFrom(ctx) == nil {
-		return nil, denied("only a device answers about memory")
-	}
 	out := connect.NewResponse(&v1.SetLocalMemoryResponse{})
 	m := d.memory()
 	defer m.mu.Unlock()

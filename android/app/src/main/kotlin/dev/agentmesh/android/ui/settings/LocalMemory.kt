@@ -55,10 +55,10 @@ fun LazyListScope.memoryItems(memory: GetLocalMemoryResponse, answer: (SetLocalM
         }
     }
     if (!memory.appHere) item(key = "memory-no-app") { Line(t("Only agent-mesh's own things are freed until the desktop app runs on that computer.")) }
-    val holders = memory.holdersList.filter { it.`class` != MemoryClass.MEMORY_CLASS_SYSTEM }
-        .sortedWith(compareBy<MemoryHolder>({ it.classValue }, { it.answer != MemoryAnswer.MEMORY_ANSWER_ALWAYS }).thenByDescending { it.gpuMib + it.ramMib })
+    val holders = memory.holdersList.filter { it.class_ != MemoryClass.MEMORY_CLASS_SYSTEM }
+        .sortedWith(compareBy<MemoryHolder>({ it.class_Value }, { it.answer != MemoryAnswer.MEMORY_ANSWER_ALWAYS }).thenByDescending { it.gpuMib + it.ramMib })
     holders.forEach { h -> item(key = "memory-${h.key}") { Holder(h, answer) } }
-    val system = memory.holdersList.filter { it.`class` == MemoryClass.MEMORY_CLASS_SYSTEM }.map { it.name }
+    val system = memory.holdersList.filter { it.class_ == MemoryClass.MEMORY_CLASS_SYSTEM }.map { it.name }
     if (system.isNotEmpty()) item(key = "memory-system") { Line(t("Never touched") + ": " + system.joinToString(", ")) }
     memory.gamesKeptList.forEach { game ->
         item(key = "memory-game-$game") {
@@ -98,14 +98,14 @@ private fun Holder(h: MemoryHolder, answer: (SetLocalMemoryRequest.Builder) -> U
             Text(h.name, style = MaterialTheme.typography.bodyLarge)
             val lines = listOfNotNull(
                 used(h).ifEmpty { null },
-                t("agent-mesh frees this by itself").takeIf { h.`class` == MemoryClass.MEMORY_CLASS_OWN },
-                if (h.`class` == MemoryClass.MEMORY_CLASS_PERSON) t("Only you can turn this off: {where}", "where" to h.where) else null,
+                t("agent-mesh frees this by itself").takeIf { h.class_ == MemoryClass.MEMORY_CLASS_OWN },
+                if (h.class_ == MemoryClass.MEMORY_CLASS_PERSON) t("Only you can turn this off: {where}", "where" to h.where) else null,
                 t("Closed to make room; it comes back when the model stops").takeIf { h.closed },
             )
             Text(lines.joinToString("\n"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (h.closed) Choice(t("Turn it back on")) { answer(SetLocalMemoryRequest.newBuilder().setReopen(h.key)) }
         }
-        if (h.`class` == MemoryClass.MEMORY_CLASS_PROGRAM) Box {
+        if (h.class_ == MemoryClass.MEMORY_CLASS_PROGRAM) Box {
             Choice(answerWord(h.answer)) { open = true }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 listOf(MemoryAnswer.MEMORY_ANSWER_ASK, MemoryAnswer.MEMORY_ANSWER_ALWAYS, MemoryAnswer.MEMORY_ANSWER_NEVER).forEach { a ->
