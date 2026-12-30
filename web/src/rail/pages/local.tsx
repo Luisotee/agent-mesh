@@ -11,6 +11,7 @@ import { jsonOf } from '@/prefs'
 import { IconButton } from '../parts/bits'
 import { Toggle } from '../parts/form'
 import { useLists } from '../use'
+import { LocalMemory } from './memory'
 import { Btn, Group, MenuButton, Nothing, Pick, Row, Section, Tag, useAct, useReadOnly } from './kit'
 import { en, t, tr } from '@/lang'
 
@@ -110,6 +111,7 @@ export function LocalModels({ host }: { host: HostRuntime }) {
           ))}
         </Group>
       </Section>
+      <LocalMemory key={host.info.id} host={host} />
     </>
   )
 }

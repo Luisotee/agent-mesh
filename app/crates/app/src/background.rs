@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::mem::take;
 use std::time::Duration;
 
+use agent_mesh_client::proto::{MemoryChoice, MemoryPromptChoice, MemoryPromptKind, SetLocalMemoryRequest, set_local_memory_request};
 use agent_mesh_client::{Chime, Client, Event, Events, Notice, PairingLink, bell};
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
@@ -140,8 +141,27 @@ impl Background {
         .detach();
         let me = cx.weak_entity();
         cx.on_system_notification_response(move |response, cx| {
-            let _ = me.update(cx, |this, cx| this.answered(&response.tag, cx));
+            let _ = me.update(cx, |this, cx| match &response.action_id {
+                Some(action) => this.chose(&response.tag, action),
+                None => this.answered(&response.tag, cx),
+            });
         });
+        // The window is closed to make room for a local model only while that leaves the app running.
+        let mut closes = client.window_closes();
+        cx.spawn(async move |this, cx| {
+            while closes.changed().await.is_ok() {
+                if this.update(cx, |this, cx| this.close_window(cx)).is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+        cx.spawn(async move |this, cx| {
+            while this.update(cx, |this, cx| this.client.set_window_closable(this.window.is_some() && this.stays(cx))).is_ok() {
+                cx.background_executor().timer(Duration::from_secs(10)).await;
+            }
+        })
+        .detach();
         let left = Left { drafts: client.store().get(DRAFTS).unwrap_or_default(), ..Left::default() };
         Self::start_tray(cx);
         Self {
@@ -239,6 +259,14 @@ impl Background {
         self.client.store().flush();
     }
 
+    fn close_window(&mut self, cx: &mut Context<Self>) {
+        if self.stays(cx)
+            && let Some((handle, _)) = &self.window
+        {
+            let _ = handle.update(cx, |_, window, _| window.remove_window());
+        }
+    }
+
     fn window_closed(&mut self, cx: &mut Context<Self>) {
         if self.opening || !cx.windows().is_empty() {
             return;
@@ -290,6 +318,11 @@ impl Background {
     }
 
     fn notify(&mut self, notice: Notice, cx: &mut Context<Self>) {
+        // A question about a local model's memory has buttons, which only the system's notification holds.
+        if notice.kind == "memory" || notice.kind == "game" {
+            self.ask_memory(notice, cx);
+            return;
+        }
         let tag = format!("{}:{}", notice.host, notice.tag);
         let target = Target { host: notice.host.clone(), agent: notice.agent.clone(), terminal: notice.terminal };
         // The app's own notification while its window is in front, else the system's: never both. The system's is silent,
@@ -319,6 +352,56 @@ impl Background {
             self.targets.insert(tag.clone(), target);
             cx.show_system_notification(SystemNotification { tag: tag.into(), title: notice.title.into(), body: notice.body.into(), actions: Vec::new() });
         }
+    }
+
+    /// Shows the question the host has up about a local model's memory, and takes it back once it is gone.
+    fn ask_memory(&mut self, notice: Notice, cx: &mut Context<Self>) {
+        let Some(host) = self.client.host(&notice.host) else { return };
+        if notice.sound {
+            self.client.chime(Chime::Needs);
+        }
+        let tag: SharedString = format!("{}:memory", notice.host).into();
+        self.targets.remove(tag.as_ref());
+        cx.spawn(async move |_, cx| {
+            let mut shown = String::new();
+            loop {
+                let Ok(memory) = host.api().get_local_memory(Default::default()).await else { break };
+                let Some(prompt) = memory.prompt.filter(|p| shown.is_empty() || p.id == shown) else { break };
+                if shown.is_empty() {
+                    shown = prompt.id.clone();
+                    let button = |choice: MemoryChoice, label: String| SystemNotificationAction { id: format!("{}:{}", choice as i32, prompt.id).into(), label: label.into() };
+                    let (title, actions) = if prompt.kind == MemoryPromptKind::Game as i32 {
+                        // GameMode says only that one runs, not which.
+                        let title = if prompt.game == "GameMode" { notice.title.clone() } else { t!("I see you're playing {game}", game = prompt.game) };
+                        (title, vec![button(MemoryChoice::Keep, t!("Keep it running").to_owned())])
+                    } else {
+                        let actions = vec![
+                            button(MemoryChoice::Close, t!("Close {name}", name = prompt.holder_name)),
+                            button(MemoryChoice::Move, t!("Move it now").to_owned()),
+                            button(MemoryChoice::Wait, t!("Wait for it").to_owned()),
+                        ];
+                        (agent_mesh_client::lang::tr(&notice.title).into_owned(), actions)
+                    };
+                    let body = agent_mesh_client::lang::tr(&notice.body).into_owned();
+                    cx.update(|cx| cx.show_system_notification(SystemNotification { tag: tag.clone(), title: title.into(), body: body.into(), actions }));
+                }
+                cx.background_executor().timer(Duration::from_secs(5)).await;
+            }
+            if !shown.is_empty() {
+                cx.update(|cx| cx.dismiss_system_notification(&tag).detach());
+            }
+        })
+        .detach();
+    }
+
+    /// A button of a notification: the answer to the host's question about memory.
+    fn chose(&self, tag: &str, action: &str) {
+        let Some((host, _)) = tag.rsplit_once(':') else { return };
+        let Some((choice, prompt_id)) = action.split_once(':') else { return };
+        let (Some(host), Ok(choice)) = (self.client.host(host), choice.parse()) else { return };
+        let set = set_local_memory_request::Set::Choice(MemoryPromptChoice { prompt_id: prompt_id.to_owned(), choice });
+        // The host drops an answer to a question that is gone.
+        drop(host.api().set_local_memory(SetLocalMemoryRequest { set: Some(set), ..Default::default() }));
     }
 
     /// After a while, shows a question again with its sound if it still waits and no device has seen it.
@@ -372,9 +455,13 @@ impl Background {
             t.terminal = !host.is_some_and(|s| s.permissions.iter().any(|p| p.for_user && p.agent_id == t.agent));
         }
         let update = tag == UPDATE;
+        let memory = tag.ends_with(":memory");
         let act = move |shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
             if update {
                 shell.open_screen(Screen::About, window, cx);
+            } else if memory {
+                shell.section = Some(crate::pages::LOCAL.to_owned());
+                shell.open_screen(Screen::Settings, window, cx);
             } else if let Some(target) = &target {
                 shell.follow(target, window, cx);
             }

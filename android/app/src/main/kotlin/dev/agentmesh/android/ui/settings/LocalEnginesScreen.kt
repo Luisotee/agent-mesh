@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,9 +42,12 @@ import dev.agentmesh.android.ui.VendorIcon
 import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.inScaffold
+import dev.agentmesh.gen.agentmesh.v1.GetLocalMemoryResponse
+import dev.agentmesh.gen.agentmesh.v1.SetLocalMemoryRequest
 import dev.agentmesh.gen.agentmesh.v1.LocalEngine
 import dev.agentmesh.gen.agentmesh.v1.LocalEngineState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -78,6 +82,34 @@ fun LocalEnginesScreen(runtime: HostRuntime, onBack: () -> Unit) {
     var busy by remember { mutableStateOf("") }
     var error by remember(runtime.hostId) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    // What holds memory there, read while the screen is open; a device that may only look is not told what runs.
+    var memory by remember(runtime.hostId) { mutableStateOf<GetLocalMemoryResponse?>(null) }
+    var reads by remember(runtime.hostId) { mutableStateOf(0) }
+    LaunchedEffect(runtime.hostId, canAct, reads) {
+        while (canAct) {
+            try {
+                memory = runtime.localMemory()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                memory = null
+            }
+            delay(5_000)
+        }
+    }
+    fun answer(request: SetLocalMemoryRequest.Builder) {
+        scope.launch {
+            error = ""
+            try {
+                runtime.setLocalMemory(request)
+                reads++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = say(e)
+            }
+        }
+    }
     fun write(name: String, key: String, value: kotlinx.serialization.json.JsonElement) {
         if (busy.isNotEmpty()) return
         busy = name
@@ -156,6 +188,7 @@ fun LocalEnginesScreen(runtime: HostRuntime, onBack: () -> Unit) {
                     }
                 }
             }
+            memory?.let { memoryItems(it, ::answer) }
             if (found.isNotEmpty()) item(key = "found") { SectionHeader(t("Found on this host")) }
             items(found, key = { "found-${it.name}" }) { e ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("engine-found-${e.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

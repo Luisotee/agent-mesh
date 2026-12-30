@@ -4,11 +4,12 @@
 use crate::parts::Tip as _;
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::time::Duration;
 
 use agent_mesh_client::json::to_value;
 use agent_mesh_client::lists::Project;
 use agent_mesh_client::models::cli_name;
-use agent_mesh_client::proto::{LocalEngine, LocalEngineState, ResetSettingRequest, SetSettingRequest, Setting};
+use agent_mesh_client::proto::{GetLocalMemoryResponse, LocalEngine, LocalEngineState, ResetSettingRequest, SetLocalMemoryRequest, SetSettingRequest, Setting};
 use agent_mesh_client::settings::{Control, PER_PROJECT, asks_on_reset, default_value, from_text, is_empty_value, is_secret_name, label, sections, to_text, value, value_preview};
 use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
@@ -34,7 +35,7 @@ const NOT_HERE: [&str; 1] = ["app.dock.new_agents"];
 /// The app's own, read from the first host: on another host's page it would do nothing.
 const FIRST_HOST_ONLY: &str = "app.tray.close_to_tray";
 /// The entry beside the schema's groups.
-const LOCAL: &str = en!("Local models");
+pub(crate) const LOCAL: &str = en!("Local models");
 /// The palette's second shortcut: the same thing as `app.keys.palette`, so it has no row of its own.
 const PALETTE_TOO: &str = "app.keys.search";
 
@@ -97,6 +98,8 @@ pub struct View {
     /// The shortcut waiting for its keys.
     recording: Option<String>,
     focus: FocusHandle,
+    /// What holds memory on the host's computer, read while Local engines is shown.
+    memory: kit::Load<GetLocalMemoryResponse>,
     _typed: Subscription,
 }
 
@@ -115,7 +118,25 @@ impl View {
         if group.is_empty() && !section.is_empty() {
             search.update(cx, |s, cx| s.set_value(section, window, cx));
         }
-        Self { spoken: lang::tag(), ctx, search, group, open: HashSet::new(), recording: None, focus: cx.focus_handle(), _typed: typed }
+        kit::every(window, cx, |_| Duration::from_secs(5), |this: &mut Self, _, cx| this.load_memory(cx));
+        let mut view = Self { spoken: lang::tag(), ctx, search, group, open: HashSet::new(), recording: None, focus: cx.focus_handle(), memory: kit::Load::default(), _typed: typed };
+        view.load_memory(cx);
+        view
+    }
+
+    fn load_memory(&mut self, cx: &mut Context<Self>) {
+        if self.group != LOCAL {
+            return;
+        }
+        let Some(host) = &self.ctx.host else { return };
+        let call = host.api().get_local_memory(Default::default());
+        kit::read(self, |view| &mut view.memory, call, cx);
+    }
+
+    fn set_memory(&mut self, set: agent_mesh_client::proto::set_local_memory_request::Set, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = &self.ctx.host else { return };
+        let call = host.api().set_local_memory(SetLocalMemoryRequest { set: Some(set), ..Default::default() });
+        kit::act(call, window, cx, |this, _, _, cx| this.load_memory(cx));
     }
 
     fn set(&self, key: &str, v: &Value, window: &mut Window, cx: &mut Context<Self>) {
@@ -613,7 +634,9 @@ impl View {
                 .into_any_element();
             engines.push(Row::new(IconName::House, t!("Default local model"), cx).action(pick).build(cx));
         }
-        vec![kit::section(tr(LOCAL).into_owned(), None, None, engines, cx), self.order(cx)]
+        let mut sections = vec![kit::section(tr(LOCAL).into_owned(), None, None, engines, cx), self.order(cx)];
+        sections.extend(super::memory::section(self.memory.value.as_ref(), Self::set_memory, cx));
+        sections
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -700,6 +723,7 @@ impl Render for View {
                 kit::entry(SharedString::from(format!("group-{name}")), icon, &tr(&name), on, cx)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.group = pick.clone();
+                        this.load_memory(cx);
                         this.search.clone().update(cx, |s, cx| s.set_value("", window, cx));
                         cx.notify();
                     }))

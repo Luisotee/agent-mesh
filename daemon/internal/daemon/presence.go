@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 )
 
 // While a person is at a computer (a desktop app or a browser says so, `SetPresence`), the pushes to the other devices
@@ -143,7 +144,8 @@ func (p *pusher) someoneElsewhere(device string) bool {
 
 // holds says whether a push to this device waits for now.
 func (p *pusher) holds(device string, pl pushPayload) bool {
-	return pl.Seq != 0 && pl.Kind != "test" && pl.Kind != pushKindCancel && p.someoneElsewhere(device)
+	// A game's warning goes to the phone at once: a full-screen game may hide the computer's own.
+	return pl.Seq != 0 && pl.Kind != "test" && pl.Kind != pushKindCancel && pl.Kind != notice.Game && p.someoneElsewhere(device)
 }
 
 func (p *pusher) phoneWhenPresent() bool {

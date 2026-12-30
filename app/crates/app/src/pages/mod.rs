@@ -11,6 +11,7 @@ pub(crate) mod hosts;
 pub mod kit;
 mod knowledge;
 mod lead;
+mod memory;
 pub(crate) use lead::hand_over;
 mod plugins;
 mod project_settings;
@@ -19,6 +20,7 @@ mod recording;
 mod secrets;
 mod services;
 mod settings;
+pub(crate) use settings::LOCAL;
 mod shell;
 
 pub use about::follow_updates;

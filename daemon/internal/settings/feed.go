@@ -32,6 +32,9 @@ type FeedDoc struct {
 	// its routes (one invoke id per CLI). A format-1 daemon that does not know it ignores the field, so
 	// `format` stays 1.
 	Models map[string]CatalogModel `json:"models,omitempty"`
+	// MemoryOff names built-in instructions for making room for local models (the desktop app's, by id) that are
+	// switched off. The list can only switch them off: what an instruction does is written in the app.
+	MemoryOff []string `json:"memory_off,omitempty"`
 }
 
 // WorkKinds are the kinds of work that change or study code: what a model's breadth (how many jobs it fits)
@@ -1077,4 +1080,13 @@ func checkModelFacts(v any) (any, error) {
 		}
 	}
 	return v, nil
+}
+
+// EmbeddedMemoryOff is the built-in layer's `memory_off`.
+func EmbeddedMemoryOff() []string {
+	var doc FeedDoc
+	if json.Unmarshal(embeddedChains, &doc) != nil {
+		return nil
+	}
+	return doc.MemoryOff
 }
