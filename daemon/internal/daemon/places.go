@@ -208,7 +208,11 @@ func (d *Daemon) ListPlaces(ctx context.Context, req *connect.Request[v1.ListPla
 		return connect.NewResponse(&v1.ListPlacesResponse{Places: firstPlaces(matchPlaces(repos, q)), Problem: problem}), nil
 	}
 	if isPathQuery(q) {
-		return connect.NewResponse(&v1.ListPlacesResponse{Places: completePath(q)}), nil
+		out := &v1.ListPlacesResponse{Places: completePath(q)}
+		if full := filepath.Clean(expandHome(q)); len(out.Places) == 0 && !isDir(full) {
+			out.Problem = fmt.Sprintf("There is no folder %s", shownPath(full))
+		}
+		return connect.NewResponse(out), nil
 	}
 	repos, err := d.hostRepos(ctx)
 	if err != nil {
