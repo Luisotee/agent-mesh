@@ -69,7 +69,7 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
       <Failed why={error} />
       <details className="text-sm text-muted-foreground">
         <summary className="cursor-pointer coarse:py-3">{t('Relay')}</summary>
-        <div className="pt-2"><Field label={t("Relay address")} hint={t('The one your hosts use (meshd --relay-url).')}><Input value={relay} onChange={(e) => setRelay(e.target.value.trim())} autoCapitalize="none" spellCheck={false} /></Field></div>
+        <div className="pt-2"><Field label={t("Relay address")} hint={t('The relay your computer uses. Leave it unless you run your own.')}><Input value={relay} onChange={(e) => setRelay(e.target.value.trim())} autoCapitalize="none" spellCheck={false} /></Field></div>
       </details>
     </div>
   )

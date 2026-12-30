@@ -673,7 +673,7 @@ fn render_asked(call: &ToolCall, rail: &Rail) -> AnyElement {
         .border_1()
         .border_color(rail.line)
         .children(rows)
-        // A result in another shape says itself why there is no answer.
-        .when_some(call.result.as_ref().filter(|_| answers.is_empty()), |el, r| el.child(div().text_size(px(13.)).text_color(rail.muted).child(r.text.clone())))
+        // A result in another shape says itself why there is no answer; an error is written for the agent, not the user.
+        .when_some(call.result.as_ref().filter(|r| answers.is_empty() && !r.is_error), |el, r| el.child(div().text_size(px(13.)).text_color(rail.muted).child(r.text.clone())))
         .into_any_element()
 }

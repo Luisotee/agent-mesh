@@ -191,7 +191,8 @@ function Shown({ host, made }: { host: HostRuntime; made: Made }) {
     <div className="flex flex-col items-center gap-4">
       {made.link && <QrCode text={made.link} label={t('{title} as a QR code', { title: made.title })} className="size-[min(260px,70vw)] rounded-xl" />}
       {made.code && <p className="font-mono text-xl select-all">{made.code}</p>}
-      <div className="flex w-full min-w-0 items-center gap-2 rounded-[10px] bg-background py-1 pr-1 pl-3.5"><span className="min-w-0 flex-1 truncate font-mono text-[13px]">{copied}</span><CopyButton text={copied} of={made.link ? t('link') : t('code')} /></div>
+      {made.link && <p className="text-center text-sm text-muted-foreground">{t('Can’t scan it? Copy the link and send it to that device.')}</p>}
+      <CopyButton text={copied} of={made.link ? t('link') : t('code')} word={made.link ? t('Copy link') : t('Copy code')} />
       <p className="text-center text-sm text-muted-foreground tabular-nums">{t('Works once, for {time}. Whoever has it gets in.', { time: left >= 3600 ? t('{h} h {m} min', { h: Math.floor(left / 3600), m: Math.floor((left / 60) % 60) }) : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` })}</p>
     </div>
   )

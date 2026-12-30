@@ -179,7 +179,8 @@ function Asked({ call, waiting }: { call: ToolCall; waiting: boolean }) {
           <span><span className="block text-muted-foreground">{q.question}</span><span className="font-semibold">{answers.get(q.question) ?? (call.result ? t('Not answered') : t('No answer yet'))}</span></span>
         </p>
       ))}
-      {call.result && answers.size === 0 && <p className="text-sm text-muted-foreground">{call.result.text}</p>}
+      {/* A result in another shape says itself why there is no answer; an error is written for the agent, not the user. */}
+      {call.result && !call.result.isError && answers.size === 0 && <p className="text-sm text-muted-foreground">{call.result.text}</p>}
     </div>
   )
 }

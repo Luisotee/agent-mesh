@@ -45,7 +45,8 @@ object RelayDns : Dns {
  * listener"): a socket from here connects to [relayTcp] (`host:port`) wherever it is asked to connect, sends
  * `MESH2 <hostId>\n`, answers the relay's `CHAL` with `AUTH <mac>` (a proof of the token, never the token), waits for
  * `OK\n`, and only then is handed back, so OkHttp's TLS handshake runs on the
- * spliced stream to the host's own listener, end to end and pinned. Every connection OkHttp opens, a terminal's
+ * spliced stream to the host's own listener, end to end and pinned. Where a network blocks the raw port, the same
+ * bytes go through the relay's WebSocket on 443 ([RelayBridge]). Every connection OkHttp opens, a terminal's
  * WebSocket included, is a stream of its own at the relay and so goes through the preamble of its own.
  */
 class RelaySocketFactory(
@@ -75,7 +76,9 @@ private class RelaySocket(
         if (!isPreambleWord(hostId) || !isPreambleWord(word)) throw IOException(t("the host id or relay token holds characters the relay protocol can't carry"))
         val (host, port) = splitHostPort(relayTcp) ?: throw IOException(t("the relay address \"{address}\" isn't host:port", "address" to relayTcp))
         try {
-            super.connect(InetSocketAddress(host, port), timeout)
+            val bridge = if (rawPortBlocked(host, port)) RelayBridge.open(host, hostId) else null
+            super.connect(bridge?.address ?: InetSocketAddress(host, port), timeout)
+            bridge?.serve(localPort)
             tcpNoDelay = true
             soTimeout = answerTimeoutMs
             // MESH2 (docs/relay.md): the relay sends a nonce, we answer with an HMAC keyed by the token's hash, so the
@@ -90,6 +93,7 @@ private class RelaySocket(
             if (answer != "OK") throw refused(answer)
             soTimeout = 0
         } catch (e: IOException) {
+            if (e !is RelayRefused) forgetRawPort(host, port) // another network may have it now: ask again
             runCatching { close() }
             throw e
         }

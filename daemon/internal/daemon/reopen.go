@@ -2710,6 +2710,14 @@ func (d *Daemon) reopenAs(ctx context.Context, a *v1.Agent, cut bool) error {
 			}
 		}
 		d.lastRefusal(ctx, a) // a person's that nothing has read yet is kept
+		// OpenCode 2 takes up in its next process a turn its last one was killed in, one waiting to retry at a limit
+		// included, and the doorbell then has it answer again: the turn is ended first, as the user's own stop ends it.
+		if a.Kind == opencode.Kind {
+			if _, err := opencode.SendControl(ctx, d.agentEnv(a, ""), opencode.ControlCommand{Op: "interrupt"}); err != nil &&
+				!errors.Is(err, opencode.ErrControlNotReady) { // OpenCode 1 has no such channel, and resumes nothing
+				d.log.Warn("ending an OpenCode turn before its reopen", "agent", a.Name, "err", err)
+			}
+		}
 		if err := d.stopTerminal(ctx, a.TerminalId); err != nil {
 			return fmt.Errorf("stopping %s for its reopen: %w", a.Name, err)
 		}

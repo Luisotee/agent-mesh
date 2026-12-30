@@ -41,7 +41,7 @@ pub struct Local {
 fn fix_words(fix: LocalFix) -> (&'static str, &'static str) {
     match fix {
         LocalFix::Start => (t!("Start it"), t!("Starts agent-mesh on this computer.")),
-        LocalFix::Listen => (t!("Let Windows reach it"), t!("Adds a systemd drop-in so the daemon listens on a local port, and restarts it. Running agents keep their terminals.")),
+        LocalFix::Listen => (t!("Let Windows reach it"), t!("Has agent-mesh in WSL listen on a local port that Windows can reach, and restarts it. Running agents keep their terminals.")),
         LocalFix::Install => (t!("Install"), t!("Downloads the newest release, checks its signature and runs its installer.")),
     }
 }

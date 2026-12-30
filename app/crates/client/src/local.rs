@@ -638,7 +638,7 @@ async fn look_into(distro: String) -> LocalDaemon {
         } else {
             found(
                 LocalState::NotRunning,
-                t!("agent-mesh is installed in {distro} but its daemon isn't running, and this distro has no systemd to start it: run meshd by hand.", distro = distro),
+                t!("agent-mesh is installed in {distro} but its daemon isn't running, and this distro has no systemd to start it: start its program, meshd, by hand.", distro = distro),
                 &[],
                 &[],
             )
