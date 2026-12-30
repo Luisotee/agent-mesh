@@ -348,6 +348,9 @@ func storeTookOver(tx *store.Tx, a *v1.Agent, was, now string) error {
 		}
 	}
 	body += " Answer what the user wrote last, or go on exactly where you stopped. Say nothing about this change or this line."
+	if _, err := dropHello(tx, a); err != nil {
+		return err
+	}
 	unread, err := tx.Inbox(a.Id, false)
 	if err != nil {
 		return err
