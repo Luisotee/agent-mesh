@@ -12,7 +12,7 @@ start) # start windows|windows-arm|mac
   openssl genrsa -out "$dir/key" 3072 2>/dev/null; chmod 600 "$dir/key"
   openssl rsa -in "$dir/key" -pubout -out walk/key.pub 2>/dev/null
   git add walk .github/workflows/walk.yml && git commit -qm "walk on $2"
-  git push -q --force-with-lease origin HEAD:refs/heads/try/windows-walk
+  git push -q --force-with-lease origin HEAD:refs/heads/try/windows-walk 2>/dev/null
   sha=$(git rev-parse HEAD)
   for _ in $(seq 60); do
     sleep 10
@@ -22,7 +22,9 @@ start) # start windows|windows-arm|mac
     rm -rf "$dir/art"
     gh run download "$run" -n where -D "$dir/art" 2>/dev/null || continue
     openssl pkeyutl -decrypt -inkey "$dir/key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$dir/art/where.bin" -out "$dir/where"
-    chmod 600 "$dir/where"; echo "up: run $run"; exit 0
+    chmod 600 "$dir/where"
+    for _ in $(seq 12); do "$0" run 'echo up' >/dev/null 2>&1 && { echo "up: run $run"; exit 0; }; sleep 3; done # its name takes some seconds to be known
+    echo "the machine runs (run $run) but does not answer" >&2; exit 1
   done
   echo "no machine after 10 minutes" >&2; exit 1 ;;
 run) jq -n --arg c "$2" --argjson t "${3:-80}" '{kind:"run",cmd:$c,timeout:$t}' | post ;; # PowerShell on Windows, bash on a Mac
@@ -40,7 +42,7 @@ installer) # installer <version, or the path there of one that was put>: opens i
     if (-not (Test-Path \$f)) { throw 'no installer' }
     Set-Content \$f -Stream Zone.Identifier \"[ZoneTransfer]\`r\`nZoneId=3\"
     'signature: ' + (Get-AuthenticodeSignature \$f).Status
-    explorer.exe (Resolve-Path \$f)" ;;
+    explorer.exe (Resolve-Path \$f); Start-Sleep 6" ;;
 log) # the daemon's log, its state and the logon task
   "$0" run "Get-ScheduledTask agent-mesh -EA SilentlyContinue | % State; Get-Process meshd,mesh-term,agent-mesh -EA SilentlyContinue | % Name; & \$env:LOCALAPPDATA\\agent-mesh\\lib\\bin\\mesh.exe hello | Select-String relayState,relayError,version; Get-Content \$env:LOCALAPPDATA\\agent-mesh\\state\\meshd.log -Tail ${2:-40}" ;;
 put) # put <file here> <path there>, 6 MB at a time
