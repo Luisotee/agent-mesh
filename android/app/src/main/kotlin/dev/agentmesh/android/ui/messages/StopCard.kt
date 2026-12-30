@@ -125,7 +125,7 @@ fun StopCard(runtime: HostRuntime, agent: Agent, said: AgentStop?, canAct: Boole
                 val at = if (local) (if (s.goesOn) t("It goes on by itself once it can.") else "") else if (limited) whenOf(s) else ""
                 if (at.isNotEmpty()) Text(at, style = MaterialTheme.typography.bodyMedium)
                 if (none) Text(
-                    if (hasNext) t("No other model here has quota left. {model} is back first, at {time}.", "model" to nextName, "time" to timeOf(s.nextAt)) else t("No other model here can take over now."),
+                    if (hasNext && !local) t("No other model here has quota left. {model} is back first, at {time}.", "model" to nextName, "time" to timeOf(s.nextAt)) else t("No other model here can take over now."),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (!limited && !needs) Text(t("Its lead knows and deals with it."), style = MaterialTheme.typography.bodyMedium)

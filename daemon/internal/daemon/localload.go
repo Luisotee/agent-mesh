@@ -332,13 +332,13 @@ func (d *Daemon) loadOnRequest(ctx context.Context, v localView, model, except s
 	}
 	d.markLocalUse(v.name)
 	defer d.markLocalUse(v.name)
-	said := ""
+	said, failed := "", false
 	if v.llamaRouter {
-		said = d.loadOnRouter(ctx, v, served)
+		said, failed = d.loadOnRouter(ctx, v, served)
 	} else if s, err := askOneToken(ctx, v.spec, served, localWakeTimeout); err == nil {
 		said = s
 	}
-	if !loadErrorRE.MatchString(said) && !shortMemoryRE.MatchString(said) {
+	if !failed && !loadErrorRE.MatchString(said) && !shortMemoryRE.MatchString(said) {
 		return nil
 	}
 	f := d.noteModelFail(v.name, served, said, free)
@@ -347,31 +347,32 @@ func (d *Daemon) loadOnRequest(ctx context.Context, v localView, model, except s
 }
 
 // loadOnRouter asks a llama-server router to load a model and waits for the end of it: its `/models` says `loaded`, or
-// `failed` with the exit code of the server it started for the model.
-func (d *Daemon) loadOnRouter(ctx context.Context, v localView, served string) string {
+// `failed` with the exit code of the server it started for the model. failed is the router's own word that the load failed;
+// without it said is only what it answered to the request.
+func (d *Daemon) loadOnRouter(ctx context.Context, v localView, served string) (said string, failed bool) {
 	ctx, cancel := context.WithTimeout(ctx, localWakeTimeout)
 	defer cancel()
 	log := logBefore(v.spec)
 	raw, _ := json.Marshal(map[string]string{"model": served})
 	code, body, err := localPost(ctx, v.spec.Root()+"/models/load", raw)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	if code != http.StatusOK {
-		return engineErrorText(body) // already loading, say: only a load error counts (loadOnRequest)
+		return engineErrorText(body), false // already loading, say: only a load error counts (loadOnRequest)
 	}
 	for {
 		select {
 		case <-ctx.Done():
-			return ""
+			return "", false
 		case <-time.After(localWakePoll):
 		}
 		_, _, info := discoverEngine(ctx, v.spec, false)
 		if info.loaded[served] {
-			return ""
+			return "", false
 		}
 		if exit, failed := info.failed[served]; failed {
-			return orDefault(log.lastError(), fmt.Sprintf("the model failed to load (its server ended with exit code %d)", exit))
+			return orDefault(log.lastError(), fmt.Sprintf("the model failed to load (its server ended with exit code %d)", exit)), true
 		}
 	}
 }
@@ -565,6 +566,9 @@ func (d *Daemon) nextAtLimit(r store.Reader, a *v1.Agent, model, effort string) 
 		}
 		if allowed, _ := d.pickAllowed(r, a.Kind, rt.ID); !allowed {
 			continue
+		}
+		if _, _, err := d.localEngineFor(r, a, rt.ID); err != nil || d.freeModel(a.Kind, rt.ID) && d.freeOffAgent(r, a) != "" {
+			continue // only a LAN engine serves it, and this work stays on this machine
 		}
 		if best == "" || level > top || level == top && rt.ID < best {
 			best, top = rt.ID, level

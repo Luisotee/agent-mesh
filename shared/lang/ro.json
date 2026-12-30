@@ -2776,6 +2776,7 @@
   "Waiting: {detail}": "În așteptare: {detail}",
   "Waiting: {detail}, until {until}": "În așteptare: {detail}, până la {until}",
   "Waiting: {detail}, until {when}": "În așteptare: {detail}, până la {when}",
+  "Waits for its local model": "Își așteaptă modelul local",
   "Waits for its local model: {detail}": "Își așteaptă modelul local: {detail}",
   "Waits for the current lead · {why}": "Așteaptă coordonatorul actual · {why}",
   "Waits for the tailnet's admin": "Așteaptă administratorul tailnet-ului",

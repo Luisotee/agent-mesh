@@ -2761,6 +2761,7 @@
   "Waiting: {detail}": "Изчаква: {detail}",
   "Waiting: {detail}, until {until}": "Изчаква: {detail}, до {until}",
   "Waiting: {detail}, until {when}": "Изчаква: {detail}, до {when}",
+  "Waits for its local model": "Чака локалния си модел",
   "Waits for its local model: {detail}": "Чака локалния си модел: {detail}",
   "Waits for the current lead · {why}": "Изчаква текущия водещ агент · {why}",
   "Waits for the tailnet's admin": "Изчаква администратора на tailnet",

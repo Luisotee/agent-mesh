@@ -2761,6 +2761,7 @@
   "Waiting: {detail}": "Várakozik: {detail}",
   "Waiting: {detail}, until {until}": "Várakozik: {detail}, eddig: {until}",
   "Waiting: {detail}, until {when}": "Várakozik: {detail}, {when}-ig",
+  "Waits for its local model": "A helyi modelljére vár",
   "Waits for its local model: {detail}": "A helyi modelljére vár: {detail}",
   "Waits for the current lead · {why}": "A jelenlegi vezetőre vár · {why}",
   "Waits for the tailnet's admin": "A tailnet adminjára vár",

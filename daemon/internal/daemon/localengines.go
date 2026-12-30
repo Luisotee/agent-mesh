@@ -912,7 +912,9 @@ func (d *Daemon) localFailHold(a *v1.Agent, errText string) *adapterv1.RateLimit
 	}
 	_, v, ok := d.localSpec(a.Model)
 	if ok && v.up && loadErrorRE.MatchString(errText) {
-		// The server is up and could not load this model for the turn (Ollama, LM Studio, a router).
+		// The server is up and could not load this model for the turn (Ollama, LM Studio, a router). A turn that ran out of
+		// memory is no such proof: its prompt may have been too long. No GPU is read here, under a store write, so it is tried
+		// again by time; a launch reads it (loadOnRequest).
 		f := d.noteModelFail(v.name, d.servedOn(v, a.Model), errText, 0)
 		return localLoadHold(a.Model, f, d.now())
 	}
@@ -1128,7 +1130,7 @@ func (d *Daemon) noteEngineProbe(ctx context.Context, name string, p engineProbe
 	wasDown, wasTold := e.probed && !e.up, e.told
 	e.probed = true
 	save := false
-	if why == "" && e.loadFail != nil && p.nothingLoaded() {
+	if why == "" && e.loadFail != nil && p.nothingLoaded(e.served) != "" {
 		// Its last load failed and it answers with no model in memory: a server started again by its own supervisor, or in
 		// the moment before it ends. No proof that it can load now.
 		why = "it answers, with no model in memory"
@@ -1315,10 +1317,21 @@ type engineProbe struct {
 	refused       bool // nothing listens on its port
 }
 
-// nothingLoaded reports whether a server of one model answers and says the model is not in memory. One of several models
-// loads each at its first request (loadOnRequest).
-func (p engineProbe) nothingLoaded() bool {
-	return p.why == "" && p.hasLoadedInfo && len(p.loaded) == 0 && len(p.served) == 1
+// nothingLoaded is the one model of a server that answers and says the model is not in memory; "" otherwise. known is what
+// the server listed before, for an answer without its list. A server of several models loads each at its first request
+// (loadOnRequest).
+func (p engineProbe) nothingLoaded(known map[string]settings.LocalModel) string {
+	served := p.served
+	if len(served) == 0 {
+		served = known
+	}
+	if p.why != "" || !p.hasLoadedInfo || len(p.loaded) > 0 || len(served) != 1 {
+		return ""
+	}
+	for id := range served {
+		return id
+	}
+	return ""
 }
 
 // probeEngine reads an engine's health (up when it answers 200 and does not say its model is loading,
@@ -1650,7 +1663,9 @@ func (d *Daemon) startWakeFor(name, leaving string) chan struct{} {
 			var notRun *exec.Error
 			var noFile *os.PathError
 			if ctx.Err() == nil && !errors.As(err, &notRun) && !errors.As(err, &noFile) && !strings.Contains(err.Error(), wslInteropTimeout) {
-				d.recordStartFailureBesidePeers(name, runningPeers)
+				if le == nil || shortOfGPU(le.why) {
+					d.recordStartFailureBesidePeers(name, runningPeers)
+				}
 			}
 			if le != nil {
 				d.saveLocalServed()
@@ -1770,13 +1785,16 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 	}
 	failed := func(why string) error { return &loadErr{why: why, freeMiB: freeGPUMiB(beforeGPUs)} }
 	said := logBefore(spec)
-	// up settles a server that answers: done when its model is loaded, with an error when it can't be. Not done: look again.
+	// up settles a server that answers: done, and noted as up, when its model is loaded, with an error when it can't be. Not
+	// done: look again.
 	up := func(p engineProbe) (bool, error) {
-		if p.nothingLoaded() {
-			id := ""
-			for served := range p.served {
-				id = served
-			}
+		lr.mu.Lock()
+		id := ""
+		if e := lr.engines[name]; e != nil {
+			id = p.nothingLoaded(e.served)
+		}
+		lr.mu.Unlock()
+		if id != "" {
 			d.markLocalUse(name)
 			answer, err := askOneToken(ctx, spec, id, localWakeTimeout)
 			d.markLocalUse(name)
@@ -1795,6 +1813,7 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 			e.loadFail = nil
 		}
 		lr.mu.Unlock()
+		d.noteEngineProbe(ctx, name, p)
 		return true, nil
 	}
 	p := probeEngine(ctx, spec)
@@ -1802,7 +1821,6 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 		if done, err := up(p); err != nil {
 			return err
 		} else if done {
-			d.noteEngineProbe(ctx, name, probeEngine(ctx, spec))
 			return nil // up already (started by hand meanwhile)
 		}
 		p.why = localLoadingWhy // it answers, and its model is not ready: waited for, not started again
@@ -1860,7 +1878,6 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 				}
 				if done {
 					noteWakeDur()
-					d.noteEngineProbe(ctx, name, probeEngine(ctx, spec))
 					return "", nil
 				}
 				seen, p.why = true, "it answers, but not a request"
@@ -2700,7 +2717,7 @@ func (d *Daemon) saveLocalServed() {
 	lr.mu.Lock()
 	out := map[string]localServedRec{}
 	for name, e := range lr.engines {
-		if len(e.served) > 0 || e.vramMiB > 0 || len(e.excludes) > 0 || len(e.coexists) > 0 || e.startedByMesh || e.loadFail != nil {
+		if len(e.served) > 0 || e.vramMiB > 0 || len(e.excludes) > 0 || len(e.coexists) > 0 || e.startedByMesh || e.loadFail != nil || len(e.modelFails) > 0 {
 			out[name] = localServedRec{URL: e.spec.URL, Models: e.served, Slots: e.slots,
 				VRAMMiB: e.vramMiB, Excludes: slices.Clone(e.excludes), Coexists: slices.Clone(e.coexists), StartedByMesh: e.startedByMesh, Boot: bootID(),
 				LoadFail: e.loadFail, ModelFails: e.modelFails}

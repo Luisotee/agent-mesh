@@ -2762,6 +2762,7 @@
   "Waiting: {detail}": "Väntar: {detail}",
   "Waiting: {detail}, until {until}": "Väntar: {detail}, till {until}",
   "Waiting: {detail}, until {when}": "Väntar: {detail}, tills {when}",
+  "Waits for its local model": "Väntar på sin lokala modell",
   "Waits for its local model: {detail}": "Väntar på sin lokala modell: {detail}",
   "Waits for the current lead · {why}": "Väntar på nuvarande huvudagent · {why}",
   "Waits for the tailnet's admin": "Väntar på tailnetets administratör",

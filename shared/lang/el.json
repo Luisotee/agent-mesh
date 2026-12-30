@@ -2759,6 +2759,7 @@
   "Waiting: {detail}": "Σε αναμονή: {detail}",
   "Waiting: {detail}, until {until}": "Σε αναμονή: {detail}, έως {until}",
   "Waiting: {detail}, until {when}": "Αναμονή: {detail}, έως {when}",
+  "Waits for its local model": "Περιμένει το τοπικό του μοντέλο",
   "Waits for its local model: {detail}": "Περιμένει το τοπικό του μοντέλο: {detail}",
   "Waits for the current lead · {why}": "Περιμένει τον τρέχοντα επικεφαλής · {why}",
   "Waits for the tailnet's admin": "Αναμονή για τον διαχειριστή του tailnet",

@@ -2786,6 +2786,7 @@
   "Waiting: {detail}": "Очікує: {detail}",
   "Waiting: {detail}, until {until}": "Очікує: {detail}, до {until}",
   "Waiting: {detail}, until {when}": "Очікує: {detail}, до {when}",
+  "Waits for its local model": "Чекає на свою локальну модель",
   "Waits for its local model: {detail}": "Чекає на свою локальну модель: {detail}",
   "Waits for the current lead · {why}": "Очікує на поточного керівника · {why}",
   "Waits for the tailnet's admin": "Очікує на адміністратора tailnet",

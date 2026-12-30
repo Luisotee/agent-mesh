@@ -2761,6 +2761,7 @@
   "Waiting: {detail}": "Wachten: {detail}",
   "Waiting: {detail}, until {until}": "Wachten: {detail}, tot {until}",
   "Waiting: {detail}, until {when}": "Wachten: {detail}, tot {when}",
+  "Waits for its local model": "Wacht op zijn lokale model",
   "Waits for its local model: {detail}": "Wacht op zijn lokale model: {detail}",
   "Waits for the current lead · {why}": "Wacht op de huidige hoofdagent · {why}",
   "Waits for the tailnet's admin": "Wacht op de beheerder van het tailnet",

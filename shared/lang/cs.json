@@ -2776,6 +2776,7 @@
   "Waiting: {detail}": "Čeká: {detail}",
   "Waiting: {detail}, until {until}": "Čeká: {detail}, do {until}",
   "Waiting: {detail}, until {when}": "Čeká: {detail}, do {when}",
+  "Waits for its local model": "Čeká na svůj lokální model",
   "Waits for its local model: {detail}": "Čeká na svůj lokální model: {detail}",
   "Waits for the current lead · {why}": "Čeká na současného vedoucího agenta · {why}",
   "Waits for the tailnet's admin": "Čeká na správce tailnetu",

@@ -2749,6 +2749,7 @@
   "Waiting: {detail}": "Đang chờ: {detail}",
   "Waiting: {detail}, until {until}": "Đang chờ: {detail}, đến {until}",
   "Waiting: {detail}, until {when}": "Đang chờ: {detail}, đến {when}",
+  "Waits for its local model": "Đang chờ mô hình cục bộ",
   "Waits for its local model: {detail}": "Đang chờ mô hình cục bộ: {detail}",
   "Waits for the current lead · {why}": "Đang chờ trưởng nhóm hiện tại · {why}",
   "Waits for the tailnet's admin": "Đang chờ quản trị viên tailnet",

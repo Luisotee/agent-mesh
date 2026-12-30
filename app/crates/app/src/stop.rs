@@ -85,7 +85,7 @@ impl Shell {
         }
         if none {
             let line = match (&next, stop.next_at) {
-                (Some(model), Some(at)) => t!("No other model here has quota left. {model} is back first, at {time}.", model = model, time = short_time(millis(Some(at)))),
+                (Some(model), Some(at)) if !local => t!("No other model here has quota left. {model} is back first, at {time}.", model = model, time = short_time(millis(Some(at)))),
                 _ => t!("No other model here can take over now.").to_owned(),
             };
             lines.push((line, rail.fg));

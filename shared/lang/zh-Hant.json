@@ -2749,6 +2749,7 @@
   "Waiting: {detail}": "等待中：{detail}",
   "Waiting: {detail}, until {until}": "等待中：{detail}，直到 {until}",
   "Waiting: {detail}, until {when}": "等待中：{detail}，直到 {when}",
+  "Waits for its local model": "正在等待其本機模型",
   "Waits for its local model: {detail}": "正在等待其本機模型：{detail}",
   "Waits for the current lead · {why}": "等待目前的主導代理程式 · {why}",
   "Waits for the tailnet's admin": "等待 tailnet 管理員核准",

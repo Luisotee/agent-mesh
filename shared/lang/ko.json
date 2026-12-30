@@ -2747,6 +2747,7 @@
   "Waiting: {detail}": "대기 중: {detail}",
   "Waiting: {detail}, until {until}": "대기 중: {detail}, {until}까지",
   "Waiting: {detail}, until {when}": "대기 중: {detail}, {when}까지",
+  "Waits for its local model": "로컬 모델을 기다리는 중",
   "Waits for its local model: {detail}": "로컬 모델을 기다리는 중: {detail}",
   "Waits for the current lead · {why}": "현재 리드 응답 대기 · {why}",
   "Waits for the tailnet's admin": "tailnet 관리자 승인 대기 중",

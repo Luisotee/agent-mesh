@@ -2739,6 +2739,7 @@
   "Waiting: {detail}": "待機中: {detail}",
   "Waiting: {detail}, until {until}": "待機中: {detail}（{until}まで）",
   "Waiting: {detail}, until {when}": "待機中: {detail}（{when}まで）",
+  "Waits for its local model": "ローカルモデルを待っています",
   "Waits for its local model: {detail}": "ローカルモデルを待っています: {detail}",
   "Waits for the current lead · {why}": "現在のリードを待機中 · {why}",
   "Waits for the tailnet's admin": "tailnet 管理者の承認待ち",

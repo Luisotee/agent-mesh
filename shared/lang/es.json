@@ -2761,6 +2761,7 @@
   "Waiting: {detail}": "En espera: {detail}",
   "Waiting: {detail}, until {until}": "En espera: {detail}, hasta {until}",
   "Waiting: {detail}, until {when}": "En espera: {detail}, hasta {when}",
+  "Waits for its local model": "Espera su modelo local",
   "Waits for its local model: {detail}": "Espera su modelo local: {detail}",
   "Waits for the current lead · {why}": "Espera al líder actual · {why}",
   "Waits for the tailnet's admin": "Esperando al administrador de la tailnet",

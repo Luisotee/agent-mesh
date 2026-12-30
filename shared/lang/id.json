@@ -2746,6 +2746,7 @@
   "Waiting: {detail}": "Menunggu: {detail}",
   "Waiting: {detail}, until {until}": "Menunggu: {detail}, sampai {until}",
   "Waiting: {detail}, until {when}": "Menunggu: {detail}, hingga {when}",
+  "Waits for its local model": "Menunggu model lokalnya",
   "Waits for its local model: {detail}": "Menunggu model lokalnya: {detail}",
   "Waits for the current lead · {why}": "Menunggu pemimpin saat ini · {why}",
   "Waits for the tailnet's admin": "Menunggu admin tailnet",

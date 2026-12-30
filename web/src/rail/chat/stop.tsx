@@ -66,7 +66,7 @@ export function StopCard({ host, agent, readOnly }: { host: HostRuntime; agent: 
         {detail && <p className="text-[14px] break-words text-muted-foreground">{local ? detail : t('{cli} says: {text}', { cli: cliName(agent.kind), text: detail })}</p>}
         {limited && !local && when(s) && <p className="text-[14.5px]">{when(s)}</p>}
         {local && s?.goesOn && <p className="text-[14.5px]">{t('It goes on by itself once it can.')}</p>}
-        {none && <p className="text-[14.5px]">{next && s?.nextAt ? t('No other model here has quota left. {model} is back first, at {time}.', { model: next.name, time: shortTime(timestampMs(s.nextAt)) }) : t('No other model here can take over now.')}</p>}
+        {none && <p className="text-[14.5px]">{next && s?.nextAt && !local ? t('No other model here has quota left. {model} is back first, at {time}.', { model: next.name, time: shortTime(timestampMs(s.nextAt)) }) : t('No other model here can take over now.')}</p>}
         {!limited && s && !needs && <p className="text-[14.5px]">{t('Its lead knows and deals with it.')}</p>}
       </div>
       {!readOnly && (

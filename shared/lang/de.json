@@ -2763,6 +2763,7 @@
   "Waiting: {detail}": "Wartet: {detail}",
   "Waiting: {detail}, until {until}": "Wartet: {detail}, bis {until}",
   "Waiting: {detail}, until {when}": "Wartet: {detail}, bis {when}",
+  "Waits for its local model": "Wartet auf sein lokales Modell",
   "Waits for its local model: {detail}": "Wartet auf sein lokales Modell: {detail}",
   "Waits for the current lead · {why}": "Wartet auf den aktuellen Lead · {why}",
   "Waits for the tailnet's admin": "Wartet auf den Tailnet-Admin",

@@ -2762,6 +2762,7 @@
   "Waiting: {detail}": "Bekliyor: {detail}",
   "Waiting: {detail}, until {until}": "Bekliyor: {detail}, {until} kadar",
   "Waiting: {detail}, until {when}": "Bekliyor: {detail}, {when} kadar",
+  "Waits for its local model": "Yerel modelini bekliyor",
   "Waits for its local model: {detail}": "Yerel modelini bekliyor: {detail}",
   "Waits for the current lead · {why}": "Mevcut lideri bekliyor · {why}",
   "Waits for the tailnet's admin": "Tailnet yöneticisi bekleniyor",
