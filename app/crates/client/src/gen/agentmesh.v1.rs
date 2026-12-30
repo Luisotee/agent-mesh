@@ -14304,7 +14304,7 @@ impl crate::rpc::Mesh {
         self.unary("GetRatings", &request)
     }
     /// Share the rating evidence (counts per catalog model, CLI, job and level, nothing else) with agent-mesh's maintainers,
-    /// anonymously, as the daemon does weekly (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
+    /// anonymously, as the daemon does daily (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
     /// `send` it shows the exact payload and sends nothing.
     pub fn share_ratings(&self, mut request: ShareRatingsRequest) -> crate::rpc::Call<ShareRatingsResponse> {
         request.meta.get_or_insert_with(crate::rpc::meta);

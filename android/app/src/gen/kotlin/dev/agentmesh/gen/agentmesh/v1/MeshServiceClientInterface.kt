@@ -1204,7 +1204,7 @@ public interface MeshServiceClientInterface {
 
   /**
    *  Share the rating evidence (counts per catalog model, CLI, job and level, nothing else) with agent-mesh's maintainers,
-   *  anonymously, as the daemon does weekly (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
+   *  anonymously, as the daemon does daily (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
    *  `send` it shows the exact payload and sends nothing.
    */
   public suspend fun shareRatings(request: ShareRatingsRequest, headers: Headers = emptyMap()): ResponseMessage<ShareRatingsResponse>
