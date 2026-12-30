@@ -111,11 +111,13 @@ class Notifier(private val context: Context) {
                 val reply = androidx.core.app.RemoteInput.Builder(KEY_REPLY).setLabel(t("Your answer")).build()
                 b.addAction(NotificationCompat.Action.Builder(0, t("Reply"), action(nid, ACTION_REPLY, hostId, n.agentId, mutable = true)).addRemoteInput(reply).build())
             }
+            // Both end by themselves on the host: a button tapped later would answer a question asked since.
             NoticeKind.Memory -> {
+                b.setTimeoutAfter(5 * 60_000L)
                 b.addAction(0, t("Move it now"), action(nid, ACTION_MEMORY_MOVE, hostId, n.agentId, mutable = false))
                 b.addAction(0, t("Wait for it"), action(nid, ACTION_MEMORY_WAIT, hostId, n.agentId, mutable = false))
             }
-            NoticeKind.Game -> b.addAction(0, t("Keep it running"), action(nid, ACTION_MEMORY_KEEP, hostId, n.agentId, mutable = false))
+            NoticeKind.Game -> b.setTimeoutAfter(60_000L).addAction(0, t("Keep it running"), action(nid, ACTION_MEMORY_KEEP, hostId, n.agentId, mutable = false))
             else -> {}
         }
         notifySafely(tag(hostId), nid, b.build())

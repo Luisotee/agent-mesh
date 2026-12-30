@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tokio::time::sleep;
 
+use crate::hosts::HostKind;
 use crate::presence::Presence;
 use crate::proto::{MemoryClass, MemoryHolder, MemoryOrder, MemoryResult, SyncLocalMemoryRequest};
 use crate::store::Store;
@@ -68,8 +69,13 @@ pub(crate) async fn sync(presence: Arc<Presence>, store: Store, window: Arc<Wind
         let Some(hosts) = hosts() else { return };
         let mut again = false;
         for host in hosts {
-            // Only a host on this computer, with a model server of its own to make room for.
-            if !host.info().here || host.state().daemon.as_ref().is_none_or(|d| d.local_engines.is_empty()) {
+            // Only a host proven to run on this computer, with a model server of its own to make room for: it is told what
+            // runs here and may close it. This computer's own state dir, or a WSL distro whose certificate the app read in
+            // the distro. A loopback address alone proves nothing (a tunnel, or a link that goes on over a relay), and
+            // neither does what the host says of itself.
+            let state = host.state();
+            let own = state.distro.is_some() || host.info().here && host.info().kind == HostKind::StateDir;
+            if !own || state.daemon.as_ref().is_none_or(|d| d.local_engines.is_empty()) {
                 continue;
             }
             if !watching {

@@ -325,11 +325,18 @@ func (d *Daemon) stopIdleEngines(ctx context.Context, but string) {
 	}
 }
 
+// playing says whether a game runs that the model gives way to.
+func (d *Daemon) playing() bool {
+	m := d.memory()
+	defer m.mu.Unlock()
+	return m.game != "" && !m.gameKept && !slices.Contains(m.saved.Games, m.game)
+}
+
 // makeRoom tries to free the GPU memory a load was short of; true when the load is worth another try. It runs while the
 // engine counts as starting, so the work waiting for it waits here too.
 func (d *Daemon) makeRoom(ctx context.Context, engine string, le *loadErr) bool {
 	v, ok := d.engineView(engine)
-	if !ok || !v.spec.OnHost() || !shortOfGPU(le.why) || le.freeMiB <= 0 {
+	if !ok || !v.spec.OnHost() || !shortOfGPU(le.why) || le.freeMiB <= 0 || d.playing() {
 		return false
 	}
 	short := shortBy(le.why)
@@ -410,9 +417,12 @@ func (d *Daemon) askRoom(ctx context.Context, v localView, short, target int64, 
 	defer look.Stop()
 	for {
 		m = d.memory()
-		choice, ch := m.choice, m.changed
+		replaced, choice, ch := m.prompt.GetId() != p.Id, m.choice, m.changed
 		m.choice = v1.MemoryChoice_MEMORY_CHOICE_UNSPECIFIED
 		m.mu.Unlock()
+		if replaced {
+			return false // a game started: its warning is up instead
+		}
 		switch choice {
 		case v1.MemoryChoice_MEMORY_CHOICE_CLOSE:
 			n, enough := d.closeUntil(ctx, append(slices.Clone(auto), offer), target)
@@ -541,7 +551,7 @@ func (d *Daemon) noteGame(ctx context.Context, game string) {
 		case m.gameOff || m.gameKept || asking || slices.Contains(m.saved.Games, game):
 		case model == "":
 			m.gameOff, changed = true, true // nothing to warn about: it is just not started while the game runs
-		case m.prompt == nil:
+		default: // a question about room gives way to it
 			warn = strconv.FormatInt(now.UnixNano(), 36)
 			m.prompt = &v1.MemoryPrompt{Id: warn, Kind: v1.MemoryPromptKind_MEMORY_PROMPT_KIND_GAME, Game: game, Model: model, Deadline: timestamppb.New(now.Add(gameWarnFor))}
 			m.gameTimer = time.AfterFunc(gameWarnFor, func() { d.gameDue(warn) })
