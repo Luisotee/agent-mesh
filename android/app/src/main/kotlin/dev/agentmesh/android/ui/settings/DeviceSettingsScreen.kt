@@ -66,7 +66,7 @@ fun DeviceSettingsScreen(onBack: () -> Unit, hosts: HostActions) {
             }
             SettingsGroup(t("Language")) { LanguageSettings() }
             HiddenProjects()
-            SettingsGroup(t("About")) { AboutRow() }
+            SettingsGroup(t("About")) { AboutRow(); PrivacyRow() }
         }
     }
 }
@@ -92,6 +92,12 @@ private fun AboutRow() {
     val copy = t("Copy the version")
     val label = t("version")
     SettingRow("agent-mesh", version, Modifier.clickable(onClickLabel = copy) { copyToClipboard(context, "agent-mesh $version", label) }.testTag("about"))
+}
+
+@Composable
+private fun PrivacyRow() {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    PageRow(Lucide.Shield, t("Privacy policy"), Modifier.testTag("privacy")) { uri.openUri("https://agent-mesh.luisotee.com/privacy") }
 }
 
 @Composable

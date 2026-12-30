@@ -1053,7 +1053,7 @@ private fun CommandPopup(items: List<AgentCommand>, active: Int, onPick: (AgentC
  * press would otherwise be taken by the menu).
  */
 @Composable
-private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quote: ((String) -> Unit)?, whenSaid: String?, onBack: (() -> Unit)? = null, onSelect: () -> Unit) {
+private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quote: ((String) -> Unit)?, whenSaid: String?, onBack: (() -> Unit)? = null, onReport: (() -> Unit)? = null, onSelect: () -> Unit) {
     val context = LocalContext.current
     Menu(open, onDismiss) {
         if (whenSaid != null) Text(whenSaid, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("msg-when"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1061,6 +1061,7 @@ private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quot
         if (onBack != null) DropdownMenuItem(text = { Text(t("Go back to here")) }, onClick = { onDismiss(); onBack() }, modifier = Modifier.testTag("msg-go-back"))
         if (quote != null) DropdownMenuItem(text = { Text(t("Quote in reply")) }, onClick = { onDismiss(); quote(text) }, modifier = Modifier.testTag("msg-quote"))
         DropdownMenuItem(text = { Text(t("Select text")) }, onClick = { onDismiss(); onSelect() }, modifier = Modifier.testTag("msg-select"))
+        if (onReport != null) DropdownMenuItem(text = { Text(t("Report this reply")) }, onClick = { onDismiss(); onReport() }, modifier = Modifier.testTag("msg-report"))
     }
 }
 
@@ -1103,6 +1104,7 @@ private fun ChatBlock(
 ) {
     var menu by remember { mutableStateOf(false) }
     var select by remember { mutableStateOf(false) }
+    var report by rememberSaveable { mutableStateOf(false) }
     // When it was said, by this device's clock (the host's differs by `skewMs`); a long press shows it in full. Nothing for a block with no time.
     val said = block.at.takeIf { it > 0 }?.let { it - skewMs }
     val whenFull = said?.let { messageDateTime(it) }
@@ -1153,7 +1155,8 @@ private fun ChatBlock(
                     if (block.entry.truncated) Text(t("… cut here"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull) { select = true }
+            MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull, onReport = { report = true }) { select = true }
+            if (report) ReportDialog(block.entry.text) { report = false }
         }
         is Block.Asked -> AskedRow(block.call, waiting = block.call.result == null && block.call.toolUseId in waitingTools)
         // What a command the user typed printed (`/context`, `/usage`): the CLI's own words, not the model's.
