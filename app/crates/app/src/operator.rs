@@ -249,6 +249,8 @@ impl Shell {
                 })))
                 .into_any_element(),
         };
+        // Nor beside the questions of a first start: a message opens the Operator's chat, and they would not come back.
+        let alone = alone || self.welcome.is_some() && !self.operator_starting;
         v_flex().size_full().child(body).when(!alone, |el| el.child(h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).child(composer))).into_any_element()
     }
 
