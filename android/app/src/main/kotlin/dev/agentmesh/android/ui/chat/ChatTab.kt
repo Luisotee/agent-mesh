@@ -15,6 +15,7 @@ import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Rewind
 import dev.agentmesh.gen.agentmesh.v1.RewindWhat
 import dev.agentmesh.android.chat.Deed
+import dev.agentmesh.android.net.REPORT_MAX_CHARS
 import dev.agentmesh.android.ui.Menu
 import android.content.Context
 import android.net.Uri
@@ -484,7 +485,7 @@ fun ChatTab(
                             is Entry.Chat -> ChatBlock(
                                 e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null,
                                 // The task it started with is a message, no turn to go back to.
-                                onBack = if (canGoBack && !e.id.startsWith("msg:") && (e.block as? Block.User)?.entry?.midTurn != true) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt, onReport = { reporting = it },
+                                onBack = if (canGoBack && !e.id.startsWith("msg:") && (e.block as? Block.User)?.entry?.midTurn != true) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt, onReport = { reporting = it.take(REPORT_MAX_CHARS) },
                             )
                             is Entry.Answer -> AnswerLine(e.answer, if (e.answer.agentId == agentId) "" else runtime.state.value.agents[e.answer.agentId]?.let(::shortName) ?: e.answer.agentName)
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
