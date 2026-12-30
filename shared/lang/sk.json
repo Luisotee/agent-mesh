@@ -2811,6 +2811,7 @@
   "Waits: {reason}": "Čaká: {reason}",
   "Waits: {why}": "Čaká: {why}",
   "Warn live workers who change the same files": "Upozorniť aktívnych pracovných agentov, ktorí menia rovnaké súbory",
+  "Let a worker ask another run": "Povoliť workerovi opýtať sa iného runu",
   "Warn when the disk is this full (%)": "Upozorniť, keď je disk zaplnený na (%)",
   "Web chat apps": "Webové chat aplikácie",
   "Web chat apps agents may use": "Povolené webové chaty",

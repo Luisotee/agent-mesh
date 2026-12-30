@@ -2783,6 +2783,7 @@
   "Waits: {reason}": "Menunggu: {reason}",
   "Waits: {why}": "Menunggu: {why}",
   "Warn live workers who change the same files": "Peringatkan pekerja aktif yang mengubah file yang sama",
+  "Let a worker ask another run": "Izinkan worker bertanya ke run lain",
   "Warn when the disk is this full (%)": "Peringatkan saat disk terisi lebih dari (%)",
   "Web chat apps": "Aplikasi chat web",
   "Web chat apps agents may use": "Aplikasi obrolan web untuk agen",

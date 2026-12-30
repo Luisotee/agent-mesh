@@ -2812,6 +2812,7 @@
   "Waits: {reason}": "Așteaptă: {reason}",
   "Waits: {why}": "Așteaptă: {why}",
   "Warn live workers who change the same files": "Avertizare lucrători activi care modifică aceleași fișiere",
+  "Let a worker ask another run": "Permite unui worker să întrebe un alt run",
   "Warn when the disk is this full (%)": "Avertizați când discul este plin în proporție de (%)",
   "Web chat apps": "Aplicații de chat web",
   "Web chat apps agents may use": "Aplicații de chat web permise",

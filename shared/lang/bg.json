@@ -2798,6 +2798,7 @@
   "Waits: {reason}": "Изчаква: {reason}",
   "Waits: {why}": "Изчаква: {why}",
   "Warn live workers who change the same files": "Предупреждаване на работни агенти, променящи едни и същи файлове",
+  "Let a worker ask another run": "Позволи на worker да попита друг run",
   "Warn when the disk is this full (%)": "Предупреждение при запълване на диска (%)",
   "Web chat apps": "Уеб чат приложения",
   "Web chat apps agents may use": "Уеб чат приложения, достъпни за агентите",

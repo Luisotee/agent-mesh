@@ -2825,6 +2825,7 @@
   "Waits: {reason}": "Ожидает: {reason}",
   "Waits: {why}": "Ожидает: {why}",
   "Warn live workers who change the same files": "Предупреждать активных исполнителей, меняющих одни и те же файлы",
+  "Let a worker ask another run": "Разрешить воркеру задать вопрос другому запуску",
   "Warn when the disk is this full (%)": "Предупреждать при заполнении диска (%)",
   "Web chat apps": "Веб-чаты",
   "Web chat apps agents may use": "Веб-чаты, доступные агентам",

@@ -182,6 +182,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/TranscribeAudio
   /agentmesh.v1.MeshService/UpdateAccount
   /agentmesh.v1.MeshService/UpdateSchedule
+  /agentmesh.v1.MeshService/WhoKnows
   /agentmesh.v1.MeshService/WithdrawPrompt
 ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/AddBreakGlass
@@ -266,6 +267,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/SubscribeEvents
   /agentmesh.v1.MeshService/SwitchAgent
   /agentmesh.v1.MeshService/TakeShared
+  /agentmesh.v1.MeshService/WhoKnows
 ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/CheckConflicts
@@ -560,6 +562,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/UpdateAccount
   /agentmesh.v1.MeshService/UpdateDaemon
   /agentmesh.v1.MeshService/UpdateSchedule
+  /agentmesh.v1.MeshService/WhoKnows
   /agentmesh.v1.MeshService/WithdrawPrompt
   permission terminal.input
 ACTOR_CLASS_READ_ONLY_DEVICE
@@ -619,6 +622,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/SubscribeEvents
   /agentmesh.v1.MeshService/TestPush
   /agentmesh.v1.MeshService/UnregisterPush
+  /agentmesh.v1.MeshService/WhoKnows
 ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/AllowConnector
   /agentmesh.v1.MeshService/CallConnector

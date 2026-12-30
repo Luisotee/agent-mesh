@@ -2797,6 +2797,7 @@
   "Waits: {reason}": "Väntar: {reason}",
   "Waits: {why}": "Väntar: {why}",
   "Warn live workers who change the same files": "Varna aktiva underagenter som ändrar samma filer",
+  "Let a worker ask another run": "Låt en worker fråga en annan run",
   "Warn when the disk is this full (%)": "Varna när disken är så här full (%)",
   "Web chat apps": "Webbchattappar",
   "Web chat apps agents may use": "Webbchattappar som agenter får använda",

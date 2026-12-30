@@ -2783,6 +2783,7 @@
   "Waits: {reason}": "Đang chờ: {reason}",
   "Waits: {why}": "Phải chờ vì: {why}",
   "Warn live workers who change the same files": "Cảnh báo worker đang chạy cùng sửa một tệp",
+  "Let a worker ask another run": "Cho phép worker hỏi một run khác",
   "Warn when the disk is this full (%)": "Cảnh báo khi ổ đĩa đầy đến mức (%)",
   "Web chat apps": "Ứng dụng chat web",
   "Web chat apps agents may use": "Ứng dụng chat web agent được dùng",

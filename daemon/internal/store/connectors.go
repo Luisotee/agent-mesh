@@ -189,3 +189,16 @@ func (t *Tx) LogConnectorCall(who, account, service, tool, outcome, approvedBy s
 		nanos(t.now), who, account, service, tool, outcome, approvedBy)
 	return err
 }
+
+// HasConnectorCall reports whether any recorded connector call exists for who.
+func (r Reader) HasConnectorCall(who string) (bool, error) {
+	if who == "" {
+		return false, nil
+	}
+	var n int
+	err := r.q.QueryRowContext(r.ctx, `SELECT COUNT(1) FROM connector_calls WHERE who = ? LIMIT 1`, who).Scan(&n)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}

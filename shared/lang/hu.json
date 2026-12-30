@@ -2798,6 +2798,7 @@
   "Waits: {reason}": "Várakozik: {reason}",
   "Waits: {why}": "Várakozik: {why}",
   "Warn live workers who change the same files": "Figyelmeztesd az ugyanazokat a fájlokat módosító aktív dolgozókat",
+  "Let a worker ask another run": "Engedje, hogy egy worker kérdezzen egy másik runt",
   "Warn when the disk is this full (%)": "Figyelmeztetés, ha a lemez ennyire megtelt (%)",
   "Web chat apps": "Webes csevegőappok",
   "Web chat apps agents may use": "Használható webes chatappok",

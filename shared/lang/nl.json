@@ -2797,6 +2797,7 @@
   "Waits: {reason}": "Wacht: {reason}",
   "Waits: {why}": "Wacht: {why}",
   "Warn live workers who change the same files": "Actieve workers waarschuwen bij wijzigingen in dezelfde bestanden",
+  "Let a worker ask another run": "Een worker toestaan een vraag te stellen aan een andere run",
   "Warn when the disk is this full (%)": "Waarschuwen als de schijf zo vol is (%)",
   "Web chat apps": "Webchat-apps",
   "Web chat apps agents may use": "Webchat-apps die agents mogen gebruiken",

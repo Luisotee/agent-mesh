@@ -2783,6 +2783,7 @@
   "Waits: {reason}": "等待原因：{reason}",
   "Waits: {why}": "等待原因：{why}",
   "Warn live workers who change the same files": "工作代理程式修改相同檔案時發出警告",
+  "Let a worker ask another run": "允許 worker 向另一個 run 提問",
   "Warn when the disk is this full (%)": "磁碟使用達此比例時警告（%）",
   "Web chat apps": "網頁聊天應用程式",
   "Web chat apps agents may use": "代理程式可使用的網頁聊天應用程式",

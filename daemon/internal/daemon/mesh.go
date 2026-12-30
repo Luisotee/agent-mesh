@@ -1330,6 +1330,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			d.notify(nudged)
 		}
 	}
+	if !replayed && out.Message != nil && IsAgent(actor.Class) && out.Message.Type == v1.MessageType_MESSAGE_TYPE_QUESTION && actor.RunId != "" && out.Message.RunId != "" && actor.RunId != out.Message.RunId {
+		d.noteCrossRunQuestionStart(ctx, actor, out.Message)
+	}
 	if out.Message != nil && out.Message.Re != "" && (req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE ||
 		req.Msg.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
 		d.releaseHeldSoon(out.Message.RunId) // tasks held for the task this report answers
