@@ -1,12 +1,12 @@
-import { ExternalLink, Folder, Folders, ListTodo, Mail, Plug, Plus, type LucideIcon } from 'lucide-react'
+import { ChevronDown, ExternalLink, Folder, Folders, ListTodo, Mail, Plug, Plus, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { connectConnector, decideConnectorRequest, disconnectConnector, finishConnector, listConnectorRequests, listConnectors, listProjects, renameConnectorAccount, setConnectorAccess, setSetting } from '@/actions'
+import { connectConnector, decideConnectorRequest, disallowConnector, disconnectConnector, finishConnector, listConnectorRequests, listConnectors, listProjects, renameConnectorAccount, setConnectorAccess, setSetting } from '@/actions'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
 import { useApp } from '@/context'
 import { repoName } from '@/derive'
-import type { Connector, ConnectorAccess, ConnectorAccount, ConnectorRequest, ListConnectorsResponse } from '@/gen/agentmesh/v1/connectors_pb'
+import type { Connector, ConnectorAccess, ConnectorAccount, ConnectorPermission, ConnectorRequest, ListConnectorsResponse } from '@/gen/agentmesh/v1/connectors_pb'
 import type { HostRuntime } from '@/model'
 import { refusal } from '@/models'
 import { ask } from '../ask'
@@ -14,7 +14,7 @@ import { SwitchRow } from '../parts/form'
 import { useLists } from '../use'
 import { openForm, type FormField, type Values } from './form'
 import { Btn, Column, Exactly, Group, MenuButton, More, Nothing, Page, Problem, Row, RowsSkeleton, Section, Tag, useAct, usePageHost, useRead, useReadOnly, useUnreached } from './kit'
-import { t, tr } from '@/lang'
+import { dateLocale, t, tr } from '@/lang'
 
 const HOW_TO = 'https://github.com/Luisotee/agent-mesh/blob/main/docs/configuration.md#connected-services'
 /** The rule of every project that has none of its own. */
@@ -92,6 +92,7 @@ export function ServicesPage() {
               })}
             </div>
           )}
+          {!!value?.allowed.length && <Section name={t('Allowed without asking')} count={value.allowed.length}><Group>{value.allowed.map((p) => <Allowed key={p.id} host={host} p={p} title={value.connectors.find((c) => c.service === p.service)?.title ?? p.service} locked={locked} onDone={after} />)}</Group></Section>}
           {!!value?.accounts.length && <SwitchRow label={t("Use these instead of Claude’s own connectors")} note={t('Claude’s own don’t wait for your approval. Agents change at their next start.')} on={value.replaceClaude} disabled={locked || busy} onChange={(on) => act(() => setSetting(host.client, 'connectors.replace_claude', on).then(list.again))} />}
         </Column>
       )}
@@ -105,9 +106,15 @@ export function ServicesPage() {
 /** A call that waits: all of what it would do, as the host froze it. */
 function Waiting({ host, q, title, onDone }: { host: HostRuntime; q: ConnectorRequest; title: string; onDone: (note: string) => void }) {
   const { busy, act } = useAct()
-  const decide = (p: { decline?: boolean; forAgent?: boolean }) => act(() => decideConnectorRequest(host.client, { id: q.id, ...p }).then((r) => onDone(r.note)))
+  const decide = (p: { decline?: boolean; forAgent?: boolean; forProject?: boolean; forEveryProject?: boolean }) => act(() => decideConnectorRequest(host.client, { id: q.id, ...p }).then((r) => onDone(r.note)))
   const tool = q.tool.replace(/[_-]/g, ' ')
-  const what = q.account ? t('{service} as {account}: {tool}', { service: title, account: q.account, tool }) : `${title}: ${tool}`
+  // A card that asks to let agents record what the user allows in chat; it is no call.
+  const what = q.record ? t('Let {agent} remember this?', { agent: q.agentName }) : q.account ? t('{service} as {account}: {tool}', { service: title, account: q.account, tool }) : `${title}: ${tool}`
+  const always = [
+    { label: t('This agent, until it ends'), onSelect: () => decide({ forAgent: true }) },
+    ...(q.project ? [{ label: t('The project {name}', { name: q.project }), onSelect: () => decide({ forProject: true }) }] : []),
+    { label: t('Every project'), onSelect: () => decide({ forEveryProject: true }) },
+  ]
   return (
     <li className="flex flex-col gap-2.5 px-4 py-3.5 text-[15px]">
       <div className="flex gap-3.5">
@@ -121,10 +128,37 @@ function Waiting({ host, q, title, onDone }: { host: HostRuntime; q: ConnectorRe
       <div role="group" tabIndex={0} aria-label={t("What it would do")} className="max-h-72 overflow-y-auto rounded-[10px]"><Exactly>{q.preview}</Exactly></div>
       <div className="flex flex-wrap justify-end gap-1.5">
         <Btn disabled={busy} aria-label={t('Decline {what}', { what })} onClick={() => decide({ decline: true })}>{t('Decline')}</Btn>
-        {q.oneFile && <Btn disabled={busy} onClick={() => decide({ forAgent: true })}>{t('Allow edits to this file')}</Btn>}
-        <Btn main disabled={busy} aria-label={t('Approve {what}', { what })} onClick={() => decide({})}>{t('Approve once')}</Btn>
+        {!q.record && <MenuButton label={t('Always allow')} disabled={busy} entries={always} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:cursor-default disabled:opacity-45 coarse:h-11">{q.oneFile ? t('Always allow edits') : t('Always allow')}<ChevronDown aria-hidden className="size-4 text-muted-foreground" /></MenuButton>}
+        <Btn main disabled={busy} aria-label={t('Approve {what}', { what })} onClick={() => decide({})}>{q.record ? t('Turn on and allow') : t('Approve once')}</Btn>
       </div>
     </li>
+  )
+}
+
+/** What a permission covers, in words. */
+function covers(p: ConnectorPermission, service: string) {
+  const at = p.key.indexOf(':')
+  const kind = p.key.slice(0, at)
+  const id = p.key.slice(at + 1)
+  const name = p.title || id
+  if (kind === 'drive') return t('Edit the file “{name}”', { name })
+  if (kind === 'calendar') return t('Change events in the calendar {name}', { name })
+  if (kind === 'todoist') return t('Change the Todoist project “{name}”', { name })
+  if (kind === 'tool') return t('{service}: {tool}', { service, tool: id.slice(id.indexOf('/') + 1).replace(/[_-]/g, ' ') })
+  return t('Everything in {service}, sending and deleting included', { service })
+}
+
+/** One thing agents do without asking: whose it is, the user's words it came from, and taking it back. */
+function Allowed({ host, p, title, locked, onDone }: { host: HostRuntime; p: ConnectorPermission; title: string; locked: boolean; onDone: (note: string) => void }) {
+  const who = p.agentId ? t('Agent {name}, until it ends', { name: p.agentName }) : p.projectId === OTHERS ? t('Every project') : repoName(p.path)
+  const what = covers(p, title)
+  const remove = () => ask({ title: t('Take this permission back?'), text: `${who}: ${what}`, action: t('Remove'), danger: true, run: () => disallowConnector(host.client, p.id).then((r) => onDone(r.note)) })
+  return (
+    <Row
+      icon={p.agentId ? Plug : p.projectId === OTHERS ? Folders : Folder} name={what}
+      lines={[[who, p.account, p.createdAt && new Date(Number(p.createdAt.seconds) * 1000).toLocaleDateString()].filter(Boolean).join(' · '), p.said && `“${p.said}”`]}
+      actions={!locked && <More of={what} entries={[{ label: t('Remove'), destructive: true, onSelect: remove }]} />}
+    />
   )
 }
 

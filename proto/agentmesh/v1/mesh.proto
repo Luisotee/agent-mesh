@@ -2392,6 +2392,37 @@ service MeshService {
     };
   }
 
+  // Record that agents may do something in a connected service without asking. The user's device; or an agent the user
+  // said it to in its chat, quoting them (`--said`), when `connectors.agents_record` is on.
+  rpc AllowConnector(AllowConnectorRequest) returns (AllowConnectorResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      write: true
+      cli: "connector-allow"
+      summary: "Record that the user lets agents do something without asking (a file, an action or a whole service); an agent quotes the user's words with --said"
+    };
+  }
+
+  // Take a permission back. The user's device any one; an agent only what it recorded itself.
+  rpc DisallowConnector(DisallowConnectorRequest) returns (DisallowConnectorResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      write: true
+      cli: "connector-disallow"
+      summary: "Take back a permission to act without asking (`mesh connector` lists them)"
+    };
+  }
+
   // A connected service's tools: one line each, or one in full.
   rpc ListConnectorTools(ListConnectorToolsRequest) returns (ListConnectorToolsResponse) {
     option (action) = {

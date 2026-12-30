@@ -88,6 +88,96 @@ message ListConnectorsResponse {
   // The home's `connectors.replace_claude`: Claude agents start without Claude's own connector for a service connected
   // here.
   bool replace_claude = 4;
+  // What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+  repeated ConnectorPermission allowed = 5;
+}
+
+// A lasting permission of the user's: a call it covers runs without a yes. The user sees each one and can take it back.
+message ConnectorPermission {
+  string id = 1;
+  string service = 2;
+  // What it covers, one of: a thing (`drive:<id>`, `calendar:<id>`, `todoist:<project>`: editing what is in it), an
+  // action (`tool:<service>/<tool>`), or a whole service (`service:<service>`), sending and deleting included.
+  string key = 3;
+  // The thing's title, when `key` is a thing.
+  string title = 4;
+  // The account it is for: `work (me@example.com)`.
+  string account = 5;
+  string account_id = 6;
+  // Whose it is: one project (ConnectorAccess.project_id), `*` for every project, or empty for one agent.
+  string project_id = 7;
+  // The project's host and folder.
+  string host = 8;
+  string path = 9;
+  // The one agent it is for, until that agent ends.
+  string agent_id = 10;
+  string agent_name = 11;
+  // The message of the user's it was recorded from. Empty when the user picked it themselves.
+  string said = 12;
+  // Who recorded it: an agent's name, or the user's device.
+  string by = 13;
+  google.protobuf.Timestamp created_at = 14;
+  // Set between hosts only: the agent that recorded it (`<host>:<agent>`), which may take it back.
+  string by_agent = 15;
+}
+
+message AllowConnectorRequest {
+  RequestMeta meta = 1;
+  // A waiting call (`mesh connector requests`): allow what it needs from now on.
+  string request = 2;
+  string service = 3;
+  // One action. With neither `tool` nor `file`, everything in the service.
+  string tool = 4;
+  // One thing: a file's id or link, a calendar's id, or a Todoist project's id.
+  string file = 5;
+  // Which account: its name or address. Needed only when several can do it.
+  string account = 6;
+  // The project it is for, when it is not the calling agent's own.
+  string project = 7 [(path) = true, (repo_name) = true];
+  // For every project.
+  bool every_project = 8;
+  // For the calling agent only, until it ends.
+  bool this_agent = 9;
+  // The user's words that say so, quoted from their message. An agent must give them.
+  string said = 10;
+  // Set only by a linked host's meshd, which checked its caller: the user's device there, or the agent (its name and
+  // id), its project, the projects above it, and whether a lasting permission may apply to it at all.
+  string forwarded_device = 11;
+  string on_behalf_of = 12;
+  string agent_id = 13;
+  string project_path = 14;
+  repeated string above = 15;
+  bool never_unasked = 16;
+  // Set only by a linked host's meshd: the whole message of the user's that `said` was found in.
+  string words = 17;
+  // Set only by a linked host's meshd, with `forwarded_device`: the user said yes to the card that offers to turn
+  // `connectors.agents_record` on, or said no, so it is not offered again.
+  bool turn_on = 18;
+  bool keep_off = 19;
+}
+
+message AllowConnectorResponse {
+  // What was recorded, or what the user is asked about.
+  ConnectorPermission permission = 1;
+  // `connectors.agents_record` is off: nothing was recorded yet, and the user was asked (`request_id`).
+  bool asked = 2;
+  string request_id = 3;
+  string note = 4;
+  // Set between hosts only: the setting is off and the user has not said no.
+  bool off = 5;
+}
+
+message DisallowConnectorRequest {
+  RequestMeta meta = 1;
+  // The permission's id (`mesh connector`).
+  string id = 2;
+  // Set only by a linked host's meshd.
+  string forwarded_device = 3;
+  string agent_id = 4;
+}
+
+message DisallowConnectorResponse {
+  string note = 1;
 }
 
 message ConnectConnectorRequest {
@@ -288,6 +378,9 @@ message CallConnectorResponse {
   string account = 8;
   // Set between hosts only: mail went out on the user's rule for the project, and the user is told.
   bool rule_ran = 9;
+  // Set between hosts only: the call ran on a lasting permission for its action or its whole service, which the app's
+  // list of what happened notes.
+  bool allowed_ran = 10;
 }
 
 // Why a call waits and exactly what the user is asked to approve.
@@ -300,6 +393,8 @@ message ConnectorHold {
   string resource = 4;
   // The account it would act as, frozen for the approval.
   string account_id = 5;
+  // The title of `resource`, when it has one.
+  string resource_title = 6;
 }
 
 // A call that waits for the user on the host the agent runs on.
@@ -321,6 +416,13 @@ message ConnectorRequest {
   // The account it acts as: `work (me@example.com)`.
   string account = 13;
   string account_id = 14;
+  // The title of the shared thing it changes (`one_file`).
+  string resource_title = 15;
+  // The calling agent's project, by its folder's name.
+  string project = 16;
+  // Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+  // turns the setting on and records this; declining keeps it off and the user is not asked again.
+  ConnectorPermission record = 17;
 }
 
 message ListConnectorRequestsRequest {}
@@ -335,8 +437,11 @@ message DecideConnectorRequestRequest {
   string id = 2;
   // Decline it: nothing runs.
   bool decline = 3;
-  // For a change to one shared file: also let this agent keep changing that file until it ends.
+  // Also let this agent do this without asking until it ends: keep changing the shared thing, or else use this action.
   bool for_agent = 4;
+  // The same for every agent of its project, and for those of every project. Only the user's device.
+  bool for_project = 5;
+  bool for_every_project = 6;
 }
 
 message DecideConnectorRequestResponse {

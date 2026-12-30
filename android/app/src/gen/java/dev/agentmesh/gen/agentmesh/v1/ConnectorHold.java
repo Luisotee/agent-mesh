@@ -24,6 +24,7 @@ public  final class ConnectorHold extends
     fingerprint_ = "";
     resource_ = "";
     accountId_ = "";
+    resourceTitle_ = "";
   }
   public static final int WHY_FIELD_NUMBER = 1;
   private java.lang.String why_;
@@ -317,6 +318,73 @@ public  final class ConnectorHold extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     accountId_ = value.toStringUtf8();
+
+  }
+
+  public static final int RESOURCE_TITLE_FIELD_NUMBER = 6;
+  private java.lang.String resourceTitle_;
+  /**
+   * <pre>
+   * The title of `resource`, when it has one.
+   * </pre>
+   *
+   * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+   * @return The resourceTitle.
+   */
+  @java.lang.Override
+  public java.lang.String getResourceTitle() {
+    return resourceTitle_;
+  }
+  /**
+   * <pre>
+   * The title of `resource`, when it has one.
+   * </pre>
+   *
+   * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+   * @return The bytes for resourceTitle.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getResourceTitleBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(resourceTitle_);
+  }
+  /**
+   * <pre>
+   * The title of `resource`, when it has one.
+   * </pre>
+   *
+   * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+   * @param value The resourceTitle to set.
+   */
+  private void setResourceTitle(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    resourceTitle_ = value;
+  }
+  /**
+   * <pre>
+   * The title of `resource`, when it has one.
+   * </pre>
+   *
+   * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+   */
+  private void clearResourceTitle() {
+
+    resourceTitle_ = getDefaultInstance().getResourceTitle();
+  }
+  /**
+   * <pre>
+   * The title of `resource`, when it has one.
+   * </pre>
+   *
+   * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+   * @param value The bytes for resourceTitle to set.
+   */
+  private void setResourceTitleBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    resourceTitle_ = value.toStringUtf8();
 
   }
 
@@ -726,6 +794,75 @@ public  final class ConnectorHold extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The title of `resource`, when it has one.
+     * </pre>
+     *
+     * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+     * @return The resourceTitle.
+     */
+    @java.lang.Override
+    public java.lang.String getResourceTitle() {
+      return instance.getResourceTitle();
+    }
+    /**
+     * <pre>
+     * The title of `resource`, when it has one.
+     * </pre>
+     *
+     * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+     * @return The bytes for resourceTitle.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getResourceTitleBytes() {
+      return instance.getResourceTitleBytes();
+    }
+    /**
+     * <pre>
+     * The title of `resource`, when it has one.
+     * </pre>
+     *
+     * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+     * @param value The resourceTitle to set.
+     * @return This builder for chaining.
+     */
+    public Builder setResourceTitle(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setResourceTitle(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The title of `resource`, when it has one.
+     * </pre>
+     *
+     * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearResourceTitle() {
+      copyOnWrite();
+      instance.clearResourceTitle();
+      return this;
+    }
+    /**
+     * <pre>
+     * The title of `resource`, when it has one.
+     * </pre>
+     *
+     * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+     * @param value The bytes for resourceTitle to set.
+     * @return This builder for chaining.
+     */
+    public Builder setResourceTitleBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setResourceTitleBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ConnectorHold)
   }
   @java.lang.Override
@@ -747,10 +884,11 @@ public  final class ConnectorHold extends
             "fingerprint_",
             "resource_",
             "accountId_",
+            "resourceTitle_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\u0208";
+              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

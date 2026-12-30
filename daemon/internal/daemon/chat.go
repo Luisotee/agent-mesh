@@ -128,6 +128,7 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	if err != nil {
 		return nil, err
 	}
+	d.noteDaemonPrompt(ctx, actor, found.Id, text) // before it can reach the conversation
 	precondition := func(format string, args ...any) error {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(format, args...))
 	}

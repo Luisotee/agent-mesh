@@ -30,6 +30,8 @@ public  final class ConnectorRequest extends
     preview_ = "";
     account_ = "";
     accountId_ = "";
+    resourceTitle_ = "";
+    project_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -719,6 +721,212 @@ public  final class ConnectorRequest extends
     checkByteStringIsUtf8(value);
     accountId_ = value.toStringUtf8();
 
+  }
+
+  public static final int RESOURCE_TITLE_FIELD_NUMBER = 15;
+  private java.lang.String resourceTitle_;
+  /**
+   * <pre>
+   * The title of the shared thing it changes (`one_file`).
+   * </pre>
+   *
+   * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+   * @return The resourceTitle.
+   */
+  @java.lang.Override
+  public java.lang.String getResourceTitle() {
+    return resourceTitle_;
+  }
+  /**
+   * <pre>
+   * The title of the shared thing it changes (`one_file`).
+   * </pre>
+   *
+   * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+   * @return The bytes for resourceTitle.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getResourceTitleBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(resourceTitle_);
+  }
+  /**
+   * <pre>
+   * The title of the shared thing it changes (`one_file`).
+   * </pre>
+   *
+   * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+   * @param value The resourceTitle to set.
+   */
+  private void setResourceTitle(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    resourceTitle_ = value;
+  }
+  /**
+   * <pre>
+   * The title of the shared thing it changes (`one_file`).
+   * </pre>
+   *
+   * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+   */
+  private void clearResourceTitle() {
+
+    resourceTitle_ = getDefaultInstance().getResourceTitle();
+  }
+  /**
+   * <pre>
+   * The title of the shared thing it changes (`one_file`).
+   * </pre>
+   *
+   * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+   * @param value The bytes for resourceTitle to set.
+   */
+  private void setResourceTitleBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    resourceTitle_ = value.toStringUtf8();
+
+  }
+
+  public static final int PROJECT_FIELD_NUMBER = 16;
+  private java.lang.String project_;
+  /**
+   * <pre>
+   * The calling agent's project, by its folder's name.
+   * </pre>
+   *
+   * <code>string project = 16 [json_name = "project"];</code>
+   * @return The project.
+   */
+  @java.lang.Override
+  public java.lang.String getProject() {
+    return project_;
+  }
+  /**
+   * <pre>
+   * The calling agent's project, by its folder's name.
+   * </pre>
+   *
+   * <code>string project = 16 [json_name = "project"];</code>
+   * @return The bytes for project.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getProjectBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(project_);
+  }
+  /**
+   * <pre>
+   * The calling agent's project, by its folder's name.
+   * </pre>
+   *
+   * <code>string project = 16 [json_name = "project"];</code>
+   * @param value The project to set.
+   */
+  private void setProject(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    project_ = value;
+  }
+  /**
+   * <pre>
+   * The calling agent's project, by its folder's name.
+   * </pre>
+   *
+   * <code>string project = 16 [json_name = "project"];</code>
+   */
+  private void clearProject() {
+
+    project_ = getDefaultInstance().getProject();
+  }
+  /**
+   * <pre>
+   * The calling agent's project, by its folder's name.
+   * </pre>
+   *
+   * <code>string project = 16 [json_name = "project"];</code>
+   * @param value The bytes for project to set.
+   */
+  private void setProjectBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    project_ = value.toStringUtf8();
+
+  }
+
+  public static final int RECORD_FIELD_NUMBER = 17;
+  private dev.agentmesh.gen.agentmesh.v1.ConnectorPermission record_;
+  /**
+   * <pre>
+   * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+   * turns the setting on and records this; declining keeps it off and the user is not asked again.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+   */
+  @java.lang.Override
+  public boolean hasRecord() {
+    return ((bitField0_ & 0x00000004) != 0);
+  }
+  /**
+   * <pre>
+   * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+   * turns the setting on and records this; declining keeps it off and the user is not asked again.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ConnectorPermission getRecord() {
+    return record_ == null ? dev.agentmesh.gen.agentmesh.v1.ConnectorPermission.getDefaultInstance() : record_;
+  }
+  /**
+   * <pre>
+   * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+   * turns the setting on and records this; declining keeps it off and the user is not asked again.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+   */
+  private void setRecord(dev.agentmesh.gen.agentmesh.v1.ConnectorPermission value) {
+    java.util.Objects.requireNonNull(value);
+    record_ = value;
+    bitField0_ |= 0x00000004;
+  }
+  /**
+   * <pre>
+   * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+   * turns the setting on and records this; declining keeps it off and the user is not asked again.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeRecord(dev.agentmesh.gen.agentmesh.v1.ConnectorPermission value) {
+    java.util.Objects.requireNonNull(value);
+    if (record_ != null &&
+        record_ != dev.agentmesh.gen.agentmesh.v1.ConnectorPermission.getDefaultInstance()) {
+      record_ =
+        dev.agentmesh.gen.agentmesh.v1.ConnectorPermission.newBuilder(record_).mergeFrom(value).buildPartial();
+    } else {
+      record_ = value;
+    }
+    bitField0_ |= 0x00000004;
+  }
+  /**
+   * <pre>
+   * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+   * turns the setting on and records this; declining keeps it off and the user is not asked again.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+   */
+  private void clearRecord() {
+    record_ = null;
+    bitField0_ = (bitField0_ & ~0x00000004);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ConnectorRequest parseFrom(
@@ -1535,6 +1743,221 @@ public  final class ConnectorRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The title of the shared thing it changes (`one_file`).
+     * </pre>
+     *
+     * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+     * @return The resourceTitle.
+     */
+    @java.lang.Override
+    public java.lang.String getResourceTitle() {
+      return instance.getResourceTitle();
+    }
+    /**
+     * <pre>
+     * The title of the shared thing it changes (`one_file`).
+     * </pre>
+     *
+     * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+     * @return The bytes for resourceTitle.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getResourceTitleBytes() {
+      return instance.getResourceTitleBytes();
+    }
+    /**
+     * <pre>
+     * The title of the shared thing it changes (`one_file`).
+     * </pre>
+     *
+     * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+     * @param value The resourceTitle to set.
+     * @return This builder for chaining.
+     */
+    public Builder setResourceTitle(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setResourceTitle(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The title of the shared thing it changes (`one_file`).
+     * </pre>
+     *
+     * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearResourceTitle() {
+      copyOnWrite();
+      instance.clearResourceTitle();
+      return this;
+    }
+    /**
+     * <pre>
+     * The title of the shared thing it changes (`one_file`).
+     * </pre>
+     *
+     * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+     * @param value The bytes for resourceTitle to set.
+     * @return This builder for chaining.
+     */
+    public Builder setResourceTitleBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setResourceTitleBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The calling agent's project, by its folder's name.
+     * </pre>
+     *
+     * <code>string project = 16 [json_name = "project"];</code>
+     * @return The project.
+     */
+    @java.lang.Override
+    public java.lang.String getProject() {
+      return instance.getProject();
+    }
+    /**
+     * <pre>
+     * The calling agent's project, by its folder's name.
+     * </pre>
+     *
+     * <code>string project = 16 [json_name = "project"];</code>
+     * @return The bytes for project.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getProjectBytes() {
+      return instance.getProjectBytes();
+    }
+    /**
+     * <pre>
+     * The calling agent's project, by its folder's name.
+     * </pre>
+     *
+     * <code>string project = 16 [json_name = "project"];</code>
+     * @param value The project to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProject(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setProject(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The calling agent's project, by its folder's name.
+     * </pre>
+     *
+     * <code>string project = 16 [json_name = "project"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProject() {
+      copyOnWrite();
+      instance.clearProject();
+      return this;
+    }
+    /**
+     * <pre>
+     * The calling agent's project, by its folder's name.
+     * </pre>
+     *
+     * <code>string project = 16 [json_name = "project"];</code>
+     * @param value The bytes for project to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProjectBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setProjectBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+     * turns the setting on and records this; declining keeps it off and the user is not asked again.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+     */
+    @java.lang.Override
+    public boolean hasRecord() {
+      return instance.hasRecord();
+    }
+    /**
+     * <pre>
+     * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+     * turns the setting on and records this; declining keeps it off and the user is not asked again.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ConnectorPermission getRecord() {
+      return instance.getRecord();
+    }
+    /**
+     * <pre>
+     * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+     * turns the setting on and records this; declining keeps it off and the user is not asked again.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+     */
+    public Builder setRecord(dev.agentmesh.gen.agentmesh.v1.ConnectorPermission value) {
+      copyOnWrite();
+      instance.setRecord(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+     * turns the setting on and records this; declining keeps it off and the user is not asked again.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+     */
+    public Builder setRecord(
+        dev.agentmesh.gen.agentmesh.v1.ConnectorPermission.Builder builderForValue) {
+      copyOnWrite();
+      instance.setRecord(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+     * turns the setting on and records this; declining keeps it off and the user is not asked again.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+     */
+    public Builder mergeRecord(dev.agentmesh.gen.agentmesh.v1.ConnectorPermission value) {
+      copyOnWrite();
+      instance.mergeRecord(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+     * turns the setting on and records this; declining keeps it off and the user is not asked again.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+     */
+    public Builder clearRecord() {  copyOnWrite();
+      instance.clearRecord();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ConnectorRequest)
   }
   @java.lang.Override
@@ -1566,11 +1989,15 @@ public  final class ConnectorRequest extends
             "expiresAt_",
             "account_",
             "accountId_",
+            "resourceTitle_",
+            "project_",
+            "record_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0007" +
-              "\u000b\u1009\u0000\f\u1009\u0001\r\u0208\u000e\u0208";
+              "\u000b\u1009\u0000\f\u1009\u0001\r\u0208\u000e\u0208\u000f\u0208\u0010\u0208\u0011" +
+              "\u1009\u0002";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

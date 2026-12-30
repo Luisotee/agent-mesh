@@ -189,4 +189,65 @@ public interface ConnectorRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAccountIdBytes();
+
+  /**
+   * <pre>
+   * The title of the shared thing it changes (`one_file`).
+   * </pre>
+   *
+   * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+   * @return The resourceTitle.
+   */
+  java.lang.String getResourceTitle();
+  /**
+   * <pre>
+   * The title of the shared thing it changes (`one_file`).
+   * </pre>
+   *
+   * <code>string resource_title = 15 [json_name = "resourceTitle"];</code>
+   * @return The bytes for resourceTitle.
+   */
+  com.google.protobuf.ByteString
+      getResourceTitleBytes();
+
+  /**
+   * <pre>
+   * The calling agent's project, by its folder's name.
+   * </pre>
+   *
+   * <code>string project = 16 [json_name = "project"];</code>
+   * @return The project.
+   */
+  java.lang.String getProject();
+  /**
+   * <pre>
+   * The calling agent's project, by its folder's name.
+   * </pre>
+   *
+   * <code>string project = 16 [json_name = "project"];</code>
+   * @return The bytes for project.
+   */
+  com.google.protobuf.ByteString
+      getProjectBytes();
+
+  /**
+   * <pre>
+   * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+   * turns the setting on and records this; declining keeps it off and the user is not asked again.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+   * @return Whether the record field is set.
+   */
+  boolean hasRecord();
+  /**
+   * <pre>
+   * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+   * turns the setting on and records this; declining keeps it off and the user is not asked again.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorPermission record = 17 [json_name = "record"];</code>
+   * @return The record.
+   */
+  dev.agentmesh.gen.agentmesh.v1.ConnectorPermission getRecord();
 }

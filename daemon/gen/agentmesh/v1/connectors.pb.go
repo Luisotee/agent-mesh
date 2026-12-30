@@ -413,6 +413,8 @@ type ListConnectorsResponse struct {
 	// The home's `connectors.replace_claude`: Claude agents start without Claude's own connector for a service connected
 	// here.
 	ReplaceClaude bool `protobuf:"varint,4,opt,name=replace_claude,json=replaceClaude,proto3" json:"replace_claude,omitempty"`
+	// What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+	Allowed       []*ConnectorPermission `protobuf:"bytes,5,rep,name=allowed,proto3" json:"allowed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -475,6 +477,574 @@ func (x *ListConnectorsResponse) GetReplaceClaude() bool {
 	return false
 }
 
+func (x *ListConnectorsResponse) GetAllowed() []*ConnectorPermission {
+	if x != nil {
+		return x.Allowed
+	}
+	return nil
+}
+
+// A lasting permission of the user's: a call it covers runs without a yes. The user sees each one and can take it back.
+type ConnectorPermission struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Service string                 `protobuf:"bytes,2,opt,name=service,proto3" json:"service,omitempty"`
+	// What it covers, one of: a thing (`drive:<id>`, `calendar:<id>`, `todoist:<project>`: editing what is in it), an
+	// action (`tool:<service>/<tool>`), or a whole service (`service:<service>`), sending and deleting included.
+	Key string `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	// The thing's title, when `key` is a thing.
+	Title string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	// The account it is for: `work (me@example.com)`.
+	Account   string `protobuf:"bytes,5,opt,name=account,proto3" json:"account,omitempty"`
+	AccountId string `protobuf:"bytes,6,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Whose it is: one project (ConnectorAccess.project_id), `*` for every project, or empty for one agent.
+	ProjectId string `protobuf:"bytes,7,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// The project's host and folder.
+	Host string `protobuf:"bytes,8,opt,name=host,proto3" json:"host,omitempty"`
+	Path string `protobuf:"bytes,9,opt,name=path,proto3" json:"path,omitempty"`
+	// The one agent it is for, until that agent ends.
+	AgentId   string `protobuf:"bytes,10,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	AgentName string `protobuf:"bytes,11,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
+	// The message of the user's it was recorded from. Empty when the user picked it themselves.
+	Said string `protobuf:"bytes,12,opt,name=said,proto3" json:"said,omitempty"`
+	// Who recorded it: an agent's name, or the user's device.
+	By        string                 `protobuf:"bytes,13,opt,name=by,proto3" json:"by,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Set between hosts only: the agent that recorded it (`<host>:<agent>`), which may take it back.
+	ByAgent       string `protobuf:"bytes,15,opt,name=by_agent,json=byAgent,proto3" json:"by_agent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectorPermission) Reset() {
+	*x = ConnectorPermission{}
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorPermission) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorPermission) ProtoMessage() {}
+
+func (x *ConnectorPermission) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorPermission.ProtoReflect.Descriptor instead.
+func (*ConnectorPermission) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ConnectorPermission) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetService() string {
+	if x != nil {
+		return x.Service
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetAgentName() string {
+	if x != nil {
+		return x.AgentName
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetSaid() string {
+	if x != nil {
+		return x.Said
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetBy() string {
+	if x != nil {
+		return x.By
+	}
+	return ""
+}
+
+func (x *ConnectorPermission) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *ConnectorPermission) GetByAgent() string {
+	if x != nil {
+		return x.ByAgent
+	}
+	return ""
+}
+
+type AllowConnectorRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	// A waiting call (`mesh connector requests`): allow what it needs from now on.
+	Request string `protobuf:"bytes,2,opt,name=request,proto3" json:"request,omitempty"`
+	Service string `protobuf:"bytes,3,opt,name=service,proto3" json:"service,omitempty"`
+	// One action. With neither `tool` nor `file`, everything in the service.
+	Tool string `protobuf:"bytes,4,opt,name=tool,proto3" json:"tool,omitempty"`
+	// One thing: a file's id or link, a calendar's id, or a Todoist project's id.
+	File string `protobuf:"bytes,5,opt,name=file,proto3" json:"file,omitempty"`
+	// Which account: its name or address. Needed only when several can do it.
+	Account string `protobuf:"bytes,6,opt,name=account,proto3" json:"account,omitempty"`
+	// The project it is for, when it is not the calling agent's own.
+	Project string `protobuf:"bytes,7,opt,name=project,proto3" json:"project,omitempty"`
+	// For every project.
+	EveryProject bool `protobuf:"varint,8,opt,name=every_project,json=everyProject,proto3" json:"every_project,omitempty"`
+	// For the calling agent only, until it ends.
+	ThisAgent bool `protobuf:"varint,9,opt,name=this_agent,json=thisAgent,proto3" json:"this_agent,omitempty"`
+	// The user's words that say so, quoted from their message. An agent must give them.
+	Said string `protobuf:"bytes,10,opt,name=said,proto3" json:"said,omitempty"`
+	// Set only by a linked host's meshd, which checked its caller: the user's device there, or the agent (its name and
+	// id), its project, the projects above it, and whether a lasting permission may apply to it at all.
+	ForwardedDevice string   `protobuf:"bytes,11,opt,name=forwarded_device,json=forwardedDevice,proto3" json:"forwarded_device,omitempty"`
+	OnBehalfOf      string   `protobuf:"bytes,12,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
+	AgentId         string   `protobuf:"bytes,13,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	ProjectPath     string   `protobuf:"bytes,14,opt,name=project_path,json=projectPath,proto3" json:"project_path,omitempty"`
+	Above           []string `protobuf:"bytes,15,rep,name=above,proto3" json:"above,omitempty"`
+	NeverUnasked    bool     `protobuf:"varint,16,opt,name=never_unasked,json=neverUnasked,proto3" json:"never_unasked,omitempty"`
+	// Set only by a linked host's meshd: the whole message of the user's that `said` was found in.
+	Words string `protobuf:"bytes,17,opt,name=words,proto3" json:"words,omitempty"`
+	// Set only by a linked host's meshd, with `forwarded_device`: the user said yes to the card that offers to turn
+	// `connectors.agents_record` on, or said no, so it is not offered again.
+	TurnOn        bool `protobuf:"varint,18,opt,name=turn_on,json=turnOn,proto3" json:"turn_on,omitempty"`
+	KeepOff       bool `protobuf:"varint,19,opt,name=keep_off,json=keepOff,proto3" json:"keep_off,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AllowConnectorRequest) Reset() {
+	*x = AllowConnectorRequest{}
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AllowConnectorRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AllowConnectorRequest) ProtoMessage() {}
+
+func (x *AllowConnectorRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AllowConnectorRequest.ProtoReflect.Descriptor instead.
+func (*AllowConnectorRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *AllowConnectorRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *AllowConnectorRequest) GetRequest() string {
+	if x != nil {
+		return x.Request
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetService() string {
+	if x != nil {
+		return x.Service
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetFile() string {
+	if x != nil {
+		return x.File
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetEveryProject() bool {
+	if x != nil {
+		return x.EveryProject
+	}
+	return false
+}
+
+func (x *AllowConnectorRequest) GetThisAgent() bool {
+	if x != nil {
+		return x.ThisAgent
+	}
+	return false
+}
+
+func (x *AllowConnectorRequest) GetSaid() string {
+	if x != nil {
+		return x.Said
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetForwardedDevice() string {
+	if x != nil {
+		return x.ForwardedDevice
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetOnBehalfOf() string {
+	if x != nil {
+		return x.OnBehalfOf
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetProjectPath() string {
+	if x != nil {
+		return x.ProjectPath
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetAbove() []string {
+	if x != nil {
+		return x.Above
+	}
+	return nil
+}
+
+func (x *AllowConnectorRequest) GetNeverUnasked() bool {
+	if x != nil {
+		return x.NeverUnasked
+	}
+	return false
+}
+
+func (x *AllowConnectorRequest) GetWords() string {
+	if x != nil {
+		return x.Words
+	}
+	return ""
+}
+
+func (x *AllowConnectorRequest) GetTurnOn() bool {
+	if x != nil {
+		return x.TurnOn
+	}
+	return false
+}
+
+func (x *AllowConnectorRequest) GetKeepOff() bool {
+	if x != nil {
+		return x.KeepOff
+	}
+	return false
+}
+
+type AllowConnectorResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What was recorded, or what the user is asked about.
+	Permission *ConnectorPermission `protobuf:"bytes,1,opt,name=permission,proto3" json:"permission,omitempty"`
+	// `connectors.agents_record` is off: nothing was recorded yet, and the user was asked (`request_id`).
+	Asked     bool   `protobuf:"varint,2,opt,name=asked,proto3" json:"asked,omitempty"`
+	RequestId string `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Note      string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	// Set between hosts only: the setting is off and the user has not said no.
+	Off           bool `protobuf:"varint,5,opt,name=off,proto3" json:"off,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AllowConnectorResponse) Reset() {
+	*x = AllowConnectorResponse{}
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AllowConnectorResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AllowConnectorResponse) ProtoMessage() {}
+
+func (x *AllowConnectorResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AllowConnectorResponse.ProtoReflect.Descriptor instead.
+func (*AllowConnectorResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AllowConnectorResponse) GetPermission() *ConnectorPermission {
+	if x != nil {
+		return x.Permission
+	}
+	return nil
+}
+
+func (x *AllowConnectorResponse) GetAsked() bool {
+	if x != nil {
+		return x.Asked
+	}
+	return false
+}
+
+func (x *AllowConnectorResponse) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *AllowConnectorResponse) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *AllowConnectorResponse) GetOff() bool {
+	if x != nil {
+		return x.Off
+	}
+	return false
+}
+
+type DisallowConnectorRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	// The permission's id (`mesh connector`).
+	Id string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// Set only by a linked host's meshd.
+	ForwardedDevice string `protobuf:"bytes,3,opt,name=forwarded_device,json=forwardedDevice,proto3" json:"forwarded_device,omitempty"`
+	AgentId         string `protobuf:"bytes,4,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *DisallowConnectorRequest) Reset() {
+	*x = DisallowConnectorRequest{}
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisallowConnectorRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisallowConnectorRequest) ProtoMessage() {}
+
+func (x *DisallowConnectorRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisallowConnectorRequest.ProtoReflect.Descriptor instead.
+func (*DisallowConnectorRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *DisallowConnectorRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *DisallowConnectorRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DisallowConnectorRequest) GetForwardedDevice() string {
+	if x != nil {
+		return x.ForwardedDevice
+	}
+	return ""
+}
+
+func (x *DisallowConnectorRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+type DisallowConnectorResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Note          string                 `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisallowConnectorResponse) Reset() {
+	*x = DisallowConnectorResponse{}
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisallowConnectorResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisallowConnectorResponse) ProtoMessage() {}
+
+func (x *DisallowConnectorResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisallowConnectorResponse.ProtoReflect.Descriptor instead.
+func (*DisallowConnectorResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *DisallowConnectorResponse) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
 type ConnectConnectorRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
@@ -515,7 +1085,7 @@ type ConnectConnectorRequest struct {
 
 func (x *ConnectConnectorRequest) Reset() {
 	*x = ConnectConnectorRequest{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -527,7 +1097,7 @@ func (x *ConnectConnectorRequest) String() string {
 func (*ConnectConnectorRequest) ProtoMessage() {}
 
 func (x *ConnectConnectorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -540,7 +1110,7 @@ func (x *ConnectConnectorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectConnectorRequest.ProtoReflect.Descriptor instead.
 func (*ConnectConnectorRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{5}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ConnectConnectorRequest) GetMeta() *RequestMeta {
@@ -658,7 +1228,7 @@ type ConnectConnectorResponse struct {
 
 func (x *ConnectConnectorResponse) Reset() {
 	*x = ConnectConnectorResponse{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[6]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -670,7 +1240,7 @@ func (x *ConnectConnectorResponse) String() string {
 func (*ConnectConnectorResponse) ProtoMessage() {}
 
 func (x *ConnectConnectorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[6]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -683,7 +1253,7 @@ func (x *ConnectConnectorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectConnectorResponse.ProtoReflect.Descriptor instead.
 func (*ConnectConnectorResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{6}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ConnectConnectorResponse) GetId() string {
@@ -729,7 +1299,7 @@ type FinishConnectorRequest struct {
 
 func (x *FinishConnectorRequest) Reset() {
 	*x = FinishConnectorRequest{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[7]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -741,7 +1311,7 @@ func (x *FinishConnectorRequest) String() string {
 func (*FinishConnectorRequest) ProtoMessage() {}
 
 func (x *FinishConnectorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[7]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -754,7 +1324,7 @@ func (x *FinishConnectorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishConnectorRequest.ProtoReflect.Descriptor instead.
 func (*FinishConnectorRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{7}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *FinishConnectorRequest) GetMeta() *RequestMeta {
@@ -801,7 +1371,7 @@ type FinishConnectorResponse struct {
 
 func (x *FinishConnectorResponse) Reset() {
 	*x = FinishConnectorResponse{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[8]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -813,7 +1383,7 @@ func (x *FinishConnectorResponse) String() string {
 func (*FinishConnectorResponse) ProtoMessage() {}
 
 func (x *FinishConnectorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[8]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -826,7 +1396,7 @@ func (x *FinishConnectorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishConnectorResponse.ProtoReflect.Descriptor instead.
 func (*FinishConnectorResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{8}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *FinishConnectorResponse) GetConnectors() []*Connector {
@@ -873,7 +1443,7 @@ type DisconnectConnectorRequest struct {
 
 func (x *DisconnectConnectorRequest) Reset() {
 	*x = DisconnectConnectorRequest{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[9]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -885,7 +1455,7 @@ func (x *DisconnectConnectorRequest) String() string {
 func (*DisconnectConnectorRequest) ProtoMessage() {}
 
 func (x *DisconnectConnectorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[9]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -898,7 +1468,7 @@ func (x *DisconnectConnectorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectConnectorRequest.ProtoReflect.Descriptor instead.
 func (*DisconnectConnectorRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{9}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DisconnectConnectorRequest) GetMeta() *RequestMeta {
@@ -943,7 +1513,7 @@ type RenameConnectorAccountRequest struct {
 
 func (x *RenameConnectorAccountRequest) Reset() {
 	*x = RenameConnectorAccountRequest{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[10]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -955,7 +1525,7 @@ func (x *RenameConnectorAccountRequest) String() string {
 func (*RenameConnectorAccountRequest) ProtoMessage() {}
 
 func (x *RenameConnectorAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[10]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -968,7 +1538,7 @@ func (x *RenameConnectorAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameConnectorAccountRequest.ProtoReflect.Descriptor instead.
 func (*RenameConnectorAccountRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{10}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RenameConnectorAccountRequest) GetMeta() *RequestMeta {
@@ -1008,7 +1578,7 @@ type RenameConnectorAccountResponse struct {
 
 func (x *RenameConnectorAccountResponse) Reset() {
 	*x = RenameConnectorAccountResponse{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[11]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1020,7 +1590,7 @@ func (x *RenameConnectorAccountResponse) String() string {
 func (*RenameConnectorAccountResponse) ProtoMessage() {}
 
 func (x *RenameConnectorAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[11]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1033,7 +1603,7 @@ func (x *RenameConnectorAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameConnectorAccountResponse.ProtoReflect.Descriptor instead.
 func (*RenameConnectorAccountResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{11}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RenameConnectorAccountResponse) GetAccount() *ConnectorAccount {
@@ -1072,7 +1642,7 @@ type SetConnectorAccessRequest struct {
 
 func (x *SetConnectorAccessRequest) Reset() {
 	*x = SetConnectorAccessRequest{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[12]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1084,7 +1654,7 @@ func (x *SetConnectorAccessRequest) String() string {
 func (*SetConnectorAccessRequest) ProtoMessage() {}
 
 func (x *SetConnectorAccessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[12]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1097,7 +1667,7 @@ func (x *SetConnectorAccessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetConnectorAccessRequest.ProtoReflect.Descriptor instead.
 func (*SetConnectorAccessRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{12}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SetConnectorAccessRequest) GetMeta() *RequestMeta {
@@ -1189,7 +1759,7 @@ type SetConnectorAccessResponse struct {
 
 func (x *SetConnectorAccessResponse) Reset() {
 	*x = SetConnectorAccessResponse{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[13]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1201,7 +1771,7 @@ func (x *SetConnectorAccessResponse) String() string {
 func (*SetConnectorAccessResponse) ProtoMessage() {}
 
 func (x *SetConnectorAccessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[13]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1214,7 +1784,7 @@ func (x *SetConnectorAccessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetConnectorAccessResponse.ProtoReflect.Descriptor instead.
 func (*SetConnectorAccessResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{13}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetConnectorAccessResponse) GetAccess() []*ConnectorAccess {
@@ -1241,7 +1811,7 @@ type DisconnectConnectorResponse struct {
 
 func (x *DisconnectConnectorResponse) Reset() {
 	*x = DisconnectConnectorResponse{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1253,7 +1823,7 @@ func (x *DisconnectConnectorResponse) String() string {
 func (*DisconnectConnectorResponse) ProtoMessage() {}
 
 func (x *DisconnectConnectorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1266,7 +1836,7 @@ func (x *DisconnectConnectorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectConnectorResponse.ProtoReflect.Descriptor instead.
 func (*DisconnectConnectorResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{14}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DisconnectConnectorResponse) GetNote() string {
@@ -1292,7 +1862,7 @@ type ConnectorTool struct {
 
 func (x *ConnectorTool) Reset() {
 	*x = ConnectorTool{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[15]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1304,7 +1874,7 @@ func (x *ConnectorTool) String() string {
 func (*ConnectorTool) ProtoMessage() {}
 
 func (x *ConnectorTool) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[15]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1317,7 +1887,7 @@ func (x *ConnectorTool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectorTool.ProtoReflect.Descriptor instead.
 func (*ConnectorTool) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{15}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ConnectorTool) GetName() string {
@@ -1359,7 +1929,7 @@ type ListConnectorToolsRequest struct {
 
 func (x *ListConnectorToolsRequest) Reset() {
 	*x = ListConnectorToolsRequest{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[16]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1371,7 +1941,7 @@ func (x *ListConnectorToolsRequest) String() string {
 func (*ListConnectorToolsRequest) ProtoMessage() {}
 
 func (x *ListConnectorToolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[16]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1384,7 +1954,7 @@ func (x *ListConnectorToolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectorToolsRequest.ProtoReflect.Descriptor instead.
 func (*ListConnectorToolsRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{16}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListConnectorToolsRequest) GetService() string {
@@ -1410,7 +1980,7 @@ type ListConnectorToolsResponse struct {
 
 func (x *ListConnectorToolsResponse) Reset() {
 	*x = ListConnectorToolsResponse{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[17]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1422,7 +1992,7 @@ func (x *ListConnectorToolsResponse) String() string {
 func (*ListConnectorToolsResponse) ProtoMessage() {}
 
 func (x *ListConnectorToolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[17]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1435,7 +2005,7 @@ func (x *ListConnectorToolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectorToolsResponse.ProtoReflect.Descriptor instead.
 func (*ListConnectorToolsResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{17}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListConnectorToolsResponse) GetTools() []*ConnectorTool {
@@ -1481,7 +2051,7 @@ type CallConnectorRequest struct {
 
 func (x *CallConnectorRequest) Reset() {
 	*x = CallConnectorRequest{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[18]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1493,7 +2063,7 @@ func (x *CallConnectorRequest) String() string {
 func (*CallConnectorRequest) ProtoMessage() {}
 
 func (x *CallConnectorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[18]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1506,7 +2076,7 @@ func (x *CallConnectorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallConnectorRequest.ProtoReflect.Descriptor instead.
 func (*CallConnectorRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{18}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CallConnectorRequest) GetService() string {
@@ -1632,14 +2202,17 @@ type CallConnectorResponse struct {
 	// The account it acted as, or would act as: `work (me@example.com)`.
 	Account string `protobuf:"bytes,8,opt,name=account,proto3" json:"account,omitempty"`
 	// Set between hosts only: mail went out on the user's rule for the project, and the user is told.
-	RuleRan       bool `protobuf:"varint,9,opt,name=rule_ran,json=ruleRan,proto3" json:"rule_ran,omitempty"`
+	RuleRan bool `protobuf:"varint,9,opt,name=rule_ran,json=ruleRan,proto3" json:"rule_ran,omitempty"`
+	// Set between hosts only: the call ran on a lasting permission for its action or its whole service, which the app's
+	// list of what happened notes.
+	AllowedRan    bool `protobuf:"varint,10,opt,name=allowed_ran,json=allowedRan,proto3" json:"allowed_ran,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CallConnectorResponse) Reset() {
 	*x = CallConnectorResponse{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[19]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1651,7 +2224,7 @@ func (x *CallConnectorResponse) String() string {
 func (*CallConnectorResponse) ProtoMessage() {}
 
 func (x *CallConnectorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[19]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1664,7 +2237,7 @@ func (x *CallConnectorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallConnectorResponse.ProtoReflect.Descriptor instead.
 func (*CallConnectorResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{19}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CallConnectorResponse) GetResult() string {
@@ -1730,6 +2303,13 @@ func (x *CallConnectorResponse) GetRuleRan() bool {
 	return false
 }
 
+func (x *CallConnectorResponse) GetAllowedRan() bool {
+	if x != nil {
+		return x.AllowedRan
+	}
+	return false
+}
+
 // Why a call waits and exactly what the user is asked to approve.
 type ConnectorHold struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1740,14 +2320,16 @@ type ConnectorHold struct {
 	// The shared file the call changes, when it is one the user may allow for the agent's whole life.
 	Resource string `protobuf:"bytes,4,opt,name=resource,proto3" json:"resource,omitempty"`
 	// The account it would act as, frozen for the approval.
-	AccountId     string `protobuf:"bytes,5,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	AccountId string `protobuf:"bytes,5,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// The title of `resource`, when it has one.
+	ResourceTitle string `protobuf:"bytes,6,opt,name=resource_title,json=resourceTitle,proto3" json:"resource_title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConnectorHold) Reset() {
 	*x = ConnectorHold{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[20]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1759,7 +2341,7 @@ func (x *ConnectorHold) String() string {
 func (*ConnectorHold) ProtoMessage() {}
 
 func (x *ConnectorHold) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[20]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1772,7 +2354,7 @@ func (x *ConnectorHold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectorHold.ProtoReflect.Descriptor instead.
 func (*ConnectorHold) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{20}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ConnectorHold) GetWhy() string {
@@ -1810,6 +2392,13 @@ func (x *ConnectorHold) GetAccountId() string {
 	return ""
 }
 
+func (x *ConnectorHold) GetResourceTitle() string {
+	if x != nil {
+		return x.ResourceTitle
+	}
+	return ""
+}
+
 // A call that waits for the user on the host the agent runs on.
 type ConnectorRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
@@ -1828,15 +2417,22 @@ type ConnectorRequest struct {
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// The account it acts as: `work (me@example.com)`.
-	Account       string `protobuf:"bytes,13,opt,name=account,proto3" json:"account,omitempty"`
-	AccountId     string `protobuf:"bytes,14,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Account   string `protobuf:"bytes,13,opt,name=account,proto3" json:"account,omitempty"`
+	AccountId string `protobuf:"bytes,14,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// The title of the shared thing it changes (`one_file`).
+	ResourceTitle string `protobuf:"bytes,15,opt,name=resource_title,json=resourceTitle,proto3" json:"resource_title,omitempty"`
+	// The calling agent's project, by its folder's name.
+	Project string `protobuf:"bytes,16,opt,name=project,proto3" json:"project,omitempty"`
+	// Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+	// turns the setting on and records this; declining keeps it off and the user is not asked again.
+	Record        *ConnectorPermission `protobuf:"bytes,17,opt,name=record,proto3" json:"record,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConnectorRequest) Reset() {
 	*x = ConnectorRequest{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[21]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1848,7 +2444,7 @@ func (x *ConnectorRequest) String() string {
 func (*ConnectorRequest) ProtoMessage() {}
 
 func (x *ConnectorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[21]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1861,7 +2457,7 @@ func (x *ConnectorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectorRequest.ProtoReflect.Descriptor instead.
 func (*ConnectorRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{21}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ConnectorRequest) GetId() string {
@@ -1962,6 +2558,27 @@ func (x *ConnectorRequest) GetAccountId() string {
 	return ""
 }
 
+func (x *ConnectorRequest) GetResourceTitle() string {
+	if x != nil {
+		return x.ResourceTitle
+	}
+	return ""
+}
+
+func (x *ConnectorRequest) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *ConnectorRequest) GetRecord() *ConnectorPermission {
+	if x != nil {
+		return x.Record
+	}
+	return nil
+}
+
 type ListConnectorRequestsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1970,7 +2587,7 @@ type ListConnectorRequestsRequest struct {
 
 func (x *ListConnectorRequestsRequest) Reset() {
 	*x = ListConnectorRequestsRequest{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[22]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1982,7 +2599,7 @@ func (x *ListConnectorRequestsRequest) String() string {
 func (*ListConnectorRequestsRequest) ProtoMessage() {}
 
 func (x *ListConnectorRequestsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[22]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1995,7 +2612,7 @@ func (x *ListConnectorRequestsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectorRequestsRequest.ProtoReflect.Descriptor instead.
 func (*ListConnectorRequestsRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{22}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{27}
 }
 
 type ListConnectorRequestsResponse struct {
@@ -2007,7 +2624,7 @@ type ListConnectorRequestsResponse struct {
 
 func (x *ListConnectorRequestsResponse) Reset() {
 	*x = ListConnectorRequestsResponse{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[23]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2019,7 +2636,7 @@ func (x *ListConnectorRequestsResponse) String() string {
 func (*ListConnectorRequestsResponse) ProtoMessage() {}
 
 func (x *ListConnectorRequestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[23]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2032,7 +2649,7 @@ func (x *ListConnectorRequestsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectorRequestsResponse.ProtoReflect.Descriptor instead.
 func (*ListConnectorRequestsResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{23}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListConnectorRequestsResponse) GetRequests() []*ConnectorRequest {
@@ -2049,15 +2666,18 @@ type DecideConnectorRequestRequest struct {
 	Id string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	// Decline it: nothing runs.
 	Decline bool `protobuf:"varint,3,opt,name=decline,proto3" json:"decline,omitempty"`
-	// For a change to one shared file: also let this agent keep changing that file until it ends.
-	ForAgent      bool `protobuf:"varint,4,opt,name=for_agent,json=forAgent,proto3" json:"for_agent,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Also let this agent do this without asking until it ends: keep changing the shared thing, or else use this action.
+	ForAgent bool `protobuf:"varint,4,opt,name=for_agent,json=forAgent,proto3" json:"for_agent,omitempty"`
+	// The same for every agent of its project, and for those of every project. Only the user's device.
+	ForProject      bool `protobuf:"varint,5,opt,name=for_project,json=forProject,proto3" json:"for_project,omitempty"`
+	ForEveryProject bool `protobuf:"varint,6,opt,name=for_every_project,json=forEveryProject,proto3" json:"for_every_project,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DecideConnectorRequestRequest) Reset() {
 	*x = DecideConnectorRequestRequest{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[24]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2069,7 +2689,7 @@ func (x *DecideConnectorRequestRequest) String() string {
 func (*DecideConnectorRequestRequest) ProtoMessage() {}
 
 func (x *DecideConnectorRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[24]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2082,7 +2702,7 @@ func (x *DecideConnectorRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideConnectorRequestRequest.ProtoReflect.Descriptor instead.
 func (*DecideConnectorRequestRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{24}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DecideConnectorRequestRequest) GetMeta() *RequestMeta {
@@ -2113,6 +2733,20 @@ func (x *DecideConnectorRequestRequest) GetForAgent() bool {
 	return false
 }
 
+func (x *DecideConnectorRequestRequest) GetForProject() bool {
+	if x != nil {
+		return x.ForProject
+	}
+	return false
+}
+
+func (x *DecideConnectorRequestRequest) GetForEveryProject() bool {
+	if x != nil {
+		return x.ForEveryProject
+	}
+	return false
+}
+
 type DecideConnectorRequestResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What happened, in words.
@@ -2125,7 +2759,7 @@ type DecideConnectorRequestResponse struct {
 
 func (x *DecideConnectorRequestResponse) Reset() {
 	*x = DecideConnectorRequestResponse{}
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[25]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2137,7 +2771,7 @@ func (x *DecideConnectorRequestResponse) String() string {
 func (*DecideConnectorRequestResponse) ProtoMessage() {}
 
 func (x *DecideConnectorRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_connectors_proto_msgTypes[25]
+	mi := &file_agentmesh_v1_connectors_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2150,7 +2784,7 @@ func (x *DecideConnectorRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideConnectorRequestResponse.ProtoReflect.Descriptor instead.
 func (*DecideConnectorRequestResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{25}
+	return file_agentmesh_v1_connectors_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *DecideConnectorRequestResponse) GetNote() string {
@@ -2203,14 +2837,75 @@ const file_agentmesh_v1_connectors_proto_rawDesc = "" +
 	"\tsend_mail\x18\a \x01(\bR\bsendMail\x12\x12\n" +
 	"\x04here\x18\b \x01(\bR\x04here\"B\n" +
 	"\x15ListConnectorsRequest\x12)\n" +
-	"\x10forwarded_device\x18\x01 \x01(\tR\x0fforwardedDevice\"\xeb\x01\n" +
+	"\x10forwarded_device\x18\x01 \x01(\tR\x0fforwardedDevice\"\xa8\x02\n" +
 	"\x16ListConnectorsResponse\x127\n" +
 	"\n" +
 	"connectors\x18\x01 \x03(\v2\x17.agentmesh.v1.ConnectorR\n" +
 	"connectors\x12:\n" +
 	"\baccounts\x18\x02 \x03(\v2\x1e.agentmesh.v1.ConnectorAccountR\baccounts\x125\n" +
 	"\x06access\x18\x03 \x03(\v2\x1d.agentmesh.v1.ConnectorAccessR\x06access\x12%\n" +
-	"\x0ereplace_claude\x18\x04 \x01(\bR\rreplaceClaude\"\xfa\x03\n" +
+	"\x0ereplace_claude\x18\x04 \x01(\bR\rreplaceClaude\x12;\n" +
+	"\aallowed\x18\x05 \x03(\v2!.agentmesh.v1.ConnectorPermissionR\aallowed\"\x9b\x03\n" +
+	"\x13ConnectorPermission\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aservice\x18\x02 \x01(\tR\aservice\x12\x10\n" +
+	"\x03key\x18\x03 \x01(\tR\x03key\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x12\x18\n" +
+	"\aaccount\x18\x05 \x01(\tR\aaccount\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x06 \x01(\tR\taccountId\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\a \x01(\tR\tprojectId\x12\x12\n" +
+	"\x04host\x18\b \x01(\tR\x04host\x12\x12\n" +
+	"\x04path\x18\t \x01(\tR\x04path\x12\x19\n" +
+	"\bagent_id\x18\n" +
+	" \x01(\tR\aagentId\x12\x1d\n" +
+	"\n" +
+	"agent_name\x18\v \x01(\tR\tagentName\x12\x12\n" +
+	"\x04said\x18\f \x01(\tR\x04said\x12\x0e\n" +
+	"\x02by\x18\r \x01(\tR\x02by\x129\n" +
+	"\n" +
+	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x19\n" +
+	"\bby_agent\x18\x0f \x01(\tR\abyAgent\"\xc8\x04\n" +
+	"\x15AllowConnectorRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x18\n" +
+	"\arequest\x18\x02 \x01(\tR\arequest\x12\x18\n" +
+	"\aservice\x18\x03 \x01(\tR\aservice\x12\x12\n" +
+	"\x04tool\x18\x04 \x01(\tR\x04tool\x12\x12\n" +
+	"\x04file\x18\x05 \x01(\tR\x04file\x12\x18\n" +
+	"\aaccount\x18\x06 \x01(\tR\aaccount\x12\"\n" +
+	"\aproject\x18\a \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\aproject\x12#\n" +
+	"\revery_project\x18\b \x01(\bR\feveryProject\x12\x1d\n" +
+	"\n" +
+	"this_agent\x18\t \x01(\bR\tthisAgent\x12\x12\n" +
+	"\x04said\x18\n" +
+	" \x01(\tR\x04said\x12)\n" +
+	"\x10forwarded_device\x18\v \x01(\tR\x0fforwardedDevice\x12 \n" +
+	"\fon_behalf_of\x18\f \x01(\tR\n" +
+	"onBehalfOf\x12\x19\n" +
+	"\bagent_id\x18\r \x01(\tR\aagentId\x12!\n" +
+	"\fproject_path\x18\x0e \x01(\tR\vprojectPath\x12\x14\n" +
+	"\x05above\x18\x0f \x03(\tR\x05above\x12#\n" +
+	"\rnever_unasked\x18\x10 \x01(\bR\fneverUnasked\x12\x14\n" +
+	"\x05words\x18\x11 \x01(\tR\x05words\x12\x17\n" +
+	"\aturn_on\x18\x12 \x01(\bR\x06turnOn\x12\x19\n" +
+	"\bkeep_off\x18\x13 \x01(\bR\akeepOff\"\xb6\x01\n" +
+	"\x16AllowConnectorResponse\x12A\n" +
+	"\n" +
+	"permission\x18\x01 \x01(\v2!.agentmesh.v1.ConnectorPermissionR\n" +
+	"permission\x12\x14\n" +
+	"\x05asked\x18\x02 \x01(\bR\x05asked\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tR\trequestId\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\x12\x10\n" +
+	"\x03off\x18\x05 \x01(\bR\x03off\"\x9f\x01\n" +
+	"\x18DisallowConnectorRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12)\n" +
+	"\x10forwarded_device\x18\x03 \x01(\tR\x0fforwardedDevice\x12\x19\n" +
+	"\bagent_id\x18\x04 \x01(\tR\aagentId\"/\n" +
+	"\x19DisallowConnectorResponse\x12\x12\n" +
+	"\x04note\x18\x01 \x01(\tR\x04note\"\xfa\x03\n" +
 	"\x17ConnectConnectorRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x1b\n" +
@@ -2303,7 +2998,7 @@ const file_agentmesh_v1_connectors_proto_rawDesc = "" +
 	"\aproject\x18\f \x01(\tR\aproject\x12\x14\n" +
 	"\x05above\x18\r \x03(\tR\x05above\x12#\n" +
 	"\rnever_unasked\x18\x0e \x01(\bR\fneverUnasked\x12\x1b\n" +
-	"\tby_device\x18\x0f \x01(\bR\bbyDevice\"\x92\x02\n" +
+	"\tby_device\x18\x0f \x01(\bR\bbyDevice\"\xb3\x02\n" +
 	"\x15CallConnectorResponse\x12\x16\n" +
 	"\x06result\x18\x01 \x01(\tR\x06result\x12\x19\n" +
 	"\bis_error\x18\x02 \x01(\bR\aisError\x12\x12\n" +
@@ -2314,14 +3009,18 @@ const file_agentmesh_v1_connectors_proto_rawDesc = "" +
 	"\x04hold\x18\x06 \x01(\v2\x1b.agentmesh.v1.ConnectorHoldR\x04hold\x12\x19\n" +
 	"\blead_ran\x18\a \x01(\bR\aleadRan\x12\x18\n" +
 	"\aaccount\x18\b \x01(\tR\aaccount\x12\x19\n" +
-	"\brule_ran\x18\t \x01(\bR\aruleRan\"\x98\x01\n" +
+	"\brule_ran\x18\t \x01(\bR\aruleRan\x12\x1f\n" +
+	"\vallowed_ran\x18\n" +
+	" \x01(\bR\n" +
+	"allowedRan\"\xbf\x01\n" +
 	"\rConnectorHold\x12\x10\n" +
 	"\x03why\x18\x01 \x01(\tR\x03why\x12\x18\n" +
 	"\apreview\x18\x02 \x01(\tR\apreview\x12 \n" +
 	"\vfingerprint\x18\x03 \x01(\tR\vfingerprint\x12\x1a\n" +
 	"\bresource\x18\x04 \x01(\tR\bresource\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x05 \x01(\tR\taccountId\"\xaf\x03\n" +
+	"account_id\x18\x05 \x01(\tR\taccountId\x12%\n" +
+	"\x0eresource_title\x18\x06 \x01(\tR\rresourceTitle\"\xab\x04\n" +
 	"\x10ConnectorRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aservice\x18\x02 \x01(\tR\aservice\x12\x12\n" +
@@ -2341,15 +3040,21 @@ const file_agentmesh_v1_connectors_proto_rawDesc = "" +
 	"expires_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x18\n" +
 	"\aaccount\x18\r \x01(\tR\aaccount\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x0e \x01(\tR\taccountId\"\x1e\n" +
+	"account_id\x18\x0e \x01(\tR\taccountId\x12%\n" +
+	"\x0eresource_title\x18\x0f \x01(\tR\rresourceTitle\x12\x18\n" +
+	"\aproject\x18\x10 \x01(\tR\aproject\x129\n" +
+	"\x06record\x18\x11 \x01(\v2!.agentmesh.v1.ConnectorPermissionR\x06record\"\x1e\n" +
 	"\x1cListConnectorRequestsRequest\"[\n" +
 	"\x1dListConnectorRequestsResponse\x12:\n" +
-	"\brequests\x18\x01 \x03(\v2\x1e.agentmesh.v1.ConnectorRequestR\brequests\"\x95\x01\n" +
+	"\brequests\x18\x01 \x03(\v2\x1e.agentmesh.v1.ConnectorRequestR\brequests\"\xe2\x01\n" +
 	"\x1dDecideConnectorRequestRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x18\n" +
 	"\adecline\x18\x03 \x01(\bR\adecline\x12\x1b\n" +
-	"\tfor_agent\x18\x04 \x01(\bR\bforAgent\"O\n" +
+	"\tfor_agent\x18\x04 \x01(\bR\bforAgent\x12\x1f\n" +
+	"\vfor_project\x18\x05 \x01(\bR\n" +
+	"forProject\x12*\n" +
+	"\x11for_every_project\x18\x06 \x01(\bR\x0fforEveryProject\"O\n" +
 	"\x1eDecideConnectorRequestResponse\x12\x12\n" +
 	"\x04note\x18\x01 \x01(\tR\x04note\x12\x19\n" +
 	"\bis_error\x18\x02 \x01(\bR\aisErrorB\xb8\x01\n" +
@@ -2367,61 +3072,72 @@ func file_agentmesh_v1_connectors_proto_rawDescGZIP() []byte {
 	return file_agentmesh_v1_connectors_proto_rawDescData
 }
 
-var file_agentmesh_v1_connectors_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_agentmesh_v1_connectors_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_agentmesh_v1_connectors_proto_goTypes = []any{
 	(*Connector)(nil),                      // 0: agentmesh.v1.Connector
 	(*ConnectorAccount)(nil),               // 1: agentmesh.v1.ConnectorAccount
 	(*ConnectorAccess)(nil),                // 2: agentmesh.v1.ConnectorAccess
 	(*ListConnectorsRequest)(nil),          // 3: agentmesh.v1.ListConnectorsRequest
 	(*ListConnectorsResponse)(nil),         // 4: agentmesh.v1.ListConnectorsResponse
-	(*ConnectConnectorRequest)(nil),        // 5: agentmesh.v1.ConnectConnectorRequest
-	(*ConnectConnectorResponse)(nil),       // 6: agentmesh.v1.ConnectConnectorResponse
-	(*FinishConnectorRequest)(nil),         // 7: agentmesh.v1.FinishConnectorRequest
-	(*FinishConnectorResponse)(nil),        // 8: agentmesh.v1.FinishConnectorResponse
-	(*DisconnectConnectorRequest)(nil),     // 9: agentmesh.v1.DisconnectConnectorRequest
-	(*RenameConnectorAccountRequest)(nil),  // 10: agentmesh.v1.RenameConnectorAccountRequest
-	(*RenameConnectorAccountResponse)(nil), // 11: agentmesh.v1.RenameConnectorAccountResponse
-	(*SetConnectorAccessRequest)(nil),      // 12: agentmesh.v1.SetConnectorAccessRequest
-	(*SetConnectorAccessResponse)(nil),     // 13: agentmesh.v1.SetConnectorAccessResponse
-	(*DisconnectConnectorResponse)(nil),    // 14: agentmesh.v1.DisconnectConnectorResponse
-	(*ConnectorTool)(nil),                  // 15: agentmesh.v1.ConnectorTool
-	(*ListConnectorToolsRequest)(nil),      // 16: agentmesh.v1.ListConnectorToolsRequest
-	(*ListConnectorToolsResponse)(nil),     // 17: agentmesh.v1.ListConnectorToolsResponse
-	(*CallConnectorRequest)(nil),           // 18: agentmesh.v1.CallConnectorRequest
-	(*CallConnectorResponse)(nil),          // 19: agentmesh.v1.CallConnectorResponse
-	(*ConnectorHold)(nil),                  // 20: agentmesh.v1.ConnectorHold
-	(*ConnectorRequest)(nil),               // 21: agentmesh.v1.ConnectorRequest
-	(*ListConnectorRequestsRequest)(nil),   // 22: agentmesh.v1.ListConnectorRequestsRequest
-	(*ListConnectorRequestsResponse)(nil),  // 23: agentmesh.v1.ListConnectorRequestsResponse
-	(*DecideConnectorRequestRequest)(nil),  // 24: agentmesh.v1.DecideConnectorRequestRequest
-	(*DecideConnectorRequestResponse)(nil), // 25: agentmesh.v1.DecideConnectorRequestResponse
-	(*RequestMeta)(nil),                    // 26: agentmesh.v1.RequestMeta
-	(*timestamppb.Timestamp)(nil),          // 27: google.protobuf.Timestamp
+	(*ConnectorPermission)(nil),            // 5: agentmesh.v1.ConnectorPermission
+	(*AllowConnectorRequest)(nil),          // 6: agentmesh.v1.AllowConnectorRequest
+	(*AllowConnectorResponse)(nil),         // 7: agentmesh.v1.AllowConnectorResponse
+	(*DisallowConnectorRequest)(nil),       // 8: agentmesh.v1.DisallowConnectorRequest
+	(*DisallowConnectorResponse)(nil),      // 9: agentmesh.v1.DisallowConnectorResponse
+	(*ConnectConnectorRequest)(nil),        // 10: agentmesh.v1.ConnectConnectorRequest
+	(*ConnectConnectorResponse)(nil),       // 11: agentmesh.v1.ConnectConnectorResponse
+	(*FinishConnectorRequest)(nil),         // 12: agentmesh.v1.FinishConnectorRequest
+	(*FinishConnectorResponse)(nil),        // 13: agentmesh.v1.FinishConnectorResponse
+	(*DisconnectConnectorRequest)(nil),     // 14: agentmesh.v1.DisconnectConnectorRequest
+	(*RenameConnectorAccountRequest)(nil),  // 15: agentmesh.v1.RenameConnectorAccountRequest
+	(*RenameConnectorAccountResponse)(nil), // 16: agentmesh.v1.RenameConnectorAccountResponse
+	(*SetConnectorAccessRequest)(nil),      // 17: agentmesh.v1.SetConnectorAccessRequest
+	(*SetConnectorAccessResponse)(nil),     // 18: agentmesh.v1.SetConnectorAccessResponse
+	(*DisconnectConnectorResponse)(nil),    // 19: agentmesh.v1.DisconnectConnectorResponse
+	(*ConnectorTool)(nil),                  // 20: agentmesh.v1.ConnectorTool
+	(*ListConnectorToolsRequest)(nil),      // 21: agentmesh.v1.ListConnectorToolsRequest
+	(*ListConnectorToolsResponse)(nil),     // 22: agentmesh.v1.ListConnectorToolsResponse
+	(*CallConnectorRequest)(nil),           // 23: agentmesh.v1.CallConnectorRequest
+	(*CallConnectorResponse)(nil),          // 24: agentmesh.v1.CallConnectorResponse
+	(*ConnectorHold)(nil),                  // 25: agentmesh.v1.ConnectorHold
+	(*ConnectorRequest)(nil),               // 26: agentmesh.v1.ConnectorRequest
+	(*ListConnectorRequestsRequest)(nil),   // 27: agentmesh.v1.ListConnectorRequestsRequest
+	(*ListConnectorRequestsResponse)(nil),  // 28: agentmesh.v1.ListConnectorRequestsResponse
+	(*DecideConnectorRequestRequest)(nil),  // 29: agentmesh.v1.DecideConnectorRequestRequest
+	(*DecideConnectorRequestResponse)(nil), // 30: agentmesh.v1.DecideConnectorRequestResponse
+	(*timestamppb.Timestamp)(nil),          // 31: google.protobuf.Timestamp
+	(*RequestMeta)(nil),                    // 32: agentmesh.v1.RequestMeta
 }
 var file_agentmesh_v1_connectors_proto_depIdxs = []int32{
 	0,  // 0: agentmesh.v1.ListConnectorsResponse.connectors:type_name -> agentmesh.v1.Connector
 	1,  // 1: agentmesh.v1.ListConnectorsResponse.accounts:type_name -> agentmesh.v1.ConnectorAccount
 	2,  // 2: agentmesh.v1.ListConnectorsResponse.access:type_name -> agentmesh.v1.ConnectorAccess
-	26, // 3: agentmesh.v1.ConnectConnectorRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	26, // 4: agentmesh.v1.FinishConnectorRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 5: agentmesh.v1.FinishConnectorResponse.connectors:type_name -> agentmesh.v1.Connector
-	1,  // 6: agentmesh.v1.FinishConnectorResponse.account:type_name -> agentmesh.v1.ConnectorAccount
-	26, // 7: agentmesh.v1.DisconnectConnectorRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	26, // 8: agentmesh.v1.RenameConnectorAccountRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	1,  // 9: agentmesh.v1.RenameConnectorAccountResponse.account:type_name -> agentmesh.v1.ConnectorAccount
-	26, // 10: agentmesh.v1.SetConnectorAccessRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	2,  // 11: agentmesh.v1.SetConnectorAccessResponse.access:type_name -> agentmesh.v1.ConnectorAccess
-	15, // 12: agentmesh.v1.ListConnectorToolsResponse.tools:type_name -> agentmesh.v1.ConnectorTool
-	20, // 13: agentmesh.v1.CallConnectorResponse.hold:type_name -> agentmesh.v1.ConnectorHold
-	27, // 14: agentmesh.v1.ConnectorRequest.created_at:type_name -> google.protobuf.Timestamp
-	27, // 15: agentmesh.v1.ConnectorRequest.expires_at:type_name -> google.protobuf.Timestamp
-	21, // 16: agentmesh.v1.ListConnectorRequestsResponse.requests:type_name -> agentmesh.v1.ConnectorRequest
-	26, // 17: agentmesh.v1.DecideConnectorRequestRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	5,  // 3: agentmesh.v1.ListConnectorsResponse.allowed:type_name -> agentmesh.v1.ConnectorPermission
+	31, // 4: agentmesh.v1.ConnectorPermission.created_at:type_name -> google.protobuf.Timestamp
+	32, // 5: agentmesh.v1.AllowConnectorRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	5,  // 6: agentmesh.v1.AllowConnectorResponse.permission:type_name -> agentmesh.v1.ConnectorPermission
+	32, // 7: agentmesh.v1.DisallowConnectorRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	32, // 8: agentmesh.v1.ConnectConnectorRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	32, // 9: agentmesh.v1.FinishConnectorRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 10: agentmesh.v1.FinishConnectorResponse.connectors:type_name -> agentmesh.v1.Connector
+	1,  // 11: agentmesh.v1.FinishConnectorResponse.account:type_name -> agentmesh.v1.ConnectorAccount
+	32, // 12: agentmesh.v1.DisconnectConnectorRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	32, // 13: agentmesh.v1.RenameConnectorAccountRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	1,  // 14: agentmesh.v1.RenameConnectorAccountResponse.account:type_name -> agentmesh.v1.ConnectorAccount
+	32, // 15: agentmesh.v1.SetConnectorAccessRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	2,  // 16: agentmesh.v1.SetConnectorAccessResponse.access:type_name -> agentmesh.v1.ConnectorAccess
+	20, // 17: agentmesh.v1.ListConnectorToolsResponse.tools:type_name -> agentmesh.v1.ConnectorTool
+	25, // 18: agentmesh.v1.CallConnectorResponse.hold:type_name -> agentmesh.v1.ConnectorHold
+	31, // 19: agentmesh.v1.ConnectorRequest.created_at:type_name -> google.protobuf.Timestamp
+	31, // 20: agentmesh.v1.ConnectorRequest.expires_at:type_name -> google.protobuf.Timestamp
+	5,  // 21: agentmesh.v1.ConnectorRequest.record:type_name -> agentmesh.v1.ConnectorPermission
+	26, // 22: agentmesh.v1.ListConnectorRequestsResponse.requests:type_name -> agentmesh.v1.ConnectorRequest
+	32, // 23: agentmesh.v1.DecideConnectorRequestRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	24, // [24:24] is the sub-list for method output_type
+	24, // [24:24] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_connectors_proto_init() }
@@ -2437,7 +3153,7 @@ func file_agentmesh_v1_connectors_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_connectors_proto_rawDesc), len(file_agentmesh_v1_connectors_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

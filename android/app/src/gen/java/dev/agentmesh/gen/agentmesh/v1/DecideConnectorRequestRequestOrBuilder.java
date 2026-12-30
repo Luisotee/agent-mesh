@@ -53,11 +53,27 @@ public interface DecideConnectorRequestRequestOrBuilder extends
 
   /**
    * <pre>
-   * For a change to one shared file: also let this agent keep changing that file until it ends.
+   * Also let this agent do this without asking until it ends: keep changing the shared thing, or else use this action.
    * </pre>
    *
    * <code>bool for_agent = 4 [json_name = "forAgent"];</code>
    * @return The forAgent.
    */
   boolean getForAgent();
+
+  /**
+   * <pre>
+   * The same for every agent of its project, and for those of every project. Only the user's device.
+   * </pre>
+   *
+   * <code>bool for_project = 5 [json_name = "forProject"];</code>
+   * @return The forProject.
+   */
+  boolean getForProject();
+
+  /**
+   * <code>bool for_every_project = 6 [json_name = "forEveryProject"];</code>
+   * @return The forEveryProject.
+   */
+  boolean getForEveryProject();
 }

@@ -6,11 +6,12 @@ use crate::toast::Toasting as _;
 use std::time::Duration;
 
 use agent_mesh_client::proto::{
-    ConnectConnectorRequest, Connector, ConnectorAccess, ConnectorAccount, ConnectorRequest, DecideConnectorRequestRequest, DisconnectConnectorRequest, FinishConnectorRequest,
-    ListConnectorRequestsRequest, ListConnectorsRequest, ListConnectorsResponse, ListProjectsRequest, RenameConnectorAccountRequest, SetConnectorAccessRequest, SetSettingRequest,
+    ConnectConnectorRequest, Connector, ConnectorAccess, ConnectorAccount, ConnectorPermission, ConnectorRequest, DecideConnectorRequestRequest, DisallowConnectorRequest, DisconnectConnectorRequest,
+    FinishConnectorRequest, ListConnectorRequestsRequest, ListConnectorsRequest, ListConnectorsResponse, ListProjectsRequest, RenameConnectorAccountRequest, SetConnectorAccessRequest,
+    SetSettingRequest,
 };
 use agent_mesh_client::state::millis;
-use agent_mesh_client::words::repo_name;
+use agent_mesh_client::words::{repo_name, short_time};
 use agent_mesh_client::{Code, Host, is_web_link, json};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputState};
@@ -63,6 +64,29 @@ fn project_name(x: &ConnectorAccess) -> String {
     }
     let name = repo_name(&x.path);
     if x.here { name.to_owned() } else { t!("{name} on {host}", name = name, host = x.host) }
+}
+
+/// What a permission covers, in words.
+fn covers(p: &ConnectorPermission, service: &str) -> String {
+    let (kind, id) = p.key.split_once(':').unwrap_or_default();
+    let name = if p.title.is_empty() { id } else { &p.title };
+    match kind {
+        "drive" => t!("Edit the file “{name}”", name = name),
+        "calendar" => t!("Change events in the calendar {name}", name = name),
+        "todoist" => t!("Change the Todoist project “{name}”", name = name),
+        "tool" => t!("{service}: {tool}", service = service, tool = id.split_once('/').map_or(id, |(_, tool)| tool).replace(['_', '-'], " ")),
+        _ => t!("Everything in {service}, sending and deleting included", service = service),
+    }
+}
+
+/// How the user answers a call that waits.
+#[derive(Clone, Copy)]
+enum Answer {
+    Decline,
+    Once,
+    ForAgent,
+    ForProject,
+    ForEveryProject,
 }
 
 fn account_ref(a: &ConnectorAccount) -> String {
@@ -120,30 +144,32 @@ impl View {
         let tool = q.tool.replace(['_', '-'], " ");
         let what =
             if q.account.is_empty() { t!("{service}: {tool}", service = service, tool = tool) } else { t!("{service} as {account}: {tool}", service = service, account = q.account, tool = tool) };
+        // A card that asks to let agents record what the user allows in chat; it is no call.
+        let record = q.record.is_some();
+        let what = if record { t!("Let {agent} remember this?", agent = q.agent_name) } else { what };
         let busy = self.deciding == q.id;
-        let decide = |id: &'static str, verb: &'static str, main: bool, decline: bool, for_agent: bool, cx: &mut Context<Self>| {
+        let decide = |id: &'static str, verb: &'static str, main: bool, answer: Answer, cx: &mut Context<Self>| {
             let key = SharedString::from(format!("{id}-{}", q.id));
             let button = if main { kit::main_button(key, verb, None, cx) } else { kit::button(key, verb, None, cx) };
             let (host, id) = (host.clone(), q.id.clone());
-            kit::off(button, busy).on_click(cx.listener(move |this, _, window, cx| {
-                this.deciding.clone_from(&id);
-                let call = host.api().decide_connector_request(DecideConnectorRequestRequest { id: id.clone(), decline, for_agent, ..Default::default() });
-                cx.spawn_in(window, async move |this, cx| {
-                    let answer = call.await;
-                    let _ = this.update_in(cx, |this, window, cx| {
-                        this.deciding.clear();
-                        match answer {
-                            Ok(r) if !r.note.is_empty() => window.toast(Toast::said(r.note), cx),
-                            Ok(_) => {}
-                            Err(e) => window.toast(kit::failed(&e.message), cx),
-                        }
-                        this.load(cx);
-                    });
-                })
-                .detach();
-                cx.notify();
-            }))
+            kit::off(button, busy).on_click(cx.listener(move |this, _, window, cx| this.answer(&host, id.clone(), answer, window, cx)))
         };
+        let always = (!record).then(|| {
+            use gpui_kit::component::menu::DropdownMenu as _;
+            let (host, id, project, me) = (host.clone(), q.id.clone(), q.project.clone(), cx.weak_entity());
+            let verb = if q.one_file { t!("Always allow edits") } else { t!("Always allow") };
+            kit::off(kit::button(SharedString::from(format!("always-{}", q.id)), verb, Some(IconName::ChevronDown), cx), busy).dropdown_menu(move |menu, _, _| {
+                let item = |label: String, answer: Answer| {
+                    let (host, id, me) = (host.clone(), id.clone(), me.clone());
+                    PopupMenuItem::new(label).on_click(move |_, window, cx| {
+                        let _ = me.update(cx, |this, cx| this.answer(&host, id.clone(), answer, window, cx));
+                    })
+                };
+                let menu = menu.item(item(t!("This agent, until it ends").to_owned(), Answer::ForAgent));
+                let menu = if project.is_empty() { menu } else { menu.item(item(t!("The project {name}", name = project), Answer::ForProject)) };
+                menu.item(item(t!("Every project").to_owned(), Answer::ForEveryProject))
+            })
+        });
         v_flex()
             .w_full()
             .gap(px(10.))
@@ -162,16 +188,70 @@ impl View {
             )
             // All of what it would do, as the host froze it.
             .child(div().id(SharedString::from(format!("preview-{}", q.id))).w_full().max_h(px(260.)).overflow_y_scroll().child(kit::exactly(&q.preview, cx)))
-            .child(
-                h_flex()
-                    .w_full()
-                    .justify_end()
-                    .gap(px(6.))
-                    .child(decide("decline", t!("Decline"), false, true, false, cx))
-                    .when(q.one_file, |el| el.child(decide("always", t!("Allow edits to this file"), false, false, true, cx)))
-                    .child(decide("approve", t!("Approve once"), true, false, false, cx)),
-            )
+            .child(h_flex().w_full().justify_end().gap(px(6.)).child(decide("decline", t!("Decline"), false, Answer::Decline, cx)).children(always).child(decide(
+                "approve",
+                if record { t!("Turn on and allow") } else { t!("Approve once") },
+                true,
+                Answer::Once,
+                cx,
+            )))
             .into_any_element()
+    }
+
+    fn answer(&mut self, host: &Host, id: String, answer: Answer, window: &mut Window, cx: &mut Context<Self>) {
+        self.deciding.clone_from(&id);
+        let call = host.api().decide_connector_request(DecideConnectorRequestRequest {
+            id,
+            decline: matches!(answer, Answer::Decline),
+            for_agent: matches!(answer, Answer::ForAgent),
+            for_project: matches!(answer, Answer::ForProject),
+            for_every_project: matches!(answer, Answer::ForEveryProject),
+            ..Default::default()
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = call.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.deciding.clear();
+                match answer {
+                    Ok(r) if !r.note.is_empty() => window.toast(Toast::said(r.note), cx),
+                    Ok(_) => {}
+                    Err(e) => window.toast(kit::failed(&e.message), cx),
+                }
+                this.load(cx);
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// One thing agents do without asking: whose it is, the user's words it came from, and taking it back.
+    fn allowed(&self, p: &ConnectorPermission, list: &ListConnectorsResponse, host: &Host, locked: bool, cx: &mut Context<Self>) -> AnyElement {
+        let service = list.connectors.iter().find(|c| c.service == p.service).map_or(&p.service, |c| &c.title);
+        let (icon, who) = if !p.agent_id.is_empty() {
+            (IconName::Plug, t!("Agent {name}, until it ends", name = p.agent_name))
+        } else if p.project_id == OTHERS {
+            (IconName::Folders, t!("Every project").to_owned())
+        } else {
+            (IconName::Folder, repo_name(&p.path).to_owned())
+        };
+        let what = covers(p, service);
+        let when = p.created_at.map(|_| short_time(millis(p.created_at))).unwrap_or_default();
+        let facts: Vec<&str> = [who.as_str(), p.account.as_str(), when.as_str()].into_iter().filter(|f| !f.is_empty()).collect();
+        let mut row = Row::new(icon, what.clone(), cx).line(facts.join(" · "));
+        if !p.said.is_empty() {
+            row = row.line(format!("“{}”", p.said));
+        }
+        if !locked {
+            let (host, id, done, text) = (host.clone(), p.id.clone(), Self::after(cx.weak_entity()), format!("{who}: {what}"));
+            row = row.action(kit::button(SharedString::from(format!("disallow-{}", p.id)), t!("Remove"), None, cx).on_click(move |_, window, cx| {
+                let (host, id, done) = (host.clone(), id.clone(), done.clone());
+                kit::confirm(t!("Take this permission back?").to_owned(), text.clone(), t!("Remove"), window, cx, move |window, cx| {
+                    let call = host.api().disallow_connector(DisallowConnectorRequest { id: id.clone(), ..Default::default() });
+                    kit::go(async move { Ok(call.await?.note) }, window, cx, done.clone());
+                });
+            }));
+        }
+        row.build(cx)
     }
 
     // ── accounts ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -505,6 +585,10 @@ impl Render for View {
                 }
                 let accounts = providers.iter().flat_map(|p| self.provider(p, list, &host, locked, cx)).collect::<Vec<_>>();
                 parts.push(v_flex().w_full().gap(px(12.)).children(accounts).into_any_element());
+                if !list.allowed.is_empty() {
+                    let rows = list.allowed.iter().map(|p| self.allowed(p, list, &host, locked, cx)).collect();
+                    parts.push(kit::section(t!("Allowed without asking"), Some(list.allowed.len()), None, rows, cx));
+                }
                 if !list.accounts.is_empty() {
                     let set = cx.listener(move |_, on: &bool, window, cx| {
                         let request = SetSettingRequest { key: "connectors.replace_claude".into(), value: Some(json::to_value(&(*on).into())), ..Default::default() };

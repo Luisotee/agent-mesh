@@ -65,6 +65,7 @@ import dev.agentmesh.gen.agentmesh.v1.ListSecretsRequest
 import dev.agentmesh.gen.agentmesh.v1.ConnectConnectorRequest
 import dev.agentmesh.gen.agentmesh.v1.ConnectorRequest
 import dev.agentmesh.gen.agentmesh.v1.DecideConnectorRequestRequest
+import dev.agentmesh.gen.agentmesh.v1.DisallowConnectorRequest
 import dev.agentmesh.gen.agentmesh.v1.DisconnectConnectorRequest
 import dev.agentmesh.gen.agentmesh.v1.FinishConnectorRequest
 import dev.agentmesh.gen.agentmesh.v1.FinishConnectorResponse
@@ -229,7 +230,7 @@ val UI_ACTIONS = listOf(
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "previewRewind", "rewindAgent", "listRewinds", "undoRewind", "openShell", "listShells", "closeShell",
     "listAccounts", "addAccount", "updateAccount", "removeAccount", "loginAccount", "setAccountKey", "openSetupTerminal",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent", "handOverRun",
-    "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "setSecretPolicy", "decideSecretUse", "revokeSecretGrant", "listConnectors", "connectConnector", "finishConnector", "disconnectConnector", "renameConnectorAccount", "setConnectorAccess", "listConnectorRequests", "decideConnectorRequest", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
+    "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "setSecretPolicy", "decideSecretUse", "revokeSecretGrant", "listConnectors", "connectConnector", "finishConnector", "disconnectConnector", "renameConnectorAccount", "setConnectorAccess", "listConnectorRequests", "decideConnectorRequest", "disallowConnector", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
 )
 
 /** What a terminal stream delivers: frames, then how it ended. */
@@ -591,7 +592,10 @@ interface MeshApi {
     suspend fun listConnectorRequests(): List<ConnectorRequest> = emptyList()
 
     /** Makes a waiting call, once, or drops it; [forAgent] also lets its agent keep changing that one shared file. */
-    suspend fun decideConnectorRequest(id: String, decline: Boolean = false, forAgent: Boolean = false): String = ""
+    suspend fun decideConnectorRequest(id: String, decline: Boolean = false, forAgent: Boolean = false, forProject: Boolean = false, forEveryProject: Boolean = false): String = ""
+
+    /** Takes back a permission to act without asking. */
+    suspend fun disallowConnector(id: String): String = ""
 
     /** Every scope of the user's guidance (the user only): `all`, `group:<name>`, `repo:<key>`. */
     suspend fun listGuidance(): List<GuidanceNote> = emptyList()
@@ -1130,8 +1134,13 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun listConnectorRequests(): List<ConnectorRequest> = service.listConnectorRequests(ListConnectorRequestsRequest.getDefaultInstance()).ok().requestsList
 
-    override suspend fun decideConnectorRequest(id: String, decline: Boolean, forAgent: Boolean): String =
-        service.decideConnectorRequest(DecideConnectorRequestRequest.newBuilder().setMeta(newMeta()).setId(id).setDecline(decline).setForAgent(forAgent).build()).ok().note
+    override suspend fun decideConnectorRequest(id: String, decline: Boolean, forAgent: Boolean, forProject: Boolean, forEveryProject: Boolean): String =
+        service.decideConnectorRequest(
+            DecideConnectorRequestRequest.newBuilder().setMeta(newMeta()).setId(id).setDecline(decline).setForAgent(forAgent).setForProject(forProject).setForEveryProject(forEveryProject).build(),
+        ).ok().note
+
+    override suspend fun disallowConnector(id: String): String =
+        service.disallowConnector(DisallowConnectorRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok().note
 
     override suspend fun listGuidance(): List<GuidanceNote> = service.getGuidance(GetGuidanceRequest.newBuilder().setList(true).build()).ok().notesList
 

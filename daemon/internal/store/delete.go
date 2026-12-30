@@ -32,6 +32,7 @@ func (t *Tx) DeleteRun(runID string) ([]string, error) {
 			`DELETE FROM rewinds WHERE agent_id = ?1`,
 			`DELETE FROM tokens WHERE subject_id = ?1`,
 			`DELETE FROM prompts WHERE agent_id = ?1`,
+			`DELETE FROM connector_allowed WHERE agent_id = ?1`,
 			`DELETE FROM agent_prs WHERE agent_id = ?1`,
 			`DELETE FROM waiting WHERE to_id = ?1 OR from_id = ?1`,
 		} {

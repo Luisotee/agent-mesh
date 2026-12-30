@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/connectors.proto.
  */
 export const file_agentmesh_v1_connectors: GenFile = /*@__PURE__*/
-  fileDesc("Ch1hZ2VudG1lc2gvdjEvY29ubmVjdG9ycy5wcm90bxIMYWdlbnRtZXNoLnYxIpEBCglDb25uZWN0b3ISDwoHc2VydmljZRgBIAEoCRINCgV0aXRsZRgCIAEoCRINCgVhYm91dBgDIAEoCRIQCghwcm92aWRlchgEIAEoCRIRCgljb25uZWN0ZWQYBSABKAgSDwoHYWNjb3VudBgGIAEoCRIOCgZicm9rZW4YByABKAkSDwoHZ3JhbnRlZBgIIAEoCCKqAQoQQ29ubmVjdG9yQWNjb3VudBIKCgJpZBgBIAEoCRIQCghwcm92aWRlchgCIAEoCRIMCgRuYW1lGAMgASgJEg8KB2FkZHJlc3MYBCABKAkSEQoJY29ubmVjdGVkGAUgASgIEg4KBmJyb2tlbhgGIAEoCRIQCghzZXJ2aWNlcxgHIAMoCRIRCglyZWFkX29ubHkYCCABKAgSEQoJc2VuZF9tYWlsGAkgASgIIpsBCg9Db25uZWN0b3JBY2Nlc3MSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRob3N0GAIgASgJEgwKBHBhdGgYAyABKAkSEgoKYWNjb3VudF9pZBgEIAEoCRIQCghzZXJ2aWNlcxgFIAMoCRIRCglyZWFkX29ubHkYBiABKAgSEQoJc2VuZF9tYWlsGAcgASgIEgwKBGhlcmUYCCABKAgiMQoVTGlzdENvbm5lY3RvcnNSZXF1ZXN0EhgKEGZvcndhcmRlZF9kZXZpY2UYASABKAkivgEKFkxpc3RDb25uZWN0b3JzUmVzcG9uc2USKwoKY29ubmVjdG9ycxgBIAMoCzIXLmFnZW50bWVzaC52MS5Db25uZWN0b3ISMAoIYWNjb3VudHMYAiADKAsyHi5hZ2VudG1lc2gudjEuQ29ubmVjdG9yQWNjb3VudBItCgZhY2Nlc3MYAyADKAsyHS5hZ2VudG1lc2gudjEuQ29ubmVjdG9yQWNjZXNzEhYKDnJlcGxhY2VfY2xhdWRlGAQgASgIItkCChdDb25uZWN0Q29ubmVjdG9yUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEhAKCHByb3ZpZGVyGAIgASgJEhEKCWNsaWVudF9pZBgDIAEoCRIVCg1jbGllbnRfc2VjcmV0GAQgASgJEhoKEmNsaWVudF9zZWNyZXRfbmFtZRgFIAEoCRIYChBmb3J3YXJkZWRfZGV2aWNlGAYgASgJEhQKDHJlZGlyZWN0X3VyaRgHIAEoCRIMCgRuYW1lGAggASgJEhkKB3Byb2plY3QYCSADKAlCCJi1GAGgtRgBEhYKDm90aGVyX3Byb2plY3RzGAogASgIEg8KB3NlcnZpY2UYCyADKAkSEQoJcmVhZF9vbmx5GAwgASgIEhEKCXNlbmRfbWFpbBgNIAEoCBIVCg1wcm9qZWN0X3BhdGhzGA4gAygJIlAKGENvbm5lY3RDb25uZWN0b3JSZXNwb25zZRIKCgJpZBgBIAEoCRILCgN1cmwYAiABKAkSDQoFd2FpdHMYAyABKAgSDAoEbm90ZRgEIAEoCSJ0ChZGaW5pc2hDb25uZWN0b3JSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESCgoCaWQYAiABKAkSCwoDdXJsGAMgASgJEhgKEGZvcndhcmRlZF9kZXZpY2UYBCABKAkilgEKF0ZpbmlzaENvbm5lY3RvclJlc3BvbnNlEisKCmNvbm5lY3RvcnMYASADKAsyFy5hZ2VudG1lc2gudjEuQ29ubmVjdG9yEg8KB3BlbmRpbmcYAiABKAgSLwoHYWNjb3VudBgDIAEoCzIeLmFnZW50bWVzaC52MS5Db25uZWN0b3JBY2NvdW50EgwKBG5vdGUYBCABKAkigQEKGkRpc2Nvbm5lY3RDb25uZWN0b3JSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESEAoIcHJvdmlkZXIYAiABKAkSGAoQZm9yd2FyZGVkX2RldmljZRgDIAEoCRIOCgZmb3JnZXQYBCABKAgigQEKHVJlbmFtZUNvbm5lY3RvckFjY291bnRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDwoHYWNjb3VudBgCIAEoCRIMCgRuYW1lGAMgASgJEhgKEGZvcndhcmRlZF9kZXZpY2UYBCABKAkiUQoeUmVuYW1lQ29ubmVjdG9yQWNjb3VudFJlc3BvbnNlEi8KB2FjY291bnQYASABKAsyHi5hZ2VudG1lc2gudjEuQ29ubmVjdG9yQWNjb3VudCKVAgoZU2V0Q29ubmVjdG9yQWNjZXNzUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg8KB2FjY291bnQYAiABKAkSGQoHcHJvamVjdBgDIAMoCUIImLUYAaC1GAESFgoOb3RoZXJfcHJvamVjdHMYBCABKAgSDwoHc2VydmljZRgFIAMoCRIRCglyZWFkX29ubHkYBiABKAgSEQoJc2VuZF9tYWlsGAcgASgIEg4KBnJlbW92ZRgIIAEoCBITCgtwcm9qZWN0X2lkcxgJIAMoCRIYChBmb3J3YXJkZWRfZGV2aWNlGAogASgJEhUKDXByb2plY3RfcGF0aHMYCyADKAkiWQoaU2V0Q29ubmVjdG9yQWNjZXNzUmVzcG9uc2USLQoGYWNjZXNzGAEgAygLMh0uYWdlbnRtZXNoLnYxLkNvbm5lY3RvckFjY2VzcxIMCgRub3RlGAIgASgJIisKG0Rpc2Nvbm5lY3RDb25uZWN0b3JSZXNwb25zZRIMCgRub3RlGAEgASgJIkwKDUNvbm5lY3RvclRvb2wSDAoEbmFtZRgBIAEoCRINCgVhYm91dBgCIAEoCRIOCgZhY2Nlc3MYAyABKAkSDgoGc2NoZW1hGAQgASgJIjoKGUxpc3RDb25uZWN0b3JUb29sc1JlcXVlc3QSDwoHc2VydmljZRgBIAEoCRIMCgR0b29sGAIgASgJIkgKGkxpc3RDb25uZWN0b3JUb29sc1Jlc3BvbnNlEioKBXRvb2xzGAEgAygLMhsuYWdlbnRtZXNoLnYxLkNvbm5lY3RvclRvb2wipwIKFENhbGxDb25uZWN0b3JSZXF1ZXN0Eg8KB3NlcnZpY2UYASABKAkSDAoEdG9vbBgCIAEoCRIMCgRhcmdzGAMgASgJEgsKA3doeRgEIAEoCRIUCgxvbl9iZWhhbGZfb2YYBSABKAkSEQoJcmVhZF9vbmx5GAYgASgIEgwKBGxlYWQYByABKAgSEwoLYXBwcm92ZWRfYnkYCCABKAkSEwoLZmluZ2VycHJpbnQYCSABKAkSGQoRYWxsb3dlZF9yZXNvdXJjZXMYCiADKAkSDwoHYWNjb3VudBgLIAEoCRIPCgdwcm9qZWN0GAwgASgJEg0KBWFib3ZlGA0gAygJEhUKDW5ldmVyX3VuYXNrZWQYDiABKAgSEQoJYnlfZGV2aWNlGA8gASgIIskBChVDYWxsQ29ubmVjdG9yUmVzcG9uc2USDgoGcmVzdWx0GAEgASgJEhAKCGlzX2Vycm9yGAIgASgIEgwKBGhlbGQYAyABKAgSEgoKcmVxdWVzdF9pZBgEIAEoCRIMCgRub3RlGAUgASgJEikKBGhvbGQYBiABKAsyGy5hZ2VudG1lc2gudjEuQ29ubmVjdG9ySG9sZBIQCghsZWFkX3JhbhgHIAEoCBIPCgdhY2NvdW50GAggASgJEhAKCHJ1bGVfcmFuGAkgASgIImgKDUNvbm5lY3RvckhvbGQSCwoDd2h5GAEgASgJEg8KB3ByZXZpZXcYAiABKAkSEwoLZmluZ2VycHJpbnQYAyABKAkSEAoIcmVzb3VyY2UYBCABKAkSEgoKYWNjb3VudF9pZBgFIAEoCSK4AgoQQ29ubmVjdG9yUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdzZXJ2aWNlGAIgASgJEgwKBHRvb2wYAyABKAkSEAoIYWdlbnRfaWQYBCABKAkSEgoKYWdlbnRfbmFtZRgFIAEoCRIOCgZydW5faWQYBiABKAkSCwoDd2h5GAcgASgJEg4KBnJlYXNvbhgIIAEoCRIPCgdwcmV2aWV3GAkgASgJEhAKCG9uZV9maWxlGAogASgIEi4KCmNyZWF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV4cGlyZXNfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2FjY291bnQYDSABKAkSEgoKYWNjb3VudF9pZBgOIAEoCSIeChxMaXN0Q29ubmVjdG9yUmVxdWVzdHNSZXF1ZXN0IlEKHUxpc3RDb25uZWN0b3JSZXF1ZXN0c1Jlc3BvbnNlEjAKCHJlcXVlc3RzGAEgAygLMh4uYWdlbnRtZXNoLnYxLkNvbm5lY3RvclJlcXVlc3QieAodRGVjaWRlQ29ubmVjdG9yUmVxdWVzdFJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIKCgJpZBgCIAEoCRIPCgdkZWNsaW5lGAMgASgIEhEKCWZvcl9hZ2VudBgEIAEoCCJACh5EZWNpZGVDb25uZWN0b3JSZXF1ZXN0UmVzcG9uc2USDAoEbm90ZRgBIAEoCRIQCghpc19lcnJvchgCIAEoCGIGcHJvdG8z", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("Ch1hZ2VudG1lc2gvdjEvY29ubmVjdG9ycy5wcm90bxIMYWdlbnRtZXNoLnYxIpEBCglDb25uZWN0b3ISDwoHc2VydmljZRgBIAEoCRINCgV0aXRsZRgCIAEoCRINCgVhYm91dBgDIAEoCRIQCghwcm92aWRlchgEIAEoCRIRCgljb25uZWN0ZWQYBSABKAgSDwoHYWNjb3VudBgGIAEoCRIOCgZicm9rZW4YByABKAkSDwoHZ3JhbnRlZBgIIAEoCCKqAQoQQ29ubmVjdG9yQWNjb3VudBIKCgJpZBgBIAEoCRIQCghwcm92aWRlchgCIAEoCRIMCgRuYW1lGAMgASgJEg8KB2FkZHJlc3MYBCABKAkSEQoJY29ubmVjdGVkGAUgASgIEg4KBmJyb2tlbhgGIAEoCRIQCghzZXJ2aWNlcxgHIAMoCRIRCglyZWFkX29ubHkYCCABKAgSEQoJc2VuZF9tYWlsGAkgASgIIpsBCg9Db25uZWN0b3JBY2Nlc3MSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRob3N0GAIgASgJEgwKBHBhdGgYAyABKAkSEgoKYWNjb3VudF9pZBgEIAEoCRIQCghzZXJ2aWNlcxgFIAMoCRIRCglyZWFkX29ubHkYBiABKAgSEQoJc2VuZF9tYWlsGAcgASgIEgwKBGhlcmUYCCABKAgiMQoVTGlzdENvbm5lY3RvcnNSZXF1ZXN0EhgKEGZvcndhcmRlZF9kZXZpY2UYASABKAki8gEKFkxpc3RDb25uZWN0b3JzUmVzcG9uc2USKwoKY29ubmVjdG9ycxgBIAMoCzIXLmFnZW50bWVzaC52MS5Db25uZWN0b3ISMAoIYWNjb3VudHMYAiADKAsyHi5hZ2VudG1lc2gudjEuQ29ubmVjdG9yQWNjb3VudBItCgZhY2Nlc3MYAyADKAsyHS5hZ2VudG1lc2gudjEuQ29ubmVjdG9yQWNjZXNzEhYKDnJlcGxhY2VfY2xhdWRlGAQgASgIEjIKB2FsbG93ZWQYBSADKAsyIS5hZ2VudG1lc2gudjEuQ29ubmVjdG9yUGVybWlzc2lvbiKlAgoTQ29ubmVjdG9yUGVybWlzc2lvbhIKCgJpZBgBIAEoCRIPCgdzZXJ2aWNlGAIgASgJEgsKA2tleRgDIAEoCRINCgV0aXRsZRgEIAEoCRIPCgdhY2NvdW50GAUgASgJEhIKCmFjY291bnRfaWQYBiABKAkSEgoKcHJvamVjdF9pZBgHIAEoCRIMCgRob3N0GAggASgJEgwKBHBhdGgYCSABKAkSEAoIYWdlbnRfaWQYCiABKAkSEgoKYWdlbnRfbmFtZRgLIAEoCRIMCgRzYWlkGAwgASgJEgoKAmJ5GA0gASgJEi4KCmNyZWF0ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGJ5X2FnZW50GA8gASgJIpMDChVBbGxvd0Nvbm5lY3RvclJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIPCgdyZXF1ZXN0GAIgASgJEg8KB3NlcnZpY2UYAyABKAkSDAoEdG9vbBgEIAEoCRIMCgRmaWxlGAUgASgJEg8KB2FjY291bnQYBiABKAkSGQoHcHJvamVjdBgHIAEoCUIImLUYAaC1GAESFQoNZXZlcnlfcHJvamVjdBgIIAEoCBISCgp0aGlzX2FnZW50GAkgASgIEgwKBHNhaWQYCiABKAkSGAoQZm9yd2FyZGVkX2RldmljZRgLIAEoCRIUCgxvbl9iZWhhbGZfb2YYDCABKAkSEAoIYWdlbnRfaWQYDSABKAkSFAoMcHJvamVjdF9wYXRoGA4gASgJEg0KBWFib3ZlGA8gAygJEhUKDW5ldmVyX3VuYXNrZWQYECABKAgSDQoFd29yZHMYESABKAkSDwoHdHVybl9vbhgSIAEoCBIQCghrZWVwX29mZhgTIAEoCCKNAQoWQWxsb3dDb25uZWN0b3JSZXNwb25zZRI1CgpwZXJtaXNzaW9uGAEgASgLMiEuYWdlbnRtZXNoLnYxLkNvbm5lY3RvclBlcm1pc3Npb24SDQoFYXNrZWQYAiABKAgSEgoKcmVxdWVzdF9pZBgDIAEoCRIMCgRub3RlGAQgASgJEgsKA29mZhgFIAEoCCJ7ChhEaXNhbGxvd0Nvbm5lY3RvclJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIKCgJpZBgCIAEoCRIYChBmb3J3YXJkZWRfZGV2aWNlGAMgASgJEhAKCGFnZW50X2lkGAQgASgJIikKGURpc2FsbG93Q29ubmVjdG9yUmVzcG9uc2USDAoEbm90ZRgBIAEoCSLZAgoXQ29ubmVjdENvbm5lY3RvclJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIQCghwcm92aWRlchgCIAEoCRIRCgljbGllbnRfaWQYAyABKAkSFQoNY2xpZW50X3NlY3JldBgEIAEoCRIaChJjbGllbnRfc2VjcmV0X25hbWUYBSABKAkSGAoQZm9yd2FyZGVkX2RldmljZRgGIAEoCRIUCgxyZWRpcmVjdF91cmkYByABKAkSDAoEbmFtZRgIIAEoCRIZCgdwcm9qZWN0GAkgAygJQgiYtRgBoLUYARIWCg5vdGhlcl9wcm9qZWN0cxgKIAEoCBIPCgdzZXJ2aWNlGAsgAygJEhEKCXJlYWRfb25seRgMIAEoCBIRCglzZW5kX21haWwYDSABKAgSFQoNcHJvamVjdF9wYXRocxgOIAMoCSJQChhDb25uZWN0Q29ubmVjdG9yUmVzcG9uc2USCgoCaWQYASABKAkSCwoDdXJsGAIgASgJEg0KBXdhaXRzGAMgASgIEgwKBG5vdGUYBCABKAkidAoWRmluaXNoQ29ubmVjdG9yUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJEgsKA3VybBgDIAEoCRIYChBmb3J3YXJkZWRfZGV2aWNlGAQgASgJIpYBChdGaW5pc2hDb25uZWN0b3JSZXNwb25zZRIrCgpjb25uZWN0b3JzGAEgAygLMhcuYWdlbnRtZXNoLnYxLkNvbm5lY3RvchIPCgdwZW5kaW5nGAIgASgIEi8KB2FjY291bnQYAyABKAsyHi5hZ2VudG1lc2gudjEuQ29ubmVjdG9yQWNjb3VudBIMCgRub3RlGAQgASgJIoEBChpEaXNjb25uZWN0Q29ubmVjdG9yUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEhAKCHByb3ZpZGVyGAIgASgJEhgKEGZvcndhcmRlZF9kZXZpY2UYAyABKAkSDgoGZm9yZ2V0GAQgASgIIoEBCh1SZW5hbWVDb25uZWN0b3JBY2NvdW50UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg8KB2FjY291bnQYAiABKAkSDAoEbmFtZRgDIAEoCRIYChBmb3J3YXJkZWRfZGV2aWNlGAQgASgJIlEKHlJlbmFtZUNvbm5lY3RvckFjY291bnRSZXNwb25zZRIvCgdhY2NvdW50GAEgASgLMh4uYWdlbnRtZXNoLnYxLkNvbm5lY3RvckFjY291bnQilQIKGVNldENvbm5lY3RvckFjY2Vzc1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIPCgdhY2NvdW50GAIgASgJEhkKB3Byb2plY3QYAyADKAlCCJi1GAGgtRgBEhYKDm90aGVyX3Byb2plY3RzGAQgASgIEg8KB3NlcnZpY2UYBSADKAkSEQoJcmVhZF9vbmx5GAYgASgIEhEKCXNlbmRfbWFpbBgHIAEoCBIOCgZyZW1vdmUYCCABKAgSEwoLcHJvamVjdF9pZHMYCSADKAkSGAoQZm9yd2FyZGVkX2RldmljZRgKIAEoCRIVCg1wcm9qZWN0X3BhdGhzGAsgAygJIlkKGlNldENvbm5lY3RvckFjY2Vzc1Jlc3BvbnNlEi0KBmFjY2VzcxgBIAMoCzIdLmFnZW50bWVzaC52MS5Db25uZWN0b3JBY2Nlc3MSDAoEbm90ZRgCIAEoCSIrChtEaXNjb25uZWN0Q29ubmVjdG9yUmVzcG9uc2USDAoEbm90ZRgBIAEoCSJMCg1Db25uZWN0b3JUb29sEgwKBG5hbWUYASABKAkSDQoFYWJvdXQYAiABKAkSDgoGYWNjZXNzGAMgASgJEg4KBnNjaGVtYRgEIAEoCSI6ChlMaXN0Q29ubmVjdG9yVG9vbHNSZXF1ZXN0Eg8KB3NlcnZpY2UYASABKAkSDAoEdG9vbBgCIAEoCSJIChpMaXN0Q29ubmVjdG9yVG9vbHNSZXNwb25zZRIqCgV0b29scxgBIAMoCzIbLmFnZW50bWVzaC52MS5Db25uZWN0b3JUb29sIqcCChRDYWxsQ29ubmVjdG9yUmVxdWVzdBIPCgdzZXJ2aWNlGAEgASgJEgwKBHRvb2wYAiABKAkSDAoEYXJncxgDIAEoCRILCgN3aHkYBCABKAkSFAoMb25fYmVoYWxmX29mGAUgASgJEhEKCXJlYWRfb25seRgGIAEoCBIMCgRsZWFkGAcgASgIEhMKC2FwcHJvdmVkX2J5GAggASgJEhMKC2ZpbmdlcnByaW50GAkgASgJEhkKEWFsbG93ZWRfcmVzb3VyY2VzGAogAygJEg8KB2FjY291bnQYCyABKAkSDwoHcHJvamVjdBgMIAEoCRINCgVhYm92ZRgNIAMoCRIVCg1uZXZlcl91bmFza2VkGA4gASgIEhEKCWJ5X2RldmljZRgPIAEoCCLeAQoVQ2FsbENvbm5lY3RvclJlc3BvbnNlEg4KBnJlc3VsdBgBIAEoCRIQCghpc19lcnJvchgCIAEoCBIMCgRoZWxkGAMgASgIEhIKCnJlcXVlc3RfaWQYBCABKAkSDAoEbm90ZRgFIAEoCRIpCgRob2xkGAYgASgLMhsuYWdlbnRtZXNoLnYxLkNvbm5lY3RvckhvbGQSEAoIbGVhZF9yYW4YByABKAgSDwoHYWNjb3VudBgIIAEoCRIQCghydWxlX3JhbhgJIAEoCBITCgthbGxvd2VkX3JhbhgKIAEoCCKAAQoNQ29ubmVjdG9ySG9sZBILCgN3aHkYASABKAkSDwoHcHJldmlldxgCIAEoCRITCgtmaW5nZXJwcmludBgDIAEoCRIQCghyZXNvdXJjZRgEIAEoCRISCgphY2NvdW50X2lkGAUgASgJEhYKDnJlc291cmNlX3RpdGxlGAYgASgJIpQDChBDb25uZWN0b3JSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3NlcnZpY2UYAiABKAkSDAoEdG9vbBgDIAEoCRIQCghhZ2VudF9pZBgEIAEoCRISCgphZ2VudF9uYW1lGAUgASgJEg4KBnJ1bl9pZBgGIAEoCRILCgN3aHkYByABKAkSDgoGcmVhc29uGAggASgJEg8KB3ByZXZpZXcYCSABKAkSEAoIb25lX2ZpbGUYCiABKAgSLgoKY3JlYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHYWNjb3VudBgNIAEoCRISCgphY2NvdW50X2lkGA4gASgJEhYKDnJlc291cmNlX3RpdGxlGA8gASgJEg8KB3Byb2plY3QYECABKAkSMQoGcmVjb3JkGBEgASgLMiEuYWdlbnRtZXNoLnYxLkNvbm5lY3RvclBlcm1pc3Npb24iHgocTGlzdENvbm5lY3RvclJlcXVlc3RzUmVxdWVzdCJRCh1MaXN0Q29ubmVjdG9yUmVxdWVzdHNSZXNwb25zZRIwCghyZXF1ZXN0cxgBIAMoCzIeLmFnZW50bWVzaC52MS5Db25uZWN0b3JSZXF1ZXN0IqgBCh1EZWNpZGVDb25uZWN0b3JSZXF1ZXN0UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJEg8KB2RlY2xpbmUYAyABKAgSEQoJZm9yX2FnZW50GAQgASgIEhMKC2Zvcl9wcm9qZWN0GAUgASgIEhkKEWZvcl9ldmVyeV9wcm9qZWN0GAYgASgIIkAKHkRlY2lkZUNvbm5lY3RvclJlcXVlc3RSZXNwb25zZRIMCgRub3RlGAEgASgJEhAKCGlzX2Vycm9yGAIgASgIYgZwcm90bzM", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * A service agents may use once its account is connected.
@@ -279,6 +279,13 @@ export type ListConnectorsResponse = Message<"agentmesh.v1.ListConnectorsRespons
    * @generated from field: bool replace_claude = 4;
    */
   replaceClaude: boolean;
+
+  /**
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   *
+   * @generated from field: repeated agentmesh.v1.ConnectorPermission allowed = 5;
+   */
+  allowed: ConnectorPermission[];
 };
 
 /**
@@ -287,6 +294,341 @@ export type ListConnectorsResponse = Message<"agentmesh.v1.ListConnectorsRespons
  */
 export const ListConnectorsResponseSchema: GenMessage<ListConnectorsResponse> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_connectors, 4);
+
+/**
+ * A lasting permission of the user's: a call it covers runs without a yes. The user sees each one and can take it back.
+ *
+ * @generated from message agentmesh.v1.ConnectorPermission
+ */
+export type ConnectorPermission = Message<"agentmesh.v1.ConnectorPermission"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string service = 2;
+   */
+  service: string;
+
+  /**
+   * What it covers, one of: a thing (`drive:<id>`, `calendar:<id>`, `todoist:<project>`: editing what is in it), an
+   * action (`tool:<service>/<tool>`), or a whole service (`service:<service>`), sending and deleting included.
+   *
+   * @generated from field: string key = 3;
+   */
+  key: string;
+
+  /**
+   * The thing's title, when `key` is a thing.
+   *
+   * @generated from field: string title = 4;
+   */
+  title: string;
+
+  /**
+   * The account it is for: `work (me@example.com)`.
+   *
+   * @generated from field: string account = 5;
+   */
+  account: string;
+
+  /**
+   * @generated from field: string account_id = 6;
+   */
+  accountId: string;
+
+  /**
+   * Whose it is: one project (ConnectorAccess.project_id), `*` for every project, or empty for one agent.
+   *
+   * @generated from field: string project_id = 7;
+   */
+  projectId: string;
+
+  /**
+   * The project's host and folder.
+   *
+   * @generated from field: string host = 8;
+   */
+  host: string;
+
+  /**
+   * @generated from field: string path = 9;
+   */
+  path: string;
+
+  /**
+   * The one agent it is for, until that agent ends.
+   *
+   * @generated from field: string agent_id = 10;
+   */
+  agentId: string;
+
+  /**
+   * @generated from field: string agent_name = 11;
+   */
+  agentName: string;
+
+  /**
+   * The message of the user's it was recorded from. Empty when the user picked it themselves.
+   *
+   * @generated from field: string said = 12;
+   */
+  said: string;
+
+  /**
+   * Who recorded it: an agent's name, or the user's device.
+   *
+   * @generated from field: string by = 13;
+   */
+  by: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 14;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * Set between hosts only: the agent that recorded it (`<host>:<agent>`), which may take it back.
+   *
+   * @generated from field: string by_agent = 15;
+   */
+  byAgent: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.ConnectorPermission.
+ * Use `create(ConnectorPermissionSchema)` to create a new message.
+ */
+export const ConnectorPermissionSchema: GenMessage<ConnectorPermission> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_connectors, 5);
+
+/**
+ * @generated from message agentmesh.v1.AllowConnectorRequest
+ */
+export type AllowConnectorRequest = Message<"agentmesh.v1.AllowConnectorRequest"> & {
+  /**
+   * @generated from field: agentmesh.v1.RequestMeta meta = 1;
+   */
+  meta?: RequestMeta | undefined;
+
+  /**
+   * A waiting call (`mesh connector requests`): allow what it needs from now on.
+   *
+   * @generated from field: string request = 2;
+   */
+  request: string;
+
+  /**
+   * @generated from field: string service = 3;
+   */
+  service: string;
+
+  /**
+   * One action. With neither `tool` nor `file`, everything in the service.
+   *
+   * @generated from field: string tool = 4;
+   */
+  tool: string;
+
+  /**
+   * One thing: a file's id or link, a calendar's id, or a Todoist project's id.
+   *
+   * @generated from field: string file = 5;
+   */
+  file: string;
+
+  /**
+   * Which account: its name or address. Needed only when several can do it.
+   *
+   * @generated from field: string account = 6;
+   */
+  account: string;
+
+  /**
+   * The project it is for, when it is not the calling agent's own.
+   *
+   * @generated from field: string project = 7;
+   */
+  project: string;
+
+  /**
+   * For every project.
+   *
+   * @generated from field: bool every_project = 8;
+   */
+  everyProject: boolean;
+
+  /**
+   * For the calling agent only, until it ends.
+   *
+   * @generated from field: bool this_agent = 9;
+   */
+  thisAgent: boolean;
+
+  /**
+   * The user's words that say so, quoted from their message. An agent must give them.
+   *
+   * @generated from field: string said = 10;
+   */
+  said: string;
+
+  /**
+   * Set only by a linked host's meshd, which checked its caller: the user's device there, or the agent (its name and
+   * id), its project, the projects above it, and whether a lasting permission may apply to it at all.
+   *
+   * @generated from field: string forwarded_device = 11;
+   */
+  forwardedDevice: string;
+
+  /**
+   * @generated from field: string on_behalf_of = 12;
+   */
+  onBehalfOf: string;
+
+  /**
+   * @generated from field: string agent_id = 13;
+   */
+  agentId: string;
+
+  /**
+   * @generated from field: string project_path = 14;
+   */
+  projectPath: string;
+
+  /**
+   * @generated from field: repeated string above = 15;
+   */
+  above: string[];
+
+  /**
+   * @generated from field: bool never_unasked = 16;
+   */
+  neverUnasked: boolean;
+
+  /**
+   * Set only by a linked host's meshd: the whole message of the user's that `said` was found in.
+   *
+   * @generated from field: string words = 17;
+   */
+  words: string;
+
+  /**
+   * Set only by a linked host's meshd, with `forwarded_device`: the user said yes to the card that offers to turn
+   * `connectors.agents_record` on, or said no, so it is not offered again.
+   *
+   * @generated from field: bool turn_on = 18;
+   */
+  turnOn: boolean;
+
+  /**
+   * @generated from field: bool keep_off = 19;
+   */
+  keepOff: boolean;
+};
+
+/**
+ * Describes the message agentmesh.v1.AllowConnectorRequest.
+ * Use `create(AllowConnectorRequestSchema)` to create a new message.
+ */
+export const AllowConnectorRequestSchema: GenMessage<AllowConnectorRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_connectors, 6);
+
+/**
+ * @generated from message agentmesh.v1.AllowConnectorResponse
+ */
+export type AllowConnectorResponse = Message<"agentmesh.v1.AllowConnectorResponse"> & {
+  /**
+   * What was recorded, or what the user is asked about.
+   *
+   * @generated from field: agentmesh.v1.ConnectorPermission permission = 1;
+   */
+  permission?: ConnectorPermission | undefined;
+
+  /**
+   * `connectors.agents_record` is off: nothing was recorded yet, and the user was asked (`request_id`).
+   *
+   * @generated from field: bool asked = 2;
+   */
+  asked: boolean;
+
+  /**
+   * @generated from field: string request_id = 3;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: string note = 4;
+   */
+  note: string;
+
+  /**
+   * Set between hosts only: the setting is off and the user has not said no.
+   *
+   * @generated from field: bool off = 5;
+   */
+  off: boolean;
+};
+
+/**
+ * Describes the message agentmesh.v1.AllowConnectorResponse.
+ * Use `create(AllowConnectorResponseSchema)` to create a new message.
+ */
+export const AllowConnectorResponseSchema: GenMessage<AllowConnectorResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_connectors, 7);
+
+/**
+ * @generated from message agentmesh.v1.DisallowConnectorRequest
+ */
+export type DisallowConnectorRequest = Message<"agentmesh.v1.DisallowConnectorRequest"> & {
+  /**
+   * @generated from field: agentmesh.v1.RequestMeta meta = 1;
+   */
+  meta?: RequestMeta | undefined;
+
+  /**
+   * The permission's id (`mesh connector`).
+   *
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * Set only by a linked host's meshd.
+   *
+   * @generated from field: string forwarded_device = 3;
+   */
+  forwardedDevice: string;
+
+  /**
+   * @generated from field: string agent_id = 4;
+   */
+  agentId: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.DisallowConnectorRequest.
+ * Use `create(DisallowConnectorRequestSchema)` to create a new message.
+ */
+export const DisallowConnectorRequestSchema: GenMessage<DisallowConnectorRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_connectors, 8);
+
+/**
+ * @generated from message agentmesh.v1.DisallowConnectorResponse
+ */
+export type DisallowConnectorResponse = Message<"agentmesh.v1.DisallowConnectorResponse"> & {
+  /**
+   * @generated from field: string note = 1;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.DisallowConnectorResponse.
+ * Use `create(DisallowConnectorResponseSchema)` to create a new message.
+ */
+export const DisallowConnectorResponseSchema: GenMessage<DisallowConnectorResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_connectors, 9);
 
 /**
  * @generated from message agentmesh.v1.ConnectConnectorRequest
@@ -398,7 +740,7 @@ export type ConnectConnectorRequest = Message<"agentmesh.v1.ConnectConnectorRequ
  * Use `create(ConnectConnectorRequestSchema)` to create a new message.
  */
 export const ConnectConnectorRequestSchema: GenMessage<ConnectConnectorRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 5);
+  messageDesc(file_agentmesh_v1_connectors, 10);
 
 /**
  * @generated from message agentmesh.v1.ConnectConnectorResponse
@@ -439,7 +781,7 @@ export type ConnectConnectorResponse = Message<"agentmesh.v1.ConnectConnectorRes
  * Use `create(ConnectConnectorResponseSchema)` to create a new message.
  */
 export const ConnectConnectorResponseSchema: GenMessage<ConnectConnectorResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 6);
+  messageDesc(file_agentmesh_v1_connectors, 11);
 
 /**
  * @generated from message agentmesh.v1.FinishConnectorRequest
@@ -476,7 +818,7 @@ export type FinishConnectorRequest = Message<"agentmesh.v1.FinishConnectorReques
  * Use `create(FinishConnectorRequestSchema)` to create a new message.
  */
 export const FinishConnectorRequestSchema: GenMessage<FinishConnectorRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 7);
+  messageDesc(file_agentmesh_v1_connectors, 12);
 
 /**
  * @generated from message agentmesh.v1.FinishConnectorResponse
@@ -516,7 +858,7 @@ export type FinishConnectorResponse = Message<"agentmesh.v1.FinishConnectorRespo
  * Use `create(FinishConnectorResponseSchema)` to create a new message.
  */
 export const FinishConnectorResponseSchema: GenMessage<FinishConnectorResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 8);
+  messageDesc(file_agentmesh_v1_connectors, 13);
 
 /**
  * @generated from message agentmesh.v1.DisconnectConnectorRequest
@@ -555,7 +897,7 @@ export type DisconnectConnectorRequest = Message<"agentmesh.v1.DisconnectConnect
  * Use `create(DisconnectConnectorRequestSchema)` to create a new message.
  */
 export const DisconnectConnectorRequestSchema: GenMessage<DisconnectConnectorRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 9);
+  messageDesc(file_agentmesh_v1_connectors, 14);
 
 /**
  * @generated from message agentmesh.v1.RenameConnectorAccountRequest
@@ -591,7 +933,7 @@ export type RenameConnectorAccountRequest = Message<"agentmesh.v1.RenameConnecto
  * Use `create(RenameConnectorAccountRequestSchema)` to create a new message.
  */
 export const RenameConnectorAccountRequestSchema: GenMessage<RenameConnectorAccountRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 10);
+  messageDesc(file_agentmesh_v1_connectors, 15);
 
 /**
  * @generated from message agentmesh.v1.RenameConnectorAccountResponse
@@ -608,7 +950,7 @@ export type RenameConnectorAccountResponse = Message<"agentmesh.v1.RenameConnect
  * Use `create(RenameConnectorAccountResponseSchema)` to create a new message.
  */
 export const RenameConnectorAccountResponseSchema: GenMessage<RenameConnectorAccountResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 11);
+  messageDesc(file_agentmesh_v1_connectors, 16);
 
 /**
  * @generated from message agentmesh.v1.SetConnectorAccessRequest
@@ -694,7 +1036,7 @@ export type SetConnectorAccessRequest = Message<"agentmesh.v1.SetConnectorAccess
  * Use `create(SetConnectorAccessRequestSchema)` to create a new message.
  */
 export const SetConnectorAccessRequestSchema: GenMessage<SetConnectorAccessRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 12);
+  messageDesc(file_agentmesh_v1_connectors, 17);
 
 /**
  * @generated from message agentmesh.v1.SetConnectorAccessResponse
@@ -720,7 +1062,7 @@ export type SetConnectorAccessResponse = Message<"agentmesh.v1.SetConnectorAcces
  * Use `create(SetConnectorAccessResponseSchema)` to create a new message.
  */
 export const SetConnectorAccessResponseSchema: GenMessage<SetConnectorAccessResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 13);
+  messageDesc(file_agentmesh_v1_connectors, 18);
 
 /**
  * @generated from message agentmesh.v1.DisconnectConnectorResponse
@@ -739,7 +1081,7 @@ export type DisconnectConnectorResponse = Message<"agentmesh.v1.DisconnectConnec
  * Use `create(DisconnectConnectorResponseSchema)` to create a new message.
  */
 export const DisconnectConnectorResponseSchema: GenMessage<DisconnectConnectorResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 14);
+  messageDesc(file_agentmesh_v1_connectors, 19);
 
 /**
  * @generated from message agentmesh.v1.ConnectorTool
@@ -778,7 +1120,7 @@ export type ConnectorTool = Message<"agentmesh.v1.ConnectorTool"> & {
  * Use `create(ConnectorToolSchema)` to create a new message.
  */
 export const ConnectorToolSchema: GenMessage<ConnectorTool> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 15);
+  messageDesc(file_agentmesh_v1_connectors, 20);
 
 /**
  * @generated from message agentmesh.v1.ListConnectorToolsRequest
@@ -802,7 +1144,7 @@ export type ListConnectorToolsRequest = Message<"agentmesh.v1.ListConnectorTools
  * Use `create(ListConnectorToolsRequestSchema)` to create a new message.
  */
 export const ListConnectorToolsRequestSchema: GenMessage<ListConnectorToolsRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 16);
+  messageDesc(file_agentmesh_v1_connectors, 21);
 
 /**
  * @generated from message agentmesh.v1.ListConnectorToolsResponse
@@ -819,7 +1161,7 @@ export type ListConnectorToolsResponse = Message<"agentmesh.v1.ListConnectorTool
  * Use `create(ListConnectorToolsResponseSchema)` to create a new message.
  */
 export const ListConnectorToolsResponseSchema: GenMessage<ListConnectorToolsResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 17);
+  messageDesc(file_agentmesh_v1_connectors, 22);
 
 /**
  * @generated from message agentmesh.v1.CallConnectorRequest
@@ -929,7 +1271,7 @@ export type CallConnectorRequest = Message<"agentmesh.v1.CallConnectorRequest"> 
  * Use `create(CallConnectorRequestSchema)` to create a new message.
  */
 export const CallConnectorRequestSchema: GenMessage<CallConnectorRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 18);
+  messageDesc(file_agentmesh_v1_connectors, 23);
 
 /**
  * @generated from message agentmesh.v1.CallConnectorResponse
@@ -995,6 +1337,14 @@ export type CallConnectorResponse = Message<"agentmesh.v1.CallConnectorResponse"
    * @generated from field: bool rule_ran = 9;
    */
   ruleRan: boolean;
+
+  /**
+   * Set between hosts only: the call ran on a lasting permission for its action or its whole service, which the app's
+   * list of what happened notes.
+   *
+   * @generated from field: bool allowed_ran = 10;
+   */
+  allowedRan: boolean;
 };
 
 /**
@@ -1002,7 +1352,7 @@ export type CallConnectorResponse = Message<"agentmesh.v1.CallConnectorResponse"
  * Use `create(CallConnectorResponseSchema)` to create a new message.
  */
 export const CallConnectorResponseSchema: GenMessage<CallConnectorResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 19);
+  messageDesc(file_agentmesh_v1_connectors, 24);
 
 /**
  * Why a call waits and exactly what the user is asked to approve.
@@ -1040,6 +1390,13 @@ export type ConnectorHold = Message<"agentmesh.v1.ConnectorHold"> & {
    * @generated from field: string account_id = 5;
    */
   accountId: string;
+
+  /**
+   * The title of `resource`, when it has one.
+   *
+   * @generated from field: string resource_title = 6;
+   */
+  resourceTitle: string;
 };
 
 /**
@@ -1047,7 +1404,7 @@ export type ConnectorHold = Message<"agentmesh.v1.ConnectorHold"> & {
  * Use `create(ConnectorHoldSchema)` to create a new message.
  */
 export const ConnectorHoldSchema: GenMessage<ConnectorHold> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 20);
+  messageDesc(file_agentmesh_v1_connectors, 25);
 
 /**
  * A call that waits for the user on the host the agent runs on.
@@ -1130,6 +1487,28 @@ export type ConnectorRequest = Message<"agentmesh.v1.ConnectorRequest"> & {
    * @generated from field: string account_id = 14;
    */
   accountId: string;
+
+  /**
+   * The title of the shared thing it changes (`one_file`).
+   *
+   * @generated from field: string resource_title = 15;
+   */
+  resourceTitle: string;
+
+  /**
+   * The calling agent's project, by its folder's name.
+   *
+   * @generated from field: string project = 16;
+   */
+  project: string;
+
+  /**
+   * Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+   * turns the setting on and records this; declining keeps it off and the user is not asked again.
+   *
+   * @generated from field: agentmesh.v1.ConnectorPermission record = 17;
+   */
+  record?: ConnectorPermission | undefined;
 };
 
 /**
@@ -1137,7 +1516,7 @@ export type ConnectorRequest = Message<"agentmesh.v1.ConnectorRequest"> & {
  * Use `create(ConnectorRequestSchema)` to create a new message.
  */
 export const ConnectorRequestSchema: GenMessage<ConnectorRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 21);
+  messageDesc(file_agentmesh_v1_connectors, 26);
 
 /**
  * @generated from message agentmesh.v1.ListConnectorRequestsRequest
@@ -1150,7 +1529,7 @@ export type ListConnectorRequestsRequest = Message<"agentmesh.v1.ListConnectorRe
  * Use `create(ListConnectorRequestsRequestSchema)` to create a new message.
  */
 export const ListConnectorRequestsRequestSchema: GenMessage<ListConnectorRequestsRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 22);
+  messageDesc(file_agentmesh_v1_connectors, 27);
 
 /**
  * @generated from message agentmesh.v1.ListConnectorRequestsResponse
@@ -1167,7 +1546,7 @@ export type ListConnectorRequestsResponse = Message<"agentmesh.v1.ListConnectorR
  * Use `create(ListConnectorRequestsResponseSchema)` to create a new message.
  */
 export const ListConnectorRequestsResponseSchema: GenMessage<ListConnectorRequestsResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 23);
+  messageDesc(file_agentmesh_v1_connectors, 28);
 
 /**
  * @generated from message agentmesh.v1.DecideConnectorRequestRequest
@@ -1193,11 +1572,23 @@ export type DecideConnectorRequestRequest = Message<"agentmesh.v1.DecideConnecto
   decline: boolean;
 
   /**
-   * For a change to one shared file: also let this agent keep changing that file until it ends.
+   * Also let this agent do this without asking until it ends: keep changing the shared thing, or else use this action.
    *
    * @generated from field: bool for_agent = 4;
    */
   forAgent: boolean;
+
+  /**
+   * The same for every agent of its project, and for those of every project. Only the user's device.
+   *
+   * @generated from field: bool for_project = 5;
+   */
+  forProject: boolean;
+
+  /**
+   * @generated from field: bool for_every_project = 6;
+   */
+  forEveryProject: boolean;
 };
 
 /**
@@ -1205,7 +1596,7 @@ export type DecideConnectorRequestRequest = Message<"agentmesh.v1.DecideConnecto
  * Use `create(DecideConnectorRequestRequestSchema)` to create a new message.
  */
 export const DecideConnectorRequestRequestSchema: GenMessage<DecideConnectorRequestRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 24);
+  messageDesc(file_agentmesh_v1_connectors, 29);
 
 /**
  * @generated from message agentmesh.v1.DecideConnectorRequestResponse
@@ -1231,5 +1622,5 @@ export type DecideConnectorRequestResponse = Message<"agentmesh.v1.DecideConnect
  * Use `create(DecideConnectorRequestResponseSchema)` to create a new message.
  */
 export const DecideConnectorRequestResponseSchema: GenMessage<DecideConnectorRequestResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_connectors, 25);
+  messageDesc(file_agentmesh_v1_connectors, 30);
 

@@ -29,6 +29,9 @@ var todoistRules = map[string]rule{
 type todoist struct {
 	*judge
 	projects map[string]Hold
+	// strict is set for an entry that does more than edit what is in a project (a comment, a move, a new subproject):
+	// leave for a project does not cover it.
+	strict bool
 }
 
 func entries(key string, one func(context.Context, *todoist, map[string]any) Hold) func(context.Context, *judge, map[string]any) Hold {
@@ -48,6 +51,7 @@ func entries(key string, one func(context.Context, *todoist, map[string]any) Hol
 					return hold("%s of an entry of %s is no text", Clean(k), key)
 				}
 			}
+			t.strict = false
 			if h := one(ctx, t, m); h.Why != "" {
 				return h
 			}
@@ -76,9 +80,19 @@ func (t *todoist) project(ctx context.Context, id string) Hold {
 	if id == "" || strings.EqualFold(id, "inbox") {
 		return Hold{}
 	}
-	if h, ok := t.projects[id]; ok {
+	h, ok := t.projects[id]
+	if !ok {
+		h = t.lookProject(ctx, id)
+		t.projects[id] = h
+	}
+	if t.strict {
+		h.Resource = ""
 		return h
 	}
+	return t.shared(h)
+}
+
+func (t *todoist) lookProject(ctx context.Context, id string) Hold {
 	got, err := t.lookup(ctx, Todoist, "fetch-object", map[string]any{"type": "project", "id": id})
 	p, _ := got["object"].(map[string]any)
 	shared, said := p["isShared"].(bool)
@@ -88,8 +102,8 @@ func (t *todoist) project(ctx context.Context, id string) Hold {
 		h = hold("agent-mesh could not see whether the project is shared, so it counts as shared")
 	case shared || str(p, "workspaceId") != "":
 		h = hold("the project %s is shared with others", Clean(str(p, "name")))
+		h.Resource = "todoist:" + id
 	}
-	t.projects[id] = h
 	return h
 }
 
@@ -130,6 +144,7 @@ func taskPlaced(ctx context.Context, t *todoist, m map[string]any) Hold {
 }
 
 func taskChanged(ctx context.Context, t *todoist, m map[string]any) Hold {
+	t.strict = m["projectId"] != nil || m["sectionId"] != nil || m["parentId"] != nil // a move is approved each time
 	if h := t.inProjectOf(ctx, "task", str(m, "id")); h.Why != "" {
 		return h
 	}
@@ -137,6 +152,7 @@ func taskChanged(ctx context.Context, t *todoist, m map[string]any) Hold {
 }
 
 func commented(ctx context.Context, t *todoist, m map[string]any) Hold {
+	t.strict = true
 	if _, isList := m["notifyUsers"].([]any); m["notifyUsers"] != nil && !isList {
 		return hold("the comment notifies someone")
 	}
@@ -161,6 +177,7 @@ func reminded(ctx context.Context, t *todoist, m map[string]any) Hold {
 }
 
 func projectAdded(ctx context.Context, t *todoist, m map[string]any) Hold {
+	t.strict = true
 	if m["workspace"] != nil || m["workspaceId"] != nil || m["folderId"] != nil {
 		return hold("the project goes to a workspace, where others see it")
 	}

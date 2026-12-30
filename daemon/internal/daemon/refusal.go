@@ -64,9 +64,10 @@ const (
 	// 2.1.358): a key nearer to the cut than this did not send it.
 	cutLag = 300 * time.Millisecond
 	// standingRefusal (meta, per agent) is a person's refusal that they haven't lifted, as JSON; personWord when a person
-	// last wrote to the agent (milliseconds), which lifts what was refused before.
+	// last wrote to the agent (milliseconds, the last personWordsMax times), which lifts what was refused before.
 	standingRefusal = "refusal_standing:"
 	personWord      = "person_word:"
+	personWordsMax  = 40
 )
 
 type refusalVerdict int
@@ -175,7 +176,12 @@ func personWordTx(tx *store.Tx, agentID string, at time.Time) error {
 	if err := personAtTx(tx, agentID, at); err != nil {
 		return err
 	}
-	if err := tx.PutMeta(personWord+agentID, strconv.FormatInt(at.UnixMilli(), 10)); err != nil {
+	have, _ := tx.Meta(personWord + agentID)
+	words := append(strings.Fields(have), strconv.FormatInt(at.UnixMilli(), 10))
+	if n := len(words) - personWordsMax; n > 0 {
+		words = words[n:]
+	}
+	if err := tx.PutMeta(personWord+agentID, strings.Join(words, " ")); err != nil {
 		return err
 	}
 	if k, stands := keptRefusalOf(tx.Reader, agentID); !stands || at.UnixMilli() <= k.At {
@@ -186,15 +192,26 @@ func personWordTx(tx *store.Tx, agentID string, at time.Time) error {
 
 // lastWord is when a person last wrote to an agent, zero when never.
 func lastWord(r store.Reader, agentID string) time.Time {
+	words := wordsOf(r, agentID)
+	if len(words) == 0 {
+		return time.Time{}
+	}
+	return words[len(words)-1]
+}
+
+// wordsOf is when a person wrote to an agent, oldest first, as far back as is kept.
+func wordsOf(r store.Reader, agentID string) []time.Time {
 	v, err := r.Meta(personWord + agentID)
 	if err != nil {
-		return time.Time{}
+		return nil
 	}
-	ms, err := strconv.ParseInt(v, 10, 64)
-	if err != nil {
-		return time.Time{}
+	var out []time.Time
+	for _, w := range strings.Fields(v) {
+		if ms, err := strconv.ParseInt(w, 10, 64); err == nil {
+			out = append(out, time.UnixMilli(ms))
+		}
 	}
-	return time.UnixMilli(ms)
+	return out
 }
 
 // keptRefusalOf is the refusal of a person that stands at an agent.
