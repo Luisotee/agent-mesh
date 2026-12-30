@@ -43,8 +43,8 @@ var (
 	// Claude Code wraps what a user pasted in tags that carry a random id, the closing tag too (`<pasted_content id="x">…
 	// </pasted_content id="x">`): the user sees the pasted text, not the tags, so only the tags go.
 	pastedTag = regexp.MustCompile(`</?pasted_content(?:\s+[^\s>"=]+(?:="[^"]*")?)*\s*>`)
-	// pastedBlock is a paste with what it holds; one that never closes runs to the end.
-	pastedBlock = regexp.MustCompile(`(?s)<pasted_content\b[^>]*>.*?(?:</pasted_content\b[^>]*>|$)`)
+	pasteOpen = regexp.MustCompile(`<pasted_content\b([^>]*)>`)
+	pasteID   = regexp.MustCompile(`\bid="([^"]*)"`)
 	// A slash command the user typed is recorded as tags: its name, then its arguments (the CLI also writes its
 	// output as <local-command-stdout>, which is shown as a command-output entry; its caveat is dropped).
 	// Bash mode (`! cmd` in the box) is recorded as <bash-input>cmd</bash-input>, its output as <bash-stdout> and
@@ -354,10 +354,10 @@ func userEntry(text string, flags userFlags) *agentmeshv1.TranscriptEntry {
 			return e
 		}
 	}
+	beside := text
 	e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, Text: strings.TrimSpace(pastedTag.ReplaceAllString(text, ""))}
 	if pasted {
-		typed := strings.TrimSpace(pastedBlock.ReplaceAllString(text, " "))
-		e.Typed = &typed
+		e.Pasted, e.Typed = true, typedBeside(beside)
 	}
 	return e
 }
@@ -368,6 +368,35 @@ func UserText(text string) string {
 		return e.Text
 	}
 	return ""
+}
+
+// typedBeside is what a prompt holds beside its pastes. A paste ends only at the closing tag with its own id, so what
+// it holds cannot end it; one with no id ends at the last closing tag, and one that never closes runs to the end.
+func typedBeside(text string) (out []string) {
+	keep := func(s string) {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	for {
+		m := pasteOpen.FindStringSubmatchIndex(text)
+		if m == nil {
+			keep(text)
+			return out
+		}
+		keep(text[:m[0]])
+		id := pasteID.FindStringSubmatch(text[m[2]:m[3]])
+		text = text[m[1]:]
+		end, i := "</pasted_content>", strings.LastIndex(text, "</pasted_content>")
+		if id != nil {
+			end = `</pasted_content id="` + id[1] + `">`
+			i = strings.Index(text, end)
+		}
+		if i < 0 {
+			return out
+		}
+		text = text[i+len(end):]
+	}
 }
 
 // eventEntry is the one line a user-role line the CLI wrote itself shows as an event, or nil when the user wrote it:

@@ -226,30 +226,36 @@ public interface TranscriptEntryOrBuilder extends
 
   /**
    * <pre>
-   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+   * For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
    * </pre>
    *
-   * <code>optional string typed = 15 [json_name = "typed"];</code>
-   * @return Whether the typed field is set.
+   * <code>bool pasted = 15 [json_name = "pasted"];</code>
+   * @return The pasted.
    */
-  boolean hasTyped();
+  boolean getPasted();
+
   /**
-   * <pre>
-   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
-   * </pre>
-   *
-   * <code>optional string typed = 15 [json_name = "typed"];</code>
-   * @return The typed.
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @return A list containing the typed.
    */
-  java.lang.String getTyped();
+  java.util.List<java.lang.String>
+      getTypedList();
   /**
-   * <pre>
-   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
-   * </pre>
-   *
-   * <code>optional string typed = 15 [json_name = "typed"];</code>
-   * @return The bytes for typed.
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @return The count of typed.
+   */
+  int getTypedCount();
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @param index The index of the element to return.
+   * @return The typed at the given index.
+   */
+  java.lang.String getTyped(int index);
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @param index The index of the element to return.
+   * @return The typed at the given index.
    */
   com.google.protobuf.ByteString
-      getTypedBytes();
+      getTypedBytes(int index);
 }

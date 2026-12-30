@@ -1,6 +1,8 @@
 package store
 
 import (
+	"database/sql"
+	"errors"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -21,6 +23,19 @@ func (t *Tx) PutConnectorPermission(p *v1.ConnectorPermission) (*v1.ConnectorPer
 				return x, nil
 			}
 		}
+	}
+	// One recorded again keeps its id, which the agents' copies of it carry. A copy (its id has a ".") never takes the
+	// place of one recorded for its agent alone, which stays when the project's is taken back.
+	var old string
+	switch err := t.tx.QueryRowContext(t.ctx, `SELECT id FROM connector_allowed WHERE account_id = ? AND key = ? AND project = ? AND agent_id = ?`,
+		p.AccountId, p.Key, p.ProjectId, p.AgentId).Scan(&old); {
+	case errors.Is(err, sql.ErrNoRows):
+	case err != nil:
+		return nil, err
+	case !strings.Contains(old, ".") && !strings.Contains(p.Id, "."):
+		p.Id = old
+	case !strings.Contains(old, "."):
+		return p, nil
 	}
 	b, err := proto.Marshal(p)
 	if err != nil {

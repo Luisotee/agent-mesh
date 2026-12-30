@@ -59,8 +59,9 @@ message TranscriptEntry {
   // For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
   // (`RewindAgent`).
   bool mid_turn = 14;
-  // For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
-  optional string typed = 15;
+  // For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
+  bool pasted = 15;
+  repeated string typed = 16;
 }
 
 // One question of an `AskUserQuestion`.

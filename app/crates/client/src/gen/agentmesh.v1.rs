@@ -3261,9 +3261,11 @@ pub struct TranscriptEntry {
     /// (`RewindAgent`).
     #[prost(bool, tag = "14")]
     pub mid_turn: bool,
-    /// For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
-    #[prost(string, optional, tag = "15")]
-    pub typed: ::core::option::Option<::prost::alloc::string::String>,
+    /// For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
+    #[prost(bool, tag = "15")]
+    pub pasted: bool,
+    #[prost(string, repeated, tag = "16")]
+    pub typed: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// One question of an `AskUserQuestion`.
 #[derive(Clone, PartialEq, ::prost::Message)]

@@ -128,7 +128,6 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	if err != nil {
 		return nil, err
 	}
-	d.noteDaemonPrompt(ctx, actor, found.Id, text) // before it can reach the conversation
 	precondition := func(format string, args ...any) error {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(format, args...))
 	}
@@ -328,6 +327,7 @@ func (d *Daemon) planSendNow(ctx context.Context, a *v1.Agent, free bool, byAgen
 // (`delivery: "steer"`): nothing is typed, so the box and any draft in it are untouched. A channel that vanished is the
 // interrupt-and-type way; one that took the command and didn't answer may have run it, so nothing is sent twice.
 func (d *Daemon) sendSteer(ctx context.Context, a *v1.Agent, text string) error {
+	d.noteTyped(ctx, a.Id, text)
 	_, err := opencode.SendControl(ctx, d.agentEnv(a, ""), opencode.ControlCommand{Op: "steer", Text: text})
 	switch {
 	case err == nil:
@@ -352,6 +352,7 @@ var errSteerNotSent = errors.New("the send-now did not go in")
 // A steer that may have run (ErrControlUnanswered) comes back Unavailable, so it is not sent twice; one that surely
 // did not go in comes back errSteerNotSent, and the caller queues it.
 func (d *Daemon) sendSteerJoin(ctx context.Context, a *v1.Agent, text string) error {
+	d.noteTyped(ctx, a.Id, text)
 	_, err := opencode.SendControl(ctx, d.agentEnv(a, ""), opencode.ControlCommand{Op: "steer", Text: text})
 	switch {
 	case err == nil:
@@ -384,6 +385,7 @@ func (d *Daemon) sendNowKeys(kind string) []string {
 
 // sendNowChord types the prompt without its Enter and presses the CLI's send-now keys instead (sendNowKeys).
 func (d *Daemon) sendNowChord(ctx context.Context, a *v1.Agent, text string) error {
+	d.noteTyped(ctx, a.Id, text)
 	data := text
 	if strings.ContainsAny(text, "\n\t") {
 		if d.rt.adapters.HasCapability(a.Kind, claude.CapBracketedPaste) {
@@ -462,6 +464,7 @@ func agyPathCommand(text string) bool {
 // completion or a mode toggle, not text), is one bracketed paste where the CLI takes one; otherwise newlines and
 // tabs become spaces (a typed newline would submit the first line alone).
 func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error {
+	d.noteTyped(ctx, a.Id, text)
 	if atPrompt(a.State) {
 		d.recordTurnStart(ctx, a) // before the prompt can change a file
 	}

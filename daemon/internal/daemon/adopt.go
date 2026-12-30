@@ -658,6 +658,7 @@ func (d *Daemon) promptAdopted(ctx context.Context, a *v1.Agent, text string, me
 	if err != nil {
 		return nil, failedPrecondition("%s has no session that takes a prompt", a.Name)
 	}
+	d.noteTyped(ctx, a.Id, text)
 	res, err := ad.DeliverNative(ctx, connect.NewRequest(&adapterv1.DeliverNativeRequest{AgentId: a.Id, Pid: int64(a.AdoptedPid),
 		PidStartTicks: a.AdoptedPidStart, Cwd: d.agentCwd(a), Env: env, Text: text}))
 	if err != nil {
@@ -734,6 +735,7 @@ func (d *Daemon) deliverAdopted(ctx context.Context, a *v1.Agent) error {
 	if first {
 		line += d.protocolPointer(a)
 	}
+	d.noteTyped(ctx, a.Id, line)
 	res, err := ad.DeliverNative(ctx, connect.NewRequest(&adapterv1.DeliverNativeRequest{AgentId: a.Id, Pid: int64(a.AdoptedPid),
 		PidStartTicks: a.AdoptedPidStart, Cwd: cwd, Env: env, Text: line}))
 	if err != nil {

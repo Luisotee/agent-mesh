@@ -543,6 +543,7 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	if err != nil {
 		return false, d.endCompaction(ctx, a, pc, "planning its lean session failed: "+err.Error(), usage.Tokens, 0)
 	}
+	d.noteTyped(ctx, a.Id, "/compact "+pc.Focus) // its headless turn is in the conversation
 	req := &adapterv1.PlanCompactRequest{Binary: d.rt.cfg.Binaries[a.Kind], SessionId: a.SessionId, Cwd: a.Worktree,
 		Env: env, Model: d.claudeGoModel(ctx, a, model), Effort: effort, Focus: pc.Focus, Lean: lean}
 	if a.Kind != claude.Kind && (adapter.ReadOnly(a.Role) || a.DenyEdits) {
