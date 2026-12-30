@@ -128,7 +128,7 @@ function Editor({ host, scope, locked, titled }: { host: HostRuntime; scope: str
       {history && (
         <HistoryDialog
           name={nameOf(scope)} onClose={() => setHistory(false)} onRestored={() => (setDraft(undefined), saved.again())}
-          read={() => guidanceLog(host.client, scope, '', 50).then((r) => r.versions.map((v) => ({ id: String(v.id), by: v.by, at: ago(Number(v.at?.seconds ?? 0n) * 1000), diff: v.diff, restore: locked ? undefined : () => revertGuidance(host.client, scope, v.id) })))}
+          read={() => guidanceLog(host.client, scope, '', 50).then((r) => r.versions.map((v) => ({ id: String(v.id), by: v.by, at: ago(host, Number(v.at?.seconds ?? 0n) * 1000), diff: v.diff, restore: locked ? undefined : () => revertGuidance(host.client, scope, v.id) })))}
         />
       )}
     </div>

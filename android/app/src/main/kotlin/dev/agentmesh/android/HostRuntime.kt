@@ -840,7 +840,8 @@ class HostRuntime(
         // Unchecked on a phone.
         val relayTcp = hello.relayTcp
         if (relayTcp.isNotEmpty() && isPreambleWord(relayTcp) && splitHostPort(relayTcp) != null) repo.setRelay(hostId, relayTcp, hello.relayClientToken)
-        if (skew != null) _state.update { it.copy(clockSkewMs = skew) }
+        // The time on the way moves it a little: only a real change counts.
+        if (skew != null) _state.update { if (kotlin.math.abs(skew - it.clockSkewMs) > 1000) it.copy(clockSkewMs = skew) else it }
     }
 
     override fun onFrame(frame: Frame) {

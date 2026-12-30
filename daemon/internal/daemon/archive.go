@@ -68,7 +68,7 @@ func (d *Daemon) archiveAgent(ctx context.Context, req *connect.Request[v1.Archi
 			return nil, err
 		}
 	}
-	if err := expired(m.Meta, d.now()); err != nil {
+	if err := d.expired(ctx, m.Meta, d.now()); err != nil {
 		return nil, err
 	}
 	cur, err := d.getAgent(d.store.Read(ctx), found.Id)

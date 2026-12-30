@@ -128,7 +128,7 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	if res, err := typed(); res != nil || err != nil {
 		return res, err
 	}
-	if err := expired(req.Msg.Meta, d.now()); err != nil {
+	if err := d.expired(ctx, req.Msg.Meta, d.now()); err != nil {
 		return nil, err
 	}
 	found, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)

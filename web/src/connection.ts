@@ -45,8 +45,8 @@ export interface ConnOptions {
   /** Where to resume the event stream from; unset starts from a snapshot. */
   cursor(): Cursor | undefined
   onState(s: ConnState): void
-  /** Each answer to `Hello` (the first and every heartbeat): the host's clock reading is in it. */
-  onHello?(h: HelloResponse): void
+  /** Each answer to `Hello` (the first and every heartbeat), `tookMs` after it was asked: the host's clock reading is in it. */
+  onHello?(h: HelloResponse, tookMs: number): void
   onFrame(f: Frame): void
   log(line: string): void
   timers?: Timers
@@ -131,6 +131,7 @@ export class HostConnection {
     this.late = false
     if (this.attempt === 0) this.o.onState({ kind: 'connecting' })
     let hello: HelloResponse
+    const asked = this.t.now()
     try {
       hello = await this.hello(ctl)
     } catch (e) {
@@ -138,7 +139,7 @@ export class HostConnection {
       return
     }
     if (gen !== this.gen) return
-    this.o.onHello?.(hello)
+    this.o.onHello?.(hello, this.t.now() - asked)
     this.o.log(`connected to ${hello.daemonId} (instance ${hello.instanceId}, ${hello.version})`)
     this.ready = true
     this.o.onState({ kind: 'ready', hello })
@@ -159,10 +160,11 @@ export class HostConnection {
     // A heartbeat uses its own signal: aborting it must not close the event stream unless it fails.
     const own = new AbortController()
     const timeout = this.t.setTimeout(() => own.abort(new ConnectError(t('no answer to the heartbeat'), Code.DeadlineExceeded)), this.helloTimeoutMs)
+    const asked = this.t.now()
     try {
       // (Not `onHello?.(await …)`: an absent callback would skip evaluating the call.)
       const hello = await this.o.client.hello({ client: 'agent-mesh-desktop', protocolVersion: PROTOCOL_VERSION }, { signal: own.signal })
-      this.o.onHello?.(hello)
+      this.o.onHello?.(hello, this.t.now() - asked)
     } catch (e) {
       this.t.clearTimeout(timeout)
       if (gen === this.gen && own.signal.aborted && !this.late) {

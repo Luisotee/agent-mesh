@@ -3,6 +3,7 @@
 //! TLS handshake and, over the relay, a new dial-back. A stream (events, a terminal) has a connection of its own.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicI64;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
@@ -113,11 +114,13 @@ type Sender = SendRequest<Full<Bytes>>;
 pub(crate) struct Link {
     endpoint: RwLock<Arc<Endpoint>>,
     idle: Mutex<Vec<(Instant, Sender)>>,
+    /// How far the host's clock is ahead of ours, by its last `Hello`.
+    pub skew_ms: AtomicI64,
 }
 
 impl Link {
     pub fn new(endpoint: Endpoint) -> Arc<Self> {
-        Arc::new(Self { endpoint: RwLock::new(Arc::new(endpoint)), idle: Mutex::default() })
+        Arc::new(Self { endpoint: RwLock::new(Arc::new(endpoint)), idle: Mutex::default(), skew_ms: AtomicI64::new(0) })
     }
 
     pub fn set_endpoint(&self, endpoint: Endpoint) {
@@ -306,7 +309,13 @@ impl WireError {
 
 fn wire_error(status: StatusCode, body: &[u8]) -> Error {
     let status = status.as_u16();
-    serde_json::from_slice::<WireError>(body).unwrap_or_default().or(Code::of_status(status), || t!("the host answered {status}", status = status))
+    let mut error = serde_json::from_slice::<WireError>(body).unwrap_or_default().or(Code::of_status(status), || t!("the host answered {status}", status = status));
+    // Every host's refusal of a late write starts alike.
+    if error.code == Code::FailedPrecondition && error.message.starts_with("request expired") {
+        error.message =
+            t!("This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.").to_owned();
+    }
+    error
 }
 
 fn end_of_stream(message: &[u8]) -> Result<Option<Bytes>> {

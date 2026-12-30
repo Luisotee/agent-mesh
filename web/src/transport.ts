@@ -1,6 +1,9 @@
 import { Code, ConnectError } from '@connectrpc/connect'
+import type { Interceptor } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
+import { timestampFromMs, timestampMs } from '@bufbuild/protobuf/wkt'
 import type { BridgeErrorCode, BridgeEvent, PlatformApi } from '../shared/api'
+import type { RequestMeta } from './gen/agentmesh/v1/types_pb'
 import { t } from '@/lang'
 
 /**
@@ -82,10 +85,28 @@ export function bridgeError(code: BridgeErrorCode, message: string): ConnectErro
   }
 }
 
-export function hostTransport(api: Pick<PlatformApi, 'request'>, hostId: string) {
+/**
+ * Puts a write's expiry, stamped by this device's clock, in the host's time (`skewMs`: how far that clock is ahead): the
+ * host checks it by its own. A write that still comes too late is said in the user's words; every host's refusal starts alike.
+ */
+const hostTime = (skewMs: () => number): Interceptor => (next) => async (req) => {
+  const meta = req.stream ? undefined : (req.message as { meta?: RequestMeta }).meta
+  if (meta?.expiresAt) meta.expiresAt = timestampFromMs(timestampMs(meta.expiresAt) + skewMs())
+  try {
+    return await next(req)
+  } catch (e) {
+    if (e instanceof ConnectError && e.code === Code.FailedPrecondition && e.rawMessage.startsWith('request expired')) {
+      throw new ConnectError(t('This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.'), e.code)
+    }
+    throw e
+  }
+}
+
+export function hostTransport(api: Pick<PlatformApi, 'request'>, hostId: string, skewMs: () => number) {
   return createConnectTransport({
     baseUrl: 'http://meshd',
     useBinaryFormat: true,
     fetch: bridgeFetch(api, hostId),
+    interceptors: [hostTime(skewMs)],
   })
 }

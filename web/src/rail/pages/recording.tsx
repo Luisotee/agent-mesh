@@ -132,7 +132,7 @@ function Recordings({ host }: { host: HostRuntime }) {
   // An older host does not know the question, and answers with the unfinished ones.
   const opened = useRead(host, 'recordings/opened', () => listRecordings(host.client, { opened: true }).then((r) => r.recordings.filter((x) => x.state === RecordingState.DONE)), epoch)
   // Another device may still be recording it.
-  const open = (unfinished.value ?? []).filter((r) => r.state !== RecordingState.RECORDING || !r.updatedAt || Date.now() - Number(r.updatedAt.seconds) * 1000 > STILL_MS)
+  const open = (unfinished.value ?? []).filter((r) => r.state !== RecordingState.RECORDING || !r.updatedAt || Date.now() + host.store.getState().clockSkewMs - Number(r.updatedAt.seconds) * 1000 > STILL_MS)
   useEffect(() => setQuick(open.length > 0), [open.length])
   const again = () => (unfinished.again(), opened.again())
   const error = unfinished.error || opened.error
@@ -212,7 +212,7 @@ function Opened({ host, r }: { host: HostRuntime; r: Recording }) {
   return (
     <>
       <Row
-        icon={AudioLines} name={r.title || t('Untitled')} lines={[[ago(Number(r.startedAt?.seconds ?? 0n) * 1000), place].filter(Boolean).join(', ')]}
+        icon={AudioLines} name={r.title || t('Untitled')} lines={[[ago(host, Number(r.startedAt?.seconds ?? 0n) * 1000), place].filter(Boolean).join(', ')]}
         actions={<>
           <Btn aria-label={t('Transcript of {title}', { title: r.title })} onClick={() => read().then((transcript) => setText(parts(transcript).text.replaceAll('\n[', '\n\n[')), fail)}>{t('Transcript')}</Btn>
           {known && <Btn aria-label={t('Open {title}', { title: r.title })} onClick={() => toAgent(r.agentId)}>{t('Open')}</Btn>}

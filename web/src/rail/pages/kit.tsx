@@ -273,8 +273,8 @@ export function useAct(): { busy: boolean; act: (call: () => Promise<unknown>, d
 }
 export const tell = (app: AppModel, call: () => Promise<unknown>, done?: string): Promise<void> => call().then(() => void (done && app.notify(done)), (e: unknown) => app.notify(refusal(e), 'error')) // lang:ok: type
 
-/** How long ago, in words. */
-export function ago(ms: number): string {
-  const m = Math.floor((Date.now() - ms) / 60_000)
+/** How long ago, in words, for a time by the host's clock. */
+export function ago(host: HostRuntime, ms: number): string {
+  const m = Math.floor((Date.now() + host.store.getState().clockSkewMs - ms) / 60_000)
   return !ms ? '' : m < 1 ? t('now') : m < 60 ? t('{n} min ago', { n: m }) : m < 1440 ? t('{n} h ago', { n: Math.floor(m / 60) }) : t('{n} d ago', { n: Math.floor(m / 1440) })
 }

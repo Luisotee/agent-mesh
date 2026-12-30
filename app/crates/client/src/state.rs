@@ -995,7 +995,13 @@ impl HostState {
         self.waits_read = true;
         let unknown = |w: Option<&Arc<AgentWait>>| w.is_some_and(|w| w.kind() == AgentWaitKind::Unspecified);
         let ended: Vec<String> = self.agent_waits.iter().filter(|(id, w)| unknown(Some(w)) && !unknown(asked.get(*id))).map(|(id, _)| id.clone()).collect();
-        let next: BTreeMap<String, AgentWait> = rows.into_iter().filter_map(|r| Some((r.agent_id, r.wait?))).chain(ended.into_iter().map(|id| (id, AgentWait::default()))).collect();
+        let skew = self.clock_skew_ms / 1000;
+        // Everything that shows or compares a wait's end does so by this device's clock.
+        let ours = |mut w: AgentWait| {
+            w.until = w.until.map(|t| Timestamp { seconds: t.seconds - skew, ..t });
+            w
+        };
+        let next: BTreeMap<String, AgentWait> = rows.into_iter().filter_map(|r| Some((r.agent_id, ours(r.wait?)))).chain(ended.into_iter().map(|id| (id, AgentWait::default()))).collect();
         replace_map(&mut self.agent_waits, next);
     }
 

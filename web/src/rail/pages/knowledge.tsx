@@ -30,7 +30,7 @@ const serviceOf = (line: string) => {
 }
 const ownerName = (h: KnowledgeHost) => (h.owner === KnowledgeOwner.PERSONAL ? t('Personal') : h.owner === KnowledgeOwner.WORK ? (h.org ? t('Work: {org}', { org: h.org }) : t('Work')) : t('Not set'))
 const author = (a?: KnowledgeAuthor) => (a?.by ? (a.agent ? t('{by} (agent)', { by: a.by }) : a.by) : '')
-const when = (t?: { seconds: bigint }) => ago(Number(t?.seconds ?? 0n) * 1000)
+const when = (host: HostRuntime, t?: { seconds: bigint }) => ago(host, Number(t?.seconds ?? 0n) * 1000)
 
 /** Where the store is kept, when it is another computer, or why it can't be reached. */
 export const HomeLine = ({ status }: { status?: KnowledgeStatusInfo }) =>
@@ -137,7 +137,7 @@ export function KnowledgePage({ sub }: { sub?: string }) {
                     </>}
                   </DetailHead>
                   {shown.about && <p className="break-words">{shown.about}</p>}
-                  <p className="text-[13.5px] text-muted-foreground">{[shown.kinds.length > 0 && t('Told to {names}', { names: shown.kinds.join(', ') }), [author(shown.updatedBy), when(shown.updatedAt)].filter(Boolean).join(', ')].filter(Boolean).join('. ')}</p>
+                  <p className="text-[13.5px] text-muted-foreground">{[shown.kinds.length > 0 && t('Told to {names}', { names: shown.kinds.join(', ') }), [author(shown.updatedBy), when(host, shown.updatedAt)].filter(Boolean).join(', ')].filter(Boolean).join('. ')}</p>
                 </div>
                 {server ? <ServerDetail h={server} /> : note && <Markdown className="text-[15px]">{note.body}</Markdown>}
               </Column>
@@ -148,7 +148,7 @@ export function KnowledgePage({ sub }: { sub?: string }) {
       {history && (
         <HistoryDialog
           name={history.name} onClose={() => setHistory(undefined)} onRestored={store.again}
-          read={() => knowledgeLog(host.client, history.entry, history.name).then((r) => r.versions.map((v) => ({ id: String(v.version), by: author(v.author), at: when(v.at), deleted: v.deleted, diff: v.diff, restore: locked ? undefined : () => revertKnowledge(host.client, history.entry, history.name, v.version) })))}
+          read={() => knowledgeLog(host.client, history.entry, history.name).then((r) => r.versions.map((v) => ({ id: String(v.version), by: author(v.author), at: when(host, v.at), deleted: v.deleted, diff: v.diff, restore: locked ? undefined : () => revertKnowledge(host.client, history.entry, history.name, v.version) })))}
         />
       )}
     </Page>

@@ -365,7 +365,7 @@ func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.Int
 	if res, err := replay(); res != nil || err != nil {
 		return res, err
 	}
-	if err := expired(req.Msg.Meta, d.now()); err != nil {
+	if err := d.expired(ctx, req.Msg.Meta, d.now()); err != nil {
 		return nil, err
 	}
 	mu := d.agentLock(found.Id)
@@ -704,7 +704,7 @@ func (d *Daemon) SendPromptAnyway(ctx context.Context, req *connect.Request[v1.S
 		return res, err
 	}
 	// After the replay: a retry of a send that was done answers with it, even past its expiry.
-	if err := expired(req.Msg.Meta, d.now()); err != nil {
+	if err := d.expired(ctx, req.Msg.Meta, d.now()); err != nil {
 		return nil, err
 	}
 	found, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
