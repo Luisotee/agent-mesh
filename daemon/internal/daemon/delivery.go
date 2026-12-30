@@ -301,6 +301,16 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 		}
 	}
 	if rg == nil {
+		if slices.ContainsFunc(msgs, isHello) {
+			var dropped string
+			if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) (err error) {
+				dropped, err = dropHello(tx, a)
+				return err
+			}); err != nil {
+				return err
+			}
+			msgs = slices.DeleteFunc(msgs, func(m *v1.Message) bool { return m.Id == dropped })
+		}
 		msgs = ringable(msgs)
 	}
 	// The user's own queued prompts go before the doorbells, when no doorbell is in flight: the user is watching, and
