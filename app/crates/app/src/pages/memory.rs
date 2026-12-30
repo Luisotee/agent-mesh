@@ -1,9 +1,7 @@
 //! "Make room for local models", under Settings › Local engines: what holds memory on the host's computer, what may be
 //! closed for a model, and the question up now.
 
-use agent_mesh_client::proto::{
-    GetLocalMemoryResponse, MemoryAnswer, MemoryChoice, MemoryClass, MemoryHolder, MemoryProgramAnswer, MemoryPromptChoice, MemoryPromptKind, SetLocalMemoryRequest, set_local_memory_request,
-};
+use agent_mesh_client::proto::{GetLocalMemoryResponse, MemoryAnswer, MemoryChoice, MemoryClass, MemoryHolder, MemoryProgramAnswer, MemoryPromptChoice, MemoryPromptKind, set_local_memory_request};
 use agent_mesh_client::t;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};

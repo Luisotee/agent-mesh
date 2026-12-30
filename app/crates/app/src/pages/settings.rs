@@ -9,7 +9,7 @@ use std::time::Duration;
 use agent_mesh_client::json::to_value;
 use agent_mesh_client::lists::Project;
 use agent_mesh_client::models::cli_name;
-use agent_mesh_client::proto::{GetLocalMemoryResponse, LocalEngine, LocalEngineState, ResetSettingRequest, SetSettingRequest, Setting};
+use agent_mesh_client::proto::{GetLocalMemoryResponse, LocalEngine, LocalEngineState, ResetSettingRequest, SetLocalMemoryRequest, SetSettingRequest, Setting};
 use agent_mesh_client::settings::{Control, PER_PROJECT, asks_on_reset, default_value, from_text, is_empty_value, is_secret_name, label, sections, to_text, value, value_preview};
 use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
@@ -135,7 +135,7 @@ impl View {
 
     fn set_memory(&mut self, set: agent_mesh_client::proto::set_local_memory_request::Set, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = &self.ctx.host else { return };
-        let call = host.api().set_local_memory(super::memory::send(set));
+        let call = host.api().set_local_memory(SetLocalMemoryRequest { set: Some(set), ..Default::default() });
         kit::act(call, window, cx, |this, _, _, cx| this.load_memory(cx));
     }
 
