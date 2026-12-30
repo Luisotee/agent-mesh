@@ -62,7 +62,7 @@ var (
 	windowsInstall = map[string]string{
 		claude.Kind:   "irm https://claude.ai/install.ps1 | iex",
 		agy.Kind:      "irm https://antigravity.google/cli/install.ps1 | iex",
-		opencode.Kind: "npm install -g @opencode/cli", // no installer of its own there: Node only (cliInstallCommand)
+		opencode.Kind: windowsOpenCode, // no install script there; its release notes name the winget package
 		copilot.Kind:  "winget install --id GitHub.Copilot -e --source winget",
 		codex.Kind:    "irm https://chatgpt.com/codex/install.ps1 | iex",
 		cursor.Kind:   "irm https://x.ai/cli/install.ps1 | iex",
@@ -70,6 +70,12 @@ var (
 )
 
 const windowsGit = "winget install --id Git.Git -e --source winget"
+
+// A portable package, so it needs no administrator; its command lands in WinGet\Links, which cliFolders looks in.
+const (
+	windowsOpenCode    = "winget install --id Anomaly.OpenCode -e --source winget"
+	windowsOpenCodeNpm = "npm install -g @opencode/cli" // for a Windows without winget
+)
 
 // cliInstallCommand is the command that installs a CLI on this host, "" when its vendor has none that would work here. A
 // Unix one is preceded by the system's own for the tools it needs and this host lacks (Ubuntu's desktop ships no curl);
@@ -96,6 +102,11 @@ func (d *Daemon) cliInstallCommand(kind string) (command, note string) {
 		return "", say.Say("Its installer needs {tools}, which this system lacks: install it with the system's package manager.", strings.Join(lacks, ", "))
 	}
 	cmd := windowsInstall[kind]
+	if kind == opencode.Kind {
+		if _, ok := d.lookUpCLI("winget"); !ok {
+			cmd = windowsOpenCodeNpm
+		}
+	}
 	if tool, _, _ := strings.Cut(cmd, " "); tool == "npm" || tool == "winget" {
 		if _, ok := d.lookUpCLI(tool); !ok {
 			return "", ""
