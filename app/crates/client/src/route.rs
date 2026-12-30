@@ -334,7 +334,7 @@ async fn websocket_relay(host: &str, host_id: &str) -> std::io::Result<DuplexStr
         let mut from_app = BufReader::new(from_app);
         // The `MESH2 <host>` line says nothing the address didn't; the `AUTH <mac>` line is a message of its own.
         let (mut first, mut auth) = (String::new(), String::new());
-        if from_app.read_line(&mut first).await.is_ok() && from_app.read_line(&mut auth).await.is_ok() && send.send(Message::text(auth.trim_end())).await.is_ok() {
+        if matches!(from_app.read_line(&mut first).await, Ok(1..)) && matches!(from_app.read_line(&mut auth).await, Ok(1..)) && send.send(Message::text(auth.trim_end())).await.is_ok() {
             let mut buffer = vec![0; 32 * 1024];
             while let Ok(n @ 1..) = from_app.read(&mut buffer).await {
                 if send.send(Message::binary(buffer[..n].to_vec())).await.is_err() {

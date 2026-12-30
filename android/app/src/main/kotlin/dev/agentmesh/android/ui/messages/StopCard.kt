@@ -98,7 +98,7 @@ fun StopCard(runtime: HostRuntime, agent: Agent, said: AgentStop?, canAct: Boole
     val hasNext = limited && s.nextModel.isNotEmpty()
     val nextName = modelLabel(s.nextModel)
     // The host moves it at its next pass: one quiet line, not a card for every model it goes through.
-    if (limited && !local && s.goesOn && !s.hasUntil() && hasNext) {
+    if (limited && !local && s.switching && hasNext) {
         Text(
             t("{model} is at its limit. Another one takes over in a moment.", "model" to if (model.isEmpty()) cli else modelLabel(model)),
             style = MaterialTheme.typography.bodyMedium,

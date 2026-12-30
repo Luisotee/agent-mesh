@@ -26,11 +26,14 @@ private const val QUEUE_LIMIT = 1L shl 20
 /** Whether the relay's raw port answered the last time it was tried, and when. */
 private val rawPort = ConcurrentHashMap<String, Pair<Boolean, Long>>()
 
-/** True when the relay's raw TCP port can't be reached from this network; asked at most once a minute. */
+/**
+ * True when the relay's raw TCP port can't be reached from this network. A port that answered is not asked again until
+ * a connection to it fails; a blocked one is asked again after a minute.
+ */
 internal fun rawPortBlocked(host: String, port: Int): Boolean {
     val key = "$host:$port"
     val now = System.nanoTime() / 1_000_000
-    rawPort[key]?.let { (blocked, at) -> if (now - at < VERDICT_MS) return blocked }
+    rawPort[key]?.let { (blocked, at) -> if (!blocked || now - at < VERDICT_MS) return blocked }
     val blocked = try {
         Socket().use { it.connect(InetSocketAddress(host, port), RAW_TIMEOUT_MS) }
         false
@@ -39,6 +42,11 @@ internal fun rawPortBlocked(host: String, port: Int): Boolean {
     }
     rawPort[key] = blocked to now
     return blocked
+}
+
+/** A connection over the raw port worked, so it needs no asking. */
+internal fun rawPortAnswers(host: String, port: Int) {
+    rawPort["$host:$port"] = false to System.nanoTime() / 1_000_000
 }
 
 /** Drops what is known of the relay's raw port: a connection just failed. */
@@ -60,6 +68,14 @@ internal class RelayBridge private constructor(private val server: ServerSocket)
     @Volatile private var over = false
     @Volatile private var peer: Socket? = null
     private lateinit var socket: WebSocket
+
+    /** Drops both ends, for a connection that will not use them. */
+    fun close() {
+        over = true
+        socket.cancel()
+        runCatching { server.close() }
+        runCatching { peer?.close() }
+    }
 
     /** Takes the connection from our [port] and carries what it sends to the relay. */
     fun serve(port: Int) {

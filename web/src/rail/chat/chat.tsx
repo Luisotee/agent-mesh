@@ -246,7 +246,7 @@ function Tail({ open: o, c, asked, toTerminal }: { open: Open; c: Chat; asked: M
   const note = a.state === AgentState.WORKING ? (lead && o.lead?.run.headline) || noteLine(a.stateDetail) : ''
   const working = statusOf(a, lists.views[a.id], lead).working && a.state !== AgentState.IDLE
   // A lead that waits: what its agents are at, from its own chat.
-  const team = lead && a.state === AgentState.IDLE ? Object.values(s.agents).filter((x) => x.runId === a.runId && x.id !== a.id && (x.state === AgentState.WORKING || x.state === AgentState.STARTING)).slice(0, 3) : []
+  const team = lead && a.state === AgentState.IDLE ? Object.values(s.agents).filter((x) => x.runId === a.runId && x.id !== a.id && (x.state === AgentState.WORKING || x.state === AgentState.STARTING)).sort((x, y) => x.id.localeCompare(y.id)).slice(0, 3) : []
   return (
     <div className="flex flex-col gap-4 empty:hidden">
       {asked.map((m) => <AskedCard key={m.id} host={host} message={m} readOnly={c.readOnly} planner={a.role === AgentRole.WORKER && a.phase === AgentPhase.PLANNING ? a : undefined} />)}

@@ -75,8 +75,9 @@ private class RelaySocket(
         val word = token()
         if (!isPreambleWord(hostId) || !isPreambleWord(word)) throw IOException(t("the host id or relay token holds characters the relay protocol can't carry"))
         val (host, port) = splitHostPort(relayTcp) ?: throw IOException(t("the relay address \"{address}\" isn't host:port", "address" to relayTcp))
+        var bridge: RelayBridge? = null
         try {
-            val bridge = if (rawPortBlocked(host, port)) RelayBridge.open(host, hostId) else null
+            bridge = if (rawPortBlocked(host, port)) RelayBridge.open(host, hostId) else null
             super.connect(bridge?.address ?: InetSocketAddress(host, port), timeout)
             bridge?.serve(localPort)
             tcpNoDelay = true
@@ -92,8 +93,11 @@ private class RelaySocket(
             val answer = readLine()
             if (answer != "OK") throw refused(answer)
             soTimeout = 0
+            if (bridge == null) rawPortAnswers(host, port)
         } catch (e: IOException) {
-            if (e !is RelayRefused) forgetRawPort(host, port) // another network may have it now: ask again
+            // Another network may have the raw port now: ask again. A failure over the WebSocket says nothing of it.
+            if (e !is RelayRefused && bridge == null) forgetRawPort(host, port)
+            bridge?.close()
             runCatching { close() }
             throw e
         }

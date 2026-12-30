@@ -73,7 +73,7 @@ impl Shell {
         };
         let next = (limited && !stop.next_model.is_empty()).then(|| model_label(&stop.next_model));
         // The host moves it at its next pass: one quiet line, not a card for every model it goes through.
-        if limited && !local && stop.goes_on && stop.until.is_none() && next.is_some() {
+        if limited && !local && stop.switching && next.is_some() {
             let model = shown_model(agent);
             let model = if model.is_empty() { cli.to_owned() } else { model_label(look::exact_model(&state, &agent.kind, model)) };
             let text = t!("{model} is at its limit. Another one takes over in a moment.", model = model);

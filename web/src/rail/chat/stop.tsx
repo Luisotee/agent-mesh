@@ -60,7 +60,7 @@ export function StopCard({ host, agent, readOnly }: { host: HostRuntime; agent: 
     else ask({ title: t('Move to {cli}?', { cli: cliName(next.kind) }), text: tr(s!.nextNote), action: t('Move'), run: () => take(next) })
   }
   // The host moves it at its next pass: one quiet line, not a card for every model it goes through.
-  if (limited && !local && s?.goesOn && !s.until && next)
+  if (limited && !local && s?.switching && next)
     return <p role="status" className="flex items-center gap-2 px-2 py-1 text-[13.5px] text-muted-foreground md:ml-[45px]"><Info aria-hidden className="size-4 shrink-0" />{t('{model} is at its limit. Another one takes over in a moment.', { model: model ? modelLabel(model) : cliName(agent.kind) })}</p>
   const detail = s?.detail || agent.stateDetail
   return (

@@ -61,7 +61,12 @@ impl Shell {
         let down = |s: &HostSlot| s.host.info().here && matches!(s.state.connection, Connection::Reconnecting { .. } | Connection::Stopped { .. });
         let slot = self.slot().filter(|s| phone::is_offered(&s.state) || down(s))?;
         let down = down(slot);
-        let off = if down { Some(t!("agent-mesh on this computer isn't answering, so no phone can be linked.").to_owned()) } else { phone::unreachable(&slot.state) };
+        let off = match &slot.state.connection {
+            // Stopped says why itself: this device refused, or another version.
+            Connection::Stopped { message, .. } if down => Some(message.clone()),
+            _ if down => Some(t!("agent-mesh on this computer isn't answering, so no phone can be linked.").to_owned()),
+            _ => phone::unreachable(&slot.state),
+        };
         let host = slot.host.clone();
         let rail = Rail::of(cx);
         Some(
