@@ -13,7 +13,7 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::CryptoProvider;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-use rustls::{CertificateError, ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme};
+use rustls::{CertificateError, ClientConfig, DigitallySignedStruct, SignatureScheme};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, BufReader, DuplexStream};
 use tokio::net::TcpStream;
@@ -305,16 +305,11 @@ impl Dialer {
 /// relay is checked against the public roots; the host's own pinned TLS runs inside, as on TCP.
 async fn websocket_relay(host: &str, host_id: &str) -> std::io::Result<DuplexStream> {
     let other = |e: String| std::io::Error::other(e);
-    let roots = RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.into() };
-    let config = ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
-        .with_safe_default_protocol_versions()
-        .map_err(|e| other(e.to_string()))?
-        .with_root_certificates(roots)
-        .with_no_client_auth();
+    let config = crate::web::TLS.clone().map_err(|e| other(e.to_string()))?;
     let name = ServerName::try_from(host.to_owned()).map_err(|e| other(e.to_string()))?;
     let tcp = TcpStream::connect((host, 443)).await?;
     let _ = tcp.set_nodelay(true);
-    let tls = TlsConnector::from(Arc::new(config)).connect(name, tcp).await?;
+    let tls = TlsConnector::from(config).connect(name, tcp).await?;
     let query: String = url::form_urlencoded::byte_serialize(host_id.as_bytes()).collect();
     let authority = if host.contains(':') { format!("[{host}]") } else { host.to_owned() };
     let (socket, _) = tokio_tungstenite::client_async(format!("wss://{authority}/v1/client/connect?host_id={query}"), tls).await.map_err(|e| other(e.to_string()))?;
