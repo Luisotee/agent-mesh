@@ -91,7 +91,7 @@ What the user has (read-only, unasked; missing file no error):
 
 ## Setup local models
 
-**Local models** (only if `mesh hello` shows `local_engines` in `FOUND` or the host has a GPU with ≥16 GB VRAM / ≥32 GB Apple Silicon unified memory): offer in one line to add found engines to `local.engines` or point at `docs/local-models.md` for Qwen4-35B-A3B and Muse Glimmer 1.5; if two or more local engines are configured on one card, verify each has `start`/`stop` commands so the daemon can swap cleanly. Declined stays.
+**Local models** (only if `mesh hello` shows `local_engines` in `FOUND` or the host has a GPU with ≥16 GB VRAM / ≥32 GB Apple Silicon unified memory): offer in one line to add found engines to `local.engines` or point at `docs/local-models.md` for Qwen4-35B-A3B and Muse Glimmer 1.5; if two or more local engines are configured on one card, verify each has `start`/`stop` commands so the daemon can swap cleanly. An engine meshd starts whose server writes a log file: set its `log` (absolute path), so a model that does not load says why. Declined stays.
 
 ## Setup extras
 

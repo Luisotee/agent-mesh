@@ -88,7 +88,9 @@ fun StopCard(runtime: HostRuntime, agent: Agent, said: AgentStop?, canAct: Boole
     val needs = said == null || s.needsUser
     val cli = cliName(agent.kind)
     val model = agent.model.ifEmpty { agent.observedModel }
+    val local = limited && agent.model.startsWith("local/") // its own engine can't run it: no limit, and not the CLI's words
     val title = when {
+        local -> t("{model} can't run now", "model" to modelLabel(model))
         limited -> t("{model} is at its limit", "model" to if (model.isEmpty()) cli else modelLabel(model))
         s.signIn -> t("{cli} needs you to sign in again", "cli" to cli)
         else -> t("The last turn failed")
@@ -119,11 +121,11 @@ fun StopCard(runtime: HostRuntime, agent: Agent, said: AgentStop?, canAct: Boole
             Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = if (needs) r.needText else MaterialTheme.colorScheme.onSurface)
                 val detail = s.detail.ifEmpty { agent.stateDetail }
-                if (detail.isNotEmpty()) Text(t("{cli} says: {text}", "cli" to cli, "text" to detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val at = if (limited) whenOf(s) else ""
+                if (detail.isNotEmpty()) Text(if (local) detail else t("{cli} says: {text}", "cli" to cli, "text" to detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val at = if (local) (if (s.goesOn) t("It goes on by itself once it can.") else "") else if (limited) whenOf(s) else ""
                 if (at.isNotEmpty()) Text(at, style = MaterialTheme.typography.bodyMedium)
                 if (none) Text(
-                    if (hasNext) t("No other model here has quota left. {model} is back first, at {time}.", "model" to nextName, "time" to timeOf(s.nextAt)) else t("No other model here can take over now."),
+                    if (hasNext && !local) t("No other model here has quota left. {model} is back first, at {time}.", "model" to nextName, "time" to timeOf(s.nextAt)) else t("No other model here can take over now."),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (!limited && !needs) Text(t("Its lead knows and deals with it."), style = MaterialTheme.typography.bodyMedium)

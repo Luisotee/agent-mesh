@@ -56,7 +56,11 @@ impl Shell {
         let needs = said.as_ref().is_none_or(|s| s.needs_user);
         let stop = said.as_deref().cloned().unwrap_or_default();
         let cli = cli_name(&agent.kind);
-        let title = if limited {
+        // Its own engine can't run it: no limit, and not the CLI's words.
+        let local = limited && agent.model.starts_with("local/");
+        let title = if local {
+            t!("{model} can't run now", model = model_label(look::exact_model(&state, &agent.kind, shown_model(agent))))
+        } else if limited {
             let model = shown_model(agent);
             let model = if model.is_empty() { cli.to_owned() } else { model_label(look::exact_model(&state, &agent.kind, model)) };
             t!("{model} is at its limit", model = model)
@@ -72,14 +76,16 @@ impl Shell {
 
         let mut lines: Vec<(String, Hsla)> = Vec::new();
         if !detail.is_empty() {
-            lines.push((t!("{cli} says: {text}", cli = cli, text = detail), rail.muted));
+            lines.push((if local { detail.clone() } else { t!("{cli} says: {text}", cli = cli, text = detail) }, rail.muted));
         }
-        if limited {
+        if local && stop.goes_on {
+            lines.push((t!("It goes on by itself once it can.").to_owned(), rail.fg));
+        } else if limited && !local {
             lines.push((when(&stop), rail.fg));
         }
         if none {
             let line = match (&next, stop.next_at) {
-                (Some(model), Some(at)) => t!("No other model here has quota left. {model} is back first, at {time}.", model = model, time = short_time(millis(Some(at)))),
+                (Some(model), Some(at)) if !local => t!("No other model here has quota left. {model} is back first, at {time}.", model = model, time = short_time(millis(Some(at)))),
                 _ => t!("No other model here can take over now.").to_owned(),
             };
             lines.push((line, rail.fg));

@@ -1222,6 +1222,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	if picks > 1 {
 		return nil, invalid("give one of a tier, a model, a profile or next")
 	}
+	if ctx.Value(daemonPickCtxKey{}) == nil {
+		d.retryNamed(m.Model)
+	}
 	if m.Kind != "" && (m.Profile != "" || m.Next || m.Launch != nil) {
 		return nil, invalid("a --kind switch takes a tier, a model or an effort, not a profile, next or launch arguments")
 	}
