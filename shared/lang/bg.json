@@ -2627,6 +2627,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "Този телефон вече е сдвоен с {host}. За да поправите връзката, сдвоете отново с код, направен току-що: стар такъв вече не работи.",
   "This project is gone": "Този проект вече го няма",
   "This project isn’t there any more, or its computer was removed": "Този проект вече не съществува или компютърът му е премахнат",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "Заявката стигна до компютъра твърде късно или часовникът му и часовникът на това устройство не съвпадат. Нищо не е направено: опитайте отново. Ако това се повтаря, включете автоматичната дата и час и на двете устройства.",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "Този релеен сървър няма уеб страница, която да се сканира. Отворете уеб клиента на agent-mesh на телефона си и въведете този код.",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "Това репо принадлежи на {owner}. Собствените му правила и hooks се зареждат при стартирането на водещия агент.",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "Това хранилище е на {owner}, не е ваше. Щом водещият агент стартира, инструкциите и hooks от хранилището ще се изпълняват на този компютър.",

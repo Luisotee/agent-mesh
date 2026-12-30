@@ -2627,6 +2627,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "Bu telefon zaten {host} ile eşleştirilmiş. Bağlantısını onarmak için az önce oluşturulan bir kodla yeniden eşleştirin: eski kod artık çalışmıyor.",
   "This project is gone": "Bu proje artık yok",
   "This project isn’t there any more, or its computer was removed": "Bu proje artık yok veya bilgisayarı kaldırılmış",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "Bu istek bilgisayara çok geç ulaştı ya da bilgisayarın saati bu cihazınkinden farklı. Hiçbir işlem yapılmadı: tekrar deneyin. Bu durum sürerse, her iki cihazda da otomatik tarih ve saati açın.",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "Bu relay'in taranacak bir web sayfası yok. Telefonunuzda agent-mesh web istemcisini açın ve bu kodu girin.",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "Bu reponun sahibi: {owner}. Lider başladığında reponun kendi kuralları ve hook'ları yüklenir.",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "Bu depo sizin değil, {owner} kişisine ait. Lider başladığında deponun talimatları ve hook'ları bu bilgisayarda çalışır.",
