@@ -400,6 +400,9 @@ fun ChatTab(
     val reduced = LocalReducedMotion.current
     // Going back: the message the card is on (its entry's id), and what goes.
     var going by rememberSaveable(agentId) { mutableStateOf<String?>(null) }
+    // The reply being reported. Held here, not in its row: the list disposes a row that scrolls away.
+    var reporting by rememberSaveable(agentId) { mutableStateOf<String?>(null) }
+    reporting?.let { ReportDialog(it) { reporting = null } }
     var what by rememberSaveable(agentId) { mutableStateOf(RewindWhat.REWIND_WHAT_CONVERSATION) }
     val mine = remember(blocks) { blocks.filterIsInstance<Block.User>().filter { !it.entry.midTurn } }
     val chosen = going?.let { id -> mine.firstOrNull { it.id == id } }
@@ -481,7 +484,7 @@ fun ChatTab(
                             is Entry.Chat -> ChatBlock(
                                 e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null,
                                 // The task it started with is a message, no turn to go back to.
-                                onBack = if (canGoBack && !e.id.startsWith("msg:") && (e.block as? Block.User)?.entry?.midTurn != true) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt,
+                                onBack = if (canGoBack && !e.id.startsWith("msg:") && (e.block as? Block.User)?.entry?.midTurn != true) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt, onReport = { reporting = it },
                             )
                             is Entry.Answer -> AnswerLine(e.answer, if (e.answer.agentId == agentId) "" else runtime.state.value.agents[e.answer.agentId]?.let(::shortName) ?: e.answer.agentName)
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
@@ -1100,11 +1103,10 @@ private fun AgentSide(agent: Agent, head: Boolean, summary: Boolean, speaks: Boo
 private fun ChatBlock(
     block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean, waitingTools: Set<String>, skewMs: Long, agentKey: String = "", fetchThumb: (suspend (String) -> ByteArray?)? = null,
     /** For a message the user typed: opens going back to before it. */
-    onBack: (() -> Unit)? = null, chosen: Boolean = false,
+    onBack: (() -> Unit)? = null, chosen: Boolean = false, onReport: ((String) -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     var select by remember { mutableStateOf(false) }
-    var report by rememberSaveable { mutableStateOf(false) }
     // When it was said, by this device's clock (the host's differs by `skewMs`); a long press shows it in full. Nothing for a block with no time.
     val said = block.at.takeIf { it > 0 }?.let { it - skewMs }
     val whenFull = said?.let { messageDateTime(it) }
@@ -1155,8 +1157,7 @@ private fun ChatBlock(
                     if (block.entry.truncated) Text(t("… cut here"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull, onReport = { report = true }) { select = true }
-            if (report) ReportDialog(block.entry.text) { report = false }
+            MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull, onReport = onReport?.let { { it(block.entry.text) } }) { select = true }
         }
         is Block.Asked -> AskedRow(block.call, waiting = block.call.result == null && block.call.toolUseId in waitingTools)
         // What a command the user typed printed (`/context`, `/usage`): the CLI's own words, not the model's.

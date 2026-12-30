@@ -32,6 +32,6 @@ agent-mesh is an open-source tool for running AI coding agents on your own compu
 
 **Reporting a reply.** In the Android app you can report an agent's reply as offensive (hold the reply, then Report this reply). The app shows the exact text first, which you can edit, and sends only that text, with no project, host, device or account beside it, to a small collector the developer runs on Cloudflare. It keeps the text and the day it came for 30 days, then deletes it; only the maintainer reads it. To limit abuse it counts posts per day under a salted hash of your address, not the address itself. Nothing is sent unless you press Send report.
 
-**Children.** The app is a developer tool, not directed at children, and collects no data from anyone.
+**Children.** The app is a developer tool, not directed at children, and collects no data from anyone, except a reply someone chooses to report.
 
 **Changes and contact.** A change to this policy is published at this address. Questions: the maintainer's contact in the Play listing, or the repository, https://github.com/Luisotee/agent-mesh.
