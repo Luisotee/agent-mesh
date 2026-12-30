@@ -3081,7 +3081,7 @@
   "its parent": "a szülője",
   "its running commands and subagents go to the background and the reply it was writing stops": "a futó parancsai és alügynökei a háttérbe kerülnek, a válasz, amit épp ír, pedig megáll",
   "its turn is stopped first": "először a köre leáll",
-  "join the testers' group": "állj be tesztelőnek",
+  "join the testers' group": "csatlakozz a tesztelők csoportjához",
   "last used by {name}": "utoljára használta: {name}",
   "latest release": "legújabb kiadás",
   "launchctl could not start {agent}: {output}": "a launchctl nem tudta elindítani ezt: {agent}: {output}",
