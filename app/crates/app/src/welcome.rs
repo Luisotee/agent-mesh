@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use agent_mesh_client::json::to_value;
 use agent_mesh_client::lists::{LOOKS, SHOWN};
-use agent_mesh_client::proto::{ActorClass, CliLogin, ListProjectsRequest, SetSettingRequest, SetupStep};
+use agent_mesh_client::proto::{ActorClass, CheckPlaceRequest, CliLogin, ListProjectsRequest, PlaceKind, SetSettingRequest, SetupStep};
 use agent_mesh_client::state::Connection;
 use agent_mesh_client::words::repo_name;
 use agent_mesh_client::{Host, HostState, setup as machine};
@@ -26,6 +26,7 @@ use crate::pages::Screen;
 use crate::pages::kit;
 use crate::parts::{self, Avatar};
 use crate::phone;
+use crate::place::is_path;
 use crate::setup;
 use crate::shell::Shell;
 use crate::theme::{self, Rail};
@@ -215,7 +216,7 @@ impl Shell {
         if typed.is_empty() || w.busy {
             return;
         }
-        if !typed.starts_with(['/', '~']) {
+        if !is_path(&typed) {
             let hits: Vec<String> = w.matching(&typed).map(|r| r.path.clone()).collect();
             if let [only] = &hits[..] {
                 self.tick(only, cx);
@@ -224,9 +225,19 @@ impl Shell {
             return;
         }
         w.busy = true;
-        let call = host.api().list_projects(ListProjectsRequest { repo: typed, quick: true, ..Default::default() });
+        let call = host.api().list_projects(ListProjectsRequest { repo: typed.clone(), quick: true, ..Default::default() });
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
+            // A refused path: the host says whether it is there at all, or a folder New lead takes.
+            let why = match &answer {
+                Ok(_) => String::new(),
+                Err(e) => match host.api().check_place(CheckPlaceRequest { path: typed, ..Default::default() }).await {
+                    Ok(c) if !c.problem.is_empty() => c.problem,
+                    Ok(c) if c.place.as_ref().is_some_and(|p| p.kind() == PlaceKind::Folder) => t!("Not a git repo yet. Start a lead in it from New lead, which makes its first commit.").to_owned(),
+                    // Without what git said.
+                    _ => kit::said(e.message.split(": git ").next().unwrap_or_default()),
+                },
+            };
             let _ = this.update_in(cx, |this, window, cx| {
                 let Some(w) = this.welcome.as_mut().filter(|w| w.host == host.id()) else { return };
                 w.busy = false;
@@ -242,8 +253,7 @@ impl Shell {
                         }
                         find.update(cx, |input, cx| input.set_value("", window, cx));
                     }
-                    // Without what git said.
-                    Err(e) => w.wrong = kit::said(e.message.split(": git ").next().unwrap_or_default()).into(),
+                    Err(_) => w.wrong = why.into(),
                 }
                 cx.notify();
             });
@@ -492,6 +502,7 @@ impl Shell {
     fn render_repos(&self, w: &Welcome, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let typed = w.find.read(cx).value().trim().to_owned();
+        let unknown = w.repos.is_some() && !typed.is_empty() && !is_path(&typed) && w.matching(&typed).next().is_none();
         let list = match &w.repos {
             None if w.error.is_empty() => kit::skeleton(3, cx),
             None => kit::problem("repos-retry", &w.error, cx.listener(|this, _, _, cx| this.look_for_repos(cx)), cx),
@@ -546,6 +557,7 @@ impl Shell {
         card(&rail)
             .child(Input::new(&w.find).aria_label(t!("Find a repo, or type a path")))
             .when(!w.wrong.is_empty(), |el| el.child(div().text_size(px(14.)).text_color(rail.del).child(w.wrong.clone())))
+            .when(unknown, |el| el.child(div().text_size(px(14.)).text_color(rail.muted).child(t!("No repo by that name here. Type its full path, then press Enter."))))
             .child(list)
             .child(h_flex().gap(px(8.)).child(add).child(skip))
             .into_any_element()
@@ -555,7 +567,7 @@ impl Shell {
 impl Welcome {
     fn matching<'a>(&'a self, typed: &str) -> impl Iterator<Item = &'a Found> {
         let typed = typed.to_lowercase();
-        let all = typed.starts_with(['/', '~']);
+        let all = is_path(&typed);
         self.repos.iter().flatten().filter(move |r| all || r.name.to_lowercase().contains(&typed))
     }
 }

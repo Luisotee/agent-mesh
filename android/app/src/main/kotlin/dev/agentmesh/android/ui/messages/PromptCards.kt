@@ -386,7 +386,8 @@ fun AskedRow(call: ToolCall, waiting: Boolean) {
             Text(q.question, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
             answers[q.question]?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = LocalTone.current.color) }
         }
-        if (result != null && answers.isEmpty()) Text(result.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // A result in another shape says itself why there is no answer; an error is written for the agent, not the user.
+        if (result != null && answers.isEmpty()) Text(if (result.isError) t("Not answered") else result.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (result == null) Text(if (waiting) t("Waiting for you") else t("No answer yet"), style = MaterialTheme.typography.bodySmall, color = if (waiting) rail.needText else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

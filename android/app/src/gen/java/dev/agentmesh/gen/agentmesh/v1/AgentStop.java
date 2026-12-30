@@ -669,6 +669,44 @@ public  final class AgentStop extends
     signIn_ = false;
   }
 
+  public static final int SWITCHING_FIELD_NUMBER = 13;
+  private boolean switching_;
+  /**
+   * <pre>
+   * The host moves it to `next_model` at its next pass, so nothing has to be pressed.
+   * </pre>
+   *
+   * <code>bool switching = 13 [json_name = "switching"];</code>
+   * @return The switching.
+   */
+  @java.lang.Override
+  public boolean getSwitching() {
+    return switching_;
+  }
+  /**
+   * <pre>
+   * The host moves it to `next_model` at its next pass, so nothing has to be pressed.
+   * </pre>
+   *
+   * <code>bool switching = 13 [json_name = "switching"];</code>
+   * @param value The switching to set.
+   */
+  private void setSwitching(boolean value) {
+    
+    switching_ = value;
+  }
+  /**
+   * <pre>
+   * The host moves it to `next_model` at its next pass, so nothing has to be pressed.
+   * </pre>
+   *
+   * <code>bool switching = 13 [json_name = "switching"];</code>
+   */
+  private void clearSwitching() {
+
+    switching_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.AgentStop parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1440,6 +1478,46 @@ public  final class AgentStop extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The host moves it to `next_model` at its next pass, so nothing has to be pressed.
+     * </pre>
+     *
+     * <code>bool switching = 13 [json_name = "switching"];</code>
+     * @return The switching.
+     */
+    @java.lang.Override
+    public boolean getSwitching() {
+      return instance.getSwitching();
+    }
+    /**
+     * <pre>
+     * The host moves it to `next_model` at its next pass, so nothing has to be pressed.
+     * </pre>
+     *
+     * <code>bool switching = 13 [json_name = "switching"];</code>
+     * @param value The switching to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSwitching(boolean value) {
+      copyOnWrite();
+      instance.setSwitching(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The host moves it to `next_model` at its next pass, so nothing has to be pressed.
+     * </pre>
+     *
+     * <code>bool switching = 13 [json_name = "switching"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSwitching() {
+      copyOnWrite();
+      instance.clearSwitching();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AgentStop)
   }
   @java.lang.Override
@@ -1469,11 +1547,12 @@ public  final class AgentStop extends
             "signIn_",
             "nextAccount_",
             "nextNote_",
+            "switching_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u1009" +
+              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0007\u0005\u0007\u0006\u0007\u0007\u0208\b\u0208\t\u1009\u0001\n\u0007" +
-              "\u000b\u0208\f\u0208";
+              "\u000b\u0208\f\u0208\r\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

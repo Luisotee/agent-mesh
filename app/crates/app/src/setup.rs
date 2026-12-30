@@ -263,7 +263,10 @@ impl Run {
                     .into_any_element(),
             );
         }
-        let over = over?;
+        let Some(over) = over else {
+            // PowerShell's first start on a new Windows leaves the terminal blank for a while.
+            return (self.step == SetupStep::Install).then(|| line(Spinner::new().small().into_any_element(), t!("Installing. The terminal can stay blank for a minute at first.").to_owned()));
+        };
         if over.elapsed() < SETTLE {
             return Some(line(Spinner::new().small().into_any_element(), t!("Checking").to_owned()));
         }

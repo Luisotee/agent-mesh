@@ -434,6 +434,7 @@ func (d *Daemon) agentStop(r store.Reader, actor *v1.Actor, a *v1.Agent) *v1.Age
 		}
 		if next, ok := d.offLimit(r, a); auto == "switch" && ok {
 			// At the next pass, not at the reset.
+			out.Switching = true
 			out.GoesOn, out.Until, out.NextKind, out.NextModel, out.NextAccount, out.NextNote, out.NextAt = true, nil, a.Kind, next.Model, next.Account, "", nil
 		}
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/clifiles"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 )
 
 // cliFilesName is a kind's name in package clifiles; "" for one that gets no files (Copilot).
@@ -102,9 +103,9 @@ func (d *Daemon) cliFilesState() func(kind string) (bool, string) {
 		cli := cliFilesName(kind)
 		switch {
 		case cli == "":
-			return false, "agent-mesh adds nothing to your own sessions of this CLI."
+			return false, say.Say("agent-mesh adds nothing to your own sessions of this CLI.")
 		case root == "":
-			return false, "This meshd is not the installed one, so it leaves the CLIs' own folders alone."
+			return false, say.Say("agent-mesh’s installer didn’t set it up here, so it adds nothing to your own sessions of this CLI.")
 		case err != nil:
 			return false, err.Error()
 		case slices.Contains(rec.CLIs, cli):

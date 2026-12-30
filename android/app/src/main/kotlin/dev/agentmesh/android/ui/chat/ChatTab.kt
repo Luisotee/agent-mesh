@@ -525,7 +525,7 @@ fun ChatTab(
         val choosing = chosen != null && canGoBack
         // The composer stays while the card has its place: a voice recording and an open upload end with it.
         Box(if (choosing) Modifier.height(0.dp).clipToBounds().clearAndSetSemantics {} else Modifier) {
-            PromptComposer(runtime, agent, readOnly, connected, draftState, scope, attachments, onSending = { stick = true }, openTerminal = openTerminal, onOpenAgent = { onOpenAgent(it, Tab.Chat) })
+            PromptComposer(runtime, agent, readOnly, connected, draftState, scope, attachments, onSending = { stick = true }, cardShown = prompts.isNotEmpty(), openTerminal = openTerminal, onOpenAgent = { onOpenAgent(it, Tab.Chat) })
         }
         if (chosen != null && canGoBack) {
             GoBackCard(
@@ -689,7 +689,7 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
 private fun PromptComposer(
     runtime: HostRuntime, agent: Agent, readOnly: Boolean, connected: Boolean, draft: TextFieldState,
     scope: kotlinx.coroutines.CoroutineScope, attachmentsState: androidx.compose.runtime.MutableState<List<Attached>>,
-    onSending: () -> Unit, openTerminal: () -> Unit, onOpenAgent: (String) -> Unit,
+    onSending: () -> Unit, cardShown: Boolean, openTerminal: () -> Unit, onOpenAgent: (String) -> Unit,
 ) {
     val runPace by remember(runtime, agent.runId) { runtime.state.map { it.runs[agent.runId]?.pace.orEmpty() }.distinctUntilChanged() }.collectAsStateWithLifecycleCompat(runtime.state.value.runs[agent.runId]?.pace.orEmpty())
     var stopping by remember { mutableStateOf(false) }
@@ -912,7 +912,8 @@ private fun PromptComposer(
     }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (atPrompt && why.isEmpty()) {
+        // A card above already asks it, and a tap answers: the terminal is for a prompt no card shows.
+        if (atPrompt && why.isEmpty() && !cardShown) {
             Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t("It waits at a prompt in its terminal."), Modifier.weight(1f).testTag("prompt-at-prompt"), style = MaterialTheme.typography.bodyMedium, color = rail.needText)
                 if (agent.adoptedPid == 0) TextButton(onClick = openTerminal) { Text(t("Open the terminal")) }

@@ -10,12 +10,14 @@ use agent_mesh_client::setup::product;
 use agent_mesh_client::state::{HostState, millis};
 use agent_mesh_client::words::short_time;
 use agent_mesh_client::{is_web_link, t};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::cards::{action, need_card};
+use crate::chat_view::note;
 use crate::look;
 use crate::pages::Screen;
 use crate::pages::kit;
@@ -70,6 +72,13 @@ impl Shell {
             t!("The last turn failed").to_owned()
         };
         let next = (limited && !stop.next_model.is_empty()).then(|| model_label(&stop.next_model));
+        // The host moves it at its next pass: one quiet line, not a card for every model it goes through.
+        if limited && !local && stop.switching && next.is_some() {
+            let model = shown_model(agent);
+            let model = if model.is_empty() { cli.to_owned() } else { model_label(look::exact_model(&state, &agent.kind, model)) };
+            let text = t!("{model} is at its limit. Another one takes over in a moment.", model = model);
+            return Some(div().ml(px(45.)).child(note(IconName::Info, text, rail.muted)).into_any_element());
+        }
         let none = limited && needs && said.is_some() && (next.is_none() || stop.next_at.is_some());
         let absent = if none { missing(&state) } else { Vec::new() };
         let detail = if stop.detail.is_empty() { &agent.state_detail } else { &stop.detail };

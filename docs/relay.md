@@ -131,7 +131,7 @@ An open relay (`--open`) needs no secret file at all. A secret relay refuses a s
 
 ## The hosted relay
 
-An installed `meshd` reaches its apps and the web client through agent-mesh's hosted open relay with nothing to set up: `https://relay.agent-mesh.luisotee.com` for web and HTTP, `relay.agent-mesh.luisotee.com:8443` for paired apps. The address ships in the daemon and the apps; the user never types it.
+An installed `meshd` reaches its apps and the web client through agent-mesh's hosted open relay with nothing to set up: `https://relay.agent-mesh.luisotee.com` for web and HTTP, `relay.agent-mesh.luisotee.com:8443` for paired apps, which fall back to the same name on `443` where a network blocks `8443` (below). The address ships in the daemon and the apps; the user never types it.
 
 - **When it is used:** a daemon started with no `--relay-url`, `--relay-tcp` and no matching environment variables reads the host's settings. `relay.hosted` (default on) turns the hosted relay on; a non-empty `relay.url` or `relay.tcp` (`mesh set --key relay.url --value https://relay.example.com`) names a relay of your own instead and is used together, so set both for apps and the web client. All three restart the daemon. `meshd --relay-url none` keeps one host off every relay (direct and Tailscale routes only), whatever the settings say.
 - **What it sees:** the relay carries the tunnel and nothing more. Its clients and the daemon speak TLS inside it, pinned to the host's certificate, so the relay can't read the traffic, and it stores nothing (no database, no accounts). While a connection is open it sees connection metadata: the source address, the host id, the timing and the number of bytes ([relay-privacy.md](relay-privacy.md)).
@@ -154,6 +154,8 @@ Until the MAC is checked, a request counts against its source on the shared limi
 **The hosted page's own headers** (deployed with it, not by the relay; `web/public-web/_headers` carries them to Cloudflare Pages, which serves the page, and any other static host needs the same set): `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https: wss:; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Cross-Origin-Opener-Policy: same-origin`. `hosted.html` carries the same policy (less `frame-ancestors`) as a `<meta>` tag, a fallback for a site deployed without the header. `'wasm-unsafe-eval'` lets the page compile its WebAssembly, and `connect-src` stays open to any `https:`/`wss:` because a user's relay may be their own.
 
 **What the relay does not protect.** Whoever serves the hosted page serves the code that holds the device token and runs the TLS, so the page is trusted the way an app's binary is. The page meshd serves on loopback (`daemon/README.md`, "Web client") trusts no one else.
+
+**Paired apps on a network that blocks 8443.** When the phone or desktop app can't open a TCP connection to the relay's raw port, it takes the same path as a browser: a WebSocket to `wss://<the raw endpoint's host>/v1/client/connect` on 443, the challenge above (never the token), and the pinned TLS inside binary messages. The relay's certificate there is checked against the public roots. The app keeps to it for a minute, then tries 8443 again. A relay of your own gets this only when 443 and the raw port are under one host name.
 
 ## Pairing drops
 

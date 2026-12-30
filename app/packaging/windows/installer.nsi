@@ -52,6 +52,11 @@ Var Before     ; where this app was, or empty
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; The last page says what stays: the daemon's state and the app's own data are never removed.
+!define MUI_FINISHPAGE_TITLE "agent-mesh was removed"
+!define MUI_FINISHPAGE_TEXT_LARGE
+!define MUI_FINISHPAGE_TEXT "Your data is kept:$\r$\n$\r$\n$LOCALAPPDATA\agent-mesh$\r$\n(runs, logs, keys and the agents' worktrees)$\r$\n$\r$\n$APPDATA\agent-mesh-app$\r$\n(this app's settings and paired computers)$\r$\n$\r$\nTo remove it too, delete those folders. Work that is only in a worktree goes with them."
+!insertmacro MUI_UNPAGE_FINISH
 !insertmacro MUI_LANGUAGE "English"
 
 ; Waits up to 30 seconds for a program to end (an update starts as the app quits), then asks; a silent run gives up.

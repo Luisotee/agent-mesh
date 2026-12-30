@@ -189,4 +189,14 @@ public interface AgentStopOrBuilder extends
    * @return The signIn.
    */
   boolean getSignIn();
+
+  /**
+   * <pre>
+   * The host moves it to `next_model` at its next pass, so nothing has to be pressed.
+   * </pre>
+   *
+   * <code>bool switching = 13 [json_name = "switching"];</code>
+   * @return The switching.
+   */
+  boolean getSwitching();
 }

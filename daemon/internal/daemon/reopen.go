@@ -577,6 +577,23 @@ var directStartRe = regexp.MustCompile(`^Direct task(?:\s*\(no plan\)|:|\.(?:\s|
 
 func isDirectTask(body string) bool { return directStartRe.MatchString(strings.TrimSpace(body)) }
 
+var (
+	// lowerDirectRe is the marker where a weak lead writes it: opening a paragraph under its own context.
+	lowerDirectRe = regexp.MustCompile(`\n[ \t\r]*\n(?:\*\*)?Direct task \(no plan\)(?:\*\*)?(?:[:.]|[ \t\r]*(?:\n|$))`)
+	// quoteOpenRe is what may make the text under it someone else's: a fence, a quote, a heading, a tag, a quotation
+	// mark, or a line that introduces what follows.
+	quoteOpenRe = regexp.MustCompile("(?m)```|~~~|[\"“”«»<]|^[ \t]*[>#]|:[ \t\r]*$")
+)
+
+// opensDirectBelow is whether a new worker's task says it is direct a little way down. Only a spawn reads it, which
+// has no plan phase yet to end: a later message must open with the marker, as must a task that lifts an agent's edit
+// list. A marker that could be quoted (an issue, a comment, a code block) does not count.
+func opensDirectBelow(body string) bool {
+	body = strings.TrimSpace(body)
+	at := lowerDirectRe.FindStringIndex(body)
+	return at != nil && at[0] <= 500 && !quoteOpenRe.MatchString(body[:at[0]])
+}
+
 // readOnlyStartRe is how a read-only task begins (bin/mesh's ASK_PREFIX and REVIEW_PREFIX): PROTOCOL.md rule 6.
 var readOnlyStartRe = regexp.MustCompile(`^(?:Question|Review|Research) \(read-only\)`)
 
@@ -2713,6 +2730,15 @@ func (d *Daemon) reopenAs(ctx context.Context, a *v1.Agent, cut bool) error {
 			}
 		}
 		d.lastRefusal(ctx, a) // a person's that nothing has read yet is kept
+		// OpenCode 2 takes up in its next process a turn its last one was killed in, one waiting to retry at a limit
+		// included, and the doorbell then has it answer again: the turn is ended first, as the user's own stop ends it.
+		// 1.x resumes nothing, and its plugin refuses the command.
+		if a.Kind == opencode.Kind && exists(d.openCodeV2Marker(a)) {
+			if _, err := opencode.SendControl(ctx, d.agentEnv(a, ""), opencode.ControlCommand{Op: "interrupt"}); err != nil &&
+				!errors.Is(err, opencode.ErrControlNotReady) { // no plugin yet: it has no turn
+				d.log.Warn("ending an OpenCode turn before its reopen", "agent", a.Name, "err", err)
+			}
+		}
 		if err := d.stopTerminal(ctx, a.TerminalId); err != nil {
 			return fmt.Errorf("stopping %s for its reopen: %w", a.Name, err)
 		}
