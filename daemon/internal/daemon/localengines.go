@@ -1879,6 +1879,11 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 			if seen && (refused >= 2 || !silent.IsZero() && d.now().Sub(silent) >= localSilence || gap && p.why == localLoadingWhy && p.percent < best) {
 				return "", failed(stoppedWhy(said, beforeGPUs))
 			}
+			if !silent.IsZero() && d.now().Sub(silent) >= localLogSilence {
+				if s := said.last(shortMemoryRE, loadErrorRE); s != "" {
+					return "", failed(s)
+				}
+			}
 			if p.why == localLoadingWhy {
 				seen, best = true, max(best, p.percent)
 				if at := noteLoad(p.percent); at.After(from) {
@@ -2015,12 +2020,11 @@ func (d *Daemon) wakeLocal(ctx context.Context, a *v1.Agent, model string) error
 	case <-ctx.Done():
 		return fmt.Errorf("%w: ask again, or allow more time (%w)", stateErr(), ctx.Err())
 	}
-	if now, ok := d.engineView(v.name); !ok || !now.up || now.off {
+	now, ok := d.engineView(v.name)
+	if !ok || !now.up || now.off {
 		return stateErr()
-	} else {
-		v = now
 	}
-	return d.loadOnRequest(ctx, v, model, a.GetId())
+	return d.loadOnRequest(ctx, now, model, a.GetId())
 }
 
 // localWakeErr is a launch that failed because the engine of its local model did not come up: a default pick is then

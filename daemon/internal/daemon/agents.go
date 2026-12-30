@@ -1532,7 +1532,8 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		return res, err
 	}
 	if req.Msg.Model != "" {
-		return nil, failedPrecondition("%s. %s", err.Error(), d.localElse(d.store.Read(ctx), req.Msg.Model))
+		// Still a localWakeErr: an ask whose model was the daemon's pick picks again on it.
+		return nil, &localWakeErr{failedPrecondition("%s\n%s", lw.Error(), d.localElse(d.store.Read(ctx), req.Msg.Model))}
 	}
 	// The pick was the daemon's, and its local engine did not come up (a failed or stuck load): that engine is passed
 	// over now, so the same pick made again takes the next model. A model the caller named is its own to fail on.

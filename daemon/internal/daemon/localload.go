@@ -42,6 +42,8 @@ const (
 	localSilence = 30 * time.Second
 	// localNamedRetry is the least time between two tries of a failed load for work that names the model.
 	localNamedRetry = time.Minute
+	// localLogSilence is the same for a server whose log says already that the load failed, seen loading or not.
+	localLogSilence = 10 * time.Second
 	localLogTail    = 64 << 10
 )
 
@@ -118,11 +120,14 @@ func shortOfGPU(why string) bool {
 // "requires 9.1 GiB but only 7.5 GiB are free", "requires more memory (9.1 GiB) than is available (7.5 GiB)".
 var neededRE = regexp.MustCompile(`(?i)(?:needs?|requires?|required)\b[^\d]*([\d.]+) ?([MG])i?B\b[^\d]*?([\d.]+) ?([MG])i?B\b`)
 
+// haveRE tells that one of the two numbers is what there was.
+var haveRE = regexp.MustCompile(`(?i)available|free`)
+
 // shortBy is how much memory a load was short of by the engine's own numbers; gpuVRAMHeadroomMiB when it doesn't
 // give both.
 func shortBy(why string) int64 {
 	m := neededRE.FindStringSubmatch(why)
-	if m == nil || !regexp.MustCompile(`(?i)available|free`).MatchString(why) {
+	if m == nil || !haveRE.MatchString(why) {
 		return gpuVRAMHeadroomMiB
 	}
 	mib := func(n, unit string) float64 {
@@ -145,7 +150,7 @@ func freeGPUMiB(gpus []gpuMem) int64 {
 }
 
 // askOneToken asks a model for one token, which makes a server that loads at the first request load it. It returns "" when
-// the model answered, else what the server said; err when nothing was said (no answer in time, or it is still loading).
+// the model answered (or only the request was refused), else the server's error; err when nothing was said (no answer in time, or it is still loading).
 func askOneToken(ctx context.Context, spec settings.LocalEngine, servedID string, timeout time.Duration) (said string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -161,7 +166,11 @@ func askOneToken(ctx context.Context, spec settings.LocalEngine, servedID string
 	if code == http.StatusTooManyRequests || code == http.StatusServiceUnavailable && (localLoadingBody(body) || bytes.Contains(bytes.ToLower(body), []byte("starting"))) {
 		return "", errors.New("it is busy or still loading")
 	}
-	return orDefault(engineErrorText(body), fmt.Sprintf("HTTP %d", code)), nil
+	said = orDefault(engineErrorText(body), fmt.Sprintf("HTTP %d", code))
+	if code < http.StatusInternalServerError && !loadErrorRE.MatchString(said) && !shortMemoryRE.MatchString(said) {
+		return "", nil // it refused this request, which says nothing of the model
+	}
+	return said, nil
 }
 
 // localPost sends one JSON request to an engine; ctx bounds it.
@@ -218,7 +227,10 @@ func logBefore(spec settings.LocalEngine) engineLog {
 }
 
 // lastError is the last line since the start that reads as why the load failed; "" when there is none.
-func (l engineLog) lastError() string {
+func (l engineLog) lastError() string { return l.last(shortMemoryRE, loadErrorRE, logErrorRE) }
+
+// last is the last line since the start that matches the first of res any line matches.
+func (l engineLog) last(res ...*regexp.Regexp) string {
 	if l.path == "" {
 		return ""
 	}
@@ -242,7 +254,7 @@ func (l engineLog) lastError() string {
 	}
 	last := ""
 	lines := strings.Split(string(b), "\n")
-	for _, re := range []*regexp.Regexp{shortMemoryRE, loadErrorRE, logErrorRE} { // the most telling one first
+	for _, re := range res { // the most telling one first
 		for _, line := range lines {
 			if re.MatchString(line) {
 				last = line
@@ -564,6 +576,9 @@ func (d *Daemon) nextAtLimit(r store.Reader, a *v1.Agent, model, effort string) 
 // tellLocalWait tells the lead of an agent on a named local model that can't run why it waits and what else can take the
 // work, and the user too when they named it.
 func (d *Daemon) tellLocalWait(ctx context.Context, r store.Reader, a *v1.Agent) {
+	if d.localUnavailableAs(r, a.Model, a.Id, false) == "" {
+		return // its engine was only restarting: it goes on in a moment
+	}
 	why := strings.TrimSuffix(lineOf(limitDetail(a)), ".")
 	d.tellOnce(ctx, r, a, limitPinnedKey(a.Id), fmt.Sprintf("%s waits: %s. %s named that model, so meshd moves it only to another local model that is "+
 		"rated for its work, and none can run now. It goes on by itself once the model loads. To go on now, `mesh switch %s --next` gives it the next "+
