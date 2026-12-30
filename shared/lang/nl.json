@@ -2911,6 +2911,7 @@
   "agent-mesh can’t run at this address": "agent-mesh werkt niet op dit adres",
   "agent-mesh could not be started: {output}": "agent-mesh kon niet worden gestart: {output}",
   "agent-mesh could not start: {error}": "agent-mesh kon niet starten: {error}",
+  "agent-mesh couldn't open its window: this computer's graphics don't work with it. Install Mesa's OpenGL (on Debian and Ubuntu: sudo apt install libegl-mesa0 libgl1-mesa-dri), or use agent-mesh in your browser: run mesh pair --web in a terminal. ({error})": "agent-mesh kon zijn venster niet openen: de grafische ondersteuning van deze computer werkt er niet mee. Installeer OpenGL van Mesa (op Debian en Ubuntu: sudo apt install libegl-mesa0 libgl1-mesa-dri) of gebruik agent-mesh in je browser: voer mesh pair --web uit in een terminal. ({error})",
   "agent-mesh feature request": "agent-mesh-functieverzoek",
   "agent-mesh for Android": "agent-mesh voor Android",
   "agent-mesh is an open-source tool for running AI coding agents on your own computer. The Android app and the browser client are clients for a host you run. This policy describes the website agent-mesh.luisotee.com, the browser client, the app and the relay that can carry their connection.": "agent-mesh is een opensourcetool om AI-codeagents op je eigen computer te draaien. De Android-app en de browserclient zijn clients voor een host die je zelf draait. Dit beleid beschrijft de website agent-mesh.luisotee.com, de browserclient, de app en de relay die hun verbinding kan doorgeven.",
