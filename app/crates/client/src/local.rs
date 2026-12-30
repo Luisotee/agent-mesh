@@ -39,6 +39,17 @@ const TASK: &str = "agent-mesh";
 const LAUNCH_AGENT: &str = "dev.agentmesh.meshd";
 const INSTALL: [&str; 2] = ["git clone https://github.com/Luisotee/agent-mesh", "cd agent-mesh && ./install.sh"]; // lang:ok: shell commands the user runs
 const NATIVE: &str = "native";
+/// Whether this Linux runs no systemd (a container, say): meshd is then started by itself, as install.sh does.
+fn detached() -> bool {
+    cfg!(target_os = "linux") && !Path::new("/run/systemd/system").is_dir()
+}
+// lang:ok: a shell script run here
+const DETACHED: &str = r#"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/agent-mesh-daemon"
+mkdir -p "$state" && umask 077 || exit 1
+PATH="$HOME/.local/bin:$PATH" setsid nohup "$HOME/.local/lib/agent-mesh/current/bin/meshd" --state "$state" \
+  --policy-file "$HOME/.config/agent-mesh.json" >>"$state/meshd.log" 2>&1 </dev/null &
+"#;
 const WSL: &str = "wsl:";
 const MARK: &str = "@@MESH ";
 const MAX_OUTPUT: u64 = 4 << 20;
@@ -155,7 +166,8 @@ impl Client {
             sleep(Duration::from_secs(1)).await;
         }
         // Still where it was: say so, rather than showing the same card as if nothing had happened.
-        let log = if cfg!(windows) && id == NATIVE { state_dir()?.join("meshd.log").display().to_string() } else { "journalctl --user -u agent-mesh".into() };
+        let in_file = id == NATIVE && (cfg!(windows) || detached());
+        let log = if in_file { state_dir()?.join("meshd.log").display().to_string() } else { "journalctl --user -u agent-mesh".into() };
         Err(Error::unreachable(match fix {
             LocalFix::Start => t!("Started it, but the daemon still isn't answering. Look at its log: {log}", log = log),
             LocalFix::Listen => t!("Restarted it, but the daemon isn't listening yet. Look at its log: {log}", log = log),
@@ -465,6 +477,10 @@ async fn start_native() -> Result<()> {
         }
         let o = run("launchctl", &["bootstrap", &domain, &service_file()?.to_string_lossy()], "", most).await?;
         return if o.ok { Ok(()) } else { Err(Error::internal(t!("launchctl could not start {agent}: {output}", agent = LAUNCH_AGENT, output = o.said()))) };
+    }
+    if detached() {
+        let o = run("sh", &["-s"], DETACHED, most).await?;
+        return if o.ok { Ok(()) } else { Err(Error::internal(t!("agent-mesh could not be started: {output}", output = o.said()))) };
     }
     let o = run("systemctl", &["--user", "enable", "--now", "agent-mesh"], "", most).await?;
     if o.ok { Ok(()) } else { Err(Error::internal(t!("systemctl --user enable --now agent-mesh failed: {output}", output = o.said()))) }

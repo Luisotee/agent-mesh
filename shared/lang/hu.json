@@ -2909,6 +2909,7 @@
   "agent-mesh adds nothing to your own sessions of this CLI.": "Az agent-mesh semmit sem ad hozzá ennek a CLI-nek a saját munkameneteidhez.",
   "agent-mesh bug report": "agent-mesh hibajelentés",
   "agent-mesh can’t run at this address": "Az agent-mesh ezen a címen nem futtatható",
+  "agent-mesh could not be started: {output}": "Nem sikerült elindítani az agent-meshet: {output}",
   "agent-mesh could not start: {error}": "Az agent-mesh nem tudott elindulni: {error}",
   "agent-mesh feature request": "agent-mesh funkciókérés",
   "agent-mesh for Android": "agent-mesh Androidra",

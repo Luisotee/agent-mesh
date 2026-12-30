@@ -2895,6 +2895,7 @@
   "agent-mesh adds nothing to your own sessions of this CLI.": "agent-mesh 不会向你自己的此 CLI 会话添加任何内容。",
   "agent-mesh bug report": "agent-mesh 错误报告",
   "agent-mesh can’t run at this address": "agent-mesh 无法在此地址运行",
+  "agent-mesh could not be started: {output}": "agent-mesh 无法启动：{output}",
   "agent-mesh could not start: {error}": "agent-mesh 无法启动：{error}",
   "agent-mesh feature request": "agent-mesh 功能请求",
   "agent-mesh for Android": "Android 版 agent-mesh",

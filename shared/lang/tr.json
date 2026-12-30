@@ -2909,6 +2909,7 @@
   "agent-mesh adds nothing to your own sessions of this CLI.": "agent-mesh bu CLI’daki kendi oturumlarınıza hiçbir şey eklemez.",
   "agent-mesh bug report": "agent-mesh hata raporu",
   "agent-mesh can’t run at this address": "agent-mesh bu adreste çalışamaz",
+  "agent-mesh could not be started: {output}": "agent-mesh başlatılamadı: {output}",
   "agent-mesh could not start: {error}": "agent-mesh başlatılamadı: {error}",
   "agent-mesh feature request": "agent-mesh özellik isteği",
   "agent-mesh for Android": "Android için agent-mesh",

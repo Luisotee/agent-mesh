@@ -2909,6 +2909,7 @@
   "agent-mesh adds nothing to your own sessions of this CLI.": "O agent-mesh não adiciona nada às suas próprias sessões deste CLI.",
   "agent-mesh bug report": "Relatório de bug do agent-mesh",
   "agent-mesh can’t run at this address": "O agent-mesh não funciona neste endereço",
+  "agent-mesh could not be started: {output}": "Não foi possível iniciar o agent-mesh: {output}",
   "agent-mesh could not start: {error}": "O agent-mesh não pôde iniciar: {error}",
   "agent-mesh feature request": "Pedido de recurso do agent-mesh",
   "agent-mesh for Android": "agent-mesh para Android",

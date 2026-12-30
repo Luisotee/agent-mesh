@@ -2923,6 +2923,7 @@
   "agent-mesh adds nothing to your own sessions of this CLI.": "agent-mesh nu adaugă nimic în propriile dvs. sesiuni ale acestui CLI.",
   "agent-mesh bug report": "Raport de eroare agent-mesh",
   "agent-mesh can’t run at this address": "agent-mesh nu poate rula la această adresă",
+  "agent-mesh could not be started: {output}": "agent-mesh nu a putut fi pornit: {output}",
   "agent-mesh could not start: {error}": "agent-mesh nu a putut porni: {error}",
   "agent-mesh feature request": "Cerere de funcție agent-mesh",
   "agent-mesh for Android": "agent-mesh pentru Android",

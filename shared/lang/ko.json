@@ -2895,6 +2895,7 @@
   "agent-mesh adds nothing to your own sessions of this CLI.": "agent-mesh는 이 CLI의 내 세션에 아무것도 추가하지 않습니다.",
   "agent-mesh bug report": "agent-mesh 버그 신고",
   "agent-mesh can’t run at this address": "이 주소에서는 agent-mesh를 실행할 수 없어요",
+  "agent-mesh could not be started: {output}": "agent-mesh를 시작할 수 없습니다: {output}",
   "agent-mesh could not start: {error}": "agent-mesh를 시작하지 못했어요: {error}",
   "agent-mesh feature request": "agent-mesh 기능 요청",
   "agent-mesh for Android": "Android용 agent-mesh",
