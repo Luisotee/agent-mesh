@@ -1,0 +1,34 @@
+# A throwaway machine to try a release on as a newcomer (walk/README.md). Only on the branch try/windows-walk; never merged.
+name: walk
+on:
+  push:
+    branches: [try/windows-walk]
+permissions:
+  contents: read
+concurrency:
+  group: walk-${{ github.sha }}
+jobs:
+  machine:
+    runs-on: ${{ fromJSON('{"walk on windows":"windows-latest","walk on windows-arm":"windows-11-arm","walk on mac":"macos-latest"}')[github.event.head_commit.message] || 'ubuntu-latest' }}
+    if: startsWith(github.event.head_commit.message, 'walk on ')
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --break-system-packages pyautogui pillow || python -m pip install pyautogui pillow
+        shell: bash
+      - run: python3 walk/begin.py || python walk/begin.py
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: where
+          path: ${{ runner.temp }}/where.bin
+          retention-days: 1
+      # Until `walk/w stop`, or 52 minutes.
+      - shell: bash
+        run: |
+          for _ in $(seq 312); do
+            curl -s -o /dev/null http://127.0.0.1:8765/ || { [ $? = 7 ] && exit 0; }
+            sleep 10
+          done
