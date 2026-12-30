@@ -186,4 +186,26 @@ public interface VerdictOrBuilder extends
    * @return The authorDeclinedBlocking.
    */
   int getAuthorDeclinedBlocking();
+
+  /**
+   * <pre>
+   * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+   * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 15 [json_name = "version"];</code>
+   * @return The version.
+   */
+  java.lang.String getVersion();
+  /**
+   * <pre>
+   * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+   * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 15 [json_name = "version"];</code>
+   * @return The bytes for version.
+   */
+  com.google.protobuf.ByteString
+      getVersionBytes();
 }

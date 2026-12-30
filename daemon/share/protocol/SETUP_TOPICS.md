@@ -55,7 +55,7 @@ What the user has (read-only, unasked; missing file no error):
 
 ## Setup ratings
 
-**Rating evidence** **on by default** (`ratings.share`) — tell the user plainly, don't ask: helps the maintainers correct model ratings for everyone. Once a week, counts per catalog model, CLI, job and level only (no repo, path, task, agent or PR), sent anonymously (no account, token or host id; their address is seen in transit, not stored) to the maintainers' collector (`ratings.share_url`); `mesh ratings share` shows the exact payload. Off: `mesh set --key ratings.share --value false` (or DO_NOT_TRACK). Their choice, no push.
+**Rating evidence** **on by default** (`ratings.share`) — tell the user plainly, don't ask: helps the maintainers correct model ratings for everyone. Once a day since the last successful send (at most 30 days), counts per catalog model, CLI, job, level, model version and size band only (no repo, path, task, agent, PR or exact size), sent anonymously (no account, token or host id; their address is seen in transit, not stored) to the maintainers' collector (`ratings.share_url`); `mesh ratings share` shows the exact payload. Off: `mesh set --key ratings.share --value false` (or DO_NOT_TRACK). Their choice, no push.
 
 ## Setup clis
 

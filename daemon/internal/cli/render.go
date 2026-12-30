@@ -1965,6 +1965,9 @@ func renderRatings(m proto.Message, w io.Writer) {
 	}
 	for _, c := range r.Cells {
 		name := c.Cli + ":" + c.Model
+		if c.Version != "" {
+			name += " " + c.Version
+		}
 		if c.CatalogModel != "" {
 			name += " (" + c.CatalogModel + ")"
 		}
@@ -1974,19 +1977,19 @@ func renderRatings(m proto.Message, w io.Writer) {
 		}
 		var measure string
 		if c.Job == "review" {
-			measure = fmt.Sprintf("%d reviews, %d of %d findings agreed", c.Reviews, c.ReviewAgreed, c.ReviewFindings)
-			if c.ReviewFindings > 0 {
-				measure += fmt.Sprintf(", %.0f%%", c.Value*100)
+			measure = fmt.Sprintf("%d reviews, %d compared, %d workers, %d serious vs %.1f expected", c.Reviews, c.KnownSizePrs, c.Workers, c.Serious, c.Expected)
+			if c.Expected > 0 {
+				measure += fmt.Sprintf(" (%.2fx)", c.Value)
 				if c.HasPeer {
-					measure += fmt.Sprintf(" vs peers %.0f%%", c.Peer*100)
+					measure += fmt.Sprintf(" vs peers %.2fx", c.Peer)
 				}
 			}
 		} else {
-			measure = fmt.Sprintf("%d PRs, %d rounds (%d with fixes), %d blocking", c.Prs, c.Rounds, c.FixRounds, c.Blocking)
-			if c.Prs > 0 {
-				measure += fmt.Sprintf(", %.2f per PR", c.Value)
+			measure = fmt.Sprintf("%d PRs, %d compared, %d workers, %d rounds (%d with fixes), %d serious vs %.1f expected", c.Prs, c.KnownSizePrs, c.Workers, c.Rounds, c.FixRounds, c.Serious, c.Expected)
+			if c.Expected > 0 {
+				measure += fmt.Sprintf(" (%.2fx)", c.Value)
 				if c.HasPeer {
-					measure += fmt.Sprintf(" vs peers %.2f", c.Peer)
+					measure += fmt.Sprintf(" vs peers %.2fx", c.Peer)
 				}
 			}
 		}

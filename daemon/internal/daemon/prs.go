@@ -348,6 +348,7 @@ func localPRs(a *v1.Agent) bool { return ownsPRs(a) && a.RemoteId == "" }
 
 // ghPR is what `gh pr list` and `gh pr view` say of a PR.
 type ghPRState struct {
+	Base       string           // merge base (full id) when known: diffs from it, not from a possibly stale origin/<base>
 	Number     int32            `json:"number"`
 	URL        string           `json:"url"`
 	State      string           `json:"state"`
@@ -718,7 +719,11 @@ func handSize(ctx context.Context, dir string, p ghPRState) (files, changed int3
 	if p.BaseRef == "" || p.HeadRefOid == "" || !strings.EqualFold(p.State, "open") {
 		return 0, 0
 	}
-	for _, base := range []string{"origin/" + p.BaseRef, p.BaseRef} {
+	bases := []string{"origin/" + p.BaseRef, p.BaseRef}
+	if p.Base != "" {
+		bases = append([]string{p.Base}, bases...)
+	}
+	for _, base := range bases {
 		out, err := git(ctx, dir, reviewDiffArgs(base+"..."+p.HeadRefOid, "--numstat")...)
 		if err != nil {
 			continue
@@ -735,6 +740,15 @@ func handSize(ctx context.Context, dir string, p ghPRState) (files, changed int3
 		return files, changed
 	}
 	return 0, 0
+}
+
+// prSizeAtStart measures a PR's diff at review-round start, while the PR is still open, for `Ask.pr_files` and
+// `Ask.pr_lines` (`mesh ratings` compares findings against PRs of a similar size). Zeros when it cannot be measured.
+func prSizeAtStart(ctx context.Context, top string, pr *prInfo) (files, changed int32) {
+	if pr == nil || pr.BaseRef == "" || pr.Head == "" {
+		return 0, 0
+	}
+	return handSize(ctx, top, ghPRState{Base: pr.Base, BaseRef: pr.BaseRef, HeadRefOid: pr.Head, State: "open"})
 }
 
 // settledRecheck is how long a judgment that a retired worker is settled stands before the run's messages are read again.

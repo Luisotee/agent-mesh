@@ -392,8 +392,11 @@ type Verdict struct {
 	// The author's `declined_blocking`, kept when the root's or a user's verdict replaced the author's: how often a
 	// decline is overruled (`mesh cost`).
 	AuthorDeclinedBlocking int32 `protobuf:"varint,14,opt,name=author_declined_blocking,json=authorDeclinedBlocking,proto3" json:"author_declined_blocking,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+	// `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+	Version       string `protobuf:"bytes,15,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Verdict) Reset() {
@@ -524,6 +527,13 @@ func (x *Verdict) GetAuthorDeclinedBlocking() int32 {
 	return 0
 }
 
+func (x *Verdict) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
 // Ask is the record of one `mesh ask` that started or reached agents.
 type Ask struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -584,7 +594,12 @@ type Ask struct {
 	// A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
 	// worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
 	// known: those read the author agent's current fields.
-	Author        *AskAuthor `protobuf:"bytes,31,opt,name=author,proto3" json:"author,omitempty"`
+	Author *AskAuthor `protobuf:"bytes,31,opt,name=author,proto3" json:"author,omitempty"`
+	// The PR's diff size measured when the round started, while the PR was still open (files and changed lines,
+	// `handSize`): `mesh ratings` compares findings against PRs of a similar size. Zeros when it could not be
+	// measured then (an ask made before this was recorded, or the PR was not open).
+	PrFiles       int32 `protobuf:"varint,32,opt,name=pr_files,json=prFiles,proto3" json:"pr_files,omitempty"`
+	PrLines       int32 `protobuf:"varint,33,opt,name=pr_lines,json=prLines,proto3" json:"pr_lines,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -836,6 +851,20 @@ func (x *Ask) GetAuthor() *AskAuthor {
 	return nil
 }
 
+func (x *Ask) GetPrFiles() int32 {
+	if x != nil {
+		return x.PrFiles
+	}
+	return 0
+}
+
+func (x *Ask) GetPrLines() int32 {
+	if x != nil {
+		return x.PrLines
+	}
+	return 0
+}
+
 // AskAuthor is the worker that wrote a reviewed PR, as it ran when the review started.
 type AskAuthor struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -846,8 +875,11 @@ type AskAuthor struct {
 	Effort string `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"`
 	// The catalog kind of work its job is rated on (`build`, `build_ui`, `plan`, …) and the level it was picked at
 	// (`light`, `mid` or `strong`; empty for a named model).
-	Job           string `protobuf:"bytes,5,opt,name=job,proto3" json:"job,omitempty"`
-	Level         string `protobuf:"bytes,6,opt,name=level,proto3" json:"level,omitempty"`
+	Job   string `protobuf:"bytes,5,opt,name=job,proto3" json:"job,omitempty"`
+	Level string `protobuf:"bytes,6,opt,name=level,proto3" json:"level,omitempty"`
+	// The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+	// keeps versions apart. Empty when the CLI does not report one.
+	Version       string `protobuf:"bytes,7,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -920,6 +952,13 @@ func (x *AskAuthor) GetJob() string {
 func (x *AskAuthor) GetLevel() string {
 	if x != nil {
 		return x.Level
+	}
+	return ""
+}
+
+func (x *AskAuthor) GetVersion() string {
+	if x != nil {
+		return x.Version
 	}
 	return ""
 }
@@ -2631,7 +2670,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\tpeer_repo\x18\f \x01(\tR\bpeerRepo\x12!\n" +
 	"\fupstream_new\x18\r \x01(\x05R\vupstreamNew\x12\x14\n" +
 	"\x05about\x18\x0e \x01(\tR\x05about\x12\x16\n" +
-	"\x06effort\x18\x0f \x01(\tR\x06effort\"\xa2\x03\n" +
+	"\x06effort\x18\x0f \x01(\tR\x06effort\"\xbc\x03\n" +
 	"\aVerdict\x12\x1a\n" +
 	"\breviewer\x18\x01 \x01(\tR\breviewer\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
@@ -2647,7 +2686,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x11declined_blocking\x18\v \x01(\x05R\x10declinedBlocking\x12\x16\n" +
 	"\x06effort\x18\f \x01(\tR\x06effort\x12\x18\n" +
 	"\aprofile\x18\r \x01(\tR\aprofile\x128\n" +
-	"\x18author_declined_blocking\x18\x0e \x01(\x05R\x16authorDeclinedBlocking\"\x80\b\n" +
+	"\x18author_declined_blocking\x18\x0e \x01(\x05R\x16authorDeclinedBlocking\x12\x18\n" +
+	"\aversion\x18\x0f \x01(\tR\aversion\"\xb6\b\n" +
 	"\x03Ask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1b\n" +
@@ -2685,14 +2725,17 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\fpeer_request\x18\x1d \x01(\fR\vpeerRequest\x12\x1d\n" +
 	"\n" +
 	"asker_role\x18\x1e \x01(\tR\taskerRole\x12/\n" +
-	"\x06author\x18\x1f \x01(\v2\x17.agentmesh.v1.AskAuthorR\x06author\"\x90\x01\n" +
+	"\x06author\x18\x1f \x01(\v2\x17.agentmesh.v1.AskAuthorR\x06author\x12\x19\n" +
+	"\bpr_files\x18  \x01(\x05R\aprFiles\x12\x19\n" +
+	"\bpr_lines\x18! \x01(\x05R\aprLines\"\xaa\x01\n" +
 	"\tAskAuthor\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x04 \x01(\tR\x06effort\x12\x10\n" +
 	"\x03job\x18\x05 \x01(\tR\x03job\x12\x14\n" +
-	"\x05level\x18\x06 \x01(\tR\x05level\"\x81\x06\n" +
+	"\x05level\x18\x06 \x01(\tR\x05level\x12\x18\n" +
+	"\aversion\x18\a \x01(\tR\aversion\"\x81\x06\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +

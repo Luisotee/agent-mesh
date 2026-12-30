@@ -29,7 +29,9 @@ public  final class RatingCell extends
     call_ = "";
     incidents_ = emptyProtobufList();
     notes_ = emptyProtobufList();
+    version_ = "";
   }
+  private int bitField0_;
   public static final int CLI_FIELD_NUMBER = 1;
   private java.lang.String cli_;
   /**
@@ -1277,6 +1279,334 @@ public  final class RatingCell extends
     checkByteStringIsUtf8(value);
     ensureNotesIsMutable();
     notes_.add(value.toStringUtf8());
+  }
+
+  public static final int VERSION_FIELD_NUMBER = 32;
+  private java.lang.String version_;
+  /**
+   * <pre>
+   * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+   * cell then covers every version of the model). Cells are split by version when it is known.
+   * </pre>
+   *
+   * <code>string version = 32 [json_name = "version"];</code>
+   * @return The version.
+   */
+  @java.lang.Override
+  public java.lang.String getVersion() {
+    return version_;
+  }
+  /**
+   * <pre>
+   * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+   * cell then covers every version of the model). Cells are split by version when it is known.
+   * </pre>
+   *
+   * <code>string version = 32 [json_name = "version"];</code>
+   * @return The bytes for version.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getVersionBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(version_);
+  }
+  /**
+   * <pre>
+   * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+   * cell then covers every version of the model). Cells are split by version when it is known.
+   * </pre>
+   *
+   * <code>string version = 32 [json_name = "version"];</code>
+   * @param value The version to set.
+   */
+  private void setVersion(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    version_ = value;
+  }
+  /**
+   * <pre>
+   * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+   * cell then covers every version of the model). Cells are split by version when it is known.
+   * </pre>
+   *
+   * <code>string version = 32 [json_name = "version"];</code>
+   */
+  private void clearVersion() {
+
+    version_ = getDefaultInstance().getVersion();
+  }
+  /**
+   * <pre>
+   * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+   * cell then covers every version of the model). Cells are split by version when it is known.
+   * </pre>
+   *
+   * <code>string version = 32 [json_name = "version"];</code>
+   * @param value The bytes for version to set.
+   */
+  private void setVersionBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    version_ = value.toStringUtf8();
+
+  }
+
+  public static final int KNOWN_SIZE_PRS_FIELD_NUMBER = 33;
+  private long knownSizePrs_;
+  /**
+   * <pre>
+   * Known-size PRs (size measured at review start) and distinct workers, for author cells; reviews and distinct
+   * workers for review cells. A call needs at least 20 of these and 5 workers.
+   * </pre>
+   *
+   * <code>int64 known_size_prs = 33 [json_name = "knownSizePrs"];</code>
+   * @return The knownSizePrs.
+   */
+  @java.lang.Override
+  public long getKnownSizePrs() {
+    return knownSizePrs_;
+  }
+  /**
+   * <pre>
+   * Known-size PRs (size measured at review start) and distinct workers, for author cells; reviews and distinct
+   * workers for review cells. A call needs at least 20 of these and 5 workers.
+   * </pre>
+   *
+   * <code>int64 known_size_prs = 33 [json_name = "knownSizePrs"];</code>
+   * @param value The knownSizePrs to set.
+   */
+  private void setKnownSizePrs(long value) {
+    
+    knownSizePrs_ = value;
+  }
+  /**
+   * <pre>
+   * Known-size PRs (size measured at review start) and distinct workers, for author cells; reviews and distinct
+   * workers for review cells. A call needs at least 20 of these and 5 workers.
+   * </pre>
+   *
+   * <code>int64 known_size_prs = 33 [json_name = "knownSizePrs"];</code>
+   */
+  private void clearKnownSizePrs() {
+
+    knownSizePrs_ = 0L;
+  }
+
+  public static final int WORKERS_FIELD_NUMBER = 34;
+  private long workers_;
+  /**
+   * <code>int64 workers = 34 [json_name = "workers"];</code>
+   * @return The workers.
+   */
+  @java.lang.Override
+  public long getWorkers() {
+    return workers_;
+  }
+  /**
+   * <code>int64 workers = 34 [json_name = "workers"];</code>
+   * @param value The workers to set.
+   */
+  private void setWorkers(long value) {
+    
+    workers_ = value;
+  }
+  /**
+   * <code>int64 workers = 34 [json_name = "workers"];</code>
+   */
+  private void clearWorkers() {
+
+    workers_ = 0L;
+  }
+
+  public static final int EXPECTED_FIELD_NUMBER = 35;
+  private double expected_;
+  /**
+   * <pre>
+   * Expected serious (agreed blocking) findings for this cell's work: pooled from all cells of the same size
+   * band (up to 100, 300, 800, more lines). value is the cell's serious findings against it, in the same
+   * units; expected is 0 when the cell has no known-size work to judge.
+   * </pre>
+   *
+   * <code>double expected = 35 [json_name = "expected"];</code>
+   * @return The expected.
+   */
+  @java.lang.Override
+  public double getExpected() {
+    return expected_;
+  }
+  /**
+   * <pre>
+   * Expected serious (agreed blocking) findings for this cell's work: pooled from all cells of the same size
+   * band (up to 100, 300, 800, more lines). value is the cell's serious findings against it, in the same
+   * units; expected is 0 when the cell has no known-size work to judge.
+   * </pre>
+   *
+   * <code>double expected = 35 [json_name = "expected"];</code>
+   * @param value The expected to set.
+   */
+  private void setExpected(double value) {
+    
+    expected_ = value;
+  }
+  /**
+   * <pre>
+   * Expected serious (agreed blocking) findings for this cell's work: pooled from all cells of the same size
+   * band (up to 100, 300, 800, more lines). value is the cell's serious findings against it, in the same
+   * units; expected is 0 when the cell has no known-size work to judge.
+   * </pre>
+   *
+   * <code>double expected = 35 [json_name = "expected"];</code>
+   */
+  private void clearExpected() {
+
+    expected_ = 0D;
+  }
+
+  public static final int SERIOUS_FIELD_NUMBER = 36;
+  private long serious_;
+  /**
+   * <code>int64 serious = 36 [json_name = "serious"];</code>
+   * @return The serious.
+   */
+  @java.lang.Override
+  public long getSerious() {
+    return serious_;
+  }
+  /**
+   * <code>int64 serious = 36 [json_name = "serious"];</code>
+   * @param value The serious to set.
+   */
+  private void setSerious(long value) {
+    
+    serious_ = value;
+  }
+  /**
+   * <code>int64 serious = 36 [json_name = "serious"];</code>
+   */
+  private void clearSerious() {
+
+    serious_ = 0L;
+  }
+
+  public static final int AUTHOR_BANDS_FIELD_NUMBER = 37;
+  private dev.agentmesh.gen.agentmesh.v1.RatingBands authorBands_;
+  /**
+   * <pre>
+   * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+   * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+   */
+  @java.lang.Override
+  public boolean hasAuthorBands() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <pre>
+   * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+   * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.RatingBands getAuthorBands() {
+    return authorBands_ == null ? dev.agentmesh.gen.agentmesh.v1.RatingBands.getDefaultInstance() : authorBands_;
+  }
+  /**
+   * <pre>
+   * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+   * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+   */
+  private void setAuthorBands(dev.agentmesh.gen.agentmesh.v1.RatingBands value) {
+    java.util.Objects.requireNonNull(value);
+    authorBands_ = value;
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+   * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeAuthorBands(dev.agentmesh.gen.agentmesh.v1.RatingBands value) {
+    java.util.Objects.requireNonNull(value);
+    if (authorBands_ != null &&
+        authorBands_ != dev.agentmesh.gen.agentmesh.v1.RatingBands.getDefaultInstance()) {
+      authorBands_ =
+        dev.agentmesh.gen.agentmesh.v1.RatingBands.newBuilder(authorBands_).mergeFrom(value).buildPartial();
+    } else {
+      authorBands_ = value;
+    }
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+   * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+   */
+  private void clearAuthorBands() {
+    authorBands_ = null;
+    bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
+  public static final int REVIEWER_BANDS_FIELD_NUMBER = 38;
+  private dev.agentmesh.gen.agentmesh.v1.RatingBands reviewerBands_;
+  /**
+   * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+   */
+  @java.lang.Override
+  public boolean hasReviewerBands() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.RatingBands getReviewerBands() {
+    return reviewerBands_ == null ? dev.agentmesh.gen.agentmesh.v1.RatingBands.getDefaultInstance() : reviewerBands_;
+  }
+  /**
+   * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+   */
+  private void setReviewerBands(dev.agentmesh.gen.agentmesh.v1.RatingBands value) {
+    java.util.Objects.requireNonNull(value);
+    reviewerBands_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeReviewerBands(dev.agentmesh.gen.agentmesh.v1.RatingBands value) {
+    java.util.Objects.requireNonNull(value);
+    if (reviewerBands_ != null &&
+        reviewerBands_ != dev.agentmesh.gen.agentmesh.v1.RatingBands.getDefaultInstance()) {
+      reviewerBands_ =
+        dev.agentmesh.gen.agentmesh.v1.RatingBands.newBuilder(reviewerBands_).mergeFrom(value).buildPartial();
+    } else {
+      reviewerBands_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+   */
+  private void clearReviewerBands() {
+    reviewerBands_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.RatingCell parseFrom(
@@ -2695,6 +3025,349 @@ public  final class RatingCell extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+     * cell then covers every version of the model). Cells are split by version when it is known.
+     * </pre>
+     *
+     * <code>string version = 32 [json_name = "version"];</code>
+     * @return The version.
+     */
+    @java.lang.Override
+    public java.lang.String getVersion() {
+      return instance.getVersion();
+    }
+    /**
+     * <pre>
+     * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+     * cell then covers every version of the model). Cells are split by version when it is known.
+     * </pre>
+     *
+     * <code>string version = 32 [json_name = "version"];</code>
+     * @return The bytes for version.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getVersionBytes() {
+      return instance.getVersionBytes();
+    }
+    /**
+     * <pre>
+     * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+     * cell then covers every version of the model). Cells are split by version when it is known.
+     * </pre>
+     *
+     * <code>string version = 32 [json_name = "version"];</code>
+     * @param value The version to set.
+     * @return This builder for chaining.
+     */
+    public Builder setVersion(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setVersion(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+     * cell then covers every version of the model). Cells are split by version when it is known.
+     * </pre>
+     *
+     * <code>string version = 32 [json_name = "version"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearVersion() {
+      copyOnWrite();
+      instance.clearVersion();
+      return this;
+    }
+    /**
+     * <pre>
+     * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+     * cell then covers every version of the model). Cells are split by version when it is known.
+     * </pre>
+     *
+     * <code>string version = 32 [json_name = "version"];</code>
+     * @param value The bytes for version to set.
+     * @return This builder for chaining.
+     */
+    public Builder setVersionBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setVersionBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Known-size PRs (size measured at review start) and distinct workers, for author cells; reviews and distinct
+     * workers for review cells. A call needs at least 20 of these and 5 workers.
+     * </pre>
+     *
+     * <code>int64 known_size_prs = 33 [json_name = "knownSizePrs"];</code>
+     * @return The knownSizePrs.
+     */
+    @java.lang.Override
+    public long getKnownSizePrs() {
+      return instance.getKnownSizePrs();
+    }
+    /**
+     * <pre>
+     * Known-size PRs (size measured at review start) and distinct workers, for author cells; reviews and distinct
+     * workers for review cells. A call needs at least 20 of these and 5 workers.
+     * </pre>
+     *
+     * <code>int64 known_size_prs = 33 [json_name = "knownSizePrs"];</code>
+     * @param value The knownSizePrs to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKnownSizePrs(long value) {
+      copyOnWrite();
+      instance.setKnownSizePrs(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Known-size PRs (size measured at review start) and distinct workers, for author cells; reviews and distinct
+     * workers for review cells. A call needs at least 20 of these and 5 workers.
+     * </pre>
+     *
+     * <code>int64 known_size_prs = 33 [json_name = "knownSizePrs"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKnownSizePrs() {
+      copyOnWrite();
+      instance.clearKnownSizePrs();
+      return this;
+    }
+
+    /**
+     * <code>int64 workers = 34 [json_name = "workers"];</code>
+     * @return The workers.
+     */
+    @java.lang.Override
+    public long getWorkers() {
+      return instance.getWorkers();
+    }
+    /**
+     * <code>int64 workers = 34 [json_name = "workers"];</code>
+     * @param value The workers to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWorkers(long value) {
+      copyOnWrite();
+      instance.setWorkers(value);
+      return this;
+    }
+    /**
+     * <code>int64 workers = 34 [json_name = "workers"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWorkers() {
+      copyOnWrite();
+      instance.clearWorkers();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Expected serious (agreed blocking) findings for this cell's work: pooled from all cells of the same size
+     * band (up to 100, 300, 800, more lines). value is the cell's serious findings against it, in the same
+     * units; expected is 0 when the cell has no known-size work to judge.
+     * </pre>
+     *
+     * <code>double expected = 35 [json_name = "expected"];</code>
+     * @return The expected.
+     */
+    @java.lang.Override
+    public double getExpected() {
+      return instance.getExpected();
+    }
+    /**
+     * <pre>
+     * Expected serious (agreed blocking) findings for this cell's work: pooled from all cells of the same size
+     * band (up to 100, 300, 800, more lines). value is the cell's serious findings against it, in the same
+     * units; expected is 0 when the cell has no known-size work to judge.
+     * </pre>
+     *
+     * <code>double expected = 35 [json_name = "expected"];</code>
+     * @param value The expected to set.
+     * @return This builder for chaining.
+     */
+    public Builder setExpected(double value) {
+      copyOnWrite();
+      instance.setExpected(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Expected serious (agreed blocking) findings for this cell's work: pooled from all cells of the same size
+     * band (up to 100, 300, 800, more lines). value is the cell's serious findings against it, in the same
+     * units; expected is 0 when the cell has no known-size work to judge.
+     * </pre>
+     *
+     * <code>double expected = 35 [json_name = "expected"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearExpected() {
+      copyOnWrite();
+      instance.clearExpected();
+      return this;
+    }
+
+    /**
+     * <code>int64 serious = 36 [json_name = "serious"];</code>
+     * @return The serious.
+     */
+    @java.lang.Override
+    public long getSerious() {
+      return instance.getSerious();
+    }
+    /**
+     * <code>int64 serious = 36 [json_name = "serious"];</code>
+     * @param value The serious to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSerious(long value) {
+      copyOnWrite();
+      instance.setSerious(value);
+      return this;
+    }
+    /**
+     * <code>int64 serious = 36 [json_name = "serious"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSerious() {
+      copyOnWrite();
+      instance.clearSerious();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+     * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+     */
+    @java.lang.Override
+    public boolean hasAuthorBands() {
+      return instance.hasAuthorBands();
+    }
+    /**
+     * <pre>
+     * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+     * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.RatingBands getAuthorBands() {
+      return instance.getAuthorBands();
+    }
+    /**
+     * <pre>
+     * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+     * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+     */
+    public Builder setAuthorBands(dev.agentmesh.gen.agentmesh.v1.RatingBands value) {
+      copyOnWrite();
+      instance.setAuthorBands(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+     * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+     */
+    public Builder setAuthorBands(
+        dev.agentmesh.gen.agentmesh.v1.RatingBands.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAuthorBands(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+     * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+     */
+    public Builder mergeAuthorBands(dev.agentmesh.gen.agentmesh.v1.RatingBands value) {
+      copyOnWrite();
+      instance.mergeAuthorBands(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+     * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+     */
+    public Builder clearAuthorBands() {  copyOnWrite();
+      instance.clearAuthorBands();
+      return this;
+    }
+
+    /**
+     * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+     */
+    @java.lang.Override
+    public boolean hasReviewerBands() {
+      return instance.hasReviewerBands();
+    }
+    /**
+     * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.RatingBands getReviewerBands() {
+      return instance.getReviewerBands();
+    }
+    /**
+     * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+     */
+    public Builder setReviewerBands(dev.agentmesh.gen.agentmesh.v1.RatingBands value) {
+      copyOnWrite();
+      instance.setReviewerBands(value);
+      return this;
+      }
+    /**
+     * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+     */
+    public Builder setReviewerBands(
+        dev.agentmesh.gen.agentmesh.v1.RatingBands.Builder builderForValue) {
+      copyOnWrite();
+      instance.setReviewerBands(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+     */
+    public Builder mergeReviewerBands(dev.agentmesh.gen.agentmesh.v1.RatingBands value) {
+      copyOnWrite();
+      instance.mergeReviewerBands(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+     */
+    public Builder clearReviewerBands() {  copyOnWrite();
+      instance.clearReviewerBands();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RatingCell)
   }
   @java.lang.Override
@@ -2711,6 +3384,7 @@ public  final class RatingCell extends
       }
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
+            "bitField0_",
             "cli_",
             "model_",
             "catalogModel_",
@@ -2743,13 +3417,21 @@ public  final class RatingCell extends
             "guidedPeer_",
             "hasGuidedPeer_",
             "notes_",
+            "version_",
+            "knownSizePrs_",
+            "workers_",
+            "expected_",
+            "serious_",
+            "authorBands_",
+            "reviewerBands_",
           };
           java.lang.String info =
-              "\u0000\u001f\u0000\u0000\u0001\u001f\u001f\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0002\b\u0002\t\u0002\n\u0002" +
-              "\u000b\u0002\f\u0002\r\u0002\u000e\u0002\u000f\u0002\u0010\u0002\u0011\u0002\u0012" +
-              "\u0002\u0013\u0002\u0014\u0000\u0015\u0000\u0016\u0007\u0017\u0208\u0018\u001b\u0019" +
-              "\u0002\u001a\u0002\u001b\u0002\u001c\u0000\u001d\u0000\u001e\u0007\u001f\u021a";
+              "\u0000&\u0000\u0001\u0001&&\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0002\b\u0002\t\u0002\n\u0002\u000b\u0002" +
+              "\f\u0002\r\u0002\u000e\u0002\u000f\u0002\u0010\u0002\u0011\u0002\u0012\u0002\u0013" +
+              "\u0002\u0014\u0000\u0015\u0000\u0016\u0007\u0017\u0208\u0018\u001b\u0019\u0002\u001a" +
+              "\u0002\u001b\u0002\u001c\u0000\u001d\u0000\u001e\u0007\u001f\u021a \u0208!\u0002" +
+              "\"\u0002#\u0000$\u0002%\u1009\u0000&\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
