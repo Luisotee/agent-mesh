@@ -2,14 +2,20 @@
 import base64, io, json, os, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import pyautogui
 from cryptography.fernet import Fernet, InvalidToken
 from PIL import ImageGrab
 
+try:
+    import pyautogui
+except Exception as e:  # a Mac may refuse it; commands still work
+    pyautogui = None
+    print(f"no mouse or keyboard: {type(e).__name__}: {e}", flush=True)
+
 BOX = Fernet(os.environ.pop("WALK_KEY"))
 WINDOWS = sys.platform == "win32"
-pyautogui.FAILSAFE = False
-pyautogui.PAUSE = 0.05
+if pyautogui:
+    pyautogui.FAILSAFE = False
+    pyautogui.PAUSE = 0.05
 DONE, LOCK = {}, threading.Lock()  # answers by request id: a request sent again is not done again
 
 

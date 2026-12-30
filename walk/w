@@ -14,7 +14,7 @@ start) # start windows|windows-arm|mac
   git add walk .github/workflows/walk.yml && git commit -qm "walk on $2"
   git push -q --force-with-lease origin HEAD:refs/heads/try/windows-walk 2>/dev/null
   sha=$(git rev-parse HEAD)
-  for _ in $(seq 60); do
+  for _ in $(seq 90); do
     sleep 10
     run=$(gh run list --workflow walk.yml --commit "$sha" --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null) || run=
     [ -n "$run" ] || continue
@@ -26,7 +26,7 @@ start) # start windows|windows-arm|mac
     for _ in $(seq 12); do "$0" run 'echo up' >/dev/null 2>&1 && { echo "up: run $run"; exit 0; }; sleep 3; done # its name takes some seconds to be known
     echo "the machine runs (run $run) but does not answer" >&2; exit 1
   done
-  echo "no machine after 10 minutes" >&2; exit 1 ;;
+  echo "no machine after 15 minutes" >&2; exit 1 ;;
 run) jq -n --arg c "$2" --argjson t "${3:-80}" '{kind:"run",cmd:$c,timeout:$t}' | post ;; # PowerShell on Windows, bash on a Mac
 do) printf '{"kind":"do","steps":%s}' "$2" | post ;; # '[["click",10,20],["type","hi"],["press","enter"],["sleep",1]]'
 shot) echo '{"kind":"shot"}' | post > "$2" ;;

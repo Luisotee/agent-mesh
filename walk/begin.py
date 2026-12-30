@@ -1,5 +1,5 @@
 """Starts remote.py and a tunnel to it, and writes where it is, encrypted for the one who started the walk, to where.bin."""
-import os, re, subprocess, sys, time
+import os, re, socket, subprocess, sys, time
 
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes, serialization
@@ -20,7 +20,7 @@ def start(name, args, extra=None):
     return log
 
 
-start("remote", [sys.executable, os.path.join(HERE, "remote.py")], {"WALK_KEY": key.decode()})
+remote = start("remote", [sys.executable, os.path.join(HERE, "remote.py")], {"WALK_KEY": key.decode()})
 ssh = "C:\\Windows\\System32\\OpenSSH\\ssh" if WINDOWS else "ssh"
 own = os.path.join(TEMP, "tunnel-key")  # without a key it asks for a password
 subprocess.run([ssh + "-keygen", "-q", "-t", "ed25519", "-N", "", "-f", own], check=True)
@@ -34,6 +34,10 @@ for _ in range(60):
         break
 else:
     sys.exit("no tunnel:\n" + said.decode(errors="replace"))
+try:
+    socket.create_connection(("127.0.0.1", 8765), 5).close()
+except OSError as e:
+    sys.exit(f"remote.py is not running ({e}):\n" + open(remote, errors="replace").read())
 with open(os.path.join(HERE, "key.pub"), "rb") as f:
     public = serialization.load_pem_public_key(f.read())
 with open(os.path.join(TEMP, "where.bin"), "wb") as f:
