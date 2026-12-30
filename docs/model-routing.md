@@ -37,10 +37,11 @@ The user's rule (2026-12-18): every job goes to the cheapest model good enough f
 - **Held entries.** The CLI choice and the executor's walk skip a model held on every account, so one CLI's weak fallback never comes before another CLI's top model; a review slot (also security and relay) whose `kind:model` entry is held tries that CLI's next entry at least as strong for review before the next CLI.
 - **Not yet:** a measured worth per plan (a `mesh usage --plans` report the user applies), Fable's own half-week cap on Max and Ultra (it costs as the rest of the week), and per-CLI task shapes (one shape understates OpenCode, about 3×).
 
-## Current per-work defaults (shipped order, serial 41)
+## Current per-work defaults (shipped order, serial 43)
 
 The ranked order below is `routing.order` from the feed. Effort comes from the catalog `fit` cell for that model and job (per-size where the cell gives a size map). Feed decisions on top of the catalog:
 
+- Serial 43 (2026-12-30): **SubQ Savant 1.5 and Kimi K3.2 Flash on OpenCode Go** ("OpenCode's new models" below), and Iceman's free Go copy after `iceman` in every `routing.order` list that names it. The two free Savant 1.4 entries are gone with their routes.
 - Serial 41 (2026-12-25): **Muse Glimmer 1.5 (`muse-glimmer-1.5`) joins Qwen4-35B-A3B as a default local model** (`docs/local-models.md`). Rated `mid` on `build`, `review` and `understand` (`vendor` evidence), `mid` by inference on `lookup`, `judge_app`, `judge_classify` and `judge_rubric`, `light` on `build_ui`, `plan`, `research` and `judge_ui`; `images: true` on both local models; verified served-id aliases (`routes.local.aliases`) for Ollama, LM Studio, HuggingFace and Unsloth GGUFs. `routing.order` puts `qwen4-35b-a3b` first for fast/light work (`build.light`, `lookup`, `judge_classify`, `judge_rubric`) and `muse-glimmer-1.5` first for mid/reasoning work (`build.mid`, `review.light`, `review.mid`, `understand.light`, `understand.mid`, `build_ui.light`, `plan`, `judge_app`). Among equally fitting local models, `routing.Rank` breaks ties by `local.prefer`, then currently-loaded (`Hot`), then `routing.order`.
 
 - Serial 39 (2026-12-23): **Opus plans and builds at `medium`, Sonnet builds and reviews at `medium`; no rating moves** ("Claude 5.6" below). It replaces serial 21 and 22 for those cells; Opus keeps `high` for strong review, build_ui and research.
@@ -98,6 +99,27 @@ FrontierCode 2.0 score and cost a task, per effort (Anthropic's launch page; the
 
 Sources: [Anthropic](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6), [Artificial Analysis](https://artificialanalysis.ai/articles/claude-opus-5-6-and-sonnet-5-6), [effort guidance](https://platform.claude.com/docs/en/build-with-claude/effort).
 
+## OpenCode's new models (serial 43)
+
+As of: 2026-12-30. Read from OpenCode's live lists (`https://opencode.ai/inference/go/v1/models`, `https://opencode.ai/inference/v1/models`) and its [Go](https://opencode.ai/docs/go/) and [Zen](https://opencode.ai/docs/zen/) docs. "A task" is the one of "Cost", in money of the $10 Go plan.
+
+| Model | Where | A task | In or out |
+|---|---|---|---|
+| SubQ Savant 1.5 | Go, $0.10/$0.50, $60 limit | $0.023 | In: `understand` strong, `build` mid, `lookup` mid |
+| Kimi K3.2 Flash | Go, $0.30/$1.20, $15 limit | $0.114 | In: mid on most jobs, behind DeepSeek V4.1 Flash ($0.009) |
+| Iceman Contributor Free | Go, free, trains | 0 | In as `iceman-go-free`, rated as `iceman` |
+| SubQ Savant 1.4 | Go, 1.5's price and limit | $0.023 | Out: 1.5 replaces it; its free routes have ended |
+| Beam Contributor | Go, free, trains | 0 | Out: 15 on Artificial Analysis' index |
+| LongCat 2.5 | Go, $0.30/$1.20, $60 limit | $0.029 | Out: three times DeepSeek's cost, only Meituan's own numbers, hosted in China |
+| DeepSeek V4.1 Flash Fast and Ultra Fast, GLM-5.3 Fast, Kimi K3.1 Pro Fast | Go and Zen | 6 to 20 times the normal one on Go | Out: the same models, faster, at a higher price and a smaller Go limit |
+| Amazon Ergo 1.0 | Zen only, $1.10/$3.30 | pay per use | Out: 35 on the index, dearer than better Go models |
+
+- **Savant 1.5 explains code best.** Artificial Analysis' coding agent index at max effort: 73.7% on SWE-Atlas-QnA (Gemini 4 Neon 67.7, DeepSeek V4.1 Flash 63.4, Opus 5.6 57.5), 49.0% on Terminal-Bench 4.1 (DeepSeek 54.0), 31.1% on FrontierCode-AA 2.0 (DeepSeek 29.5), 51.3 overall (DeepSeek 49.0). In [one hands-on test](https://news.sulat.com/2026/12/23/subq-savant-1-5/) DeepSeek covered 36 of 36 points and Savant 34, so the lead is not settled; Subquadratic also says it used that family of questions as a guide. It takes about 32 minutes an index task. No review evidence was found, so `review` stays `light`.
+- **Kimi K3.2 Flash** scores 44 on Artificial Analysis' index (K3.1 Pro 43, MiniMax M4 43, DeepSeek 1214 40) and 58.6% on its Terminal-Bench 4.1 run (DeepSeek 55.6%). All published numbers are at `max`; the catalog runs it at `high`, which Moonshot recommends for everyday use. It is the cheapest Go model rated `mid` for plan and research.
+- **Updated in place:** `deepseek-v4.1-flash` is the 1214 build and its free copy now takes `max`; `hy4-flash` is Hy4.1 flash (Code Arena WebDev 1633, from 1578). Neither moves a rating.
+
+Sources: Artificial Analysis ([Savant 1.5](https://artificialanalysis.ai/models/subq-savant-1-5), [Kimi K3.2 Flash](https://artificialanalysis.ai/models/kimi-k3-2-flash), [Beam](https://artificialanalysis.ai/models/reflection-beam), [Ergo](https://artificialanalysis.ai/models/amazon-ergo)), [Moonshot's table](https://officechai.com/ai/kimi-k3-2-flash-benchmarks/), [Hy4.1 flash in Code Arena](https://www.remio.ai/articles/hy4-1-flash-scores-1633-in-code-arena-webdev).
+
 ## Judge kinds (shipped, serial 27)
 
 A judge is a fresh read-only agent asked for a verdict on material it is given: `mesh ask --repo <path> --question judge_<kind> [--author <agent|cli:model>] --body "…"`. It runs on the catalog's pick for its kind (`mesh route --job judge_<kind>` previews it), and a model of another family than `--author`'s (default: the caller) comes first among the models that fit as well. Nothing else in the mesh calls a judge: PR class and stuck detection are rules, and the lead settles a review dispute.
@@ -125,7 +147,7 @@ What serial 22 lowered (old → `high`; evidence in one line):
 | Model | Jobs | Old | Evidence |
 |---|---|---|---|
 | DeepSeek V4.1 Flash (Go) | build, build_ui, plan, research, lead | `max` | User's decision; Go shows no gain above medium; DeepSeek's paper: most accuracy at under half the tokens |
-| DeepSeek V4.1 Flash free | build/build_ui (mid, strong), plan, research, lead | `max` | User's decision; the free route only offers low/high (`models.facts`), so `max` already ran as `high` |
+| DeepSeek V4.1 Flash free | build/build_ui (mid, strong), plan, research, lead | `max` | User's decision; the free route offered only low/high then, so `max` already ran as `high` |
 | Fable | build, build_ui | `xhigh` | User's decision; FrontierCode 2.0: Fable high 45.3% ($6.72) vs xhigh 49.1% ($14.19), +8% for 2.1x cost |
 | Sonnet | research, build_ui (light, strong) | `xhigh` | User's decision; medium→high is Sonnet's big step (+10 AA); above high its verbosity explodes (max ~200K output tokens/task) |
 | Neon | build_ui | `xhigh` | high→xhigh +1–2 AA points (60→62) for 2.3x output tokens and 1.7x cost |
@@ -149,7 +171,7 @@ Unchanged: tiers, roles, `review.level.*`, `review.self_level.*`, `review.effort
 - **Effort growth.** Efforts above `high` grow tokens and time much faster than scores on every vendor [Measured]. That is the basis of the Opus-high decision and of keeping Claude `max` out of defaults.
 - **OpenCode Go (pay-per-use, added credit).** The Go window follows the request token count [Vendor-stated]. DeepSeek V4.1 Flash is about $0.10/$0.40 per 1M input/output at the Go routes (`/chat/completions` or `/responses`); cache reads are cheaper than Claude's [Vendor-stated]. It is the execution workhorse, not the plan default.
 - **Google AI Pro / Antigravity (shared weekly pool).** The prompt counts, not the thinking or tool-call loop [Measured]. Carbon costs 3x Pro quota per request (Dec 1, 2026) and is only the last fallback in `research.strong` and `review.strong` (not in other default chains); Argon left personal Antigravity on 2026-11-30 [Measured].
-- **Free OpenCode models.** Every free OpenCode model has a daily request cap (serial 11 note). DeepSeek V4.1 Flash free spills past 150K input; haiku-5.5 is kept under 100K only (Neon's 2026-12-15 note). Free entries catalogued in the feed include deepseek-v4.1-flash-free, hy4-flash-free, mimo-v2.6-flash-free, muse-ember-1.1-free, big-pickle, subq-savant-1.4-free, iceman and others marked in the catalog; Nemotron 3.5 is unsuitable in every kind.
+- **Free OpenCode models.** Every free OpenCode model has a daily request cap (serial 11 note). DeepSeek V4.1 Flash free spills past 150K input; haiku-5.5 is kept under 100K only (Neon's 2026-12-15 note). Free entries catalogued in the feed include deepseek-v4.1-flash-free, hy4-flash-free, mimo-v2.6-flash-free, muse-ember-1.1-free, big-pickle, iceman, iceman-go-free and others marked in the catalog; Nemotron 3.5 is unsuitable in every kind.
 - **DeepSeek peak hours (Neon, 2026-12-15, official per the note).** 01:00-04:00 and 06:00-10:00 UTC Mon-Fri (22:00-01:00 BRT Sun-Thu and 03:00-07:00 BRT Mon-Fri). Peak doubles Go allowance burn; the free DeepSeek is $0 at all hours. During peak: keep the free chain; Go spill goes to agy Hydrogen or holds batch work until 07:00 BRT.
 
 ## Reviews (shipped)
