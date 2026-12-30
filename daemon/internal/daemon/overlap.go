@@ -56,7 +56,7 @@ func (d *Daemon) scanOverlaps(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if d.recordingRun(r, run.Id) || d.isSetupRun(r, run.Id) || run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST {
+		if d.recordingRun(r, run.Id) || d.isSetupRun(r, run.Id) || run.Setup || run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST {
 			continue
 		}
 		as, err := r.ListAgents(run.Id)

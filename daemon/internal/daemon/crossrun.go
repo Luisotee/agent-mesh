@@ -306,6 +306,14 @@ func (d *Daemon) workerCrossRunQuestionStart(r store.Reader, self, to *v1.Agent,
 	if self == nil || self.Bridge || d.guestBarred(r, self) || d.recordingRun(r, self.RunId) {
 		return denied("this worker may not start a question to another run")
 	}
+	if d.freeAgent(self) {
+		if !d.trainingAcceptAll(r) {
+			return denied("a free-model worker may not start a question to another run unless `models.training` is `accept_all`")
+		}
+		if to != nil && d.freeModelsOff(r, to.Repo) != "" {
+			return denied("a free-model worker may not ask into a repo kept from free models (`repos.no_free_models`)")
+		}
+	}
 	if !d.settingBool(r, "delivery.cross_run_questions") {
 		return denied("a worker replies to an agent of another run that wrote to it, and starts no conversation there: %s has not written to you (delivery.cross_run_questions is off)", to.Name)
 	}
