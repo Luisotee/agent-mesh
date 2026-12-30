@@ -91,7 +91,7 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	if res, err := rewound(); res != nil || err != nil {
 		return res, err
 	}
-	if err := expired(req.Msg.Meta, d.now()); err != nil {
+	if err := d.expired(ctx, req.Msg.Meta, d.now()); err != nil {
 		return nil, err
 	}
 	mu := d.agentLock(found.Id)
@@ -565,7 +565,7 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 	if err != nil {
 		return nil, err
 	}
-	if err := expired(req.Msg.Meta, d.now()); err != nil {
+	if err := d.expired(ctx, req.Msg.Meta, d.now()); err != nil {
 		return nil, err
 	}
 	mu := d.agentLock(found.Id)

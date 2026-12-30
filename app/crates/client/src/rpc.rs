@@ -4,6 +4,7 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::task::{Context, Poll};
 use std::time::{Duration, SystemTime};
 
@@ -16,6 +17,7 @@ use tokio::task::JoinHandle;
 use crate::error::{Error, Result};
 use crate::http::Link;
 use crate::proto::RequestMeta;
+use crate::state::shift;
 use crate::t;
 
 /// A call under way. It runs on the client's own threads from the moment it is made, so it can be awaited from any
@@ -85,6 +87,22 @@ impl Mesh {
         Call::spawn(&self.runtime, async move { decode(&link.unary(&path, body.into(), true).await?) })
     }
 
+    /// A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late.
+    pub(crate) fn meta(&self) -> RequestMeta {
+        self.meta_for(Duration::from_secs(60))
+    }
+
+    /// The same for a large upload: the host checks the expiry once all of it arrived.
+    pub(crate) fn upload_meta(&self) -> RequestMeta {
+        self.meta_for(Duration::from_secs(9 * 60))
+    }
+
+    /// In the host's time, which is what it checks the expiry by.
+    fn meta_for(&self, valid: Duration) -> RequestMeta {
+        let now = shift(SystemTime::now(), self.link.skew_ms.load(Ordering::Relaxed));
+        RequestMeta { mutation_id: uuid(), expires_at: Some((now + valid).into()) }
+    }
+
     pub(crate) fn stream<T: Message + Default + 'static>(&self, method: &str, request: &impl Message) -> Stream<T> {
         let (link, path, body) = (self.link.clone(), path(method), request.encode_to_vec());
         let (tx, rx) = mpsc::channel(64);
@@ -115,20 +133,6 @@ fn path(method: &str) -> String {
 
 pub(crate) fn decode<T: Message + Default>(bytes: &[u8]) -> Result<T> {
     T::decode(bytes).map_err(|e| Error::internal(t!("the host's answer can't be read: {e}", e = e)))
-}
-
-/// A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late.
-pub fn meta() -> RequestMeta {
-    meta_for(Duration::from_secs(60))
-}
-
-/// The same for a large upload: the host checks the expiry once all of it arrived.
-pub fn upload_meta() -> RequestMeta {
-    meta_for(Duration::from_secs(9 * 60))
-}
-
-fn meta_for(valid: Duration) -> RequestMeta {
-    RequestMeta { mutation_id: uuid(), expires_at: Some((SystemTime::now() + valid).into()) }
 }
 
 pub(crate) fn random<const N: usize>() -> [u8; N] {

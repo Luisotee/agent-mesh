@@ -2626,6 +2626,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "Dieses Handy ist bereits mit {host} gekoppelt. Um die Verbindung zu reparieren, kopple es erneut mit einem gerade erst erstellten Code: Ein alter funktioniert nicht mehr.",
   "This project is gone": "Projekt ist weg",
   "This project isn’t there any more, or its computer was removed": "Dieses Projekt gibt es nicht mehr, oder sein Computer wurde entfernt",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "Das ist zu spät auf dem Computer angekommen, oder seine Uhr weicht von der dieses Geräts ab. Es wurde nichts ausgeführt: Versuche es erneut. Wenn es weiter passiert, aktiviere auf beiden Geräten die automatische Datums- und Zeiteinstellung.",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "Dieses Relay hat keine Webseite zum Scannen. Öffne den agent-mesh-Web-Client auf deinem Handy und gib diesen Code ein.",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "Dieses Repo gehört {owner}. Seine eigenen Regeln und Hooks werden beim Start des Leads geladen.",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "Dieses Repo gehört {owner}, nicht dir. Sobald der Lead startet, laufen seine Anweisungen und Hooks auf diesem Computer.",

@@ -143,7 +143,7 @@ func (d *Daemon) DecideConnectorRequest(ctx context.Context, req *connect.Reques
 	m := req.Msg
 	r := d.store.Read(ctx)
 	a := auth.ActorFrom(ctx)
-	if err := expired(m.Meta, d.now()); err != nil {
+	if err := d.expired(ctx, m.Meta, d.now()); err != nil {
 		return nil, err
 	}
 	lead := IsAgent(a.Class)

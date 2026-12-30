@@ -15,6 +15,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
@@ -33,6 +36,8 @@ type Route struct {
 	// OnHello, when set, is called with the host's answer to each successful `Hello` a Dial made, over any route.
 	// The daemon uses it to follow a host's moved relay (hosts.go, learnHostRelay); it must not block.
 	OnHello func(*v1.HelloResponse)
+	// ahead is how far the host's clock is ahead of ours, by the Hello of the Dial that made this route.
+	ahead time.Duration
 }
 
 // FromPayload is the route a redeemed host link describes.
@@ -88,9 +93,28 @@ func New(r Route, token string, direct bool) (*Client, error) {
 		base = relay.BaseURL
 	}
 	c := &Client{Route: r, Token: token, Direct: direct, HTTP: hc}
-	c.Mesh = agentmeshv1connect.NewMeshServiceClient(hc, base, connect.WithInterceptors(bearer(token)))
+	c.Mesh = agentmeshv1connect.NewMeshServiceClient(hc, base, connect.WithInterceptors(bearer(token), connect.UnaryInterceptorFunc(c.hostTime)))
 	c.Pairing = agentmeshv1connect.NewPairingServiceClient(hc, base, connect.WithInterceptors(bearer(token)))
 	return c, nil
+}
+
+// hostTime puts a forwarded write's expiry, which is in our time, in the host's: the host checks it by its own clock.
+func (c *Client) hostTime(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		m, ok := req.Any().(interface{ GetMeta() *v1.RequestMeta })
+		if !ok || c.ahead == 0 || m.GetMeta().GetExpiresAt() == nil {
+			return next(ctx, req)
+		}
+		ours := m.GetMeta()
+		theirs := proto.CloneOf(ours)
+		theirs.ExpiresAt = timestamppb.New(ours.ExpiresAt.AsTime().Add(c.ahead))
+		msg := req.Any().(proto.Message).ProtoReflect()
+		field := msg.Descriptor().Fields().ByName("meta")
+		msg.Set(field, protoreflect.ValueOfMessage(theirs.ProtoReflect()))
+		// The caller may send the message again, or write here with its meta.
+		defer msg.Set(field, protoreflect.ValueOfMessage(ours.ProtoReflect()))
+		return next(ctx, req)
+	}
 }
 
 // Dial connects to the host, preferring the direct address and falling back to the relay, and checks the token
@@ -110,6 +134,9 @@ func Dial(ctx context.Context, r Route, token string) (*Client, error) {
 			return nil, err
 		}
 		c.Hello = hello.Msg
+		if at := hello.Msg.GetServerTime(); at != nil {
+			c.ahead = time.Until(at.AsTime())
+		}
 		if r.OnHello != nil {
 			r.OnHello(hello.Msg)
 		}

@@ -2627,6 +2627,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "Αυτό το τηλέφωνο είναι ήδη συνδεδεμένο με το {host}. Για να διορθώσετε τη σύνδεσή του, συνδεθείτε ξανά με κωδικό που μόλις δημιουργήσατε: ένας παλιός δεν λειτουργεί πια.",
   "This project is gone": "Αυτό το έργο δεν υπάρχει πια",
   "This project isn’t there any more, or its computer was removed": "Αυτό το έργο δεν υπάρχει πλέον ή ο υπολογιστής του αφαιρέθηκε",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "Αυτό έφτασε στον υπολογιστή πολύ αργά, ή το ρολόι του διαφέρει από το ρολόι αυτής της συσκευής. Δεν έγινε τίποτα: δοκιμάστε ξανά. Αν συνεχίζει να συμβαίνει, ενεργοποιήστε την αυτόματη ημερομηνία και ώρα και στα δύο.",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "Αυτό το relay δεν έχει σελίδα web για σάρωση. Ανοίξτε την εφαρμογή web του agent-mesh στο τηλέφωνό σας και εισαγάγετε αυτόν τον κωδικό.",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "Αυτό το αποθετήριο ανήκει στον λογαριασμό {owner}.",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "Αυτό το αποθετήριο είναι του {owner}, όχι δικό σας. Μόλις ξεκινήσει ο επικεφαλής, οι οδηγίες και τα hooks του εκτελούνται σε αυτόν τον υπολογιστή.",

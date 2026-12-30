@@ -62,14 +62,14 @@ object Fingerprint {
 /**
  * Accepts exactly the certificate a pairing code (or the user) named, by its SHA-256, and nothing else: no
  * certificate authority is consulted, so a pinned host needs no certificate a public CA signed, and no other
- * certificate is accepted for it. Expiry is still checked.
+ * certificate is accepted for it. Its dates are not checked: the pin is the whole check, and a phone whose clock is behind
+ * the computer's would refuse a certificate made today.
  */
 class PinnedTrust(pin: String) : X509TrustManager {
     private val pin = Fingerprint.normalize(pin)
 
     override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
         val leaf = chain?.firstOrNull() ?: throw CertificateException(t("the host sent no certificate"))
-        leaf.checkValidity()
         val got = Fingerprint.of(leaf)
         if (got != pin) throw CertificateException(en("the host's certificate {got} is not the pinned one", "got" to got))
     }

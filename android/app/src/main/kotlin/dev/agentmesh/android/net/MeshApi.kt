@@ -702,7 +702,7 @@ interface MeshApi {
     suspend fun deleteRun(runId: String): List<String>
 }
 
-/** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
+/** A write's idempotency and expiry, [nowMs] being the host's time: a retried or delayed call neither runs twice nor runs late. */
 fun newMeta(nowMs: Long = System.currentTimeMillis(), ttlMs: Long = 60_000): RequestMeta {
     val at = nowMs + ttlMs
     return RequestMeta.newBuilder()
@@ -742,11 +742,25 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     private fun <T> ResponseMessage<T>.ok(): T = when (this) {
         is ResponseMessage.Success -> message
-        is ResponseMessage.Failure -> throw ApiException(cause.code, cause.message ?: cause.code.name.lowercase(), cause)
+        // Every host's refusal of a late write starts alike.
+        is ResponseMessage.Failure -> throw if (cause.code == Code.FAILED_PRECONDITION && cause.message.orEmpty().contains("request expired")) {
+            ApiException(cause.code, t("This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both."), cause)
+        } else ApiException(cause.code, cause.message ?: cause.code.name.lowercase(), cause)
     }
 
-    override suspend fun hello(): HelloResponse =
-        service.hello(HelloRequest.newBuilder().setClient(clientName).setProtocolVersion(PROTOCOL_VERSION).build()).ok()
+    /** How far the host's clock is ahead of ours, by its last `Hello`: it checks a write's expiry by its own. */
+    @Volatile private var skewMs = 0L
+
+    private fun newMeta(ttlMs: Long = 60_000) = newMeta(System.currentTimeMillis() + skewMs, ttlMs)
+
+    override suspend fun hello(): HelloResponse {
+        val asked = System.currentTimeMillis()
+        val hello = service.hello(HelloRequest.newBuilder().setClient(clientName).setProtocolVersion(PROTOCOL_VERSION).build()).ok()
+        val now = System.currentTimeMillis()
+        // Not of an answer that waited while the phone slept.
+        if (hello.hasServerTime() && now - asked in 0..10_000) skewMs = hello.serverTime.seconds * 1000 + hello.serverTime.nanos / 1_000_000 - now
+        return hello
+    }
 
     override fun subscribe(cursor: Cursor?): Flow<SubscribeEventsResponse> = flow {
         val stream = service.subscribeEvents()

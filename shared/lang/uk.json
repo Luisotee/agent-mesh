@@ -2652,6 +2652,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "Цей телефон уже підключено до {host}. Щоб відновити зв'язок, підключіться знову за кодом, створеним щойно: старий уже не діє.",
   "This project is gone": "Цього проєкту вже немає",
   "This project isn’t there any more, or its computer was removed": "Цього проєкту більше немає, або його комп’ютер видалено",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "Запит надійшов на комп’ютер запізно або годинники комп’ютера та цього пристрою не збігаються. Нічого не виконано: спробуйте ще раз. Якщо це повторюється, увімкніть автоматичну дату й час на обох.",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "Цей relay не має вебсторінки, на яку міг би вести код для сканування. Відкрийте вебклієнт agent-mesh на телефоні та введіть цей код.",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "Цей репозиторій належить {owner}. Його власні правила та хуки завантажаться під час запуску керівника.",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "Цей репозиторій належить {owner}, а не вам. Коли керівник запуститься, його інструкції та хуки виконуватимуться на цьому комп’ютері.",

@@ -62,7 +62,7 @@ impl prost_build::ServiceGenerator for Calls {
             let _ = writeln!(buf, "    pub fn {}(&self, {mutable}request: {}) -> {kind}<{}> {{", m.name, m.input_type, m.output_type);
             if rpc.has_meta {
                 let meta = if UPLOADS.contains(&m.proto_name.as_str()) { "upload_meta" } else { "meta" };
-                let _ = writeln!(buf, "        request.meta.get_or_insert_with(crate::rpc::{meta});");
+                let _ = writeln!(buf, "        request.meta.get_or_insert_with(|| self.{meta}());");
             }
             let _ = writeln!(buf, "        self.{call}(\"{}\", &request)\n    }}", m.proto_name);
         }

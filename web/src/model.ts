@@ -54,7 +54,7 @@ export interface HostHooks {
 
 export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 'shell'>, info: HostInfo, hooks?: HostHooks): HostRuntime {
   const store = createHostStore()
-  const client = createMeshClient(hostTransport(api, info.id))
+  const client = createMeshClient(hostTransport(api, info.id, () => store.getState().clockSkewMs))
   const sink = storeSink(store)
   const loader = messageLoader(client, store, sink.log)
   const refresher = hostRefresher(client, store, sink.log)

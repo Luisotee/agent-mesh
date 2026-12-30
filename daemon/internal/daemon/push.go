@@ -1032,7 +1032,7 @@ func (d *Daemon) TestPush(ctx context.Context, req *connect.Request[v1.TestPushR
 			return nil, err
 		}
 	}
-	if err := expired(req.Msg.Meta, d.now()); err != nil {
+	if err := d.expired(ctx, req.Msg.Meta, d.now()); err != nil {
 		return nil, err
 	}
 	reg, err := d.store.Read(ctx).Push(device)
