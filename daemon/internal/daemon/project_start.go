@@ -287,6 +287,9 @@ func (d *Daemon) runProjectStart(ctx context.Context, job *projectJob, s *v1.Pro
 	spawn := proto.CloneOf(s.Lead)
 	spawn.Meta, spawn.Repo = &v1.RequestMeta{MutationId: "project-start-" + s.Id}, s.Place.Path
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(spawn))
+	if err == nil {
+		d.keepSent(ctx, actor, res.Msg.Agent.GetId(), s.Lead.Task)
+	}
 	if err != nil {
 		fail(err)
 		return

@@ -1,6 +1,7 @@
 package dev.agentmesh.android.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +15,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -41,6 +44,7 @@ import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.ui.SectionHeader
 import dev.agentmesh.android.ui.SkeletonLines
+import dev.agentmesh.gen.agentmesh.v1.ConnectorPermission
 import dev.agentmesh.gen.agentmesh.v1.ConnectorRequest
 import dev.agentmesh.gen.agentmesh.v1.ListConnectorsResponse
 import kotlinx.coroutines.CancellationException
@@ -120,6 +124,14 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
             requests.forEach { q ->
                 val service = services.firstOrNull { it.service == q.service }?.title ?: q.service
                 WaitingCall(runtime, q, if (q.account.isEmpty()) service else t("{service} as {account}", "service" to service, "account" to q.account)) { note = it; again++ }
+            }
+        }
+        val allowed = list?.allowedList.orEmpty()
+        if (allowed.isNotEmpty()) {
+            SectionHeader(t("Allowed without asking"))
+            allowed.forEach { p ->
+                val service = services.firstOrNull { it.service == p.service }?.title ?: p.service
+                Allowed(runtime, p, service, canAct) { note = it; again++ }
             }
         }
         SectionHeader(t("Connected services"))
@@ -217,11 +229,14 @@ private fun WaitingCall(runtime: HostRuntime, q: ConnectorRequest, title: String
     var error by remember(q.id) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    fun decide(decline: Boolean = false, forAgent: Boolean = false) {
-        scope.act({ busy = it }, { error = it }) { onDone(runtime.awaitApi().decideConnectorRequest(q.id, decline, forAgent)) }
+    var always by remember(q.id) { mutableStateOf(false) }
+    // A card that asks to let agents record what the user allows in chat; it is no call.
+    val record = q.hasRecord()
+    fun decide(decline: Boolean = false, forAgent: Boolean = false, forProject: Boolean = false, forEveryProject: Boolean = false) {
+        scope.act({ busy = it }, { error = it }) { onDone(runtime.awaitApi().decideConnectorRequest(q.id, decline, forAgent, forProject, forEveryProject)) }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("service-request-${q.id}")) {
-        Text("$title: ${q.tool.replace('_', ' ').replace('-', ' ')}", style = MaterialTheme.typography.bodyMedium)
+        Text(if (record) t("Let {agent} remember this?", "agent" to q.agentName) else "$title: ${q.tool.replace('_', ' ').replace('-', ' ')}", style = MaterialTheme.typography.bodyMedium)
         Text("${q.agentName}: ${q.why}", style = MaterialTheme.typography.bodySmall, color = dim)
         Text(t("It waits since {when}.", "when" to q.reason), style = MaterialTheme.typography.bodySmall, color = dim)
         Surface(Modifier.fillMaxWidth().padding(vertical = 8.dp), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
@@ -229,11 +244,71 @@ private fun WaitingCall(runtime: HostRuntime, q: ConnectorRequest, title: String
         }
         if (error.isNotEmpty()) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { decide() }, Modifier.heightIn(min = 48.dp).testTag("service-approve-${q.id}"), enabled = !busy) { Text(t("Approve once")) }
-            if (q.oneFile) OutlinedButton(onClick = { decide(forAgent = true) }, Modifier.heightIn(min = 48.dp).testTag("service-approve-file-${q.id}"), enabled = !busy) { Text(t("Approve, and let it keep editing this file")) }
+            OutlinedButton(onClick = { decide() }, Modifier.heightIn(min = 48.dp).testTag("service-approve-${q.id}"), enabled = !busy) { Text(if (record) t("Turn on and allow") else t("Approve once")) }
+            if (!record) Box {
+                OutlinedButton(onClick = { always = true }, Modifier.heightIn(min = 48.dp).testTag("service-always-${q.id}"), enabled = !busy) { Text(if (q.oneFile) t("Always allow edits") else t("Always allow {tool} on anything", "tool" to q.tool.replace('_', ' ').replace('-', ' '))) }
+                DropdownMenu(always, onDismissRequest = { always = false }) {
+                    DropdownMenuItem({ Text(t("This agent, until it ends")) }, { always = false; decide(forAgent = true) })
+                    if (q.project.isNotEmpty()) DropdownMenuItem({ Text(t("The project {name}", "name" to q.project)) }, { always = false; decide(forProject = true) })
+                    DropdownMenuItem({ Text(t("Every project")) }, { always = false; decide(forEveryProject = true) })
+                }
+            }
             TextButton(onClick = { decide(decline = true) }, Modifier.heightIn(min = 48.dp).testTag("service-decline-${q.id}"), enabled = !busy) { Text(t("Decline")) }
         }
     }
+}
+
+/** What a permission covers, in words. */
+private fun covers(p: ConnectorPermission, service: String): String {
+    val kind = p.key.substringBefore(':')
+    val id = p.key.substringAfter(':')
+    val name = p.title.ifEmpty { id }
+    return when (kind) {
+        "drive" -> t("Edit the file “{name}”", "name" to name)
+        "calendar" -> t("Change events in the calendar {name}", "name" to name)
+        "todoist" -> t("Change the Todoist project “{name}”", "name" to name)
+        "tool" -> t("{service}: {tool}, on anything", "service" to service, "tool" to id.substringAfter('/').replace('_', ' ').replace('-', ' '))
+        else -> t("Everything in {service}, sending and deleting included", "service" to service)
+    }
+}
+
+/** One thing agents do without asking: whose it is, the user's words it came from, and taking it back. */
+@Composable
+private fun Allowed(runtime: HostRuntime, p: ConnectorPermission, service: String, canAct: Boolean, onDone: (String) -> Unit) {
+    var asking by remember(p.id) { mutableStateOf(false) }
+    var busy by remember(p.id) { mutableStateOf(false) }
+    var error by remember(p.id) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    val who = when {
+        p.agentId.isNotEmpty() -> t("Agent {name}, until it ends", "name" to p.agentName)
+        p.projectId == "*" -> t("Every project")
+        else -> p.path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
+    }
+    val what = covers(p, service)
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag("service-allowed-${p.id}"), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+            Text(what, style = MaterialTheme.typography.bodyMedium)
+            Text(who, style = MaterialTheme.typography.bodySmall, color = dim)
+            if (p.account.isNotEmpty()) Text(p.account, style = MaterialTheme.typography.bodySmall, color = dim)
+            if (p.said.isNotEmpty()) Text("“${p.said}”", style = MaterialTheme.typography.bodySmall, color = dim)
+        }
+        if (canAct) TextButton(onClick = { asking = true }, Modifier.heightIn(min = 48.dp).testTag("service-disallow-${p.id}")) { Text(t("Remove")) }
+    }
+    if (asking) AlertDialog(
+        onDismissRequest = { if (!busy) asking = false },
+        title = { Text(t("Take this permission back?")) },
+        text = {
+            Column {
+                Text("$who: $what")
+                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { scope.act({ busy = it }, { error = it }) { onDone(runtime.awaitApi().disallowConnector(p.id)); asking = false } }, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text(t("Remove")) }
+        },
+        dismissButton = { TextButton(onClick = { asking = false }, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text(t("Cancel")) } },
+    )
 }
 
 @Composable

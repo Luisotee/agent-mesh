@@ -41,6 +41,9 @@ func (t *Tx) DeleteConnector(id string) error {
 	if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM connector_access WHERE account_id = ?`, id); err != nil {
 		return err
 	}
+	if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM connector_allowed WHERE account_id = ?`, id); err != nil {
+		return err
+	}
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM connector_accounts WHERE id = ?`, id)
 	return err
 }

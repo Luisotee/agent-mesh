@@ -58,6 +58,8 @@ message Terminal {
   // When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
   // daemon's own writes don't count, nor an Enter that answers a dialog.
   google.protobuf.Timestamp last_client_submit = 19;
+  // The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+  repeated google.protobuf.Timestamp client_submits = 20;
 }
 
 message CreateTerminalRequest {

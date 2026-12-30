@@ -140,4 +140,15 @@ public interface CallConnectorResponseOrBuilder extends
    * @return The ruleRan.
    */
   boolean getRuleRan();
+
+  /**
+   * <pre>
+   * Set between hosts only: the call ran on a lasting permission for its action or its whole service, which the app's
+   * list of what happened notes.
+   * </pre>
+   *
+   * <code>bool allowed_ran = 10 [json_name = "allowedRan"];</code>
+   * @return The allowedRan.
+   */
+  boolean getAllowedRan();
 }

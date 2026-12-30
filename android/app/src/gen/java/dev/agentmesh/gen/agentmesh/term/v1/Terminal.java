@@ -18,6 +18,7 @@ public  final class Terminal extends
     id_ = "";
     argv_ = emptyProtobufList();
     cwd_ = "";
+    clientSubmits_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -901,6 +902,144 @@ java.lang.String defaultValue) {
   private void clearLastClientSubmit() {
     lastClientSubmit_ = null;
     bitField0_ = (bitField0_ & ~0x00000010);
+  }
+
+  public static final int CLIENT_SUBMITS_FIELD_NUMBER = 20;
+  private com.google.protobuf.Internal.ProtobufList<com.google.protobuf.Timestamp> clientSubmits_;
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<com.google.protobuf.Timestamp> getClientSubmitsList() {
+    return clientSubmits_;
+  }
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  public java.util.List<? extends com.google.protobuf.TimestampOrBuilder> 
+      getClientSubmitsOrBuilderList() {
+    return clientSubmits_;
+  }
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  @java.lang.Override
+  public int getClientSubmitsCount() {
+    return clientSubmits_.size();
+  }
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getClientSubmits(int index) {
+    return clientSubmits_.get(index);
+  }
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  public com.google.protobuf.TimestampOrBuilder getClientSubmitsOrBuilder(
+      int index) {
+    return clientSubmits_.get(index);
+  }
+  private void ensureClientSubmitsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<com.google.protobuf.Timestamp> tmp = clientSubmits_;
+    if (!tmp.isModifiable()) {
+      clientSubmits_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  private void setClientSubmits(
+      int index, com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    ensureClientSubmitsIsMutable();
+    clientSubmits_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  private void addClientSubmits(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    ensureClientSubmitsIsMutable();
+    clientSubmits_.add(value);
+  }
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  private void addClientSubmits(
+      int index, com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    ensureClientSubmitsIsMutable();
+    clientSubmits_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  private void addAllClientSubmits(
+      java.lang.Iterable<? extends com.google.protobuf.Timestamp> values) {
+    ensureClientSubmitsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, clientSubmits_);
+  }
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  private void clearClientSubmits() {
+    clientSubmits_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  private void removeClientSubmits(int index) {
+    ensureClientSubmitsIsMutable();
+    clientSubmits_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.term.v1.Terminal parseFrom(
@@ -1926,6 +2065,156 @@ java.lang.String defaultValue) {
       return this;
     }
 
+    /**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<com.google.protobuf.Timestamp> getClientSubmitsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getClientSubmitsList());
+    }
+    /**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    @java.lang.Override
+    public int getClientSubmitsCount() {
+      return instance.getClientSubmitsCount();
+    }/**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getClientSubmits(int index) {
+      return instance.getClientSubmits(index);
+    }
+    /**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    public Builder setClientSubmits(
+        int index, com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setClientSubmits(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    public Builder setClientSubmits(
+        int index, com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setClientSubmits(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    public Builder addClientSubmits(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.addClientSubmits(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    public Builder addClientSubmits(
+        int index, com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.addClientSubmits(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    public Builder addClientSubmits(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.addClientSubmits(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    public Builder addClientSubmits(
+        int index, com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.addClientSubmits(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    public Builder addAllClientSubmits(
+        java.lang.Iterable<? extends com.google.protobuf.Timestamp> values) {
+      copyOnWrite();
+      instance.addAllClientSubmits(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    public Builder clearClientSubmits() {
+      copyOnWrite();
+      instance.clearClientSubmits();
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+     * </pre>
+     *
+     * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+     */
+    public Builder removeClientSubmits(int index) {
+      copyOnWrite();
+      instance.removeClientSubmits(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.term.v1.Terminal)
   }
   @java.lang.Override
@@ -1963,12 +2252,14 @@ java.lang.String defaultValue) {
             "inputClients_",
             "lastClientInput_",
             "lastClientSubmit_",
+            "clientSubmits_",
+            com.google.protobuf.Timestamp.class,
           };
           java.lang.String info =
-              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0001\u0001\u0000\u0001\u0208\u0002\u021a" +
+              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0001\u0002\u0000\u0001\u0208\u0002\u021a" +
               "\u0003\u0208\u0004\u0002\u0005\u0003\u0006\u0003\u0007\u0003\b\u000b\t\u000b\n\u0007" +
               "\u000b\u0004\f\u0004\r\u1009\u0000\u000e\u1009\u0001\u000f\u1009\u0002\u00102\u0011" +
-              "\u000b\u0012\u1009\u0003\u0013\u1009\u0004";
+              "\u000b\u0012\u1009\u0003\u0013\u1009\u0004\u0014\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -57,6 +57,8 @@ var renderers = map[string]struct {
 	"connector-call":       {func() proto.Message { return &v1.CallConnectorResponse{} }, renderConnectorCall},
 	"connector-requests":   {func() proto.Message { return &v1.ListConnectorRequestsResponse{} }, renderConnectorRequests},
 	"connector-approve":    {func() proto.Message { return &v1.DecideConnectorRequestResponse{} }, renderConnectorDecision},
+	"connector-allow":      {func() proto.Message { return &v1.AllowConnectorResponse{} }, renderConnectorAllow},
+	"connector-disallow":   {func() proto.Message { return &v1.DisallowConnectorResponse{} }, renderConnectorDisallow},
 	"tools-servers":        {func() proto.Message { return &v1.ListMCPServersResponse{} }, renderToolsServers},
 	"brief":                {func() proto.Message { return &v1.GetBriefResponse{} }, renderBrief},
 	"reset":                {func() proto.Message { return &v1.ResetRootResponse{} }, renderReset},

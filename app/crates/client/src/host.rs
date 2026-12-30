@@ -345,7 +345,7 @@ impl Host {
     /// On what `to` names; with nothing named, on what the planner was given for the work, else its CLI's usual choice.
     pub fn approve_plan(&self, agent: &Agent, to: BuildOn) -> Call<Option<Building>> {
         if !(agent.role() == AgentRole::Worker && agent.phase() == AgentPhase::Planning) {
-            let answered = self.answer(&agent.id, "approved");
+            let answered = self.send_answer(&agent.id, "approved", true);
             return Call::spawn(self.runtime(), async move { answered.await.map(|()| None) });
         }
         let (host, agent) = (self.clone(), agent.clone());
@@ -397,7 +397,12 @@ impl Host {
 
     /// Answers the question or the plan `agent` waits on: a message to it, which is what ends the wait.
     pub fn answer(&self, agent: &str, body: &str) -> Call<()> {
-        let request = SendMessageRequest { to: agent.to_owned(), r#type: MessageType::Answer.into(), body: body.to_owned(), ..Default::default() };
+        self.send_answer(agent, body, false)
+    }
+
+    /// `composed`: the words are the app's, on a tap, which the host does not count as written by the user.
+    fn send_answer(&self, agent: &str, body: &str, composed: bool) -> Call<()> {
+        let request = SendMessageRequest { to: agent.to_owned(), r#type: MessageType::Answer.into(), body: body.to_owned(), composed, ..Default::default() };
         let host = self.clone();
         Call::spawn(self.runtime(), async move { host.api().send_message(request).await.map(drop) })
     }

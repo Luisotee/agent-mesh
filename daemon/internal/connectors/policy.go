@@ -30,8 +30,11 @@ type Lookup func(ctx context.Context, service, tool string, args map[string]any)
 // Hold is why a call waits for the user. The zero Hold runs.
 type Hold struct {
 	Why string
-	// Resource is the one shared file the call changes, when the user may allow it for the agent's whole life.
+	// Resource is the one shared thing the call edits, when the user may allow it for good: `drive:<id>`,
+	// `calendar:<id>` or `todoist:<project>`.
 	Resource string
+	// Allowed says a call that runs did so only because the user allowed a thing it edits.
+	Allowed bool
 }
 
 func hold(format string, a ...any) Hold { return Hold{Why: fmt.Sprintf(format, a...)} }
@@ -45,6 +48,17 @@ type rule struct {
 type judge struct {
 	account string
 	lookup  Lookup
+	allowed func(resource string) bool
+	used    bool
+}
+
+// shared lifts the hold on editing what others see when the user allowed that thing.
+func (j *judge) shared(h Hold) Hold {
+	if h.Why != "" && h.Resource != "" && j.allowed != nil && j.allowed(h.Resource) {
+		j.used = true
+		return Hold{}
+	}
+	return h
 }
 
 var rules = map[string]map[string]rule{
@@ -85,13 +99,17 @@ func Access(service string, t Tool) string {
 	return Ask
 }
 
-// Judge says whether a call may run now. A lookup that fails counts as shared.
-func Judge(ctx context.Context, service string, t Tool, account string, args map[string]any, lookup Lookup) Hold {
+// Judge says whether a call may run now. A lookup that fails counts as shared. allowed says which shared things the
+// user lets the caller edit; nil allows none.
+func Judge(ctx context.Context, service string, t Tool, account string, args map[string]any, lookup Lookup, allowed func(resource string) bool) Hold {
 	switch Access(service, t) {
 	case Read, Private:
 		return Hold{}
 	case Check:
-		return rules[service][t.Name].check(ctx, &judge{account: account, lookup: lookup}, args)
+		j := &judge{account: account, lookup: lookup, allowed: allowed}
+		h := rules[service][t.Name].check(ctx, j, args)
+		h.Allowed = h.Why == "" && j.used
+		return h
 	}
 	return hold("%s is seen by others or can't be undone", t.Name)
 }
@@ -190,14 +208,16 @@ func (j *judge) ownCalendar(args map[string]any) Hold {
 	if id == "" || id == "primary" || j.account != "" && strings.EqualFold(id, j.account) {
 		return Hold{}
 	}
-	return hold("the calendar %s is not the user's main one, and Google does not say who else sees it", id)
+	h := hold("the calendar %s is not the user's main one, and Google does not say who else sees it", id)
+	h.Resource = "calendar:" + id
+	return h
 }
 
 func eventCreated(_ context.Context, j *judge, args map[string]any) Hold {
 	if h := ownEvent(args); h.Why != "" {
 		return h
 	}
-	return j.ownCalendar(args)
+	return j.shared(j.ownCalendar(args))
 }
 
 // ownEvent holds what reaches past the user's own calendar: guests, a public event, an event type that declines others'
@@ -232,7 +252,7 @@ func eventChanged(ctx context.Context, j *judge, args map[string]any) Hold {
 	if h := ownEvent(args); h.Why != "" {
 		return h
 	}
-	if h := j.ownCalendar(args); h.Why != "" {
+	if h := j.shared(j.ownCalendar(args)); h.Why != "" {
 		return h
 	}
 	q := map[string]any{"eventId": args["eventId"]}
@@ -248,7 +268,8 @@ func eventChanged(ctx context.Context, j *judge, args map[string]any) Hold {
 			return hold("the event has guests, who see the change")
 		}
 	}
-	if o, _ := ev["organizer"].(map[string]any); o != nil && !strings.EqualFold(str(o, "email"), j.account) {
+	// An event made on another calendar of the user's has that calendar as its organizer.
+	if o, _ := ev["organizer"].(map[string]any); o != nil && !strings.EqualFold(str(o, "email"), j.account) && (str(args, "calendarId") == "" || !strings.EqualFold(str(o, "email"), str(args, "calendarId"))) {
 		return hold("the event is someone else's")
 	}
 	return Hold{}
@@ -256,7 +277,9 @@ func eventChanged(ctx context.Context, j *judge, args map[string]any) Hold {
 
 // files holds a change to a file others can open.
 func files(key string) func(context.Context, *judge, map[string]any) Hold {
-	return func(ctx context.Context, j *judge, args map[string]any) Hold { return j.file(ctx, str(args, key)) }
+	return func(ctx context.Context, j *judge, args map[string]any) Hold {
+		return j.shared(j.file(ctx, str(args, key)))
+	}
 }
 
 // comments holds a comment on a file others can open. Leave to edit the file is no leave to write to its people.
@@ -332,10 +355,11 @@ func fileUpdated(ctx context.Context, j *judge, args map[string]any) Hold {
 			return hold("%s changes who can do what with the file", k)
 		}
 	}
-	if h := j.file(ctx, str(args, "fileId")); h.Why != "" {
-		if str(args, "parentId") != "" {
-			h.Resource = "" // a move is not an edit: it is approved each time
-		}
+	h := j.file(ctx, str(args, "fileId"))
+	if str(args, "parentId") != "" {
+		h.Resource = "" // a move is not an edit: it is approved each time
+	}
+	if h = j.shared(h); h.Why != "" {
 		return h
 	}
 	return j.folder(ctx, str(args, "parentId"))
@@ -358,6 +382,26 @@ var inPlace = []string{"update_doc", "update_spreadsheet", "update_values", "upd
 	"batch_clear_values", "update_presentation", "upload_file_revision", "add_comment_reply", "resolve_comment_thread", "trash_file"}
 
 const folderType = "application/vnd.google-apps.folder"
+
+// Title is what a shared thing is called, as the account sees it; "" when the service does not say.
+func Title(ctx context.Context, resource string, lookup Lookup) string {
+	kind, id, _ := strings.Cut(resource, ":")
+	var got map[string]any
+	var err error
+	switch kind {
+	case "drive":
+		got, err = lookup(ctx, Drive, "get_file_metadata", map[string]any{"fileId": id, "excludeContentSnippets": true})
+	case "todoist":
+		got, err = lookup(ctx, Todoist, "fetch-object", map[string]any{"type": "project", "id": id})
+		got, _ = got["object"].(map[string]any)
+	case "calendar":
+		return Clean(id) // Google names a calendar by its owner's or its own address
+	}
+	if err != nil {
+		return ""
+	}
+	return Clean(orWord(str(got, "title"), str(got, "name")))
+}
 
 // Preview is everything a call would do, for the user to read, and a fingerprint of what it names but does not carry: a
 // draft, an event, a file or a task could change between the user's yes and the call. What such a thing is must be

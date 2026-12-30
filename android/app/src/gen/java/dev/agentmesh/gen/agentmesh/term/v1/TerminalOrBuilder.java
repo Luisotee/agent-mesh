@@ -260,4 +260,30 @@ java.lang.String defaultValue);
    * @return The lastClientSubmit.
    */
   com.google.protobuf.Timestamp getLastClientSubmit();
+
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  java.util.List<com.google.protobuf.Timestamp> 
+      getClientSubmitsList();
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  com.google.protobuf.Timestamp getClientSubmits(int index);
+  /**
+   * <pre>
+   * The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+   * </pre>
+   *
+   * <code>repeated .google.protobuf.Timestamp client_submits = 20 [json_name = "clientSubmits"];</code>
+   */
+  int getClientSubmitsCount();
 }

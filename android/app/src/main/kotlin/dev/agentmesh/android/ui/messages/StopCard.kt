@@ -119,7 +119,7 @@ fun StopCard(runtime: HostRuntime, agent: Agent, said: AgentStop?, canAct: Boole
             try { run() } catch (e: CancellationException) { throw e } catch (e: Exception) { error = say(e) } finally { busy = false }
         }
     }
-    suspend fun goOn() { runtime.connectedApi().promptAgent(agent.id, t("Continue where you stopped.")) }
+    suspend fun goOn() { runtime.connectedApi().promptAgent(agent.id, t("Continue where you stopped."), composed = true) }
     fun takeNext() = act {
         val moved = runtime.connectedApi().switchAgent(agent.id, kind = if (s.nextKind == agent.kind) "" else s.nextKind, model = s.nextModel, account = s.nextAccount).executor
         if (agent.plain) goOn() // the host starts no turn in the user's own conversation

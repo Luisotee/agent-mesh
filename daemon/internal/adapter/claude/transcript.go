@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,6 +44,8 @@ var (
 	// Claude Code wraps what a user pasted in tags that carry a random id, the closing tag too (`<pasted_content id="x">…
 	// </pasted_content id="x">`): the user sees the pasted text, not the tags, so only the tags go.
 	pastedTag = regexp.MustCompile(`</?pasted_content(?:\s+[^\s>"=]+(?:="[^"]*")?)*\s*>`)
+	pasteOpen = regexp.MustCompile(`<pasted_content\b([^>]*)>`)
+	pasteID   = regexp.MustCompile(`\bid="([^"]*)"`)
 	// A slash command the user typed is recorded as tags: its name, then its arguments (the CLI also writes its
 	// output as <local-command-stdout>, which is shown as a command-output entry; its caveat is dropped).
 	// Bash mode (`! cmd` in the box) is recorded as <bash-input>cmd</bash-input>, its output as <bash-stdout> and
@@ -70,6 +73,7 @@ var (
 const DeniedCancelled = "cancelled"
 
 type transcriptLine struct {
+	Version     string `json:"version"` // the Claude Code that wrote the line
 	Type        string `json:"type"`
 	Subtype     string `json:"subtype"`
 	UUID        string `json:"uuid"`
@@ -153,7 +157,8 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	if l.IsCompactSummary || l.IsVisibleInTranscriptOnly {
 		return nil
 	}
-	flags := userFlags{meta: l.IsMeta, notification: l.Origin.Kind == "task-notification", interrupt: l.InterruptedMessageID != "" || l.RowSource == "harness"}
+	flags := userFlags{meta: l.IsMeta, notification: l.Origin.Kind == "task-notification", interrupt: l.InterruptedMessageID != "" || l.RowSource == "harness",
+		notHuman: notHuman(l.Origin.Kind, l.Version)}
 	var out []*agentmeshv1.TranscriptEntry
 	add := func(i int, e *agentmeshv1.TranscriptEntry) {
 		e.Id = fmt.Sprintf("%d", offset)
@@ -167,7 +172,7 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	}
 	switch l.Type {
 	case "attachment":
-		for i, e := range attachmentEntries(l.Attachment) {
+		for i, e := range attachmentEntries(l.Attachment, l.Version) {
 			add(i, e)
 		}
 		return out
@@ -237,13 +242,14 @@ func onlyImages(blocks []contentBlock) bool {
 
 // attachmentEntries is what joined a turn while it ran: the user's prompt (which no `user` line repeats), a mesh
 // doorbell, or a background task's notification. Any other attachment is context for the model.
-func attachmentEntries(a attachment) []*agentmeshv1.TranscriptEntry {
+func attachmentEntries(a attachment, version string) []*agentmeshv1.TranscriptEntry {
 	if a.Type != "queued_command" {
 		return nil
 	}
 	flags := userFlags{
 		meta:         a.IsMeta || a.Origin.Kind == "peer",
 		notification: a.Origin.Kind == "task-notification" || a.CommandMode == "task-notification",
+		notHuman:     notHuman(a.Origin.Kind, version),
 	}
 	var texts []string
 	var text string
@@ -304,6 +310,23 @@ type userFlags struct {
 	meta         bool // injected context
 	notification bool // a background task's notification
 	interrupt    bool // the marker an interrupted turn leaves
+	notHuman     bool // no person typed it
+}
+
+// originSince is the Claude Code from which a line a person typed says so (`origin.kind` "human"; seen on 2.1.332).
+var originSince = [3]int{2, 1, 332}
+
+// notHuman reports whether a line's record says no person typed it: another origin, or none from a CLI that writes one
+// for every line typed (a fired schedule, a summary).
+func notHuman(origin, version string) bool {
+	if origin != "" {
+		return origin != "human"
+	}
+	var v [3]int
+	if _, err := fmt.Sscanf(version, "%d.%d.%d", &v[0], &v[1], &v[2]); err != nil {
+		return false
+	}
+	return slices.Compare(v[:], originSince[:]) >= 0
 }
 
 // userEntry is what a user line holds: a mesh doorbell (even when the CLI marks it as injected context), what the
@@ -352,8 +375,52 @@ func userEntry(text string, flags userFlags) *agentmeshv1.TranscriptEntry {
 			return e
 		}
 	}
-	text = strings.TrimSpace(pastedTag.ReplaceAllString(text, ""))
-	return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, Text: text}
+	beside := text
+	e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, Text: strings.TrimSpace(pastedTag.ReplaceAllString(text, ""))}
+	switch {
+	case flags.notHuman:
+		e.Untyped = true
+	case pasted:
+		e.Untyped, e.Typed = true, typedBeside(beside)
+	}
+	return e
+}
+
+// UserText is what a prompt typed into Claude reads as in its conversation; "" when it shows as no prompt of the user.
+func UserText(text string) string {
+	if e := userEntry(text, userFlags{}); e != nil && e.Kind == agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER {
+		return e.Text
+	}
+	return ""
+}
+
+// typedBeside is what a prompt holds beside its pastes. A paste ends only at the closing tag with its own id, so what
+// it holds cannot end it; one with no id ends at the last closing tag, and one that never closes runs to the end.
+func typedBeside(text string) (out []string) {
+	keep := func(s string) {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	for {
+		m := pasteOpen.FindStringSubmatchIndex(text)
+		if m == nil {
+			keep(text)
+			return out
+		}
+		keep(text[:m[0]])
+		id := pasteID.FindStringSubmatch(text[m[2]:m[3]])
+		text = text[m[1]:]
+		end, i := "</pasted_content>", strings.LastIndex(text, "</pasted_content>")
+		if id != nil {
+			end = `</pasted_content id="` + id[1] + `">`
+			i = strings.Index(text, end)
+		}
+		if i < 0 {
+			return out
+		}
+		text = text[i+len(end):]
+	}
 }
 
 // eventEntry is the one line a user-role line the CLI wrote itself shows as an event, or nil when the user wrote it:

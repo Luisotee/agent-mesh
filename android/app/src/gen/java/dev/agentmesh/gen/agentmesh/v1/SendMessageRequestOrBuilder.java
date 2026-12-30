@@ -389,4 +389,14 @@ public interface SendMessageRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getMeanwhileBytes();
+
+  /**
+   * <pre>
+   * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+   * </pre>
+   *
+   * <code>bool composed = 20 [json_name = "composed"];</code>
+   * @return The composed.
+   */
+  boolean getComposed();
 }

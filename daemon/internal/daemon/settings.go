@@ -649,6 +649,7 @@ var keptDeviceOnlySettings = map[string]bool{
 	"secrets.leads_approve":         true, // whether a lead may approve released-code uses of every env and file secret
 	"connectors.leads_approve":      true, // whether a lead may send, share and delete as the user in their connected services
 	"connectors.replace_claude":     true, // whether Claude's own connectors go round the user's rules for each account
+	"connectors.agents_record":      true, // whether an agent may record what the user allows in chat: one could else grant itself that
 	"relay.hosted":                  true, // where this host's apps connect from, and over which relay (below)
 	"relay.url":                     true,
 	"relay.tcp":                     true,

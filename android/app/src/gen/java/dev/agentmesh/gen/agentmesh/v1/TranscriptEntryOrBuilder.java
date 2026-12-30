@@ -223,4 +223,40 @@ public interface TranscriptEntryOrBuilder extends
    * @return The midTurn.
    */
   boolean getMidTurn();
+
+  /**
+   * <pre>
+   * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+   * and the pieces that were, each apart from the next; none when nothing was.
+   * </pre>
+   *
+   * <code>bool untyped = 15 [json_name = "untyped"];</code>
+   * @return The untyped.
+   */
+  boolean getUntyped();
+
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @return A list containing the typed.
+   */
+  java.util.List<java.lang.String>
+      getTypedList();
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @return The count of typed.
+   */
+  int getTypedCount();
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @param index The index of the element to return.
+   * @return The typed at the given index.
+   */
+  java.lang.String getTyped(int index);
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @param index The index of the element to return.
+   * @return The typed at the given index.
+   */
+  com.google.protobuf.ByteString
+      getTypedBytes(int index);
 }

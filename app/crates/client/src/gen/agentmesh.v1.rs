@@ -3261,6 +3261,12 @@ pub struct TranscriptEntry {
     /// (`RewindAgent`).
     #[prost(bool, tag = "14")]
     pub mid_turn: bool,
+    /// For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+    /// and the pieces that were, each apart from the next; none when nothing was.
+    #[prost(bool, tag = "15")]
+    pub untyped: bool,
+    #[prost(string, repeated, tag = "16")]
+    pub typed: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// One question of an `AskUserQuestion`.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -3342,6 +3348,9 @@ pub struct PromptAgentRequest {
     /// is queued as any is, and the answer says what it waits for.
     #[prost(bool, tag = "4")]
     pub send_now: bool,
+    /// The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+    #[prost(bool, tag = "5")]
+    pub composed: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PromptAgentResponse {
@@ -4066,6 +4075,141 @@ pub struct ListConnectorsResponse {
     /// here.
     #[prost(bool, tag = "4")]
     pub replace_claude: bool,
+    /// What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+    #[prost(message, repeated, tag = "5")]
+    pub allowed: ::prost::alloc::vec::Vec<ConnectorPermission>,
+}
+/// A lasting permission of the user's: a call it covers runs without a yes. The user sees each one and can take it back.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConnectorPermission {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub service: ::prost::alloc::string::String,
+    /// What it covers, one of: a thing (`drive:<id>`, `calendar:<id>`, `todoist:<project>`: editing what is in it), an
+    /// action (`tool:<service>/<tool>`), or a whole service (`service:<service>`), sending and deleting included.
+    #[prost(string, tag = "3")]
+    pub key: ::prost::alloc::string::String,
+    /// The thing's title, when `key` is a thing.
+    #[prost(string, tag = "4")]
+    pub title: ::prost::alloc::string::String,
+    /// The account it is for: `work (me@example.com)`.
+    #[prost(string, tag = "5")]
+    pub account: ::prost::alloc::string::String,
+    #[prost(string, tag = "6")]
+    pub account_id: ::prost::alloc::string::String,
+    /// Whose it is: one project (ConnectorAccess.project_id), `*` for every project, or empty for one agent.
+    #[prost(string, tag = "7")]
+    pub project_id: ::prost::alloc::string::String,
+    /// The project's host and folder.
+    #[prost(string, tag = "8")]
+    pub host: ::prost::alloc::string::String,
+    #[prost(string, tag = "9")]
+    pub path: ::prost::alloc::string::String,
+    /// The one agent it is for, until that agent ends.
+    #[prost(string, tag = "10")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "11")]
+    pub agent_name: ::prost::alloc::string::String,
+    /// The message of the user's it was recorded from. Empty when the user picked it themselves.
+    #[prost(string, tag = "12")]
+    pub said: ::prost::alloc::string::String,
+    /// Who recorded it: an agent's name, or the user's device.
+    #[prost(string, tag = "13")]
+    pub by: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "14")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// Set between hosts only: the agent that recorded it (`<host>:<agent>`), which may take it back.
+    #[prost(string, tag = "15")]
+    pub by_agent: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AllowConnectorRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    /// A waiting call (`mesh connector requests`): allow what it needs from now on.
+    #[prost(string, tag = "2")]
+    pub request: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub service: ::prost::alloc::string::String,
+    /// One action. With neither `tool` nor `file`, everything in the service.
+    #[prost(string, tag = "4")]
+    pub tool: ::prost::alloc::string::String,
+    /// One thing: a file's id or link, a calendar's id, or a Todoist project's id.
+    #[prost(string, tag = "5")]
+    pub file: ::prost::alloc::string::String,
+    /// Which account: its name or address. Needed only when several can do it.
+    #[prost(string, tag = "6")]
+    pub account: ::prost::alloc::string::String,
+    /// The project it is for, when it is not the calling agent's own.
+    #[prost(string, tag = "7")]
+    pub project: ::prost::alloc::string::String,
+    /// For every project.
+    #[prost(bool, tag = "8")]
+    pub every_project: bool,
+    /// For the calling agent only, until it ends.
+    #[prost(bool, tag = "9")]
+    pub this_agent: bool,
+    /// The user's words that say so, quoted from their message. An agent must give them.
+    #[prost(string, tag = "10")]
+    pub said: ::prost::alloc::string::String,
+    /// Set only by a linked host's meshd, which checked its caller: the user's device there, or the agent (its name and
+    /// id), its project, the projects above it, and whether a lasting permission may apply to it at all.
+    #[prost(string, tag = "11")]
+    pub forwarded_device: ::prost::alloc::string::String,
+    #[prost(string, tag = "12")]
+    pub on_behalf_of: ::prost::alloc::string::String,
+    #[prost(string, tag = "13")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "14")]
+    pub project_path: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag = "15")]
+    pub above: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(bool, tag = "16")]
+    pub never_unasked: bool,
+    /// Set only by a linked host's meshd: the whole message of the user's that `said` was found in.
+    #[prost(string, tag = "17")]
+    pub words: ::prost::alloc::string::String,
+    /// Set only by a linked host's meshd, with `forwarded_device`: the user said yes to the card that offers to turn
+    /// `connectors.agents_record` on, or said no, so it is not offered again.
+    #[prost(bool, tag = "18")]
+    pub turn_on: bool,
+    #[prost(bool, tag = "19")]
+    pub keep_off: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AllowConnectorResponse {
+    /// What was recorded, or what the user is asked about.
+    #[prost(message, optional, tag = "1")]
+    pub permission: ::core::option::Option<ConnectorPermission>,
+    /// `connectors.agents_record` is off: nothing was recorded yet, and the user was asked (`request_id`).
+    #[prost(bool, tag = "2")]
+    pub asked: bool,
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub note: ::prost::alloc::string::String,
+    /// Set between hosts only: the setting is off and the user has not said no.
+    #[prost(bool, tag = "5")]
+    pub off: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DisallowConnectorRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    /// The permission's id (`mesh connector`).
+    #[prost(string, tag = "2")]
+    pub id: ::prost::alloc::string::String,
+    /// Set only by a linked host's meshd.
+    #[prost(string, tag = "3")]
+    pub forwarded_device: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub agent_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DisallowConnectorResponse {
+    #[prost(string, tag = "1")]
+    pub note: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 #[prost(skip_debug)]
@@ -4348,6 +4492,10 @@ pub struct CallConnectorResponse {
     /// Set between hosts only: mail went out on the user's rule for the project, and the user is told.
     #[prost(bool, tag = "9")]
     pub rule_ran: bool,
+    /// Set between hosts only: the call ran on a lasting permission for its action or its whole service, which the app's
+    /// list of what happened notes.
+    #[prost(bool, tag = "10")]
+    pub allowed_ran: bool,
 }
 /// Why a call waits and exactly what the user is asked to approve.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -4365,6 +4513,9 @@ pub struct ConnectorHold {
     /// The account it would act as, frozen for the approval.
     #[prost(string, tag = "5")]
     pub account_id: ::prost::alloc::string::String,
+    /// The title of `resource`, when it has one.
+    #[prost(string, tag = "6")]
+    pub resource_title: ::prost::alloc::string::String,
 }
 /// A call that waits for the user on the host the agent runs on.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -4400,6 +4551,16 @@ pub struct ConnectorRequest {
     pub account: ::prost::alloc::string::String,
     #[prost(string, tag = "14")]
     pub account_id: ::prost::alloc::string::String,
+    /// The title of the shared thing it changes (`one_file`).
+    #[prost(string, tag = "15")]
+    pub resource_title: ::prost::alloc::string::String,
+    /// The calling agent's project, by its folder's name.
+    #[prost(string, tag = "16")]
+    pub project: ::prost::alloc::string::String,
+    /// Not a call: the user told the agent it may do this without asking, and `connectors.agents_record` is off. Approving
+    /// turns the setting on and records this; declining keeps it off and the user is not asked again.
+    #[prost(message, optional, tag = "17")]
+    pub record: ::core::option::Option<ConnectorPermission>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListConnectorRequestsRequest {
@@ -4419,9 +4580,14 @@ pub struct DecideConnectorRequestRequest {
     /// Decline it: nothing runs.
     #[prost(bool, tag = "3")]
     pub decline: bool,
-    /// For a change to one shared file: also let this agent keep changing that file until it ends.
+    /// Also let this agent do this without asking until it ends: keep changing the shared thing, or else use this action.
     #[prost(bool, tag = "4")]
     pub for_agent: bool,
+    /// The same for every agent of its project, and for those of every project. Only the user's device.
+    #[prost(bool, tag = "5")]
+    pub for_project: bool,
+    #[prost(bool, tag = "6")]
+    pub for_every_project: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DecideConnectorRequestResponse {
@@ -9309,6 +9475,9 @@ pub struct SendMessageRequest {
     /// For any other question to `user`, required: what goes on while it waits.
     #[prost(string, tag = "19")]
     pub meanwhile: ::prost::alloc::string::String,
+    /// The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+    #[prost(bool, tag = "20")]
+    pub composed: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SendMessageResponse {
@@ -13930,6 +14099,17 @@ impl crate::rpc::Mesh {
     pub fn set_connector_access(&self, mut request: SetConnectorAccessRequest) -> crate::rpc::Call<SetConnectorAccessResponse> {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("SetConnectorAccess", &request)
+    }
+    /// Record that agents may do something in a connected service without asking. The user's device; or an agent the user
+    /// said it to in its chat, quoting them (`--said`), when `connectors.agents_record` is on.
+    pub fn allow_connector(&self, mut request: AllowConnectorRequest) -> crate::rpc::Call<AllowConnectorResponse> {
+        request.meta.get_or_insert_with(crate::rpc::meta);
+        self.unary("AllowConnector", &request)
+    }
+    /// Take a permission back. The user's device any one; an agent only what it recorded itself.
+    pub fn disallow_connector(&self, mut request: DisallowConnectorRequest) -> crate::rpc::Call<DisallowConnectorResponse> {
+        request.meta.get_or_insert_with(crate::rpc::meta);
+        self.unary("DisallowConnector", &request)
     }
     /// A connected service's tools: one line each, or one in full.
     pub fn list_connector_tools(&self, request: ListConnectorToolsRequest) -> crate::rpc::Call<ListConnectorToolsResponse> {

@@ -160,7 +160,7 @@ func (d *Daemon) connectorsNow(ctx context.Context, r store.Reader) (*connSnap, 
 	_, err = d.atHome(ctx, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.ListConnectors(ctx, connect.NewRequest(fwd))
 		if err == nil {
-			list = &connSnap{connectors: resp.Msg.Connectors, accounts: resp.Msg.Accounts, access: resp.Msg.Access, replace: resp.Msg.ReplaceClaude}
+			list = &connSnap{connectors: resp.Msg.Connectors, accounts: resp.Msg.Accounts, access: resp.Msg.Access, replace: resp.Msg.ReplaceClaude, allowed: resp.Msg.Allowed}
 		}
 		return err
 	})
@@ -293,6 +293,9 @@ func (d *Daemon) ListConnectors(ctx context.Context, _ *connect.Request[v1.ListC
 		return nil, err
 	}
 	out := &v1.ListConnectorsResponse{Accounts: snap.accounts, Access: snap.access, ReplaceClaude: snap.replace}
+	if out.Allowed, err = allowedFor(r, snap, who, d.daemonID); err != nil {
+		return nil, err
+	}
 	list := snap.connectors
 	if who.agent != nil {
 		project := projectOf(who.agent)
@@ -1249,14 +1252,27 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 		defer d.conns.change.RUnlock()
 	}
 	if approved == "" {
-		hold := connectors.Judge(ctx, s.Name, t, acc.Address, args, h.lookup)
+		// What the user allowed for good: this agent's own, sent by its host, and its project's. A project's action or
+		// whole service needs every project above the caller to have it too, as sending mail unasked does.
+		lasting := !m.NeverUnasked && m.Project != ""
+		mine := func(key string) bool { return slices.Contains(m.AllowedResources, allowKey(acc.Id, s.Name, key)) }
+		thing := func(key string) bool {
+			return mine(key) || lasting && projectAllows(snap.allowed, hostID, m.Project, acc.Id, key)
+		}
+		wide := func(key string) bool {
+			return mine(key) || lasting && projectAllows(snap.allowed, hostID, m.Project, acc.Id, key) &&
+				!slices.ContainsFunc(m.Above, func(p string) bool { return !projectAllows(snap.allowed, hostID, p, acc.Id, key) })
+		}
+		hold := connectors.Judge(ctx, s.Name, t, acc.Address, args, h.lookup, thing)
 		if hold.Resource != "" && acc.Id != acc.Provider { // leave to change a file is leave as this account
 			hold.Resource = acc.Id + "|" + hold.Resource
 		}
 		switch {
+		case !reads && (wide("tool:"+s.Name+"/"+t.Name) || wide("service:"+s.Name)):
+			approved, out.AllowedRan = "the user's permission", hold.Why != ""
+		case hold.Allowed:
+			approved = "the user's permission for this thing"
 		case hold.Why == "":
-		case hold.Resource != "" && slices.Contains(m.AllowedResources, hold.Resource):
-			approved = "the user, for this file"
 		case m.Lead && leads:
 			approved, out.LeadRan = "lead "+who, true
 		case connectors.SendsMail(s.Name, t.Name) && maySendUnasked(snap, m, acc):
@@ -1316,7 +1332,11 @@ func (d *Daemon) holdCall(ctx context.Context, h *homeCall, s connectors.Service
 	if asked != "" {
 		text += "\n" + s.Title + " asks:\n" + asked + "\n"
 	}
-	return &v1.CallConnectorResponse{Held: true, Hold: &v1.ConnectorHold{Why: hold.Why, Preview: text, Fingerprint: fp, Resource: hold.Resource}}, nil
+	title := ""
+	if hold.Resource != "" {
+		title = connectors.Title(ctx, hold.Resource, h.lookup)
+	}
+	return &v1.CallConnectorResponse{Held: true, Hold: &v1.ConnectorHold{Why: hold.Why, Preview: text, Fingerprint: fp, Resource: hold.Resource, ResourceTitle: title}}, nil
 }
 
 func (d *Daemon) logConnectorCall(ctx context.Context, who, account, service, tool, outcome, by string) {
@@ -1375,7 +1395,7 @@ func (d *Daemon) CallConnector(ctx context.Context, req *connect.Request[v1.Call
 		if err := d.markStoreRead(r, a); err != nil { // what it reads from here on keeps it off free models, as the store does
 			return nil, err
 		}
-		if fwd.AllowedResources, err = connectorAllowed(r, a.Id); err != nil {
+		if fwd.AllowedResources, err = agentAllowed(r, a.Id, snap.allowed); err != nil {
 			return nil, err
 		}
 	} else if !who.readOnly {
@@ -1390,6 +1410,9 @@ func (d *Daemon) CallConnector(ctx context.Context, req *connect.Request[v1.Call
 	}
 	if out.RuleRan && who.agent != nil {
 		d.tellRuleSend(ctx, who.agent, m.Tool, out.Account)
+	}
+	if out.AllowedRan && who.agent != nil {
+		d.tellAllowedRan(ctx, who.agent, m.Service, m.Tool, out.Account)
 	}
 	if out.Held {
 		if who.agent == nil {

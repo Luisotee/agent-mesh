@@ -27,6 +27,7 @@ public  final class TranscriptEntry extends
     toolUseId_ = "";
     questions_ = emptyProtobufList();
     denied_ = "";
+    typed_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -839,6 +840,140 @@ public  final class TranscriptEntry extends
   private void clearMidTurn() {
 
     midTurn_ = false;
+  }
+
+  public static final int UNTYPED_FIELD_NUMBER = 15;
+  private boolean untyped_;
+  /**
+   * <pre>
+   * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+   * and the pieces that were, each apart from the next; none when nothing was.
+   * </pre>
+   *
+   * <code>bool untyped = 15 [json_name = "untyped"];</code>
+   * @return The untyped.
+   */
+  @java.lang.Override
+  public boolean getUntyped() {
+    return untyped_;
+  }
+  /**
+   * <pre>
+   * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+   * and the pieces that were, each apart from the next; none when nothing was.
+   * </pre>
+   *
+   * <code>bool untyped = 15 [json_name = "untyped"];</code>
+   * @param value The untyped to set.
+   */
+  private void setUntyped(boolean value) {
+    
+    untyped_ = value;
+  }
+  /**
+   * <pre>
+   * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+   * and the pieces that were, each apart from the next; none when nothing was.
+   * </pre>
+   *
+   * <code>bool untyped = 15 [json_name = "untyped"];</code>
+   */
+  private void clearUntyped() {
+
+    untyped_ = false;
+  }
+
+  public static final int TYPED_FIELD_NUMBER = 16;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> typed_;
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @return A list containing the typed.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getTypedList() {
+    return typed_;
+  }
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @return The count of typed.
+   */
+  @java.lang.Override
+  public int getTypedCount() {
+    return typed_.size();
+  }
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @param index The index of the element to return.
+   * @return The typed at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getTyped(int index) {
+    return typed_.get(index);
+  }
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the typed at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTypedBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        typed_.get(index));
+  }
+  private void ensureTypedIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        typed_;  if (!tmp.isModifiable()) {
+      typed_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @param index The index to set the value at.
+   * @param value The typed to set.
+   */
+  private void setTyped(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureTypedIsMutable();
+    typed_.set(index, value);
+  }
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @param value The typed to add.
+   */
+  private void addTyped(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureTypedIsMutable();
+    typed_.add(value);
+  }
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @param values The typed to add.
+   */
+  private void addAllTyped(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureTypedIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, typed_);
+  }
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   */
+  private void clearTyped() {
+    typed_ = emptyProtobufList();
+  }
+  /**
+   * <code>repeated string typed = 16 [json_name = "typed"];</code>
+   * @param value The bytes of the typed to add.
+   */
+  private void addTypedBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureTypedIsMutable();
+    typed_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.TranscriptEntry parseFrom(
@@ -1794,6 +1929,141 @@ public  final class TranscriptEntry extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+     * and the pieces that were, each apart from the next; none when nothing was.
+     * </pre>
+     *
+     * <code>bool untyped = 15 [json_name = "untyped"];</code>
+     * @return The untyped.
+     */
+    @java.lang.Override
+    public boolean getUntyped() {
+      return instance.getUntyped();
+    }
+    /**
+     * <pre>
+     * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+     * and the pieces that were, each apart from the next; none when nothing was.
+     * </pre>
+     *
+     * <code>bool untyped = 15 [json_name = "untyped"];</code>
+     * @param value The untyped to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUntyped(boolean value) {
+      copyOnWrite();
+      instance.setUntyped(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+     * and the pieces that were, each apart from the next; none when nothing was.
+     * </pre>
+     *
+     * <code>bool untyped = 15 [json_name = "untyped"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUntyped() {
+      copyOnWrite();
+      instance.clearUntyped();
+      return this;
+    }
+
+    /**
+     * <code>repeated string typed = 16 [json_name = "typed"];</code>
+     * @return A list containing the typed.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getTypedList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getTypedList());
+    }
+    /**
+     * <code>repeated string typed = 16 [json_name = "typed"];</code>
+     * @return The count of typed.
+     */
+    @java.lang.Override
+    public int getTypedCount() {
+      return instance.getTypedCount();
+    }
+    /**
+     * <code>repeated string typed = 16 [json_name = "typed"];</code>
+     * @param index The index of the element to return.
+     * @return The typed at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getTyped(int index) {
+      return instance.getTyped(index);
+    }
+    /**
+     * <code>repeated string typed = 16 [json_name = "typed"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the typed at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTypedBytes(int index) {
+      return instance.getTypedBytes(index);
+    }
+    /**
+     * <code>repeated string typed = 16 [json_name = "typed"];</code>
+     * @param index The index to set the value at.
+     * @param value The typed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTyped(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setTyped(index, value);
+      return this;
+    }
+    /**
+     * <code>repeated string typed = 16 [json_name = "typed"];</code>
+     * @param value The typed to add.
+     * @return This builder for chaining.
+     */
+    public Builder addTyped(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addTyped(value);
+      return this;
+    }
+    /**
+     * <code>repeated string typed = 16 [json_name = "typed"];</code>
+     * @param values The typed to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllTyped(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllTyped(values);
+      return this;
+    }
+    /**
+     * <code>repeated string typed = 16 [json_name = "typed"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTyped() {
+      copyOnWrite();
+      instance.clearTyped();
+      return this;
+    }
+    /**
+     * <code>repeated string typed = 16 [json_name = "typed"];</code>
+     * @param value The bytes of the typed to add.
+     * @return This builder for chaining.
+     */
+    public Builder addTypedBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addTypedBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.TranscriptEntry)
   }
   @java.lang.Override
@@ -1826,11 +2096,13 @@ public  final class TranscriptEntry extends
             "denied_",
             "summary_",
             "midTurn_",
+            "untyped_",
+            "typed_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u0208\u0002\u1009" +
+              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0002\u0000\u0001\u0208\u0002\u1009" +
               "\u0000\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0007\t\u0007\n" +
-              "\u0002\u000b\u001b\f\u0208\r\u0007\u000e\u0007";
+              "\u0002\u000b\u001b\f\u0208\r\u0007\u000e\u0007\u000f\u0007\u0010\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

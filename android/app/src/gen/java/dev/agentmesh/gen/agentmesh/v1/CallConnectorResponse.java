@@ -488,6 +488,47 @@ public  final class CallConnectorResponse extends
     ruleRan_ = false;
   }
 
+  public static final int ALLOWED_RAN_FIELD_NUMBER = 10;
+  private boolean allowedRan_;
+  /**
+   * <pre>
+   * Set between hosts only: the call ran on a lasting permission for its action or its whole service, which the app's
+   * list of what happened notes.
+   * </pre>
+   *
+   * <code>bool allowed_ran = 10 [json_name = "allowedRan"];</code>
+   * @return The allowedRan.
+   */
+  @java.lang.Override
+  public boolean getAllowedRan() {
+    return allowedRan_;
+  }
+  /**
+   * <pre>
+   * Set between hosts only: the call ran on a lasting permission for its action or its whole service, which the app's
+   * list of what happened notes.
+   * </pre>
+   *
+   * <code>bool allowed_ran = 10 [json_name = "allowedRan"];</code>
+   * @param value The allowedRan to set.
+   */
+  private void setAllowedRan(boolean value) {
+    
+    allowedRan_ = value;
+  }
+  /**
+   * <pre>
+   * Set between hosts only: the call ran on a lasting permission for its action or its whole service, which the app's
+   * list of what happened notes.
+   * </pre>
+   *
+   * <code>bool allowed_ran = 10 [json_name = "allowedRan"];</code>
+   */
+  private void clearAllowedRan() {
+
+    allowedRan_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.CallConnectorResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1072,6 +1113,49 @@ public  final class CallConnectorResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Set between hosts only: the call ran on a lasting permission for its action or its whole service, which the app's
+     * list of what happened notes.
+     * </pre>
+     *
+     * <code>bool allowed_ran = 10 [json_name = "allowedRan"];</code>
+     * @return The allowedRan.
+     */
+    @java.lang.Override
+    public boolean getAllowedRan() {
+      return instance.getAllowedRan();
+    }
+    /**
+     * <pre>
+     * Set between hosts only: the call ran on a lasting permission for its action or its whole service, which the app's
+     * list of what happened notes.
+     * </pre>
+     *
+     * <code>bool allowed_ran = 10 [json_name = "allowedRan"];</code>
+     * @param value The allowedRan to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAllowedRan(boolean value) {
+      copyOnWrite();
+      instance.setAllowedRan(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set between hosts only: the call ran on a lasting permission for its action or its whole service, which the app's
+     * list of what happened notes.
+     * </pre>
+     *
+     * <code>bool allowed_ran = 10 [json_name = "allowedRan"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAllowedRan() {
+      copyOnWrite();
+      instance.clearAllowedRan();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CallConnectorResponse)
   }
   @java.lang.Override
@@ -1098,10 +1182,11 @@ public  final class CallConnectorResponse extends
             "leadRan_",
             "account_",
             "ruleRan_",
+            "allowedRan_",
           };
           java.lang.String info =
-              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\u0007" +
-              "\u0004\u0208\u0005\u0208\u0006\u1009\u0000\u0007\u0007\b\u0208\t\u0007";
+              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\u0007" +
+              "\u0004\u0208\u0005\u0208\u0006\u1009\u0000\u0007\u0007\b\u0208\t\u0007\n\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

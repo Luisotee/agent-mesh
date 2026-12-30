@@ -1063,6 +1063,17 @@ public interface MeshServiceClientInterface {
   public suspend fun setConnectorAccess(request: SetConnectorAccessRequest, headers: Headers = emptyMap()): ResponseMessage<SetConnectorAccessResponse>
 
   /**
+   *  Record that agents may do something in a connected service without asking. The user's device; or an agent the user
+   *  said it to in its chat, quoting them (`--said`), when `connectors.agents_record` is on.
+   */
+  public suspend fun allowConnector(request: AllowConnectorRequest, headers: Headers = emptyMap()): ResponseMessage<AllowConnectorResponse>
+
+  /**
+   *  Take a permission back. The user's device any one; an agent only what it recorded itself.
+   */
+  public suspend fun disallowConnector(request: DisallowConnectorRequest, headers: Headers = emptyMap()): ResponseMessage<DisallowConnectorResponse>
+
+  /**
    *  A connected service's tools: one line each, or one in full.
    */
   public suspend fun listConnectorTools(request: ListConnectorToolsRequest, headers: Headers = emptyMap()): ResponseMessage<ListConnectorToolsResponse>

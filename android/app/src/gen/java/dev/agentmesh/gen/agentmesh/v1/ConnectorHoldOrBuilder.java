@@ -93,4 +93,24 @@ public interface ConnectorHoldOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAccountIdBytes();
+
+  /**
+   * <pre>
+   * The title of `resource`, when it has one.
+   * </pre>
+   *
+   * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+   * @return The resourceTitle.
+   */
+  java.lang.String getResourceTitle();
+  /**
+   * <pre>
+   * The title of `resource`, when it has one.
+   * </pre>
+   *
+   * <code>string resource_title = 6 [json_name = "resourceTitle"];</code>
+   * @return The bytes for resourceTitle.
+   */
+  com.google.protobuf.ByteString
+      getResourceTitleBytes();
 }

@@ -948,6 +948,7 @@ func (d *Daemon) deliverNative(ctx context.Context, a *v1.Agent, text string) (b
 	if err != nil {
 		return false, ""
 	}
+	d.noteTyped(ctx, a.Id, text)
 	res, err := ad.DeliverNative(ctx, connect.NewRequest(&adapterv1.DeliverNativeRequest{AgentId: a.Id, Pid: term.Pid,
 		PidStartTicks: term.PidStartTicks, Cwd: a.Worktree, Env: d.agentEnv(a, ""), Text: text}))
 	if err != nil {
@@ -1161,6 +1162,7 @@ func (d *Daemon) typeLine(ctx context.Context, terminalID, line string) error {
 // typeLineConfirmed is typeLine followed by confirmSubmitted: the line's Enter counts only when the box no longer holds
 // the line, and is pressed again while it does (errNotSubmitted when it never goes).
 func (d *Daemon) typeLineConfirmed(ctx context.Context, a *v1.Agent, line string) error {
+	d.noteTyped(ctx, a.Id, line)
 	if err := d.typeLine(ctx, a.TerminalId, line); err != nil {
 		return err
 	}

@@ -43,7 +43,7 @@ export function StopCard({ host, agent, readOnly }: { host: HostRuntime; agent: 
   }
   // A host that doesn't say who must act: the card is all the user has to go by.
   const needs = s?.needsUser ?? true
-  const goOn = () => promptAgent(host.client, agent.id, t('Continue where you stopped.'))
+  const goOn = () => promptAgent(host.client, agent.id, t('Continue where you stopped.'), false, true)
   const model = shownModel(agent)
   const local = limited && agent.model.startsWith('local/') // its own engine can't run it: no limit, and not the CLI's words
   const title = local ? t("{model} can't run now", { model: modelLabel(model) }) : limited ? t('{model} is at its limit', { model: model ? modelLabel(model) : cliName(agent.kind) }) : s?.signIn ? t('{cli} needs you to sign in again', { cli: cliName(agent.kind) }) : t('The last turn failed')

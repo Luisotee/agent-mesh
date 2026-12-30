@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -30,22 +29,6 @@ const (
 	heldTagPref  = "connector-request:"
 	heldResult   = 2000 // how much of an approved call's answer its agent is told
 )
-
-// connectorAllowKey is the meta key of the shared files the user lets one agent keep changing.
-func connectorAllowKey(agentID string) string { return "connector_allow:" + agentID }
-
-func connectorAllowed(r store.Reader, agentID string) ([]string, error) {
-	v, err := r.Meta(connectorAllowKey(agentID))
-	if errors.Is(err, store.ErrNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	_ = json.Unmarshal([]byte(v), &out)
-	return out, nil
-}
 
 // serviceTitle names a service as people write it.
 func serviceTitle(name string) string {
@@ -102,7 +85,7 @@ func (d *Daemon) keepHeldCall(ctx context.Context, a *v1.Agent, m *v1.CallConnec
 		id, fresh = ids.New("cr", 8), true
 		return t.PutHeldCall(store.HeldCall{Args: m.Args, Fingerprint: hold.Fingerprint, Resource: hold.Resource, Request: &v1.ConnectorRequest{
 			Id: id, Service: s.Name, Tool: m.Tool, AgentId: a.Id, AgentName: a.Name, RunId: a.RunId, Why: why, Reason: hold.Why, Preview: hold.Preview,
-			Account: account, AccountId: hold.AccountId, OneFile: hold.Resource != "", CreatedAt: tsOf(t.Now()), ExpiresAt: tsOf(t.Now().Add(heldKeep))}})
+			Account: account, AccountId: hold.AccountId, OneFile: hold.Resource != "", ResourceTitle: hold.ResourceTitle, Project: projectLabel(a), CreatedAt: tsOf(t.Now()), ExpiresAt: tsOf(t.Now().Add(heldKeep))}})
 	})
 	if err != nil {
 		return nil, err
@@ -116,7 +99,7 @@ func (d *Daemon) keepHeldCall(ctx context.Context, a *v1.Agent, m *v1.CallConnec
 		}
 	}
 	return &v1.CallConnectorResponse{Held: true, RequestId: id, Account: account,
-		Note: "NOT done: " + hold.Why + ", so it waits for the user, who was told (request " + id + "). Go on with your other work: you get a message with the outcome, within 24 hours. A run's lead may approve it when the user lets leads (`mesh connector approve --id " + id + "`). Do not get it done another way"}, nil
+		Note: "NOT done: " + hold.Why + ", so it waits for the user, who was told (request " + id + "). Go on with your other work: you get a message with the outcome, within 24 hours. A run's lead may approve it when the user lets leads (`mesh connector approve --id " + id + "`). If the user told you in your chat that you may do this without asking, record it (`mesh connector allow --request " + id + " --said \"<their words>\"`). Do not get it done another way"}, nil
 }
 
 // tellLeadSend tells the user of an outward call a lead made or approved on the lead switch.
@@ -146,7 +129,7 @@ func (d *Daemon) ListConnectorRequests(ctx context.Context, _ *connect.Request[v
 	}
 	out := &v1.ListConnectorRequestsResponse{}
 	for _, h := range held {
-		if h.Running || d.now().After(h.Request.ExpiresAt.AsTime()) || IsAgent(a.Class) && h.Request.RunId != a.RunId {
+		if h.Running || d.now().After(h.Request.ExpiresAt.AsTime()) || IsAgent(a.Class) && (h.Request.RunId != a.RunId || h.Request.Record != nil) {
 			continue
 		}
 		out.Requests = append(out.Requests, h.Request)
@@ -188,15 +171,31 @@ func (d *Daemon) DecideConnectorRequest(ctx context.Context, req *connect.Reques
 	if h.Running {
 		return nil, failedPrecondition("the call %s was approved and is being made now", id)
 	}
+	forGood := 0
+	for _, picked := range []bool{m.ForAgent, m.ForProject, m.ForEveryProject} {
+		if picked {
+			forGood++
+		}
+	}
+	if forGood > 1 || forGood > 0 && (lead || m.Decline || q.Record != nil) {
+		return nil, invalid("only the user allows something for good, with their approval and one of --for-agent, --for-project and --for-every-project")
+	}
+	if q.Record != nil {
+		if lead {
+			return nil, denied("only the user answers this one")
+		}
+		out, err := d.decideRecord(ctx, h, m.Decline, a.Name)
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(out), nil
+	}
 	if m.Decline { // a lead may too, whatever `connectors.leads_approve` says: nothing is done
-		if gone, err := d.dropHeld(ctx, h, false); err != nil || !gone {
+		if gone, err := d.dropHeld(ctx, h); err != nil || !gone {
 			return nil, errors.Join(err, notFound("the call %s was just answered", id))
 		}
 		d.tellHeld(ctx, q, "declined: "+what, "Your call "+what+" ("+id+") was DECLINED by "+by+". It did not run: do not try it another way.", "")
 		return connect.NewResponse(&v1.DecideConnectorRequestResponse{Note: "declined: nothing ran"}), nil
-	}
-	if m.ForAgent && (h.Resource == "" || lead) {
-		return nil, invalid("only the user allows an agent to keep changing a file, and only for a call that changes one shared file")
 	}
 	claimed := false
 	if err := d.store.Write(ctx, a, "", func(t *store.Tx) error {
@@ -262,12 +261,16 @@ func (d *Daemon) DecideConnectorRequest(ctx context.Context, req *connect.Reques
 		answer = res.Result
 	}
 	h.Running = true
-	if _, err := d.dropHeld(ctx, h, m.ForAgent && !out.IsError); err != nil {
+	if _, err := d.dropHeld(ctx, h); err != nil {
 		d.log.Warn("dropping an approved connector call", "id", id, "err", err)
 	}
-	if m.ForAgent && !out.IsError {
-		out.Note += "; " + q.AgentName + " may keep changing this file until it ends"
-		told += "\nYou may keep changing this one file without asking."
+	if forGood > 0 && !out.IsError {
+		if p, err := d.allowFromCard(ctx, h, m, a.Name); err != nil {
+			out.Note += "; but it was NOT recorded for next time: " + connectWords(err)
+		} else {
+			out.Note += "; from now on " + permissionWho(p) + " may " + permissionWhat(p) + " without asking"
+			told += "\nThe user also recorded that " + permissionWho(p) + " may " + permissionWhat(p) + " without asking."
+		}
 	}
 	d.tellHeld(ctx, q, "approved by "+by+": "+what, told, answer)
 	if lead {
@@ -285,18 +288,11 @@ func cut(s string, n int) string {
 	return s
 }
 
-// dropHeld deletes a call and its text, and with allow records its file as one the agent may keep changing.
-func (d *Daemon) dropHeld(ctx context.Context, h store.HeldCall, allow bool) (gone bool, err error) {
+// dropHeld deletes a call and its text.
+func (d *Daemon) dropHeld(ctx context.Context, h store.HeldCall) (gone bool, err error) {
 	err = d.store.Write(ctx, nil, "", func(t *store.Tx) error {
-		if gone, err = t.DeleteHeldCall(h.Request.Id, h.Running); err != nil || !allow {
-			return err
-		}
-		have, err := connectorAllowed(t.Reader, h.Request.AgentId)
-		if err != nil {
-			return err
-		}
-		b, _ := json.Marshal(dedupe(append(have, h.Resource)))
-		return t.PutMeta(connectorAllowKey(h.Request.AgentId), string(b))
+		gone, err = t.DeleteHeldCall(h.Request.Id, h.Running)
+		return err
 	})
 	return gone, err
 }
@@ -350,8 +346,11 @@ func (d *Daemon) dropInterruptedCalls(ctx context.Context) {
 		if !h.Running {
 			continue
 		}
-		if _, err := d.dropHeld(ctx, h, false); err != nil {
+		if _, err := d.dropHeld(ctx, h); err != nil {
 			d.log.Warn("dropping an interrupted connector call", "id", h.Request.Id, "err", err)
+			continue
+		}
+		if h.Request.Record != nil { // a card, not a call: nothing may have run
 			continue
 		}
 		what := serviceAs(h.Request.Service, h.Request.Account) + " " + h.Request.Tool
@@ -397,8 +396,12 @@ func (d *Daemon) expireHeldCalls(ctx context.Context) {
 		if h.Running || d.now().Before(q.ExpiresAt.AsTime()) {
 			continue
 		}
-		gone, err := d.dropHeld(ctx, h, false)
+		gone, err := d.dropHeld(ctx, h)
 		if err != nil || !gone {
+			continue
+		}
+		if q.Record != nil {
+			d.tellHeld(ctx, q, "expired: a permission", "The user did not answer the card to record what they allowed: nothing was recorded.", "")
 			continue
 		}
 		what := serviceAs(q.Service, q.Account) + " " + q.Tool
