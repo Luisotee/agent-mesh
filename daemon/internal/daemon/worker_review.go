@@ -380,15 +380,16 @@ func (d *Daemon) movedBranchIsItsOwn(ctx context.Context, r store.Reader, self *
 }
 
 // branchOwnedByOthers reports whether another agent of the worker's repo or of the PR's repo is registered
-// on the PR's head branch or has it checked out, holds the PR in its record, or asked a round on it. Errors
-// count as owned (fail closed).
+// on the PR's head branch or has it checked out, holds the PR in its record, or asked a round on it. An agent
+// that no longer runs owns nothing: its branch and its PR passed to whoever took the work over (a successor
+// reviews them). Errors count as owned (fail closed).
 func (d *Daemon) branchOwnedByOthers(ctx context.Context, r store.Reader, self *v1.Agent, top string, pr *prInfo) bool {
 	agents, err := r.ListAgents("")
 	if err != nil {
 		return true
 	}
 	for _, o := range agents {
-		if o.Id == self.Id || o.Repo == "" || !(sameDir(o.Repo, self.Repo) || sameDir(o.Repo, top)) {
+		if o.Id == self.Id || stopped(o) || o.Repo == "" || !(sameDir(o.Repo, self.Repo) || sameDir(o.Repo, top)) {
 			continue
 		}
 		if o.Branch == pr.HeadRef || worktreeBranch(ctx, o) == pr.HeadRef {
@@ -415,7 +416,7 @@ func (d *Daemon) branchOwnedByOthers(ctx context.Context, r store.Reader, self *
 		if a.CallerId == self.Id {
 			continue
 		}
-		if c, err := r.GetAgent(a.CallerId); err == nil && c.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+		if c, err := r.GetAgent(a.CallerId); err == nil && c.Role == v1.AgentRole_AGENT_ROLE_WORKER && !stopped(c) {
 			return true // another worker asked a round on it: it is theirs
 		}
 	}
