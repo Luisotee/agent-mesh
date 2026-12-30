@@ -19,7 +19,10 @@ func MatchCommand(cmdline string, commands []string) bool {
 }
 
 // MatchArgv is MatchCommand for a process's own argv, or a script its interpreter runs (`sh ./gradlew installDebug`).
+// A wrapper the process runs the command through (`timeout 25 adb …`, `nohup gradlew …`, `sudo adb …`) is stripped
+// as on a command line, so the command the wrapper runs is what is matched.
 func MatchArgv(argv []string, commands []string) bool {
+	argv = stripWrappers(argv)
 	for i := 0; i < len(argv) && i < 2; i++ {
 		if i == 1 && !shells[CommandName(argv[0])] {
 			break
@@ -34,4 +37,40 @@ func MatchArgv(argv []string, commands []string) bool {
 		}
 	}
 	return false
+}
+
+// stripWrappers removes the wrapper commands a process runs its real command through (`timeout 25 adb …`,
+// `nohup adb …`, `env FOO=1 adb …`), as matchTokens does on a command line: the wrapper's own word, its flags (with
+// the value flags' values), a `--`, and for `timeout` its duration. A wrapper with nothing after it strips to nothing.
+func stripWrappers(argv []string) []string {
+	for len(argv) > 0 {
+		name := CommandName(argv[0])
+		values, wrapper := wrapperValueFlags[name]
+		if !wrapper {
+			return argv
+		}
+		argv = argv[1:]
+		for len(argv) > 0 {
+			t := argv[0]
+			if name == "env" && assignmentRE.MatchString(t) {
+				argv = argv[1:]
+				continue
+			}
+			if t == "--" {
+				argv = argv[1:]
+				break
+			}
+			if !strings.HasPrefix(t, "-") || t == "-" && name != "env" {
+				break
+			}
+			argv = argv[1:]
+			if values[t] && len(argv) > 0 {
+				argv = argv[1:]
+			}
+		}
+		if name == "timeout" && len(argv) > 0 {
+			argv = argv[1:] // its duration
+		}
+	}
+	return argv
 }

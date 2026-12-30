@@ -244,7 +244,10 @@ func matchTokens(tokens []string, depth int, final finalMatch) string {
 					return ""
 				case strings.HasPrefix(t, "-") || strings.HasPrefix(t, "+"):
 				default:
-					return "" // a script file: not looked into
+					// The shell runs the script file: its contents are not looked into, but the script's own name
+					// can be the command being run (`bash phone.sh` where phone.sh is a listed command), so the
+					// script and its arguments are what is matched from here on.
+					return final(args[i:], piped)
 				}
 			}
 			return ""
