@@ -19,6 +19,15 @@ const COUNTS = ["prs", "rounds", "fix_rounds", "findings", "agreed", "blocking",
 const CELL_KEYS = new Set(["model", "cli", "job", "level", "rating", ...COUNTS]);
 const TOP_KEYS = new Set(["schema", "version", "chains_serial", "window_days", "cells"]);
 
+// Reports of an offensive agent reply, sent by the Android app's "Report this reply" (POST /v1/report): the text the
+// user confirmed and the UTC day, nothing else. Kept REPORT_DAYS days, deleted by the daily cron; read only by the
+// maintainers (README.md here).
+const REPORT_MAX_BYTES = 32 * 1024; // the app sends at most 4,000 characters
+const REPORT_MAX_CHARS = 4000;
+const REPORTS_PER_DAY = 10; // per sender key a day
+const REPORTS_ALL_PER_DAY = 1000;
+const REPORT_DAYS = 30;
+
 const count = (v) => v === undefined || (Number.isInteger(v) && v >= 0 && v <= 1_000_000);
 
 // check returns why a payload is refused, or "" when it is sound. Unknown keys are refused: nothing rides along.
@@ -49,36 +58,57 @@ async function senderKey(salt, day, addr) {
 
 const reply = (status, text) => new Response(text + "\n", { status, headers: { "content-type": "text/plain" } });
 
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+const dropOldReports = (env) => env.DB.prepare("DELETE FROM reports WHERE day < ?").bind(daysAgo(REPORT_DAYS)).run();
+
 export default {
+  async scheduled(_event, env) {
+    await dropOldReports(env);
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health") return reply(200, "ok");
-    if (url.pathname !== "/v1/evidence") return reply(404, "not found");
+    const report = url.pathname === "/v1/report";
+    if (!report && url.pathname !== "/v1/evidence") return reply(404, "not found");
+    const maxBytes = report ? REPORT_MAX_BYTES : MAX_BYTES;
     if (request.method !== "POST") return reply(405, "POST only");
     if (!(request.headers.get("content-type") || "").startsWith("application/json")) return reply(415, "JSON only");
     // A length is required, so no body is read past the cap (the runtime holds a body to its declared length).
     const declared = request.headers.get("content-length");
     if (declared === null || !/^[0-9]+$/.test(declared)) return reply(411, "length required");
-    if (Number(declared) > MAX_BYTES) return reply(413, "too large");
+    if (Number(declared) > maxBytes) return reply(413, "too large");
     if (!env.SALT) return reply(503, "not configured");
 
     const day = new Date().toISOString().slice(0, 10);
-    const key = await senderKey(env.SALT, day, request.headers.get("cf-connecting-ip") || "");
+    // The prefix keeps a report's limit apart from a host's evidence limit behind the same address.
+    const addr = (report ? "report\n" : "") + (request.headers.get("cf-connecting-ip") || "");
+    const key = await senderKey(env.SALT, day, addr);
     await env.DB.prepare("DELETE FROM limits WHERE day < ?").bind(day).run();
     const row = await env.DB.prepare(
       "INSERT INTO limits (key, day, n) VALUES (?, ?, 1) ON CONFLICT (key) DO UPDATE SET n = n + 1 RETURNING n",
     ).bind(key, day).first();
-    if (row && row.n > PER_DAY) return reply(429, "too many today");
-    const today = await env.DB.prepare("SELECT COUNT(*) AS n FROM evidence WHERE day = ?").bind(day).first();
-    if (today && today.n >= ALL_PER_DAY) return reply(429, "too many today");
+    if (row && row.n > (report ? REPORTS_PER_DAY : PER_DAY)) return reply(429, "too many today");
+    const table = report ? "reports" : "evidence";
+    const today = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE day = ?`).bind(day).first();
+    if (today && today.n >= (report ? REPORTS_ALL_PER_DAY : ALL_PER_DAY)) return reply(429, "too many today");
 
     const body = await request.arrayBuffer();
-    if (body.byteLength > MAX_BYTES) return reply(413, "too large");
+    if (body.byteLength > maxBytes) return reply(413, "too large");
     let payload;
     try {
       payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
     } catch {
       return reply(400, "not JSON");
+    }
+    if (report) {
+      const text = payload?.text;
+      if (typeof text !== "string" || !text.trim() || text.length > REPORT_MAX_CHARS || Object.keys(payload).length !== 1) {
+        return reply(400, "want {text}");
+      }
+      await dropOldReports(env);
+      await env.DB.prepare("INSERT INTO reports (day, text) VALUES (?, ?)").bind(day, text).run();
+      return reply(201, "kept");
     }
     const why = check(payload);
     if (why) return reply(400, why);

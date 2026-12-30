@@ -15,6 +15,7 @@ import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Rewind
 import dev.agentmesh.gen.agentmesh.v1.RewindWhat
 import dev.agentmesh.android.chat.Deed
+import dev.agentmesh.android.net.REPORT_MAX_CHARS
 import dev.agentmesh.android.ui.Menu
 import android.content.Context
 import android.net.Uri
@@ -400,6 +401,9 @@ fun ChatTab(
     val reduced = LocalReducedMotion.current
     // Going back: the message the card is on (its entry's id), and what goes.
     var going by rememberSaveable(agentId) { mutableStateOf<String?>(null) }
+    // The reply being reported. Held here, not in its row: the list disposes a row that scrolls away.
+    var reporting by rememberSaveable(agentId) { mutableStateOf<String?>(null) }
+    reporting?.let { ReportDialog(it) { reporting = null } }
     var what by rememberSaveable(agentId) { mutableStateOf(RewindWhat.REWIND_WHAT_CONVERSATION) }
     val mine = remember(blocks) { blocks.filterIsInstance<Block.User>().filter { !it.entry.midTurn } }
     val chosen = going?.let { id -> mine.firstOrNull { it.id == id } }
@@ -481,7 +485,7 @@ fun ChatTab(
                             is Entry.Chat -> ChatBlock(
                                 e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null,
                                 // The task it started with is a message, no turn to go back to.
-                                onBack = if (canGoBack && !e.id.startsWith("msg:") && (e.block as? Block.User)?.entry?.midTurn != true) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt,
+                                onBack = if (canGoBack && !e.id.startsWith("msg:") && (e.block as? Block.User)?.entry?.midTurn != true) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt, onReport = { reporting = it.take(REPORT_MAX_CHARS) },
                             )
                             is Entry.Answer -> AnswerLine(e.answer, if (e.answer.agentId == agentId) "" else runtime.state.value.agents[e.answer.agentId]?.let(::shortName) ?: e.answer.agentName)
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
@@ -1054,7 +1058,7 @@ private fun CommandPopup(items: List<AgentCommand>, active: Int, onPick: (AgentC
  * press would otherwise be taken by the menu).
  */
 @Composable
-private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quote: ((String) -> Unit)?, whenSaid: String?, onBack: (() -> Unit)? = null, onSelect: () -> Unit) {
+private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quote: ((String) -> Unit)?, whenSaid: String?, onBack: (() -> Unit)? = null, onReport: (() -> Unit)? = null, onSelect: () -> Unit) {
     val context = LocalContext.current
     Menu(open, onDismiss) {
         if (whenSaid != null) Text(whenSaid, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("msg-when"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1062,6 +1066,7 @@ private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quot
         if (onBack != null) DropdownMenuItem(text = { Text(t("Go back to here")) }, onClick = { onDismiss(); onBack() }, modifier = Modifier.testTag("msg-go-back"))
         if (quote != null) DropdownMenuItem(text = { Text(t("Quote in reply")) }, onClick = { onDismiss(); quote(text) }, modifier = Modifier.testTag("msg-quote"))
         DropdownMenuItem(text = { Text(t("Select text")) }, onClick = { onDismiss(); onSelect() }, modifier = Modifier.testTag("msg-select"))
+        if (onReport != null) DropdownMenuItem(text = { Text(t("Report this reply")) }, onClick = { onDismiss(); onReport() }, modifier = Modifier.testTag("msg-report"))
     }
 }
 
@@ -1100,7 +1105,7 @@ private fun AgentSide(agent: Agent, head: Boolean, summary: Boolean, speaks: Boo
 private fun ChatBlock(
     block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean, waitingTools: Set<String>, skewMs: Long, agentKey: String = "", fetchThumb: (suspend (String) -> ByteArray?)? = null,
     /** For a message the user typed: opens going back to before it. */
-    onBack: (() -> Unit)? = null, chosen: Boolean = false,
+    onBack: (() -> Unit)? = null, chosen: Boolean = false, onReport: ((String) -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     var select by remember { mutableStateOf(false) }
@@ -1154,7 +1159,7 @@ private fun ChatBlock(
                     if (block.entry.truncated) Text(t("… cut here"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull) { select = true }
+            MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull, onReport = onReport?.let { { it(block.entry.text) } }) { select = true }
         }
         is Block.Asked -> AskedRow(block.call, waiting = block.call.result == null && block.call.toolUseId in waitingTools)
         // What a command the user typed printed (`/context`, `/usage`): the CLI's own words, not the model's.
