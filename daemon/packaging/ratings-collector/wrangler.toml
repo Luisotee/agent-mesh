@@ -9,6 +9,10 @@ workers_dev = false
 pattern = "ratings.agent-mesh.luisotee.com"
 custom_domain = true
 
+# Deletes reports past their 30 days even when nobody posts.
+[triggers]
+crons = ["17 4 * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "agent-mesh-ratings"

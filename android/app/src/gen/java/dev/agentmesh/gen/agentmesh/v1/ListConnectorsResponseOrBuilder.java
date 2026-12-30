@@ -89,4 +89,30 @@ public interface ListConnectorsResponseOrBuilder extends
    * @return The replaceClaude.
    */
   boolean getReplaceClaude();
+
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorPermission> 
+      getAllowedList();
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.ConnectorPermission getAllowed(int index);
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  int getAllowedCount();
 }

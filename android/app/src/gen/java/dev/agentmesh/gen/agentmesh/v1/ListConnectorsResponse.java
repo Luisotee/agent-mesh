@@ -18,6 +18,7 @@ public  final class ListConnectorsResponse extends
     connectors_ = emptyProtobufList();
     accounts_ = emptyProtobufList();
     access_ = emptyProtobufList();
+    allowed_ = emptyProtobufList();
   }
   public static final int CONNECTORS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.Connector> connectors_;
@@ -439,6 +440,144 @@ public  final class ListConnectorsResponse extends
   private void clearReplaceClaude() {
 
     replaceClaude_ = false;
+  }
+
+  public static final int ALLOWED_FIELD_NUMBER = 5;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ConnectorPermission> allowed_;
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorPermission> getAllowedList() {
+    return allowed_;
+  }
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorPermissionOrBuilder> 
+      getAllowedOrBuilderList() {
+    return allowed_;
+  }
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  @java.lang.Override
+  public int getAllowedCount() {
+    return allowed_.size();
+  }
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ConnectorPermission getAllowed(int index) {
+    return allowed_.get(index);
+  }
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.ConnectorPermissionOrBuilder getAllowedOrBuilder(
+      int index) {
+    return allowed_.get(index);
+  }
+  private void ensureAllowedIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ConnectorPermission> tmp = allowed_;
+    if (!tmp.isModifiable()) {
+      allowed_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  private void setAllowed(
+      int index, dev.agentmesh.gen.agentmesh.v1.ConnectorPermission value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAllowedIsMutable();
+    allowed_.set(index, value);
+  }
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  private void addAllowed(dev.agentmesh.gen.agentmesh.v1.ConnectorPermission value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAllowedIsMutable();
+    allowed_.add(value);
+  }
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  private void addAllowed(
+      int index, dev.agentmesh.gen.agentmesh.v1.ConnectorPermission value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAllowedIsMutable();
+    allowed_.add(index, value);
+  }
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  private void addAllAllowed(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorPermission> values) {
+    ensureAllowedIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, allowed_);
+  }
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  private void clearAllowed() {
+    allowed_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+   */
+  private void removeAllowed(int index) {
+    ensureAllowedIsMutable();
+    allowed_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ListConnectorsResponse parseFrom(
@@ -995,6 +1134,156 @@ public  final class ListConnectorsResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorPermission> getAllowedList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getAllowedList());
+    }
+    /**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    @java.lang.Override
+    public int getAllowedCount() {
+      return instance.getAllowedCount();
+    }/**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ConnectorPermission getAllowed(int index) {
+      return instance.getAllowed(index);
+    }
+    /**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    public Builder setAllowed(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorPermission value) {
+      copyOnWrite();
+      instance.setAllowed(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    public Builder setAllowed(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorPermission.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAllowed(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    public Builder addAllowed(dev.agentmesh.gen.agentmesh.v1.ConnectorPermission value) {
+      copyOnWrite();
+      instance.addAllowed(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    public Builder addAllowed(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorPermission value) {
+      copyOnWrite();
+      instance.addAllowed(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    public Builder addAllowed(
+        dev.agentmesh.gen.agentmesh.v1.ConnectorPermission.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAllowed(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    public Builder addAllowed(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorPermission.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAllowed(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    public Builder addAllAllowed(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorPermission> values) {
+      copyOnWrite();
+      instance.addAllAllowed(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    public Builder clearAllowed() {
+      copyOnWrite();
+      instance.clearAllowed();
+      return this;
+    }
+    /**
+     * <pre>
+     * What the user lets agents do without asking: all of them for the user, those that apply to it for an agent.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorPermission allowed = 5 [json_name = "allowed"];</code>
+     */
+    public Builder removeAllowed(int index) {
+      copyOnWrite();
+      instance.removeAllowed(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ListConnectorsResponse)
   }
   @java.lang.Override
@@ -1018,10 +1307,12 @@ public  final class ListConnectorsResponse extends
             "access_",
             dev.agentmesh.gen.agentmesh.v1.ConnectorAccess.class,
             "replaceClaude_",
+            "allowed_",
+            dev.agentmesh.gen.agentmesh.v1.ConnectorPermission.class,
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0003\u0000\u0001\u001b\u0002\u001b" +
-              "\u0003\u001b\u0004\u0007";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0004\u0000\u0001\u001b\u0002\u001b" +
+              "\u0003\u001b\u0004\u0007\u0005\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -495,6 +495,9 @@ func (h *Host) WatchTerminals(ctx context.Context, _ *connect.Request[termv1.Wat
 // ── terminals ──
 
 // Terminal is one PTY and its program.
+// submitsKept is how many typed lines' times a terminal keeps.
+const submitsKept = 8
+
 type Terminal struct {
 	h          *Host
 	id         string
@@ -525,8 +528,8 @@ type Terminal struct {
 	signal     int32
 	exitedAt   time.Time
 	lastOutput time.Time
-	lastInput  time.Time // newest input frame from a client with input rights
-	lastSubmit time.Time // newest line one of them typed and submitted
+	lastInput  time.Time   // newest input frame from a client with input rights
+	submits    []time.Time // when one of them typed and submitted a line, the newest submitsKept, oldest first
 	typed      typedLine
 	lastMark   time.Time
 	growTimer  *time.Timer // set while a leave's growth is waiting out the grace period
@@ -555,8 +558,9 @@ func (t *Terminal) proto() *termv1.Terminal {
 	if !t.lastInput.IsZero() {
 		p.LastClientInput = timestamppb.New(t.lastInput)
 	}
-	if !t.lastSubmit.IsZero() {
-		p.LastClientSubmit = timestamppb.New(t.lastSubmit)
+	for _, at := range t.submits {
+		p.ClientSubmits = append(p.ClientSubmits, timestamppb.New(at))
+		p.LastClientSubmit = timestamppb.New(at)
 	}
 	return p
 }

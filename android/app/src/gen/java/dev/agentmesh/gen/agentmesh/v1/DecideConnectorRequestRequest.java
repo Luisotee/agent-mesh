@@ -174,7 +174,7 @@ public  final class DecideConnectorRequestRequest extends
   private boolean forAgent_;
   /**
    * <pre>
-   * For a change to one shared file: also let this agent keep changing that file until it ends.
+   * Also let this agent do this without asking until it ends: keep changing the shared thing, or else use this action.
    * </pre>
    *
    * <code>bool for_agent = 4 [json_name = "forAgent"];</code>
@@ -186,7 +186,7 @@ public  final class DecideConnectorRequestRequest extends
   }
   /**
    * <pre>
-   * For a change to one shared file: also let this agent keep changing that file until it ends.
+   * Also let this agent do this without asking until it ends: keep changing the shared thing, or else use this action.
    * </pre>
    *
    * <code>bool for_agent = 4 [json_name = "forAgent"];</code>
@@ -198,7 +198,7 @@ public  final class DecideConnectorRequestRequest extends
   }
   /**
    * <pre>
-   * For a change to one shared file: also let this agent keep changing that file until it ends.
+   * Also let this agent do this without asking until it ends: keep changing the shared thing, or else use this action.
    * </pre>
    *
    * <code>bool for_agent = 4 [json_name = "forAgent"];</code>
@@ -206,6 +206,70 @@ public  final class DecideConnectorRequestRequest extends
   private void clearForAgent() {
 
     forAgent_ = false;
+  }
+
+  public static final int FOR_PROJECT_FIELD_NUMBER = 5;
+  private boolean forProject_;
+  /**
+   * <pre>
+   * The same for every agent of its project, and for those of every project. Only the user's device.
+   * </pre>
+   *
+   * <code>bool for_project = 5 [json_name = "forProject"];</code>
+   * @return The forProject.
+   */
+  @java.lang.Override
+  public boolean getForProject() {
+    return forProject_;
+  }
+  /**
+   * <pre>
+   * The same for every agent of its project, and for those of every project. Only the user's device.
+   * </pre>
+   *
+   * <code>bool for_project = 5 [json_name = "forProject"];</code>
+   * @param value The forProject to set.
+   */
+  private void setForProject(boolean value) {
+    
+    forProject_ = value;
+  }
+  /**
+   * <pre>
+   * The same for every agent of its project, and for those of every project. Only the user's device.
+   * </pre>
+   *
+   * <code>bool for_project = 5 [json_name = "forProject"];</code>
+   */
+  private void clearForProject() {
+
+    forProject_ = false;
+  }
+
+  public static final int FOR_EVERY_PROJECT_FIELD_NUMBER = 6;
+  private boolean forEveryProject_;
+  /**
+   * <code>bool for_every_project = 6 [json_name = "forEveryProject"];</code>
+   * @return The forEveryProject.
+   */
+  @java.lang.Override
+  public boolean getForEveryProject() {
+    return forEveryProject_;
+  }
+  /**
+   * <code>bool for_every_project = 6 [json_name = "forEveryProject"];</code>
+   * @param value The forEveryProject to set.
+   */
+  private void setForEveryProject(boolean value) {
+    
+    forEveryProject_ = value;
+  }
+  /**
+   * <code>bool for_every_project = 6 [json_name = "forEveryProject"];</code>
+   */
+  private void clearForEveryProject() {
+
+    forEveryProject_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.DecideConnectorRequestRequest parseFrom(
@@ -463,7 +527,7 @@ public  final class DecideConnectorRequestRequest extends
 
     /**
      * <pre>
-     * For a change to one shared file: also let this agent keep changing that file until it ends.
+     * Also let this agent do this without asking until it ends: keep changing the shared thing, or else use this action.
      * </pre>
      *
      * <code>bool for_agent = 4 [json_name = "forAgent"];</code>
@@ -475,7 +539,7 @@ public  final class DecideConnectorRequestRequest extends
     }
     /**
      * <pre>
-     * For a change to one shared file: also let this agent keep changing that file until it ends.
+     * Also let this agent do this without asking until it ends: keep changing the shared thing, or else use this action.
      * </pre>
      *
      * <code>bool for_agent = 4 [json_name = "forAgent"];</code>
@@ -489,7 +553,7 @@ public  final class DecideConnectorRequestRequest extends
     }
     /**
      * <pre>
-     * For a change to one shared file: also let this agent keep changing that file until it ends.
+     * Also let this agent do this without asking until it ends: keep changing the shared thing, or else use this action.
      * </pre>
      *
      * <code>bool for_agent = 4 [json_name = "forAgent"];</code>
@@ -498,6 +562,74 @@ public  final class DecideConnectorRequestRequest extends
     public Builder clearForAgent() {
       copyOnWrite();
       instance.clearForAgent();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The same for every agent of its project, and for those of every project. Only the user's device.
+     * </pre>
+     *
+     * <code>bool for_project = 5 [json_name = "forProject"];</code>
+     * @return The forProject.
+     */
+    @java.lang.Override
+    public boolean getForProject() {
+      return instance.getForProject();
+    }
+    /**
+     * <pre>
+     * The same for every agent of its project, and for those of every project. Only the user's device.
+     * </pre>
+     *
+     * <code>bool for_project = 5 [json_name = "forProject"];</code>
+     * @param value The forProject to set.
+     * @return This builder for chaining.
+     */
+    public Builder setForProject(boolean value) {
+      copyOnWrite();
+      instance.setForProject(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The same for every agent of its project, and for those of every project. Only the user's device.
+     * </pre>
+     *
+     * <code>bool for_project = 5 [json_name = "forProject"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearForProject() {
+      copyOnWrite();
+      instance.clearForProject();
+      return this;
+    }
+
+    /**
+     * <code>bool for_every_project = 6 [json_name = "forEveryProject"];</code>
+     * @return The forEveryProject.
+     */
+    @java.lang.Override
+    public boolean getForEveryProject() {
+      return instance.getForEveryProject();
+    }
+    /**
+     * <code>bool for_every_project = 6 [json_name = "forEveryProject"];</code>
+     * @param value The forEveryProject to set.
+     * @return This builder for chaining.
+     */
+    public Builder setForEveryProject(boolean value) {
+      copyOnWrite();
+      instance.setForEveryProject(value);
+      return this;
+    }
+    /**
+     * <code>bool for_every_project = 6 [json_name = "forEveryProject"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearForEveryProject() {
+      copyOnWrite();
+      instance.clearForEveryProject();
       return this;
     }
 
@@ -522,10 +654,12 @@ public  final class DecideConnectorRequestRequest extends
             "id_",
             "decline_",
             "forAgent_",
+            "forProject_",
+            "forEveryProject_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0007\u0004\u0007";
+              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0007\u0004\u0007\u0005\u0007\u0006\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

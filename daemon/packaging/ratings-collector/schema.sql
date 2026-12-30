@@ -10,6 +10,12 @@ CREATE TABLE IF NOT EXISTS evidence (
   cells         TEXT    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS evidence_day ON evidence (day);
+-- reports: replies a user reported as offensive from the Android app, the text and the UTC day only; 30 days.
+CREATE TABLE IF NOT EXISTS reports (
+  id   INTEGER PRIMARY KEY AUTOINCREMENT,
+  day  TEXT    NOT NULL,
+  text TEXT    NOT NULL
+);
 -- limits: today's posts per sender key (a salted hash of the address and the day); older days are deleted.
 CREATE TABLE IF NOT EXISTS limits (
   key TEXT    PRIMARY KEY,

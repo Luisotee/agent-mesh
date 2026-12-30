@@ -310,7 +310,7 @@ func (h *Host) serveWS(w http.ResponseWriter, r *http.Request) {
 					t.mu.Lock()
 					t.lastInput = time.Now()
 					if t.typed.submitted(v.Input.Data) {
-						t.lastSubmit = t.lastInput
+						t.submits = append(t.submits[max(0, len(t.submits)-submitsKept+1):], t.lastInput)
 					}
 					t.mu.Unlock()
 				}

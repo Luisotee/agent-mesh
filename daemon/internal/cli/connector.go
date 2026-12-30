@@ -32,6 +32,8 @@ var connectorWords = map[string][]string{
 	"finish":     {"id", "url"},
 	"approve":    {"id"},
 	"decline":    {"id"},
+	"allow":      {"service"},
+	"disallow":   {"id"},
 }
 
 // connectorArgs turns `mesh connector call gmail search_threads …` into the registry's command and flags, and reads a
@@ -226,6 +228,12 @@ func renderConnectors(m proto.Message, w io.Writer) {
 			fmt.Fprintf(w, "    no project may use it yet: `mesh connector access %s --project <repo or super project>` (or --other-projects)\n", a.Name)
 		}
 	}
+	if len(r.Allowed) > 0 {
+		fmt.Fprintln(w, "\nAllowed without asking (`mesh connector disallow <id>` takes one back):")
+	}
+	for _, p := range r.Allowed {
+		fmt.Fprintf(w, "  %s  %s\n", p.Id, allowedLine(p))
+	}
 	if r.ReplaceClaude {
 		fmt.Fprintln(w, "\nClaude agents start without Claude's own connectors for these services (`connectors.replace_claude`).")
 	}
@@ -360,8 +368,13 @@ func renderConnectorRequests(m proto.Message, w io.Writer) {
 		fmt.Fprintf(w, "%s  %s %s%s, asked by %s, until %s\n  why: %s\n  it waits since %s\n", q.Id, q.Service, q.Tool, asAccount(q.Account), q.AgentName,
 			q.ExpiresAt.AsTime().Local().Format("2 Jan 15:04"), q.Why, q.Reason)
 		fmt.Fprintf(w, "  %s\n", strings.ReplaceAll(strings.TrimRight(q.Preview, "\n"), "\n", "\n  "))
-		if q.OneFile {
-			fmt.Fprintln(w, "  (--for-agent also lets it keep changing this one file)")
+		switch {
+		case q.Record != nil:
+			fmt.Fprintln(w, "  (the user's to answer: approve turns the setting on and records it, decline keeps it off and is not asked again)")
+		case q.OneFile:
+			fmt.Fprintln(w, "  (--for-agent, --for-project or --for-every-project also lets it keep changing this one thing)")
+		default:
+			fmt.Fprintln(w, "  (--for-agent, --for-project or --for-every-project also lets it use this action without asking)")
 		}
 	}
 	fmt.Fprintln(w, "\n`mesh connector approve <id>` does it, once; `mesh connector decline <id>` drops it.")
@@ -376,6 +389,48 @@ func asAccount(account string) string {
 
 func renderConnectorDecision(m proto.Message, w io.Writer) {
 	fmt.Fprintln(w, m.(*v1.DecideConnectorRequestResponse).Note)
+}
+
+// allowedLine says one permission: whose it is, what it covers and where it came from.
+func allowedLine(p *v1.ConnectorPermission) string {
+	who := "every agent"
+	switch {
+	case p.AgentId != "":
+		who = "agent " + orDash(p.AgentName) + ", until it ends"
+	case p.ProjectId != "*":
+		who = p.Path
+	}
+	kind, id, _ := strings.Cut(p.Key, ":")
+	what := kind + " " + orDefaultStr(p.Title, id)
+	switch kind {
+	case "tool":
+		what = "the action " + id
+	case "service":
+		what = "everything in " + id
+	}
+	line := fmt.Sprintf("%s: %s%s, recorded by %s", who, what, asAccount(p.Account), orDash(p.By))
+	if t := p.CreatedAt; t != nil {
+		line += " on " + t.AsTime().Local().Format("2 Jan")
+	}
+	if p.Said != "" {
+		line += ", from “" + strings.Join(strings.Fields(p.Said), " ") + "”"
+	}
+	return line
+}
+
+func orDefaultStr(s, or string) string {
+	if s == "" {
+		return or
+	}
+	return s
+}
+
+func renderConnectorAllow(m proto.Message, w io.Writer) {
+	fmt.Fprintln(w, m.(*v1.AllowConnectorResponse).Note)
+}
+
+func renderConnectorDisallow(m proto.Message, w io.Writer) {
+	fmt.Fprintln(w, m.(*v1.DisallowConnectorResponse).Note)
 }
 
 // connectorNotice says beside a service's answer what it is, off stdout so that stays the answer alone.

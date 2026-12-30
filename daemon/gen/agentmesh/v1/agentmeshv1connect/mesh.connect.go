@@ -493,6 +493,12 @@ const (
 	// MeshServiceSetConnectorAccessProcedure is the fully-qualified name of the MeshService's
 	// SetConnectorAccess RPC.
 	MeshServiceSetConnectorAccessProcedure = "/agentmesh.v1.MeshService/SetConnectorAccess"
+	// MeshServiceAllowConnectorProcedure is the fully-qualified name of the MeshService's
+	// AllowConnector RPC.
+	MeshServiceAllowConnectorProcedure = "/agentmesh.v1.MeshService/AllowConnector"
+	// MeshServiceDisallowConnectorProcedure is the fully-qualified name of the MeshService's
+	// DisallowConnector RPC.
+	MeshServiceDisallowConnectorProcedure = "/agentmesh.v1.MeshService/DisallowConnector"
 	// MeshServiceListConnectorToolsProcedure is the fully-qualified name of the MeshService's
 	// ListConnectorTools RPC.
 	MeshServiceListConnectorToolsProcedure = "/agentmesh.v1.MeshService/ListConnectorTools"
@@ -1166,6 +1172,11 @@ type MeshServiceClient interface {
 	RenameConnectorAccount(context.Context, *connect.Request[v1.RenameConnectorAccountRequest]) (*connect.Response[v1.RenameConnectorAccountResponse], error)
 	// Say which projects' agents may use an account, and what they may do as it. Only the user's device.
 	SetConnectorAccess(context.Context, *connect.Request[v1.SetConnectorAccessRequest]) (*connect.Response[v1.SetConnectorAccessResponse], error)
+	// Record that agents may do something in a connected service without asking. The user's device; or an agent the user
+	// said it to in its chat, quoting them (`--said`), when `connectors.agents_record` is on.
+	AllowConnector(context.Context, *connect.Request[v1.AllowConnectorRequest]) (*connect.Response[v1.AllowConnectorResponse], error)
+	// Take a permission back. The user's device any one; an agent only what it recorded itself.
+	DisallowConnector(context.Context, *connect.Request[v1.DisallowConnectorRequest]) (*connect.Response[v1.DisallowConnectorResponse], error)
 	// A connected service's tools: one line each, or one in full.
 	ListConnectorTools(context.Context, *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error)
 	// Call a tool of a connected service. Reading, and changing what only the user sees, runs at once; sending, sharing,
@@ -2405,6 +2416,18 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("SetConnectorAccess")),
 			connect.WithClientOptions(opts...),
 		),
+		allowConnector: connect.NewClient[v1.AllowConnectorRequest, v1.AllowConnectorResponse](
+			httpClient,
+			baseURL+MeshServiceAllowConnectorProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("AllowConnector")),
+			connect.WithClientOptions(opts...),
+		),
+		disallowConnector: connect.NewClient[v1.DisallowConnectorRequest, v1.DisallowConnectorResponse](
+			httpClient,
+			baseURL+MeshServiceDisallowConnectorProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DisallowConnector")),
+			connect.WithClientOptions(opts...),
+		),
 		listConnectorTools: connect.NewClient[v1.ListConnectorToolsRequest, v1.ListConnectorToolsResponse](
 			httpClient,
 			baseURL+MeshServiceListConnectorToolsProcedure,
@@ -2906,6 +2929,8 @@ type meshServiceClient struct {
 	disconnectConnector    *connect.Client[v1.DisconnectConnectorRequest, v1.DisconnectConnectorResponse]
 	renameConnectorAccount *connect.Client[v1.RenameConnectorAccountRequest, v1.RenameConnectorAccountResponse]
 	setConnectorAccess     *connect.Client[v1.SetConnectorAccessRequest, v1.SetConnectorAccessResponse]
+	allowConnector         *connect.Client[v1.AllowConnectorRequest, v1.AllowConnectorResponse]
+	disallowConnector      *connect.Client[v1.DisallowConnectorRequest, v1.DisallowConnectorResponse]
 	listConnectorTools     *connect.Client[v1.ListConnectorToolsRequest, v1.ListConnectorToolsResponse]
 	callConnector          *connect.Client[v1.CallConnectorRequest, v1.CallConnectorResponse]
 	listConnectorRequests  *connect.Client[v1.ListConnectorRequestsRequest, v1.ListConnectorRequestsResponse]
@@ -3851,6 +3876,16 @@ func (c *meshServiceClient) SetConnectorAccess(ctx context.Context, req *connect
 	return c.setConnectorAccess.CallUnary(ctx, req)
 }
 
+// AllowConnector calls agentmesh.v1.MeshService.AllowConnector.
+func (c *meshServiceClient) AllowConnector(ctx context.Context, req *connect.Request[v1.AllowConnectorRequest]) (*connect.Response[v1.AllowConnectorResponse], error) {
+	return c.allowConnector.CallUnary(ctx, req)
+}
+
+// DisallowConnector calls agentmesh.v1.MeshService.DisallowConnector.
+func (c *meshServiceClient) DisallowConnector(ctx context.Context, req *connect.Request[v1.DisallowConnectorRequest]) (*connect.Response[v1.DisallowConnectorResponse], error) {
+	return c.disallowConnector.CallUnary(ctx, req)
+}
+
 // ListConnectorTools calls agentmesh.v1.MeshService.ListConnectorTools.
 func (c *meshServiceClient) ListConnectorTools(ctx context.Context, req *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error) {
 	return c.listConnectorTools.CallUnary(ctx, req)
@@ -4651,6 +4686,11 @@ type MeshServiceHandler interface {
 	RenameConnectorAccount(context.Context, *connect.Request[v1.RenameConnectorAccountRequest]) (*connect.Response[v1.RenameConnectorAccountResponse], error)
 	// Say which projects' agents may use an account, and what they may do as it. Only the user's device.
 	SetConnectorAccess(context.Context, *connect.Request[v1.SetConnectorAccessRequest]) (*connect.Response[v1.SetConnectorAccessResponse], error)
+	// Record that agents may do something in a connected service without asking. The user's device; or an agent the user
+	// said it to in its chat, quoting them (`--said`), when `connectors.agents_record` is on.
+	AllowConnector(context.Context, *connect.Request[v1.AllowConnectorRequest]) (*connect.Response[v1.AllowConnectorResponse], error)
+	// Take a permission back. The user's device any one; an agent only what it recorded itself.
+	DisallowConnector(context.Context, *connect.Request[v1.DisallowConnectorRequest]) (*connect.Response[v1.DisallowConnectorResponse], error)
 	// A connected service's tools: one line each, or one in full.
 	ListConnectorTools(context.Context, *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error)
 	// Call a tool of a connected service. Reading, and changing what only the user sees, runs at once; sending, sharing,
@@ -5886,6 +5926,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("SetConnectorAccess")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceAllowConnectorHandler := connect.NewUnaryHandler(
+		MeshServiceAllowConnectorProcedure,
+		svc.AllowConnector,
+		connect.WithSchema(meshServiceMethods.ByName("AllowConnector")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDisallowConnectorHandler := connect.NewUnaryHandler(
+		MeshServiceDisallowConnectorProcedure,
+		svc.DisallowConnector,
+		connect.WithSchema(meshServiceMethods.ByName("DisallowConnector")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceListConnectorToolsHandler := connect.NewUnaryHandler(
 		MeshServiceListConnectorToolsProcedure,
 		svc.ListConnectorTools,
@@ -6562,6 +6614,10 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceRenameConnectorAccountHandler.ServeHTTP(w, r)
 		case MeshServiceSetConnectorAccessProcedure:
 			meshServiceSetConnectorAccessHandler.ServeHTTP(w, r)
+		case MeshServiceAllowConnectorProcedure:
+			meshServiceAllowConnectorHandler.ServeHTTP(w, r)
+		case MeshServiceDisallowConnectorProcedure:
+			meshServiceDisallowConnectorHandler.ServeHTTP(w, r)
 		case MeshServiceListConnectorToolsProcedure:
 			meshServiceListConnectorToolsHandler.ServeHTTP(w, r)
 		case MeshServiceCallConnectorProcedure:
@@ -7387,6 +7443,14 @@ func (UnimplementedMeshServiceHandler) RenameConnectorAccount(context.Context, *
 
 func (UnimplementedMeshServiceHandler) SetConnectorAccess(context.Context, *connect.Request[v1.SetConnectorAccessRequest]) (*connect.Response[v1.SetConnectorAccessResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetConnectorAccess is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) AllowConnector(context.Context, *connect.Request[v1.AllowConnectorRequest]) (*connect.Response[v1.AllowConnectorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.AllowConnector is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DisallowConnector(context.Context, *connect.Request[v1.DisallowConnectorRequest]) (*connect.Response[v1.DisallowConnectorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DisallowConnector is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ListConnectorTools(context.Context, *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error) {

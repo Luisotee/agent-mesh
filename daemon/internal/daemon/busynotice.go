@@ -253,6 +253,7 @@ func (d *Daemon) tryBusyNoticeOpenCode(ctx context.Context, a *v1.Agent, msgs []
 	if line == "" {
 		return
 	}
+	d.noteTyped(ctx, a.Id, line)
 	if _, err := opencode.SendControl(ctx, d.agentEnv(a, ""), opencode.ControlCommand{Op: "steer", Text: line}); err != nil {
 		if errors.Is(err, opencode.ErrControlNotReady) {
 			d.releaseBusyNotice(a.Id, claimed)

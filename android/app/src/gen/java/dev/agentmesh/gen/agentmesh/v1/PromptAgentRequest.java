@@ -255,6 +255,44 @@ public  final class PromptAgentRequest extends
     sendNow_ = false;
   }
 
+  public static final int COMPOSED_FIELD_NUMBER = 5;
+  private boolean composed_;
+  /**
+   * <pre>
+   * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+   * </pre>
+   *
+   * <code>bool composed = 5 [json_name = "composed"];</code>
+   * @return The composed.
+   */
+  @java.lang.Override
+  public boolean getComposed() {
+    return composed_;
+  }
+  /**
+   * <pre>
+   * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+   * </pre>
+   *
+   * <code>bool composed = 5 [json_name = "composed"];</code>
+   * @param value The composed to set.
+   */
+  private void setComposed(boolean value) {
+    
+    composed_ = value;
+  }
+  /**
+   * <pre>
+   * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+   * </pre>
+   *
+   * <code>bool composed = 5 [json_name = "composed"];</code>
+   */
+  private void clearComposed() {
+
+    composed_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.PromptAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -594,6 +632,46 @@ public  final class PromptAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+     * </pre>
+     *
+     * <code>bool composed = 5 [json_name = "composed"];</code>
+     * @return The composed.
+     */
+    @java.lang.Override
+    public boolean getComposed() {
+      return instance.getComposed();
+    }
+    /**
+     * <pre>
+     * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+     * </pre>
+     *
+     * <code>bool composed = 5 [json_name = "composed"];</code>
+     * @param value The composed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setComposed(boolean value) {
+      copyOnWrite();
+      instance.setComposed(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+     * </pre>
+     *
+     * <code>bool composed = 5 [json_name = "composed"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearComposed() {
+      copyOnWrite();
+      instance.clearComposed();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.PromptAgentRequest)
   }
   @java.lang.Override
@@ -615,10 +693,11 @@ public  final class PromptAgentRequest extends
             "agent_",
             "text_",
             "sendNow_",
+            "composed_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0007";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0007\u0005\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -35,6 +35,38 @@ const (
 	setupFile = "SETUP.md"
 )
 
+func isHello(m *v1.Message) bool {
+	return m.From.GetId() == meshActor.Id && m.Type == v1.MessageType_MESSAGE_TYPE_TASK && m.Body == setupHello
+}
+
+// dropHello marks the greeting task read once the user has written, and returns its id: a process that starts later (a
+// model that takes over at a limit) would be told they wrote nothing, and leave what they asked unanswered.
+func dropHello(tx *store.Tx, a *v1.Agent) (string, error) {
+	unread, err := tx.Inbox(a.Id, false)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(unread, isHello)
+	if i < 0 {
+		return "", nil
+	}
+	agents, err := tx.ListAgents(a.RunId) // a lead moved to another CLI is another agent
+	if err != nil {
+		return "", err
+	}
+	if !slices.ContainsFunc(agents, func(b *v1.Agent) bool {
+		return len(sentOf(tx.Reader, b.Id)) > 0 || !lastWord(tx.Reader, b.Id).IsZero()
+	}) {
+		return "", nil
+	}
+	m := unread[i]
+	m.ReadAt = tsOf(tx.Now())
+	if m.DeliveredAt == nil {
+		m.DeliveredAt = m.ReadAt
+	}
+	return m.Id, tx.PutMessage(m)
+}
+
 // meshTaskCtxKey marks a spawn whose task is the mesh's own, not the words of whoever asked for the agent.
 type meshTaskCtxKey struct{}
 

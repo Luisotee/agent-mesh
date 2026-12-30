@@ -301,6 +301,16 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 		}
 	}
 	if rg == nil {
+		if slices.ContainsFunc(msgs, isHello) {
+			var dropped string
+			if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) (err error) {
+				dropped, err = dropHello(tx, a)
+				return err
+			}); err != nil {
+				return err
+			}
+			msgs = slices.DeleteFunc(msgs, func(m *v1.Message) bool { return m.Id == dropped })
+		}
 		msgs = ringable(msgs)
 	}
 	// The user's own queued prompts go before the doorbells, when no doorbell is in flight: the user is watching, and
@@ -949,6 +959,7 @@ func (d *Daemon) deliverNative(ctx context.Context, a *v1.Agent, text string) (b
 	if err != nil {
 		return false, ""
 	}
+	d.noteTyped(ctx, a.Id, text)
 	res, err := ad.DeliverNative(ctx, connect.NewRequest(&adapterv1.DeliverNativeRequest{AgentId: a.Id, Pid: term.Pid,
 		PidStartTicks: term.PidStartTicks, Cwd: a.Worktree, Env: d.agentEnv(a, ""), Text: text}))
 	if err != nil {
@@ -1162,6 +1173,7 @@ func (d *Daemon) typeLine(ctx context.Context, terminalID, line string) error {
 // typeLineConfirmed is typeLine followed by confirmSubmitted: the line's Enter counts only when the box no longer holds
 // the line, and is pressed again while it does (errNotSubmitted when it never goes).
 func (d *Daemon) typeLineConfirmed(ctx context.Context, a *v1.Agent, line string) error {
+	d.noteTyped(ctx, a.Id, line)
 	if err := d.typeLine(ctx, a.TerminalId, line); err != nil {
 		return err
 	}

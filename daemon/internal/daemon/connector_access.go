@@ -43,6 +43,8 @@ type connSnap struct {
 	accounts   []*v1.ConnectorAccount
 	access     []*v1.ConnectorAccess
 	replace    bool // `connectors.replace_claude`
+	// What the user lets the agents of projects do without asking; one agent's permissions are on its host.
+	allowed []*v1.ConnectorPermission
 }
 
 // old reports a home too old for several accounts: what it has connected is one account per service, for every project.
@@ -159,6 +161,10 @@ func (d *Daemon) homeSnap(r store.Reader, hostID string) (*connSnap, error) {
 			Services: c.Services, ReadOnly: c.ReadOnly, SendMail: c.SendMail, Here: c.Project == projectID(hostID, c.Path)})
 	}
 	s.connectors = servicesOf(s.accounts)
+	if s.allowed, err = r.ConnectorPermissions(); err != nil {
+		return nil, err
+	}
+	s.allowed = slices.DeleteFunc(s.allowed, func(p *v1.ConnectorPermission) bool { return p.AgentId != "" })
 	return s, nil
 }
 

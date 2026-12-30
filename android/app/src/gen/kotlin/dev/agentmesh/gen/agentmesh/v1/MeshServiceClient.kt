@@ -2852,6 +2852,37 @@ public class MeshServiceClient(
 
 
   /**
+   *  Record that agents may do something in a connected service without asking. The user's device; or an agent the user
+   *  said it to in its chat, quoting them (`--said`), when `connectors.agents_record` is on.
+   */
+  override suspend fun allowConnector(request: AllowConnectorRequest, headers: Headers): ResponseMessage<AllowConnectorResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/AllowConnector",
+      dev.agentmesh.gen.agentmesh.v1.AllowConnectorRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.AllowConnectorResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Take a permission back. The user's device any one; an agent only what it recorded itself.
+   */
+  override suspend fun disallowConnector(request: DisallowConnectorRequest, headers: Headers): ResponseMessage<DisallowConnectorResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DisallowConnector",
+      dev.agentmesh.gen.agentmesh.v1.DisallowConnectorRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DisallowConnectorResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  A connected service's tools: one line each, or one in full.
    */
   override suspend fun listConnectorTools(request: ListConnectorToolsRequest, headers: Headers): ResponseMessage<ListConnectorToolsResponse> = client.unary(

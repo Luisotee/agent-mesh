@@ -6,7 +6,7 @@ Served at `https://agent-mesh.luisotee.com/privacy`, the URL the Play listing na
 
 **agent-mesh: privacy policy**
 
-Last updated: 2026-12-25
+Last updated: 2026-12-29
 
 agent-mesh is an open-source tool for running AI coding agents on your own computer. The Android app and the browser client are clients for a host you run. This policy describes the website agent-mesh.luisotee.com, the browser client, the app and the relay that can carry their connection.
 
@@ -22,7 +22,7 @@ agent-mesh is an open-source tool for running AI coding agents on your own compu
 
 **What stays on your device.** The tokens that let the app reach your paired hosts, and any relay token, are sealed with a key in the Android Keystore; they are not stored in the clear and are never sent anywhere except to the host or relay they are for. Your list of hosts and your preferences are stored on the device. Uninstalling the app removes them.
 
-**What the app and the browser client send, and to whom.** They talk only to the hosts you pair them with: the app directly over TLS with the host's certificate pinned, or through the agent-mesh relay when a host has no open port; the hosted browser client through the relay. Messages you send, attachments, voice messages, recordings, terminal input and the state the app shows all travel between your device and your host, encrypted. The developer does not operate a service that receives, stores or reads them, and has no copy.
+**What the app and the browser client send, and to whom.** They talk only to the hosts you pair them with: the app directly over TLS with the host's certificate pinned, or through the agent-mesh relay when a host has no open port; the hosted browser client through the relay. Messages you send, attachments, voice messages, recordings, terminal input and the state the app shows all travel between your device and your host, encrypted. The developer does not operate a service that receives, stores or reads them, and has no copy, except a reply you choose to report (below).
 
 **The relay.** The public relay is a transport for a host you paired: it forwards an end-to-end encrypted stream and keeps pairing requests in memory only, where they expire in minutes. It can see the source address, the host's id, when a connection opened and closed and how many bytes crossed. It keeps no database and no accounts. Its logs hold only what operating it needs, briefly.
 
@@ -30,6 +30,8 @@ agent-mesh is an open-source tool for running AI coding agents on your own compu
 
 **Bug reports.** The agent-mesh daemon (not this app) can file bug reports about agent-mesh itself on GitHub, and, with the same switch, an agent's request for a feature it had to work around. That is off unless the host's owner turns it on, it posts under the owner's own GitHub login, and the daemon redacts likely secrets, paths, names and addresses before posting. The app does not send bug reports or feature requests.
 
-**Children.** The app is a developer tool, not directed at children, and collects no data from anyone.
+**Reporting a reply.** In the Android app you can report an agent's reply as offensive (hold the reply, then Report this reply). The app shows the exact text first, which you can edit, and sends only that text, with no project, host, device or account beside it, to a small collector the developer runs on Cloudflare. It keeps the text and the day it came for 30 days, then deletes it; only the maintainer reads it. To limit abuse it counts posts per day under a salted hash of your address, not the address itself. Nothing is sent unless you press Send report.
+
+**Children.** The app is a developer tool, not directed at children, and collects no data from anyone, except a reply someone chooses to report.
 
 **Changes and contact.** A change to this policy is published at this address. Questions: the maintainer's contact in the Play listing, or the repository, https://github.com/Luisotee/agent-mesh.

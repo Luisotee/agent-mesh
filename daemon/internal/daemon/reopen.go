@@ -136,6 +136,11 @@ func (d *Daemon) tierChainForBand(r store.Reader, kind, tier string, catKind rou
 	}
 	ranked, notes := d.rankedCandidates(context.Background(), r, job, kind, "", ln)
 	if len(ranked) == 0 {
+		// What the user answered about training rules them all out: that answer, in words, not a reason per model.
+		if d.trainingMode(r) == "avoid" && slices.ContainsFunc(notes, func(n string) bool { return strings.Contains(n, "`models.training`") }) {
+			return nil, "", nil, invalid("you chose that models that may train on prompts must not see your code, and %s has no other model ready here. "+
+				"Sign in to a plan, or set \"Models that train on prompts\" to accept in Settings (`models.training`; `mesh route` says why each model is left out)", kind)
+		}
 		return nil, "", nil, invalid("no catalog model for %s %s can run (%s): name a model, or set tiers.%s.%s.model", kind, tier, strings.Join(notes, "; "), kind, tier)
 	}
 	efforts := map[string]string{}
