@@ -13,6 +13,9 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"github.com/Luisotee/agent-mesh/daemon/internal/shellmatch"
@@ -36,9 +39,32 @@ import (
 // read as a command left running and hold the nudge for the grace; the walk is of the whole tree under the terminal's process,
 // as a wrapper may stand between it and OpenCode). A job it detached with `&`, `nohup` or `setsid` has no shell to see: it is no longer under the
 // agent, as it is not for Claude. Read from the source and the docs of OpenCode's dev branch, not seen on a live agent: the
-// bash tool of the 1.19.6 installed here has no `background` argument yet, so the check finds nothing there. agy is not
-// covered: nothing of how it runs a command could be read without running it (daemon/CLAUDE.md: never a real agy).
+// bash tool of the 1.19.6 installed here has no `background` argument yet, so the check finds nothing there.
 
+// A Codex agent's `exec_command` (unified exec) spawns `<shell> -lc|-c <command>` under its own process (`Shell.derive_exec_args`,
+// codex-rs/core/src/shell.rs of openai/codex; its tests spawn `bash -lc`), in a PTY when the tool call asks for one, and a command
+// still running past `yield_time_ms` keeps running under a session id the agent polls with `write_stdin`: that shell outlives the
+// turn as OpenCode's does, through whatever sandbox wrapper stands between. A single simple command (`sleep 100`) is exec-optimized
+// by bash into the bare command, shell gone; on the PTY that command still sits, so what is on a child PTY counts too (see
+// ptyCommand). Read from Codex's source, not seen live: no `codex` is installed on the writing host.
+//
+// A Grok Build agent (the `cursor` kind, binary `grok`) runs `run_terminal_command` as `<shell> -lc <command>` piped (its
+// LocalTerminalRunner; the streaming runner uses `-c`), and a background one (`background: true`, or a foreground command past its
+// block budget) as an ACP terminal whose command string is `<shell> -lc '<command>'` (shlex-quoted) under the streaming runner's
+// `<shell> -c` (xai-grok-shell-terminal, xai-org/grok-build). What keeps a plain shellCommand walk from reading it: the grok process
+// always carries its agent-host supervisor, a persistent `/bin/sh -c <script> grok-agent-host-supervisor …` direct child (seen live
+// on grok 2.0.31 in the `ps` of a running grok agent) whose subtree holds the node agent-host (`xai-grok-agent-host.cjs`, which runs
+// the session's tools and MCP servers) and a socket watcher. Only shells outside the supervisor subtree count: direct children of
+// grok itself (its own terminals) and what runs under the node agent-host. A bare simple command exec-optimizes the shell away and,
+// the terminal being piped (no PTY), is then missed, as OpenCode's are. Its monitor tool spawns the same way.
+//
+// A Copilot agent's bash tool runs each command in an interactive PTY bash session: `mode: "async"` (and a sync command still running
+// past its initial wait) keeps the session under a shellId the agent drives with read_bash/write_bash/stop_bash, and a completion
+// wakes it (GitHub's copilot-cli issues and tool docs). The session's shell stays in the tree after its command ends, kept for a
+// follow-up write, so the shell alone is not work: its command's processes are its children, and a child-PTY shell with a child is
+// running (ptyCommand). Read from those issues and docs, not seen live: this host's Copilot policy denied every model, and an idle
+// Copilot TUI seen here has no shell children at all.
+//
 // backgroundGrace is how long a background command is let run, from the agent's last activity, before the agent
 // is nudged about it. A variable for tests.
 var backgroundGrace = 30 * time.Minute
@@ -178,9 +204,154 @@ func agyCommand(table []proc.Info, pid int) (string, bool) {
 	return "", false
 }
 
+// shellOrPTYCommand is the command line of a background command of a Codex or Copilot agent: a command shell under
+// pid if there is one (Codex's unified-exec `<shell> -lc|-c <command>`, through any sandbox wrapper between; a
+// Copilot Windows PowerShell), else what runs on a PTY of its own under it (the bare command bash exec-optimized a
+// single simple Codex command into, on its exec session's PTY; the running command of a Copilot interactive session).
+func shellOrPTYCommand(table []proc.Info, pid int) (string, bool) {
+	if cmd, ok := shellCommand(table, pid); ok {
+		return cmd, true
+	}
+	return ptyCommand(table, pid)
+}
+
+// ptyCommand is the command line of the first thing running on a PTY of its own under pid: a non-shell process there
+// (a command bash exec-optimized into, on a Codex exec session's PTY), or the child of a shell there (the command an
+// interactive session shell is running). A shell there with no child sits at its prompt. On Windows (TTY == 0) there
+// is no PTY to tell by, as for agyCommand.
+func ptyCommand(table []proc.Info, pid int) (string, bool) {
+	byPID := map[int]proc.Info{}
+	children := map[int][]proc.Info{}
+	for _, p := range table {
+		byPID[p.PID] = p
+		children[p.PPID] = append(children[p.PPID], p)
+	}
+	root, ok := byPID[pid]
+	if !ok || root.TTY == 0 {
+		return "", false
+	}
+	for _, id := range proc.Tree(pid, table) {
+		if id == pid {
+			continue
+		}
+		p := byPID[id]
+		if p.TTY == 0 || p.TTY == root.TTY {
+			continue
+		}
+		if isShellArgv(p.Argv) {
+			if kids := children[p.PID]; len(kids) > 0 {
+				return strings.TrimSpace(strings.Join(kids[0].Argv, " ")), true
+			}
+			continue // a session shell at its prompt: nothing of the agent's runs
+		}
+		return strings.TrimSpace(strings.Join(p.Argv, " ")), true
+	}
+	return "", false
+}
+
+// isShellArgv reports whether argv runs a shell (any of the shells shellCommand reads, and cmd).
+func isShellArgv(argv []string) bool {
+	if len(argv) == 0 {
+		return false
+	}
+	switch shellmatch.CommandName(argv[0]) {
+	case "bash", "sh", "zsh", "dash", "fish", "ksh", "pwsh", "powershell", "cmd":
+		return true
+	}
+	return false
+}
+
+// grokCommand is the command line of a background command running under a Grok Build agent. Its terminals run under
+// grok itself or under the node agent-host in the supervisor's subtree, and both are read; the supervisor shell and
+// its socket watcher are not (see the file's head). The command it shows is the agent's own, unwrapped from the
+// `<shell> -lc '<command>'` a background terminal wraps it in.
+func grokCommand(table []proc.Info, pid int) (string, bool) {
+	byPID := map[int]proc.Info{}
+	for _, p := range table {
+		byPID[p.PID] = p
+	}
+	root, ok := byPID[pid]
+	if !ok {
+		return "", false
+	}
+	sub := []proc.Info{root}
+	inSub := map[int]bool{pid: true}
+	addTree := func(treePid int, reparent bool) {
+		for _, id := range proc.Tree(treePid, table) {
+			if inSub[id] {
+				continue
+			}
+			p := byPID[id]
+			if reparent && id == treePid {
+				p.PPID = pid // the node agent-host, read as grok's own child here
+			}
+			sub = append(sub, p)
+			inSub[id] = true
+		}
+	}
+	for _, p := range table {
+		if p.PPID != pid {
+			continue
+		}
+		if grokSupervisor(p) {
+			for _, id := range proc.Tree(p.PID, table) {
+				if argvHas(byPID[id].Argv, "xai-grok-agent-host") {
+					addTree(id, true)
+				}
+			}
+			continue
+		}
+		addTree(p.PID, false)
+	}
+	cmd, ok := shellCommand(sub, pid)
+	if !ok {
+		return "", false
+	}
+	return grokUnwrapped(cmd), true
+}
+
+// grokSupervisor reports whether p is grok's agent-host supervisor shell: the `/bin/sh -c <script>
+// grok-agent-host-supervisor <socket> …` it keeps for the session's life (seen live on grok 2.0.31).
+func grokSupervisor(p proc.Info) bool {
+	return argvHas(p.Argv, "grok-agent-host-supervisor")
+}
+
+// argvHas reports whether some element of argv contains part.
+func argvHas(argv []string, part string) bool {
+	for _, a := range argv {
+		if strings.Contains(a, part) {
+			return true
+		}
+	}
+	return false
+}
+
+// grokUnwrapped takes grok's background wrapping (`<shell> -lc '<command>'`, the whole command shlex-quoted) off a
+// command line shellCommand read, leaving the command as the agent wrote it. Anything else is left as it is.
+func grokUnwrapped(cmd string) string {
+	i := strings.Index(cmd, " -lc ")
+	if i <= 0 {
+		return cmd
+	}
+	rest := strings.TrimSpace(cmd[i+len(" -lc "):])
+	if rest == "" {
+		return cmd
+	}
+	if rest[0] == '\'' || rest[0] == '"' {
+		if word := strings.TrimSpace(unquoteFirst(rest)); word != "" {
+			return word
+		}
+	}
+	return rest
+}
+
 // hasBackgroundShape reports whether the daemon can read background commands off the process table of an agent of this kind.
 func hasBackgroundShape(kind string) bool {
-	return kind == claude.Kind || kind == opencode.Kind || kind == agy.Kind
+	switch kind {
+	case claude.Kind, opencode.Kind, agy.Kind, codex.Kind, cursor.Kind, copilot.Kind:
+		return true
+	}
+	return false
 }
 
 // evalLine is what a snapshot shell evaluates: the quoted text after its `eval`, with the quotes taken off.
@@ -234,13 +405,13 @@ func unquoteFirst(s string) string {
 	return b.String()
 }
 
-// backgroundWork reports whether a Claude or OpenCode agent has a background command running.
+// backgroundWork reports whether an agent has a background command running, as far as its kind's shape can be read.
 func (d *Daemon) backgroundWork(ctx context.Context, a *v1.Agent) bool {
 	_, ok := d.backgroundCommandOf(ctx, a)
 	return ok
 }
 
-// backgroundCommandOf is the command line of the background command a Claude or OpenCode agent has running, and whether it has one.
+// backgroundCommandOf is the command line of the background command an agent has running, and whether it has one.
 // It reads the terminals and the process table now: the accountability pass asks it.
 func (d *Daemon) backgroundCommandOf(ctx context.Context, a *v1.Agent) (string, bool) {
 	if !hasBackgroundShape(a.Kind) || a.TerminalId == "" || d.rt.term == nil {
@@ -254,7 +425,7 @@ func (d *Daemon) backgroundCommandOf(ctx context.Context, a *v1.Agent) (string, 
 }
 
 // commandsUnder is what runs under an agent's process now, foreground or background, as far as the process table tells: every
-// command of a Claude agent, and the first command shell of another CLI's. Each is cut to a line's length.
+// command of a Claude agent, and the first command of another CLI's, read each kind's own way. Each is cut to a line's length.
 func (d *Daemon) commandsUnder(ctx context.Context, a *v1.Agent) []string {
 	snap, ok := d.readProcs(ctx)
 	if !ok {
@@ -267,7 +438,7 @@ func (d *Daemon) commandsUnder(ctx context.Context, a *v1.Agent) []string {
 	var cmds []string
 	if a.Kind == claude.Kind {
 		cmds = claudeCommands(snap.table, pid)
-	} else if cmd, ok := shellCommand(snap.table, pid); ok {
+	} else if cmd, ok := backgroundShellOf(a.Kind, snap.table, pid); ok {
 		cmds = []string{cmd}
 	}
 	for i, cmd := range cmds {
@@ -309,13 +480,24 @@ func (s procSnapshot) backgroundCommand(a *v1.Agent) (string, bool) {
 	if pid <= 0 {
 		return "", false
 	}
-	switch a.Kind {
-	case opencode.Kind:
-		return shellCommand(s.table, pid)
-	case agy.Kind:
-		return agyCommand(s.table, pid)
-	default:
+	if a.Kind == claude.Kind {
 		return backgroundCommand(s.table, pid)
+	}
+	return backgroundShellOf(a.Kind, s.table, pid)
+}
+
+// backgroundShellOf is the command line of a background command of an agent of this kind, read the kind's own way
+// (Claude's snapshot shells are backgroundCommand's, above).
+func backgroundShellOf(kind string, table []proc.Info, pid int) (string, bool) {
+	switch kind {
+	case agy.Kind:
+		return agyCommand(table, pid)
+	case codex.Kind, copilot.Kind:
+		return shellOrPTYCommand(table, pid)
+	case cursor.Kind:
+		return grokCommand(table, pid)
+	default:
+		return shellCommand(table, pid)
 	}
 }
 
