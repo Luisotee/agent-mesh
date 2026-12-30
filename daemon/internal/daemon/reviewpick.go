@@ -107,8 +107,9 @@ func (d *Daemon) reviewAuthor(ctx context.Context, r store.Reader, actor *v1.Act
 // reviewerModel is the model a reviewer of the kind starts on at the tier: the spawn's own walk of the tier's chain
 // (pickChain, then holds and reserves, firstFree), without the models `skip` names. "" when none can be told (no
 // tier, a tier the kind lacks, or every model skipped).
-// The bool reports the chain itself unusable (pickChain refused it, e.g. every model filtered out): a slot
-// must fall through to its next entry then, not spawn the CLI's default model on an empty pick.
+// The bool reports the chain itself unusable (pickChain refused it, every model filtered out or skipped, or
+// nothing of it launchable): a slot must fall through to its next entry then, never an empty pick a spawn
+// would run on the CLI's default model, which no hold or reserve check ever sees.
 // ln presets the mode's band and the pace on the computed tier chain (a zero lean leaves the rank to the
 // host's, as in rankedCandidates).
 func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job string, skip func(model string) bool, ln lean) (string, bool) {
@@ -132,7 +133,9 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 		chain = kept
 	}
 	if len(chain) == 0 {
-		return "", false
+		// Nothing left to walk (expanded away, refused, or skipped): unusable, never an empty pick a
+		// spawn would run on the CLI's own default model.
+		return "", true
 	}
 	pace := d.resolvePace(r, ln.pace)
 	if routing.CostFirst(pace) {

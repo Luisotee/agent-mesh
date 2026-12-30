@@ -740,16 +740,19 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			}
 			// limitOnKind is limitedOn for a bare kind entry, which names no model: every model of the kind's tier
 			// chain is tried, so a kind whose models are all held at a limit queues the round like a kind:model entry
-			// does, instead of leaving the slot unpicked (refused, or handed to an entry below it).
+			// does, instead of leaving the slot unpicked (refused, or handed to an entry below it). The chain is the
+			// pick's own (pickChainEfforts: the run's band, the review order, the acceptance rules, the repo's
+			// free-model rule), minus the Go models the host doesn't allow, so a model the slot may never run is
+			// never waited for.
 			limitOnKind := func(k string) {
 				if k == "" {
 					return
 				}
-				chain, _, _, err := d.tierChainFor(r, k, tier, routing.Review)
+				chain, _, _, err := d.pickChainEfforts(r, top, off, k, tier, true, revJob, ln, routing.Review)
 				if err != nil {
 					return
 				}
-				for _, m := range d.expandChain(k, chain) {
+				for _, m := range d.allowGoChain(r, chain) {
 					if m != "" && m != opencode.FreeFamily {
 						limitedOn(k, m)
 					}
@@ -1062,6 +1065,23 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		}
 		// Every earlier reviewer on a model in its peak window: the slots fill again, off peak where they can.
 		allPeak := !slices.ContainsFunc(earlier, func(ep reviewerPick) bool { return !d.peakOf(r, ep.Kind, ep.Model).ok() })
+		// reused asks an earlier reviewer again, or a fresh pick of its kind when the earlier model is held at a
+		// limit on every account: asking the held model again would only have it hit the limit, and the slot is
+		// not lost while another model of the kind can start. When nothing of the kind can start either, the
+		// round goes on without it — and with nobody left of the earlier round, the slots fill again below,
+		// where the patient and limit waits queue the round for the reset. A kind-level available() would pass
+		// a held model on another account and never see it.
+		reused := func(ep reviewerPick) {
+			if ep.Model == "" || d.modelHeldOnAll(r, ep.Kind, ep.Model, d.now()).IsZero() {
+				add(ep)
+				return
+			}
+			if p, ok := d.resolvePickBand(r, ep.Kind, tier, top, off, revJob, taken, author, ln); ok && add(p) {
+				notes = append(notes, fmt.Sprintf("%s is on %s, held at its usage limit: %s takes its place", ep.Kind, ep.Model, routePickName(p.Kind, p.Model)))
+				return
+			}
+			notes = append(notes, fmt.Sprintf("%s is on %s, held at its usage limit: not asked again", ep.Kind, ep.Model))
+		}
 		for _, ep := range earlier {
 			if allPeak {
 				break
@@ -1071,14 +1091,6 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			// reviewer in ask.go): the slots fill again without it below.
 			if ok, why := d.pickAllowed(r, k, ep.Model); !ok {
 				notes = append(notes, fmt.Sprintf("%s is on %s, refused: %s: not asked again", k, orDefaultModel(ep.Model), why))
-				continue
-			}
-			// The earlier reviewer's own model held at a limit on every account: asking it again would only
-			// have it hit the limit. The slots fill again below, where the patient and limit waits queue the
-			// round for the reset instead of starting on the held model. A kind-level available() below would
-			// pass this on another model's account and never see it.
-			if ep.Model != "" && !d.modelHeldOnAll(r, k, ep.Model, d.now()).IsZero() {
-				notes = append(notes, fmt.Sprintf("%s is on %s, held at its usage limit: not asked again", k, ep.Model))
 				continue
 			}
 			switch {
@@ -1098,9 +1110,9 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					}
 					continue
 				}
-				add(ep)
+				reused(ep)
 			default:
-				add(ep)
+				reused(ep)
 			}
 		}
 		// Nobody left of the earlier round (all skipped or gone): the slots fill again without the skipped kinds.
