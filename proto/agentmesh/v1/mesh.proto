@@ -4191,6 +4191,8 @@ message SendMessageRequest {
   string default = 18;
   // For any other question to `user`, required: what goes on while it waits.
   string meanwhile = 19;
+  // The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+  bool composed = 20;
 }
 
 message SendMessageResponse {

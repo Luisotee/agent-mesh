@@ -99,7 +99,7 @@ func (w wordInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 			return next(ctx, req)
 		}
 		// A prompt may be read by the agent before the call returns, so it is kept first.
-		if m, ok := req.Any().(*v1.PromptAgentRequest); ok {
+		if m, ok := req.Any().(*v1.PromptAgentRequest); ok && !m.Composed {
 			if a, err := w.d.FindAgent(w.d.store.Read(ctx), by, m.Agent); err == nil {
 				w.d.keepSent(ctx, by, a.Id, CleanPrompt(m.Text))
 			}
@@ -111,7 +111,7 @@ func (w wordInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		var to, text string
 		switch m := req.Any().(type) {
 		case *v1.SendMessageRequest:
-			if out, ok := res.Any().(*v1.SendMessageResponse); ok {
+			if out, ok := res.Any().(*v1.SendMessageResponse); ok && !m.Composed {
 				to, text = out.Message.GetToId(), m.Body
 			}
 		case *v1.SpawnAgentRequest:
@@ -338,7 +338,7 @@ func (d *Daemon) typedByPerson(ctx context.Context, a *v1.Agent) []written {
 				continue
 			}
 			texts := []string{e.Text}
-			if e.Pasted {
+			if e.Untyped {
 				texts = e.Typed // what was pasted may be a mail's or a page's words; each piece beside it stands alone
 			}
 			for _, text := range texts {

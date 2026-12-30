@@ -98,6 +98,13 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	if len(text) > maxPrompt {
 		return nil, invalid("the prompt is longer than %d bytes", maxPrompt)
 	}
+	// OpenCode puts a command into its conversation as the command's own text with no `/`, where the arguments an agent
+	// gave it would read as a line the user typed (person_word.go).
+	if IsAgent(actor.Class) && strings.HasPrefix(strings.TrimSpace(text), "/") {
+		if a, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent); err == nil && a.Kind == opencode.Kind {
+			return nil, invalid("an agent sends OpenCode no slash command: say what you want in words")
+		}
+	}
 	mid := req.Msg.Meta.GetMutationId()
 	typed := func() (*connect.Response[v1.PromptAgentResponse], error) {
 		if mid == "" {

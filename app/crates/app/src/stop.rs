@@ -208,7 +208,7 @@ impl Shell {
                 api.switch_agent(request).await?;
                 if plain {
                     // The host starts no turn in the user's own conversation.
-                    api.prompt_agent(PromptAgentRequest { agent, text: t!("Continue where you stopped.").to_owned(), ..Default::default() }).await?;
+                    api.prompt_agent(PromptAgentRequest { agent, text: t!("Continue where you stopped.").to_owned(), composed: true, ..Default::default() }).await?;
                 }
                 Ok::<_, agent_mesh_client::Error>(())
             }
@@ -222,7 +222,7 @@ impl Shell {
 
     fn try_again(&mut self, agent: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(slot) = self.slot() else { return };
-        let call = slot.host.api().prompt_agent(PromptAgentRequest { agent: agent.to_owned(), text: t!("Continue where you stopped.").to_owned(), ..Default::default() });
+        let call = slot.host.api().prompt_agent(PromptAgentRequest { agent: agent.to_owned(), text: t!("Continue where you stopped.").to_owned(), composed: true, ..Default::default() });
         self.run_call(call, window, cx);
     }
 }

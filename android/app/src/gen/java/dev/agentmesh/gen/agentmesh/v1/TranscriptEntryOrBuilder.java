@@ -226,13 +226,14 @@ public interface TranscriptEntryOrBuilder extends
 
   /**
    * <pre>
-   * For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
+   * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+   * and the pieces that were, each apart from the next; none when nothing was.
    * </pre>
    *
-   * <code>bool pasted = 15 [json_name = "pasted"];</code>
-   * @return The pasted.
+   * <code>bool untyped = 15 [json_name = "untyped"];</code>
+   * @return The untyped.
    */
-  boolean getPasted();
+  boolean getUntyped();
 
   /**
    * <code>repeated string typed = 16 [json_name = "typed"];</code>

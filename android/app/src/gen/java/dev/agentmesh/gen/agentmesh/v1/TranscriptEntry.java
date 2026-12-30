@@ -842,42 +842,45 @@ public  final class TranscriptEntry extends
     midTurn_ = false;
   }
 
-  public static final int PASTED_FIELD_NUMBER = 15;
-  private boolean pasted_;
+  public static final int UNTYPED_FIELD_NUMBER = 15;
+  private boolean untyped_;
   /**
    * <pre>
-   * For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
+   * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+   * and the pieces that were, each apart from the next; none when nothing was.
    * </pre>
    *
-   * <code>bool pasted = 15 [json_name = "pasted"];</code>
-   * @return The pasted.
+   * <code>bool untyped = 15 [json_name = "untyped"];</code>
+   * @return The untyped.
    */
   @java.lang.Override
-  public boolean getPasted() {
-    return pasted_;
+  public boolean getUntyped() {
+    return untyped_;
   }
   /**
    * <pre>
-   * For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
+   * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+   * and the pieces that were, each apart from the next; none when nothing was.
    * </pre>
    *
-   * <code>bool pasted = 15 [json_name = "pasted"];</code>
-   * @param value The pasted to set.
+   * <code>bool untyped = 15 [json_name = "untyped"];</code>
+   * @param value The untyped to set.
    */
-  private void setPasted(boolean value) {
+  private void setUntyped(boolean value) {
     
-    pasted_ = value;
+    untyped_ = value;
   }
   /**
    * <pre>
-   * For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
+   * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+   * and the pieces that were, each apart from the next; none when nothing was.
    * </pre>
    *
-   * <code>bool pasted = 15 [json_name = "pasted"];</code>
+   * <code>bool untyped = 15 [json_name = "untyped"];</code>
    */
-  private void clearPasted() {
+  private void clearUntyped() {
 
-    pasted_ = false;
+    untyped_ = false;
   }
 
   public static final int TYPED_FIELD_NUMBER = 16;
@@ -1928,41 +1931,44 @@ public  final class TranscriptEntry extends
 
     /**
      * <pre>
-     * For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
+     * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+     * and the pieces that were, each apart from the next; none when nothing was.
      * </pre>
      *
-     * <code>bool pasted = 15 [json_name = "pasted"];</code>
-     * @return The pasted.
+     * <code>bool untyped = 15 [json_name = "untyped"];</code>
+     * @return The untyped.
      */
     @java.lang.Override
-    public boolean getPasted() {
-      return instance.getPasted();
+    public boolean getUntyped() {
+      return instance.getUntyped();
     }
     /**
      * <pre>
-     * For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
+     * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+     * and the pieces that were, each apart from the next; none when nothing was.
      * </pre>
      *
-     * <code>bool pasted = 15 [json_name = "pasted"];</code>
-     * @param value The pasted to set.
+     * <code>bool untyped = 15 [json_name = "untyped"];</code>
+     * @param value The untyped to set.
      * @return This builder for chaining.
      */
-    public Builder setPasted(boolean value) {
+    public Builder setUntyped(boolean value) {
       copyOnWrite();
-      instance.setPasted(value);
+      instance.setUntyped(value);
       return this;
     }
     /**
      * <pre>
-     * For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
+     * For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+     * and the pieces that were, each apart from the next; none when nothing was.
      * </pre>
      *
-     * <code>bool pasted = 15 [json_name = "pasted"];</code>
+     * <code>bool untyped = 15 [json_name = "untyped"];</code>
      * @return This builder for chaining.
      */
-    public Builder clearPasted() {
+    public Builder clearUntyped() {
       copyOnWrite();
-      instance.clearPasted();
+      instance.clearUntyped();
       return this;
     }
 
@@ -2090,7 +2096,7 @@ public  final class TranscriptEntry extends
             "denied_",
             "summary_",
             "midTurn_",
-            "pasted_",
+            "untyped_",
             "typed_",
           };
           java.lang.String info =

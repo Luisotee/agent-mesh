@@ -321,8 +321,12 @@ func (d *Daemon) personSeen(ctx context.Context, a *v1.Agent, since time.Time) (
 	if err != nil || t == nil {
 		return last, false
 	}
-	if t.LastClientSubmit != nil { // kept even behind a newer word: its line may be quoted later (person_word.go)
-		d.keepSubmit(ctx, a.Id, t.LastClientSubmit.AsTime())
+	// Kept even behind a newer word: its line may be quoted later (person_word.go). An older terminal host has the last
+	// one only.
+	for _, at := range append(t.ClientSubmits, t.LastClientSubmit) {
+		if at != nil {
+			d.keepSubmit(ctx, a.Id, at.AsTime())
+		}
 	}
 	// A line they typed and submitted there is their word to the agent. By the terminal host's own clock and eyes, never by
 	// a hook: an agent can send any hook, with any time in it. Before the newest key, since an act older than that is not added.

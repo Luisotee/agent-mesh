@@ -1,6 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useId, useState, type ReactNode } from 'react'
-import { answer, approveAgent, decidePermission, listModelChoices } from '@/actions'
+import { answer, answerApproved, approveAgent, decidePermission, listModelChoices } from '@/actions'
 import { Checkbox } from '@/components/ui/choice'
 import { Input, Select } from '@/components/ui/input'
 import { MarkdownField } from '@/components/ui/markdown-field'
@@ -302,7 +302,7 @@ export function AskedCard({ host, message: m, planner, readOnly }: { host: HostR
       <MarkdownField aria-label={plan ? t('What to change') : t('Your answer')} value={text} disabled={off} onValueChange={setText} placeholder={plan ? t('What to change') : t('Your answer')} className="min-h-11 rounded-xl border-0 bg-background/60 px-3.5 py-2.5" />
       {plan && planner && !readOnly && <BuildOn host={host} planner={planner} to={to} onTo={setTo} disabled={busy} />}
       <Buttons>
-        {plan && <Action fill="need" disabled={off || !!text.trim()} onClick={() => send(() => (planner ? approve(host, planner, to) : answer(host.client, from, 'approved')))}>{t('Approve')}</Action>}
+        {plan && <Action fill="need" disabled={off || !!text.trim()} onClick={() => send(() => (planner ? approve(host, planner, to) : answerApproved(host.client, from)))}>{t('Approve')}</Action>}
         <Action fill={plan ? 'soft' : 'need'} disabled={off || !text.trim()} onClick={() => send(() => answer(host.client, from, text.trim()))}>{plan ? t('Keep planning') : t('Send answer')}</Action>
       </Buttons>
       <Foot error={error} readOnly={readOnly} />

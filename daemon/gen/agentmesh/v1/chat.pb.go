@@ -232,8 +232,9 @@ type TranscriptEntry struct {
 	// For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
 	// (`RewindAgent`).
 	MidTurn bool `protobuf:"varint,14,opt,name=mid_turn,json=midTurn,proto3" json:"mid_turn,omitempty"`
-	// For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
-	Pasted        bool     `protobuf:"varint,15,opt,name=pasted,proto3" json:"pasted,omitempty"`
+	// For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+	// and the pieces that were, each apart from the next; none when nothing was.
+	Untyped       bool     `protobuf:"varint,15,opt,name=untyped,proto3" json:"untyped,omitempty"`
 	Typed         []string `protobuf:"bytes,16,rep,name=typed,proto3" json:"typed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -367,9 +368,9 @@ func (x *TranscriptEntry) GetMidTurn() bool {
 	return false
 }
 
-func (x *TranscriptEntry) GetPasted() bool {
+func (x *TranscriptEntry) GetUntyped() bool {
 	if x != nil {
-		return x.Pasted
+		return x.Untyped
 	}
 	return false
 }
@@ -696,7 +697,9 @@ type PromptAgentRequest struct {
 	// the prompt to the turn (Alt+M), which carries on; OpenCode has its turn interrupted first. Where it can't (someone
 	// types or a draft is in the box, a dialog or a start, a delivery is in flight, a CLI with no key: Copilot) the prompt
 	// is queued as any is, and the answer says what it waits for.
-	SendNow       bool `protobuf:"varint,4,opt,name=send_now,json=sendNow,proto3" json:"send_now,omitempty"`
+	SendNow bool `protobuf:"varint,4,opt,name=send_now,json=sendNow,proto3" json:"send_now,omitempty"`
+	// The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+	Composed      bool `protobuf:"varint,5,opt,name=composed,proto3" json:"composed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -755,6 +758,13 @@ func (x *PromptAgentRequest) GetText() string {
 func (x *PromptAgentRequest) GetSendNow() bool {
 	if x != nil {
 		return x.SendNow
+	}
+	return false
+}
+
+func (x *PromptAgentRequest) GetComposed() bool {
+	if x != nil {
+		return x.Composed
 	}
 	return false
 }
@@ -2530,7 +2540,7 @@ var File_agentmesh_v1_chat_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\n" +
-	"\x17agentmesh/v1/chat.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf2\x03\n" +
+	"\x17agentmesh/v1/chat.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf4\x03\n" +
 	"\x0fTranscriptEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12.\n" +
 	"\x04time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x120\n" +
@@ -2547,8 +2557,8 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\tquestions\x18\v \x03(\v2\x1c.agentmesh.v1.PromptQuestionR\tquestions\x12\x16\n" +
 	"\x06denied\x18\f \x01(\tR\x06denied\x12\x18\n" +
 	"\asummary\x18\r \x01(\bR\asummary\x12\x19\n" +
-	"\bmid_turn\x18\x0e \x01(\bR\amidTurn\x12\x16\n" +
-	"\x06pasted\x18\x0f \x01(\bR\x06pasted\x12\x14\n" +
+	"\bmid_turn\x18\x0e \x01(\bR\amidTurn\x12\x18\n" +
+	"\auntyped\x18\x0f \x01(\bR\auntyped\x12\x14\n" +
 	"\x05typed\x18\x10 \x03(\tR\x05typed\"\x9d\x01\n" +
 	"\x0ePromptQuestion\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x16\n" +
@@ -2573,12 +2583,13 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\n" +
 	"end_offset\x18\x05 \x01(\x03R\tendOffset\x12\x19\n" +
 	"\bat_start\x18\x06 \x01(\bR\aatStart\x127\n" +
-	"\apending\x18\a \x03(\v2\x1d.agentmesh.v1.TranscriptEntryR\apending\"\x88\x01\n" +
+	"\apending\x18\a \x03(\v2\x1d.agentmesh.v1.TranscriptEntryR\apending\"\xa4\x01\n" +
 	"\x12PromptAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\x12\x19\n" +
-	"\bsend_now\x18\x04 \x01(\bR\asendNow\"I\n" +
+	"\bsend_now\x18\x04 \x01(\bR\asendNow\x12\x1a\n" +
+	"\bcomposed\x18\x05 \x01(\bR\bcomposed\"I\n" +
 	"\x13PromptAgentResponse\x122\n" +
 	"\x06queued\x18\x01 \x01(\v2\x1a.agentmesh.v1.QueuedPromptR\x06queued\"*\n" +
 	"\x12ListPromptsRequest\x12\x14\n" +

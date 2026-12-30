@@ -188,7 +188,7 @@ export const getPromptSuggestion = (c: MeshClient, agent: string) => c.getPrompt
  * running commands to the background and cuts the reply; agy: Alt+M, which joins the turn; OpenCode interrupts the turn
  * first); where the host can't (a draft, a prompt it waits at, a CLI with no key) it queues the prompt, as without it.
  */
-export const promptAgent = (c: MeshClient, agent: string, text: string, sendNow = false) => c.promptAgent({ meta: meta(), agent, text, sendNow })
+export const promptAgent = (c: MeshClient, agent: string, text: string, sendNow = false, composed = false) => c.promptAgent({ meta: meta(), agent, text, sendNow, composed })
 
 /** The prompts sent to an agent's chat that wait to be typed at its next idle, oldest first, with what they wait for. */
 export const listPrompts = (c: MeshClient, agent: string) => c.listPrompts({ agent })
@@ -259,6 +259,9 @@ export const reopenRecording = (c: MeshClient, runId: string, to: { project?: st
 
 /** The user's reply to what an agent sent: its plan approved, or a question answered, as an `answer` to its author. */
 export const answer = (c: MeshClient, to: string, body: string) => sendMessage(c, to, MT.ANSWER, body)
+
+/** The plan approved with a tap: the word is the app's, which the host does not count as written by the user. */
+export const answerApproved = (c: MeshClient, to: string) => c.sendMessage({ meta: meta(), to, type: MT.ANSWER, body: 'approved', composed: true })
 
 /** What waits on the user across the host's open runs: plans and questions nobody answered, agents at a prompt. */
 /** What an agent's worktree holds that no remote has: the files changed since its branch started, uncommitted work, commits not pushed. */

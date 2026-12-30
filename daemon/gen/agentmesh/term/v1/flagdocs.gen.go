@@ -20,6 +20,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.term.v1.Screen.offset":                 "The output offset the screen reflects; live output continues from here.",
 	"agentmesh.term.v1.TermFrame.attach":              "Client to host.",
 	"agentmesh.term.v1.TermFrame.attached":            "Host to client.",
+	"agentmesh.term.v1.Terminal.client_submits":       "The newest few of those, oldest first, so that one is not lost behind the next before it is read.",
 	"agentmesh.term.v1.Terminal.epoch":                "The ring buffer's position: output bytes are numbered from 0, and epoch changes at every sync boundary (a resize).",
 	"agentmesh.term.v1.Terminal.input_clients":        "Attached clients that may type and are ready: while there are any, nothing else types into it.",
 	"agentmesh.term.v1.Terminal.labels":               "Set by the daemon at creation (its agent id, say), so terminals can be matched without the daemon's db.",

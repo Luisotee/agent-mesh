@@ -379,7 +379,8 @@ interface MeshApi {
      * background and cuts the reply in progress; agy's Alt+M, which joins the turn; OpenCode has its turn interrupted first)
      * or, where it can't (a draft in the box, someone typing, a prompt waiting, a start, a CLI with no key), queues it.
      */
-    suspend fun promptAgent(agent: String, text: String, sendNow: Boolean = false): QueuedPrompt?
+    /** [composed]: the words are the app's, on a tap, which the host does not count as written by the user. */
+    suspend fun promptAgent(agent: String, text: String, sendNow: Boolean = false, composed: Boolean = false): QueuedPrompt?
 
     /** The prompts waiting to be typed into the agent, oldest first (the order they are typed in). */
     suspend fun listPrompts(agent: String): List<QueuedPrompt>
@@ -820,8 +821,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun readTranscript(agent: String, offset: Long, backward: Boolean): ReadTranscriptResponse =
         service.readTranscript(ReadTranscriptRequest.newBuilder().setAgent(agent).setOffset(offset).setBackward(backward).build()).ok()
 
-    override suspend fun promptAgent(agent: String, text: String, sendNow: Boolean): QueuedPrompt? {
-        val res = service.promptAgent(PromptAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setText(text).setSendNow(sendNow).build()).ok()
+    override suspend fun promptAgent(agent: String, text: String, sendNow: Boolean, composed: Boolean): QueuedPrompt? {
+        val res = service.promptAgent(PromptAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setText(text).setSendNow(sendNow).setComposed(composed).build()).ok()
         return if (res.hasQueued()) res.queued else null
     }
 

@@ -3261,9 +3261,10 @@ pub struct TranscriptEntry {
     /// (`RewindAgent`).
     #[prost(bool, tag = "14")]
     pub mid_turn: bool,
-    /// For a prompt that held pasted text, and what was written beside the pastes, a piece for each place between them.
+    /// For a prompt not all of which a person typed (it holds pasted text, or the CLI's own record says nobody typed it),
+    /// and the pieces that were, each apart from the next; none when nothing was.
     #[prost(bool, tag = "15")]
-    pub pasted: bool,
+    pub untyped: bool,
     #[prost(string, repeated, tag = "16")]
     pub typed: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
@@ -3347,6 +3348,9 @@ pub struct PromptAgentRequest {
     /// is queued as any is, and the answer says what it waits for.
     #[prost(bool, tag = "4")]
     pub send_now: bool,
+    /// The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+    #[prost(bool, tag = "5")]
+    pub composed: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PromptAgentResponse {
@@ -9471,6 +9475,9 @@ pub struct SendMessageRequest {
     /// For any other question to `user`, required: what goes on while it waits.
     #[prost(string, tag = "19")]
     pub meanwhile: ::prost::alloc::string::String,
+    /// The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+    #[prost(bool, tag = "20")]
+    pub composed: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SendMessageResponse {

@@ -76,4 +76,14 @@ public interface PromptAgentRequestOrBuilder extends
    * @return The sendNow.
    */
   boolean getSendNow();
+
+  /**
+   * <pre>
+   * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+   * </pre>
+   *
+   * <code>bool composed = 5 [json_name = "composed"];</code>
+   * @return The composed.
+   */
+  boolean getComposed();
 }

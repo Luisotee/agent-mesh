@@ -1309,6 +1309,44 @@ public  final class SendMessageRequest extends
 
   }
 
+  public static final int COMPOSED_FIELD_NUMBER = 20;
+  private boolean composed_;
+  /**
+   * <pre>
+   * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+   * </pre>
+   *
+   * <code>bool composed = 20 [json_name = "composed"];</code>
+   * @return The composed.
+   */
+  @java.lang.Override
+  public boolean getComposed() {
+    return composed_;
+  }
+  /**
+   * <pre>
+   * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+   * </pre>
+   *
+   * <code>bool composed = 20 [json_name = "composed"];</code>
+   * @param value The composed to set.
+   */
+  private void setComposed(boolean value) {
+    
+    composed_ = value;
+  }
+  /**
+   * <pre>
+   * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+   * </pre>
+   *
+   * <code>bool composed = 20 [json_name = "composed"];</code>
+   */
+  private void clearComposed() {
+
+    composed_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SendMessageRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2717,6 +2755,46 @@ public  final class SendMessageRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+     * </pre>
+     *
+     * <code>bool composed = 20 [json_name = "composed"];</code>
+     * @return The composed.
+     */
+    @java.lang.Override
+    public boolean getComposed() {
+      return instance.getComposed();
+    }
+    /**
+     * <pre>
+     * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+     * </pre>
+     *
+     * <code>bool composed = 20 [json_name = "composed"];</code>
+     * @param value The composed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setComposed(boolean value) {
+      copyOnWrite();
+      instance.setComposed(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+     * </pre>
+     *
+     * <code>bool composed = 20 [json_name = "composed"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearComposed() {
+      copyOnWrite();
+      instance.clearComposed();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SendMessageRequest)
   }
   @java.lang.Override
@@ -2753,12 +2831,13 @@ public  final class SendMessageRequest extends
             "only_",
             "default_",
             "meanwhile_",
+            "composed_",
           };
           java.lang.String info =
-              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0007\n" +
               "\u0208\u000b\u0208\f\'\r\u0208\u000e\u0208\u000f\u0007\u0010\u0208\u0011\u0208\u0012" +
-              "\u0208\u0013\u0208";
+              "\u0208\u0013\u0208\u0014\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

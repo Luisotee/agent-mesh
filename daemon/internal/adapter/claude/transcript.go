@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -72,6 +73,7 @@ var (
 const DeniedCancelled = "cancelled"
 
 type transcriptLine struct {
+	Version     string `json:"version"` // the Claude Code that wrote the line
 	Type        string `json:"type"`
 	Subtype     string `json:"subtype"`
 	UUID        string `json:"uuid"`
@@ -155,7 +157,8 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	if l.IsCompactSummary || l.IsVisibleInTranscriptOnly {
 		return nil
 	}
-	flags := userFlags{meta: l.IsMeta, notification: l.Origin.Kind == "task-notification", interrupt: l.InterruptedMessageID != "" || l.RowSource == "harness"}
+	flags := userFlags{meta: l.IsMeta, notification: l.Origin.Kind == "task-notification", interrupt: l.InterruptedMessageID != "" || l.RowSource == "harness",
+		notHuman: notHuman(l.Origin.Kind, l.Version)}
 	var out []*agentmeshv1.TranscriptEntry
 	add := func(i int, e *agentmeshv1.TranscriptEntry) {
 		e.Id = fmt.Sprintf("%d", offset)
@@ -169,7 +172,7 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	}
 	switch l.Type {
 	case "attachment":
-		for i, e := range attachmentEntries(l.Attachment) {
+		for i, e := range attachmentEntries(l.Attachment, l.Version) {
 			add(i, e)
 		}
 		return out
@@ -239,13 +242,14 @@ func onlyImages(blocks []contentBlock) bool {
 
 // attachmentEntries is what joined a turn while it ran: the user's prompt (which no `user` line repeats), a mesh
 // doorbell, or a background task's notification. Any other attachment is context for the model.
-func attachmentEntries(a attachment) []*agentmeshv1.TranscriptEntry {
+func attachmentEntries(a attachment, version string) []*agentmeshv1.TranscriptEntry {
 	if a.Type != "queued_command" {
 		return nil
 	}
 	flags := userFlags{
 		meta:         a.IsMeta || a.Origin.Kind == "peer",
 		notification: a.Origin.Kind == "task-notification" || a.CommandMode == "task-notification",
+		notHuman:     notHuman(a.Origin.Kind, version),
 	}
 	var texts []string
 	var text string
@@ -306,6 +310,23 @@ type userFlags struct {
 	meta         bool // injected context
 	notification bool // a background task's notification
 	interrupt    bool // the marker an interrupted turn leaves
+	notHuman     bool // no person typed it
+}
+
+// originSince is the Claude Code from which a line a person typed says so (`origin.kind` "human"; seen on 2.1.332).
+var originSince = [3]int{2, 1, 332}
+
+// notHuman reports whether a line's record says no person typed it: another origin, or none from a CLI that writes one
+// for every line typed (a fired schedule, a summary).
+func notHuman(origin, version string) bool {
+	if origin != "" {
+		return origin != "human"
+	}
+	var v [3]int
+	if _, err := fmt.Sscanf(version, "%d.%d.%d", &v[0], &v[1], &v[2]); err != nil {
+		return false
+	}
+	return slices.Compare(v[:], originSince[:]) >= 0
 }
 
 // userEntry is what a user line holds: a mesh doorbell (even when the CLI marks it as injected context), what the
@@ -356,8 +377,11 @@ func userEntry(text string, flags userFlags) *agentmeshv1.TranscriptEntry {
 	}
 	beside := text
 	e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, Text: strings.TrimSpace(pastedTag.ReplaceAllString(text, ""))}
-	if pasted {
-		e.Pasted, e.Typed = true, typedBeside(beside)
+	switch {
+	case flags.notHuman:
+		e.Untyped = true
+	case pasted:
+		e.Untyped, e.Typed = true, typedBeside(beside)
 	}
 	return e
 }

@@ -62,6 +62,9 @@ pub struct Terminal {
     /// daemon's own writes don't count, nor an Enter that answers a dialog.
     #[prost(message, optional, tag = "19")]
     pub last_client_submit: ::core::option::Option<::prost_types::Timestamp>,
+    /// The newest few of those, oldest first, so that one is not lost behind the next before it is read.
+    #[prost(message, repeated, tag = "20")]
+    pub client_submits: ::prost::alloc::vec::Vec<::prost_types::Timestamp>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CreateTerminalRequest {

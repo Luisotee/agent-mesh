@@ -6568,7 +6568,9 @@ type SendMessageRequest struct {
 	// For a question to `user` that is a "choice", required: what you do if they don't answer.
 	Default string `protobuf:"bytes,18,opt,name=default,proto3" json:"default,omitempty"`
 	// For any other question to `user`, required: what goes on while it waits.
-	Meanwhile     string `protobuf:"bytes,19,opt,name=meanwhile,proto3" json:"meanwhile,omitempty"`
+	Meanwhile string `protobuf:"bytes,19,opt,name=meanwhile,proto3" json:"meanwhile,omitempty"`
+	// The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
+	Composed      bool `protobuf:"varint,20,opt,name=composed,proto3" json:"composed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6734,6 +6736,13 @@ func (x *SendMessageRequest) GetMeanwhile() string {
 		return x.Meanwhile
 	}
 	return ""
+}
+
+func (x *SendMessageRequest) GetComposed() bool {
+	if x != nil {
+		return x.Composed
+	}
+	return false
 }
 
 type SendMessageResponse struct {
@@ -23097,7 +23106,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05vouch\x18\x05 \x01(\v2\x13.agentmesh.v1.VouchR\x05vouch\x12\x0e\n" +
 	"\x02id\x18\x06 \x01(\tR\x02id\"G\n" +
 	"\x14SendCrossRunResponse\x12/\n" +
-	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\xd4\x03\n" +
+	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\xf0\x03\n" +
 	"\x12SendMessageRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12-\n" +
@@ -23118,7 +23127,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x06run_id\x18\x10 \x01(\tR\x05runId\x12\x12\n" +
 	"\x04only\x18\x11 \x01(\tR\x04only\x12\x18\n" +
 	"\adefault\x18\x12 \x01(\tR\adefault\x12\x1c\n" +
-	"\tmeanwhile\x18\x13 \x01(\tR\tmeanwhile\"\x85\x02\n" +
+	"\tmeanwhile\x18\x13 \x01(\tR\tmeanwhile\x12\x1a\n" +
+	"\bcomposed\x18\x14 \x01(\bR\bcomposed\"\x85\x02\n" +
 	"\x13SendMessageResponse\x12/\n" +
 	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12.\n" +
 	"\aresumed\x18\x02 \x01(\v2\x14.agentmesh.v1.ReopenR\aresumed\x12!\n" +
