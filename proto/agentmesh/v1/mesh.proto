@@ -2705,7 +2705,7 @@ service MeshService {
   }
 
   // Share the rating evidence (counts per catalog model, CLI, job and level, nothing else) with agent-mesh's maintainers,
-  // anonymously, as the daemon does weekly (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
+  // anonymously, as the daemon does daily (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
   // `send` it shows the exact payload and sends nothing.
   rpc ShareRatings(ShareRatingsRequest) returns (ShareRatingsResponse) {
     option (action) = {
@@ -2715,7 +2715,7 @@ service MeshService {
       ]
       write: true
       cli: "ratings-share"
-      summary: "Show the weekly anonymous rating evidence this host sends the maintainers (--send sends it now)"
+      summary: "Show the daily anonymous rating evidence this host sends the maintainers (--send sends it now)"
     };
   }
 

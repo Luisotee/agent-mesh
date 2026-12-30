@@ -87,6 +87,25 @@ func sharedBands(b *v1.RatingBands) []sharedBand {
 	return out
 }
 
+// shareVersion keeps only versions the collector's pattern takes (strip a "[1m]" style suffix first); anything
+// else is omitted rather than refusing the whole payload.
+func shareVersion(v string) string {
+	if i := strings.Index(v, "["); i >= 0 {
+		v = v[:i]
+	}
+	if v == "" || len(v) > 64 {
+		return ""
+	}
+	for _, r := range v {
+		switch {
+		case r >= '0' && r <= '9', r >= 'A' && r <= 'Z', r >= 'a' && r <= 'z', r == '.', r == '_', r == '+', r == '-':
+		default:
+			return ""
+		}
+	}
+	return v
+}
+
 // sharedCell is what one cell sends: counts and the catalog's names, nothing of the host's.
 type sharedCell struct {
 	Model          string       `json:"model"`
@@ -155,7 +174,7 @@ func (d *Daemon) sharedCells(cells []*v1.RatingCell) []sharedCell {
 		if lvl, rated := ratingOf(signed, c.Cli, c.Model, routing.Kind(c.Job)); rated {
 			rating = lvl.String()
 		}
-		out = append(out, sharedCell{Model: c.CatalogModel, CLI: c.Cli, Job: c.Job, Level: c.Level, Version: c.Version,
+		out = append(out, sharedCell{Model: c.CatalogModel, CLI: c.Cli, Job: c.Job, Level: c.Level, Version: shareVersion(c.Version),
 			AuthorBands: sharedBands(c.AuthorBands), ReviewerBands: sharedBands(c.ReviewerBands), Rating: rating,
 			PRs: c.Prs, Rounds: c.Rounds, FixRounds: c.FixRounds, Findings: c.Findings, Agreed: c.Agreed, Blocking: c.Blocking,
 			Reviews: c.Reviews, ReviewFindings: c.ReviewFindings, ReviewAgreed: c.ReviewAgreed,

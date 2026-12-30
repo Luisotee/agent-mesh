@@ -41,11 +41,12 @@ import (
 // changes a rating.
 const (
 	ratingsDefaultWindow = 30 * 24 * time.Hour
-	ratingsMinN          = 20  // known-size PRs or reviews a cell needs before it can be named
-	ratingsMinWorkers    = 5   // distinct workers a named cell needs
-	ratingsRatioHigh     = 1.5 // builder serious findings, times the expected, to name it too high
-	ratingsRatioHalf     = 1.2 // the same, required in both halves of the window
-	ratingsDirectMin     = 2   // direct failures from different workers a too-high builder also needs
+	ratingsAskGrace      = 24 * time.Hour // an ask counts in the window of its finish, fetched with this grace before `since`
+	ratingsMinN          = 20             // known-size PRs or reviews a cell needs before it can be named
+	ratingsMinWorkers    = 5              // distinct workers a named cell needs
+	ratingsRatioHigh     = 1.5            // builder serious findings, times the expected, to name it too high
+	ratingsRatioHalf     = 1.2            // the same, required in both halves of the window
+	ratingsDirectMin     = 2              // direct failures from different workers a too-high builder also needs
 	// Guidance only (ratings_guidance.go): peers need this many tasks, and a cell's guided value is shrunk
 	// toward their median by this weight.
 	ratingsMinPeer = 5
@@ -183,6 +184,7 @@ type prDetail struct {
 	blocking int64
 	at       time.Time
 	authorID string
+	reviewer string // first verdict's kind:model, for reviewer-strictness pooling
 }
 
 type reviewDetail struct {
@@ -251,6 +253,12 @@ func agentRatingKey(a *v1.Agent, model string) ratingKey {
 	return ratingKey{cli: a.Kind, model: model, job: string(agentCatKind(a)), level: agentLevel(a)}
 }
 
+func agentRatingKeyV(a *v1.Agent, model, version string) ratingKey {
+	k := agentRatingKey(a, model)
+	k.version = version
+	return k
+}
+
 // incident records one case behind a cell's counts, worth n of its kind (an overruled verdict counts each finding).
 func (w *ratingWalk) incident(k ratingKey, inc *v1.RatingIncident, n int64) {
 	c := w.accResolved(k).cell
@@ -263,6 +271,8 @@ func (w *ratingWalk) incident(k ratingKey, inc *v1.RatingIncident, n int64) {
 		c.ClosedUnmerged += n
 	case "overruled":
 		c.Overruled += n
+	case "stuck":
+		// incident only: no separate counter
 	}
 	c.Incidents = append(c.Incidents, inc)
 }
@@ -274,7 +284,7 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 		return nil, err
 	}
 	// Only the window's asks, and the events from a lookback before it (to know each agent's model when it opened).
-	asks, err := r.AsksSince(since)
+	asks, err := r.AsksSince(since.Add(-ratingsAskGrace))
 	if err != nil {
 		return nil, err
 	}
@@ -312,10 +322,31 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 	lastRounds := map[string]lastRound{}
 
 	for _, ask := range asks {
-		if ask.Kind != v1.AskKind_ASK_KIND_REVIEW || ask.CreatedAt == nil || !in(ask.CreatedAt.AsTime()) {
+		if ask.Kind != v1.AskKind_ASK_KIND_REVIEW || ask.CreatedAt == nil {
 			continue
 		}
-		// As a reviewer: every verdict, the security pass's too (it is review work).
+		// Count the ask in the window of its finish (verdicts land then), so a share never loses a round whose
+		// verdicts arrived after the previous send; unfinished asks count at creation.
+		at := ask.CreatedAt.AsTime()
+		if ask.FinishedAt != nil {
+			at = ask.FinishedAt.AsTime()
+		}
+		if !in(at) {
+			continue
+		}
+		pk := reviewPRKey(ask.Repo, ask.Pr, ask.PrNumber)
+		author := askAuthor(byID, owners(ask.RunId), ask)
+		if author == nil && ask.Author != nil {
+			author = byID[ask.Author.AgentId]
+		}
+		authorID := ""
+		if ask.Author != nil && ask.Author.AgentId != "" {
+			authorID = ask.Author.AgentId
+		} else if author != nil {
+			authorID = author.Id
+		}
+		// As a reviewer: every verdict, the security pass's too (it is review work). Workers are distinct
+		// PR authors, not reviewer names (each fresh review has a new one).
 		for _, v := range ask.Verdicts {
 			if v.Kind == "" {
 				continue
@@ -325,16 +356,13 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			c.Reviews++
 			c.ReviewFindings += int64(v.Agree + v.Other + v.Disagree)
 			c.ReviewAgreed += int64(v.Agree + v.Other)
-			acc.workers[v.Reviewer] = true
-			acc.rev = append(acc.rev, reviewDetail{band: sizeBand(ask.PrLines), blocking: int64(v.Blocking), at: ask.CreatedAt.AsTime(), reviewer: v.Reviewer})
+			if authorID != "" {
+				acc.workers[authorID] = true
+			}
+			acc.rev = append(acc.rev, reviewDetail{band: sizeBand(ask.PrLines), blocking: int64(v.Blocking), at: at, reviewer: v.Reviewer})
 		}
-		pk := reviewPRKey(ask.Repo, ask.Pr, ask.PrNumber)
 		if ask.Security || pk == "" {
 			continue
-		}
-		author := askAuthor(byID, owners(ask.RunId), ask)
-		if author == nil && ask.Author != nil {
-			author = byID[ask.Author.AgentId]
 		}
 		if author == nil || author.Kind == "" {
 			continue
@@ -346,21 +374,32 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 		acc := w.acc(key)
 		c := acc.cell
 		if ask.Pr != "" {
-			lastRounds[store.PRKey(ask.Pr)] = lastRound{at: ask.CreatedAt.AsTime(), key: key, run: ask.RunId, author: author.Name}
+			lastRounds[store.PRKey(ask.Pr)] = lastRound{at: at, key: key, run: ask.RunId, author: author.Name}
 		}
 		acc.prs[pk] = true
 		acc.workers[author.Id] = true
 		var askBlocking int64
+		firstReviewer := ""
 		for _, v := range ask.Verdicts {
 			askBlocking += int64(v.Blocking)
-		}
-		if d, ok := acc.detail[pk]; ok {
-			d.blocking += askBlocking
-			if d.lines == 0 && ask.PrLines > 0 {
-				d.lines = ask.PrLines
+			if firstReviewer == "" && v.Kind != "" {
+				firstReviewer = v.Kind + ":" + v.Model
 			}
-		} else {
-			acc.detail[pk] = &prDetail{lines: ask.PrLines, blocking: askBlocking, at: ask.CreatedAt.AsTime(), authorID: author.Id}
+		}
+		// Only judged PRs enter the expected-findings pool: an open or never-verdicted round has 0 serious
+		// by default, not by merit.
+		if len(ask.Verdicts) > 0 {
+			if d, ok := acc.detail[pk]; ok {
+				d.blocking += askBlocking
+				if d.lines == 0 && ask.PrLines > 0 {
+					d.lines = ask.PrLines
+				}
+				if d.reviewer == "" {
+					d.reviewer = firstReviewer
+				}
+			} else {
+				acc.detail[pk] = &prDetail{lines: ask.PrLines, blocking: askBlocking, at: at, authorID: author.Id, reviewer: firstReviewer}
+			}
 		}
 		if ask.RelayStep == 0 {
 			c.Rounds++
@@ -390,6 +429,7 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 
 	// Incidents and guidance from the event log, in order, following each agent's model through its switches.
 	cur := map[string]string{}
+	curVer := map[string]string{}
 	g := newGuidanceWalk()
 	err = eachEventAfter(r, from, "", func(ev *v1.Event) {
 		g.read(w, ev, byID, cur, in)
@@ -397,6 +437,7 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 		case *v1.Event_AgentSpawned:
 			if a := p.AgentSpawned.GetAgent(); a != nil {
 				cur[a.Id] = agentModel(a)
+				curVer[a.Id] = a.ObservedModel
 			}
 		case *v1.Event_AgentReopenRequested:
 			ro := p.AgentReopenRequested.GetReopen()
@@ -405,7 +446,17 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 				return
 			}
 			old, had := cur[a.Id]
+			oldVer := curVer[a.Id]
 			cur[a.Id] = ro.Model
+			if ro.Why == "stuck" && had && old != "" && old != ro.Model && ev.Time != nil && in(ev.Time.AsTime()) && isWorker(a) {
+				by := ro.GetRequestedBy().GetClass()
+				if by == v1.ActorClass_ACTOR_CLASS_ROOT || by == v1.ActorClass_ACTOR_CLASS_DEVICE {
+					w.incident(agentRatingKeyV(a, old, oldVer), &v1.RatingIncident{At: ev.Time, What: "stuck", RunId: a.RunId,
+						Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace("to "+ro.Model+": "+ro.Reason)), 200)}, 1)
+					w.markDirect(agentRatingKeyV(a, old, oldVer), a.Id)
+				}
+				return
+			}
 			if !had || ro.Why != "moved" || old == "" || old == ro.Model || ev.Time == nil || !in(ev.Time.AsTime()) || !isWorker(a) {
 				return
 			}
@@ -419,11 +470,22 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			if !oldRated || !newRated || newLvl <= oldLvl {
 				return // a lateral move (a quota, a family) or one off an unrated model says nothing of a rating
 			}
-			w.incident(agentRatingKey(a, old), &v1.RatingIncident{At: ev.Time, What: "up-switch", RunId: a.RunId,
+			w.incident(agentRatingKeyV(a, old, oldVer), &v1.RatingIncident{At: ev.Time, What: "up-switch", RunId: a.RunId,
 				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace("to "+ro.Model+": "+ro.Reason)), 200)}, 1)
-			w.markDirect(agentRatingKey(a, old), a.Id)
+			w.markDirect(agentRatingKeyV(a, old, oldVer), a.Id)
 		case *v1.Event_MessageSent:
 			m := p.MessageSent.GetMessage()
+			if m.GetRedo() && ev.Time != nil && in(ev.Time.AsTime()) {
+				// Work sent back with --redo: a direct failure of the model the worker ran.
+				if a := byID[m.GetToId()]; a != nil && isWorker(a) {
+					model, ok := cur[a.Id]
+					if !ok {
+						model = agentModel(a)
+					}
+					w.markDirect(agentRatingKeyV(a, model, curVer[a.Id]), a.Id)
+				}
+				return
+			}
 			if m.GetType() != v1.MessageType_MESSAGE_TYPE_FAILED || ev.Time == nil || !in(ev.Time.AsTime()) {
 				return
 			}
@@ -435,9 +497,9 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			if !ok {
 				model = agentModel(a)
 			}
-			w.incident(agentRatingKey(a, model), &v1.RatingIncident{At: ev.Time, What: "failed", RunId: a.RunId,
+			w.incident(agentRatingKeyV(a, model, curVer[a.Id]), &v1.RatingIncident{At: ev.Time, What: "failed", RunId: a.RunId,
 				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace(m.Body)), 200)}, 1)
-			w.markDirect(agentRatingKey(a, model), a.Id)
+			w.markDirect(agentRatingKeyV(a, model, curVer[a.Id]), a.Id)
 		}
 	})
 	if err != nil {
@@ -486,40 +548,38 @@ func finalizeRatingCells(w *ratingWalk, since, until time.Time) {
 		serious int64
 		n       int64
 	}
-	authorPool := map[int]*pool{}
-	reviewerPool := map[int]*pool{}
+	type poolKey struct {
+		job, level, reviewer string
+		band                 int
+	}
+	authorPool := map[poolKey]*pool{}
+	reviewerPool := map[poolKey]*pool{}
+	add := func(pools map[poolKey]*pool, k poolKey, serious int64) {
+		p := pools[k]
+		if p == nil {
+			p = &pool{}
+			pools[k] = p
+		}
+		p.serious += serious
+		p.n++
+	}
 	for _, a := range w.cells {
 		if a.cell.Job == string(routing.Review) {
 			for _, rd := range a.rev {
-				if rd.band < 0 {
-					continue
+				if rd.band >= 0 {
+					add(reviewerPool, poolKey{job: a.cell.Job, level: a.cell.Level, band: rd.band}, rd.blocking)
 				}
-				p := reviewerPool[rd.band]
-				if p == nil {
-					p = &pool{}
-					reviewerPool[rd.band] = p
-				}
-				p.serious += rd.blocking
-				p.n++
 			}
 			continue
 		}
 		for _, d := range a.detail {
-			b := sizeBand(d.lines)
-			if b < 0 {
-				continue
+			if b := sizeBand(d.lines); b >= 0 {
+				add(authorPool, poolKey{job: a.cell.Job, level: a.cell.Level, band: b, reviewer: d.reviewer}, d.blocking)
 			}
-			p := authorPool[b]
-			if p == nil {
-				p = &pool{}
-				authorPool[b] = p
-			}
-			p.serious += d.blocking
-			p.n++
 		}
 	}
-	avg := func(pools map[int]*pool, b int) float64 {
-		if p := pools[b]; p != nil && p.n > 0 {
+	avg := func(pools map[poolKey]*pool, k poolKey) float64 {
+		if p := pools[k]; p != nil && p.n > 0 {
 			return float64(p.serious) / float64(p.n)
 		}
 		return 0
@@ -563,7 +623,7 @@ func finalizeRatingCells(w *ratingWalk, since, until time.Time) {
 					continue
 				}
 				known++
-				e := avg(reviewerPool, rd.band)
+				e := avg(reviewerPool, poolKey{job: c.Job, level: c.Level, band: rd.band})
 				obs += float64(rd.blocking)
 				exp += e
 				if rd.at.Before(mid) {
@@ -599,7 +659,7 @@ func finalizeRatingCells(w *ratingWalk, since, until time.Time) {
 				continue
 			}
 			known++
-			e := avg(authorPool, b)
+			e := avg(authorPool, poolKey{job: c.Job, level: c.Level, band: b, reviewer: d.reviewer})
 			obs += float64(d.blocking)
 			exp += e
 			if d.at.Before(mid) {
@@ -620,13 +680,15 @@ func finalizeRatingCells(w *ratingWalk, since, until time.Time) {
 		// Too-low counts only work over 300 lines, picked above the rating.
 		var loObs, loExp, loObs0, loExp0, loObs1, loExp1 float64
 		loKnown := 0
+		loWorkers := map[string]bool{}
 		if aboveRating {
 			for _, d := range a.detail {
 				if d.lines <= 300 {
 					continue
 				}
 				loKnown++
-				e := avg(authorPool, sizeBand(d.lines))
+				loWorkers[d.authorID] = true
+				e := avg(authorPool, poolKey{job: c.Job, level: c.Level, band: sizeBand(d.lines), reviewer: d.reviewer})
 				loObs += float64(d.blocking)
 				loExp += e
 				if d.at.Before(mid) {
@@ -643,7 +705,7 @@ func finalizeRatingCells(w *ratingWalk, since, until time.Time) {
 			c.Call = ratingFew
 		case c.Value >= ratingsRatioHigh && ratio(obs0, exp0) >= ratingsRatioHalf && ratio(obs1, exp1) >= ratingsRatioHalf && exp0 > 0 && exp1 > 0 && len(a.direct) >= ratingsDirectMin:
 			c.Call = ratingTooHigh
-		case aboveRating && loKnown >= ratingsMinN && loExp > 0 && loExp0 > 0 && loExp1 > 0 &&
+		case aboveRating && loKnown >= ratingsMinN && len(loWorkers) >= ratingsMinWorkers && loExp > 0 && loExp0 > 0 && loExp1 > 0 &&
 			ratio(loObs, loExp) <= 1/ratingsRatioHigh && ratio(loObs0, loExp0) <= 1/ratingsRatioHalf && ratio(loObs1, loExp1) <= 1/ratingsRatioHalf:
 			c.Call = ratingTooLow
 		default:
@@ -761,7 +823,7 @@ func (d *Daemon) GetRatings(ctx context.Context, req *connect.Request[v1.GetRati
 	resp := &v1.GetRatingsResponse{Scope: fmt.Sprintf("this host, %s to %s", since.Local().Format("2006-01-02 15:04"), until.Local().Format("2006-01-02 15:04"))}
 	hidden := 0
 	for _, c := range cells {
-		if req.Msg.All || (c.Call != ratingKeep && c.Call != ratingFew) || (c.Call == ratingFew && len(c.Incidents) > 0) ||
+		if req.Msg.All || (c.Call != ratingKeep && c.Call != ratingFew) || len(c.Incidents) > 0 ||
 			len(c.Notes) > 0 || guidedStandsOut(c) {
 			resp.Cells = append(resp.Cells, c)
 		} else {
@@ -772,7 +834,7 @@ func (d *Daemon) GetRatings(ctx context.Context, req *connect.Request[v1.GetRati
 		resp.Notes = append(resp.Notes, fmt.Sprintf("%d cells with nothing to act on are hidden (--all shows them)", hidden))
 	}
 	resp.Notes = append(resp.Notes,
-		fmt.Sprintf("value is serious findings against the pooled expected for the same size band (1 is average); a cell is named only with %d known-size PRs or reviews from %d workers, at least %.1fx (or at most 1/%.1f) the expected in both halves, and a builder also at least %d direct failures from different workers; `too low` for a builder counts only work over 300 lines picked above its rating", ratingsMinN, ratingsMinWorkers, ratingsRatioHigh, ratingsRatioHigh, ratingsDirectMin),
+		fmt.Sprintf("value is serious findings against the pooled expected for the same size band (1 is average); a cell is named only with %d known-size PRs or reviews from %d workers, at least %.1fx (or at most 1/%.1f) the expected, and at least 1.2x (or at most 1/1.2) in both halves, and a builder also at least %d direct failures from different workers; `too low` for a builder counts only work over 300 lines picked above its rating", ratingsMinN, ratingsMinWorkers, ratingsRatioHigh, ratingsRatioHigh, ratingsDirectMin),
 		"cells are split by model version when the CLI reports one; unknown-size work is shown but not judged; review cells count serious findings, not the share agreed (most verdicts are the PR author's own)",
 		"a model rated too low gets no work and never shows here: settle that with a paired calibration (ORCHESTRATE.md, \"Ratings\")",
 		"reviewer recall (bugs a review missed) is not measured",

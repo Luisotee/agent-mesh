@@ -24759,7 +24759,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fMODEL_MOVE_SAME\x10\x01\x12\x17\n" +
 	"\x13MODEL_MOVE_HANDOVER\x10\x02\x12\x13\n" +
 	"\x0fMODEL_MOVE_LEAD\x10\x03\x12\x16\n" +
-	"\x12MODEL_MOVE_REFUSED\x10\x042\xee\xbb\x02\n" +
+	"\x12MODEL_MOVE_REFUSED\x10\x042\xed\xbb\x02\n" +
 	"\vMeshService\x12\x98\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
 	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -25203,9 +25203,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x04cost\"XTokens per agent, kind and phase (dollars at API prices beside them), from session files\x12\xc0\x01\n" +
 	"\n" +
 	"GetRatings\x12\x1f.agentmesh.v1.GetRatingsRequest\x1a .agentmesh.v1.GetRatingsResponse\"o\x8a\xb5\x18k\n" +
-	"\x03\x01\x05\x06\x1a\aratings\"[How each rated model did here per job and level, beside its peers (evidence for its rating)\x12\xd1\x01\n" +
-	"\fShareRatings\x12!.agentmesh.v1.ShareRatingsRequest\x1a\".agentmesh.v1.ShareRatingsResponse\"z\x8a\xb5\x18v\n" +
-	"\x02\x01\x05\x10\x01\x1a\rratings-share\"_Show the weekly anonymous rating evidence this host sends the maintainers (--send sends it now)\x12\xc9\x01\n" +
+	"\x03\x01\x05\x06\x1a\aratings\"[How each rated model did here per job and level, beside its peers (evidence for its rating)\x12\xd0\x01\n" +
+	"\fShareRatings\x12!.agentmesh.v1.ShareRatingsRequest\x1a\".agentmesh.v1.ShareRatingsResponse\"y\x8a\xb5\x18u\n" +
+	"\x02\x01\x05\x10\x01\x1a\rratings-share\"^Show the daily anonymous rating evidence this host sends the maintainers (--send sends it now)\x12\xc9\x01\n" +
 	"\vCheckModels\x12 .agentmesh.v1.CheckModelsRequest\x1a!.agentmesh.v1.CheckModelsResponse\"u\x8a\xb5\x18q\n" +
 	"\x02\x01\x05\x10\x01\x1a\x06models\"aCheck model families each CLI lists against the tiers (new and retired); --ack records a decision\x12\xab\x01\n" +
 	"\fResolveModel\x12!.agentmesh.v1.ResolveModelRequest\x1a\".agentmesh.v1.ResolveModelResponse\"T\x8a\xb5\x18P\n" +

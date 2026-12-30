@@ -348,6 +348,7 @@ func localPRs(a *v1.Agent) bool { return ownsPRs(a) && a.RemoteId == "" }
 
 // ghPR is what `gh pr list` and `gh pr view` say of a PR.
 type ghPRState struct {
+	Base       string           // merge base (full id) when known: diffs from it, not from a possibly stale origin/<base>
 	Number     int32            `json:"number"`
 	URL        string           `json:"url"`
 	State      string           `json:"state"`
@@ -718,7 +719,11 @@ func handSize(ctx context.Context, dir string, p ghPRState) (files, changed int3
 	if p.BaseRef == "" || p.HeadRefOid == "" || !strings.EqualFold(p.State, "open") {
 		return 0, 0
 	}
-	for _, base := range []string{"origin/" + p.BaseRef, p.BaseRef} {
+	bases := []string{"origin/" + p.BaseRef, p.BaseRef}
+	if p.Base != "" {
+		bases = append([]string{p.Base}, bases...)
+	}
+	for _, base := range bases {
 		out, err := git(ctx, dir, reviewDiffArgs(base+"..."+p.HeadRefOid, "--numstat")...)
 		if err != nil {
 			continue
@@ -743,7 +748,7 @@ func prSizeAtStart(ctx context.Context, top string, pr *prInfo) (files, changed 
 	if pr == nil || pr.BaseRef == "" || pr.Head == "" {
 		return 0, 0
 	}
-	return handSize(ctx, top, ghPRState{BaseRef: pr.BaseRef, HeadRefOid: pr.Head, State: "open"})
+	return handSize(ctx, top, ghPRState{Base: pr.Base, BaseRef: pr.BaseRef, HeadRefOid: pr.Head, State: "open"})
 }
 
 // settledRecheck is how long a judgment that a retired worker is settled stands before the run's messages are read again.
