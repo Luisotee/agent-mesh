@@ -1,6 +1,6 @@
 # Local models
 
-As of: 2026-12-25
+As of: 2026-12-29
 
 How to run one or two local coding models with agent-mesh, how the daemon picks between them and shares a single GPU safely, and how to configure each hardware tier.
 
@@ -93,8 +93,18 @@ Both models can stay resident at once with zero swap overhead:
 - **Paces.** `patient` waits for an engine that will clear on its own (busy, reserved, loading, cooldown, or GPU-held with a TTL) and never waits forever on a hand-started or stop-less peer. `normal` skips a busy or cooling-down swap cleanly and moves on. `urgent` adds observed wake duration plus stop overhead (~5 s) to the speed estimate (`speed.go`) when an asleep local model would need a swap.
 - **Ratings & speed.** Both `qwen4-35b-a3b` and `muse-glimmer-1.5` are tracked by `mesh ratings` (and included in anonymous weekly rating evidence when `ratings.share` is on) and measured by `speed.go` so future catalog updates reflect real outcomes.
 
+## When a model can't load
+
+- **Loaded means proven.** A start counts once the engine says its model is in memory; one that answers with nothing in memory is asked for one token first. Before a launch on Ollama, LM Studio or a `llama-server` router, the daemon makes the server load the model the same way.
+- **The engine's own words are shown**: in the notice, the refusal and the agent's chat. A server that ends without a word is explained by the last error in its `log`, when you set one.
+- **Nothing keeps trying.** The daemon runs the engine's `stop` (so a supervisor stops restarting it) and gives the GPU's turn back at once.
+- **Tried again when it can work.** A load that was short of GPU memory on this machine waits until as much more is free as the engine said it was short of (512 MiB when it gives no numbers) (looked at every 20 s). Any other failure, and any on a Mac or a LAN engine, is tried again after 5, 10, then 30 minutes, when work needs it. The daemon does not guess a model's size beforehand: it depends on the context, the K/V format and how far the engine shrinks to fit.
+- **After you change the engine's own settings** (a smaller context, say), name the model once (`mesh spawn --model local/<id>`) or turn the engine off and on: the daemon can't see that change. Naming a model tries it again at once, at most once a minute.
+- **A model routing picked** gives way to the next one. **A local model you or a lead named** moves by itself only to another local model rated for the work; otherwise the agent waits, says why and what else could take over, and goes on once the model loads. It never goes to a cloud model unasked.
+
 ## Settings
 
+- `local.engines.<name>.log`: optional absolute path of the server's own log file.
 - `local.engines.<name>.gpu`: optional pool name (`""` auto, `"none"`/`"independent"` never shares, any other string groups engines on the same card).
 - `local.prefer`: optional local model key or served id (`""` automatic) to break ties among fitting local models. Exposed in Settings › Local models across Web, Desktop and Android when two or more local models are configured.
 - `local.swap_cooldown`: minimum seconds between automatic GPU swaps in the same pool (default `120`, `0` off; advanced setting).

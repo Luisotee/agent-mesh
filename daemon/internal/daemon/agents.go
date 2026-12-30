@@ -1523,10 +1523,17 @@ func spawnCLIJob(role v1.AgentRole, plan, ui bool) string {
 
 // SpawnAgent starts an agent in a new worktree of a repo, in a terminal of the host.
 func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAgentRequest]) (*connect.Response[v1.SpawnAgentResponse], error) {
+	if ctx.Value(daemonPickCtxKey{}) == nil {
+		d.retryNamed(req.Msg.Model)
+	}
 	res, err := d.spawnAgentOnce(ctx, req)
 	var lw *localWakeErr
-	if err == nil || !errors.As(err, &lw) || ctx.Err() != nil || req.Msg.Model != "" {
+	if err == nil || !errors.As(err, &lw) || ctx.Err() != nil {
 		return res, err
+	}
+	if req.Msg.Model != "" {
+		// Still a localWakeErr: an ask whose model was the daemon's pick picks again on it.
+		return nil, &localWakeErr{failedPrecondition("%s\n%s", lw.Error(), d.localElse(d.store.Read(ctx), req.Msg.Model))}
 	}
 	// The pick was the daemon's, and its local engine did not come up (a failed or stuck load): that engine is passed
 	// over now, so the same pick made again takes the next model. A model the caller named is its own to fail on.

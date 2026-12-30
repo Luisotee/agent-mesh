@@ -87,7 +87,7 @@ func (d *Daemon) retireLimitedPass(ctx context.Context) {
 	var viewed map[string]bool
 	for _, a := range agents {
 		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.Role == v1.AgentRole_AGENT_ROLE_ROOT || a.PendingReopen != nil ||
-			a.TerminalId == "" || a.SessionId == "" || a.Plain || a.RemoteId != "" || a.LastActivity == nil ||
+			a.TerminalId == "" || a.SessionId == "" || a.Plain || a.RemoteId != "" || a.LastActivity == nil || isLocalModel(a.Model) || // its model may load at any moment
 			now.Sub(a.LastActivity.AsTime()) < grace {
 			continue
 		}
@@ -262,7 +262,7 @@ func (d *Daemon) limitWake(r store.Reader, a *v1.Agent, now time.Time, auto stri
 				"Continue exactly where you stopped.", model)
 		}
 	case auto == "switch":
-		next, skipped, err := d.nextOnChain(r, a, model, effort)
+		next, skipped, err := d.nextAtLimit(r, a, model, effort)
 		if err != nil {
 			return wake{err: err}
 		}

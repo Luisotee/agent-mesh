@@ -194,9 +194,12 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 	if first == "" && root != nil {
 		first = root.Kind // the CLI the user had it on, while it can run
 	}
-	agent, err := d.newSetupAgent(ctx, req.Msg.Meta, run, root, d.setupOrder(first, requested != ""), tiers, message)
+	agent, passed, err := d.newSetupAgent(ctx, req.Msg.Meta, run, root, d.setupOrder(first, requested != ""), tiers, message)
 	if err != nil {
 		return nil, err
+	}
+	if note == "" {
+		note = passed
 	}
 	if note != "" {
 		if err := d.store.Write(context.WithoutCancel(ctx), nil, "", func(tx *store.Tx) error {
@@ -258,10 +261,10 @@ func (d *Daemon) setupOrder(first string, only bool) []string {
 // newSetupAgent starts a new setup agent in the run, on the first CLI of kinds that has a model with quota in the first of
 // tiers, then in the next, else on the first that starts at all.
 // The old one, if any, is retired only once there is a CLI to try, and is brought back when
-// nothing started and it was running.
-func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v1.Run, old *v1.Agent, kinds, tiers []string, message string) (*v1.Agent, error) {
+// nothing started and it was running. passed says why a local model that was to be its first did not take it, "" when none was.
+func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v1.Run, old *v1.Agent, kinds, tiers []string, message string) (agent *v1.Agent, passed string, err error) {
 	if len(kinds) == 0 {
-		return nil, d.setupNoCLI()
+		return nil, "", d.setupNoCLI()
 	}
 	// From here the old chat is on its way out: an app that disconnects must not leave the user between the two.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), setupLaunchTime)
@@ -272,28 +275,28 @@ func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v
 	if old != nil {
 		cur, err := d.store.Read(ctx).GetAgent(old.Id) // a message may have brought it back meanwhile
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		old = cur
 	}
 	repo, err := d.setupRepo(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	slug, err := setupFreeSlug(d.store.Read(ctx), run.Id)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	ran := old != nil && !stopped(old)
 	if old != nil && old.State != v1.AgentState_AGENT_STATE_RETIRED {
 		// The setup path owns this root's retire-and-respawn (its task is the setup, not the run), so it does not go by
 		// switchRoot.
 		if _, err := d.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: old.Id})); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 	}
 	if err := d.retireStoppedSetup(ctx, run.Id); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	spawnCtx, task := withDaemonPick(ctx), message
 	if strings.TrimSpace(message) == "" {
@@ -304,6 +307,9 @@ func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v
 			Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: kind, Tier: tier, Task: task}))
 		if err != nil {
 			return nil, err
+		}
+		if i := strings.Index(res.Msg.Note, localPassedStart); i >= 0 {
+			passed = res.Msg.Note[i:]
 		}
 		return res.Msg.Agent, nil
 	}
@@ -324,14 +330,14 @@ func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v
 		for _, k := range kinds {
 			if d.setupHasQuota(ctx, k, tier) {
 				if agent := try(k, tier); agent != nil {
-					return agent, nil
+					return agent, passed, nil
 				}
 			}
 		}
 	}
 	for _, k := range kinds {
 		if agent := try(k, tiers[0]); agent != nil {
-			return agent, nil
+			return agent, passed, nil
 		}
 	}
 	if ran {
@@ -341,7 +347,7 @@ func (d *Daemon) newSetupAgent(ctx context.Context, meta *v1.RequestMeta, run *v
 			d.log.Warn("bringing the operator back after no new one started", "err", err)
 		}
 	}
-	return nil, failed
+	return nil, "", failed
 }
 
 // retireStoppedSetup retires the run's exited setup agents: RetireAgent leaves one exited, and it would count as the

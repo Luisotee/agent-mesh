@@ -954,7 +954,8 @@ type routerLoadedInfo struct {
 	loaded        map[string]bool
 	hasLoadedInfo bool
 	llamaRouter   bool
-	vramMiB       int64 // Ollama `/api/ps` reports exact size_vram
+	failed        map[string]int // a llama-server router's models whose last load failed → the exit code
+	vramMiB       int64          // Ollama `/api/ps` reports exact size_vram
 }
 
 // probeRouterResidency queries Ollama (`/api/ps`) or LM Studio (`/api/v1/models`, fallback `/api/v0/models`)

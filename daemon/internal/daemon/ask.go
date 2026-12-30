@@ -70,6 +70,7 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	}
 	ctx = withDaemonPick(ctx)
 	if askPicked {
+		d.retryNamed(m.Model)
 		ctx = withPinCarry(ctx, m.Why, actorName(caller))
 	}
 	body := strings.TrimSpace(m.Body)
