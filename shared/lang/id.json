@@ -2613,6 +2613,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "Ponsel ini sudah dipasangkan dengan {host}. Untuk memperbaiki hubungannya, lakukan pairing lagi dengan kode yang baru saja dibuat: kode lama sudah tidak berlaku.",
   "This project is gone": "Proyek ini sudah tidak ada",
   "This project isn’t there any more, or its computer was removed": "Proyek ini sudah tidak ada, atau komputernya telah dihapus",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "Permintaan ini terlambat sampai di komputer, atau jam komputer berbeda dengan jam perangkat ini. Tidak ada yang dilakukan: coba lagi. Jika ini terus terjadi, aktifkan tanggal dan waktu otomatis di keduanya.",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "Relay ini tidak punya halaman web untuk dipindai. Buka klien web agent-mesh di ponsel Anda dan masukkan kode ini.",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "Repo ini milik {owner}. Aturan dan hook miliknya dimuat saat pemimpin dimulai.",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "Repo ini milik {owner}, bukan milik Anda. Setelah pemimpin dimulai, instruksi dan hook repo ini berjalan di komputer ini.",

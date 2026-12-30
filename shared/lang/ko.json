@@ -2613,6 +2613,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "이 폰은 이미 {host}와 페어링되어 있어요. 연결을 고치려면 지금 만든 코드로 다시 페어링하세요. 예전 코드는 더 이상 쓸 수 없어요.",
   "This project is gone": "이 프로젝트는 사라졌어요",
   "This project isn’t there any more, or its computer was removed": "이 프로젝트가 더 이상 없거나 해당 컴퓨터가 제거됐어요",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "요청이 컴퓨터에 너무 늦게 도착했거나, 컴퓨터와 이 기기의 시계가 서로 달라요. 아무 작업도 실행되지 않았으니 다시 시도해 주세요. 계속 이런 문제가 생기면 두 기기 모두에서 날짜 및 시간 자동 설정을 켜 주세요.",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "이 중계 서버에는 스캔할 웹 페이지가 없어요. 폰에서 agent-mesh 웹 클라이언트를 열고 이 코드를 입력하세요.",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "이 저장소는 {owner} 소유예요. 리드가 시작될 때 이 저장소의 자체 규칙과 훅이 로드돼요.",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "이 저장소는 내 것이 아니라 {owner}의 것이에요. 리드가 시작되면 저장소의 지침과 훅이 이 컴퓨터에서 실행돼요.",

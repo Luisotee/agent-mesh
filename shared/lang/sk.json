@@ -2639,6 +2639,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "Tento telefón je už spárovaný s {host}. Ak treba opraviť jeho pripojenie, spárujte znova s kódom, ktorý sa vytvoril práve teraz: ten starý už nefunguje.",
   "This project is gone": "Tento projekt už neexistuje",
   "This project isn’t there any more, or its computer was removed": "Tento projekt už neexistuje alebo jeho počítač bol odstránený",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "Toto dorazilo do počítača príliš neskoro, alebo sa jeho hodiny a hodiny tohto zariadenia líšia. Nič sa nevykonalo: skúste to znova. Ak sa to bude opakovať, zapnite na oboch automatický dátum a čas.",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "Tento relay nemá webovú stránku, na ktorú by mohol viesť kód na naskenovanie. Otvorte na telefóne webový klient agent-mesh a zadajte tento kód.",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "Toto repo patrí používateľovi {owner}. Pri spustení vedúceho agenta sa načítajú jeho vlastné pravidlá a hooky.",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "Vlastník tohto repozitára: {owner}, nie vy. Po spustení vedúceho agenta sa na tomto počítači budú vykonávať pokyny a hooky z repozitára.",

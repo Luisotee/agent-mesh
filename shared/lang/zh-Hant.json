@@ -2613,6 +2613,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "這支手機已經與 {host} 配對。若要修復連線,請用剛產生的代碼重新配對:舊代碼已經不能用了。",
   "This project is gone": "這個專案已不存在",
   "This project isn’t there any more, or its computer was removed": "這個專案已不存在，或其所在電腦已移除",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "這個請求太晚送達電腦,或是電腦與這台裝置的時鐘不一致。沒有執行任何操作:請再試一次。如果一直發生,請在兩邊都開啟自動設定日期與時間。",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "這個中繼服務沒有可供掃描的網頁。請在手機上開啟 agent-mesh 網頁版,並輸入這個代碼。",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "這個儲存庫屬於 {owner}。主導代理程式啟動時，會載入它自己的規則和 hook。",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "這個儲存庫屬於 {owner}，不是你的。主導代理程式啟動後，其中的指示和 hook 會在這台電腦上執行。",

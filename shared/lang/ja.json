@@ -2613,6 +2613,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "このスマホはすでに {host} とペアリング済みです。接続を回復するには、今作成したコードで再度ペアリングしてください。古いコードは使えません。",
   "This project is gone": "このプロジェクトはもうありません",
   "This project isn’t there any more, or its computer was removed": "このプロジェクトは存在しないか、そのコンピューターが削除されました",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "この操作がコンピュータに届くのが遅すぎたか、コンピュータとこのデバイスの時計がずれています。何も実行されていません。もう一度お試しください。繰り返し起こる場合は、両方で日付と時刻の自動設定を有効にしてください。",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "この中継サーバーにはスキャンするウェブページがありません。スマホで agent-mesh のウェブクライアントを開き、このコードを入力してください。",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "このリポジトリの所有者は {owner} です。リードの起動時に、このリポジトリ独自のルールとフックが読み込まれます。",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "このリポジトリはあなたのものではなく、{owner} のものです。リードが起動すると、このリポジトリの指示とフックがこのコンピューターで実行されます。",

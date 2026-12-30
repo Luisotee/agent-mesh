@@ -2627,6 +2627,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "Ez a telefon már párosítva van ezzel: {host}. A kapcsolat javításához párosíts újra egy most készített kóddal: a régi már nem működik.",
   "This project is gone": "Ez a projekt már nincs meg",
   "This project isn’t there any more, or its computer was removed": "Ez a projekt már nincs meg, vagy a számítógépét eltávolították",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "Ez túl későn ért el a géphez, vagy a gép órája eltér ennek az eszköznek az órájától. Semmi nem történt: próbáld újra. Ha ez többször is előfordul, kapcsold be mindkettőn az automatikus dátumot és időt.",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "Ennek a relaynek nincs weboldala, amit be lehetne olvasni. Nyisd meg az agent-mesh webkliensét a telefonodon, és írd be ezt a kódot.",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "Ez a repo {owner} tulajdona. A saját szabályai és hookjai betöltődnek, amikor a vezető elindul.",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "Ez a repó nem a tiéd, hanem {owner} tulajdona. Amint a vezető elindul, a repó utasításai és hookjai ezen a számítógépen futnak.",

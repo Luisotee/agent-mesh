@@ -2626,6 +2626,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "Deze telefoon is al gekoppeld met {host}. Koppel opnieuw met een code die je nu maakt om de verbinding te herstellen: een oude werkt niet meer.",
   "This project is gone": "Dit project bestaat niet meer",
   "This project isn’t there any more, or its computer was removed": "Dit project is er niet meer, of de computer ervan is verwijderd",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "Het bericht is te laat bij de computer aangekomen, of de klok van de computer en die van dit apparaat lopen uiteen. Er is niets uitgevoerd: probeer het opnieuw. Blijft dit gebeuren, zet dan op beide automatische datum en tijd aan.",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "Deze relay heeft geen webpagina om te scannen. Open de agent-mesh-webclient op je telefoon en voer deze code in.",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "Deze repo is van {owner}. De eigen regels en hooks worden geladen wanneer de hoofdagent start.",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "Deze repo is van {owner}, niet van jou. Zodra de hoofdagent start, worden de instructies en hooks ervan op deze computer uitgevoerd.",

@@ -2613,6 +2613,7 @@
   "This phone is already paired with {host}. To repair its connection, pair again with a code made just now: an old one no longer works.": "Điện thoại này đã được ghép nối với {host}. Để sửa kết nối của nó, hãy ghép nối lại bằng mã vừa tạo: mã cũ không còn dùng được nữa.",
   "This project is gone": "Dự án này không còn nữa",
   "This project isn’t there any more, or its computer was removed": "Dự án này không còn nữa, hoặc máy tính chứa nó đã bị gỡ",
+  "This reached the computer too late, or its clock and this device’s differ. Nothing was done: try again. If it keeps happening, turn on automatic date and time on both.": "Yêu cầu này đến máy tính quá muộn, hoặc đồng hồ của máy và thiết bị này lệch nhau. Chưa có gì được thực hiện: hãy thử lại. Nếu tình trạng này vẫn tiếp diễn, hãy bật tự động đặt ngày và giờ trên cả hai.",
   "This relay has no web page to scan for. Open the agent-mesh web client on your phone and enter this code.": "Relay này không có trang web để quét. Hãy mở bản web của agent-mesh trên điện thoại và nhập mã này.",
   "This repo belongs to {owner}. Its own rules and hooks load when the lead starts.": "Repo này thuộc về {owner}. Quy tắc và hook riêng của nó được tải khi trưởng nhóm khởi động.",
   "This repo is {owner}’s, not yours. Once the lead starts, its instructions and hooks run on this computer.": "Repo này là của {owner}, không phải của bạn. Khi trưởng nhóm khởi động, các chỉ dẫn và hook của repo sẽ chạy trên máy tính này.",
