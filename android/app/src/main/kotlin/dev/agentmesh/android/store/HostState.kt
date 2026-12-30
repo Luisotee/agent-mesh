@@ -462,7 +462,11 @@ fun withPermissions(s: HostState, list: List<PendingPermission>): HostState = s.
  */
 fun withAgentWaits(s: HostState, rows: List<AgentWaitRow>, asked: Map<String, AgentWait>): HostState {
     val next = LinkedHashMap<String, AgentWait>(rows.size)
-    for (r in rows) if (r.hasWait()) next[r.agentId] = s.agentWaits[r.agentId]?.takeIf { it == r.wait } ?: r.wait
+    for (r in rows) if (r.hasWait()) {
+        // Everything that shows or compares its end does so by this device's clock.
+        val wait = if (r.wait.hasUntil()) r.wait.toBuilder().apply { until = until.toBuilder().setSeconds(until.seconds - s.clockSkewMs / 1000).build() }.build() else r.wait
+        next[r.agentId] = s.agentWaits[r.agentId]?.takeIf { it == wait } ?: wait
+    }
     for ((id, w) in s.agentWaits) if (w.kind == AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED && asked[id]?.kind != w.kind) next[id] = w
     if (next.keys == s.agentWaits.keys && next.all { (k, v) -> s.agentWaits[k] === v }) return if (s.waitsRead) s else s.copy(waitsRead = true)
     return s.copy(agentWaits = next, waitsRead = true)

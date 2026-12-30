@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -48,7 +47,7 @@ func (d *Daemon) writeRedacted(ctx context.Context, meta *v1.RequestMeta, proced
 		}
 		// Checked here, after the lookup (a retry of an applied write gets its result, however late) and
 		// inside the transaction (a write that waited for the lock past its expiry doesn't run late).
-		if err := expired(meta, t.Now()); err != nil {
+		if err := d.expired(ctx, meta, t.Now()); err != nil {
 			return err
 		}
 		if err := stillLeads(ctx, t.Reader); err != nil {
@@ -71,15 +70,6 @@ func (d *Daemon) writeRedacted(ctx context.Context, meta *v1.RequestMeta, proced
 		return t.PutMutation(actor.Id, mid, procedure, b)
 	})
 	return replayed, err
-}
-
-// expired refuses a write past its meta's expiry.
-func expired(meta *v1.RequestMeta, now time.Time) error {
-	if exp := meta.GetExpiresAt(); exp != nil && now.After(exp.AsTime()) {
-		return connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("request expired at %s", exp.AsTime().Format("15:04:05.000")))
-	}
-	return nil
 }
 
 // reusedMutation refuses a mutation id the caller already used for another procedure.

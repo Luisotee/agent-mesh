@@ -133,7 +133,7 @@ function Request({ host, q, locked, onDone }: { host: HostRuntime; q: SecretUseR
 }
 
 function Secret({ host, s, home, locked, onDone }: { host: HostRuntime; s: SecretInfo; home: boolean; locked: boolean; onDone: () => void }) {
-  const when = s.lastUsedAt ? ago(Number(s.lastUsedAt.seconds) * 1000) : ''
+  const when = s.lastUsedAt ? ago(host, Number(s.lastUsedAt.seconds) * 1000) : ''
   const used = !s.lastUsedAt ? '' : s.lastUsedBy ? t('Used {ago} by {by}', { ago: when, by: s.lastUsedBy }) : t('Used {ago}', { ago: when })
   const revoke = (g: SecretGrant) => ask({
     title: t('Revoke access to “{name}”?', { name: s.name }),

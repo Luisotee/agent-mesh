@@ -217,7 +217,7 @@ function Devices({ host }: { host: HostRuntime }) {
           {devices.map((d) => {
             const name = d.name || d.id
             const isHost = d.class === ActorClass.HOST
-            return <Row key={d.id} icon={isHost ? Server : Smartphone} name={name} lines={[t('Paired {ago}', { ago: ago(Number(d.createdAt?.seconds ?? 0n) * 1000) })]}
+            return <Row key={d.id} icon={isHost ? Server : Smartphone} name={name} lines={[t('Paired {ago}', { ago: ago(host, Number(d.createdAt?.seconds ?? 0n) * 1000) })]}
               chips={<>{d.class === ActorClass.READ_ONLY_DEVICE && <Tag>{t('Only looks')}</Tag>}{isHost && <Tag>{t('Host')}</Tag>}</>}
               actions={<>
                 {isHost && <label title={t("It may use this host’s knowledge and secrets")} className="flex cursor-pointer items-center gap-2 px-2 text-sm">{t('My own')}<Toggle aria-label={t('{name} is my own host', { name })} on={d.owned} disabled={busy} onChange={(owned) => act(() => setHostOwned(host.client, d.id, owned).then(() => patch((all) => all.map((x) => (x.id === d.id ? { ...x, owned } : x)))))} /></label>}

@@ -29,5 +29,5 @@ function RunRow({ at, l }: { at: Of['at']; l: Lead }) {
   const app = useApp()
   const title = leadTitle(l, at.lists)
   const to = l.agent && href({ at: 'agent', host: at.host.info.id, agent: l.agent.id })
-  return <Row icon={History} name={to ? <a href={to} className="hover:underline">{title}</a> : title} lines={[ago(l.last || l.created)]} actions={l.agent && <More of={title} entries={rowMenu(app, at, l.agent, l)} />} />
+  return <Row icon={History} name={to ? <a href={to} className="hover:underline">{title}</a> : title} lines={[ago(at.host, l.last || l.created)]} actions={l.agent && <More of={title} entries={rowMenu(app, at, l.agent, l)} />} />
 }

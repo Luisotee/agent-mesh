@@ -24,7 +24,7 @@ import { t, tn, tr } from '@/lang'
 const FILES = 30
 /** The newest messages and decisions shown; a run's whole history is its agents' conversations. */
 const SHOWN = 30
-const stamp = (t?: { seconds: bigint }) => ago(Number(t?.seconds ?? 0n) * 1000)
+const stamp = (host: HostRuntime, t?: { seconds: bigint }) => ago(host, Number(t?.seconds ?? 0n) * 1000)
 
 /** `sub` is `<host>:<agent>`. A lead's details are its run's too. */
 export function DetailsPage({ sub }: { sub?: string }) {
@@ -101,10 +101,10 @@ function Run({ host, runId }: { host: HostRuntime; runId: string }) {
         {!!used && <Row icon={Gauge} name={t('Tokens used')} lines={[tokens(used)]} />}
       </Group>
       {o.held.length > 0 && <Section name={t('Held work')} count={o.held.length}><Group>{o.held.map((h) => <Held key={h.id} host={host} h={h} locked={locked} onDone={overview.again} />)}</Group></Section>}
-      {o.decisions.length > 0 && <Section name={t('Decided')} count={o.decisions.length}><Group>{o.decisions.slice(-SHOWN).reverse().map((d, i) => <Row key={i} icon={Gavel} name={<span className="font-normal">{d.text}</span>} chips={<Tag>{stamp(d.at)}</Tag>} />)}</Group></Section>}
+      {o.decisions.length > 0 && <Section name={t('Decided')} count={o.decisions.length}><Group>{o.decisions.slice(-SHOWN).reverse().map((d, i) => <Row key={i} icon={Gavel} name={<span className="font-normal">{d.text}</span>} chips={<Tag>{stamp(host, d.at)}</Tag>} />)}</Group></Section>}
       {said.length > 0 && (
         <Section name={t('Messages')} count={said.length}>
-          <Group>{said.slice(0, SHOWN).map((m) => <Row key={m.id} icon={Mail} name={`${known(m.from?.id, m.from?.name || t('you'))} → ${known(m.toId, m.toName)}`} chips={<Tag>{stamp(m.createdAt)}</Tag>} lines={[m.body.split('\n').find((l) => l.trim())?.slice(0, 150)]} />)}</Group>
+          <Group>{said.slice(0, SHOWN).map((m) => <Row key={m.id} icon={Mail} name={`${known(m.from?.id, m.from?.name || t('you'))} → ${known(m.toId, m.toName)}`} chips={<Tag>{stamp(host, m.createdAt)}</Tag>} lines={[m.body.split('\n').find((l) => l.trim())?.slice(0, 150)]} />)}</Group>
         </Section>
       )}
     </>

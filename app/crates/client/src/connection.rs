@@ -7,6 +7,7 @@
 //!  - a refused token stops the retries; anything else resumes the events after the last one seen.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
 use tokio::sync::{Notify, mpsc};
@@ -16,7 +17,7 @@ use crate::error::{Code, Error, Result};
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{Cursor, HelloRequest, HelloResponse, SubscribeEventsRequest};
 use crate::rpc::{Mesh, random};
-use crate::state::{Connection, Stopped};
+use crate::state::{Connection, Stopped, millis};
 use crate::t;
 
 /// The API's major version this app speaks (the daemon's `ProtocolVersion`).
@@ -136,8 +137,20 @@ impl Connector {
 /// Asks a host who it is.
 pub(crate) async fn hello(mesh: &Mesh) -> Result<Box<HelloResponse>> {
     let request = HelloRequest { client: "agent-mesh-app".into(), protocol_version: PROTOCOL_VERSION };
+    let asked = SystemTime::now();
     match timeout(HELLO_TIMEOUT, mesh.hello(request)).await {
-        Ok(answer) => answer.map(Box::new),
+        Ok(answer) => answer.map(|mut hello| {
+            let now = SystemTime::now();
+            // An answer that waited while the computer slept tells nothing of the host's clock.
+            if now.duration_since(asked).is_ok_and(|d| d <= HELLO_TIMEOUT) {
+                if let Some(at) = hello.server_time {
+                    mesh.link.skew_ms.store(millis(Some(at)) - millis(Some(now.into())), Ordering::Relaxed);
+                }
+            } else {
+                hello.server_time = None;
+            }
+            Box::new(hello)
+        }),
         Err(_) => Err(Error::new(Code::DeadlineExceeded, t!("the host did not answer"))),
     }
 }

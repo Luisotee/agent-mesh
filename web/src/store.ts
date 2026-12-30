@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import type { Account, Agent, Cursor, Device, Event, Message, Profile, QueuedPrompt, Run, RunDecision, Setting, SettingChanged, UserNotice } from './gen/agentmesh/v1/types_pb'
-import type { Timestamp } from '@bufbuild/protobuf/wkt'
+import { timestampFromMs, timestampMs, type Timestamp } from '@bufbuild/protobuf/wkt'
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { AgentState, RunStatus } from './gen/agentmesh/v1/types_pb'
 import { create, equals } from '@bufbuild/protobuf'
@@ -579,6 +579,8 @@ export function setAgentWaits(rows: AgentWaitRow[], s: HostState, asked: Record<
   for (const r of rows) {
     if (!r.wait) continue
     const had = last[r.agentId]
+    // Everything that shows or compares it does so by this device's clock.
+    if (r.wait.until) r.wait.until = timestampFromMs(timestampMs(r.wait.until) - s.clockSkewMs)
     next[r.agentId] = had && equals(AgentWaitSchema, had, r.wait) ? had : r.wait
   }
   for (const [id, w] of Object.entries(last)) if (w.kind === AgentWaitKind.UNSPECIFIED && asked[id] !== w) next[id] = w
@@ -643,10 +645,11 @@ export function storeSink(store: HostStore) {
     onState: (conn: ConnState) =>
       store.setState(() => (conn.kind === 'ready' ? { conn, daemon: conn.hello } : { conn, synced: false })),
     onFrame: (f: Frame) => store.setState((s) => applyFrame(s, f)),
-    onHello: (h: HelloResponse) => {
-      const t = h.serverTime
+    onHello: (h: HelloResponse, tookMs: number) => {
+      const skew = h.serverTime ? timestampMs(h.serverTime) - Date.now() : undefined
       // A newer host answers a reconnect's Hello too (after it restarted for an update): take its word each time.
-      store.setState((s) => ({ daemon: h, clockSkewMs: t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) - Date.now() : s.clockSkewMs }))
+      // The time on the way moves the clock's reading a little: only a real change counts, and none of an answer that waited in a sleeping page.
+      store.setState((s) => ({ daemon: h, clockSkewMs: skew !== undefined && Math.abs(tookMs) <= 10_000 && Math.abs(skew - s.clockSkewMs) > 1000 ? skew : s.clockSkewMs }))
     },
     cursor: () => store.getState().cursor,
     log: (text: string) =>

@@ -44,7 +44,7 @@ func (d *Daemon) DeleteRun(ctx context.Context, req *connect.Request[v1.DeleteRu
 		}
 	}
 	// Before anything is removed, as the write's own check comes after StopRun's removal.
-	if err := expired(req.Msg.Meta, d.now()); err != nil {
+	if err := d.expired(ctx, req.Msg.Meta, d.now()); err != nil {
 		return nil, err
 	}
 	if err := d.runEnded(ctx, d.store.Read(ctx), runID); err != nil {
@@ -194,7 +194,7 @@ func (d *Daemon) DeleteAgent(ctx context.Context, req *connect.Request[v1.Delete
 			return connect.NewResponse(out), nil
 		}
 	}
-	if err := expired(req.Msg.Meta, d.now()); err != nil {
+	if err := d.expired(ctx, req.Msg.Meta, d.now()); err != nil {
 		return nil, err
 	}
 	r := d.store.Read(ctx)

@@ -115,9 +115,10 @@ func generateSelfSigned(certPath, keyPath, pendingPath, commonName string) error
 	}
 	now := time.Now()
 	tmpl := &x509.Certificate{
-		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: commonName},
-		NotBefore:             now.Add(-time.Hour),
+		SerialNumber: serial,
+		Subject:      pkix.Name{CommonName: commonName},
+		// Clients trust it by its fingerprint, but older Android apps check these dates too, by the phone's clock.
+		NotBefore:             now.Add(-365 * 24 * time.Hour),
 		NotAfter:              now.Add(10 * 365 * 24 * time.Hour),
 		KeyUsage:              x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
