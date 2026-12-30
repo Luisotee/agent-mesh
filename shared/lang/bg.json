@@ -1597,6 +1597,7 @@
   "Only the programs listed here, on the host that holds the secret, may be run with it.": "С нея могат да се изпълняват само изброените тук програми, на хоста, който държи тайната.",
   "Only the terminal shows this agent": "Този агент се вижда само в терминала",
   "Only the terminal shows this agent.": "Този агент се вижда само в терминала.",
+  "Only the text below is sent, to the agent-mesh maintainer, who keeps it for 30 days. Remove anything private first.": "Изпраща се само текстът по-долу – до поддръжника на agent-mesh, който го пази 30 дни. Първо премахнете всички лични данни.",
   "Only you can do this.": "Само вие можете това.",
   "Open": "Отвори",
   "Open a lead first": "Първо отворете водещ агент",
@@ -4087,8 +4088,5 @@
   "{why} (you are asked because {reason})": "{why} (питаме вас, защото {reason})",
   "{why}. Resume its own lead, or hand it over, in the run's menu.": "{why}. Възобновете собствения водещ агент на изпълнението или предайте ролята от менюто на изпълнението.",
   "≈ {count} tokens": "≈ {count} токена"
- },
- "english": [
-  "Only the text below is sent, to the agent-mesh maintainer, who keeps it for 30 days. Remove anything private first."
- ]
+ }
 }
