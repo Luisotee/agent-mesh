@@ -3448,6 +3448,7 @@
   "{merged}, +{count} in backlog": "{merged}, +{count} trong backlog",
   "{model} can't run now": "{model} hiện không chạy được",
   "{model} is at its limit": "{model} đã chạm hạn mức",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} đã chạm giới hạn. Một mô hình khác sẽ tiếp quản ngay.",
   "{model} on {host}": "{model} trên {host}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, đến {time}",

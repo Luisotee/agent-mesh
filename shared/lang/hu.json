@@ -3474,6 +3474,7 @@
   "{merged}, +{count} in backlog": "{merged}, +{count} a várólistán",
   "{model} can't run now": "{model} most nem tud futni",
   "{model} is at its limit": "{model} limitje elérve",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} elérte a korlátját. Mindjárt egy másik modell veszi át.",
   "{model} on {host}": "{model}, gazdagép: {host}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, eddig {time}",

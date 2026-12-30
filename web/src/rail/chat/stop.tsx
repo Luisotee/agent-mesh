@@ -1,4 +1,5 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
+import { Info } from 'lucide-react'
 import { useState } from 'react'
 import { promptAgent } from '@/actions'
 import { cliName } from '@/cli'
@@ -58,6 +59,9 @@ export function StopCard({ host, agent, readOnly }: { host: HostRuntime; agent: 
     if (next.kind === agent.kind) act(() => take(next))
     else ask({ title: t('Move to {cli}?', { cli: cliName(next.kind) }), text: tr(s!.nextNote), action: t('Move'), run: () => take(next) })
   }
+  // The host moves it at its next pass: one quiet line, not a card for every model it goes through.
+  if (limited && !local && s?.goesOn && !s.until && next)
+    return <p role="status" className="flex items-center gap-2 px-2 py-1 text-[13.5px] text-muted-foreground md:ml-[45px]"><Info aria-hidden className="size-4 shrink-0" />{t('{model} is at its limit. Another one takes over in a moment.', { model: model ? modelLabel(model) : cliName(agent.kind) })}</p>
   const detail = s?.detail || agent.stateDetail
   return (
     <article aria-label={title} className={cn('flex flex-col gap-3 rounded-[20px] p-4 md:ml-[45px] md:rounded-2xl', needs ? 'border-[1.5px] border-state-needs/60 bg-needbg' : 'bg-soft')}>

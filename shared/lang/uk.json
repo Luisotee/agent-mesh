@@ -3526,6 +3526,7 @@
   "{merged}, +{count} in backlog": "{merged}, +{count} у беклозі",
   "{model} can't run now": "{model} зараз не може працювати",
   "{model} is at its limit": "{model}: ліміт вичерпано",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} досяг ліміту. За мить його замінить інша модель.",
   "{model} on {host}": "{model} на {host}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, до {time}",

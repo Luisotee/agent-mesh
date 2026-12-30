@@ -3448,6 +3448,7 @@
   "{merged}, +{count} in backlog": "{merged}, 백로그 +{count}",
   "{model} can't run now": "{model}을(를) 지금 실행할 수 없음",
   "{model} is at its limit": "{model} 사용 한도 도달",
+  "{model} is at its limit. Another one takes over in a moment.": "{model}이(가) 사용 한도에 도달했습니다. 곧 다른 모델이 이어받습니다.",
   "{model} on {host}": "{host}의 {model}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, {time}까지",

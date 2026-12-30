@@ -3474,6 +3474,7 @@
   "{merged}, +{count} in backlog": "{merged}, +{count} i backloggen",
   "{model} can't run now": "{model} kan inte köras just nu",
   "{model} is at its limit": "{model} har nått gränsen",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} har nått sin gräns. Strax tar en annan modell över.",
   "{model} on {host}": "{model} på {host}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, till {time}",

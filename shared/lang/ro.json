@@ -3500,6 +3500,7 @@
   "{merged}, +{count} in backlog": "{merged}, +{count} în backlog",
   "{model} can't run now": "{model} nu poate rula acum",
   "{model} is at its limit": "{model} a atins limita",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} a atins limita. Alt model preia imediat.",
   "{model} on {host}": "{model} pe {host}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, până la {time}",

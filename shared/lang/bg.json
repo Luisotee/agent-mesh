@@ -3474,6 +3474,7 @@
   "{merged}, +{count} in backlog": "{merged}, +{count} в беклога",
   "{model} can't run now": "{model} не може да работи сега",
   "{model} is at its limit": "{model} достигна лимита си",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} достигна лимита си. След малко друг модел поема.",
   "{model} on {host}": "{model} на {host}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, до {time}",

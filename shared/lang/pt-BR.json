@@ -3474,6 +3474,7 @@
   "{merged}, +{count} in backlog": "{merged}, +{count} no backlog",
   "{model} can't run now": "{model} não pode rodar agora",
   "{model} is at its limit": "{model} está no limite",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} atingiu o limite. Outro modelo assume em instantes.",
   "{model} on {host}": "{model} em {host}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, até {time}",

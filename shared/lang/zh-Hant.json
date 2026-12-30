@@ -3448,6 +3448,7 @@
   "{merged}, +{count} in backlog": "{merged}，待辦清單另有 {count} 項",
   "{model} can't run now": "{model} 目前無法執行",
   "{model} is at its limit": "{model} 已達用量上限",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} 已達到用量上限。稍後會由另一個模型接手。",
   "{model} on {host}": "{host} 上的 {model}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}，到 {time} 為止",

@@ -3474,6 +3474,7 @@
   "{merged}, +{count} in backlog": "{merged}, +{count} iş listesinde",
   "{model} can't run now": "{model} şu anda çalışamıyor",
   "{model} is at its limit": "{model} limiti doldu",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} sınırına ulaştı. Birazdan başka bir model devralacak.",
   "{model} on {host}": "{host} üzerinde {model}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, {time}'e kadar",

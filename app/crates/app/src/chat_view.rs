@@ -588,7 +588,7 @@ fn took_over(m: &Message) -> String {
 }
 
 /// A quiet note of what the CLI or the mesh wrote itself.
-fn note(icon: IconName, text: String, color: Hsla) -> AnyElement {
+pub(crate) fn note(icon: IconName, text: String, color: Hsla) -> AnyElement {
     h_flex().max_w_full().items_center().gap(px(7.)).px(px(8.)).py(px(3.)).text_size(px(13.)).text_color(color).child(parts::icon(icon, 14.)).child(div().min_w_0().child(text)).into_any_element()
 }
 

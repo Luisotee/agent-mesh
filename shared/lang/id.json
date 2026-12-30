@@ -3448,6 +3448,7 @@
   "{merged}, +{count} in backlog": "{merged}, +{count} di backlog",
   "{model} can't run now": "{model} tidak bisa berjalan sekarang",
   "{model} is at its limit": "{model} mencapai batasnya",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} sudah mencapai batasnya. Model lain akan segera mengambil alih.",
   "{model} on {host}": "{model} di {host}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, sampai {time}",

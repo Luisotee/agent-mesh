@@ -3474,6 +3474,7 @@
   "{merged}, +{count} in backlog": "{merged}, +{count} σε εκκρεμότητα",
   "{model} can't run now": "Το {model} δεν μπορεί να εκτελεστεί τώρα",
   "{model} is at its limit": "Το {model} βρίσκεται στο όριό του",
+  "{model} is at its limit. Another one takes over in a moment.": "Το {model} έφτασε στο όριό του. Σε λίγο αναλαμβάνει άλλο μοντέλο.",
   "{model} on {host}": "{model} στον κεντρικό υπολογιστή {host}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, έως {time}",

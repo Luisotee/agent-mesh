@@ -97,6 +97,16 @@ fun StopCard(runtime: HostRuntime, agent: Agent, said: AgentStop?, canAct: Boole
     }
     val hasNext = limited && s.nextModel.isNotEmpty()
     val nextName = modelLabel(s.nextModel)
+    // The host moves it at its next pass: one quiet line, not a card for every model it goes through.
+    if (limited && !local && s.goesOn && !s.hasUntil() && hasNext) {
+        Text(
+            t("{model} is at its limit. Another one takes over in a moment.", "model" to if (model.isEmpty()) cli else modelLabel(model)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp).testTag("stop-moving").semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        return
+    }
     val none = limited && needs && said != null && (!hasNext || s.hasNextAt())
     // Read as the card is drawn: what the host lacks changes only with an install, which leaves this screen.
     val missing = if (!none || fix == null) emptyList() else runtime.state.value.let { st -> setupOf(st.daemon, kindsOff(st.settings["agents.kinds_off"]?.value))?.clis.orEmpty().filter { !it.installed || it.login == CliLogin.CLI_LOGIN_OUT } }

@@ -3448,6 +3448,7 @@
   "{merged}, +{count} in backlog": "{merged}、バックログにあと {count} 件",
   "{model} can't run now": "{model} は現在実行できません",
   "{model} is at its limit": "{model} は利用上限に達しました",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} は利用上限に達しました。まもなく別のモデルが引き継ぎます。",
   "{model} on {host}": "{host}の{model}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}、{time}まで",

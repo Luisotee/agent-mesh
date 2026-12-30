@@ -3500,6 +3500,7 @@
   "{merged}, +{count} in backlog": "{merged}, +{count} v backlogu",
   "{model} can't run now": "{model} teď nemůže běžet",
   "{model} is at its limit": "{model} je na limitu",
+  "{model} is at its limit. Another one takes over in a moment.": "{model} dosáhl limitu. Za chvíli to převezme jiný model.",
   "{model} on {host}": "{model} na {host}",
   "{model} {effort}": "{model} {effort}",
   "{model}, until {time}": "{model}, do {time}",
