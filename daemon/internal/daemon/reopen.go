@@ -575,7 +575,13 @@ func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) erro
 // task.md…" are planned.
 var directStartRe = regexp.MustCompile(`^Direct task(?:\s*\(no plan\)|:|\.(?:\s|$)|[ \t\r]*(?:\n|$))`)
 
-func isDirectTask(body string) bool { return directStartRe.MatchString(strings.TrimSpace(body)) }
+// directLineRe is the marker where a weak lead writes it: on a line of its own, under its context. Only the whole
+// "Direct task (no plan)" counts there.
+var directLineRe = regexp.MustCompile(`(?m)^[ \t]*(?:\*\*)?Direct task \(no plan\)`)
+
+func isDirectTask(body string) bool {
+	return directStartRe.MatchString(strings.TrimSpace(body)) || directLineRe.MatchString(body)
+}
 
 // readOnlyStartRe is how a read-only task begins (bin/mesh's ASK_PREFIX and REVIEW_PREFIX): PROTOCOL.md rule 6.
 var readOnlyStartRe = regexp.MustCompile(`^(?:Question|Review|Research) \(read-only\)`)
