@@ -119,7 +119,7 @@ fn can_add(state: &HostState) -> bool {
     state.daemon.as_ref().is_some_and(|d| d.capabilities.iter().any(|c| c == "project_start") && d.actor.as_ref().is_some_and(|a| a.class() == ActorClass::Device))
 }
 
-fn is_path(typed: &str) -> bool {
+pub(crate) fn is_path(typed: &str) -> bool {
     typed.starts_with(['/', '~']) || typed.as_bytes().get(1..3).is_some_and(|b| b == b":\\" || b == b":/")
 }
 
