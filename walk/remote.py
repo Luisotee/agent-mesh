@@ -1,5 +1,5 @@
 """Runs on the throwaway machine: commands, mouse, keyboard and pictures over HTTP, each way encrypted with the walk's key (walk/w)."""
-import io, json, os, subprocess, sys, threading, time
+import base64, io, json, os, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pyautogui
@@ -28,6 +28,17 @@ def run(cmd, timeout):
         return f.read() + f"\n[exit {code}]\n".encode()
 
 
+def click(x, y, button="left", times=1):
+    # Drawn apps need to see the pointer arrive before it is pressed, and pressed for a moment.
+    pyautogui.moveTo(x, y)
+    time.sleep(0.25)
+    for _ in range(times):
+        pyautogui.mouseDown(button=button)
+        time.sleep(0.06)
+        pyautogui.mouseUp(button=button)
+        time.sleep(0.06)
+
+
 def act(steps):
     for name, *args in steps:
         if name == "sleep":
@@ -35,7 +46,7 @@ def act(steps):
         elif name == "hotkey":
             pyautogui.hotkey(*args)
         else:
-            {"click": pyautogui.click, "right": pyautogui.rightClick, "double": pyautogui.doubleClick, "move": pyautogui.moveTo,
+            {"click": click, "right": lambda x, y: click(x, y, "right"), "double": lambda x, y: click(x, y, times=2), "move": pyautogui.moveTo,
              "scroll": pyautogui.scroll, "type": lambda s: pyautogui.write(s, interval=0.02), "press": pyautogui.press}[name](*args)
 
 
@@ -49,8 +60,13 @@ def handle(body):
             ImageGrab.grab().save(b, "PNG")
             return 200, b.getvalue()
         if kind == "get":
-            with open(body["path"], "rb") as f:
+            with open(os.path.expanduser(body["path"]), "rb") as f:
                 return 200, f.read()
+        if kind == "put":
+            path = os.path.expanduser(body["path"])
+            with open(path, "ab" if body["more"] else "wb") as f:
+                f.write(base64.b64decode(body["data"]))
+            return 200, f"{os.path.getsize(path)} bytes\n".encode()
         if kind == "do":
             act(body["steps"])
         elif kind == "stop":

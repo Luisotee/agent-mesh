@@ -9,3 +9,4 @@ foreach ($n in 'git', 'node', 'npm', 'gh', 'bash', 'claude', 'opencode', 'winget
 "user $env:USERNAME, session $((Get-Process -Id $PID).SessionId)"
 # The console of the machine's own runner stands in front of everything.
 (New-Object -ComObject Shell.Application).MinimizeAll()
+Set-DisplayResolution -Width 1600 -Height 900 -Force | Out-Null

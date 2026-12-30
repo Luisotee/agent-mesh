@@ -8,7 +8,7 @@ post() { python3 "$here/call.py" "$dir/where"; }
 case ${1:-} in
 start) # start windows|windows-arm|mac
   cd "$here/.."
-  rm -f "$dir/where"
+  rm -f "$dir/where"; echo "$2" > "$dir/kind"
   openssl genrsa -out "$dir/key" 3072 2>/dev/null; chmod 600 "$dir/key"
   openssl rsa -in "$dir/key" -pubout -out walk/key.pub 2>/dev/null
   git add walk .github/workflows/walk.yml && git commit -qm "walk on $2"
@@ -29,6 +29,31 @@ run) jq -n --arg c "$2" --argjson t "${3:-80}" '{kind:"run",cmd:$c,timeout:$t}' 
 do) printf '{"kind":"do","steps":%s}' "$2" | post ;; # '[["click",10,20],["type","hi"],["press","enter"],["sleep",1]]'
 shot) echo '{"kind":"shot"}' | post > "$2" ;;
 get) jq -n --arg p "$2" '{kind:"get",path:$p}' | post > "$3" ;;
+clean) # what a newcomer's PC lacks goes, and the screen gets 1600x900
+  "$0" run "$(cat "$here/clean-windows.ps1")" 90 ;;
+installer) # installer <version, or the path there of one that was put>: opens it as if a browser had fetched it
+  if [[ $2 == [0-9]* ]]; then
+    f="agent-mesh-Setup-$2.exe"
+    get="curl.exe -fsSL -o \$f https://github.com/Luisotee/agent-mesh/releases/download/v$2/$f"
+  else f=$2; get=; fi
+  "$0" run "cd ~\\Downloads; \$f = '$f'; $get
+    if (-not (Test-Path \$f)) { throw 'no installer' }
+    Set-Content \$f -Stream Zone.Identifier \"[ZoneTransfer]\`r\`nZoneId=3\"
+    'signature: ' + (Get-AuthenticodeSignature \$f).Status
+    explorer.exe (Resolve-Path \$f)" ;;
+log) # the daemon's log, its state and the logon task
+  "$0" run "Get-ScheduledTask agent-mesh -EA SilentlyContinue | % State; Get-Process meshd,mesh-term,agent-mesh -EA SilentlyContinue | % Name; & \$env:LOCALAPPDATA\\agent-mesh\\lib\\bin\\mesh.exe hello | Select-String relayState,relayError,version; Get-Content \$env:LOCALAPPDATA\\agent-mesh\\state\\meshd.log -Tail ${2:-40}" ;;
+put) # put <file here> <path there>, 6 MB at a time
+  more=false; part=$(mktemp -d); trap 'rm -rf "$part"' EXIT
+  split -b 6M "$2" "$part/x"
+  for f in "$part"/x*; do
+    base64 -w0 "$f" > "$part/b64"
+    jq -n --rawfile d "$part/b64" --arg p "$3" --argjson m $more '{kind:"put",path:$p,more:$m,data:$d}' | post
+    more=true
+  done ;;
+pair) # opens the pairing link that the machine's clipboard holds on the phone; take the phone first (mesh take phone)
+  link=$("$0" run "$([ "$(cat "$dir/kind")" = mac ] && echo pbpaste || echo Get-Clipboard)" | tr -d '\r' | grep -oE 'agentmesh://pair\?[^[:space:]]+' | head -1) || { echo "no pairing link in the clipboard: press the copy button beside the link" >&2; exit 1; }
+  "${ADB:-/home/ubuntu/tools/platform-tools/adb}" shell "am start -a android.intent.action.VIEW -d '$link' dev.agentmesh.android" | sed 's/dat=[^ ]*/dat=(hidden)/' ;;
 stop) echo '{"kind":"stop"}' | post ;;
 *) sed -n 2p "$0"; exit 2 ;;
 esac
