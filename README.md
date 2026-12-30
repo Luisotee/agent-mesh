@@ -42,6 +42,8 @@
 
 **Keep working from your phone.** Answer what needs you, read an agent and send it a message from the Android app: [get it](https://agent-mesh.luisotee.com/android). On an iPhone, use the [web app](https://agent-mesh.luisotee.com/app/).
 
+**Help get it onto Google Play:** Google asks for 12 testers for 14 days in a row before the app can be public. [Join the group](https://groups.google.com/g/agent-mesh-testers), then [become a tester](https://play.google.com/apps/testing/dev.agentmesh.android) with the same Google account, install, and stay in for 14 days ([steps](docs/play.md#closed-testing)). Otherwise, take the APK from the link above.
+
 <img src="docs/media/feature-android.jpg" alt="The Android app: every lead with the ones that need you first, and a plan to approve in a lead's chat" width="100%">
 
 <sub>Pictures of a made-up run on a throwaway daemon with fake agents, never real data.</sub>

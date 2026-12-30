@@ -2,7 +2,7 @@
 
 The Android app on Google Play: the same build as the APK on GitHub Releases, as an app bundle (AAB) Play signs and serves. This is the content to paste and the facts the forms ask for; what stays with the account holder is in [What stays with the account holder](#what-stays-with-the-account-holder).
 
-As of: 2026-12-29 (checked against the app and Google's Play Console Help pages that day).
+As of: 2026-12-30 (checked against the app and Google's Play Console Help pages that day).
 
 The app is under the maintainer's live developer account (developer name `TourLore`, a personal account), package `dev.agentmesh.android`, free. Google's "automatic protection" is **off**: its installer check would push users of the GitHub APK to Play.
 
@@ -17,7 +17,7 @@ The bundle's `versionCode` must go up by one for each upload, exactly as the APK
 
 ## Play App Signing
 
-A new app is enrolled with a Google-generated app signing key by default. Choose **an existing key** instead, before the first open or production release (it cannot be changed after): export the release key (alias `agent-mesh`) with `scripts/play-export-key.sh` (the console's PEPK tool; the script's header has the command), so the app on Play has the same certificate as the APK people already install and each can update the other. The same keystore can sign the bundle as the upload key; Google recommends a separate one (`keytool -genkeypair -keystore play-upload.p12 -alias upload -keyalg RSA -keysize 4096 -validity 10000`, kept with the release key; sign only the AAB with it through `--android-keystore`). Back both up off the machine. The same certificate is what Android developer verification (Brazil, since 2026-09-30) must have registered for the GitHub APK.
+The app was enrolled on 2026-12-30, before its first release, with **the existing release key** (alias `agent-mesh`), not the key Google generates for a new app, so the app on Play has the same certificate as the APK on GitHub and each can update the other. Certificate SHA-256: `10:FC:EA:A8:BC:96:55:C6:3E:B6:3F:0C:CA:BB:A4:6E:21:04:47:DB:3B:BD:34:3B:5E:F2:E9:57:C8:5C:34:AE`. The same keystore signs the bundle as the upload key. The same certificate is what Android developer verification (Brazil, since 2026-09-30) must have registered for the GitHub APK.
 
 ## Store listing
 
@@ -98,21 +98,22 @@ Health, payments, government IDs, and the rest of Play's sensitive-permission li
 
 ## Reviewer access
 
-Reviewers install the app with no host, and no host means no screen to test. Two ways to get through review; pick one before submitting:
-
-1. **A demo host** (recommended): a machine running agent-mesh with a throwaway project open, and Instructions for reviewers with a pairing link that is valid on the review day (or renewed through review), plus what to tap. The host must accept pairings from outside the tester's network, so give it a relay route. Say plainly in the App access form: "Open the pairing link, tap Pair, then tap an agent to open its chat."
-2. **Self-host instructions** with the open-source installer, and accept that a reviewer may decline to run a daemon. The app access form lets you mark the app as "all or some functionality is restricted" and give the login/host instructions; the demo host is the reliable path.
+Reviewers install the app with no host, and no host means no screen to test. The console's sign-in details mark the app as restricted and give self-host steps: install from `https://agent-mesh.luisotee.com/install.md`, run `mesh pair`, then **Scan the QR code** (or paste the link) and **Pair**. A reviewer may decline to run a daemon; if Google rejects the release for that, the alternative is a demo host that accepts pairings through a relay, with a pairing link valid on the review day.
 
 ## Closed testing
 
-A personal developer account created after 13 November 2023 needs a closed test with at least **12 testers opted in for 14 days in a row**, then an application for production (questions about the test, the app and its readiness; review usually takes up to 7 days). The count is per app. Use a Google Group of the project's own for the testers ("anyone can join").
+A personal developer account created after 13 November 2023 needs a closed test with at least **12 testers opted in for 14 days in a row**, then an application for production (questions about the test, the app and its readiness; review usually takes up to 7 days). The count is per app. The testers' group is [agent-mesh-testers](https://groups.google.com/g/agent-mesh-testers) (anyone can join; only owners post and see members).
 
 What each tester does:
 
-1. Join the group, then open `https://play.google.com/apps/testing/dev.agentmesh.android` with the same Google account and press Become a tester.
+1. Join [the group](https://groups.google.com/g/agent-mesh-testers), then open `https://play.google.com/apps/testing/dev.agentmesh.android` with the same Google account and press Become a tester.
 2. Install from `https://play.google.com/store/apps/details?id=dev.agentmesh.android`.
 3. Stay opted in and keep the app installed for at least 14 days; open it now and then.
 4. Pair it with a computer running agent-mesh if they have one, and say what broke or confused them.
+
+The group comes first: the testing link fails for an account that is not a member. Use the same Google account on the phone. Play search does not find an app in closed testing, so use the links.
+
+**Once the app is public**, remove the request to test from `README.md` (the phone paragraph), `docs/install.md` (step 5) and this section.
 
 ## What stays with the account holder
 
