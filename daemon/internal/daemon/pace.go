@@ -226,6 +226,9 @@ func (d *Daemon) localWaitable(model string) bool {
 	views := d.localViews()
 	gpus := d.cachedHostGPUs(context.Background(), views)
 	for _, v := range d.localEnginesOf(model) {
+		if v.modelFail(d.servedOn(v, model), now) != nil {
+			continue // its load failed: what it waits for may never come
+		}
 		if v.comesBack(now) {
 			if v.up {
 				return true

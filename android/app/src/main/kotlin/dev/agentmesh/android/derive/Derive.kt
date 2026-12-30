@@ -290,7 +290,7 @@ fun statusSentence(a: Agent, wait: AgentWait? = null, workers: Int = 0, who: Str
     }
     AgentState.AGENT_STATE_UNKNOWN -> t("Quiet for a while: state unknown")
     AgentState.AGENT_STATE_RETIRED -> if (a.executorId.isEmpty()) t("Retired: stopped on purpose, a message wakes it") else t("Planned: another agent carries it out")
-    AgentState.AGENT_STATE_LIMITED -> if (a.stateDetail.isNotEmpty()) t("Hit a usage limit: {detail}; switch it to another model to go on", "detail" to a.stateDetail) else t("Hit a usage limit; switch it to another model to go on")
+    AgentState.AGENT_STATE_LIMITED -> if (a.model.startsWith("local/")) t("Waits for its local model: {detail}", "detail" to a.stateDetail) else if (a.stateDetail.isNotEmpty()) t("Hit a usage limit: {detail}; switch it to another model to go on", "detail" to a.stateDetail) else t("Hit a usage limit; switch it to another model to go on")
     AgentState.AGENT_STATE_ERROR -> if (a.stateDetail.isNotEmpty()) t("Its last turn ended in an error: {detail}", "detail" to a.stateDetail) else t("Its last turn ended in an error")
     else -> t("Unknown")
 }

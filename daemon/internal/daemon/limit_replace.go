@@ -169,7 +169,7 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 		if d.courierRerun(r, a) {
 			// Replaced already: its limit is the replaced one's, so retire it if the retire did not land (a daemon that died
 			// between the start and the retire would otherwise let it resume at its reset and answer twice).
-			if err := d.retireReplaced(ctx, a.Id, "replaced by a fresh ask on another CLI: its usage limit"); err != nil {
+			if err := d.retireReplaced(ctx, a.Id, "replaced by a fresh ask on another CLI: it "+agentHit(a)); err != nil {
 				d.log.Warn("retiring a replaced asker", "agent", a.Name, "err", err)
 			}
 			continue
@@ -188,12 +188,16 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 		if !d.limitOutlasts(r, a) || d.movesInPlace(r, a) {
 			continue // its own reopen takes it: the limit ends in a moment, or another model of its chain is free
 		}
+		if localNamed(a) {
+			d.tellLocalWait(ctx, r, a)
+			continue
+		}
 		if namedByCaller(a) {
-			d.tellOnce(ctx, r, a, limitPinnedKey(a.Id), fmt.Sprintf("%s hit its usage limit on a model its caller named: it is not moved to another model or CLI, so it waits for its reset.", a.Name))
+			d.tellOnce(ctx, r, a, limitPinnedKey(a.Id), fmt.Sprintf("%s %s on a model its caller named: it is not moved to another model or CLI, so it waits.", a.Name, agentHit(a)))
 			continue
 		}
 		if ok, why := carryable(a); !ok {
-			d.tellOnce(ctx, r, a, limitCarryKey(a.Id), fmt.Sprintf("%s hit its usage limit and %s, so it waits for its reset.", a.Name, why))
+			d.tellOnce(ctx, r, a, limitCarryKey(a.Id), fmt.Sprintf("%s %s and %s, so it waits.", a.Name, agentHit(a), why))
 			continue
 		}
 		if ask, _, err := collecting(r, a.Id, a.ParentId); err != nil || ask != nil {
@@ -234,7 +238,7 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 				d.log.Warn("recording an asker's replacement", "agent", a.Name, "err", err)
 			}
 		}
-		if err := d.retireReplaced(ctx, a.Id, "replaced by a fresh ask on another CLI: its usage limit"); err != nil {
+		if err := d.retireReplaced(ctx, a.Id, "replaced by a fresh ask on another CLI: it "+agentHit(a)); err != nil {
 			d.log.Warn("retiring a replaced asker", "agent", a.Name, "err", err)
 		}
 	}
@@ -489,7 +493,7 @@ func (d *Daemon) movesInPlace(r store.Reader, a *v1.Agent) bool {
 		return false
 	}
 	model, effort, _ := target(a)
-	next, _, err := d.nextOnChain(r, a, model, effort)
+	next, _, err := d.nextAtLimit(r, a, model, effort)
 	return err == nil && next.Model != ""
 }
 
@@ -498,6 +502,10 @@ func (d *Daemon) tellBlocked(ctx context.Context, r store.Reader, a *v1.Agent, w
 	when := "its reset"
 	if until, ok := d.stoppedLimitEnd(r, a); ok {
 		when = until.UTC().Format(time.RFC3339)
+	}
+	if isLocalModel(a.Model) {
+		d.tellOnce(ctx, r, a, "limitBlocked:"+a.Id, fmt.Sprintf("%s %s and waits until its model can run: %s.", a.Name, agentHit(a), why))
+		return
 	}
 	d.tellOnce(ctx, r, a, "limitBlocked:"+a.Id, fmt.Sprintf("%s is at its usage limit and waits until %s: %s.", a.Name, when, why))
 }
