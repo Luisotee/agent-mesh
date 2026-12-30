@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 -m pip install --break-system-packages pyautogui pillow || python -m pip install pyautogui pillow
+      - run: python3 -m pip install --break-system-packages pyautogui pillow cryptography || python -m pip install pyautogui pillow cryptography
         shell: bash
       - run: python3 walk/begin.py || python walk/begin.py
         shell: bash

@@ -1,14 +1,17 @@
 """Starts remote.py and a tunnel to it, and writes where it is, encrypted for the one who started the walk, to where.bin."""
-import os, re, secrets, subprocess, sys, time, urllib.request
+import os, re, subprocess, sys, time
+
+from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMP = os.environ["RUNNER_TEMP"]
 WINDOWS = sys.platform == "win32"
-BASE = "https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-"
-token = secrets.token_hex(24)
+key = Fernet.generate_key()
 detached = {"creationflags": 0x00000200 | 0x08000000} if WINDOWS else {"start_new_session": True}
 # The programs under test must not find a CI in their environment.
-env = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "ACTIONS_", "RUNNER_")) and k != "CI"} | {"RUNNER_TEMP": TEMP}
+env = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "ACTIONS_", "RUNNER_")) and k != "CI"} | {"WALK_TEMP": TEMP}
 
 
 def start(name, args, extra=None):
@@ -17,23 +20,20 @@ def start(name, args, extra=None):
     return log
 
 
-start("remote", [sys.executable, os.path.join(HERE, "remote.py")], {"WALK_TOKEN": token})
-if WINDOWS:
-    program = os.path.join(TEMP, "cloudflared.exe")
-    urllib.request.urlretrieve(BASE + "windows-amd64.exe", program)
-else:
-    program = os.path.join(TEMP, "cloudflared")
-    subprocess.run(f"curl -fsSL {BASE}darwin-{'arm64' if os.uname().machine == 'arm64' else 'amd64'}.tgz | tar xz -C '{TEMP}'", shell=True, check=True)
-log = start("tunnel", [program, "tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://127.0.0.1:8765"])
+start("remote", [sys.executable, os.path.join(HERE, "remote.py")], {"WALK_KEY": key.decode()})
+ssh = r"C:\Windows\System32\OpenSSH\ssh.exe" if WINDOWS else "ssh"
+# The tunnel's operator sees only what remote.py encrypts.
+log = start("tunnel", [ssh, "-T", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=20", "-R", "80:127.0.0.1:8765", "nokey@localhost.run"])
 for _ in range(60):
     time.sleep(1)
     said = open(log, "rb").read()
-    found = re.search(rb"https://[a-z0-9-]+\.trycloudflare\.com", said)
-    if found and b"Registered tunnel connection" in said:
+    found = re.search(rb"https://[a-z0-9-]+\.lhr\.life", said)
+    if found:
         break
 else:
     sys.exit("no tunnel:\n" + said.decode(errors="replace"))
-openssl = next((p for p in [r"C:\Program Files\OpenSSL\bin\openssl.exe", r"C:\Program Files\Git\usr\bin\openssl.exe"] if os.path.exists(p)), "openssl")
-subprocess.run([openssl, "pkeyutl", "-encrypt", "-pubin", "-inkey", os.path.join(HERE, "key.pub"), "-pkeyopt", "rsa_padding_mode:oaep", "-out", os.path.join(TEMP, "where.bin")],
-               input=found.group() + b" " + token.encode(), check=True)
+with open(os.path.join(HERE, "key.pub"), "rb") as f:
+    public = serialization.load_pem_public_key(f.read())
+with open(os.path.join(TEMP, "where.bin"), "wb") as f:
+    f.write(public.encrypt(found.group() + b" " + key, padding.OAEP(padding.MGF1(hashes.SHA256()), hashes.SHA256(), None)))
 print("up")

@@ -1,11 +1,12 @@
-"""Runs on the throwaway machine: commands, mouse, keyboard and pictures over HTTP, for whoever has the token (walk/w)."""
-import hmac, io, json, os, subprocess, sys, threading, time
+"""Runs on the throwaway machine: commands, mouse, keyboard and pictures over HTTP, each way encrypted with the walk's key (walk/w)."""
+import io, json, os, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pyautogui
+from cryptography.fernet import Fernet, InvalidToken
 from PIL import ImageGrab
 
-TOKEN = os.environ.pop("WALK_TOKEN")
+BOX = Fernet(os.environ.pop("WALK_KEY"))
 WINDOWS = sys.platform == "win32"
 pyautogui.FAILSAFE = False
 pyautogui.PAUSE = 0.05
@@ -14,7 +15,7 @@ pyautogui.PAUSE = 0.05
 def run(cmd, timeout):
     shell = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + cmd] if WINDOWS else ["bash", "-lc", cmd]
     # A file, not a pipe: a program the command leaves running would hold a pipe open.
-    path = os.path.join(os.environ.get("RUNNER_TEMP", "."), f"out-{time.time_ns()}.txt")
+    path = os.path.join(os.environ.get("WALK_TEMP", "."), f"out-{time.time_ns()}.txt")
     with open(path, "wb") as out:
         p = subprocess.Popen(shell, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
         try:
@@ -42,10 +43,11 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        if not hmac.compare_digest(self.headers.get("X-Walk", ""), TOKEN):
+        try:
+            body = json.loads(BOX.decrypt(self.rfile.read(int(self.headers.get("Content-Length", 0))), ttl=120))
+        except InvalidToken:
             return self.send_error(403)
-        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")
-        kind, answer = self.path.strip("/"), b"ok\n"
+        kind, answer = body["kind"], b"ok\n"
         try:
             if kind == "run":
                 answer = run(body["cmd"], body.get("timeout", 80))
@@ -64,6 +66,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             self.send_response(500)
             answer = f"{type(e).__name__}: {e}\n".encode()
+        answer = BOX.encrypt(answer)
         self.send_header("Content-Length", str(len(answer)))
         self.end_headers()
         self.wfile.write(answer)

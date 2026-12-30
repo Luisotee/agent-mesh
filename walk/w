@@ -4,7 +4,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 dir=${WALK_DIR:-$HOME/.cache/agent-mesh-walk}
 mkdir -p "$dir"; chmod 700 "$dir"
-post() { curl -sS --max-time 95 -H "X-Walk: $(cut -d' ' -f2 "$dir/where")" --data-binary @- "$(cut -d' ' -f1 "$dir/where")/$1"; }
+post() { python3 "$here/call.py" "$dir/where"; }
 case ${1:-} in
 start) # start windows|windows-arm|mac
   cd "$here/.."
@@ -21,14 +21,14 @@ start) # start windows|windows-arm|mac
     [ "$(gh run view "$run" --json status --jq .status)" != completed ] || { echo "the run ended: gh run view $run --log-failed" >&2; exit 1; }
     rm -rf "$dir/art"
     gh run download "$run" -n where -D "$dir/art" 2>/dev/null || continue
-    openssl pkeyutl -decrypt -inkey "$dir/key" -pkeyopt rsa_padding_mode:oaep -in "$dir/art/where.bin" -out "$dir/where"
+    openssl pkeyutl -decrypt -inkey "$dir/key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$dir/art/where.bin" -out "$dir/where"
     chmod 600 "$dir/where"; echo "up: run $run"; exit 0
   done
   echo "no machine after 10 minutes" >&2; exit 1 ;;
-run) jq -n --arg c "$2" --argjson t "${3:-80}" '{cmd:$c,timeout:$t}' | post run ;; # PowerShell on Windows, bash on a Mac
-do) printf '{"steps":%s}' "$2" | post "do" ;; # '[["click",10,20],["type","hi"],["press","enter"],["sleep",1]]'
-shot) echo '{}' | post shot > "$2" ;;
-get) jq -n --arg p "$2" '{path:$p}' | post get > "$3" ;;
-stop) echo '{}' | post stop ;;
+run) jq -n --arg c "$2" --argjson t "${3:-80}" '{kind:"run",cmd:$c,timeout:$t}' | post ;; # PowerShell on Windows, bash on a Mac
+do) printf '{"kind":"do","steps":%s}' "$2" | post ;; # '[["click",10,20],["type","hi"],["press","enter"],["sleep",1]]'
+shot) echo '{"kind":"shot"}' | post > "$2" ;;
+get) jq -n --arg p "$2" '{kind:"get",path:$p}' | post > "$3" ;;
+stop) echo '{"kind":"stop"}' | post ;;
 *) sed -n 2p "$0"; exit 2 ;;
 esac
