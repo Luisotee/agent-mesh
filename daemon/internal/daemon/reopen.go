@@ -575,12 +575,23 @@ func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) erro
 // task.md…" are planned.
 var directStartRe = regexp.MustCompile(`^Direct task(?:\s*\(no plan\)|:|\.(?:\s|$)|[ \t\r]*(?:\n|$))`)
 
-// directLineRe is the marker where a weak lead writes it: on a line of its own, under its context. Only the whole
-// "Direct task (no plan)" counts there.
-var directLineRe = regexp.MustCompile(`(?m)^[ \t]*(?:\*\*)?Direct task \(no plan\)`)
+func isDirectTask(body string) bool { return directStartRe.MatchString(strings.TrimSpace(body)) }
 
-func isDirectTask(body string) bool {
-	return directStartRe.MatchString(strings.TrimSpace(body)) || directLineRe.MatchString(body)
+var (
+	// lowerDirectRe is the marker where a weak lead writes it: opening a paragraph under its own context.
+	lowerDirectRe = regexp.MustCompile(`\n[ \t\r]*\n(?:\*\*)?Direct task \(no plan\)(?:\*\*)?(?:[:.]|[ \t\r]*(?:\n|$))`)
+	// quoteOpenRe is what may make the text under it someone else's: a fence, a quote, a heading, a tag, a quotation
+	// mark, or a line that introduces what follows.
+	quoteOpenRe = regexp.MustCompile("(?m)```|~~~|[\"“”«»<]|^[ \t]*[>#]|:[ \t\r]*$")
+)
+
+// opensDirectBelow is whether a new worker's task says it is direct a little way down. Only a spawn reads it, which
+// has no plan phase yet to end: a later message must open with the marker, as must a task that lifts an agent's edit
+// list. A marker that could be quoted (an issue, a comment, a code block) does not count.
+func opensDirectBelow(body string) bool {
+	body = strings.TrimSpace(body)
+	at := lowerDirectRe.FindStringIndex(body)
+	return at != nil && at[0] <= 500 && !quoteOpenRe.MatchString(body[:at[0]])
 }
 
 // readOnlyStartRe is how a read-only task begins (bin/mesh's ASK_PREFIX and REVIEW_PREFIX): PROTOCOL.md rule 6.

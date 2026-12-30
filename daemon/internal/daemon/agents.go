@@ -1508,7 +1508,7 @@ func impliedPlan(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest
 	if ctx.Value(successorCtxKey{}) != nil || ctx.Value(daemonPickCtxKey{}) != nil {
 		return false
 	}
-	return !isDirectTask(task) && !isReadOnlyTask(task)
+	return !isDirectTask(task) && !opensDirectBelow(task) && !isReadOnlyTask(task)
 }
 
 // nothingYet is whether a spawn starts in a repo with no file in it, a new project's: there is nothing to look into

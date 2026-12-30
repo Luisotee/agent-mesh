@@ -46,7 +46,7 @@ fn detached() -> bool {
 // lang:ok: a shell script run here
 const DETACHED: &str = r#"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/agent-mesh-daemon"
-mkdir -p "$state" && umask 077 || exit 1
+mkdir -p "$state" && chmod 700 "$state" && umask 077 || exit 1
 PATH="$HOME/.local/bin:$PATH" setsid nohup "$HOME/.local/lib/agent-mesh/current/bin/meshd" --state "$state" \
   --policy-file "$HOME/.config/agent-mesh.json" >>"$state/meshd.log" 2>&1 </dev/null &
 "#;

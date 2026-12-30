@@ -80,6 +80,7 @@ start_detached() {
     return
   fi
   mkdir -p "$state"
+  chmod 700 "$state" # agent-mesh's own folder, which holds messages and tokens
   # An earlier install's meshd holds the state dir: end that process, and only that one, so this release runs.
   pid=$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$state/meshd.json" 2>/dev/null | head -n 1) || pid="" # none ran here yet
   if [[ -n "$pid" ]]; then
