@@ -1253,7 +1253,7 @@ type MeshServiceClient interface {
 	// cell and `mesh defaults propose`.
 	GetRatings(context.Context, *connect.Request[v1.GetRatingsRequest]) (*connect.Response[v1.GetRatingsResponse], error)
 	// Share the rating evidence (counts per catalog model, CLI, job and level, nothing else) with agent-mesh's maintainers,
-	// anonymously, as the daemon does weekly (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
+	// anonymously, as the daemon does daily (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
 	// `send` it shows the exact payload and sends nothing.
 	ShareRatings(context.Context, *connect.Request[v1.ShareRatingsRequest]) (*connect.Response[v1.ShareRatingsResponse], error)
 	// Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
@@ -4812,7 +4812,7 @@ type MeshServiceHandler interface {
 	// cell and `mesh defaults propose`.
 	GetRatings(context.Context, *connect.Request[v1.GetRatingsRequest]) (*connect.Response[v1.GetRatingsResponse], error)
 	// Share the rating evidence (counts per catalog model, CLI, job and level, nothing else) with agent-mesh's maintainers,
-	// anonymously, as the daemon does weekly (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
+	// anonymously, as the daemon does daily (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
 	// `send` it shows the exact payload and sends nothing.
 	ShareRatings(context.Context, *connect.Request[v1.ShareRatingsRequest]) (*connect.Response[v1.ShareRatingsResponse], error)
 	// Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.

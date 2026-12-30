@@ -763,9 +763,11 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, err
 	}
 	now := d.now()
+	prFiles, prLines := prSizeAtStart(ctx, top, pr)
 	ask := &v1.Ask{Id: ids.New("k", 10), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
 		Kind: v1.AskKind_ASK_KIND_REVIEW, Author: d.askAuthorSnap(ctx, actor, pr.URL), Status: v1.AskStatus_ASK_STATUS_FINISHED, Pr: pr.URL, PrNumber: pr.Number, Repo: top,
 		Head: pr.Head, Since: last, Size: m.Size, Tier: askTier, Body: body, CreatedAt: timestamppb.New(now), FinishedAt: timestamppb.New(now),
+		PrFiles: prFiles, PrLines: prLines,
 		Security: sec,
 		Members: []*v1.AskMember{{AgentId: res.Msg.Agent.Id, Name: res.Msg.Agent.Name, Kind: res.Msg.Agent.Kind, How: "fresh",
 			Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING, Line: "asked alone: its `done` comes to you directly",
@@ -973,9 +975,11 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		}
 	}
 	now := d.now()
+	prFiles, prLines := prSizeAtStart(ctx, top, pr)
 	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
 		Kind: v1.AskKind_ASK_KIND_REVIEW, Author: d.askAuthorSnap(ctx, actor, pr.URL), Status: v1.AskStatus_ASK_STATUS_OPEN, Pr: pr.URL, PrNumber: pr.Number, Repo: top,
 		Head: pr.Head, Since: since, Size: m.Size, Tier: m.Tier, Body: body, Collected: true, Round: int32(len(prior) + 1),
+		PrFiles: prFiles, PrLines: prLines,
 		AnswersPath: d.answersPath(actor.RunId, pr.Number, now), CreatedAt: timestamppb.New(now),
 		Deadline: timestamppb.New(now.Add(timeout))}
 	if relay != nil {
@@ -1688,7 +1692,7 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 					member = nil
 				}
 				v := &v1.Verdict{Reviewer: mem.Name, Kind: mem.Kind, Model: mem.Model, Tier: tier, Agree: m.Agree, Other: m.Other,
-					Disagree: m.Disagree, Blocking: m.Blocking, DeclinedBlocking: m.DeclinedBlocking, At: timestamppb.New(tx.Now()), Judge: judge, Effort: mem.Effort, Profile: profile}
+					Disagree: m.Disagree, Blocking: m.Blocking, DeclinedBlocking: m.DeclinedBlocking, At: timestamppb.New(tx.Now()), Judge: judge, Effort: mem.Effort, Profile: profile, Version: member.GetObservedModel()}
 				kept := ask.Verdicts[:0]
 				for _, old := range ask.Verdicts {
 					if old.Reviewer != mem.Name {

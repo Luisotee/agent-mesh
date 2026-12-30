@@ -25,6 +25,7 @@ public  final class AskAuthor extends
     effort_ = "";
     job_ = "";
     level_ = "";
+    version_ = "";
   }
   public static final int AGENT_ID_FIELD_NUMBER = 1;
   private java.lang.String agentId_;
@@ -350,6 +351,78 @@ public  final class AskAuthor extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     level_ = value.toStringUtf8();
+
+  }
+
+  public static final int VERSION_FIELD_NUMBER = 7;
+  private java.lang.String version_;
+  /**
+   * <pre>
+   * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+   * keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 7 [json_name = "version"];</code>
+   * @return The version.
+   */
+  @java.lang.Override
+  public java.lang.String getVersion() {
+    return version_;
+  }
+  /**
+   * <pre>
+   * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+   * keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 7 [json_name = "version"];</code>
+   * @return The bytes for version.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getVersionBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(version_);
+  }
+  /**
+   * <pre>
+   * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+   * keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 7 [json_name = "version"];</code>
+   * @param value The version to set.
+   */
+  private void setVersion(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    version_ = value;
+  }
+  /**
+   * <pre>
+   * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+   * keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 7 [json_name = "version"];</code>
+   */
+  private void clearVersion() {
+
+    version_ = getDefaultInstance().getVersion();
+  }
+  /**
+   * <pre>
+   * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+   * keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 7 [json_name = "version"];</code>
+   * @param value The bytes for version to set.
+   */
+  private void setVersionBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    version_ = value.toStringUtf8();
 
   }
 
@@ -793,6 +866,80 @@ public  final class AskAuthor extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+     * keeps versions apart. Empty when the CLI does not report one.
+     * </pre>
+     *
+     * <code>string version = 7 [json_name = "version"];</code>
+     * @return The version.
+     */
+    @java.lang.Override
+    public java.lang.String getVersion() {
+      return instance.getVersion();
+    }
+    /**
+     * <pre>
+     * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+     * keeps versions apart. Empty when the CLI does not report one.
+     * </pre>
+     *
+     * <code>string version = 7 [json_name = "version"];</code>
+     * @return The bytes for version.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getVersionBytes() {
+      return instance.getVersionBytes();
+    }
+    /**
+     * <pre>
+     * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+     * keeps versions apart. Empty when the CLI does not report one.
+     * </pre>
+     *
+     * <code>string version = 7 [json_name = "version"];</code>
+     * @param value The version to set.
+     * @return This builder for chaining.
+     */
+    public Builder setVersion(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setVersion(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+     * keeps versions apart. Empty when the CLI does not report one.
+     * </pre>
+     *
+     * <code>string version = 7 [json_name = "version"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearVersion() {
+      copyOnWrite();
+      instance.clearVersion();
+      return this;
+    }
+    /**
+     * <pre>
+     * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+     * keeps versions apart. Empty when the CLI does not report one.
+     * </pre>
+     *
+     * <code>string version = 7 [json_name = "version"];</code>
+     * @param value The bytes for version to set.
+     * @return This builder for chaining.
+     */
+    public Builder setVersionBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setVersionBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskAuthor)
   }
   @java.lang.Override
@@ -815,10 +962,11 @@ public  final class AskAuthor extends
             "effort_",
             "job_",
             "level_",
+            "version_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208";
+              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

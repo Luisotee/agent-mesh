@@ -7,9 +7,9 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts of the last 30
- * days per signed-catalog model, CLI, job and level, sent anonymously (no credential, no host id) to `ratings.share_url`
- * once a week by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
+ * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts since the last
+ * successful send (at most 30 days) per signed-catalog model, CLI, job and level and model version, sent anonymously
+ * (no credential, no host id) to `ratings.share_url` once a day by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
  * sends nothing and returns the exact payload.
  * </pre>
  *
@@ -75,7 +75,7 @@ public  final class ShareRatingsRequest extends
   private boolean send_;
   /**
    * <pre>
-   * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
+   * Send it now, within the daily budget (one share a day, whoever sends it); without, a preview.
    * </pre>
    *
    * <code>bool send = 3 [json_name = "send"];</code>
@@ -87,7 +87,7 @@ public  final class ShareRatingsRequest extends
   }
   /**
    * <pre>
-   * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
+   * Send it now, within the daily budget (one share a day, whoever sends it); without, a preview.
    * </pre>
    *
    * <code>bool send = 3 [json_name = "send"];</code>
@@ -99,7 +99,7 @@ public  final class ShareRatingsRequest extends
   }
   /**
    * <pre>
-   * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
+   * Send it now, within the daily budget (one share a day, whoever sends it); without, a preview.
    * </pre>
    *
    * <code>bool send = 3 [json_name = "send"];</code>
@@ -194,9 +194,9 @@ public  final class ShareRatingsRequest extends
 
   /**
    * <pre>
-   * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts of the last 30
-   * days per signed-catalog model, CLI, job and level, sent anonymously (no credential, no host id) to `ratings.share_url`
-   * once a week by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
+   * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts since the last
+   * successful send (at most 30 days) per signed-catalog model, CLI, job and level and model version, sent anonymously
+   * (no credential, no host id) to `ratings.share_url` once a day by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
    * sends nothing and returns the exact payload.
    * </pre>
    *
@@ -262,7 +262,7 @@ public  final class ShareRatingsRequest extends
 
     /**
      * <pre>
-     * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
+     * Send it now, within the daily budget (one share a day, whoever sends it); without, a preview.
      * </pre>
      *
      * <code>bool send = 3 [json_name = "send"];</code>
@@ -274,7 +274,7 @@ public  final class ShareRatingsRequest extends
     }
     /**
      * <pre>
-     * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
+     * Send it now, within the daily budget (one share a day, whoever sends it); without, a preview.
      * </pre>
      *
      * <code>bool send = 3 [json_name = "send"];</code>
@@ -288,7 +288,7 @@ public  final class ShareRatingsRequest extends
     }
     /**
      * <pre>
-     * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
+     * Send it now, within the daily budget (one share a day, whoever sends it); without, a preview.
      * </pre>
      *
      * <code>bool send = 3 [json_name = "send"];</code>

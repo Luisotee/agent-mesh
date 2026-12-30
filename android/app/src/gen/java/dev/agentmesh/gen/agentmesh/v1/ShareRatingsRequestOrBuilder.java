@@ -23,7 +23,7 @@ public interface ShareRatingsRequestOrBuilder extends
 
   /**
    * <pre>
-   * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
+   * Send it now, within the daily budget (one share a day, whoever sends it); without, a preview.
    * </pre>
    *
    * <code>bool send = 3 [json_name = "send"];</code>

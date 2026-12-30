@@ -533,6 +533,28 @@ message RatingCell {
   double guided_peer = 29;
   bool has_guided_peer = 30;
   repeated string notes = 31;
+  // The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+  // cell then covers every version of the model). Cells are split by version when it is known.
+  string version = 32;
+  // Known-size PRs (size measured at review start) and distinct workers, for author cells; reviews and distinct
+  // workers for review cells. A call needs at least 20 of these and 5 workers.
+  int64 known_size_prs = 33;
+  int64 workers = 34;
+  // Expected serious (agreed blocking) findings for this cell's work: pooled from all cells of the same size
+  // band (up to 100, 300, 800, more lines). value is the cell's serious findings against it, in the same
+  // units; expected is 0 when the cell has no known-size work to judge.
+  double expected = 35;
+  int64 serious = 36;
+  // Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+  // known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+  RatingBands author_bands = 37;
+  RatingBands reviewer_bands = 38;
+}
+
+// RatingBands counts work per size band (index 0: up to 100 lines, 1: 300, 2: 800, 3: more).
+message RatingBands {
+  repeated int64 counts = 1;
+  repeated int64 serious = 2;
 }
 
 // RatingIncident is one case behind a cell's incident counts, for the lead to read.
@@ -555,13 +577,13 @@ message GetRatingsResponse {
   repeated string notes = 3;
 }
 
-// Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts of the last 30
-// days per signed-catalog model, CLI, job and level, sent anonymously (no credential, no host id) to `ratings.share_url`
-// once a week by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
+// Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts since the last
+// successful send (at most 30 days) per signed-catalog model, CLI, job and level and model version, sent anonymously
+// (no credential, no host id) to `ratings.share_url` once a day by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
 // sends nothing and returns the exact payload.
 message ShareRatingsRequest {
   RequestMeta meta = 1;
-  // Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
+  // Send it now, within the daily budget (one share a day, whoever sends it); without, a preview.
   bool send = 3;
   reserved 2;
 }
@@ -570,7 +592,7 @@ message ShareRatingsResponse {
   // preview, posted or skipped.
   string action = 1;
   string reason = 2;
-  // The exact payload (JSON) sent, or that the weekly share sends.
+  // The exact payload (JSON) sent, or that the next share sends.
   string text = 3;
   // The collector it goes to (`ratings.share_url`).
   string url = 4;

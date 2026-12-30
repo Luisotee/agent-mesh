@@ -3278,6 +3278,22 @@ type RatingCell struct {
 	GuidedPeer    float64  `protobuf:"fixed64,29,opt,name=guided_peer,json=guidedPeer,proto3" json:"guided_peer,omitempty"`
 	HasGuidedPeer bool     `protobuf:"varint,30,opt,name=has_guided_peer,json=hasGuidedPeer,proto3" json:"has_guided_peer,omitempty"`
 	Notes         []string `protobuf:"bytes,31,rep,name=notes,proto3" json:"notes,omitempty"`
+	// The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+	// cell then covers every version of the model). Cells are split by version when it is known.
+	Version string `protobuf:"bytes,32,opt,name=version,proto3" json:"version,omitempty"`
+	// Known-size PRs (size measured at review start) and distinct workers, for author cells; reviews and distinct
+	// workers for review cells. A call needs at least 20 of these and 5 workers.
+	KnownSizePrs int64 `protobuf:"varint,33,opt,name=known_size_prs,json=knownSizePrs,proto3" json:"known_size_prs,omitempty"`
+	Workers      int64 `protobuf:"varint,34,opt,name=workers,proto3" json:"workers,omitempty"`
+	// Expected serious (agreed blocking) findings for this cell's work: pooled from all cells of the same size
+	// band (up to 100, 300, 800, more lines). value is the cell's serious findings against it, in the same
+	// units; expected is 0 when the cell has no known-size work to judge.
+	Expected float64 `protobuf:"fixed64,35,opt,name=expected,proto3" json:"expected,omitempty"`
+	Serious  int64   `protobuf:"varint,36,opt,name=serious,proto3" json:"serious,omitempty"`
+	// Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+	// known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+	AuthorBands   *RatingBands `protobuf:"bytes,37,opt,name=author_bands,json=authorBands,proto3" json:"author_bands,omitempty"`
+	ReviewerBands *RatingBands `protobuf:"bytes,38,opt,name=reviewer_bands,json=reviewerBands,proto3" json:"reviewer_bands,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3529,6 +3545,108 @@ func (x *RatingCell) GetNotes() []string {
 	return nil
 }
 
+func (x *RatingCell) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *RatingCell) GetKnownSizePrs() int64 {
+	if x != nil {
+		return x.KnownSizePrs
+	}
+	return 0
+}
+
+func (x *RatingCell) GetWorkers() int64 {
+	if x != nil {
+		return x.Workers
+	}
+	return 0
+}
+
+func (x *RatingCell) GetExpected() float64 {
+	if x != nil {
+		return x.Expected
+	}
+	return 0
+}
+
+func (x *RatingCell) GetSerious() int64 {
+	if x != nil {
+		return x.Serious
+	}
+	return 0
+}
+
+func (x *RatingCell) GetAuthorBands() *RatingBands {
+	if x != nil {
+		return x.AuthorBands
+	}
+	return nil
+}
+
+func (x *RatingCell) GetReviewerBands() *RatingBands {
+	if x != nil {
+		return x.ReviewerBands
+	}
+	return nil
+}
+
+// RatingBands counts work per size band (index 0: up to 100 lines, 1: 300, 2: 800, 3: more).
+type RatingBands struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Counts        []int64                `protobuf:"varint,1,rep,packed,name=counts,proto3" json:"counts,omitempty"`
+	Serious       []int64                `protobuf:"varint,2,rep,packed,name=serious,proto3" json:"serious,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RatingBands) Reset() {
+	*x = RatingBands{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RatingBands) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RatingBands) ProtoMessage() {}
+
+func (x *RatingBands) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RatingBands.ProtoReflect.Descriptor instead.
+func (*RatingBands) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *RatingBands) GetCounts() []int64 {
+	if x != nil {
+		return x.Counts
+	}
+	return nil
+}
+
+func (x *RatingBands) GetSerious() []int64 {
+	if x != nil {
+		return x.Serious
+	}
+	return nil
+}
+
 // RatingIncident is one case behind a cell's incident counts, for the lead to read.
 type RatingIncident struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3547,7 +3665,7 @@ type RatingIncident struct {
 
 func (x *RatingIncident) Reset() {
 	*x = RatingIncident{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[32]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3559,7 +3677,7 @@ func (x *RatingIncident) String() string {
 func (*RatingIncident) ProtoMessage() {}
 
 func (x *RatingIncident) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[32]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3572,7 +3690,7 @@ func (x *RatingIncident) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RatingIncident.ProtoReflect.Descriptor instead.
 func (*RatingIncident) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{32}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RatingIncident) GetAt() *timestamppb.Timestamp {
@@ -3629,7 +3747,7 @@ type GetRatingsResponse struct {
 
 func (x *GetRatingsResponse) Reset() {
 	*x = GetRatingsResponse{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[33]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3641,7 +3759,7 @@ func (x *GetRatingsResponse) String() string {
 func (*GetRatingsResponse) ProtoMessage() {}
 
 func (x *GetRatingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[33]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3654,7 +3772,7 @@ func (x *GetRatingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRatingsResponse.ProtoReflect.Descriptor instead.
 func (*GetRatingsResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{33}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetRatingsResponse) GetScope() string {
@@ -3678,14 +3796,14 @@ func (x *GetRatingsResponse) GetNotes() []string {
 	return nil
 }
 
-// Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts of the last 30
-// days per signed-catalog model, CLI, job and level, sent anonymously (no credential, no host id) to `ratings.share_url`
-// once a week by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
+// Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts since the last
+// successful send (at most 30 days) per signed-catalog model, CLI, job and level and model version, sent anonymously
+// (no credential, no host id) to `ratings.share_url` once a day by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
 // sends nothing and returns the exact payload.
 type ShareRatingsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
+	// Send it now, within the daily budget (one share a day, whoever sends it); without, a preview.
 	Send          bool `protobuf:"varint,3,opt,name=send,proto3" json:"send,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3693,7 +3811,7 @@ type ShareRatingsRequest struct {
 
 func (x *ShareRatingsRequest) Reset() {
 	*x = ShareRatingsRequest{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[34]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3705,7 +3823,7 @@ func (x *ShareRatingsRequest) String() string {
 func (*ShareRatingsRequest) ProtoMessage() {}
 
 func (x *ShareRatingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[34]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3718,7 +3836,7 @@ func (x *ShareRatingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShareRatingsRequest.ProtoReflect.Descriptor instead.
 func (*ShareRatingsRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{34}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ShareRatingsRequest) GetMeta() *RequestMeta {
@@ -3740,7 +3858,7 @@ type ShareRatingsResponse struct {
 	// preview, posted or skipped.
 	Action string `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
 	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
-	// The exact payload (JSON) sent, or that the weekly share sends.
+	// The exact payload (JSON) sent, or that the next share sends.
 	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
 	// The collector it goes to (`ratings.share_url`).
 	Url           string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
@@ -3750,7 +3868,7 @@ type ShareRatingsResponse struct {
 
 func (x *ShareRatingsResponse) Reset() {
 	*x = ShareRatingsResponse{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[35]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3762,7 +3880,7 @@ func (x *ShareRatingsResponse) String() string {
 func (*ShareRatingsResponse) ProtoMessage() {}
 
 func (x *ShareRatingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[35]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3775,7 +3893,7 @@ func (x *ShareRatingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShareRatingsResponse.ProtoReflect.Descriptor instead.
 func (*ShareRatingsResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{35}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ShareRatingsResponse) GetAction() string {
@@ -4109,7 +4227,7 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x11GetRatingsRequest\x12\x14\n" +
 	"\x05since\x18\x01 \x01(\tR\x05since\x12\x14\n" +
 	"\x05until\x18\x02 \x01(\tR\x05until\x12\x10\n" +
-	"\x03all\x18\x03 \x01(\bR\x03all\"\xf5\x06\n" +
+	"\x03all\x18\x03 \x01(\bR\x03all\"\x85\t\n" +
 	"\n" +
 	"RatingCell\x12\x10\n" +
 	"\x03cli\x18\x01 \x01(\tR\x03cli\x12\x14\n" +
@@ -4146,7 +4264,17 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\vguided_peer\x18\x1d \x01(\x01R\n" +
 	"guidedPeer\x12&\n" +
 	"\x0fhas_guided_peer\x18\x1e \x01(\bR\rhasGuidedPeer\x12\x14\n" +
-	"\x05notes\x18\x1f \x03(\tR\x05notes\"\xa5\x01\n" +
+	"\x05notes\x18\x1f \x03(\tR\x05notes\x12\x18\n" +
+	"\aversion\x18  \x01(\tR\aversion\x12$\n" +
+	"\x0eknown_size_prs\x18! \x01(\x03R\fknownSizePrs\x12\x18\n" +
+	"\aworkers\x18\" \x01(\x03R\aworkers\x12\x1a\n" +
+	"\bexpected\x18# \x01(\x01R\bexpected\x12\x18\n" +
+	"\aserious\x18$ \x01(\x03R\aserious\x12<\n" +
+	"\fauthor_bands\x18% \x01(\v2\x19.agentmesh.v1.RatingBandsR\vauthorBands\x12@\n" +
+	"\x0ereviewer_bands\x18& \x01(\v2\x19.agentmesh.v1.RatingBandsR\rreviewerBands\"?\n" +
+	"\vRatingBands\x12\x16\n" +
+	"\x06counts\x18\x01 \x03(\x03R\x06counts\x12\x18\n" +
+	"\aserious\x18\x02 \x03(\x03R\aserious\"\xa5\x01\n" +
 	"\x0eRatingIncident\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x12\n" +
 	"\x04what\x18\x02 \x01(\tR\x04what\x12\x15\n" +
@@ -4185,7 +4313,7 @@ func file_agentmesh_v1_report_proto_rawDescGZIP() []byte {
 }
 
 var file_agentmesh_v1_report_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_agentmesh_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_agentmesh_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_agentmesh_v1_report_proto_goTypes = []any{
 	(ConflictKind)(0),              // 0: agentmesh.v1.ConflictKind
 	(*GetCostRequest)(nil),         // 1: agentmesh.v1.GetCostRequest
@@ -4220,16 +4348,17 @@ var file_agentmesh_v1_report_proto_goTypes = []any{
 	(*CheckConflictsResponse)(nil), // 30: agentmesh.v1.CheckConflictsResponse
 	(*GetRatingsRequest)(nil),      // 31: agentmesh.v1.GetRatingsRequest
 	(*RatingCell)(nil),             // 32: agentmesh.v1.RatingCell
-	(*RatingIncident)(nil),         // 33: agentmesh.v1.RatingIncident
-	(*GetRatingsResponse)(nil),     // 34: agentmesh.v1.GetRatingsResponse
-	(*ShareRatingsRequest)(nil),    // 35: agentmesh.v1.ShareRatingsRequest
-	(*ShareRatingsResponse)(nil),   // 36: agentmesh.v1.ShareRatingsResponse
-	nil,                            // 37: agentmesh.v1.ReviewCostSummary.ByCliEntry
-	(*timestamppb.Timestamp)(nil),  // 38: google.protobuf.Timestamp
-	(*RequestMeta)(nil),            // 39: agentmesh.v1.RequestMeta
+	(*RatingBands)(nil),            // 33: agentmesh.v1.RatingBands
+	(*RatingIncident)(nil),         // 34: agentmesh.v1.RatingIncident
+	(*GetRatingsResponse)(nil),     // 35: agentmesh.v1.GetRatingsResponse
+	(*ShareRatingsRequest)(nil),    // 36: agentmesh.v1.ShareRatingsRequest
+	(*ShareRatingsResponse)(nil),   // 37: agentmesh.v1.ShareRatingsResponse
+	nil,                            // 38: agentmesh.v1.ReviewCostSummary.ByCliEntry
+	(*timestamppb.Timestamp)(nil),  // 39: google.protobuf.Timestamp
+	(*RequestMeta)(nil),            // 40: agentmesh.v1.RequestMeta
 }
 var file_agentmesh_v1_report_proto_depIdxs = []int32{
-	37, // 0: agentmesh.v1.ReviewCostSummary.by_cli:type_name -> agentmesh.v1.ReviewCostSummary.ByCliEntry
+	38, // 0: agentmesh.v1.ReviewCostSummary.by_cli:type_name -> agentmesh.v1.ReviewCostSummary.ByCliEntry
 	2,  // 1: agentmesh.v1.GetCostResponse.agents:type_name -> agentmesh.v1.AgentCost
 	3,  // 2: agentmesh.v1.GetCostResponse.kinds:type_name -> agentmesh.v1.KindCost
 	4,  // 3: agentmesh.v1.GetCostResponse.token_kinds:type_name -> agentmesh.v1.TokenKindCost
@@ -4246,29 +4375,31 @@ var file_agentmesh_v1_report_proto_depIdxs = []int32{
 	11, // 14: agentmesh.v1.GetCostResponse.review_outcomes:type_name -> agentmesh.v1.ReviewOutcomeSummary
 	9,  // 15: agentmesh.v1.GetCostResponse.tasks:type_name -> agentmesh.v1.TaskCostSummary
 	10, // 16: agentmesh.v1.GetCostResponse.wakes:type_name -> agentmesh.v1.WakeCostSummary
-	38, // 17: agentmesh.v1.DeletedRunCost.created_at:type_name -> google.protobuf.Timestamp
-	38, // 18: agentmesh.v1.DeletedRunCost.ended_at:type_name -> google.protobuf.Timestamp
-	38, // 19: agentmesh.v1.DeletedRunCost.deleted_at:type_name -> google.protobuf.Timestamp
+	39, // 17: agentmesh.v1.DeletedRunCost.created_at:type_name -> google.protobuf.Timestamp
+	39, // 18: agentmesh.v1.DeletedRunCost.ended_at:type_name -> google.protobuf.Timestamp
+	39, // 19: agentmesh.v1.DeletedRunCost.deleted_at:type_name -> google.protobuf.Timestamp
 	12, // 20: agentmesh.v1.DeletedRunCost.clis:type_name -> agentmesh.v1.CliCost
 	17, // 21: agentmesh.v1.PlanCost.roles:type_name -> agentmesh.v1.RoleCost
-	39, // 22: agentmesh.v1.CheckModelsRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	40, // 22: agentmesh.v1.CheckModelsRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	20, // 23: agentmesh.v1.KindModels.listed:type_name -> agentmesh.v1.ModelFamilyEntry
-	38, // 24: agentmesh.v1.CheckModelsResponse.checked_at:type_name -> google.protobuf.Timestamp
+	39, // 24: agentmesh.v1.CheckModelsResponse.checked_at:type_name -> google.protobuf.Timestamp
 	21, // 25: agentmesh.v1.CheckModelsResponse.kinds:type_name -> agentmesh.v1.KindModels
 	24, // 26: agentmesh.v1.ResolveModelResponse.chain:type_name -> agentmesh.v1.ChainModel
 	24, // 27: agentmesh.v1.RouteModelResponse.chain:type_name -> agentmesh.v1.ChainModel
 	0,  // 28: agentmesh.v1.BranchConflict.kind:type_name -> agentmesh.v1.ConflictKind
 	29, // 29: agentmesh.v1.CheckConflictsResponse.conflicts:type_name -> agentmesh.v1.BranchConflict
 	29, // 30: agentmesh.v1.CheckConflictsResponse.overlaps:type_name -> agentmesh.v1.BranchConflict
-	33, // 31: agentmesh.v1.RatingCell.incidents:type_name -> agentmesh.v1.RatingIncident
-	38, // 32: agentmesh.v1.RatingIncident.at:type_name -> google.protobuf.Timestamp
-	32, // 33: agentmesh.v1.GetRatingsResponse.cells:type_name -> agentmesh.v1.RatingCell
-	39, // 34: agentmesh.v1.ShareRatingsRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	35, // [35:35] is the sub-list for method output_type
-	35, // [35:35] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	34, // 31: agentmesh.v1.RatingCell.incidents:type_name -> agentmesh.v1.RatingIncident
+	33, // 32: agentmesh.v1.RatingCell.author_bands:type_name -> agentmesh.v1.RatingBands
+	33, // 33: agentmesh.v1.RatingCell.reviewer_bands:type_name -> agentmesh.v1.RatingBands
+	39, // 34: agentmesh.v1.RatingIncident.at:type_name -> google.protobuf.Timestamp
+	32, // 35: agentmesh.v1.GetRatingsResponse.cells:type_name -> agentmesh.v1.RatingCell
+	40, // 36: agentmesh.v1.ShareRatingsRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	37, // [37:37] is the sub-list for method output_type
+	37, // [37:37] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_report_proto_init() }
@@ -4283,7 +4414,7 @@ func file_agentmesh_v1_report_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_report_proto_rawDesc), len(file_agentmesh_v1_report_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   37,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
