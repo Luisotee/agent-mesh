@@ -1246,6 +1246,24 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 
 var slugRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 
+// slugInvalid refuses a slug slugRE did not match, naming its length when that is the fault (the regex caps
+// length too, and a message about characters alone hid it).
+func slugInvalid(slug string) error {
+	if len(slug) > 40 {
+		return invalid("slug %q: too long (at most 40 characters)", slug)
+	}
+	return invalid("slug %q: lowercase letters, digits and dashes", slug)
+}
+
+// slugFit is a slug candidate no longer than slugRE's 40 characters: stem cut (and a trailing dash left by the
+// cut dropped) to leave room for suffix.
+func slugFit(stem, suffix string) string {
+	if cut := 40 - len(suffix); len(stem) > cut {
+		stem = strings.TrimRight(stem[:cut], "-")
+	}
+	return stem + suffix
+}
+
 // mayStart is who may start which role: a device any, the root workers and read-only agents, a worker only
 // read-only agents.
 // roleEnvName is the agent's role as its environment names it (`AGENT_MESH_ROLE`), for a CLI plugin that must know
@@ -1753,7 +1771,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(reason))
 	}
 	if !slugRE.MatchString(m.Slug) {
-		return nil, invalid("slug %q: lowercase letters, digits and dashes", m.Slug)
+		return nil, slugInvalid(m.Slug)
 	}
 	groupDirs, groupMembers, err := d.groupLaunch(d.store.Read(ctx), m, kind)
 	if err != nil {
