@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -35,6 +36,7 @@ type LocalEngine struct {
 	Stop      []string              `json:"stop,omitempty"`
 	MaxAgents int                   `json:"max_agents,omitempty"`
 	GPU       string                `json:"gpu,omitempty"`
+	Log       string                `json:"log,omitempty"` // its own log file: read for why a load failed when its server ends without a word
 	Models    map[string]LocalModel `json:"models,omitempty"`
 }
 
@@ -92,7 +94,7 @@ func checkLocalEngines(v any) error {
 	dec := json.NewDecoder(strings.NewReader(string(b)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&engines); err != nil {
-		return fmt.Errorf("local.engines must be a JSON object from an engine name to {url, health, start, stop, max_agents, gpu, models}: %v", err)
+		return fmt.Errorf("local.engines must be a JSON object from an engine name to {url, health, start, stop, max_agents, gpu, log, models}: %v", err)
 	}
 	for name, e := range engines {
 		if !engineNameRE.MatchString(name) {
@@ -111,6 +113,9 @@ func checkLocalEngines(v any) error {
 			if len(argv) > 0 && !strings.HasPrefix(argv[0], "/") {
 				return fmt.Errorf("local.engines[%q].%s: the program must be an absolute path (it runs with no shell)", name, what)
 			}
+		}
+		if e.Log != "" && !filepath.IsAbs(e.Log) {
+			return fmt.Errorf("local.engines[%q].log: %q must be an absolute path", name, e.Log)
 		}
 		if e.MaxAgents < 0 || e.MaxAgents > 16 {
 			return fmt.Errorf("local.engines[%q].max_agents: 1 to 16", name)
@@ -138,7 +143,7 @@ func checkLocalEngines(v any) error {
 func localLeaves() []Leaf {
 	return []Leaf{
 		{Key: "local.engines", Label: "Local engines", Group: GroupAgents, Type: JSON, Default: map[string]any{}, Validate: checkLocalEngines,
-			Summary: "the model servers this host runs itself (Basalt, llama-server, Ollama, LM Studio, vLLM): an object from an engine name to its `url` (the OpenAI-compatible base, on a loopback or private address, for example `http://127.0.0.1:8080/v1`), an optional `health` URL, the `start` and `stop` commands (argv lists, absolute program, no shell), `max_agents` (default: the slots the server reports, else 1) and `models` (an id to its `context`, `output`, `images` and `efforts`, where the server does not tell). Its models run as `local/<id>` through OpenCode, Claude Code and Codex: free, trusted like a paid model when the engine is on this machine (loopback), ranked before the free cloud models, and skipped while it is down or turned off. Set only from the host itself"},
+			Summary: "the model servers this host runs itself (Basalt, llama-server, Ollama, LM Studio, vLLM): an object from an engine name to its `url` (the OpenAI-compatible base, on a loopback or private address, for example `http://127.0.0.1:8080/v1`), an optional `health` URL, the `start` and `stop` commands (argv lists, absolute program, no shell), `max_agents` (default: the slots the server reports, else 1), `log` (the server's own log file, read for the reason when a model does not load) and `models` (an id to its `context`, `output`, `images` and `efforts`, where the server does not tell). Its models run as `local/<id>` through OpenCode, Claude Code and Codex: free, trusted like a paid model when the engine is on this machine (loopback), ranked before the free cloud models, and skipped while it is down or turned off. Set only from the host itself"},
 		{Key: "local.off", Label: "Local engines turned off", Group: GroupAgents, Type: Strings, Default: []any{},
 			Summary: "engines of `local.engines` that are never started (gaming, say): one running is stopped with its `stop` command, and a pick skips its models with the reason. Take an engine off the list to let the daemon start it again when work needs it"},
 		{Key: "local.skip", Label: "Runs and projects kept off the local engines", Group: GroupAgents, Type: Strings, Default: []any{},

@@ -139,6 +139,16 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		case v1.AgentState_AGENT_STATE_LIMITED:
 			p.takeAnswerDue(a.Id) // the typed prompt's turn ended here, not in an answer
 			p.takeTypedPrompt(a.Id)
+			if isLocalModel(a.Model) {
+				why := strings.TrimSuffix(lineOf(limitDetail(a)), ".")
+				n := at(notice.Limited, say.Say("{agent} waits for its local model", a.Name),
+					say.Say("{reason}. It goes on by itself once the model loads. To go on now, give it another model in its chat.", why))
+				if mine && d.limitsAuto(r) != "off" && d.goesOnAlone(r, a) {
+					n.Body = say.Say("{reason}. It goes on by itself once it can.", why)
+					n.ForUser = false
+				}
+				return []*notice.Notice{n}
+			}
 			if mine && d.limitsAuto(r) != "off" && d.goesOnAlone(r, a) {
 				// It goes on by itself, and its chat says when: nothing for the user to do.
 				n := at(notice.Limited, say.Say("{agent} hit its usage limit", a.Name), say.Say("It goes on by itself once it can."))

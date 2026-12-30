@@ -88,6 +88,9 @@ func nowText(a *v1.Agent, w *v1.AgentWait) string {
 	case v1.AgentState_AGENT_STATE_IDLE:
 		return waitText(w)
 	case v1.AgentState_AGENT_STATE_LIMITED:
+		if isLocalModel(a.Model) {
+			return detail("Waits for its local model")
+		}
 		return detail("Hit a usage limit")
 	case v1.AgentState_AGENT_STATE_ERROR:
 		return detail("Its last turn ended in an error")
