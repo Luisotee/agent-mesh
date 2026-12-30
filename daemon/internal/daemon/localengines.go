@@ -1809,11 +1809,15 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 			}
 		}
 		lr.mu.Lock()
+		hadFail := false
 		if e := lr.engines[name]; e != nil {
-			e.loadFail = nil
+			hadFail, e.loadFail = e.loadFail != nil, nil
 		}
 		lr.mu.Unlock()
 		d.noteEngineProbe(ctx, name, p)
+		if hadFail {
+			d.saveLocalServed() // or a restart would read the old failure back
+		}
 		return true, nil
 	}
 	p := probeEngine(ctx, spec)

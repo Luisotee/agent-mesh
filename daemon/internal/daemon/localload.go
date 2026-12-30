@@ -567,8 +567,10 @@ func (d *Daemon) nextAtLimit(r store.Reader, a *v1.Agent, model, effort string) 
 		if allowed, _ := d.pickAllowed(r, a.Kind, rt.ID); !allowed {
 			continue
 		}
-		if _, _, err := d.localEngineFor(r, a, rt.ID); err != nil || d.freeModel(a.Kind, rt.ID) && d.freeOffAgent(r, a) != "" {
-			continue // only a LAN engine serves it, and this work stays on this machine
+		// A LAN engine is trusted as a free model is, on every CLI: work kept off those stays on this machine.
+		_, v, err := d.localEngineFor(r, a, rt.ID)
+		if err != nil || !v.spec.OnHost() && (d.freeModelsOff(r, a.Repo) != "" || d.freeOffLed(r, a) != "" || d.freeOffAgent(r, a) != "") {
+			continue
 		}
 		if best == "" || level > top || level == top && rt.ID < best {
 			best, top = rt.ID, level
