@@ -40,7 +40,7 @@ func (d *Daemon) overlapLoop(ctx context.Context) {
 	}
 }
 
-// scanOverlaps checks each open run's live workers; off when delivery.overlap_notes is false.
+// scanOverlaps checks live workers across open runs; off when delivery.overlap_notes is false.
 func (d *Daemon) scanOverlaps(ctx context.Context) {
 	r := d.store.Read(ctx)
 	if !d.settingBool(r, "delivery.overlap_notes") {
@@ -51,21 +51,23 @@ func (d *Daemon) scanOverlaps(ctx context.Context) {
 		d.log.Warn("overlap sweep: listing runs", "err", err)
 		return
 	}
+	var agents []*v1.Agent
 	for _, run := range runs {
 		if ctx.Err() != nil {
 			return
 		}
-		d.scanRunOverlaps(ctx, r, run.Id)
+		as, err := r.ListAgents(run.Id)
+		if err != nil {
+			d.log.Warn("overlap sweep: listing agents", "run", run.Id, "err", err)
+			continue
+		}
+		agents = append(agents, as...)
 	}
+	d.scanAgentOverlaps(ctx, r, agents)
 }
 
-// scanRunOverlaps compares the live workers of one run per repo and notes each overlapping pair.
-func (d *Daemon) scanRunOverlaps(ctx context.Context, r store.Reader, runID string) {
-	agents, err := r.ListAgents(runID)
-	if err != nil {
-		d.log.Warn("overlap sweep: listing agents", "run", runID, "err", err)
-		return
-	}
+// scanAgentOverlaps compares live workers per repo (across open runs) and notes each overlapping pair.
+func (d *Daemon) scanAgentOverlaps(ctx context.Context, r store.Reader, agents []*v1.Agent) {
 	byRepo := map[string][]*v1.Agent{}
 	for _, a := range agents {
 		if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || stopped(a) || a.Repo == "" || a.Branch == "" || !isDir(a.Worktree) {
@@ -108,7 +110,7 @@ func (d *Daemon) scanRunOverlaps(ctx context.Context, r store.Reader, runID stri
 		sort.Strings(ids)
 		touched, warnings := touchedBranches(ctx, "overlap", anc, branches, ids, target)
 		for _, w := range warnings {
-			d.log.Debug("overlap sweep", "run", runID, "warning", w)
+			d.log.Debug("overlap sweep", "repo", repo, "warning", w)
 		}
 		for i, aid := range ids {
 			for _, bid := range ids[i+1:] {

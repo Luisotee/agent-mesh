@@ -171,8 +171,10 @@ type Daemon struct {
 
 	hkPassed        atomic.Bool // a housekeeping pass ran since the start (disk.go)
 	crossRun        rateLimiter // an agent's messages to other runs, counted (crossrun.go)
-	webappWhysMu    sync.Mutex  // serialises the web app tool and model hold reasons file (webapps.go)
-	webappUsageMu   sync.Mutex  // guards webappUsage and webappBusy: a site's own meter reading (webapp_usage.go)
+	whoKnowsMu      sync.Mutex
+	whoKnowsCache   *whoKnowsIndex
+	webappWhysMu    sync.Mutex // serialises the web app tool and model hold reasons file (webapps.go)
+	webappUsageMu   sync.Mutex // guards webappUsage and webappBusy: a site's own meter reading (webapp_usage.go)
 	webappUsage     map[string]webappReading
 	webappBusy      map[string]bool
 	subagents       sync.Map             // agent id -> subagentRead: the last look for a running subagent (waits.go)

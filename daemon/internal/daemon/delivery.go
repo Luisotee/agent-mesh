@@ -688,6 +688,7 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 	}
 	if rg.first {
 		line += d.protocolPointer(a)
+		line += d.whoKnowsNudge(ctx, a, msgs)
 	}
 
 	// A doorbell nothing has typed yet goes into the inbox socket where the agent takes one: it never touches the
