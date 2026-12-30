@@ -21,9 +21,11 @@ def start(name, args, extra=None):
 
 
 start("remote", [sys.executable, os.path.join(HERE, "remote.py")], {"WALK_KEY": key.decode()})
-ssh = r"C:\Windows\System32\OpenSSH\ssh.exe" if WINDOWS else "ssh"
+ssh = "C:\\Windows\\System32\\OpenSSH\\ssh" if WINDOWS else "ssh"
+own = os.path.join(TEMP, "tunnel-key")  # without a key it asks for a password
+subprocess.run([ssh + "-keygen", "-q", "-t", "ed25519", "-N", "", "-f", own], check=True)
 # No account, 60 minutes. The tunnel's operator sees only what remote.py encrypts.
-log = start("tunnel", [ssh, "-T", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=20", "-p", "443", "-R", "0:127.0.0.1:8765", "a.pinggy.io"])
+log = start("tunnel", [ssh, "-T", "-i", own, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=20", "-p", "443", "-R", "0:127.0.0.1:8765", "a.pinggy.io"])
 for _ in range(60):
     time.sleep(1)
     said = open(log, "rb").read()
