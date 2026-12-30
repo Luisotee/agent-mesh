@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -368,15 +369,10 @@ func (d *Daemon) makeRoom(ctx context.Context, engine string, le *loadErr) bool 
 }
 
 func (d *Daemon) memoryModel(v localView) string {
-	ids := make([]string, 0, len(v.models))
-	for id := range v.models {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	if len(ids) == 0 {
+	if len(v.models) == 0 {
 		return v.name
 	}
-	return ids[0]
+	return slices.Min(slices.Collect(maps.Keys(v.models)))
 }
 
 func (d *Daemon) somebodyHere() bool {

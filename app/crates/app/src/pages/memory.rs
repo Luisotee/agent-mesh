@@ -111,8 +111,3 @@ fn answer<V: 'static>(h: &MemoryHolder, set: fn(&mut V, Set, &mut Window, &mut C
         })
         .into_any_element()
 }
-
-/// Sends one answer about memory.
-pub(super) fn send(set: Set) -> SetLocalMemoryRequest {
-    SetLocalMemoryRequest { set: Some(set), ..Default::default() }
-}
