@@ -1380,6 +1380,23 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 		}
 	}
 	if reuse != nil {
+		// The earlier reviewer's own model cannot start on its account now (held there, or no longer offered):
+		// sending it the new head would only have it hit the limit. A fresh reviewer instead, whose spawn check
+		// refuses a held model and lets the round fall through or queue for the reset. ReserveGuard below says
+		// nothing of holds, so the reuse path checked it here.
+		if model, effort, _ := target(reuse); orDefault(model, reuse.Model) != "" {
+			m := orDefault(model, reuse.Model)
+			pin := reuse.Account
+			if pin == "" {
+				pin = accountDefaultName
+			}
+			if _, why := d.usableAccount(r, actor.RunId, reuse.Kind, m, effort, true, pin); why != "" {
+				freshNote = fmt.Sprintf("%s is on %s, which cannot start now (%s): a new %s reviewer instead", reuse.Name, m, why, j.kind)
+				notReused, reuse, unanswered = reuse, nil, true
+			}
+		}
+	}
+	if reuse != nil {
 		member.Name = reuse.Name
 		model, effort, _ := target(reuse) // where it will run, when a reopen is pending
 		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, reuse.Kind, reuse.Account, model, effort, "asking "+reuse.Name, isReviewer(reuse)); err != nil {

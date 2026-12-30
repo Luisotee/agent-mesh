@@ -150,11 +150,12 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	}
 	// A review has other entries to fall to, so it never takes the held or spent pair freed first (as work does): the
 	// first model of the walk that some account can start now, else this kind is unusable and the slot moves on.
-	rejected := false
 	for len(chain) > 0 {
 		m := d.firstFreeJobAs(pace == routing.PacePatient, r, kind, effort, chain, true, job, "").Model
 		if m == "" {
-			return "", rejected // nothing launchable at all is as it was; one that was refused here leaves the kind unusable
+			// Nothing of the (non-empty) chain is launchable at all: the kind is unusable here, never an empty
+			// pick a spawn would run on the CLI's own default model, which no hold or reserve check ever sees.
+			return "", true
 		}
 		eff := effort
 		if kind == agy.Kind && job != "" {
@@ -166,7 +167,6 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 		if d.patientPickWait(r, ln, kind, m).ok() {
 			return m, false // a patient round waits for this free model's reset (roundPeak queues it)
 		}
-		rejected = true
 		chain = slices.DeleteFunc(slices.Clone(chain), func(x string) bool { return x == m })
 	}
 	return "", true

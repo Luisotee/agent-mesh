@@ -738,6 +738,23 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					limitPick = &lp
 				}
 			}
+			// limitOnKind is limitedOn for a bare kind entry, which names no model: every model of the kind's tier
+			// chain is tried, so a kind whose models are all held at a limit queues the round like a kind:model entry
+			// does, instead of leaving the slot unpicked (refused, or handed to an entry below it).
+			limitOnKind := func(k string) {
+				if k == "" {
+					return
+				}
+				chain, _, _, err := d.tierChainFor(r, k, tier, routing.Review)
+				if err != nil {
+					return
+				}
+				for _, m := range d.expandChain(k, chain) {
+					if m != "" && m != opencode.FreeFamily {
+						limitedOn(k, m)
+					}
+				}
+			}
 			// First non-author entry passed over while an author-family pick stays deferred
 			// because it is stronger for review: named in the fallback note.
 			var weakerEntry, weakerLabel, weakerDeferredLabel string
@@ -774,6 +791,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 							m, _ := d.reviewerModel(r, k, tier, top, off, revJob, nil, ln)
 							patientWaitOn(k, m)
 						}
+						limitOnKind(k)
 						continue
 					}
 				}
@@ -788,6 +806,9 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					patientWaitOn(k, model)
 					limitedOn(k, model)
 					d.nextOnSameCLI(r, chain, ci, k, model, levelOfTier(tier))
+				}
+				if !ok && model == "" && !prof {
+					limitOnKind(k)
 				}
 				if ok && !prof && d.patientPickWait(r, ln, p.Kind, p.Model).ok() {
 					patientWaitOn(p.Kind, p.Model) // a bare kind resolved to a model it waits for
@@ -1050,6 +1071,14 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			// reviewer in ask.go): the slots fill again without it below.
 			if ok, why := d.pickAllowed(r, k, ep.Model); !ok {
 				notes = append(notes, fmt.Sprintf("%s is on %s, refused: %s: not asked again", k, orDefaultModel(ep.Model), why))
+				continue
+			}
+			// The earlier reviewer's own model held at a limit on every account: asking it again would only
+			// have it hit the limit. The slots fill again below, where the patient and limit waits queue the
+			// round for the reset instead of starting on the held model. A kind-level available() below would
+			// pass this on another model's account and never see it.
+			if ep.Model != "" && !d.modelHeldOnAll(r, k, ep.Model, d.now()).IsZero() {
+				notes = append(notes, fmt.Sprintf("%s is on %s, held at its usage limit: not asked again", k, ep.Model))
 				continue
 			}
 			switch {

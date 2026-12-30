@@ -350,10 +350,30 @@ func executesNote(kind, model, effort, why string) string {
 	return fmt.Sprintf("executes on %s at %s: %s", routePickName(kind, model), effort, why)
 }
 
-// execSlug is a successor's unique slug: the predecessor's own plus -exec (or -exec-2, … when taken).
+// execSlug is a successor's unique slug: the predecessor's own plus -exec (or -exec-2, … when taken). A
+// predecessor that is itself a successor counts from the original slug, as rootSlug counts: every trailing
+// -exec (and -exec-<n>) comes off first, so repeated moves never grow the name, and one already carrying a
+// long -exec-exec-… slug is moved back to the short form. The stem is cut only when the suffix itself would
+// pass the 40-character slug limit.
 func execSlug(r store.Reader, pred *v1.Agent) (string, error) {
 	base := strings.TrimPrefix(pred.Name, filepath.Base(pred.Repo)+"-")
-	slug := base + "-exec"
+	for {
+		if strings.HasSuffix(base, "-exec") {
+			base = strings.TrimSuffix(base, "-exec")
+			continue
+		}
+		if i := strings.LastIndexByte(base, '-'); i > 0 && strings.HasSuffix(base[:i], "-exec") {
+			if _, err := strconv.Atoi(base[i+1:]); err == nil {
+				base = base[:i]
+				continue
+			}
+		}
+		break
+	}
+	if base == "" {
+		base = "agent"
+	}
+	slug := slugFit(base, "-exec")
 	for i := 2; ; i++ {
 		name := filepath.Base(pred.Repo) + "-" + slug
 		found, err := r.AgentsNamed(pred.RunId, name)
@@ -363,7 +383,7 @@ func execSlug(r store.Reader, pred *v1.Agent) (string, error) {
 		if len(found) == 0 {
 			return slug, nil
 		}
-		slug = fmt.Sprintf("%s-exec-%d", base, i)
+		slug = slugFit(base, fmt.Sprintf("-exec-%d", i))
 	}
 }
 
