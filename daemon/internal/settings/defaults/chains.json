@@ -1773,7 +1773,7 @@
           "rating": "light"
         }
       },
-      "note": "Free route (Hy4.1 flash since 2026-12); zero retention, no training.",
+      "note": "Free route (Hy4.1 flash); zero retention, no training.",
       "routes": {
         "opencode": {
           "id": "opencode/hy4-flash-free"
