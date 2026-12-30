@@ -100,7 +100,7 @@ function List-Holders {
     $path = $owner.ExecutablePath
     $k = if ($path) { $path.ToLower() } else { $owner.Name.ToLower() }
     $g = $groups[$k]
-    if (-not $g) { $g = $groups[$k] = @{ exe = $path; file = $owner.Name; args = $owner.CommandLine; gpu = 0; ram = 0; pids = @(); window = $false; sound = $false; service = $false; other = $false } }
+    if (-not $g) { $g = $groups[$k] = @{ exe = $path; file = $owner.Name; gpu = 0; ram = 0; pids = @(); window = $false; sound = $false; service = $false; other = $false } }
     $proc = Get-Process -Id $id
     $g.gpu += $gpu[$id]
     $g.ram += $p.WorkingSetSize
@@ -128,6 +128,11 @@ function List-Holders {
     $name = "$($info.FileDescription)".Trim()
     if (-not $name) { $name = $g.file -replace '\.exe$', '' }
     $class = 'program'; $where = ''
+    # What is started again is the program's first process, not one it started itself (a browser's tab process): the
+    # oldest of its own whose parent is not one of them.
+    $own = @($g.pids | ForEach-Object { $byId[$_] } | Where-Object { $_.ExecutablePath -eq $g.exe } | Sort-Object CreationDate)
+    $root = $own | Where-Object { $g.pids -notcontains [int]$_.ParentProcessId } | Select-Object -First 1
+    $line = if ($root) { $root.CommandLine } else { $own[0].CommandLine }
     if ($file -eq 'nvidia overlay.exe') { $class = 'person'; $name = 'NVIDIA overlay'; $where = 'NVIDIA App > Settings > Features > In-game overlay' }
     elseif ($file -match '^widget(board|s|service)\.exe$') { $class = 'person'; $name = 'Windows widgets'; $where = 'Windows Settings > Personalization > Taskbar > Widgets' }
     elseif ($file -match '^(vmmem.*|windowsterminal|conhost|openconsole|wsl.*|wt|cmd|powershell|pwsh|explorer|dwm|csrss|msmpeng|nvcontainer|nvdisplay.*|memory compression|agent-mesh.*|meshd|mesh-term|svchost|secure system|registry|services|lsass|smss|wininit|winlogon|fontdrvhost|sihost|taskhostw|ctfmon|system)(\.exe)?$' -or ($g.exe -and $g.exe.StartsWith($env:SystemRoot, [StringComparison]::OrdinalIgnoreCase))) { $class = 'system' }
@@ -136,7 +141,7 @@ function List-Holders {
     if ($g.exe) { $flat = $g.exe.ToLower().Replace('\', '#'); if ($recording -contains $flat) { $sound = $true } }
     $key = if ($g.exe) { "win:$(Where-Of $g.exe)|$("$($info.CompanyName)".Trim().ToLower())" } else { "win:$file" }
     $rest = ''
-    if ($g.args -match '^\s*("[^"]*"|\S+)\s+(.*)$') { $rest = $matches[2] }
+    if ($line -match '^\s*("[^"]*"|\S+)\s+(.*)$') { $rest = $matches[2] }
     $out += @{ key = $key; name = $name; gpu = $gpuMib; ram = $ramMib; class = $class; window = $g.window; sound = $sound; where = $where; instruction = ''; exe = "$($g.exe)"; args = $rest; pids = @($g.pids) }
   }
   if (Replay-On) {

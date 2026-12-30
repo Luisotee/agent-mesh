@@ -613,6 +613,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.GetGuidanceResponse.unreachable":                "True when the home host did not answer: the text is the one line saying so.",
 	"agentmesh.v1.GetLocalMemoryResponse.app_here":                "A desktop app on the host's computer reports what is open there: without one only agent-mesh's own things are freed and games go unseen.",
 	"agentmesh.v1.GetLocalMemoryResponse.games_kept":              "Games the model is never turned off for.",
+	"agentmesh.v1.GetLocalMemoryResponse.off_for_game":            "The game the local models are turned off for now; empty when none is.",
 	"agentmesh.v1.GetPromptSuggestionRequest.agent":               "Agent id or name.",
 	"agentmesh.v1.GetPromptSuggestionResponse.text":               "The prompt the CLI suggests next, shown as grey text in its empty input box; empty when it shows none (or the CLI has no such feature, or the agent is not at its prompt).",
 	"agentmesh.v1.GetRatingsRequest.all":                          "Show every cell, not only the ones with a call other than `keep`.",

@@ -24,7 +24,7 @@ export function LocalMemory({ host }: { host: HostRuntime }) {
     const every = setInterval(() => void load(), 5000)
     return () => clearInterval(every)
   }, [load])
-  if (!memory || (memory.holders.length === 0 && !memory.prompt && memory.gamesKept.length === 0)) return null
+  if (!memory || (memory.holders.length === 0 && !memory.prompt && memory.gamesKept.length === 0 && !memory.offForGame)) return null
 
   const set = (say: Say) => act(() => host.client.setLocalMemory({ meta: meta(), set: say }).then(load))
   const button = (label: string, say: Say) => <Btn disabled={busy} onClick={() => set(say)}>{label}</Btn>
@@ -41,6 +41,9 @@ export function LocalMemory({ host }: { host: HostRuntime }) {
         )}
         {p?.kind === MemoryPromptKind.ROOM && (
           <Row icon={TriangleAlert} name={t('{model} needs {mib} MB more', { model: p.model, mib: String(p.shortMib) })} actions={<>{choose(t('Close {name}', { name: p.holderName }), MemoryChoice.CLOSE)}{choose(t('Move it now'), MemoryChoice.MOVE)}{choose(t('Wait for it'), MemoryChoice.WAIT)}</>} />
+        )}
+        {memory.offForGame && (
+          <Row icon={Play} name={t('The local models are off for {game}', { game: memory.offForGame })} lines={[t('They can start again 5 minutes after it closes')]} actions={button(t('Never stop for {game}', { game: memory.offForGame }), { case: 'keepGame', value: memory.offForGame })} />
         )}
         {!memory.appHere && <Row icon={Lock} name={t("Only agent-mesh's own things are freed until the desktop app runs on that computer.")} />}
         {holders.map((h) => (

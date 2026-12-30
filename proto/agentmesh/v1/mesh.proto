@@ -3789,6 +3789,8 @@ message GetLocalMemoryResponse {
   bool app_here = 3;
   // Games the model is never turned off for.
   repeated string games_kept = 4;
+  // The game the local models are turned off for now; empty when none is.
+  string off_for_game = 5;
 }
 
 // What a button of the question up now does.

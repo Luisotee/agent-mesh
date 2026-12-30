@@ -36,7 +36,7 @@ import dev.agentmesh.gen.agentmesh.v1.SetLocalMemoryRequest
 
 /** "Make room for local models": the question up now, then what holds memory on the host's computer. */
 fun LazyListScope.memoryItems(memory: GetLocalMemoryResponse, answer: (SetLocalMemoryRequest.Builder) -> Unit) {
-    if (memory.holdersCount == 0 && !memory.hasPrompt() && memory.gamesKeptCount == 0) return
+    if (memory.holdersCount == 0 && !memory.hasPrompt() && memory.gamesKeptCount == 0 && memory.offForGame.isEmpty()) return
     item(key = "memory-head") { SectionHeader(t("Make room for local models")) }
     if (memory.hasPrompt()) item(key = "memory-prompt") {
         val p = memory.prompt
@@ -52,6 +52,14 @@ fun LazyListScope.memoryItems(memory: GetLocalMemoryResponse, answer: (SetLocalM
                 Choice(t("Move it now")) { choose(MemoryChoice.MEMORY_CHOICE_MOVE) }
                 Choice(t("Wait for it")) { choose(MemoryChoice.MEMORY_CHOICE_WAIT) }
             }
+        }
+    }
+    if (memory.offForGame.isNotEmpty()) item(key = "memory-off") {
+        val game = memory.offForGame
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(t("The local models are off for {game}", "game" to game), style = MaterialTheme.typography.bodyLarge)
+            Text(t("They can start again 5 minutes after it closes"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Choice(t("Never stop for {game}", "game" to game)) { answer(SetLocalMemoryRequest.newBuilder().setKeepGame(game)) }
         }
     }
     if (!memory.appHere) item(key = "memory-no-app") { Line(t("Only agent-mesh's own things are freed until the desktop app runs on that computer.")) }

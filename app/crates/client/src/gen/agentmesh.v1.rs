@@ -8884,6 +8884,9 @@ pub struct GetLocalMemoryResponse {
     /// Games the model is never turned off for.
     #[prost(string, repeated, tag = "4")]
     pub games_kept: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The game the local models are turned off for now; empty when none is.
+    #[prost(string, tag = "5")]
+    pub off_for_game: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct MemoryProgramAnswer {

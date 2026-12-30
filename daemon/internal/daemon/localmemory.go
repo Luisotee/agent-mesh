@@ -286,6 +286,7 @@ func (d *Daemon) memoryClose(ctx context.Context, h *v1.MemoryHolder) bool {
 		m.mu.Unlock()
 		return false
 	}
+	d.memorySwitchedOff(ctx, h.Instruction)
 	select {
 	case <-ctx.Done():
 		return true
@@ -298,6 +299,17 @@ func (d *Daemon) memoryClose(ctx context.Context, h *v1.MemoryHolder) bool {
 		m.mu.Unlock()
 	}
 	return true
+}
+
+// memorySwitches are the built-in switches by instruction id, under the names agent-mesh itself gives them.
+var memorySwitches = map[string]string{"nvidia-instant-replay": "NVIDIA Instant Replay"}
+
+// memorySwitchedOff tells the user that a switch of theirs was turned off. A program that was closed is never named.
+func (d *Daemon) memorySwitchedOff(ctx context.Context, instruction string) {
+	if name := memorySwitches[instruction]; name != "" {
+		d.tellHostNotice(ctx, &notice.Notice{Kind: notice.Notify, Tag: "memory", Title: say.Say("{name} was turned off", name),
+			Body: say.Say("agent-mesh needed the graphics memory for a local model. It comes back when the model stops.")})
+	}
 }
 
 // closeUntil closes holders, one at a time, until `target` MiB of GPU memory is free.
@@ -687,12 +699,21 @@ func (d *Daemon) GetLocalMemory(ctx context.Context, _ *connect.Request[v1.GetLo
 	if m.prompt != nil {
 		res.Prompt, _ = proto.Clone(m.prompt).(*v1.MemoryPrompt)
 	}
+	if m.gameOff {
+		res.OffForGame = m.game
+	}
 	return connect.NewResponse(res), nil
 }
 
 // SetLocalMemory takes the person's answer.
 func (d *Daemon) SetLocalMemory(ctx context.Context, req *connect.Request[v1.SetLocalMemoryRequest]) (*connect.Response[v1.SetLocalMemoryResponse], error) {
 	out := connect.NewResponse(&v1.SetLocalMemoryResponse{})
+	poke := false
+	defer func() { // after the unlock below
+		if poke {
+			d.pokeLocal()
+		}
+	}()
 	m := d.memory()
 	defer m.mu.Unlock()
 	switch set := req.Msg.Set.(type) {
@@ -735,6 +756,17 @@ func (d *Daemon) SetLocalMemory(ctx context.Context, req *connect.Request[v1.Set
 		if set.KeepGame != "" && !slices.Contains(m.saved.Games, set.KeepGame) {
 			m.saved.Games = append(m.saved.Games, set.KeepGame)
 			d.saveMemoryLocked(m)
+		}
+		// Said of the game that runs: its warning is over, and what it turned off is back at once.
+		if set.KeepGame != "" && set.KeepGame == m.game {
+			if m.prompt.GetKind() == v1.MemoryPromptKind_MEMORY_PROMPT_KIND_GAME {
+				m.prompt = nil
+				m.gameTimer.Stop()
+				m.wake()
+			}
+			if m.gameOff {
+				m.gameOff, m.gameEnded, poke = false, time.Time{}, true
+			}
 		}
 	case *v1.SetLocalMemoryRequest_ForgetGame:
 		m.saved.Games = slices.DeleteFunc(m.saved.Games, func(g string) bool { return g == set.ForgetGame })

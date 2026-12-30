@@ -4317,7 +4317,9 @@ type GetLocalMemoryResponse struct {
 	// freed and games go unseen.
 	AppHere bool `protobuf:"varint,3,opt,name=app_here,json=appHere,proto3" json:"app_here,omitempty"`
 	// Games the model is never turned off for.
-	GamesKept     []string `protobuf:"bytes,4,rep,name=games_kept,json=gamesKept,proto3" json:"games_kept,omitempty"`
+	GamesKept []string `protobuf:"bytes,4,rep,name=games_kept,json=gamesKept,proto3" json:"games_kept,omitempty"`
+	// The game the local models are turned off for now; empty when none is.
+	OffForGame    string `protobuf:"bytes,5,opt,name=off_for_game,json=offForGame,proto3" json:"off_for_game,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4378,6 +4380,13 @@ func (x *GetLocalMemoryResponse) GetGamesKept() []string {
 		return x.GamesKept
 	}
 	return nil
+}
+
+func (x *GetLocalMemoryResponse) GetOffForGame() string {
+	if x != nil {
+		return x.OffForGame
+	}
+	return ""
 }
 
 type MemoryProgramAnswer struct {
@@ -24364,13 +24373,15 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"holderName\x12\x12\n" +
 	"\x04game\x18\b \x01(\tR\x04game\x126\n" +
 	"\bdeadline\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\bdeadline\"\x17\n" +
-	"\x15GetLocalMemoryRequest\"\xbc\x01\n" +
+	"\x15GetLocalMemoryRequest\"\xde\x01\n" +
 	"\x16GetLocalMemoryResponse\x124\n" +
 	"\aholders\x18\x01 \x03(\v2\x1a.agentmesh.v1.MemoryHolderR\aholders\x122\n" +
 	"\x06prompt\x18\x02 \x01(\v2\x1a.agentmesh.v1.MemoryPromptR\x06prompt\x12\x19\n" +
 	"\bapp_here\x18\x03 \x01(\bR\aappHere\x12\x1d\n" +
 	"\n" +
-	"games_kept\x18\x04 \x03(\tR\tgamesKept\"[\n" +
+	"games_kept\x18\x04 \x03(\tR\tgamesKept\x12 \n" +
+	"\foff_for_game\x18\x05 \x01(\tR\n" +
+	"offForGame\"[\n" +
 	"\x13MemoryProgramAnswer\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x122\n" +
 	"\x06answer\x18\x02 \x01(\x0e2\x1a.agentmesh.v1.MemoryAnswerR\x06answer\"e\n" +

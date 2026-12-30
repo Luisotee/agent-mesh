@@ -423,21 +423,17 @@ mod os {
         let mine: Vec<u32> = fs::read_dir("/proc").into_iter().flatten().flatten().filter(|e| e.metadata().is_ok_and(|m| m.uid() == me)).filter_map(|e| e.file_name().to_str()?.parse().ok()).collect();
         let (gpu, sound, windows) = (gpu_use(&mine).await, sounding().await, windows());
         let mut groups: BTreeMap<String, Found> = BTreeMap::new();
+        let mut parents: HashMap<u32, u32> = HashMap::new();
         for pid in mine {
             let Ok(exe) = fs::read_link(format!("/proc/{pid}/exe")) else { continue };
             let exe = exe.to_string_lossy().into_owned();
             let file = exe.rsplit('/').next().unwrap_or_default().to_owned();
             let status = fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
+            parents.insert(pid, status.lines().find_map(|l| l.strip_prefix("PPid:")?.trim().parse().ok()).unwrap_or_default());
             let ram = status.lines().find_map(|l| l.strip_prefix("VmRSS:")?.split_whitespace().next()?.parse::<i64>().ok()).unwrap_or_default() / 1024;
-            let unit = unit_of(pid);
-            let found = groups.entry(format!("linux:{}", steady(&exe))).or_insert_with(|| {
-                let cmdline = fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
-                let args: Vec<String> = cmdline.split(|b| *b == 0).skip(1).filter(|a| !a.is_empty()).map(|a| String::from_utf8_lossy(a).into_owned()).collect();
-                Found {
-                    holder: MemoryHolder { key: format!("linux:{}", steady(&exe)), name: file.clone(), ..Default::default() },
-                    handle: Handle { exe: exe.clone(), args: args.join("\n"), unit, ..Default::default() },
-                }
-            });
+            let found = groups
+                .entry(format!("linux:{}", steady(&exe)))
+                .or_insert_with(|| Found { holder: MemoryHolder { key: format!("linux:{}", steady(&exe)), name: file.clone(), ..Default::default() }, handle: Handle::default() });
             found.holder.gpu_mib += gpu.get(&pid).copied().unwrap_or_default();
             found.holder.ram_mib += ram;
             found.holder.sound |= sound.contains(&pid);
@@ -448,6 +444,14 @@ mod os {
             .into_values()
             .filter(|f| f.holder.gpu_mib >= 50 || f.holder.ram_mib >= 100)
             .map(|mut f| {
+                // What is started again is the program's first process, not one it started itself: the lowest of those
+                // whose parent is not one of them.
+                let pids = &f.handle.pids;
+                let root = pids.iter().filter(|pid| parents.get(*pid).is_none_or(|parent| !pids.contains(parent))).min().copied().unwrap_or_default();
+                let cmdline = fs::read(format!("/proc/{root}/cmdline")).unwrap_or_default();
+                f.handle.args = cmdline.split(|b| *b == 0).skip(1).filter(|a| !a.is_empty()).map(|a| String::from_utf8_lossy(a).into_owned()).collect::<Vec<_>>().join("\n");
+                f.handle.exe = fs::read_link(format!("/proc/{root}/exe")).map(|exe| exe.to_string_lossy().into_owned()).unwrap_or_default();
+                f.handle.unit = unit_of(root);
                 f.holder.window = !f.handle.windows.is_empty();
                 // A service or a window can be asked to close and started again; anything else is the person's.
                 let class = if never(&f.holder.name) || never(&f.handle.unit) || f.handle.unit.starts_with("agent-mesh") {

@@ -17,6 +17,7 @@ public  final class GetLocalMemoryResponse extends
   private GetLocalMemoryResponse() {
     holders_ = emptyProtobufList();
     gamesKept_ = emptyProtobufList();
+    offForGame_ = "";
   }
   private int bitField0_;
   public static final int HOLDERS_FIELD_NUMBER = 1;
@@ -328,6 +329,73 @@ public  final class GetLocalMemoryResponse extends
     checkByteStringIsUtf8(value);
     ensureGamesKeptIsMutable();
     gamesKept_.add(value.toStringUtf8());
+  }
+
+  public static final int OFF_FOR_GAME_FIELD_NUMBER = 5;
+  private java.lang.String offForGame_;
+  /**
+   * <pre>
+   * The game the local models are turned off for now; empty when none is.
+   * </pre>
+   *
+   * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+   * @return The offForGame.
+   */
+  @java.lang.Override
+  public java.lang.String getOffForGame() {
+    return offForGame_;
+  }
+  /**
+   * <pre>
+   * The game the local models are turned off for now; empty when none is.
+   * </pre>
+   *
+   * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+   * @return The bytes for offForGame.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getOffForGameBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(offForGame_);
+  }
+  /**
+   * <pre>
+   * The game the local models are turned off for now; empty when none is.
+   * </pre>
+   *
+   * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+   * @param value The offForGame to set.
+   */
+  private void setOffForGame(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    offForGame_ = value;
+  }
+  /**
+   * <pre>
+   * The game the local models are turned off for now; empty when none is.
+   * </pre>
+   *
+   * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+   */
+  private void clearOffForGame() {
+
+    offForGame_ = getDefaultInstance().getOffForGame();
+  }
+  /**
+   * <pre>
+   * The game the local models are turned off for now; empty when none is.
+   * </pre>
+   *
+   * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+   * @param value The bytes for offForGame to set.
+   */
+  private void setOffForGameBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    offForGame_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetLocalMemoryResponse parseFrom(
@@ -747,6 +815,75 @@ public  final class GetLocalMemoryResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The game the local models are turned off for now; empty when none is.
+     * </pre>
+     *
+     * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+     * @return The offForGame.
+     */
+    @java.lang.Override
+    public java.lang.String getOffForGame() {
+      return instance.getOffForGame();
+    }
+    /**
+     * <pre>
+     * The game the local models are turned off for now; empty when none is.
+     * </pre>
+     *
+     * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+     * @return The bytes for offForGame.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getOffForGameBytes() {
+      return instance.getOffForGameBytes();
+    }
+    /**
+     * <pre>
+     * The game the local models are turned off for now; empty when none is.
+     * </pre>
+     *
+     * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+     * @param value The offForGame to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOffForGame(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setOffForGame(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The game the local models are turned off for now; empty when none is.
+     * </pre>
+     *
+     * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOffForGame() {
+      copyOnWrite();
+      instance.clearOffForGame();
+      return this;
+    }
+    /**
+     * <pre>
+     * The game the local models are turned off for now; empty when none is.
+     * </pre>
+     *
+     * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+     * @param value The bytes for offForGame to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOffForGameBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setOffForGameBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetLocalMemoryResponse)
   }
   @java.lang.Override
@@ -769,10 +906,11 @@ public  final class GetLocalMemoryResponse extends
             "prompt_",
             "appHere_",
             "gamesKept_",
+            "offForGame_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0002\u0000\u0001\u001b\u0002\u1009" +
-              "\u0000\u0003\u0007\u0004\u021a";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0002\u0000\u0001\u001b\u0002\u1009" +
+              "\u0000\u0003\u0007\u0004\u021a\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

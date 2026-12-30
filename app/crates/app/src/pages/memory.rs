@@ -14,7 +14,7 @@ type Set = set_local_memory_request::Set;
 /// The section's rows. `set` sends one answer and reads the list again.
 pub(super) fn section<V: 'static>(memory: Option<&GetLocalMemoryResponse>, set: fn(&mut V, Set, &mut Window, &mut Context<V>), cx: &mut Context<V>) -> Option<AnyElement> {
     let memory = memory?;
-    if memory.holders.is_empty() && memory.prompt.is_none() && memory.games_kept.is_empty() {
+    if memory.holders.is_empty() && memory.prompt.is_none() && memory.games_kept.is_empty() && memory.off_for_game.is_empty() {
         return None;
     }
     let me = cx.entity();
@@ -40,6 +40,11 @@ pub(super) fn section<V: 'static>(memory: Option<&GetLocalMemoryResponse>, set: 
                 .action(choose(MemoryChoice::Wait, t!("Wait for it").to_owned(), cx))
         };
         rows.push(row.build(cx));
+    }
+    if !memory.off_for_game.is_empty() {
+        let game = memory.off_for_game.clone();
+        let never = button("memory-off-never".to_owned(), t!("Never stop for {game}", game = game), Set::KeepGame(game.clone()), cx);
+        rows.push(Row::new(IconName::Play, t!("The local models are off for {game}", game = game), cx).line(t!("They can start again 5 minutes after it closes")).action(never).build(cx));
     }
     if !memory.app_here {
         rows.push(kit::nothing(t!("Only agent-mesh's own things are freed until the desktop app runs on that computer."), cx));

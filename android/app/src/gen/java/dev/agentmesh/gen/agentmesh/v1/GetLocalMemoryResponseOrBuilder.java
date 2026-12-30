@@ -86,4 +86,24 @@ public interface GetLocalMemoryResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getGamesKeptBytes(int index);
+
+  /**
+   * <pre>
+   * The game the local models are turned off for now; empty when none is.
+   * </pre>
+   *
+   * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+   * @return The offForGame.
+   */
+  java.lang.String getOffForGame();
+  /**
+   * <pre>
+   * The game the local models are turned off for now; empty when none is.
+   * </pre>
+   *
+   * <code>string off_for_game = 5 [json_name = "offForGame"];</code>
+   * @return The bytes for offForGame.
+   */
+  com.google.protobuf.ByteString
+      getOffForGameBytes();
 }
