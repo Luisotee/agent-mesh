@@ -78,7 +78,10 @@ func (d *Daemon) leadLastMessage(ctx context.Context, a *v1.Agent) *v1.LeadLastM
 			e := res.Msg.Entries[i]
 			switch e.Kind {
 			case v1.TranscriptKind_TRANSCRIPT_KIND_USER:
-				if e.Untyped {
+				// A prompt not all of which a person typed still counts when it holds typed pieces: a pasted
+				// prompt's typed beside it is the user's words. One with no typed pieces (nothing typed, or a
+				// paste alone) is not a said line.
+				if e.Untyped && len(e.Typed) == 0 {
 					continue
 				}
 			case v1.TranscriptKind_TRANSCRIPT_KIND_ASSISTANT:
@@ -88,7 +91,17 @@ func (d *Daemon) leadLastMessage(ctx context.Context, a *v1.Agent) *v1.LeadLastM
 			default:
 				continue
 			}
-			if line := leadLine(e.Text); line != "" && e.Time != nil {
+			line := leadLine(e.Text)
+			if e.Untyped {
+				// The entry's text holds the pastes too; the row shows what was typed, first piece first.
+				line = ""
+				for _, piece := range e.Typed {
+					if line = leadLine(piece); line != "" {
+						break
+					}
+				}
+			}
+			if line != "" && e.Time != nil {
 				return &v1.LeadLastMessage{AgentId: a.Id, RunId: a.RunId, FromUser: e.Kind == v1.TranscriptKind_TRANSCRIPT_KIND_USER, Line: line, At: e.Time}
 			}
 		}

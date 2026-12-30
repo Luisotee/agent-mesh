@@ -177,6 +177,10 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
     val headlineAt = if (r.run.hasHeadlineAt()) r.run.headlineAt.toMillis() else 0L
     val line = when {
         first != null -> LeadLine(who(first.agent), askText(first), true, (first.message?.createdAt?.toMillis() ?: first.agent.lastActivityMillis()) - h.skewMs)
+        // A declared wait with a deadline outranks the last chat line, as on the desktop.
+        leader != null && wait != null && leader.state == AgentState.AGENT_STATE_IDLE &&
+            wait.kind == AgentWaitKind.AGENT_WAIT_KIND_DECLARED && wait.hasUntil() && wait.until.toMillis() > System.currentTimeMillis() ->
+            LeadLine("", leadWords(leader, wait, busy, who), false, r.last - h.skewMs)
         last != null && last.hasAt() && last.at.toMillis() >= headlineAt && (told == null || last.at.toMillis() >= told.atMs) ->
             LeadLine(if (last.fromUser) en("You") else en("Lead"), last.line, false, last.at.toMillis() - h.skewMs)
         told != null && told.atMs >= headlineAt ->

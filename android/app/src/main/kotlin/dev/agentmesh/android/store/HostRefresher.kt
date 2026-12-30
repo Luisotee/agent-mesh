@@ -74,6 +74,7 @@ class HostRefresher(
     private var waitsLoading = -1
     private var waitsAgain = false
     private var leadLastLoading = -1
+    private var leadLastAgain = false
     private val leadLastComplained = AtomicBoolean(false)
     private val waitingFailed = AtomicBoolean(false)
     private val waitingComplained = AtomicBoolean(false)
@@ -208,7 +209,11 @@ class HostRefresher(
         if (stopped || !ready) return
         val e0 = synchronized(lock) {
             val e = epoch.get()
-            if (leadLastLoading == e) return
+            if (leadLastLoading == e) {
+                // One call at a time; what changed meanwhile is asked for once this call is done.
+                leadLastAgain = true
+                return
+            }
             leadLastLoading = e
             e
         }
@@ -225,6 +230,10 @@ class HostRefresher(
             if (epoch.get() == e0) complain(leadLastComplained, "list the leads' last messages" /* lang:ok: a log line */, e)
         } finally {
             synchronized(lock) { if (leadLastLoading == e0) leadLastLoading = -1 }
+            if (leadLastAgain && epoch.get() == e0 && !stopped) {
+                leadLastAgain = false
+                loadLeadLastMessages()
+            }
         }
     }
 
@@ -413,6 +422,7 @@ class HostRefresher(
             prTouches.incrementAndGet()
             permAgain = false
             waitsAgain = false
+            leadLastAgain = false
             pause?.cancel()
             pause = null
             agentsPause?.cancel()
@@ -445,6 +455,7 @@ class HostRefresher(
             // A new epoch too: whatever was out when this was stopped doesn't count for a start that follows.
             epoch.incrementAndGet()
             permAgain = false
+            leadLastAgain = false
             life.cancel()
             pause = null
             agentsPause = null

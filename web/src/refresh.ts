@@ -197,6 +197,7 @@ export function hostRefresher(
     waitsPause = timers.setTimeout(() => {
       waitsPause = undefined
       void loadAgentWaits()
+      void loadLeadLastMessages()
     }, debounceMs)
   }
 
