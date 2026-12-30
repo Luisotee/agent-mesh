@@ -1596,6 +1596,54 @@ public class MeshServiceClient(
 
 
   /**
+   *  What holds memory on this host's computer, for its local models, and the question up about it now. The names of
+   *  what a person runs are private: no agent may call this.
+   */
+  override suspend fun getLocalMemory(request: GetLocalMemoryRequest, headers: Headers): ResponseMessage<GetLocalMemoryResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/GetLocalMemory",
+      dev.agentmesh.gen.agentmesh.v1.GetLocalMemoryRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.GetLocalMemoryResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The person's answer about room for a local model: a program's Ask, Always or Never, turning one back on, or a
+   *  button of the question up now. No agent may call this.
+   */
+  override suspend fun setLocalMemory(request: SetLocalMemoryRequest, headers: Headers): ResponseMessage<SetLocalMemoryResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetLocalMemory",
+      dev.agentmesh.gen.agentmesh.v1.SetLocalMemoryRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetLocalMemoryResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The desktop app on the host's own computer says whether a game runs there, what holds memory when asked, and what
+   *  came of the orders it was given; the answer is what to close or reopen now. Kept in memory only.
+   */
+  override suspend fun syncLocalMemory(request: SyncLocalMemoryRequest, headers: Headers): ResponseMessage<SyncLocalMemoryResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SyncLocalMemory",
+      dev.agentmesh.gen.agentmesh.v1.SyncLocalMemoryRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SyncLocalMemoryResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
    */
   override suspend fun unregisterPush(request: UnregisterPushRequest, headers: Headers): ResponseMessage<UnregisterPushResponse> = client.unary(

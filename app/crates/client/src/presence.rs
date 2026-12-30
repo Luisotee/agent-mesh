@@ -3,6 +3,7 @@
 //! Where the system can't say how long it has been idle, only input in the app's own window counts, so the phone rings.
 
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -18,6 +19,8 @@ const AWAY: Duration = Duration::from_secs(5 * 60);
 pub(crate) struct Presence {
     touched: Mutex<Option<Instant>>,
     back: Notify,
+    /// Nobody is at the computer, as last looked.
+    away: AtomicBool,
 }
 
 impl Presence {
@@ -29,6 +32,10 @@ impl Presence {
             self.back.notify_one();
         }
         *touched = Some(Instant::now());
+    }
+
+    pub(crate) fn away(&self) -> bool {
+        self.away.load(Ordering::Relaxed)
     }
 
     pub(crate) fn since(&self) -> Option<Duration> {
@@ -57,6 +64,7 @@ pub(crate) async fn report(app_id: &'static str, presence: std::sync::Arc<Presen
         let own = presence.since();
         let idle = machine.idle.map_or(own, |os| Some(own.map_or(os, |own| os.min(own))));
         let present = machine.shows && !machine.locked && idle.is_some_and(|idle| idle < AWAY);
+        presence.away.store(machine.locked || idle.is_some_and(|idle| idle >= AWAY), Ordering::Relaxed);
         let Some(hosts) = hosts() else { return };
         for host in hosts {
             let had = told.remove(host.id());

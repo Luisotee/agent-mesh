@@ -35,6 +35,10 @@ const (
 	// Experiments: the server-side experiment Claude Code latched for an agent's session (`atis`) first
 	// appeared or changed. Watch-only.
 	Experiments = "experiments"
+	// Memory asks what to close so a local model fits; Game warns that it is turned off for a game. Both can be
+	// answered in the apps.
+	Memory = "memory"
+	Game   = "game"
 )
 
 // The screen a notification opens, as the apps name their tabs.
@@ -71,7 +75,7 @@ type Notice struct {
 // asked for), and the rest are their own.
 func Class(kind string) string {
 	switch kind {
-	case Input, Plan, Question, Failed, Error:
+	case Input, Plan, Question, Failed, Error, Memory, Game:
 		return "stuck"
 	}
 	return kind

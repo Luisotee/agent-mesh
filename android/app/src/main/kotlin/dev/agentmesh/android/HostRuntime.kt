@@ -12,6 +12,10 @@ import dev.agentmesh.android.store.withPermissions
 import dev.agentmesh.android.store.withPrompts
 import dev.agentmesh.android.store.withQueued
 import dev.agentmesh.android.store.withoutPrompt
+import dev.agentmesh.gen.agentmesh.v1.GetLocalMemoryResponse
+import dev.agentmesh.gen.agentmesh.v1.MemoryChoice
+import dev.agentmesh.gen.agentmesh.v1.MemoryPromptChoice
+import dev.agentmesh.gen.agentmesh.v1.SetLocalMemoryRequest
 import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPhase
@@ -599,6 +603,17 @@ class HostRuntime(
 
     suspend fun setSetting(key: String, value: Value): Setting = checkNotNull(current) { t("not connected") }.setSetting(key, value).also { s ->
         _state.update { it.copy(settings = it.settings + (s.key to s)) }
+    }
+
+    suspend fun localMemory(): GetLocalMemoryResponse = checkNotNull(current) { t("not connected") }.localMemory()
+
+    suspend fun setLocalMemory(request: SetLocalMemoryRequest.Builder) = checkNotNull(current) { t("not connected") }.setLocalMemory(request)
+
+    /** A notification's button, maybe in a process just started: waits for the host, then answers the question it has up. */
+    suspend fun chooseMemory(choice: MemoryChoice) {
+        _state.first { it.synced && it.conn is ConnState.Ready }
+        val prompt = localMemory().takeIf { it.hasPrompt() }?.prompt ?: return
+        setLocalMemory(SetLocalMemoryRequest.newBuilder().setChoice(MemoryPromptChoice.newBuilder().setPromptId(prompt.id).setChoice(choice)))
     }
 
     suspend fun resetSetting(key: String): Setting = checkNotNull(current) { t("not connected") }.resetSetting(key).also { s ->

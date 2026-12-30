@@ -390,6 +390,17 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 		delete(heldUntil, n) // turned off in `local.off` too: it does not come back when its hold ends
 	}
 	held := d.heldEngines(r) // a GPU hold turns its engine off as `local.off` does, without touching the setting
+	// A game on this computer keeps its own engines off the same way, as long as it runs.
+	if line := d.memoryGame(); line != "" {
+		for n, s := range specs {
+			if s.OnHost() && held[n] == "" {
+				if held == nil {
+					held = map[string]string{}
+				}
+				held[n] = line
+			}
+		}
+	}
 	for n := range held {
 		off[n] = true
 	}
@@ -1038,6 +1049,7 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 	}
 	agents, _ := r.ListAgents("")
 	d.localRoomPass(ctx)
+	d.memoryPass(ctx)
 	for _, v := range d.localViews() {
 		if v.waking {
 			continue
@@ -1616,6 +1628,12 @@ func (d *Daemon) startWakeFor(name, leaving string) chan struct{} {
 		var le *loadErr
 		if errors.As(err, &le) && ctx.Err() == nil {
 			d.endFailedLoad(ctx, name, spec) // before the GPU is another engine's turn
+			if d.makeRoom(ctx, name, le) && !d.engineOff(name) {
+				le, err = nil, d.runWake(ctx, name, spec)
+				if errors.As(err, &le) && ctx.Err() == nil {
+					d.endFailedLoad(ctx, name, spec)
+				}
+			}
 		}
 		relSwap(err == nil)
 		lr.mu.Lock()

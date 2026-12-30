@@ -36,7 +36,7 @@ data class PushPayload(
     /** The notice to post, or null for a kind this app doesn't know (a newer daemon's). */
     fun toNotice(): Notice? {
         val k = NoticeKind.entries.firstOrNull { it.key == kind } ?: return null
-        if (agent.isEmpty()) return null
+        if (agent.isEmpty() && k !in HOST_KINDS) return null
         return Notice(k, title, body, agent, tabOf(k, tab), seq, held)
     }
 

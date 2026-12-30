@@ -18,6 +18,9 @@ use crate::instance::{hand_over, listen};
 use crate::link::{PairingLink, host_port};
 use crate::local::{distro_pin, find_distro};
 use crate::menu;
+use std::sync::atomic::Ordering;
+
+use crate::holders;
 use crate::presence::{self, Presence};
 use crate::recorder::Recorder;
 use crate::rpc::{Call, Mesh, uuid};
@@ -85,6 +88,7 @@ struct Inner {
     updates: Arc<Updates>,
     recorder: Recorder,
     presence: Arc<Presence>,
+    window: Arc<holders::Window>,
     hosts: watch::Sender<Arc<Vec<Host>>>,
     /// Held while the list changes and is written, so overlapping changes can't undo one another.
     stored: tokio::sync::Mutex<Hosts>,
@@ -136,6 +140,7 @@ impl Client {
             updates,
             recorder: Recorder::default(),
             presence: Arc::default(),
+            window: Arc::default(),
             config,
             hosts: watch::Sender::default(),
             stored: tokio::sync::Mutex::new(Hosts::default()),
@@ -164,11 +169,23 @@ impl Client {
         Ok(host)
     }
 
-    /// Tells the hosts while a person is at this computer, for as long as the client lives. `app_id` is what the
-    /// system files the app's notifications under.
+    /// Tells the hosts while a person is at this computer, and a host that runs on it what holds memory and whether a
+    /// game runs, for as long as the client lives. `app_id` is what the system files the app's notifications under.
     pub fn report_presence(&self, app_id: &'static str) {
         let (presence, inner) = (self.0.presence.clone(), Arc::downgrade(&self.0));
         self.0.runtime.spawn(presence::report(app_id, presence, move || inner.upgrade().map(|i| i.hosts.borrow().to_vec())));
+        let (presence, store, window, inner) = (self.0.presence.clone(), self.0.store.clone(), self.0.window.clone(), Arc::downgrade(&self.0));
+        self.0.runtime.spawn(holders::sync(presence, store, window, move || inner.upgrade().map(|i| i.hosts.borrow().to_vec())));
+    }
+
+    /// Whether closing the window leaves the app running: only then is it closed to make room for a local model.
+    pub fn set_window_closable(&self, closable: bool) {
+        self.0.window.closable.store(closable, Ordering::Relaxed);
+    }
+
+    /// Moves each time the window is to close to make room for a local model.
+    pub fn window_closes(&self) -> watch::Receiver<u64> {
+        self.0.window.close.subscribe()
     }
 
     /// The user did something in the app's window.

@@ -408,13 +408,22 @@ fn computer_name() -> String {
 }
 
 /// How a program ended.
-struct Output {
+pub(crate) struct Output {
     ok: bool,
     out: Vec<u8>,
     err: Vec<u8>,
 }
 
 impl Output {
+    pub(crate) fn ok(&self) -> bool {
+        self.ok
+    }
+
+    /// What it wrote.
+    pub(crate) fn text(&self) -> String {
+        String::from_utf8_lossy(&self.out).into_owned()
+    }
+
     /// What the marked lines of a script say; the chatter of a login shell's profile is ignored.
     fn marked(&self, key: &str) -> Option<String> {
         let text = String::from_utf8_lossy(&self.out);
@@ -440,7 +449,7 @@ impl Output {
 }
 
 /// Runs a program, without a shell and without a window. An error: it could not be started, or took too long.
-async fn run(program: &str, args: &[&str], input: &str, most: Duration) -> Result<Output> {
+pub(crate) async fn run(program: &str, args: &[&str], input: &str, most: Duration) -> Result<Output> {
     let mut command = Command::new(program);
     command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(windows)]

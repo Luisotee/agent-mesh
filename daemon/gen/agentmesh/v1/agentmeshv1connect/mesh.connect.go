@@ -284,6 +284,15 @@ const (
 	MeshServiceRegisterPushProcedure = "/agentmesh.v1.MeshService/RegisterPush"
 	// MeshServiceSetPresenceProcedure is the fully-qualified name of the MeshService's SetPresence RPC.
 	MeshServiceSetPresenceProcedure = "/agentmesh.v1.MeshService/SetPresence"
+	// MeshServiceGetLocalMemoryProcedure is the fully-qualified name of the MeshService's
+	// GetLocalMemory RPC.
+	MeshServiceGetLocalMemoryProcedure = "/agentmesh.v1.MeshService/GetLocalMemory"
+	// MeshServiceSetLocalMemoryProcedure is the fully-qualified name of the MeshService's
+	// SetLocalMemory RPC.
+	MeshServiceSetLocalMemoryProcedure = "/agentmesh.v1.MeshService/SetLocalMemory"
+	// MeshServiceSyncLocalMemoryProcedure is the fully-qualified name of the MeshService's
+	// SyncLocalMemory RPC.
+	MeshServiceSyncLocalMemoryProcedure = "/agentmesh.v1.MeshService/SyncLocalMemory"
 	// MeshServiceUnregisterPushProcedure is the fully-qualified name of the MeshService's
 	// UnregisterPush RPC.
 	MeshServiceUnregisterPushProcedure = "/agentmesh.v1.MeshService/UnregisterPush"
@@ -949,6 +958,15 @@ type MeshServiceClient interface {
 	// ten minutes (`app.notify.phone_when_present` turns this off). It is a lease of 150 s, said again each half minute, that
 	// ends 10 s after the device's last event stream, and is kept in memory only.
 	SetPresence(context.Context, *connect.Request[v1.SetPresenceRequest]) (*connect.Response[v1.SetPresenceResponse], error)
+	// What holds memory on this host's computer, for its local models, and the question up about it now. The names of
+	// what a person runs are private: no agent may call this.
+	GetLocalMemory(context.Context, *connect.Request[v1.GetLocalMemoryRequest]) (*connect.Response[v1.GetLocalMemoryResponse], error)
+	// The person's answer about room for a local model: a program's Ask, Always or Never, turning one back on, or a
+	// button of the question up now. No agent may call this.
+	SetLocalMemory(context.Context, *connect.Request[v1.SetLocalMemoryRequest]) (*connect.Response[v1.SetLocalMemoryResponse], error)
+	// The desktop app on the host's own computer says whether a game runs there, what holds memory when asked, and what
+	// came of the orders it was given; the answer is what to close or reopen now. Kept in memory only.
+	SyncLocalMemory(context.Context, *connect.Request[v1.SyncLocalMemoryRequest]) (*connect.Response[v1.SyncLocalMemoryResponse], error)
 	// Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
 	UnregisterPush(context.Context, *connect.Request[v1.UnregisterPushRequest]) (*connect.Response[v1.UnregisterPushResponse], error)
 	// Send a test notification to a device's push endpoint: the caller's own, or (the host's own device only)
@@ -1931,6 +1949,24 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("SetPresence")),
 			connect.WithClientOptions(opts...),
 		),
+		getLocalMemory: connect.NewClient[v1.GetLocalMemoryRequest, v1.GetLocalMemoryResponse](
+			httpClient,
+			baseURL+MeshServiceGetLocalMemoryProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("GetLocalMemory")),
+			connect.WithClientOptions(opts...),
+		),
+		setLocalMemory: connect.NewClient[v1.SetLocalMemoryRequest, v1.SetLocalMemoryResponse](
+			httpClient,
+			baseURL+MeshServiceSetLocalMemoryProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetLocalMemory")),
+			connect.WithClientOptions(opts...),
+		),
+		syncLocalMemory: connect.NewClient[v1.SyncLocalMemoryRequest, v1.SyncLocalMemoryResponse](
+			httpClient,
+			baseURL+MeshServiceSyncLocalMemoryProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SyncLocalMemory")),
+			connect.WithClientOptions(opts...),
+		),
 		unregisterPush: connect.NewClient[v1.UnregisterPushRequest, v1.UnregisterPushResponse](
 			httpClient,
 			baseURL+MeshServiceUnregisterPushProcedure,
@@ -2838,6 +2874,9 @@ type meshServiceClient struct {
 	revokeSelf             *connect.Client[v1.RevokeSelfRequest, v1.RevokeSelfResponse]
 	registerPush           *connect.Client[v1.RegisterPushRequest, v1.RegisterPushResponse]
 	setPresence            *connect.Client[v1.SetPresenceRequest, v1.SetPresenceResponse]
+	getLocalMemory         *connect.Client[v1.GetLocalMemoryRequest, v1.GetLocalMemoryResponse]
+	setLocalMemory         *connect.Client[v1.SetLocalMemoryRequest, v1.SetLocalMemoryResponse]
+	syncLocalMemory        *connect.Client[v1.SyncLocalMemoryRequest, v1.SyncLocalMemoryResponse]
 	unregisterPush         *connect.Client[v1.UnregisterPushRequest, v1.UnregisterPushResponse]
 	testPush               *connect.Client[v1.TestPushRequest, v1.TestPushResponse]
 	startSetup             *connect.Client[v1.StartSetupRequest, v1.StartSetupResponse]
@@ -3462,6 +3501,21 @@ func (c *meshServiceClient) RegisterPush(ctx context.Context, req *connect.Reque
 // SetPresence calls agentmesh.v1.MeshService.SetPresence.
 func (c *meshServiceClient) SetPresence(ctx context.Context, req *connect.Request[v1.SetPresenceRequest]) (*connect.Response[v1.SetPresenceResponse], error) {
 	return c.setPresence.CallUnary(ctx, req)
+}
+
+// GetLocalMemory calls agentmesh.v1.MeshService.GetLocalMemory.
+func (c *meshServiceClient) GetLocalMemory(ctx context.Context, req *connect.Request[v1.GetLocalMemoryRequest]) (*connect.Response[v1.GetLocalMemoryResponse], error) {
+	return c.getLocalMemory.CallUnary(ctx, req)
+}
+
+// SetLocalMemory calls agentmesh.v1.MeshService.SetLocalMemory.
+func (c *meshServiceClient) SetLocalMemory(ctx context.Context, req *connect.Request[v1.SetLocalMemoryRequest]) (*connect.Response[v1.SetLocalMemoryResponse], error) {
+	return c.setLocalMemory.CallUnary(ctx, req)
+}
+
+// SyncLocalMemory calls agentmesh.v1.MeshService.SyncLocalMemory.
+func (c *meshServiceClient) SyncLocalMemory(ctx context.Context, req *connect.Request[v1.SyncLocalMemoryRequest]) (*connect.Response[v1.SyncLocalMemoryResponse], error) {
+	return c.syncLocalMemory.CallUnary(ctx, req)
 }
 
 // UnregisterPush calls agentmesh.v1.MeshService.UnregisterPush.
@@ -4448,6 +4502,15 @@ type MeshServiceHandler interface {
 	// ten minutes (`app.notify.phone_when_present` turns this off). It is a lease of 150 s, said again each half minute, that
 	// ends 10 s after the device's last event stream, and is kept in memory only.
 	SetPresence(context.Context, *connect.Request[v1.SetPresenceRequest]) (*connect.Response[v1.SetPresenceResponse], error)
+	// What holds memory on this host's computer, for its local models, and the question up about it now. The names of
+	// what a person runs are private: no agent may call this.
+	GetLocalMemory(context.Context, *connect.Request[v1.GetLocalMemoryRequest]) (*connect.Response[v1.GetLocalMemoryResponse], error)
+	// The person's answer about room for a local model: a program's Ask, Always or Never, turning one back on, or a
+	// button of the question up now. No agent may call this.
+	SetLocalMemory(context.Context, *connect.Request[v1.SetLocalMemoryRequest]) (*connect.Response[v1.SetLocalMemoryResponse], error)
+	// The desktop app on the host's own computer says whether a game runs there, what holds memory when asked, and what
+	// came of the orders it was given; the answer is what to close or reopen now. Kept in memory only.
+	SyncLocalMemory(context.Context, *connect.Request[v1.SyncLocalMemoryRequest]) (*connect.Response[v1.SyncLocalMemoryResponse], error)
 	// Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
 	UnregisterPush(context.Context, *connect.Request[v1.UnregisterPushRequest]) (*connect.Response[v1.UnregisterPushResponse], error)
 	// Send a test notification to a device's push endpoint: the caller's own, or (the host's own device only)
@@ -5424,6 +5487,24 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceSetPresenceProcedure,
 		svc.SetPresence,
 		connect.WithSchema(meshServiceMethods.ByName("SetPresence")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceGetLocalMemoryHandler := connect.NewUnaryHandler(
+		MeshServiceGetLocalMemoryProcedure,
+		svc.GetLocalMemory,
+		connect.WithSchema(meshServiceMethods.ByName("GetLocalMemory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetLocalMemoryHandler := connect.NewUnaryHandler(
+		MeshServiceSetLocalMemoryProcedure,
+		svc.SetLocalMemory,
+		connect.WithSchema(meshServiceMethods.ByName("SetLocalMemory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSyncLocalMemoryHandler := connect.NewUnaryHandler(
+		MeshServiceSyncLocalMemoryProcedure,
+		svc.SyncLocalMemory,
+		connect.WithSchema(meshServiceMethods.ByName("SyncLocalMemory")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceUnregisterPushHandler := connect.NewUnaryHandler(
@@ -6428,6 +6509,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceRegisterPushHandler.ServeHTTP(w, r)
 		case MeshServiceSetPresenceProcedure:
 			meshServiceSetPresenceHandler.ServeHTTP(w, r)
+		case MeshServiceGetLocalMemoryProcedure:
+			meshServiceGetLocalMemoryHandler.ServeHTTP(w, r)
+		case MeshServiceSetLocalMemoryProcedure:
+			meshServiceSetLocalMemoryHandler.ServeHTTP(w, r)
+		case MeshServiceSyncLocalMemoryProcedure:
+			meshServiceSyncLocalMemoryHandler.ServeHTTP(w, r)
 		case MeshServiceUnregisterPushProcedure:
 			meshServiceUnregisterPushHandler.ServeHTTP(w, r)
 		case MeshServiceTestPushProcedure:
@@ -7095,6 +7182,18 @@ func (UnimplementedMeshServiceHandler) RegisterPush(context.Context, *connect.Re
 
 func (UnimplementedMeshServiceHandler) SetPresence(context.Context, *connect.Request[v1.SetPresenceRequest]) (*connect.Response[v1.SetPresenceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetPresence is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) GetLocalMemory(context.Context, *connect.Request[v1.GetLocalMemoryRequest]) (*connect.Response[v1.GetLocalMemoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetLocalMemory is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetLocalMemory(context.Context, *connect.Request[v1.SetLocalMemoryRequest]) (*connect.Response[v1.SetLocalMemoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetLocalMemory is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SyncLocalMemory(context.Context, *connect.Request[v1.SyncLocalMemoryRequest]) (*connect.Response[v1.SyncLocalMemoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SyncLocalMemory is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) UnregisterPush(context.Context, *connect.Request[v1.UnregisterPushRequest]) (*connect.Response[v1.UnregisterPushResponse], error) {

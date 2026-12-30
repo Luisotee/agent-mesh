@@ -233,6 +233,7 @@ type runtime struct {
 	usage         usageState       // usage cache / rate_limits (usage.go)
 	openCode      openCodeRuntime  // OpenCode polling and model cache (opencode.go)
 	local         localRuntime     // the host's own model servers and which do not answer (localengines.go)
+	memory        memoryRT         // what holds memory on this computer, for the local models (localmemory.go)
 	llm           llmRuntime       // one-shot calls in flight (llm.go)
 	localHold     localHoldRT      // GPU holds draining, the GPU reading (localhold.go)
 	shared        *sharedRT        // turns on the things only one agent can use at a time (shared.go)

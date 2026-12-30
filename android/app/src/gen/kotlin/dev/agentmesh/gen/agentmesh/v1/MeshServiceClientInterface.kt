@@ -612,6 +612,24 @@ public interface MeshServiceClientInterface {
   public suspend fun setPresence(request: SetPresenceRequest, headers: Headers = emptyMap()): ResponseMessage<SetPresenceResponse>
 
   /**
+   *  What holds memory on this host's computer, for its local models, and the question up about it now. The names of
+   *  what a person runs are private: no agent may call this.
+   */
+  public suspend fun getLocalMemory(request: GetLocalMemoryRequest, headers: Headers = emptyMap()): ResponseMessage<GetLocalMemoryResponse>
+
+  /**
+   *  The person's answer about room for a local model: a program's Ask, Always or Never, turning one back on, or a
+   *  button of the question up now. No agent may call this.
+   */
+  public suspend fun setLocalMemory(request: SetLocalMemoryRequest, headers: Headers = emptyMap()): ResponseMessage<SetLocalMemoryResponse>
+
+  /**
+   *  The desktop app on the host's own computer says whether a game runs there, what holds memory when asked, and what
+   *  came of the orders it was given; the answer is what to close or reopen now. Kept in memory only.
+   */
+  public suspend fun syncLocalMemory(request: SyncLocalMemoryRequest, headers: Headers = emptyMap()): ResponseMessage<SyncLocalMemoryResponse>
+
+  /**
    *  Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
    */
   public suspend fun unregisterPush(request: UnregisterPushRequest, headers: Headers = emptyMap()): ResponseMessage<UnregisterPushResponse>

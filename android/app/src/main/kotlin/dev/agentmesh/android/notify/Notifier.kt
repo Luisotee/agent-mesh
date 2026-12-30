@@ -24,6 +24,9 @@ const val EXTRA_AGENT = "agent"
 const val EXTRA_TAB = "tab"
 const val ACTION_APPROVE = "dev.agentmesh.android.APPROVE"
 const val ACTION_REPLY = "dev.agentmesh.android.REPLY"
+const val ACTION_MEMORY_MOVE = "dev.agentmesh.android.MEMORY_MOVE"
+const val ACTION_MEMORY_WAIT = "dev.agentmesh.android.MEMORY_WAIT"
+const val ACTION_MEMORY_KEEP = "dev.agentmesh.android.MEMORY_KEEP"
 const val KEY_REPLY = "reply"
 
 /**
@@ -108,6 +111,11 @@ class Notifier(private val context: Context) {
                 val reply = androidx.core.app.RemoteInput.Builder(KEY_REPLY).setLabel(t("Your answer")).build()
                 b.addAction(NotificationCompat.Action.Builder(0, t("Reply"), action(nid, ACTION_REPLY, hostId, n.agentId, mutable = true)).addRemoteInput(reply).build())
             }
+            NoticeKind.Memory -> {
+                b.addAction(0, t("Move it now"), action(nid, ACTION_MEMORY_MOVE, hostId, n.agentId, mutable = false))
+                b.addAction(0, t("Wait for it"), action(nid, ACTION_MEMORY_WAIT, hostId, n.agentId, mutable = false))
+            }
+            NoticeKind.Game -> b.addAction(0, t("Keep it running"), action(nid, ACTION_MEMORY_KEEP, hostId, n.agentId, mutable = false))
             else -> {}
         }
         notifySafely(tag(hostId), nid, b.build())
@@ -194,7 +202,7 @@ class Notifier(private val context: Context) {
 
     companion object {
         /** The kinds that ask something of the user (the "stuck" class and the questions): the loud channel. */
-        val WAITING_KINDS = setOf(NoticeKind.Plan, NoticeKind.Question, NoticeKind.Input, NoticeKind.Failed, NoticeKind.Error)
+        val WAITING_KINDS = setOf(NoticeKind.Plan, NoticeKind.Question, NoticeKind.Input, NoticeKind.Failed, NoticeKind.Error, NoticeKind.Memory, NoticeKind.Game)
         const val CH_WAITING = "waiting"
         const val CH_REPORTS = "reports"
         const val CH_CONNECTION = "connection"

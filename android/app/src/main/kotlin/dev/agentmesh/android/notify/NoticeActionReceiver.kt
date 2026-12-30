@@ -6,6 +6,7 @@ import android.content.Intent
 import dev.agentmesh.android.MeshApp
 import dev.agentmesh.android.AlreadyAnswered
 import dev.agentmesh.android.lang.t
+import dev.agentmesh.gen.agentmesh.v1.MemoryChoice
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -22,6 +23,29 @@ class NoticeActionReceiver : BroadcastReceiver() {
         val reply = if (intent.action == ACTION_REPLY) replyText(intent)?.takeIf { it.isNotBlank() } ?: return else null
         val container = (context.applicationContext as MeshApp).container
         val pending = goAsync()
+        val choice = when (intent.action) {
+            ACTION_MEMORY_MOVE -> MemoryChoice.MEMORY_CHOICE_MOVE
+            ACTION_MEMORY_WAIT -> MemoryChoice.MEMORY_CHOICE_WAIT
+            ACTION_MEMORY_KEEP -> MemoryChoice.MEMORY_CHOICE_KEEP
+            else -> null
+        }
+        if (choice != null) {
+            container.scope.launch {
+                try {
+                    withTimeout(timeoutMs) {
+                        val rt = container.runtimes.first { it.containsKey(host) }[host]!!
+                        container.connect(host)
+                        rt.chooseMemory(choice)
+                        container.notifier.cancel(host, agent)
+                    }
+                } catch (e: Exception) {
+                    container.notifier.showError(host, agent, t("Couldn't reach the host"), t("Open the app to answer there."))
+                } finally {
+                    pending.finish()
+                }
+            }
+            return
+        }
         container.scope.launch {
             try {
                 withTimeout(timeoutMs) {

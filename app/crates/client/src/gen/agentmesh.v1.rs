@@ -8806,6 +8806,167 @@ pub struct SetPresenceRequest {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SetPresenceResponse {
 }
+/// Something that holds memory on the host's computer.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryHolder {
+    /// Where it is installed and who made it, as its computer's app reads them; for a built-in switch, its id.
+    #[prost(string, tag = "1")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub name: ::prost::alloc::string::String,
+    /// What the system says it holds, in MiB; 0 when not known. Shared memory may be counted more than once.
+    #[prost(int64, tag = "3")]
+    pub gpu_mib: i64,
+    #[prost(int64, tag = "4")]
+    pub ram_mib: i64,
+    #[prost(enumeration = "MemoryClass", tag = "5")]
+    pub class: i32,
+    /// It has a window open.
+    #[prost(bool, tag = "6")]
+    pub window: bool,
+    /// It is playing or recording sound.
+    #[prost(bool, tag = "7")]
+    pub sound: bool,
+    /// The built-in instruction that turns it off and on ("nvidia-instant-replay"); empty for a program.
+    #[prost(string, tag = "8")]
+    pub instruction: ::prost::alloc::string::String,
+    /// Where the person turns it off themselves (MEMORY_CLASS_PERSON).
+    #[prost(string, tag = "9")]
+    pub r#where: ::prost::alloc::string::String,
+    /// The daemon fills these: the answer, whether agent-mesh has it closed now, and the graphics memory closing it
+    /// really gave back the last time (0 when never measured).
+    #[prost(enumeration = "MemoryAnswer", tag = "10")]
+    pub answer: i32,
+    #[prost(bool, tag = "11")]
+    pub closed: bool,
+    #[prost(int64, tag = "12")]
+    pub returned_mib: i64,
+}
+/// The question up now about a local model's memory.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryPrompt {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(enumeration = "MemoryPromptKind", tag = "2")]
+    pub kind: i32,
+    /// The local engine and model it is about.
+    #[prost(string, tag = "3")]
+    pub engine: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub model: ::prost::alloc::string::String,
+    /// How much more graphics memory the model needs, MiB (room).
+    #[prost(int64, tag = "5")]
+    pub short_mib: i64,
+    /// What closing is offered (room): its key and name.
+    #[prost(string, tag = "6")]
+    pub holder_key: ::prost::alloc::string::String,
+    #[prost(string, tag = "7")]
+    pub holder_name: ::prost::alloc::string::String,
+    /// The game (game).
+    #[prost(string, tag = "8")]
+    pub game: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "9")]
+    pub deadline: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetLocalMemoryRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetLocalMemoryResponse {
+    #[prost(message, repeated, tag = "1")]
+    pub holders: ::prost::alloc::vec::Vec<MemoryHolder>,
+    #[prost(message, optional, tag = "2")]
+    pub prompt: ::core::option::Option<MemoryPrompt>,
+    /// A desktop app on the host's computer reports what is open there: without one only agent-mesh's own things are
+    /// freed and games go unseen.
+    #[prost(bool, tag = "3")]
+    pub app_here: bool,
+    /// Games the model is never turned off for.
+    #[prost(string, repeated, tag = "4")]
+    pub games_kept: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryProgramAnswer {
+    #[prost(string, tag = "1")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(enumeration = "MemoryAnswer", tag = "2")]
+    pub answer: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryPromptChoice {
+    #[prost(string, tag = "1")]
+    pub prompt_id: ::prost::alloc::string::String,
+    #[prost(enumeration = "MemoryChoice", tag = "2")]
+    pub choice: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetLocalMemoryRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    #[prost(oneof = "set_local_memory_request::Set", tags = "2, 3, 4, 5, 6")]
+    pub set: ::core::option::Option<set_local_memory_request::Set>,
+}
+/// Nested message and enum types in `SetLocalMemoryRequest`.
+pub mod set_local_memory_request {
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
+    pub enum Set {
+        #[prost(message, tag = "2")]
+        Answer(super::MemoryProgramAnswer),
+        #[prost(message, tag = "3")]
+        Choice(super::MemoryPromptChoice),
+        /// Turn back on what agent-mesh closed (its key).
+        #[prost(string, tag = "4")]
+        Reopen(::prost::alloc::string::String),
+        /// Never turn the model off for this game, or, taken off the list again, forget that.
+        #[prost(string, tag = "5")]
+        KeepGame(::prost::alloc::string::String),
+        #[prost(string, tag = "6")]
+        ForgetGame(::prost::alloc::string::String),
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetLocalMemoryResponse {
+}
+/// What came of an order.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryResult {
+    #[prost(string, tag = "1")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(bool, tag = "2")]
+    pub done: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SyncLocalMemoryRequest {
+    /// The game in front; empty when none.
+    #[prost(string, tag = "1")]
+    pub game: ::prost::alloc::string::String,
+    /// `holders` is a fresh, whole list (only when the daemon asked for it).
+    #[prost(bool, tag = "2")]
+    pub listed: bool,
+    #[prost(message, repeated, tag = "3")]
+    pub holders: ::prost::alloc::vec::Vec<MemoryHolder>,
+    #[prost(message, repeated, tag = "4")]
+    pub results: ::prost::alloc::vec::Vec<MemoryResult>,
+}
+/// One thing to close, or to put back.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryOrder {
+    #[prost(string, tag = "1")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(bool, tag = "2")]
+    pub reopen: bool,
+    /// Set for a built-in switch.
+    #[prost(string, tag = "3")]
+    pub instruction: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SyncLocalMemoryResponse {
+    /// Send a fresh list with the next call, soon.
+    #[prost(bool, tag = "1")]
+    pub want_holders: bool,
+    #[prost(message, repeated, tag = "2")]
+    pub orders: ::prost::alloc::vec::Vec<MemoryOrder>,
+}
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct MarkReadRequest {
     #[prost(message, optional, tag = "1")]
@@ -12751,6 +12912,150 @@ impl LocalEngineState {
         }
     }
 }
+/// What may be done with something that holds memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MemoryClass {
+    Unspecified = 0,
+    /// agent-mesh's own: closed by itself.
+    Own = 1,
+    /// A program or feature agent-mesh can close and put back, by the person's answer.
+    Program = 2,
+    /// Only the person can turn it off.
+    Person = 3,
+    /// The system and what the agents run in: never touched.
+    System = 4,
+}
+impl MemoryClass {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEMORY_CLASS_UNSPECIFIED",
+            Self::Own => "MEMORY_CLASS_OWN",
+            Self::Program => "MEMORY_CLASS_PROGRAM",
+            Self::Person => "MEMORY_CLASS_PERSON",
+            Self::System => "MEMORY_CLASS_SYSTEM",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEMORY_CLASS_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEMORY_CLASS_OWN" => Some(Self::Own),
+            "MEMORY_CLASS_PROGRAM" => Some(Self::Program),
+            "MEMORY_CLASS_PERSON" => Some(Self::Person),
+            "MEMORY_CLASS_SYSTEM" => Some(Self::System),
+            _ => None,
+        }
+    }
+}
+/// The person's answer for one program; unspecified is Ask.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MemoryAnswer {
+    Unspecified = 0,
+    Ask = 1,
+    Always = 2,
+    Never = 3,
+}
+impl MemoryAnswer {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEMORY_ANSWER_UNSPECIFIED",
+            Self::Ask => "MEMORY_ANSWER_ASK",
+            Self::Always => "MEMORY_ANSWER_ALWAYS",
+            Self::Never => "MEMORY_ANSWER_NEVER",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEMORY_ANSWER_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEMORY_ANSWER_ASK" => Some(Self::Ask),
+            "MEMORY_ANSWER_ALWAYS" => Some(Self::Always),
+            "MEMORY_ANSWER_NEVER" => Some(Self::Never),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MemoryPromptKind {
+    Unspecified = 0,
+    /// The model needs more memory: close something, move the work, or wait.
+    Room = 1,
+    /// A game started: the model is turned off at the deadline unless kept.
+    Game = 2,
+}
+impl MemoryPromptKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEMORY_PROMPT_KIND_UNSPECIFIED",
+            Self::Room => "MEMORY_PROMPT_KIND_ROOM",
+            Self::Game => "MEMORY_PROMPT_KIND_GAME",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEMORY_PROMPT_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEMORY_PROMPT_KIND_ROOM" => Some(Self::Room),
+            "MEMORY_PROMPT_KIND_GAME" => Some(Self::Game),
+            _ => None,
+        }
+    }
+}
+/// What a button of the question up now does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MemoryChoice {
+    Unspecified = 0,
+    /// Close what was offered (room).
+    Close = 1,
+    /// Move the work on now (room).
+    Move = 2,
+    /// Keep waiting for this model (room).
+    Wait = 3,
+    /// Keep the model running until this game closes (game).
+    Keep = 4,
+}
+impl MemoryChoice {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEMORY_CHOICE_UNSPECIFIED",
+            Self::Close => "MEMORY_CHOICE_CLOSE",
+            Self::Move => "MEMORY_CHOICE_MOVE",
+            Self::Wait => "MEMORY_CHOICE_WAIT",
+            Self::Keep => "MEMORY_CHOICE_KEEP",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEMORY_CHOICE_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEMORY_CHOICE_CLOSE" => Some(Self::Close),
+            "MEMORY_CHOICE_MOVE" => Some(Self::Move),
+            "MEMORY_CHOICE_WAIT" => Some(Self::Wait),
+            "MEMORY_CHOICE_KEEP" => Some(Self::Keep),
+            _ => None,
+        }
+    }
+}
 /// What an idle agent waits on: something it started or asked for that is still coming, a word from someone, or nothing
 /// (`REPORTED`, `MESSAGE`). First match wins, in this order: BACKGROUND, DIALOG, CONTINUING, SUBAGENT, DECLARED or ANSWER
 /// (what it told its parent), ASK, QUEUED, AGENTS, ANSWER (of anyone else), NEXT_TASK, NO_REPORT, REPORTED, MESSAGE. Only
@@ -13674,6 +13979,22 @@ impl crate::rpc::Mesh {
     /// ends 10 s after the device's last event stream, and is kept in memory only.
     pub fn set_presence(&self, request: SetPresenceRequest) -> crate::rpc::Call<SetPresenceResponse> {
         self.unary("SetPresence", &request)
+    }
+    /// What holds memory on this host's computer, for its local models, and the question up about it now. The names of
+    /// what a person runs are private: no agent may call this.
+    pub fn get_local_memory(&self, request: GetLocalMemoryRequest) -> crate::rpc::Call<GetLocalMemoryResponse> {
+        self.unary("GetLocalMemory", &request)
+    }
+    /// The person's answer about room for a local model: a program's Ask, Always or Never, turning one back on, or a
+    /// button of the question up now. No agent may call this.
+    pub fn set_local_memory(&self, mut request: SetLocalMemoryRequest) -> crate::rpc::Call<SetLocalMemoryResponse> {
+        request.meta.get_or_insert_with(crate::rpc::meta);
+        self.unary("SetLocalMemory", &request)
+    }
+    /// The desktop app on the host's own computer says whether a game runs there, what holds memory when asked, and what
+    /// came of the orders it was given; the answer is what to close or reopen now. Kept in memory only.
+    pub fn sync_local_memory(&self, request: SyncLocalMemoryRequest) -> crate::rpc::Call<SyncLocalMemoryResponse> {
+        self.unary("SyncLocalMemory", &request)
     }
     /// Remove a device's push endpoint: the caller's own, or (the host's own device only) another device's.
     pub fn unregister_push(&self, mut request: UnregisterPushRequest) -> crate::rpc::Call<UnregisterPushResponse> {

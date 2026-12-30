@@ -242,6 +242,7 @@ type Daemon struct {
 	feedValues    map[string]any
 	feedPlans     map[string]map[string]settings.PlanVariant
 	feedModels    map[string]settings.CatalogModel
+	feedMemoryOff []string
 	feedSerial    int64
 	feedNote      string
 	feedFetchedAt time.Time

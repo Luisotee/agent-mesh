@@ -224,6 +224,7 @@ func (d *Daemon) loadPersistedFeed() {
 	}
 	d.feedMu.Lock()
 	d.feedValues, d.feedPlans, d.feedModels, d.feedSerial, d.feedNote = vals, plans, models, doc.Serial, doc.Note
+	d.feedMemoryOff = doc.MemoryOff
 	d.feedMu.Unlock()
 }
 
@@ -545,6 +546,7 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 	sort.Strings(dropped)
 	d.feedMu.Lock()
 	d.feedValues, d.feedPlans, d.feedModels, d.feedSerial, d.feedNote = vals, plans, models, doc.Serial, doc.Note
+	d.feedMemoryOff = doc.MemoryOff
 	d.feedFetchedAt = d.nowTime()
 	d.feedLastErr = ""
 	d.feedMu.Unlock()

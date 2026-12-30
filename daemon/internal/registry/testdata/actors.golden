@@ -400,6 +400,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/GetCost
   /agentmesh.v1.MeshService/GetDefaultsFeed
   /agentmesh.v1.MeshService/GetGuidance
+  /agentmesh.v1.MeshService/GetLocalMemory
   /agentmesh.v1.MeshService/GetPromptSuggestion
   /agentmesh.v1.MeshService/GetRatings
   /agentmesh.v1.MeshService/GetRunOverview
@@ -526,6 +527,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SetKnowledgeHostOwner
   /agentmesh.v1.MeshService/SetKnowledgeNote
   /agentmesh.v1.MeshService/SetLanguage
+  /agentmesh.v1.MeshService/SetLocalMemory
   /agentmesh.v1.MeshService/SetMode
   /agentmesh.v1.MeshService/SetModelHold
   /agentmesh.v1.MeshService/SetPresence
@@ -548,6 +550,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/StreamLog
   /agentmesh.v1.MeshService/SubscribeEvents
   /agentmesh.v1.MeshService/SwitchAgent
+  /agentmesh.v1.MeshService/SyncLocalMemory
   /agentmesh.v1.MeshService/TailnetStatus
   /agentmesh.v1.MeshService/TakeShared
   /agentmesh.v1.MeshService/TestPush
