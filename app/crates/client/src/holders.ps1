@@ -145,14 +145,14 @@ function List-Holders {
   ConvertTo-Json -InputObject @($out) -Compress -Depth 4
 }
 
-# The game in front, or ''. Memory alone never makes one.
+# The game in front, or nothing. Memory alone never makes one.
 function Game-Now($listed) {
   $w = [Mesh]::GetForegroundWindow()
   $id = [uint32]0
   [void][Mesh]::GetWindowThreadProcessId($w, [ref]$id)
   $p = Get-Process -Id $id
   $path = $p.Path
-  if (-not $path -or $path.StartsWith($env:SystemRoot, [StringComparison]::OrdinalIgnoreCase) -or $p.Name -match '^(explorer|agent-mesh|chrome|msedge|firefox|obs64)') { return '' }
+  if (-not $path -or $path.StartsWith($env:SystemRoot, [StringComparison]::OrdinalIgnoreCase) -or $p.Name -match '^(explorer|agent-mesh|chrome|msedge|firefox|obs64)') { return $null }
   $game = $listed -contains $path.ToLower()
   $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam').RunningAppID
   if ($steam -and $path -match '\\steamapps\\common\\') { $game = $true }
@@ -168,9 +168,8 @@ function Game-Now($listed) {
       $game = $busy.Sum -gt 5
     }
   }
-  if (-not $game) { return '' }
-  if ($p.Description) { return $p.Description.Trim() }
-  $p.Name
+  if (-not $game) { return $null }
+  @{ name = if ($p.Description) { $p.Description.Trim() } else { $p.Name }; id = $id }
 }
 
 switch ($mode) {
@@ -206,13 +205,16 @@ switch ($mode) {
     ConvertTo-Json @{ done = (Replay-On) -eq $want } -Compress
   }
   'watch' {
-    $listed = @(); $turn = 0
+    $listed = @(); $turn = 0; $game = $null
     while ($true) {
       if ($turn % 6 -eq 0) {
         $listed = @(Get-ChildItem 'HKCU:\System\GameConfigStore\Children' | ForEach-Object { "$((Get-ItemProperty $_.PSPath).MatchedExeFullPath)".ToLower() } | Where-Object { $_ })
       }
       $turn++
-      ConvertTo-Json @{ game = "$(Game-Now $listed)" } -Compress
+      # One seen in front counts until it closes: switching away from it is not the end of it.
+      $front = Game-Now $listed
+      if ($front) { $game = $front } elseif ($game -and -not (Get-Process -Id $game.id)) { $game = $null }
+      ConvertTo-Json @{ game = "$($game.name)" } -Compress
       [Console]::Out.Flush()
       Start-Sleep -Seconds 10
     }

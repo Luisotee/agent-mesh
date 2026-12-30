@@ -455,9 +455,13 @@ impl Background {
             t.terminal = !host.is_some_and(|s| s.permissions.iter().any(|p| p.for_user && p.agent_id == t.agent));
         }
         let update = tag == UPDATE;
+        let memory = tag.ends_with(":memory");
         let act = move |shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
             if update {
                 shell.open_screen(Screen::About, window, cx);
+            } else if memory {
+                shell.section = Some(crate::pages::LOCAL.to_owned());
+                shell.open_screen(Screen::Settings, window, cx);
             } else if let Some(target) = &target {
                 shell.follow(target, window, cx);
             }

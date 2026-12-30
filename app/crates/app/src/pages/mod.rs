@@ -20,6 +20,7 @@ mod recording;
 mod secrets;
 mod services;
 mod settings;
+pub(crate) use settings::LOCAL;
 mod shell;
 
 pub use about::follow_updates;

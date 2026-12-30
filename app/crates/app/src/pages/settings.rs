@@ -35,7 +35,7 @@ const NOT_HERE: [&str; 1] = ["app.dock.new_agents"];
 /// The app's own, read from the first host: on another host's page it would do nothing.
 const FIRST_HOST_ONLY: &str = "app.tray.close_to_tray";
 /// The entry beside the schema's groups.
-const LOCAL: &str = en!("Local models");
+pub(crate) const LOCAL: &str = en!("Local models");
 /// The palette's second shortcut: the same thing as `app.keys.palette`, so it has no row of its own.
 const PALETTE_TOO: &str = "app.keys.search";
 

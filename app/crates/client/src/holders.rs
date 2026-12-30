@@ -64,7 +64,6 @@ pub(crate) async fn sync(presence: Arc<Presence>, store: Store, window: Arc<Wind
     let game = watch::Sender::new(String::new());
     let mut watching = false;
     let mut pending: HashMap<String, Pending> = HashMap::new();
-    let mut handles: HashMap<String, Handle> = HashMap::new();
     loop {
         let Some(hosts) = hosts() else { return };
         let mut again = false;
@@ -84,14 +83,13 @@ pub(crate) async fn sync(presence: Arc<Presence>, store: Store, window: Arc<Wind
                 if window.closable.load(Ordering::Relaxed) {
                     own_window(&mut found, presence.away());
                 }
-                handles = found.iter().map(|f| (f.holder.key.clone(), f.handle.clone())).collect();
                 request.listed = true;
                 request.holders = found.into_iter().map(|f| f.holder).collect();
             }
             let Ok(answer) = host.api().sync_local_memory(request).await else { continue };
             let mut next = Pending { list: answer.want_holders, results: Vec::new() };
             for order in answer.orders {
-                let done = carry_out(&order, &handles, &store, &window).await;
+                let done = carry_out(&order, &store, &window).await;
                 next.results.push(MemoryResult { key: order.key, done });
             }
             again |= next.list || !next.results.is_empty();
@@ -117,7 +115,7 @@ fn own_window(found: &mut Vec<Found>, away: bool) {
     }
 }
 
-async fn carry_out(order: &MemoryOrder, handles: &HashMap<String, Handle>, store: &Store, window: &Window) -> bool {
+async fn carry_out(order: &MemoryOrder, store: &Store, window: &Window) -> bool {
     let kept = format!("memory/{}", order.key);
     if order.key == WINDOW {
         // It comes back when the person opens it, not by coming to the front by itself.
@@ -130,17 +128,17 @@ async fn carry_out(order: &MemoryOrder, handles: &HashMap<String, Handle>, store
         // The only instruction this app has; one it does not know is not done.
         return order.instruction == os::REPLAY && os::replay(order.reopen).await;
     }
+    // Listed anew each time: the processes of an earlier list may be others by now.
+    let found = os::list().await.into_iter().find(|f| f.holder.key == order.key);
     if order.reopen {
         let Some(handle) = store.get::<Handle>(&kept) else { return false };
-        let done = os::open(&handle).await;
+        // One that runs again already is left as it is.
+        let done = found.is_some() || os::open(&handle).await;
         store.remove(&kept);
         return done;
     }
-    let listed = match handles.get(&order.key) {
-        Some(handle) => Some(handle.clone()),
-        None => os::list().await.into_iter().find(|f| f.holder.key == order.key).map(|f| f.handle),
-    };
-    let Some(handle) = listed else { return false };
+    // Only a program that can be asked to close: never the system's or the person's, whatever a host names.
+    let Some(handle) = found.filter(|f| f.holder.class == MemoryClass::Program as i32).map(|f| f.handle) else { return false };
     // Written before it is closed: it is put back after a restart of this app too.
     store.set(&kept, &handle);
     store.flush();
@@ -154,7 +152,8 @@ async fn carry_out(order: &MemoryOrder, handles: &HashMap<String, Handle>, store
 /// The system's own processes, the desktop, terminals, what the agents run in and the model engines: never listed as
 /// closable.
 #[cfg(target_os = "linux")]
-const NEVER: [&str; 34] = [
+const NEVER: [&str; 35] = [
+    "agent-mesh",
     "systemd",
     "dbus",
     "pipewire",
