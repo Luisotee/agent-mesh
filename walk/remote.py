@@ -1,5 +1,5 @@
 """Runs on the throwaway machine: commands, mouse, keyboard and pictures over HTTP, each way encrypted with the walk's key (walk/w)."""
-import base64, io, json, os, subprocess, sys, threading, time
+import base64, io, json, os, socketserver, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -103,4 +103,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(answer)
 
 
-ThreadingHTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
+class Server(ThreadingHTTPServer):
+    def server_bind(self):  # without HTTPServer's lookup of its own name, which hangs on a Mac
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+Server(("127.0.0.1", 8765), Handler).serve_forever()
