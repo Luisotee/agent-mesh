@@ -203,7 +203,7 @@ mod os {
     pub(super) const REPLAY: &str = "nvidia-instant-replay";
     const SCRIPT: &str = include_str!("holders.ps1");
     /// Reads the script from its input: no length limit and no file to change.
-    const ARGS: [&str; 4] = ["-NoProfile", "-NonInteractive", "-Command", "iex ([Console]::In.ReadToEnd())"];
+    const ARGS: [&str; 4] = ["-NoProfile", "-NonInteractive", "-Command", "iex ([Console]::In.ReadToEnd())"]; // lang:ok a command line
 
     fn script(mode: &str, arg: &str) -> String {
         // The argument goes in as base64: nothing in it is read as script.
@@ -493,7 +493,7 @@ mod os {
             let running = tokio::task::spawn_blocking(|| {
                 let bus = zbus::blocking::connection::Builder::session().ok()?.method_timeout(Duration::from_secs(5)).build().ok()?;
                 let name = "com.feralinteractive.GameMode";
-                let reply = bus.call_method(Some(name), "/com/feralinteractive/GameMode", Some("org.freedesktop.DBus.Properties"), "Get", &(name, "ClientCount")).ok()?;
+                let reply = bus.call_method(Some(name), "/com/feralinteractive/GameMode", Some("org.freedesktop.DBus.Properties"), "Get", &(name, "ClientCount")).ok()?; // lang:ok a D-Bus method
                 let value: zbus::zvariant::OwnedValue = reply.body().deserialize().ok()?;
                 i32::try_from(value).ok()
             })
