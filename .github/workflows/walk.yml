@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - run: python3 -m pip install --break-system-packages pyautogui pillow cryptography || python -m pip install pyautogui pillow cryptography
         shell: bash
-      - run: python3 walk/begin.py || python walk/begin.py
+      - run: python walk/probe.py && exit 1
         shell: bash
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
