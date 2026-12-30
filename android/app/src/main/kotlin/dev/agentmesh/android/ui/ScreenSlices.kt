@@ -6,6 +6,9 @@ import androidx.compose.runtime.remember
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.waitingFor
 import dev.agentmesh.android.derive.isLead
+import dev.agentmesh.android.derive.shortName
+import dev.agentmesh.android.chat.Deed
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.derive.WaitingKind
 import dev.agentmesh.android.derive.Waiting
 import dev.agentmesh.android.derive.LeadRow
@@ -126,6 +129,11 @@ data class StatusLine(val working: Boolean, val detail: String)
 
 fun HostState.statusLine(agentId: String): StatusLine {
     val a = agents[agentId]
+    // A lead that waits: what an agent of its run is at, so its own chat shows it getting on.
+    if (a != null && isLead(a) && a.state == AgentState.AGENT_STATE_IDLE) {
+        agents.values.filter { it.runId == a.runId && it.id != a.id && it.state == AgentState.AGENT_STATE_WORKING }.minByOrNull { it.id }
+            ?.let { return StatusLine(true, "${shortName(it)}: ${Deed.saying(it.stateDetail).ifEmpty { t("Working") }}") }
+    }
     return StatusLine(a?.state == AgentState.AGENT_STATE_WORKING, a?.stateDetail.orEmpty())
 }
 

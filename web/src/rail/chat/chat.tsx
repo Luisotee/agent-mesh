@@ -245,6 +245,8 @@ function Tail({ open: o, c, asked, toTerminal }: { open: Open; c: Chat; asked: M
   const words = doing(s, lists, a)
   const note = a.state === AgentState.WORKING ? (lead && o.lead?.run.headline) || noteLine(a.stateDetail) : ''
   const working = statusOf(a, lists.views[a.id], lead).working && a.state !== AgentState.IDLE
+  // A lead that waits: what its agents are at, from its own chat.
+  const team = lead && a.state === AgentState.IDLE ? Object.values(s.agents).filter((x) => x.runId === a.runId && x.id !== a.id && (x.state === AgentState.WORKING || x.state === AgentState.STARTING)).slice(0, 3) : []
   return (
     <div className="flex flex-col gap-4 empty:hidden">
       {asked.map((m) => <AskedCard key={m.id} host={host} message={m} readOnly={c.readOnly} planner={a.role === AgentRole.WORKER && a.phase === AgentPhase.PLANNING ? a : undefined} />)}
@@ -257,6 +259,13 @@ function Tail({ open: o, c, asked, toTerminal }: { open: Open; c: Chat; asked: M
       {c.heldPrompts.map((h) => <HeldRow key={h.id} host={host} agentId={a.id} h={h} c={c} />)}
       {c.queued.map((q) => <QueuedRow key={q.id} host={host} agentId={a.id} q={q} readOnly={c.readOnly} />)}
       {c.loaded && working && <p role="status" className="flex items-center gap-2.5 rounded-[14px] bg-soft px-4 py-3 text-[14px] text-muted-foreground md:ml-[45px]"><SquareTerminal aria-hidden className="size-4 shrink-0" /><span className="min-w-0 truncate">{note || tr(words)}</span></p>}
+      {c.loaded && team.map((x) => (
+        <button key={x.id} type="button" onClick={() => go({ at: 'agent', host: host.info.id, agent: x.id })} className="flex cursor-pointer items-center gap-2.5 rounded-[14px] bg-soft px-4 py-3 text-left text-[14px] md:ml-[45px] coarse:min-h-11">
+          <SquareTerminal aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <span className="shrink-0 font-semibold">{lists.views[x.id]?.name ?? x.name}</span>
+          <span className="min-w-0 truncate text-muted-foreground">{noteLine(x.stateDetail) || tr(doing(s, lists, x))}</span>
+        </button>
+      ))}
       {c.loaded && !working && (a.state === AgentState.UNKNOWN || (a.state === AgentState.IDLE && !lead)) && c.prompts.length === 0 && <p role="status" className="rounded-[14px] border border-dashed px-4 py-3 text-[14px] text-muted-foreground md:ml-[45px]">{tr(words)}</p>}
     </div>
   )
