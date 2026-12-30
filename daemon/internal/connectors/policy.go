@@ -269,7 +269,7 @@ func eventChanged(ctx context.Context, j *judge, args map[string]any) Hold {
 		}
 	}
 	// An event made on another calendar of the user's has that calendar as its organizer.
-	if o, _ := ev["organizer"].(map[string]any); o != nil && !strings.EqualFold(str(o, "email"), j.account) && !strings.EqualFold(str(o, "email"), str(args, "calendarId")) {
+	if o, _ := ev["organizer"].(map[string]any); o != nil && !strings.EqualFold(str(o, "email"), j.account) && (str(args, "calendarId") == "" || !strings.EqualFold(str(o, "email"), str(args, "calendarId"))) {
 		return hold("the event is someone else's")
 	}
 	return Hold{}

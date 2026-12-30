@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -114,6 +115,9 @@ func permissionWhat(p *v1.ConnectorPermission) string {
 		what = "use " + strings.ReplaceAll(tool, "_", " ") + " in " + serviceTitle(p.Service)
 	default:
 		what = "do everything in " + serviceTitle(p.Service) + ", sending and deleting included"
+	}
+	if p.Account == "" { // one moved from the old meta keys
+		return what
 	}
 	return what + " as " + plain(p.Account)
 }
@@ -443,9 +447,30 @@ func (d *Daemon) keepAllowed(ctx context.Context, p *v1.ConnectorPermission) err
 	return d.store.Write(ctx, auth.ActorFrom(ctx), "", func(t *store.Tx) error { return t.PutConnectorPermission(p) })
 }
 
+// keepForAgentToo records a project's permission for one of its agents as well, when the project's would leave it out:
+// an action or a service needs every project above an agent to have it too, and the user said it to this one.
+func (d *Daemon) keepForAgentToo(ctx context.Context, a *v1.Agent, p *v1.ConnectorPermission) (bool, error) {
+	kind, _, _ := strings.Cut(p.Key, ":")
+	if p.AgentId != "" || p.ProjectId == anyProject || kind != "tool" && kind != "service" {
+		return false, nil
+	}
+	project, above, known := d.callerChain(d.store.Read(ctx), a)
+	other := func(x string) bool { return projectID(d.daemonID, x) != p.ProjectId }
+	if !known || other(project) || !slices.ContainsFunc(above, other) {
+		return false, nil
+	}
+	own := proto.Clone(p).(*v1.ConnectorPermission)
+	own.Id, own.ProjectId, own.Host, own.Path, own.AgentId, own.AgentName = ids.New("cp", 8), "", "", "", a.Id, a.Name
+	return true, d.keepAllowed(ctx, own)
+}
+
 // recorded keeps what an agent just recorded, tells the user, and drops the agent's waiting calls it covers.
 func (d *Daemon) recorded(ctx context.Context, a *v1.Agent, p *v1.ConnectorPermission) (*v1.AllowConnectorResponse, error) {
 	if err := d.keepAllowed(ctx, p); err != nil {
+		return nil, err
+	}
+	also, err := d.keepForAgentToo(ctx, a, p)
+	if err != nil {
 		return nil, err
 	}
 	d.servicesChanged()
@@ -457,6 +482,9 @@ func (d *Daemon) recorded(ctx context.Context, a *v1.Agent, p *v1.ConnectorPermi
 	}
 	note := fmt.Sprintf("Recorded (%s): %s may %s without asking. Tell the user in one line what you recorded. They see it in the Knowledge panel and can take it back; so can you (`mesh connector disallow %s`).",
 		p.Id, permissionWho(p), permissionWhat(p), p.Id)
+	if also {
+		note += " It was recorded for you alone too: a project above you has no such permission, so the project's alone would not let you."
+	}
 	if d.dropCovered(ctx, a.Id, p) > 0 {
 		note += " Your waiting calls that it covers were dropped and did NOT run: make them again now."
 	}
@@ -465,6 +493,11 @@ func (d *Daemon) recorded(ctx context.Context, a *v1.Agent, p *v1.ConnectorPermi
 
 // dropCovered drops an agent's waiting calls that a new permission lets it make itself.
 func (d *Daemon) dropCovered(ctx context.Context, agentID string, p *v1.ConnectorPermission) (dropped int) {
+	if p.AgentId == "" && p.ProjectId != anyProject { // a lead may record for another project than its own
+		if a, err := d.store.Read(ctx).GetAgent(agentID); err != nil || projectID(d.daemonID, projectOf(a)) != p.ProjectId {
+			return 0
+		}
+	}
 	held, err := d.store.Read(ctx).HeldCalls()
 	if err != nil {
 		d.log.Warn("reading held connector calls", "err", err)
@@ -495,7 +528,7 @@ func (d *Daemon) dropCovered(ctx context.Context, agentID string, p *v1.Connecto
 // askToRecord asks the user, once, to turn the setting on and record what an agent was about to.
 func (d *Daemon) askToRecord(ctx context.Context, a *v1.Agent, p *v1.ConnectorPermission) (*v1.AllowConnectorResponse, error) {
 	var id string
-	fresh := false
+	fresh, others := false, false
 	if err := d.store.Write(ctx, auth.ActorFrom(ctx), "", func(t *store.Tx) error {
 		held, err := t.HeldCalls()
 		if err != nil {
@@ -504,7 +537,7 @@ func (d *Daemon) askToRecord(ctx context.Context, a *v1.Agent, p *v1.ConnectorPe
 		for _, h := range held {
 			if r := h.Request.Record; r != nil && !t.Now().After(h.Request.ExpiresAt.AsTime()) {
 				if r.Key == p.Key && r.AccountId == p.AccountId && r.ProjectId == p.ProjectId && r.AgentId == p.AgentId {
-					id = h.Request.Id
+					id, others = h.Request.Id, h.Request.AgentId != a.Id
 					return nil
 				}
 			}
@@ -533,8 +566,12 @@ func (d *Daemon) askToRecord(ctx context.Context, a *v1.Agent, p *v1.ConnectorPe
 			d.log.Warn("recording a permission card's notice", "id", id, "err", err)
 		}
 	}
+	then := "You get a message with their answer."
+	if others {
+		then = "Another agent's card asks the same, so no message comes to you: go on, and it applies once they answer."
+	}
 	return &v1.AllowConnectorResponse{Permission: p, Asked: true, RequestId: id,
-		Note: "NOT recorded yet: `" + agentsRecordKey + "` is off, so the user has a card to turn it on and record this (request " + id + "). Don't ask them in words too. You get a message with their answer."}, nil
+		Note: "NOT recorded yet: `" + agentsRecordKey + "` is off, so the user has a card to turn it on and record this (request " + id + "). Don't ask them in words too. " + then}, nil
 }
 
 // decideRecord answers that card: yes turns the setting on and records; no keeps it off for good.
@@ -581,6 +618,11 @@ func (d *Daemon) decideRecord(ctx context.Context, h store.HeldCall, decline boo
 		d.tellHeld(ctx, q, "declined: a permission", "The user said NO to turning `"+agentsRecordKey+"` on: nothing was recorded, and they are not asked again. Calls that wait for them still do.", "")
 		return &v1.DecideConnectorRequestResponse{Note: "kept off: nothing was recorded"}, nil
 	}
+	if a, err := d.store.Read(ctx).GetAgent(q.AgentId); err == nil {
+		if _, err := d.keepForAgentToo(ctx, a, res.Permission); err != nil {
+			d.log.Warn("recording a permission for its agent too", "id", res.Permission.Id, "err", err)
+		}
+	}
 	d.servicesChanged()
 	told := "The user turned it on: " + permissionWho(res.Permission) + " may " + permissionWhat(res.Permission) + " without asking. Tell them in one line what is recorded."
 	if d.dropCovered(ctx, q.AgentId, res.Permission) > 0 {
@@ -625,6 +667,11 @@ func (d *Daemon) allowFromCard(ctx context.Context, h store.HeldCall, m *v1.Deci
 	out, err := d.allowHome(ctx, fwd)
 	if err != nil {
 		return nil, err
+	}
+	if a, err := d.store.Read(ctx).GetAgent(q.AgentId); err == nil {
+		if _, err := d.keepForAgentToo(ctx, a, out.Permission); err != nil {
+			d.log.Warn("recording a permission for its agent too", "id", out.Permission.Id, "err", err)
+		}
 	}
 	d.servicesChanged()
 	return out.Permission, nil
