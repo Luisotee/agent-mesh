@@ -42,15 +42,22 @@ func allowKey(accountID, service, key string) string {
 	return accountID + "|" + key
 }
 
+// orphan reports whether a permission is an agent's copy of a project's (keepForAgentToo, its id begins with that
+// one's) which the home no longer has: taking the project's back takes the copy too, on whatever host it is.
+func orphan(p *v1.ConnectorPermission, home []*v1.ConnectorPermission) bool {
+	of, _, is := strings.Cut(p.Id, ".")
+	return is && !slices.ContainsFunc(home, func(x *v1.ConnectorPermission) bool { return x.Id == of })
+}
+
 // agentAllowed are the permissions kept here for one agent, as a call takes them to the home.
-func agentAllowed(r store.Reader, agentID string) ([]string, error) {
+func agentAllowed(r store.Reader, agentID string, home []*v1.ConnectorPermission) ([]string, error) {
 	all, err := r.ConnectorPermissions()
 	if err != nil {
 		return nil, err
 	}
 	var out []string
 	for _, p := range all {
-		if p.AgentId == agentID {
+		if p.AgentId == agentID && !orphan(p, home) {
 			out = append(out, allowKey(p.AccountId, p.Service, p.Key))
 		}
 	}
@@ -120,7 +127,7 @@ func permissionWhat(p *v1.ConnectorPermission) string {
 		what = "change what is in the Todoist project “" + name + "”"
 	case "tool":
 		_, tool, _ := strings.Cut(id, "/")
-		what = "use " + strings.ReplaceAll(tool, "_", " ") + " in " + serviceTitle(p.Service)
+		what = "use " + strings.ReplaceAll(tool, "_", " ") + " on anything in " + serviceTitle(p.Service)
 	default:
 		what = "do everything in " + serviceTitle(p.Service) + ", sending and deleting included"
 	}
@@ -283,6 +290,9 @@ func (d *Daemon) allowByAgent(ctx context.Context, m *v1.AllowConnectorRequest) 
 			if err != nil {
 				return nil, err
 			}
+			if len(paths) != 1 {
+				return nil, invalid("name one repo or super project in --project, or give --this-agent")
+			}
 			target = paths[0]
 		}
 		target = orDefault(target, project)
@@ -439,7 +449,8 @@ func (d *Daemon) allowAtHome(ctx context.Context, m *v1.AllowConnectorRequest, h
 		if p.AgentId != "" {
 			return nil
 		}
-		return t.PutConnectorPermission(p)
+		p, err = t.PutConnectorPermission(p)
+		return err
 	}); err != nil {
 		return nil, err
 	}
@@ -447,12 +458,16 @@ func (d *Daemon) allowAtHome(ctx context.Context, m *v1.AllowConnectorRequest, h
 	return &v1.AllowConnectorResponse{Permission: p}, nil
 }
 
-// keepAllowed stores one agent's permission on its host.
-func (d *Daemon) keepAllowed(ctx context.Context, p *v1.ConnectorPermission) error {
+// keepAllowed stores one agent's permission on its host, and returns the one kept there.
+func (d *Daemon) keepAllowed(ctx context.Context, p *v1.ConnectorPermission) (*v1.ConnectorPermission, error) {
 	if p.AgentId == "" {
-		return nil
+		return p, nil
 	}
-	return d.store.Write(ctx, auth.ActorFrom(ctx), "", func(t *store.Tx) error { return t.PutConnectorPermission(p) })
+	err := d.store.Write(ctx, auth.ActorFrom(ctx), "", func(t *store.Tx) (err error) {
+		p, err = t.PutConnectorPermission(p)
+		return err
+	})
+	return p, err
 }
 
 // keepForAgentToo records a project's permission for one of its agents as well, when the project's would leave it out:
@@ -468,8 +483,9 @@ func (d *Daemon) keepForAgentToo(ctx context.Context, a *v1.Agent, p *v1.Connect
 		return false, nil
 	}
 	own := proto.Clone(p).(*v1.ConnectorPermission)
-	own.Id, own.ProjectId, own.Host, own.Path, own.AgentId, own.AgentName = ids.New("cp", 8), "", "", "", a.Id, a.Name
-	return true, d.keepAllowed(ctx, own)
+	own.Id, own.ProjectId, own.Host, own.Path, own.AgentId, own.AgentName = p.Id+"."+a.Id, "", "", "", a.Id, a.Name
+	_, err := d.keepAllowed(ctx, own)
+	return true, err
 }
 
 // keepForWaiting is keepForAgentToo for a card the user answered: what they allowed is recorded, so a failure is only logged.
@@ -485,7 +501,8 @@ func (d *Daemon) keepForWaiting(ctx context.Context, agentID string, p *v1.Conne
 
 // recorded keeps what an agent just recorded, tells the user, and drops the agent's waiting calls it covers.
 func (d *Daemon) recorded(ctx context.Context, a *v1.Agent, p *v1.ConnectorPermission) (*v1.AllowConnectorResponse, error) {
-	if err := d.keepAllowed(ctx, p); err != nil {
+	p, err := d.keepAllowed(ctx, p)
+	if err != nil {
 		return nil, err
 	}
 	also, err := d.keepForAgentToo(ctx, a, p)
@@ -493,6 +510,10 @@ func (d *Daemon) recorded(ctx context.Context, a *v1.Agent, p *v1.ConnectorPermi
 		return nil, err
 	}
 	d.servicesChanged()
+	if p.ByAgent == "" { // the user had recorded it: nothing is new
+		d.dropCovered(ctx, a.Id, p)
+		return &v1.AllowConnectorResponse{Permission: p, Note: "Already allowed: the user recorded that " + permissionWho(p) + " may " + permissionWhat(p) + " without asking. Make your call."}, nil
+	}
 	if _, err := d.record(ctx, a.RunId, &notice.Notice{Kind: notice.Notify, Title: say.Say("{agent} may now act without asking", a.Name),
 		Body: say.Say("{agent} recorded that {who} may {what}, because you wrote: {words}. Take it back in the Knowledge panel.",
 			a.Name, permissionWho(p), permissionWhat(p), "“"+plain(cut(p.Said, 200))+"”"),
@@ -617,7 +638,7 @@ func (d *Daemon) decideRecord(ctx context.Context, h store.HeldCall, decline boo
 	}
 	res, err := d.allowHome(ctx, fwd)
 	if err == nil && !decline {
-		err = d.keepAllowed(ctx, res.Permission)
+		res.Permission, err = d.keepAllowed(ctx, res.Permission)
 	}
 	if err != nil {
 		if rerr := d.store.Write(ctx, nil, "", func(t *store.Tx) error { return t.ReleaseHeldCall(q.Id) }); rerr != nil {
@@ -658,7 +679,7 @@ func (d *Daemon) allowFromCard(ctx context.Context, h store.HeldCall, m *v1.Deci
 		if isThing {
 			p.Key, p.Title = h.Resource[strings.Index(h.Resource, "|")+1:], q.ResourceTitle
 		}
-		return p, d.keepAllowed(ctx, p)
+		return d.keepAllowed(ctx, p)
 	}
 	fwd := &v1.AllowConnectorRequest{ForwardedDevice: by, Service: q.Service, Account: connectorIDPref + account, AgentId: q.AgentId, EveryProject: m.ForEveryProject}
 	if isThing {
@@ -698,8 +719,8 @@ func allowedFor(r store.Reader, snap *connSnap, who connCaller, thisHost string)
 		return nil, err
 	}
 	for _, p := range here {
-		if p.AgentId == "" {
-			continue // the home's, which the snapshot has
+		if p.AgentId == "" || orphan(p, snap.allowed) {
+			continue // the home's are in the snapshot
 		}
 		if a, err := r.GetAgent(p.AgentId); err == nil && a != nil {
 			p.AgentName = a.Name

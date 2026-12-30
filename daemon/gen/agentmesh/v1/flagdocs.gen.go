@@ -1745,6 +1745,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.TranscriptEntry.tool":                           "For a tool call: the tool's name, and a one-line summary of what it was asked (a command, a path, a pattern).",
 	"agentmesh.v1.TranscriptEntry.tool_use_id":                    "Ties a call to its result; also set on the event that ends a call the CLI started in the background (its task notification).",
 	"agentmesh.v1.TranscriptEntry.truncated":                      "`text` was cut to fit.",
+	"agentmesh.v1.TranscriptEntry.typed":                          "For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.",
 	"agentmesh.v1.UndoRewindRequest.agent":                        "Agent id or name.",
 	"agentmesh.v1.UndoRewindRequest.include":                      "Files to put back although they changed since, outside the agent's turns.",
 	"agentmesh.v1.UndoRewindRequest.rewind_id":                    "The `Rewind.id`.",

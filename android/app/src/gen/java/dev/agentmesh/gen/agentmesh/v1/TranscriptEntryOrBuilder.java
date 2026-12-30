@@ -223,4 +223,33 @@ public interface TranscriptEntryOrBuilder extends
    * @return The midTurn.
    */
   boolean getMidTurn();
+
+  /**
+   * <pre>
+   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+   * </pre>
+   *
+   * <code>optional string typed = 15 [json_name = "typed"];</code>
+   * @return Whether the typed field is set.
+   */
+  boolean hasTyped();
+  /**
+   * <pre>
+   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+   * </pre>
+   *
+   * <code>optional string typed = 15 [json_name = "typed"];</code>
+   * @return The typed.
+   */
+  java.lang.String getTyped();
+  /**
+   * <pre>
+   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+   * </pre>
+   *
+   * <code>optional string typed = 15 [json_name = "typed"];</code>
+   * @return The bytes for typed.
+   */
+  com.google.protobuf.ByteString
+      getTypedBytes();
 }

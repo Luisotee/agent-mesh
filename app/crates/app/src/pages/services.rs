@@ -74,7 +74,7 @@ fn covers(p: &ConnectorPermission, service: &str) -> String {
         "drive" => t!("Edit the file “{name}”", name = name),
         "calendar" => t!("Change events in the calendar {name}", name = name),
         "todoist" => t!("Change the Todoist project “{name}”", name = name),
-        "tool" => t!("{service}: {tool}", service = service, tool = id.split_once('/').map_or(id, |(_, tool)| tool).replace(['_', '-'], " ")),
+        "tool" => t!("{service}: {tool}, on anything", service = service, tool = id.split_once('/').map_or(id, |(_, tool)| tool).replace(['_', '-'], " ")),
         _ => t!("Everything in {service}, sending and deleting included", service = service),
     }
 }
@@ -157,7 +157,7 @@ impl View {
         let always = (!record).then(|| {
             use gpui_kit::component::menu::DropdownMenu as _;
             let (host, id, project, me) = (host.clone(), q.id.clone(), q.project.clone(), cx.weak_entity());
-            let verb = if q.one_file { t!("Always allow edits") } else { t!("Always allow") };
+            let verb = if q.one_file { t!("Always allow edits").to_owned() } else { t!("Always allow {tool} on anything", tool = q.tool.replace(['_', '-'], " ")) };
             kit::off(kit::button(SharedString::from(format!("always-{}", q.id)), verb, Some(IconName::ChevronDown), cx), busy).dropdown_menu(move |menu, _, _| {
                 let item = |label: String, answer: Answer| {
                     let (host, id, me) = (host.clone(), id.clone(), me.clone());

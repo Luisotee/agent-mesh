@@ -8,19 +8,31 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 )
 
-// PutConnectorPermission stores a permission, in place of one for the same thing, account and holder.
-func (t *Tx) PutConnectorPermission(p *v1.ConnectorPermission) error {
+// PutConnectorPermission stores a permission, in place of one for the same thing, account and holder, and returns the
+// one kept: what an agent records never takes the place of what the user recorded themselves.
+func (t *Tx) PutConnectorPermission(p *v1.ConnectorPermission) (*v1.ConnectorPermission, error) {
+	if p.ByAgent != "" {
+		all, err := t.ConnectorPermissions()
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range all {
+			if x.ByAgent == "" && x.AccountId == p.AccountId && x.Key == p.Key && x.ProjectId == p.ProjectId && x.AgentId == p.AgentId {
+				return x, nil
+			}
+		}
+	}
 	b, err := proto.Marshal(p)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM connector_allowed WHERE account_id = ? AND key = ? AND project = ? AND agent_id = ?`,
 		p.AccountId, p.Key, p.ProjectId, p.AgentId); err != nil {
-		return err
+		return nil, err
 	}
 	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO connector_allowed (id, account_id, key, project, agent_id, created_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		p.Id, p.AccountId, p.Key, p.ProjectId, p.AgentId, nanos(t.now), b)
-	return err
+	return p, err
 }
 
 // DeleteConnectorPermission takes a permission back, reporting whether it was there.

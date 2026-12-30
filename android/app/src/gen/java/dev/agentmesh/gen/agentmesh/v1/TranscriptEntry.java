@@ -27,6 +27,7 @@ public  final class TranscriptEntry extends
     toolUseId_ = "";
     questions_ = emptyProtobufList();
     denied_ = "";
+    typed_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -839,6 +840,85 @@ public  final class TranscriptEntry extends
   private void clearMidTurn() {
 
     midTurn_ = false;
+  }
+
+  public static final int TYPED_FIELD_NUMBER = 15;
+  private java.lang.String typed_;
+  /**
+   * <pre>
+   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+   * </pre>
+   *
+   * <code>optional string typed = 15 [json_name = "typed"];</code>
+   * @return Whether the typed field is set.
+   */
+  @java.lang.Override
+  public boolean hasTyped() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+   * </pre>
+   *
+   * <code>optional string typed = 15 [json_name = "typed"];</code>
+   * @return The typed.
+   */
+  @java.lang.Override
+  public java.lang.String getTyped() {
+    return typed_;
+  }
+  /**
+   * <pre>
+   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+   * </pre>
+   *
+   * <code>optional string typed = 15 [json_name = "typed"];</code>
+   * @return The bytes for typed.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTypedBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(typed_);
+  }
+  /**
+   * <pre>
+   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+   * </pre>
+   *
+   * <code>optional string typed = 15 [json_name = "typed"];</code>
+   * @param value The typed to set.
+   */
+  private void setTyped(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    bitField0_ |= 0x00000002;
+    typed_ = value;
+  }
+  /**
+   * <pre>
+   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+   * </pre>
+   *
+   * <code>optional string typed = 15 [json_name = "typed"];</code>
+   */
+  private void clearTyped() {
+    bitField0_ = (bitField0_ & ~0x00000002);
+    typed_ = getDefaultInstance().getTyped();
+  }
+  /**
+   * <pre>
+   * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+   * </pre>
+   *
+   * <code>optional string typed = 15 [json_name = "typed"];</code>
+   * @param value The bytes for typed to set.
+   */
+  private void setTypedBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    typed_ = value.toStringUtf8();
+    bitField0_ |= 0x00000002;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.TranscriptEntry parseFrom(
@@ -1794,6 +1874,87 @@ public  final class TranscriptEntry extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+     * </pre>
+     *
+     * <code>optional string typed = 15 [json_name = "typed"];</code>
+     * @return Whether the typed field is set.
+     */
+    @java.lang.Override
+    public boolean hasTyped() {
+      return instance.hasTyped();
+    }
+    /**
+     * <pre>
+     * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+     * </pre>
+     *
+     * <code>optional string typed = 15 [json_name = "typed"];</code>
+     * @return The typed.
+     */
+    @java.lang.Override
+    public java.lang.String getTyped() {
+      return instance.getTyped();
+    }
+    /**
+     * <pre>
+     * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+     * </pre>
+     *
+     * <code>optional string typed = 15 [json_name = "typed"];</code>
+     * @return The bytes for typed.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTypedBytes() {
+      return instance.getTypedBytes();
+    }
+    /**
+     * <pre>
+     * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+     * </pre>
+     *
+     * <code>optional string typed = 15 [json_name = "typed"];</code>
+     * @param value The typed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTyped(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTyped(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+     * </pre>
+     *
+     * <code>optional string typed = 15 [json_name = "typed"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTyped() {
+      copyOnWrite();
+      instance.clearTyped();
+      return this;
+    }
+    /**
+     * <pre>
+     * For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+     * </pre>
+     *
+     * <code>optional string typed = 15 [json_name = "typed"];</code>
+     * @param value The bytes for typed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTypedBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTypedBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.TranscriptEntry)
   }
   @java.lang.Override
@@ -1826,11 +1987,12 @@ public  final class TranscriptEntry extends
             "denied_",
             "summary_",
             "midTurn_",
+            "typed_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u0208\u0002\u1009" +
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0001\u0000\u0001\u0208\u0002\u1009" +
               "\u0000\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0007\t\u0007\n" +
-              "\u0002\u000b\u001b\f\u0208\r\u0007\u000e\u0007";
+              "\u0002\u000b\u001b\f\u0208\r\u0007\u000e\u0007\u000f\u1208\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

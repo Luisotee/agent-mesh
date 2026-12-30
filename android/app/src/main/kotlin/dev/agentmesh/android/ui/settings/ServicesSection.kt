@@ -246,7 +246,7 @@ private fun WaitingCall(runtime: HostRuntime, q: ConnectorRequest, title: String
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { decide() }, Modifier.heightIn(min = 48.dp).testTag("service-approve-${q.id}"), enabled = !busy) { Text(if (record) t("Turn on and allow") else t("Approve once")) }
             if (!record) Box {
-                OutlinedButton(onClick = { always = true }, Modifier.heightIn(min = 48.dp).testTag("service-always-${q.id}"), enabled = !busy) { Text(if (q.oneFile) t("Always allow edits") else t("Always allow")) }
+                OutlinedButton(onClick = { always = true }, Modifier.heightIn(min = 48.dp).testTag("service-always-${q.id}"), enabled = !busy) { Text(if (q.oneFile) t("Always allow edits") else t("Always allow {tool} on anything", "tool" to q.tool.replace('_', ' ').replace('-', ' '))) }
                 DropdownMenu(always, onDismissRequest = { always = false }) {
                     DropdownMenuItem({ Text(t("This agent, until it ends")) }, { always = false; decide(forAgent = true) })
                     if (q.project.isNotEmpty()) DropdownMenuItem({ Text(t("The project {name}", "name" to q.project)) }, { always = false; decide(forProject = true) })
@@ -267,7 +267,7 @@ private fun covers(p: ConnectorPermission, service: String): String {
         "drive" -> t("Edit the file “{name}”", "name" to name)
         "calendar" -> t("Change events in the calendar {name}", "name" to name)
         "todoist" -> t("Change the Todoist project “{name}”", "name" to name)
-        "tool" -> t("{service}: {tool}", "service" to service, "tool" to id.substringAfter('/').replace('_', ' ').replace('-', ' '))
+        "tool" -> t("{service}: {tool}, on anything", "service" to service, "tool" to id.substringAfter('/').replace('_', ' ').replace('-', ' '))
         else -> t("Everything in {service}, sending and deleting included", "service" to service)
     }
 }

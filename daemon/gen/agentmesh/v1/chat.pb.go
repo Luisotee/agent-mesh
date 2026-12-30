@@ -231,7 +231,9 @@ type TranscriptEntry struct {
 	Summary bool `protobuf:"varint,13,opt,name=summary,proto3" json:"summary,omitempty"`
 	// For a prompt: it joined a turn that was already running. The conversation can't be taken back to before it
 	// (`RewindAgent`).
-	MidTurn       bool `protobuf:"varint,14,opt,name=mid_turn,json=midTurn,proto3" json:"mid_turn,omitempty"`
+	MidTurn bool `protobuf:"varint,14,opt,name=mid_turn,json=midTurn,proto3" json:"mid_turn,omitempty"`
+	// For a prompt that held pasted text: what was written beside the pastes, which may be nothing. Unset otherwise.
+	Typed         *string `protobuf:"bytes,15,opt,name=typed,proto3,oneof" json:"typed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -362,6 +364,13 @@ func (x *TranscriptEntry) GetMidTurn() bool {
 		return x.MidTurn
 	}
 	return false
+}
+
+func (x *TranscriptEntry) GetTyped() string {
+	if x != nil && x.Typed != nil {
+		return *x.Typed
+	}
+	return ""
 }
 
 // One question of an `AskUserQuestion`.
@@ -2513,7 +2522,7 @@ var File_agentmesh_v1_chat_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\n" +
-	"\x17agentmesh/v1/chat.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc4\x03\n" +
+	"\x17agentmesh/v1/chat.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe9\x03\n" +
 	"\x0fTranscriptEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12.\n" +
 	"\x04time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x120\n" +
@@ -2530,7 +2539,9 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\tquestions\x18\v \x03(\v2\x1c.agentmesh.v1.PromptQuestionR\tquestions\x12\x16\n" +
 	"\x06denied\x18\f \x01(\tR\x06denied\x12\x18\n" +
 	"\asummary\x18\r \x01(\bR\asummary\x12\x19\n" +
-	"\bmid_turn\x18\x0e \x01(\bR\amidTurn\"\x9d\x01\n" +
+	"\bmid_turn\x18\x0e \x01(\bR\amidTurn\x12\x19\n" +
+	"\x05typed\x18\x0f \x01(\tH\x00R\x05typed\x88\x01\x01B\b\n" +
+	"\x06_typed\"\x9d\x01\n" +
 	"\x0ePromptQuestion\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x16\n" +
 	"\x06header\x18\x02 \x01(\tR\x06header\x12!\n" +
@@ -2797,6 +2808,7 @@ func file_agentmesh_v1_chat_proto_init() {
 	}
 	file_agentmesh_v1_options_proto_init()
 	file_agentmesh_v1_types_proto_init()
+	file_agentmesh_v1_chat_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

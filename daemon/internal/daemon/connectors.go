@@ -1395,7 +1395,7 @@ func (d *Daemon) CallConnector(ctx context.Context, req *connect.Request[v1.Call
 		if err := d.markStoreRead(r, a); err != nil { // what it reads from here on keeps it off free models, as the store does
 			return nil, err
 		}
-		if fwd.AllowedResources, err = agentAllowed(r, a.Id); err != nil {
+		if fwd.AllowedResources, err = agentAllowed(r, a.Id, snap.allowed); err != nil {
 			return nil, err
 		}
 	} else if !who.readOnly {

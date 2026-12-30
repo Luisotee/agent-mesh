@@ -128,7 +128,7 @@ function Waiting({ host, q, title, onDone }: { host: HostRuntime; q: ConnectorRe
       <div role="group" tabIndex={0} aria-label={t("What it would do")} className="max-h-72 overflow-y-auto rounded-[10px]"><Exactly>{q.preview}</Exactly></div>
       <div className="flex flex-wrap justify-end gap-1.5">
         <Btn disabled={busy} aria-label={t('Decline {what}', { what })} onClick={() => decide({ decline: true })}>{t('Decline')}</Btn>
-        {!q.record && <MenuButton label={t('Always allow')} disabled={busy} entries={always} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:cursor-default disabled:opacity-45 coarse:h-11">{q.oneFile ? t('Always allow edits') : t('Always allow')}<ChevronDown aria-hidden className="size-4 text-muted-foreground" /></MenuButton>}
+        {!q.record && <MenuButton label={q.oneFile ? t('Always allow edits') : t('Always allow {tool} on anything', { tool })} disabled={busy} entries={always} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:cursor-default disabled:opacity-45 coarse:h-11">{q.oneFile ? t('Always allow edits') : t('Always allow {tool} on anything', { tool })}<ChevronDown aria-hidden className="size-4 text-muted-foreground" /></MenuButton>}
         <Btn main disabled={busy} aria-label={t('Approve {what}', { what })} onClick={() => decide({})}>{q.record ? t('Turn on and allow') : t('Approve once')}</Btn>
       </div>
     </li>
@@ -144,7 +144,7 @@ function covers(p: ConnectorPermission, service: string) {
   if (kind === 'drive') return t('Edit the file “{name}”', { name })
   if (kind === 'calendar') return t('Change events in the calendar {name}', { name })
   if (kind === 'todoist') return t('Change the Todoist project “{name}”', { name })
-  if (kind === 'tool') return t('{service}: {tool}', { service, tool: id.slice(id.indexOf('/') + 1).replace(/[_-]/g, ' ') })
+  if (kind === 'tool') return t('{service}: {tool}, on anything', { service, tool: id.slice(id.indexOf('/') + 1).replace(/[_-]/g, ' ') })
   return t('Everything in {service}, sending and deleting included', { service })
 }
 

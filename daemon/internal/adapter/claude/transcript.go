@@ -43,6 +43,8 @@ var (
 	// Claude Code wraps what a user pasted in tags that carry a random id, the closing tag too (`<pasted_content id="x">…
 	// </pasted_content id="x">`): the user sees the pasted text, not the tags, so only the tags go.
 	pastedTag = regexp.MustCompile(`</?pasted_content(?:\s+[^\s>"=]+(?:="[^"]*")?)*\s*>`)
+	// pastedBlock is a paste with what it holds; one that never closes runs to the end.
+	pastedBlock = regexp.MustCompile(`(?s)<pasted_content\b[^>]*>.*?(?:</pasted_content\b[^>]*>|$)`)
 	// A slash command the user typed is recorded as tags: its name, then its arguments (the CLI also writes its
 	// output as <local-command-stdout>, which is shown as a command-output entry; its caveat is dropped).
 	// Bash mode (`! cmd` in the box) is recorded as <bash-input>cmd</bash-input>, its output as <bash-stdout> and
@@ -352,8 +354,20 @@ func userEntry(text string, flags userFlags) *agentmeshv1.TranscriptEntry {
 			return e
 		}
 	}
-	text = strings.TrimSpace(pastedTag.ReplaceAllString(text, ""))
-	return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, Text: text}
+	e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, Text: strings.TrimSpace(pastedTag.ReplaceAllString(text, ""))}
+	if pasted {
+		typed := strings.TrimSpace(pastedBlock.ReplaceAllString(text, " "))
+		e.Typed = &typed
+	}
+	return e
+}
+
+// UserText is what a prompt typed into Claude reads as in its conversation; "" when it shows as no prompt of the user.
+func UserText(text string) string {
+	if e := userEntry(text, userFlags{}); e != nil && e.Kind == agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER {
+		return e.Text
+	}
+	return ""
 }
 
 // eventEntry is the one line a user-role line the CLI wrote itself shows as an event, or nil when the user wrote it:
