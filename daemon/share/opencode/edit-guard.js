@@ -478,7 +478,9 @@ const writeScan = (command, cwd, repo, allow) => {
       }
       const after = args[j + 1]?.text
       // Git writes are judged as before: only the repo's main checkout, never the extra write folders' rule.
-      if (GIT_WRITES.has(sub) && !(sub === "stash" && (after === "list" || after === "show")) && baseKnown && verdict(base, false) === "repo") {
+      // A lead brings checked work into a checkout with no remote by fast-forward, which never overwrites the user's changes.
+      const landing = sub === "merge" && process.env.AGENT_MESH_ROLE === "root" && args.slice(j + 1).some((a) => a.text === "--ff-only")
+      if (GIT_WRITES.has(sub) && !landing && !(sub === "stash" && (after === "list" || after === "show")) && baseKnown && verdict(base, false) === "repo") {
         hit = { cmd: "git", path: base, why: "repo" }
       }
     } else if (cmd === "sed" && args.some((a) => /^-[A-Za-z]*i[^ ]*$/.test(a.text) || a.text === "--in-place" || a.text.startsWith("--in-place="))) {

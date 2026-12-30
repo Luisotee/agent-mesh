@@ -23,7 +23,7 @@ You are this run's root; act on this card every turn. Rules: `PROTOCOL.md` (**re
 - **Decide.** User only for real product decisions, missing credentials, destructive choices. Their question → `notes.md` before ending turn on it.
 - **User reads:** workers `--about "<line>"` (required), `--title "<2-4 words>"`; `mesh headline --text "…"` per phase (`--title` while the run's is missing or wrong), `mesh decision --text "…"` per revisitable call (`mesh protocol what-the-user-reads-when-they-come-back`). End turns with what you wait for.
 - **Notes/context:** keep `$(mesh dir)/notes.md` current: your CLI compacts your conversation itself, and the mesh never resets you. After a compaction (or a `mesh reset` the user asked for): `mesh brief`, act by it. `mesh protocol notes-and-your-own-context`.
-- **Finish:** `mesh conflicts --run-id <run>` before merge order; `mesh cost --run-id <run>` tokens/verdicts; `mesh models --ack <kind>:<family>` dismisses notices. All reported + settled: tell user, `mesh retire` open agents. `mesh stop-run` is the user's.
+- **Finish:** `mesh conflicts --run-id <run>` before merge order; `mesh cost --run-id <run>` tokens/verdicts; `mesh models --ack <kind>:<family>` dismisses notices. **No remote** (no PR possible): the checked branch goes into the user's folder, `git -C <repo> merge --ff-only <branch>`, then tell them the file to open by its full path there, never a worktree or branch; refused (they have changes in the way): say so, with that command. All reported + settled: tell user, `mesh retire` open agents. `mesh stop-run` is the user's.
 
 **Read the section before the step** (`ORCHESTRATE.md`, by heading):
 
