@@ -35,17 +35,18 @@ import (
 // setup agent and docs/configuration.md); `ratings.share` false turns it off, as DO_NOT_TRACK does. A missing or
 // failing collector is a log line, never a notice, a retry storm or a block.
 const (
-	ratingsShareWindow    = 30 * 24 * time.Hour  // the most a share counts back: since the last successful send, at most this
-	ratingsShareEvery     = 24 * time.Hour       // one share per host in this time
-	ratingsShareRetry     = 24 * time.Hour       // after a failed send, the next try
-	ratingsShareTick      = time.Hour            // how often the loop looks whether a share is due
-	ratingsShareFirst     = time.Hour            // the loop's first look after the daemon starts
-	ratingsShareFirstWait = 24 * time.Hour       // a host\'s very first share waits this after the user is told (shareIntro)
-	ratingsShareMax       = 256 << 10            // the payload's size cap (the collector's own is the same)
-	ratingsShareMeta      = "ratings.share.next" // meta: unix seconds before which no share is sent
-	ratingsShareLast      = "ratings.share.last" // meta: unix seconds of the last successful send
-	ratingsShareTold      = "ratings.share.told" // meta: set once the user was told sharing is on (a new or an upgraded host)
-	ratingsShareSchema    = 2                    // the payload's format, checked by the collector (schema 1 still accepted)
+	ratingsShareWindow    = 30 * 24 * time.Hour        // the most a share counts back: since the last successful send, at most this
+	ratingsShareEvery     = 24 * time.Hour             // one share per host in this time
+	ratingsShareRetry     = 24 * time.Hour             // after a failed send, the next try
+	ratingsShareTick      = time.Hour                  // how often the loop looks whether a share is due
+	ratingsShareFirst     = time.Hour                  // the loop's first look after the daemon starts
+	ratingsShareFirstWait = 24 * time.Hour             // a host\'s very first share waits this after the user is told (shareIntro)
+	ratingsShareMax       = 256 << 10                  // the payload's size cap (the collector's own is the same)
+	ratingsShareMeta      = "ratings.share.next"       // meta: unix seconds before which no share is sent
+	ratingsShareLast      = "ratings.share.last"       // meta: unix seconds of the last successful send
+	ratingsShareTold      = "ratings.share.told"       // meta: set once the user was told sharing is on (a new or an upgraded host)
+	ratingsShareToldDaily = "ratings.share.told_daily" // meta: set once told the daily pace and version/size-band facts (hosts first told weekly get this once)
+	ratingsShareSchema    = 2                          // the payload's format, checked by the collector (schema 1 still accepted)
 )
 
 // ratingsShareOn reports `ratings.share` (on by default), off under DO_NOT_TRACK (any value but empty, 0 or false).
@@ -309,24 +310,43 @@ func postShare(ctx context.Context, url string, body []byte) error {
 	return nil
 }
 
-// shareIntro tells the user once, on a host's first run with sharing on (a new install or an upgrade from a release
-// without it), that rating evidence is shared and how to turn it off, and starts the day the first share waits, so
-// the notice always comes first, whoever sends.
+// shareIntro tells the user once, on a host's first run with sharing on (a new install or an upgrade from a
+// release without it), that rating evidence is shared daily and how to turn it off, and starts the day the
+// first share waits, so the notice always comes first, whoever sends. A host first told the old weekly pace
+// gets one more notice of the daily pace and the two new facts sent (model version, size bands) before its
+// first daily share; off stays off either way.
 func (d *Daemon) shareIntro(ctx context.Context) {
-	if _, err := d.store.Read(ctx).Meta(ratingsShareTold); !errors.Is(err, store.ErrNotFound) {
+	now := d.nowTime()
+	if _, err := d.store.Read(ctx).Meta(ratingsShareTold); errors.Is(err, store.ErrNotFound) {
+		d.deferShare(ctx, now, now.Add(ratingsShareFirstWait), false)
+		n := &notice.Notice{Kind: notice.Notify, Title: say.Say("Model rating evidence is shared daily"),
+			Body: say.Say("From tomorrow, once a day, agent-mesh sends its maintainers anonymous counts of how each catalog model did on this host since the last send (per model, CLI, job, level, version and size band; no repo, path, task, agent, PR, exact size, account or host id; your address is seen in transit and not stored), to correct model ratings for everyone. `mesh ratings share` shows the exact payload; `mesh set --key ratings.share --value false` turns it off."),
+			Tab:  notice.TabOverview, ForUser: true, Tag: "ratings-share"}
+		if d.push != nil {
+			d.push.announce(ctx, &v1.Event{}, n)
+		} else {
+			_, _ = d.record(ctx, "", n)
+		}
+		_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+			if err := tx.PutMeta(ratingsShareTold, "1"); err != nil {
+				return err
+			}
+			return tx.PutMeta(ratingsShareToldDaily, "1")
+		})
 		return
 	}
-	now := d.nowTime()
-	d.deferShare(ctx, now, now.Add(ratingsShareFirstWait), false)
-	n := &notice.Notice{Kind: notice.Notify, Title: say.Say("Model rating evidence is shared daily"),
-		Body: say.Say("From tomorrow, once a day, agent-mesh sends its maintainers anonymous counts of how each catalog model did on this host since the last send (no repo, path, task, agent, PR, account or host id; your address is seen in transit and not stored), to correct model ratings for everyone. `mesh ratings share` shows the exact payload; `mesh set --key ratings.share --value false` turns it off."),
-		Tab:  notice.TabOverview, ForUser: true, Tag: "ratings-share"}
-	if d.push != nil {
-		d.push.announce(ctx, &v1.Event{}, n)
-	} else {
-		_, _ = d.record(ctx, "", n)
+	if _, err := d.store.Read(ctx).Meta(ratingsShareToldDaily); errors.Is(err, store.ErrNotFound) {
+		d.deferShare(ctx, now, now.Add(ratingsShareFirstWait), true)
+		n := &notice.Notice{Kind: notice.Notify, Title: say.Say("Model rating evidence is now shared daily"),
+			Body: say.Say("Sharing changed from once a week to once a day since the last send (at most 30 days), and the counts now also carry the model version and size band. Still anonymous counts only (no repo, path, task, agent, PR, exact size, account or host id; your address is seen in transit and not stored). `mesh ratings share` shows the exact payload; `mesh set --key ratings.share --value false` turns it off."),
+			Tab:  notice.TabOverview, ForUser: true, Tag: "ratings-share-daily"}
+		if d.push != nil {
+			d.push.announce(ctx, &v1.Event{}, n)
+		} else {
+			_, _ = d.record(ctx, "", n)
+		}
+		_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(ratingsShareToldDaily, "1") })
 	}
-	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(ratingsShareTold, "1") })
 }
 
 // shareNow sends today's share if it is on, due and holds anything. action is posted or skipped.

@@ -1977,7 +1977,7 @@ func renderRatings(m proto.Message, w io.Writer) {
 		}
 		var measure string
 		if c.Job == "review" {
-			measure = fmt.Sprintf("%d reviews, %d known-size, %d workers, %d serious vs %.1f expected", c.Reviews, c.KnownSizePrs, c.Workers, c.Serious, c.Expected)
+			measure = fmt.Sprintf("%d reviews, %d compared, %d workers, %d serious vs %.1f expected", c.Reviews, c.KnownSizePrs, c.Workers, c.Serious, c.Expected)
 			if c.Expected > 0 {
 				measure += fmt.Sprintf(" (%.2fx)", c.Value)
 				if c.HasPeer {
@@ -1985,7 +1985,7 @@ func renderRatings(m proto.Message, w io.Writer) {
 				}
 			}
 		} else {
-			measure = fmt.Sprintf("%d PRs, %d known-size, %d workers, %d rounds (%d with fixes), %d serious vs %.1f expected", c.Prs, c.KnownSizePrs, c.Workers, c.Rounds, c.FixRounds, c.Serious, c.Expected)
+			measure = fmt.Sprintf("%d PRs, %d compared, %d workers, %d rounds (%d with fixes), %d serious vs %.1f expected", c.Prs, c.KnownSizePrs, c.Workers, c.Rounds, c.FixRounds, c.Serious, c.Expected)
 			if c.Expected > 0 {
 				measure += fmt.Sprintf(" (%.2fx)", c.Value)
 				if c.HasPeer {

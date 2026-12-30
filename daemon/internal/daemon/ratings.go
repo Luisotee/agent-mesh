@@ -32,7 +32,7 @@ import (
 //   - guidance, as a worker (ratings_guidance.go): the help it needed per task, and the lead's notes on it. Shown
 //     beside the call, never part of it.
 //
-// A cell is named `too high` or `too low` only on strong evidence (at least 20 known-size PRs or reviews from at
+// A cell is named `too high` or `too low` only on strong evidence (at least 20 compared PRs or reviews from at
 // least 5 workers, at least 1.5x (builder) or at most 1/1.5 (reviewer) the expected serious findings, and at
 // least 1.2x / at most 1/1.2 in both halves of the window; a builder also needs at least 2 direct failures from
 // different workers). A `too low` builder is named only on work picked above its rating and over 300 lines, and
@@ -42,7 +42,8 @@ import (
 const (
 	ratingsDefaultWindow = 30 * 24 * time.Hour
 	ratingsAskGrace      = 24 * time.Hour // an ask counts in the window of its finish, fetched with this grace before `since`
-	ratingsMinN          = 20             // known-size PRs or reviews a cell needs before it can be named
+	ratingsMinN          = 20             // compared PRs or reviews a cell needs before it can be named
+	ratingsMinOthers     = 5              // other models' PRs or reviews a widened pool needs before a PR is comparable
 	ratingsMinWorkers    = 5              // distinct workers a named cell needs
 	ratingsRatioHigh     = 1.5            // builder serious findings, times the expected, to name it too high
 	ratingsRatioHalf     = 1.2            // the same, required in both halves of the window
@@ -180,18 +181,22 @@ var ratingsInfraFailRE = regexp.MustCompile(`(?i)rate[-_ ]?limit|usage limit|too
 type ratingKey struct{ cli, model, job, level, version string }
 
 type prDetail struct {
-	lines    int32
-	blocking int64
-	at       time.Time
-	authorID string
-	reviewer string // first verdict's kind:model, for reviewer-strictness pooling
+	lines      int32
+	blocking   int64
+	at         time.Time
+	authorID   string
+	reviewer   string  // first verdict's kind:model, for reviewer-strictness pooling
+	exp        float64 // expected serious findings from other models' work; comparable is false when too thin
+	comparable bool
 }
 
 type reviewDetail struct {
-	band     int
-	blocking int64
-	at       time.Time
-	reviewer string
+	band       int
+	blocking   int64
+	at         time.Time
+	reviewer   string
+	exp        float64
+	comparable bool
 }
 
 type ratingAcc struct {
@@ -541,48 +546,92 @@ func (a *ratingAcc) key() ratingKey {
 	return ratingKey{cli: a.cell.Cli, model: a.cell.Model, job: a.cell.Job, level: a.cell.Level, version: a.cell.Version}
 }
 
-// finalizeRatingCells pools the expected serious findings per size band, then sets each cell's expected, serious,
-// value (serious against expected, 1 is average) and call under the strong-evidence thresholds.
+// finalizeRatingCells sets each cell's expected, serious, value (serious against expected, 1 is average) and call
+// under the strong-evidence thresholds. Expected comes only from other models' work: a cell is compared with
+// itself, never with its own numbers, and another version of the same model counts as its own work too. The pool
+// widens, in order, from same job, level, size band and first reviewer (reviewer strictness and the work given),
+// to same job, level and band, to same job and band, to any job and level of the band; a widening step counts
+// only with at least ratingsMinOthers other models' PRs or reviews, and a PR with none is not comparable and
+// counts toward no minimum.
 func finalizeRatingCells(w *ratingWalk, since, until time.Time) {
-	type pool struct {
+	type poolAgg struct {
 		serious int64
 		n       int64
 	}
-	type poolKey struct {
-		job, level, reviewer string
-		band                 int
-	}
-	authorPool := map[poolKey]*pool{}
-	reviewerPool := map[poolKey]*pool{}
-	add := func(pools map[poolKey]*pool, k poolKey, serious int64) {
-		p := pools[k]
-		if p == nil {
-			p = &pool{}
-			pools[k] = p
+	type modelKey struct{ cli, model string }
+	poolKeys := func(job, level, reviewer string, band int) []string {
+		return []string{
+			job + "|" + level + "|" + reviewer + "|" + fmt.Sprint(band),
+			job + "|" + level + "||" + fmt.Sprint(band),
+			job + "||" + fmt.Sprint(band),
+			"||" + fmt.Sprint(band),
 		}
-		p.serious += serious
-		p.n++
 	}
+	add := func(pools map[string]map[modelKey]*poolAgg, keys []string, mk modelKey, serious int64) {
+		for _, k := range keys {
+			byModel := pools[k]
+			if byModel == nil {
+				byModel = map[modelKey]*poolAgg{}
+				pools[k] = byModel
+			}
+			p := byModel[mk]
+			if p == nil {
+				p = &poolAgg{}
+				byModel[mk] = p
+			}
+			p.serious += serious
+			p.n++
+		}
+	}
+	authorPool := map[string]map[modelKey]*poolAgg{}
+	reviewerPool := map[string]map[modelKey]*poolAgg{}
 	for _, a := range w.cells {
+		mk := modelKey{cli: a.cell.Cli, model: a.cell.Model}
 		if a.cell.Job == string(routing.Review) {
 			for _, rd := range a.rev {
 				if rd.band >= 0 {
-					add(reviewerPool, poolKey{job: a.cell.Job, level: a.cell.Level, band: rd.band}, rd.blocking)
+					add(reviewerPool, poolKeys(a.cell.Job, a.cell.Level, "", rd.band), mk, rd.blocking)
 				}
 			}
 			continue
 		}
 		for _, d := range a.detail {
 			if b := sizeBand(d.lines); b >= 0 {
-				add(authorPool, poolKey{job: a.cell.Job, level: a.cell.Level, band: b, reviewer: d.reviewer}, d.blocking)
+				add(authorPool, poolKeys(a.cell.Job, a.cell.Level, d.reviewer, b), mk, d.blocking)
 			}
 		}
 	}
-	avg := func(pools map[poolKey]*pool, k poolKey) float64 {
-		if p := pools[k]; p != nil && p.n > 0 {
-			return float64(p.serious) / float64(p.n)
+	others := func(pools map[string]map[modelKey]*poolAgg, keys []string, own modelKey) (float64, bool) {
+		for _, k := range keys {
+			var n, ser int64
+			for mk, p := range pools[k] {
+				if mk != own {
+					n += p.n
+					ser += p.serious
+				}
+			}
+			if n >= ratingsMinOthers {
+				return float64(ser) / float64(n), true
+			}
 		}
-		return 0
+		return 0, false
+	}
+	// Precompute each detail's expected from other models' work.
+	for _, a := range w.cells {
+		mk := modelKey{cli: a.cell.Cli, model: a.cell.Model}
+		if a.cell.Job == string(routing.Review) {
+			for i := range a.rev {
+				if a.rev[i].band >= 0 {
+					a.rev[i].exp, a.rev[i].comparable = others(reviewerPool, poolKeys(a.cell.Job, a.cell.Level, "", a.rev[i].band), mk)
+				}
+			}
+			continue
+		}
+		for _, d := range a.detail {
+			if b := sizeBand(d.lines); b >= 0 {
+				d.exp, d.comparable = others(authorPool, poolKeys(a.cell.Job, a.cell.Level, d.reviewer, b), mk)
+			}
+		}
 	}
 	mid := since.Add(until.Sub(since) / 2)
 	ratio := func(obs, exp float64) float64 {
@@ -619,19 +668,18 @@ func finalizeRatingCells(w *ratingWalk, since, until time.Time) {
 			var obs0, exp0, obs1, exp1 float64
 			known := 0
 			for _, rd := range a.rev {
-				if rd.band < 0 {
+				if !rd.comparable {
 					continue
 				}
 				known++
-				e := avg(reviewerPool, poolKey{job: c.Job, level: c.Level, band: rd.band})
 				obs += float64(rd.blocking)
-				exp += e
+				exp += rd.exp
 				if rd.at.Before(mid) {
 					obs0 += float64(rd.blocking)
-					exp0 += e
+					exp0 += rd.exp
 				} else {
 					obs1 += float64(rd.blocking)
-					exp1 += e
+					exp1 += rd.exp
 				}
 			}
 			c.KnownSizePrs = int64(known)
@@ -654,20 +702,18 @@ func finalizeRatingCells(w *ratingWalk, since, until time.Time) {
 		var obs0, exp0, obs1, exp1 float64
 		known := 0
 		for _, d := range a.detail {
-			b := sizeBand(d.lines)
-			if b < 0 {
+			if !d.comparable {
 				continue
 			}
 			known++
-			e := avg(authorPool, poolKey{job: c.Job, level: c.Level, band: b, reviewer: d.reviewer})
 			obs += float64(d.blocking)
-			exp += e
+			exp += d.exp
 			if d.at.Before(mid) {
 				obs0 += float64(d.blocking)
-				exp0 += e
+				exp0 += d.exp
 			} else {
 				obs1 += float64(d.blocking)
-				exp1 += e
+				exp1 += d.exp
 			}
 		}
 		c.KnownSizePrs = int64(known)
@@ -677,26 +723,25 @@ func finalizeRatingCells(w *ratingWalk, since, until time.Time) {
 			c.Value = ratio(obs, exp)
 		}
 		aboveRating := levelRank(c.Level) > levelRank(c.Rating) && c.Rating != ""
-		// Too-low counts only work over 300 lines, picked above the rating.
+		// Too-low counts only comparable work over 300 lines, picked above the rating.
 		var loObs, loExp, loObs0, loExp0, loObs1, loExp1 float64
 		loKnown := 0
 		loWorkers := map[string]bool{}
 		if aboveRating {
 			for _, d := range a.detail {
-				if d.lines <= 300 {
+				if !d.comparable || d.lines <= 300 {
 					continue
 				}
 				loKnown++
 				loWorkers[d.authorID] = true
-				e := avg(authorPool, poolKey{job: c.Job, level: c.Level, band: sizeBand(d.lines), reviewer: d.reviewer})
 				loObs += float64(d.blocking)
-				loExp += e
+				loExp += d.exp
 				if d.at.Before(mid) {
 					loObs0 += float64(d.blocking)
-					loExp0 += e
+					loExp0 += d.exp
 				} else {
 					loObs1 += float64(d.blocking)
-					loExp1 += e
+					loExp1 += d.exp
 				}
 			}
 		}
@@ -834,7 +879,7 @@ func (d *Daemon) GetRatings(ctx context.Context, req *connect.Request[v1.GetRati
 		resp.Notes = append(resp.Notes, fmt.Sprintf("%d cells with nothing to act on are hidden (--all shows them)", hidden))
 	}
 	resp.Notes = append(resp.Notes,
-		fmt.Sprintf("value is serious findings against the pooled expected for the same size band (1 is average); a cell is named only with %d known-size PRs or reviews from %d workers, at least %.1fx (or at most 1/%.1f) the expected, and at least 1.2x (or at most 1/1.2) in both halves, and a builder also at least %d direct failures from different workers; `too low` for a builder counts only work over 300 lines picked above its rating", ratingsMinN, ratingsMinWorkers, ratingsRatioHigh, ratingsRatioHigh, ratingsDirectMin),
+		fmt.Sprintf("value is serious findings against the pooled expected for the same size band (1 is average); a cell is named only with %d compared PRs or reviews (expected from other models' work alone, widened from same job, level, band and first reviewer down to any job and level of the band; too thin, not comparable) from %d workers, at least %.1fx (or at most 1/%.1f) the expected, and at least 1.2x (or at most 1/1.2) in both halves, and a builder also at least %d direct failures from different workers; `too low` for a builder counts only work over 300 lines picked above its rating", ratingsMinN, ratingsMinWorkers, ratingsRatioHigh, ratingsRatioHigh, ratingsDirectMin),
 		"cells are split by model version when the CLI reports one; unknown-size work is shown but not judged; review cells count serious findings, not the share agreed (most verdicts are the PR author's own)",
 		"a model rated too low gets no work and never shows here: settle that with a paired calibration (ORCHESTRATE.md, \"Ratings\")",
 		"reviewer recall (bugs a review missed) is not measured",
