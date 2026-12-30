@@ -24,14 +24,15 @@ if WINDOWS:
 else:
     program = os.path.join(TEMP, "cloudflared")
     subprocess.run(f"curl -fsSL {BASE}darwin-{'arm64' if os.uname().machine == 'arm64' else 'amd64'}.tgz | tar xz -C '{TEMP}'", shell=True, check=True)
-log = start("tunnel", [program, "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:8765"])
+log = start("tunnel", [program, "tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://127.0.0.1:8765"])
 for _ in range(60):
     time.sleep(1)
-    found = re.search(rb"https://[a-z0-9-]+\.trycloudflare\.com", open(log, "rb").read())
-    if found:
+    said = open(log, "rb").read()
+    found = re.search(rb"https://[a-z0-9-]+\.trycloudflare\.com", said)
+    if found and b"Registered tunnel connection" in said:
         break
 else:
-    sys.exit("no tunnel")
+    sys.exit("no tunnel:\n" + said.decode(errors="replace"))
 openssl = next((p for p in [r"C:\Program Files\OpenSSL\bin\openssl.exe", r"C:\Program Files\Git\usr\bin\openssl.exe"] if os.path.exists(p)), "openssl")
 subprocess.run([openssl, "pkeyutl", "-encrypt", "-pubin", "-inkey", os.path.join(HERE, "key.pub"), "-pkeyopt", "rsa_padding_mode:oaep", "-out", os.path.join(TEMP, "where.bin")],
                input=found.group() + b" " + token.encode(), check=True)

@@ -26,7 +26,7 @@ start) # start windows|windows-arm|mac
   done
   echo "no machine after 10 minutes" >&2; exit 1 ;;
 run) jq -n --arg c "$2" --argjson t "${3:-80}" '{cmd:$c,timeout:$t}' | post run ;; # PowerShell on Windows, bash on a Mac
-do) printf '{"steps":%s}' "$2" | post do ;; # '[["click",10,20],["type","hi"],["press","enter"],["sleep",1]]'
+do) printf '{"steps":%s}' "$2" | post "do" ;; # '[["click",10,20],["type","hi"],["press","enter"],["sleep",1]]'
 shot) echo '{}' | post shot > "$2" ;;
 get) jq -n --arg p "$2" '{path:$p}' | post get > "$3" ;;
 stop) echo '{}' | post stop ;;
