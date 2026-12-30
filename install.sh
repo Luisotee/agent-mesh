@@ -58,12 +58,49 @@ has() { command -v "$1" >/dev/null; }
 # HOME would stop the live daemon every agent runs under (it did, 2026-12-09). A test's stub, a script, is still driven.
 use_systemctl() {
   has systemctl || return 1
-  local real_home sc
-  real_home=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)
-  [[ -n "$real_home" ]] || return 0
-  [[ "$(realpath -m "$HOME" 2>/dev/null || echo "$HOME")" == "$(realpath -m "$real_home" 2>/dev/null || echo "$real_home")" ]] && return 0
+  local sc
+  own_home && return 0
   sc=$(realpath "$(command -v systemctl)" 2>/dev/null || command -v systemctl)
   [[ "$(head -c 2 "$sc" 2>/dev/null)" == "#!" ]]
+}
+
+own_home() { # whether HOME is the user's home, or the system can't say
+  local real_home
+  real_home=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)
+  [[ -z "$real_home" ]] || [[ "$(realpath -m "$HOME" 2>/dev/null || echo "$HOME")" == "$(realpath -m "$real_home" 2>/dev/null || echo "$real_home")" ]]
+}
+
+# start_detached: meshd by itself, on a Linux with no systemd running (a container, WSL without it). The terminal host
+# is meshd's to start there (--term-launch detached, its default), and stays up across an upgrade. The desktop app
+# starts it the same way (app/crates/client/src/local.rs).
+start_detached() {
+  local state="${XDG_STATE_HOME:-$HOME/.local/state}/agent-mesh-daemon" pid exe
+  if ! own_home; then
+    echo "note: HOME ($HOME) is not your home: start meshd yourself (meshd --state <a state dir>)" >&2
+    return
+  fi
+  mkdir -p "$state"
+  chmod 700 "$state" # agent-mesh's own folder, which holds messages and tokens
+  # An earlier install's meshd holds the state dir: end that process, and only that one, so this release runs.
+  pid=$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$state/meshd.json" 2>/dev/null | head -n 1) || pid="" # none ran here yet
+  if [[ -n "$pid" ]]; then
+    exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || exe="" # it has ended
+    if [[ "${exe% (deleted)}" == "$(realpath -m "$DAEMON_LIB")"/releases/*/bin/meshd ]]; then
+      kill "$pid" 2>/dev/null || true
+      for _ in $(seq 50); do [[ -d "/proc/$pid" ]] || break; sleep 0.2; done
+    fi
+  fi
+  local detach=()
+  has setsid && detach=(setsid)
+  (umask 077 && exec env -u AGENT_MESH_AGENT -u AGENT_MESH_TOKEN "${detach[@]}" nohup "$CURRENT/bin/meshd" \
+    --state "$state" --policy-file "$HOME/.config/agent-mesh.json" >>"$state/meshd.log" 2>&1 </dev/null) &
+  pid=$!
+  sleep 1
+  if kill -0 "$pid" 2>/dev/null; then
+    echo "meshd is running. This system has no systemd, so it won't start by itself after a restart: open the desktop app and press Start, or run install.sh again. Its log: $state/meshd.log"
+  else
+    echo "warning: meshd did not start: see $state/meshd.log" >&2
+  fi
 }
 
 # The skills, rules block and guidance hooks of the user's own CLI sessions: daemon/internal/clifiles does it, here and in
@@ -331,7 +368,9 @@ systemd_install() { # systemd_install <unit source folder>: the two user units a
     mv -f "$dropin.new" "$dropin"
     echo "installed $UNIT_DIR/$unit (and its PATH drop-in)"
   done
-  if use_systemctl; then
+  if [[ ! -d /run/systemd/system ]]; then
+    start_detached
+  elif use_systemctl; then
     # restart, not just start: an upgrade runs the new meshd (the terminal host stays up, and its terminals with it)
     if systemctl --user daemon-reload && systemctl --user enable agent-mesh.service >/dev/null \
         && systemctl --user restart agent-mesh.service; then

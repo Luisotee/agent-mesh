@@ -1508,7 +1508,21 @@ func impliedPlan(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest
 	if ctx.Value(successorCtxKey{}) != nil || ctx.Value(daemonPickCtxKey{}) != nil {
 		return false
 	}
-	return !isDirectTask(task) && !isReadOnlyTask(task)
+	return !isDirectTask(task) && !opensDirectBelow(task) && !isReadOnlyTask(task)
+}
+
+// nothingYet is whether a spawn starts in a repo with no file in it, a new project's: there is nothing to look into
+// before building, so no plan phase is implied, whatever the lead's model wrote. A `plan` it names still holds.
+func (d *Daemon) nothingYet(ctx context.Context, m *v1.SpawnAgentRequest) bool {
+	if m.Base != "" {
+		return false
+	}
+	top, err := d.repoTop(ctx, m.Repo)
+	if err != nil {
+		return false // the spawn says what is wrong with it
+	}
+	files, err := gitRO(ctx, top, "ls-tree", "--name-only", "HEAD")
+	return err == nil && files == ""
 }
 
 // spawnCLIJob is the job a spawn's CLI is chosen for when it names none: its plan phase's when it has one, UI work's
@@ -1558,7 +1572,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		return nil, denied("%s may not start a %s", actor.Class, role)
 	}
 	work := spawnWork(ctx, role, m) // may make a drawings-only task a direct one, so before its plan phase is settled
-	implied := IsAgent(actor.Class) && impliedPlan(ctx, role, m)
+	implied := IsAgent(actor.Class) && impliedPlan(ctx, role, m) && !d.nothingYet(ctx, m)
 	if implied {
 		m.Plan = true
 	}

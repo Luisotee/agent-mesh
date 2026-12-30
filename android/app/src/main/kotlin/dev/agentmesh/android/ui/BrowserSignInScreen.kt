@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -167,6 +168,7 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
             if (s != null && left > 0) {
                 if (s.url.isNotEmpty()) QrImage(s.url, t("QR code to sign a browser in"))
                 Text(s.code, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace)
+                if (s.url.isNotEmpty()) OutlinedButton(onClick = { copyToClipboard(context, s.url, t("link")) }, Modifier.heightIn(min = 48.dp)) { Text(t("Copy link")) }
                 val mins = (left + 59) / 60
                 Text(
                     if (s.url.isNotEmpty()) t("Enter it on the agent-mesh web page, or scan the QR code with the device the browser is on, within {min} min. Whoever enters it first signs in: don't share it.", "min" to mins)

@@ -54,7 +54,7 @@ mod tray;
 mod voice;
 mod welcome;
 
-use agent_mesh_client::{Client, Config, PairingLink, lang};
+use agent_mesh_client::{Client, Config, PairingLink, lang, t};
 
 /// app/scripts/package.sh stamps the release's version, which the updates compare with.
 const VERSION: &str = match option_env!("AGENT_MESH_APP_VERSION") {
@@ -90,6 +90,30 @@ fn without_software_vulkan() {
         let error = std::process::Command::new(program).args(std::env::args_os().skip(1)).env(DRIVERS, "/none").exec();
         eprintln!("agent-mesh: couldn't start again to draw with OpenGL: {error}");
     }
+}
+
+/// The window did not open: this computer's graphics don't work with us (a virtual machine, a remote desktop). The app
+/// starts itself again, once, to draw with Mesa's software OpenGL; if that failed too, it says what to do, in a dialog
+/// where the system has one (a start from the menu shows no terminal).
+#[cfg(target_os = "linux")]
+pub(crate) fn window_failed(why: &str) {
+    use std::os::unix::process::CommandExt as _;
+    const SOFT: &str = "LIBGL_ALWAYS_SOFTWARE"; // lang:ok: Mesa's variable
+    if std::env::var_os(SOFT).is_none()
+        && let Ok(program) = std::env::current_exe()
+    {
+        let error = std::process::Command::new(program).args(std::env::args_os().skip(1)).env(SOFT, "1").env("VK_DRIVER_FILES", "/none").exec();
+        eprintln!("agent-mesh: couldn't start again to draw in software: {error}");
+    }
+    let text = t!(
+        "agent-mesh couldn't open its window: this computer's graphics don't work with it. Install Mesa's OpenGL (on Debian and Ubuntu: sudo apt install libegl-mesa0 libgl1-mesa-dri), or use agent-mesh in your browser: run mesh pair --web in a terminal. ({error})",
+        error = why
+    );
+    eprintln!("agent-mesh: {text}");
+    let said = |program: &str, args: &[&str]| std::process::Command::new(program).args(args).status().is_ok_and(|s| s.success());
+    let _ = said("zenity", &["--error", "--no-markup", "--text", &text]) // lang:ok: program arguments
+        || said("kdialog", &["--error", &text])
+        || said("notify-send", &["--urgency=critical", "agent-mesh", &text]);
 }
 
 /// glibc gives a large block back to the system when it is freed, but takes ever larger ones for small after the first is: once a

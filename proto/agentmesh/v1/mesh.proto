@@ -3939,6 +3939,8 @@ message AgentStop {
   google.protobuf.Timestamp next_at = 9;
   // Its login has expired or was refused: signing in to its CLI gets it going.
   bool sign_in = 10;
+  // The host moves it to `next_model` at its next pass, so nothing has to be pressed.
+  bool switching = 13;
 }
 
 message AgentWaitRow {

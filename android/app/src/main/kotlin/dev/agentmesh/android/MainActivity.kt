@@ -1,13 +1,10 @@
 package dev.agentmesh.android
 
-import android.Manifest
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toArgb
 import dev.agentmesh.android.notify.ConnectionService
@@ -23,8 +20,6 @@ import dev.agentmesh.android.ui.rememberTheme
 
 class MainActivity : ComponentActivity() {
     private val container get() = (application as MeshApp).container
-
-    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,11 +43,6 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val c = container
-        // Notifications are why the app stays connected: ask once, when there is a host to notify about.
-        if (Build.VERSION.SDK_INT >= 33 && !c.prefs.askedForNotifications && c.hosts.hosts.value.isNotEmpty() && !c.notifier.allowed()) {
-            c.prefs.askedForNotifications = true
-            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
         // A foreground service may only be started from the foreground.
         if (c.prefs.background.value && c.hosts.hosts.value.isNotEmpty()) ConnectionService.start(this)
     }

@@ -6,6 +6,7 @@ use crate::toast::Toast;
 use crate::toast::Toasting as _;
 use std::sync::Arc;
 
+use agent_mesh_client::chat::Deed;
 use agent_mesh_client::lists::{Ask, Stage, WaitingItem};
 use agent_mesh_client::prompts::Form;
 use agent_mesh_client::proto::{
@@ -518,6 +519,51 @@ impl Shell {
         Some(card.into_any_element())
     }
 
+    /// A line for each agent of the run that works, up to three, with what it does now; a click opens its chat.
+    fn team_at_work(&self, lead: &Agent, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let rail = Rail::of(cx);
+        let state = self.state();
+        let mut team: Vec<&Arc<Agent>> = state.agents.values().filter(|a| a.run_id == lead.run_id && a.id != lead.id && matches!(a.state(), AgentState::Working | AgentState::Starting)).collect();
+        team.sort_by(|a, b| a.id.cmp(&b.id));
+        let lines: Vec<(String, String, String)> = team
+            .into_iter()
+            .filter_map(|a| {
+                let view = state.lists.agents.get(&a.id)?;
+                let detail = a.state_detail.as_str();
+                let does = match detail {
+                    "" => agent_mesh_client::lang::tr(if view.note.is_empty() { &view.status } else { &view.note }).into_owned(),
+                    // A tool's name alone is said as what it does.
+                    _ if !detail.contains(char::is_whitespace) => agent_mesh_client::lang::tr(Deed::of(detail).now()).into_owned(),
+                    _ => detail.to_owned(),
+                };
+                Some((a.id.clone(), view.short_name.clone(), does))
+            })
+            .take(3)
+            .collect();
+        lines
+            .into_iter()
+            .map(|(id, name, does)| {
+                let run = lead.run_id.clone();
+                parts::plain(SharedString::from(format!("team-{id}")), 14., Some(rail.soft), cx)
+                    .accessibility_label(SharedString::from(format!("{name}: {does}")))
+                    .w_full()
+                    .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .px(px(14.))
+                            .py(px(9.))
+                            .gap(px(10.))
+                            .items_center()
+                            .text_size(px(14.))
+                            .child(div().flex_none().font_weight(FontWeight(650.)).child(name))
+                            .child(div().flex_1().min_w_0().truncate().text_color(rail.muted).child(does)),
+                    )
+                    .into_any_element()
+            })
+            .collect()
+    }
+
     /// What the agent does now, or that it has gone quiet.
     fn activity_card(&self, agent: &Arc<Agent>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let rail = Rail::of(cx);
@@ -526,20 +572,18 @@ impl Shell {
         let status = look::status(agent, Some(view), lead);
         if status.working {
             let now = agent_mesh_client::lang::tr(if view.note.is_empty() { &view.status } else { &view.note }).into_owned();
-            return Some(
-                h_flex()
-                    .ml(px(45.))
-                    .my(px(8.))
-                    .px(px(14.))
-                    .py(px(11.))
-                    .gap(px(10.))
-                    .items_center()
-                    .rounded(px(14.))
-                    .bg(rail.soft)
-                    .child(parts::icon(IconName::SquareTerminal, 16.).text_color(rail.muted))
-                    .child(div().flex_1().min_w_0().text_size(px(14.)).child(now))
-                    .into_any_element(),
-            );
+            let card = h_flex()
+                .px(px(14.))
+                .py(px(11.))
+                .gap(px(10.))
+                .items_center()
+                .rounded(px(14.))
+                .bg(rail.soft)
+                .child(parts::icon(IconName::SquareTerminal, 16.).text_color(rail.muted))
+                .child(div().flex_1().min_w_0().text_size(px(14.)).child(now));
+            // A lead that waits: what its agents are at, from its own chat.
+            let team = if lead && agent.state() == AgentState::Idle { self.team_at_work(agent, cx) } else { Vec::new() };
+            return Some(v_flex().ml(px(45.)).my(px(8.)).gap(px(6.)).child(card).children(team).into_any_element());
         }
         let quiet = agent.state() == AgentState::Unknown && view.stage != Some(Stage::NeedsYou);
         if !quiet && (status.badge != Badge::Idle || lead) {

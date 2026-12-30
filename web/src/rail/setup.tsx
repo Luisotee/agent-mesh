@@ -1,4 +1,4 @@
-import { Check, GitBranch, Monitor } from 'lucide-react'
+import { Check, GitBranch, Loader2, Monitor } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { hello, openSetupTerminal } from '@/actions'
@@ -185,6 +185,8 @@ function Running({ host, kind, step, onClose }: { host: HostRuntime; kind: strin
       {done && <p role="status" className="flex items-center gap-2 text-[15px] font-bold transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none"><Check aria-hidden className="size-5 text-state-done" />{step === 'install' && (signInNext || kind === GIT) ? t('{name} is installed', { name }) : t('{name} is ready', { name })}</p>}
       {failed && <p role="alert" className="text-sm font-semibold text-needtx">{step === 'login' ? t('{name} is still not signed in. The terminal says why.', { name }) : t('{name} is still not installed. The terminal says why.', { name })}</p>}
       {!done && /^https:\/\//.test(term.url) && <Action fill="accent" className="self-start" onClick={() => app.api.openExternal(term.url)}>{t('Open the sign-in page')}</Action>}
+      {/* PowerShell's first start on a new Windows leaves the terminal blank for a while. */}
+      {!done && step === 'install' && exit === undefined && <p role="status" className="flex items-center gap-2 text-sm font-semibold"><Loader2 aria-hidden className="size-4 shrink-0 animate-spin motion-reduce:animate-none" />{t('Installing. The terminal can stay blank for a minute at first.')}</p>}
       {/* Kept once it has ended: what it printed is why it failed. */}
       <div className={cn('flex h-72 min-h-0 shrink flex-col overflow-hidden rounded-xl bg-term p-2', done && exit !== undefined && 'hidden')}>
         <Suspense fallback={<Skeleton className="m-2 h-40 rounded-xl" />}><TerminalView key={term.id} host={host} loginId={term.id} active onEnd={setExit} /></Suspense>

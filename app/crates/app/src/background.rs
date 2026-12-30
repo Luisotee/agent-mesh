@@ -208,6 +208,8 @@ impl Background {
                     Ok((handle, shell)) => this.opened(handle, &shell, cx),
                     Err(e) => {
                         eprintln!("agent-mesh: the window did not open: {e}");
+                        #[cfg(target_os = "linux")]
+                        crate::window_failed(&format!("{e:#}"));
                         if !this.stays(cx) {
                             cx.quit();
                         }

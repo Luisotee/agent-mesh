@@ -9057,6 +9057,9 @@ pub struct AgentStop {
     /// Its login has expired or was refused: signing in to its CLI gets it going.
     #[prost(bool, tag = "10")]
     pub sign_in: bool,
+    /// The host moves it to `next_model` at its next pass, so nothing has to be pressed.
+    #[prost(bool, tag = "13")]
+    pub switching: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct AgentWaitRow {
