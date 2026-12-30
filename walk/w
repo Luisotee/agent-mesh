@@ -13,7 +13,10 @@ start) # start windows|windows-arm|mac
   openssl rsa -in "$dir/key" -pubout -out walk/key.pub 2>/dev/null
   git add walk .github/workflows/walk.yml && git commit -qm "walk on $2"
   git push -q --force-with-lease origin HEAD:refs/heads/try/windows-walk 2>/dev/null
-  sha=$(git rev-parse HEAD)
+  git rev-parse HEAD > "$dir/sha"
+  exec "$0" wait ;;
+wait) # for the machine that was started; again if it was stopped while it waited
+  sha=$(cat "$dir/sha")
   for _ in $(seq 90); do
     sleep 10
     run=$(gh run list --workflow walk.yml --commit "$sha" --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null) || run=
