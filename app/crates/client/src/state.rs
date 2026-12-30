@@ -17,7 +17,7 @@ use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
-    Account, ActorClass, Agent, AgentPullRequests, AgentRole, AgentState, AgentStop, AgentWait, AgentWaitKind, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message,
+    Account, ActorClass, Agent, AgentPullRequests, AgentRole, AgentState, AgentStop, AgentWait, AgentWaitKind, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, LeadLastMessage, Message,
     PendingPermission, PermissionAnswer, Profile, QueuedPrompt, Run, RunDecision, RunStatus, Setting, SettingChanged, Shell, ShellChange, UserNotice, Waiting,
 };
 use crate::usage::Usage;
@@ -204,6 +204,8 @@ pub struct HostState {
     pub waiting: Arc<Vec<Waiting>>,
     /// What each idle agent waits on, by agent id. One of no kind: its turn has just ended and the host was not asked yet.
     pub agent_waits: Map<AgentWait>,
+    /// Each lead's last completed chat entry (`ListLeadLastMessages`), by agent id: the lead row's line. Empty on an older host.
+    pub lead_last_messages: Map<LeadLastMessage>,
     /// Why each agent at a limit or after a failed turn can't answer, by agent id: said with the waits, gone once its state
     /// changes.
     pub stops: Map<AgentStop>,
@@ -347,6 +349,7 @@ impl HostState {
             accounts,
             waiting,
             agent_waits,
+            lead_last_messages,
             stops,
             waits_read,
             pull_requests,
@@ -406,6 +409,7 @@ impl HostState {
             && Arc::ptr_eq(accounts, &had.accounts)
             && Arc::ptr_eq(waiting, &had.waiting)
             && Arc::ptr_eq(agent_waits, &had.agent_waits)
+            && Arc::ptr_eq(lead_last_messages, &had.lead_last_messages)
             && Arc::ptr_eq(stops, &had.stops)
             && Arc::ptr_eq(pull_requests, &had.pull_requests)
             && Arc::ptr_eq(permissions, &had.permissions)
@@ -867,6 +871,7 @@ impl HostState {
         retain(&mut self.prompts, |id, _| !gone.contains(id));
         retain(&mut self.pull_requests, |id, _| !gone.contains(id));
         retain(&mut self.agent_waits, |id, _| !gone.contains(id));
+        retain(&mut self.lead_last_messages, |id, _| !gone.contains(id));
         retain(&mut self.stops, |id, _| !gone.contains(id));
         retain_vec(&mut self.waiting, |w| !gone.contains(w.agent_id.as_str()));
         retain_vec(&mut self.permissions, |p| !gone.contains(p.agent_id.as_str()));
@@ -1003,6 +1008,10 @@ impl HostState {
         };
         let next: BTreeMap<String, AgentWait> = rows.into_iter().filter_map(|r| Some((r.agent_id, ours(r.wait?)))).chain(ended.into_iter().map(|id| (id, AgentWait::default()))).collect();
         replace_map(&mut self.agent_waits, next);
+    }
+
+    pub(crate) fn set_lead_last_messages(&mut self, rows: Vec<LeadLastMessage>) {
+        replace_map(&mut self.lead_last_messages, rows.into_iter().map(|m| (m.agent_id.clone(), m)));
     }
 
     pub(crate) fn set_stops(&mut self, rows: Vec<AgentStop>) {

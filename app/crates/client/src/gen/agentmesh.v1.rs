@@ -9395,6 +9395,33 @@ pub struct ListAgentWaitsResponse {
     #[prost(message, repeated, tag = "2")]
     pub stops: ::prost::alloc::vec::Vec<AgentStop>,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListLeadLastMessagesRequest {
+    /// Only this run's; empty means every open run.
+    #[prost(string, tag = "1")]
+    pub run_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListLeadLastMessagesResponse {
+    #[prost(message, repeated, tag = "1")]
+    pub messages: ::prost::alloc::vec::Vec<LeadLastMessage>,
+}
+/// One lead's last completed chat entry. Chat text: only a device that may read the chat gets it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct LeadLastMessage {
+    #[prost(string, tag = "1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub run_id: ::prost::alloc::string::String,
+    /// The entry was the user's prompt, not the lead's reply.
+    #[prost(bool, tag = "3")]
+    pub from_user: bool,
+    /// The entry's first line, cut to fit a row.
+    #[prost(string, tag = "4")]
+    pub line: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "5")]
+    pub at: ::core::option::Option<::prost_types::Timestamp>,
+}
 /// Why an agent that is not idle can't answer, for a chat to say where the answer would be. Its state says which it is, a
 /// limit or a failed turn.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -14751,6 +14778,12 @@ impl crate::rpc::Mesh {
     /// names another. For an agent on another host it is that host's answer, asked for with the guest run's own link.
     pub fn list_agent_waits(&self, request: ListAgentWaitsRequest) -> crate::rpc::Call<ListAgentWaitsResponse> {
         self.unary("ListAgentWaits", &request)
+    }
+    /// Each lead's last completed chat entry (a user prompt or a finished assistant reply), read from the tail of its
+    /// transcript only: the lead lists word a row by it, so it moves as the chat goes on. Still-streaming entries are
+    /// never included; a lead with no completed entry yet has no row.
+    pub fn list_lead_last_messages(&self, request: ListLeadLastMessagesRequest) -> crate::rpc::Call<ListLeadLastMessagesResponse> {
+        self.unary("ListLeadLastMessages", &request)
     }
     /// Archive an agent: retire it and remove its worktree, keeping its branch. Refused while the worktree has uncommitted
     /// changes, and, without `force`, while the branch has commits no remote branch has. A message to the agent or

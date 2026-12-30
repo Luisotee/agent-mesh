@@ -344,6 +344,9 @@ impl Shell {
         let asked = agent.and_then(|a| self.state().permissions.iter().find(|p| p.agent_id == a.id && p.for_user));
         let until = agent.and_then(|a| self.state().agent_waits.get(&a.id)).and_then(|w| wait_until(w)).filter(|_| badge == Badge::Later);
         let word = agent.map_or_else(String::new, |a| lang::tr(&doing(self.state(), a)).into_owned());
+        let last = agent
+            .and_then(|a| self.state().lead_last_messages.get(&a.id))
+            .filter(|m| !m.line.is_empty() && agent_mesh_client::state::millis(m.at) >= agent_mesh_client::state::millis(lead.run.headline_at));
         let now = match asked.map(|p| (p.kind(), p)) {
             Some((PermissionKind::Question, p)) => p.questions.first().map_or_else(|| t!("Asks you").to_owned(), |q| t!("Asks: {question}", question = q.question)),
             Some((PermissionKind::Plan, _)) => t!("Plan to approve").to_owned(),
@@ -351,6 +354,8 @@ impl Shell {
             None if until.is_some() => {
                 t!("Continues {time}", time = until.map_or_else(String::new, |at| short_time(at.duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0)))))
             }
+            // The lead's last completed chat entry, when it is newer than the headline.
+            None if last.is_some() => last.map_or_else(String::new, |m| m.line.clone()),
             // At work, what the lead says it is doing.
             None if status.as_ref().is_some_and(|s| s.working) && !lead.run.headline.is_empty() => lead.run.headline.clone(),
             None => word.clone(),

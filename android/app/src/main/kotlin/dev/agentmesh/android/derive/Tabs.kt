@@ -173,9 +173,13 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
         h.activity.lastOrNull { it.notice.forUser && it.notice.kind in SPOKEN && it.notice.tab != "terminal" && it.notice.agentId in ids && it.notice.body.isNotBlank() }
     }
     val busy = r.workersBusy(waits)
+    val last = leader?.let { h.side.leadLastMessages[it.id] }
+    val headlineAt = if (r.run.hasHeadlineAt()) r.run.headlineAt.toMillis() else 0L
     val line = when {
         first != null -> LeadLine(who(first.agent), askText(first), true, (first.message?.createdAt?.toMillis() ?: first.agent.lastActivityMillis()) - h.skewMs)
-        told != null && told.atMs >= (if (r.run.hasHeadlineAt()) r.run.headlineAt.toMillis() else 0L) ->
+        last != null && last.hasAt() && last.at.toMillis() >= headlineAt && (told == null || last.at.toMillis() >= told.atMs) ->
+            LeadLine(if (last.fromUser) en("You") else en("Lead"), last.line, false, last.at.toMillis() - h.skewMs)
+        told != null && told.atMs >= headlineAt ->
             LeadLine(who(h.side.agents[told.notice.agentId]), tidyDoorbell(told.notice.body).lineSequence().first(), false, told.atMs - h.skewMs)
         r.run.headline.isNotBlank() -> LeadLine(en("Lead"), r.run.headline.lineSequence().first(), false, r.run.headlineAt.toMillis() - h.skewMs)
         // A working lead with nothing told: no time, its frames would change it several times a second.

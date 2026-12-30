@@ -626,6 +626,9 @@ const (
 	// MeshServiceListAgentWaitsProcedure is the fully-qualified name of the MeshService's
 	// ListAgentWaits RPC.
 	MeshServiceListAgentWaitsProcedure = "/agentmesh.v1.MeshService/ListAgentWaits"
+	// MeshServiceListLeadLastMessagesProcedure is the fully-qualified name of the MeshService's
+	// ListLeadLastMessages RPC.
+	MeshServiceListLeadLastMessagesProcedure = "/agentmesh.v1.MeshService/ListLeadLastMessages"
 	// MeshServiceArchiveAgentProcedure is the fully-qualified name of the MeshService's ArchiveAgent
 	// RPC.
 	MeshServiceArchiveAgentProcedure = "/agentmesh.v1.MeshService/ArchiveAgent"
@@ -1324,6 +1327,10 @@ type MeshServiceClient interface {
 	// agents that are idle now (not archived), and a starting one stopped at a dialog; a root reads its own run's unless it
 	// names another. For an agent on another host it is that host's answer, asked for with the guest run's own link.
 	ListAgentWaits(context.Context, *connect.Request[v1.ListAgentWaitsRequest]) (*connect.Response[v1.ListAgentWaitsResponse], error)
+	// Each lead's last completed chat entry (a user prompt or a finished assistant reply), read from the tail of its
+	// transcript only: the lead lists word a row by it, so it moves as the chat goes on. Still-streaming entries are
+	// never included; a lead with no completed entry yet has no row.
+	ListLeadLastMessages(context.Context, *connect.Request[v1.ListLeadLastMessagesRequest]) (*connect.Response[v1.ListLeadLastMessagesResponse], error)
 	// Archive an agent: retire it and remove its worktree, keeping its branch. Refused while the worktree has uncommitted
 	// changes, and, without `force`, while the branch has commits no remote branch has. A message to the agent or
 	// ResumeAgent brings it back: the worktree is made again from the branch.
@@ -2740,6 +2747,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("ListAgentWaits")),
 			connect.WithClientOptions(opts...),
 		),
+		listLeadLastMessages: connect.NewClient[v1.ListLeadLastMessagesRequest, v1.ListLeadLastMessagesResponse](
+			httpClient,
+			baseURL+MeshServiceListLeadLastMessagesProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListLeadLastMessages")),
+			connect.WithClientOptions(opts...),
+		),
 		archiveAgent: connect.NewClient[v1.ArchiveAgentRequest, v1.ArchiveAgentResponse](
 			httpClient,
 			baseURL+MeshServiceArchiveAgentProcedure,
@@ -3016,6 +3029,7 @@ type meshServiceClient struct {
 	getAgentFileDiff       *connect.Client[v1.GetAgentFileDiffRequest, v1.GetAgentFileDiffResponse]
 	getAgentProgress       *connect.Client[v1.GetAgentProgressRequest, v1.GetAgentProgressResponse]
 	listAgentWaits         *connect.Client[v1.ListAgentWaitsRequest, v1.ListAgentWaitsResponse]
+	listLeadLastMessages   *connect.Client[v1.ListLeadLastMessagesRequest, v1.ListLeadLastMessagesResponse]
 	archiveAgent           *connect.Client[v1.ArchiveAgentRequest, v1.ArchiveAgentResponse]
 	openInEditor           *connect.Client[v1.OpenInEditorRequest, v1.OpenInEditorResponse]
 	setTailnet             *connect.Client[v1.SetTailnetRequest, v1.SetTailnetResponse]
@@ -4170,6 +4184,11 @@ func (c *meshServiceClient) ListAgentWaits(ctx context.Context, req *connect.Req
 	return c.listAgentWaits.CallUnary(ctx, req)
 }
 
+// ListLeadLastMessages calls agentmesh.v1.MeshService.ListLeadLastMessages.
+func (c *meshServiceClient) ListLeadLastMessages(ctx context.Context, req *connect.Request[v1.ListLeadLastMessagesRequest]) (*connect.Response[v1.ListLeadLastMessagesResponse], error) {
+	return c.listLeadLastMessages.CallUnary(ctx, req)
+}
+
 // ArchiveAgent calls agentmesh.v1.MeshService.ArchiveAgent.
 func (c *meshServiceClient) ArchiveAgent(ctx context.Context, req *connect.Request[v1.ArchiveAgentRequest]) (*connect.Response[v1.ArchiveAgentResponse], error) {
 	return c.archiveAgent.CallUnary(ctx, req)
@@ -4883,6 +4902,10 @@ type MeshServiceHandler interface {
 	// agents that are idle now (not archived), and a starting one stopped at a dialog; a root reads its own run's unless it
 	// names another. For an agent on another host it is that host's answer, asked for with the guest run's own link.
 	ListAgentWaits(context.Context, *connect.Request[v1.ListAgentWaitsRequest]) (*connect.Response[v1.ListAgentWaitsResponse], error)
+	// Each lead's last completed chat entry (a user prompt or a finished assistant reply), read from the tail of its
+	// transcript only: the lead lists word a row by it, so it moves as the chat goes on. Still-streaming entries are
+	// never included; a lead with no completed entry yet has no row.
+	ListLeadLastMessages(context.Context, *connect.Request[v1.ListLeadLastMessagesRequest]) (*connect.Response[v1.ListLeadLastMessagesResponse], error)
 	// Archive an agent: retire it and remove its worktree, keeping its branch. Refused while the worktree has uncommitted
 	// changes, and, without `force`, while the branch has commits no remote branch has. A message to the agent or
 	// ResumeAgent brings it back: the worktree is made again from the branch.
@@ -6295,6 +6318,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("ListAgentWaits")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceListLeadLastMessagesHandler := connect.NewUnaryHandler(
+		MeshServiceListLeadLastMessagesProcedure,
+		svc.ListLeadLastMessages,
+		connect.WithSchema(meshServiceMethods.ByName("ListLeadLastMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceArchiveAgentHandler := connect.NewUnaryHandler(
 		MeshServiceArchiveAgentProcedure,
 		svc.ArchiveAgent,
@@ -6797,6 +6826,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceGetAgentProgressHandler.ServeHTTP(w, r)
 		case MeshServiceListAgentWaitsProcedure:
 			meshServiceListAgentWaitsHandler.ServeHTTP(w, r)
+		case MeshServiceListLeadLastMessagesProcedure:
+			meshServiceListLeadLastMessagesHandler.ServeHTTP(w, r)
 		case MeshServiceArchiveAgentProcedure:
 			meshServiceArchiveAgentHandler.ServeHTTP(w, r)
 		case MeshServiceOpenInEditorProcedure:
@@ -7734,6 +7765,10 @@ func (UnimplementedMeshServiceHandler) GetAgentProgress(context.Context, *connec
 
 func (UnimplementedMeshServiceHandler) ListAgentWaits(context.Context, *connect.Request[v1.ListAgentWaitsRequest]) (*connect.Response[v1.ListAgentWaitsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListAgentWaits is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListLeadLastMessages(context.Context, *connect.Request[v1.ListLeadLastMessagesRequest]) (*connect.Response[v1.ListLeadLastMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListLeadLastMessages is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ArchiveAgent(context.Context, *connect.Request[v1.ArchiveAgentRequest]) (*connect.Response[v1.ArchiveAgentResponse], error) {

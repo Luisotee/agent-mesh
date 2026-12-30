@@ -8,6 +8,7 @@ import dev.agentmesh.gen.agentmesh.v1.AgentStop
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
 import dev.agentmesh.gen.agentmesh.v1.AgentWaitRow
+import dev.agentmesh.gen.agentmesh.v1.LeadLastMessage
 import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.Event
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
@@ -93,6 +94,11 @@ data class HostState(
      * just ended and the host was not asked yet.
      */
     val agentWaits: Map<String, AgentWait> = emptyMap(),
+    /**
+     * Each lead's last completed chat entry (`ListLeadLastMessages`), by agent id: the row's line and time. Empty on an
+     * older host, which doesn't know the action; the row then falls back as before.
+     */
+    val leadLastMessages: Map<String, LeadLastMessage> = emptyMap(),
     /** Why each agent at a limit or after a failed turn can't answer, by agent id: said with the waits, gone once its state changes. */
     val stops: Map<String, AgentStop> = emptyMap(),
     /** The host answered the last time it was asked for them. */
@@ -309,6 +315,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
                 messages = s.messages.filterValues { it.runId != e.runId },
                 prompts = s.prompts - gone,
                 pullRequests = s.pullRequests - gone,
+                leadLastMessages = s.leadLastMessages - gone,
                 waiting = s.waiting?.filter { it.runId != e.runId },
                 runEpoch = s.runEpoch - e.runId,
                 answers = s.answers - e.runId,
@@ -323,6 +330,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
                 answers = s.answers.mapValues { (_, l) -> l.filter { it.agentId !in gone } },
                 prompts = s.prompts - gone,
                 pullRequests = s.pullRequests - gone,
+                leadLastMessages = s.leadLastMessages - gone,
                 waiting = s.waiting?.filter { it.agentId !in gone },
             )
         }
@@ -470,6 +478,13 @@ fun withAgentWaits(s: HostState, rows: List<AgentWaitRow>, asked: Map<String, Ag
     for ((id, w) in s.agentWaits) if (w.kind == AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED && asked[id]?.kind != w.kind) next[id] = w
     if (next.keys == s.agentWaits.keys && next.all { (k, v) -> s.agentWaits[k] === v }) return if (s.waitsRead) s else s.copy(waitsRead = true)
     return s.copy(agentWaits = next, waitsRead = true)
+}
+
+/** The host's answer to `ListLeadLastMessages`, which replaces the last one; an unchanged entry keeps its object. */
+fun withLeadLastMessages(s: HostState, list: List<LeadLastMessage>): HostState {
+    val next = LinkedHashMap<String, LeadLastMessage>(list.size)
+    for (m in list) next[m.agentId] = s.leadLastMessages[m.agentId]?.takeIf { it == m } ?: m
+    return if (next == s.leadLastMessages) s else s.copy(leadLastMessages = next)
 }
 
 /** The rows of the same answer that say why an agent can't answer. */

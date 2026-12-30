@@ -84,6 +84,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListHeldTasks
   /agentmesh.v1.MeshService/ListHosts
   /agentmesh.v1.MeshService/ListKnowledge
+  /agentmesh.v1.MeshService/ListLeadLastMessages
   /agentmesh.v1.MeshService/ListLeases
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages
@@ -435,6 +436,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListHeldTasks
   /agentmesh.v1.MeshService/ListHosts
   /agentmesh.v1.MeshService/ListKnowledge
+  /agentmesh.v1.MeshService/ListLeadLastMessages
   /agentmesh.v1.MeshService/ListLeases
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages
@@ -594,6 +596,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/ListConnectors
   /agentmesh.v1.MeshService/ListHeldTasks
   /agentmesh.v1.MeshService/ListKnowledge
+  /agentmesh.v1.MeshService/ListLeadLastMessages
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages
   /agentmesh.v1.MeshService/ListModelChoices

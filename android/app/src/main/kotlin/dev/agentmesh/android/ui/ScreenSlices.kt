@@ -117,7 +117,7 @@ fun HostState.agentScreenState(hostId: String, agentId: String): AgentScreenStat
         who = whoOf(agentWaits[agentId], agents, runs),
         row = agent?.let {
             val waiting = waitingAllFor(this).mapTo(HashSet()) { w -> w.agent.id }
-            leadRowOf(SidebarHost(hostId, "", true, false, runs, shown, waiting, agentWaits = agentWaits), agentId)
+            leadRowOf(SidebarHost(hostId, "", true, false, runs, shown, waiting, agentWaits = agentWaits, leadLastMessages = leadLastMessages), agentId)
         },
         clockSkewMs = clockSkewMs,
         readOnly = isReadOnlyDevice(this),

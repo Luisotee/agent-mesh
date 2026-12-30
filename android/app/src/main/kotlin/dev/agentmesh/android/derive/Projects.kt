@@ -9,6 +9,7 @@ import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
+import dev.agentmesh.gen.agentmesh.v1.LeadLastMessage
 import dev.agentmesh.gen.agentmesh.v1.Run
 import dev.agentmesh.gen.agentmesh.v1.RunStatus
 
@@ -30,6 +31,8 @@ data class SidebarHost(
     val waiting: Set<String>,
     /** What each idle agent waits on (`ListAgentWaits`), by agent id: an idle one holding on its own is live. */
     val agentWaits: Map<String, AgentWait> = emptyMap(),
+    /** Each lead's last completed chat entry (`ListLeadLastMessages`), by agent id: the row's line and time. */
+    val leadLastMessages: Map<String, LeadLastMessage> = emptyMap(),
     /** The host's project shells (`ListShells`): each shows under the project whose folder it runs in. */
     val shells: List<ShellRow> = emptyList(),
     /** The change workers' pull requests (`ListPullRequests`), by agent id: a lead card counts what merged. */

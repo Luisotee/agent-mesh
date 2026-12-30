@@ -1,9 +1,9 @@
 import { equals } from '@bufbuild/protobuf'
 import type { MeshClient } from './actions'
-import { listAgentWaits, listPermissions, listPullRequests, listWaiting } from './actions'
+import { listAgentWaits, listLeadLastMessages, listPermissions, listPullRequests, listWaiting } from './actions'
 import { realTimers, type Timers } from './connection'
 import { AgentSchema, MessageType, RunStatus, type Agent, type Event } from './gen/agentmesh/v1/types_pb'
-import { agentWaitsFailed, setAgentWaits, setGithubProblem, setPermissions, setPullRequests, setStops, setWaiting, type HostStore } from './store'
+import { agentWaitsFailed, setAgentWaits, setGithubProblem, setLeadLastMessages, setPermissions, setPullRequests, setStops, setWaiting, type HostStore } from './store'
 
 /**
  * Three things the event stream doesn't carry, read from the host again when they may have changed.
@@ -26,7 +26,7 @@ import { agentWaitsFailed, setAgentWaits, setGithubProblem, setPermissions, setP
  * carries a parent.
  */
 export function hostRefresher(
-  client: Pick<MeshClient, 'listWaiting' | 'listAgentWaits' | 'listAgents' | 'listPullRequests' | 'listPermissions'>,
+  client: Pick<MeshClient, 'listWaiting' | 'listAgentWaits' | 'listLeadLastMessages' | 'listAgents' | 'listPullRequests' | 'listPermissions'>,
   store: HostStore,
   log: (line: string) => void,
   timers: Timers = realTimers,
@@ -46,9 +46,13 @@ export function hostRefresher(
   let ticker: unknown
   let prTicker: unknown
   let waitsTicker: unknown
+  let leadLastTicker: unknown
   let waitsLoading = false
   let waitsAgain = false
   let waitsComplained = false
+  let leadLastLoading = false
+  let leadLastAgain = false
+  let leadLastComplained = false
   let prsLoading = false
   let prsComplained = false
   // PR events the store applied: a read that was under way when one came is older than it, and must not undo it.
@@ -123,6 +127,32 @@ export function hostRefresher(
     }
   }
 
+  async function loadLeadLastMessages(): Promise<void> {
+    const st = store.getState()
+    if (st.conn.kind !== 'ready' || !st.synced) return
+    if (leadLastLoading) {
+      leadLastAgain = true
+      return
+    }
+    leadLastLoading = true
+    try {
+      const res = await listLeadLastMessages(client as MeshClient)
+      if (stopped) return
+      leadLastComplained = false
+      store.setState(setLeadLastMessages(res.messages, store.getState()))
+    } catch (e) {
+      // An older host doesn't know the action; said once. The rows keep their fallback line.
+      if (!leadLastComplained) log(`couldn't list the leads' last messages: ${e instanceof Error ? e.message : String(e)}`)
+      leadLastComplained = true
+    } finally {
+      leadLastLoading = false
+      if (leadLastAgain && !stopped) {
+        leadLastAgain = false
+        void loadLeadLastMessages()
+      }
+    }
+  }
+
   async function loadPermissions(): Promise<void> {
     if (permLoading) {
       permAgain = true // what changed meanwhile is asked for once this call is done
@@ -157,6 +187,7 @@ export function hostRefresher(
       pause = undefined
       void loadWaiting()
       void loadAgentWaits()
+      void loadLeadLastMessages()
     }, debounceMs)
   }
 
@@ -319,6 +350,7 @@ export function hostRefresher(
       agentsPause = undefined
       void loadWaiting()
       void loadAgentWaits()
+      void loadLeadLastMessages()
       void loadPullRequests()
       void loadPermissions()
     },
@@ -326,6 +358,7 @@ export function hostRefresher(
       ticker ??= timers.setInterval(() => void loadAgents(), agentsEveryMs)
       prTicker ??= timers.setInterval(() => void loadPullRequests(), prsEveryMs)
       waitsTicker ??= timers.setInterval(() => void loadAgentWaits(), waitsEveryMs)
+      leadLastTicker ??= timers.setInterval(() => void loadLeadLastMessages(), waitsEveryMs)
     },
     stop(): void {
       stopped = true
@@ -341,6 +374,8 @@ export function hostRefresher(
       prTicker = undefined
       timers.clearInterval(waitsTicker)
       waitsTicker = undefined
+      timers.clearInterval(leadLastTicker)
+      leadLastTicker = undefined
     },
   }
 }

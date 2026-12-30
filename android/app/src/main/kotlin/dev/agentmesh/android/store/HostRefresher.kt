@@ -73,6 +73,8 @@ class HostRefresher(
     private var permAgain = false
     private var waitsLoading = -1
     private var waitsAgain = false
+    private var leadLastLoading = -1
+    private val leadLastComplained = AtomicBoolean(false)
     private val waitingFailed = AtomicBoolean(false)
     private val waitingComplained = AtomicBoolean(false)
     private val agentsComplained = AtomicBoolean(false)
@@ -140,6 +142,7 @@ class HostRefresher(
                 synchronized(lock) { pause = null }
                 loadWaiting()
                 loadAgentWaits()
+                loadLeadLastMessages()
             }
         }
     }
@@ -194,6 +197,34 @@ class HostRefresher(
                 waitsAgain = false
                 loadAgentWaits()
             }
+        }
+    }
+
+    /**
+     * Each lead's last completed chat entry (`ListLeadLastMessages`): a finished turn changes it with no event of its own,
+     * so it is read on the same pause and every [waitsEveryMs] as the waits.
+     */
+    private suspend fun loadLeadLastMessages() {
+        if (stopped || !ready) return
+        val e0 = synchronized(lock) {
+            val e = epoch.get()
+            if (leadLastLoading == e) return
+            leadLastLoading = e
+            e
+        }
+        try {
+            val api = api() ?: return
+            val said = api.listLeadLastMessages()
+            if (stopped || epoch.get() != e0) return
+            leadLastComplained.set(false)
+            update { withLeadLastMessages(it, said) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // An older host doesn't know the action; said once. The rows keep their fallback line.
+            if (epoch.get() == e0) complain(leadLastComplained, "list the leads' last messages" /* lang:ok: a log line */, e)
+        } finally {
+            synchronized(lock) { if (leadLastLoading == e0) leadLastLoading = -1 }
         }
     }
 
@@ -357,6 +388,7 @@ class HostRefresher(
         newEpoch()
         launch { loadWaiting() }
         launch { loadAgentWaits() }
+        launch { loadLeadLastMessages() }
         launch { loadPullRequests() }
         launch { loadPermissions() }
     }
@@ -369,6 +401,7 @@ class HostRefresher(
         prsComplained.set(false)
         permComplained.set(false)
         waitsComplained.set(false)
+        leadLastComplained.set(false)
         waitingFailed.set(false)
     }
 
@@ -400,6 +433,7 @@ class HostRefresher(
                 launch { while (isActive) { delay(agentsEveryMs); loadAgents() } },
                 launch { while (isActive) { delay(prsEveryMs); loadPullRequests() } },
                 launch { while (isActive) { delay(waitsEveryMs); loadAgentWaits() } },
+                launch { while (isActive) { delay(waitsEveryMs); loadLeadLastMessages() } },
             )
         }
     }
