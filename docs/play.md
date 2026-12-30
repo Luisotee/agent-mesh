@@ -107,7 +107,7 @@ A personal developer account created after 13 November 2023 needs a closed test 
 What each tester does:
 
 1. Join [the group](https://groups.google.com/g/agent-mesh-testers), then open `https://play.google.com/apps/testing/dev.agentmesh.android` with the same Google account and press Become a tester.
-2. Install from `https://play.google.com/store/apps/details?id=dev.agentmesh.android`.
+2. [Install it](https://play.google.com/store/apps/details?id=dev.agentmesh.android) from Google Play.
 3. Stay opted in and keep the app installed for at least 14 days; open it now and then.
 4. Pair it with a computer running agent-mesh if they have one, and say what broke or confused them.
 
