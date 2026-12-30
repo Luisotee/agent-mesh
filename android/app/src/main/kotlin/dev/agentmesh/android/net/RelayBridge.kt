@@ -56,7 +56,8 @@ internal class RelayBridge private constructor(private val server: ServerSocket)
     val address = InetSocketAddress(server.inetAddress, server.localPort)
     private val opened = CountDownLatch(1)
     private val accepted = CountDownLatch(1)
-    @Volatile private var failed = false
+    /** The WebSocket failed or is closing: what is queued for it is never sent. */
+    @Volatile private var over = false
     @Volatile private var peer: Socket? = null
     private lateinit var socket: WebSocket
 
@@ -89,7 +90,7 @@ internal class RelayBridge private constructor(private val server: ServerSocket)
         while (true) {
             val n = input.read(buffer)
             if (n < 0) return
-            while (socket.queueSize() > QUEUE_LIMIT) Thread.sleep(10)
+            while (!over && socket.queueSize() > QUEUE_LIMIT) Thread.sleep(10)
             if (!socket.send(buffer.toByteString(0, n))) return
         }
     }
@@ -119,12 +120,13 @@ internal class RelayBridge private constructor(private val server: ServerSocket)
     override fun onMessage(webSocket: WebSocket, bytes: ByteString) = write(bytes.toByteArray())
 
     override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+        over = true
         webSocket.close(1000, null)
         runCatching { peer?.close() }
     }
 
     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-        failed = true
+        over = true
         opened.countDown()
         runCatching { peer?.close() }
     }
@@ -137,7 +139,7 @@ internal class RelayBridge private constructor(private val server: ServerSocket)
             val url = runCatching { HttpUrl.Builder().scheme("https").host(host).addPathSegments("v1/client/connect").addQueryParameter("host_id", hostId).build() }.getOrNull() ?: return null
             val bridge = RelayBridge(ServerSocket(0, 1, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))))
             bridge.socket = http.newWebSocket(Request.Builder().url(url).build(), bridge)
-            if (bridge.opened.await(15, TimeUnit.SECONDS) && !bridge.failed) return bridge
+            if (bridge.opened.await(15, TimeUnit.SECONDS) && !bridge.over) return bridge
             bridge.socket.cancel()
             bridge.server.close()
             return null
