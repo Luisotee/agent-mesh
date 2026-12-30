@@ -3,7 +3,6 @@ package daemon
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -84,13 +83,9 @@ func (d *Daemon) keepHeldCall(ctx context.Context, a *v1.Agent, m *v1.CallConnec
 			return failedPrecondition("%d calls already wait for the user: they answer those first (`mesh connector requests`)", len(held))
 		}
 		id, fresh = ids.New("cr", 8), true
-		project := ""
-		if repo := projectOf(a); repo != "" {
-			project = filepath.Base(repo)
-		}
 		return t.PutHeldCall(store.HeldCall{Args: m.Args, Fingerprint: hold.Fingerprint, Resource: hold.Resource, Request: &v1.ConnectorRequest{
 			Id: id, Service: s.Name, Tool: m.Tool, AgentId: a.Id, AgentName: a.Name, RunId: a.RunId, Why: why, Reason: hold.Why, Preview: hold.Preview,
-			Account: account, AccountId: hold.AccountId, OneFile: hold.Resource != "", ResourceTitle: hold.ResourceTitle, Project: project, CreatedAt: tsOf(t.Now()), ExpiresAt: tsOf(t.Now().Add(heldKeep))}})
+			Account: account, AccountId: hold.AccountId, OneFile: hold.Resource != "", ResourceTitle: hold.ResourceTitle, Project: projectLabel(a), CreatedAt: tsOf(t.Now()), ExpiresAt: tsOf(t.Now().Add(heldKeep))}})
 	})
 	if err != nil {
 		return nil, err
