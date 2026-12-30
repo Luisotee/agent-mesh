@@ -1,10 +1,10 @@
 """Sends the request on stdin to the machine named in the file argv[1], encrypted, and writes its answer to stdout."""
-import sys, time, urllib.error, urllib.request
+import json, secrets, sys, time, urllib.error, urllib.request
 
 from cryptography.fernet import Fernet
 
 url, key = open(sys.argv[1]).read().split()
-box, body = Fernet(key), sys.stdin.buffer.read()
+box, body = Fernet(key), json.dumps(json.load(sys.stdin) | {"id": secrets.token_hex(8)}).encode()  # one id for all tries: it is done once
 for attempt in range(4):
     try:
         with urllib.request.urlopen(urllib.request.Request(url, box.encrypt(body), {"User-Agent": "walk"}), timeout=100) as r:
@@ -15,7 +15,7 @@ for attempt in range(4):
         if e.code == 500:
             break
         sys.stderr.write(f"tunnel: {e}\n")
-    except urllib.error.URLError as e:  # never reached the machine
+    except OSError as e:
         answer, code = b"", 1
         sys.stderr.write(f"tunnel: {e}\n")
     time.sleep(3)

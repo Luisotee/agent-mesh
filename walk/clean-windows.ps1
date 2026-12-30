@@ -7,3 +7,5 @@ foreach ($n in 'git', 'node', 'npm', 'gh', 'bash', 'claude', 'opencode', 'winget
 (Get-CimInstance Win32_OperatingSystem).Caption
 (Get-CimInstance Win32_VideoController).Name
 "user $env:USERNAME, session $((Get-Process -Id $PID).SessionId)"
+# The console of the machine's own runner stands in front of everything.
+(New-Object -ComObject Shell.Application).MinimizeAll()

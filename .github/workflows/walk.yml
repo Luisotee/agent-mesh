@@ -26,9 +26,4 @@ jobs:
           path: ${{ runner.temp }}/where.bin
           retention-days: 1
       # Until `walk/w stop`, or 52 minutes.
-      - shell: bash
-        run: |
-          for _ in $(seq 312); do
-            curl -s -o /dev/null http://127.0.0.1:8765/ || { [ $? = 7 ] && exit 0; }
-            sleep 10
-          done
+      - run: python3 walk/wait.py

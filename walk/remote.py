@@ -10,6 +10,7 @@ BOX = Fernet(os.environ.pop("WALK_KEY"))
 WINDOWS = sys.platform == "win32"
 pyautogui.FAILSAFE = False
 pyautogui.PAUSE = 0.05
+DONE, LOCK = {}, threading.Lock()  # answers by request id: a request sent again is not done again
 
 
 def run(cmd, timeout):
@@ -38,6 +39,27 @@ def act(steps):
              "scroll": pyautogui.scroll, "type": lambda s: pyautogui.write(s, interval=0.02), "press": pyautogui.press}[name](*args)
 
 
+def handle(body):
+    kind = body["kind"]
+    try:
+        if kind == "run":
+            return 200, run(body["cmd"], body.get("timeout", 80))
+        if kind == "shot":
+            b = io.BytesIO()
+            ImageGrab.grab().save(b, "PNG")
+            return 200, b.getvalue()
+        if kind == "get":
+            with open(body["path"], "rb") as f:
+                return 200, f.read()
+        if kind == "do":
+            act(body["steps"])
+        elif kind == "stop":
+            threading.Timer(1, os._exit, [0]).start()
+        return 200, b"ok\n"
+    except Exception as e:
+        return 500, f"{type(e).__name__}: {e}\n".encode()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -47,26 +69,13 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(BOX.decrypt(self.rfile.read(int(self.headers.get("Content-Length", 0))), ttl=120))
         except InvalidToken:
             return self.send_error(403)
-        kind, answer = body["kind"], b"ok\n"
-        try:
-            if kind == "run":
-                answer = run(body["cmd"], body.get("timeout", 80))
-            elif kind == "do":
-                act(body["steps"])
-            elif kind == "shot":
-                b = io.BytesIO()
-                ImageGrab.grab().save(b, "PNG")
-                answer = b.getvalue()
-            elif kind == "get":
-                with open(body["path"], "rb") as f:
-                    answer = f.read()
-            elif kind == "stop":
-                threading.Timer(1, os._exit, [0]).start()
-            self.send_response(200)
-        except Exception as e:
-            self.send_response(500)
-            answer = f"{type(e).__name__}: {e}\n".encode()
+        with LOCK:
+            code, answer = DONE.get(body["id"]) or handle(body)
+            DONE[body["id"]] = code, answer
+            while len(DONE) > 4:
+                DONE.pop(next(iter(DONE)))
         answer = BOX.encrypt(answer)
+        self.send_response(code)
         self.send_header("Content-Length", str(len(answer)))
         self.end_headers()
         self.wfile.write(answer)
