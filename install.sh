@@ -81,11 +81,11 @@ start_detached() {
   fi
   mkdir -p "$state"
   # An earlier install's meshd holds the state dir: end that process, and only that one, so this release runs.
-  pid=$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$state/meshd.json" 2>/dev/null | head -n 1)
+  pid=$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$state/meshd.json" 2>/dev/null | head -n 1) || pid="" # none ran here yet
   if [[ -n "$pid" ]]; then
-    exe=$(readlink "/proc/$pid/exe" 2>/dev/null)
+    exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || exe="" # it has ended
     if [[ "${exe% (deleted)}" == "$(realpath -m "$DAEMON_LIB")"/releases/*/bin/meshd ]]; then
-      kill "$pid" 2>/dev/null
+      kill "$pid" 2>/dev/null || true
       for _ in $(seq 50); do [[ -d "/proc/$pid" ]] || break; sleep 0.2; done
     fi
   fi
