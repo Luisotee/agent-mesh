@@ -99,8 +99,13 @@ func (d *Daemon) wantsNow(ctx context.Context, m *v1.Message) bool {
 	}
 	switch m.Type {
 	case v1.MessageType_MESSAGE_TYPE_ANSWER, v1.MessageType_MESSAGE_TYPE_TASK,
-		v1.MessageType_MESSAGE_TYPE_QUESTION, v1.MessageType_MESSAGE_TYPE_PLAN,
-		v1.MessageType_MESSAGE_TYPE_FAILED:
+		v1.MessageType_MESSAGE_TYPE_PLAN, v1.MessageType_MESSAGE_TYPE_FAILED:
+		return true
+	case v1.MessageType_MESSAGE_TYPE_QUESTION:
+		// A question from another run waits for the idle doorbell: no mid-work notice.
+		if m.From != nil && IsAgent(m.From.Class) && m.From.RunId != "" && m.From.RunId != m.RunId && !m.GetLateral() {
+			return false
+		}
 		return true
 	case v1.MessageType_MESSAGE_TYPE_INFO:
 		body := m.Body

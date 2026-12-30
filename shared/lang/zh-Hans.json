@@ -2783,6 +2783,7 @@
   "Waits: {reason}": "等待原因：{reason}",
   "Waits: {why}": "等待原因：{why}",
   "Warn live workers who change the same files": "提醒修改相同文件的在运行工作智能体",
+  "Let a worker ask another run": "允许 worker 向另一个 run 提问",
   "Warn when the disk is this full (%)": "磁盘占用达到此比例时警告 (%)",
   "Web chat apps": "网页聊天应用",
   "Web chat apps agents may use": "智能体可使用的网页聊天应用",

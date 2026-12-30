@@ -2798,6 +2798,7 @@
   "Waits: {reason}": "Bekliyor: {reason}",
   "Waits: {why}": "Bekliyor: {why}",
   "Warn live workers who change the same files": "Aynı dosyaları değiştiren canlı işçileri uyar",
+  "Let a worker ask another run": "Bir worker'ın başka bir run'a soru sormasına izin ver",
   "Warn when the disk is this full (%)": "Disk şu doluluğa ulaşınca uyar (%)",
   "Web chat apps": "Web sohbetleri",
   "Web chat apps agents may use": "Ajanların kullanabileceği web sohbetleri",

@@ -2783,6 +2783,7 @@
   "Waits: {reason}": "待機理由: {reason}",
   "Waits: {why}": "待機理由: {why}",
   "Warn live workers who change the same files": "同じファイルを変更する稼働中ワーカーに警告",
+  "Let a worker ask another run": "workerが別のrunに質問できるようにする",
   "Warn when the disk is this full (%)": "警告するディスク使用率 (%)",
   "Web chat apps": "Web チャットアプリ",
   "Web chat apps agents may use": "エージェントが使える Web チャットアプリ",

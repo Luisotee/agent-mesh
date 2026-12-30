@@ -2797,6 +2797,7 @@
   "Waits: {reason}": "En attente : {reason}",
   "Waits: {why}": "En attente : {why}",
   "Warn live workers who change the same files": "Avertir les exécutants actifs qui modifient les mêmes fichiers",
+  "Let a worker ask another run": "Permettre à un worker de poser une question à un autre run",
   "Warn when the disk is this full (%)": "Avertir quand le disque est rempli à (%)",
   "Web chat apps": "Apps de chat web",
   "Web chat apps agents may use": "Apps de chat web autorisées",

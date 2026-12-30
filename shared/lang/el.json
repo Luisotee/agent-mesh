@@ -2798,6 +2798,7 @@
   "Waits: {reason}": "Αναμένει: {reason}",
   "Waits: {why}": "Αναμένει: {why}",
   "Warn live workers who change the same files": "Προειδοποίηση ενεργών εργατών που αλλάζουν τα ίδια αρχεία",
+  "Let a worker ask another run": "Να επιτρέπεται σε worker να ρωτά άλλο run",
   "Warn when the disk is this full (%)": "Προειδοποίηση όταν ο δίσκος γεμίσει σε αυτό το ποσοστό (%)",
   "Web chat apps": "Εφαρμογές συνομιλίας ιστού",
   "Web chat apps agents may use": "Εφαρμογές συνομιλίας ιστού για πράκτορες",

@@ -1050,6 +1050,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "daemon alerts that need nothing from the lead are stored unread without ringing its doorbell, folded per agent, and come with the next message that rings; five about one agent in ten minutes ring as one actionable alert; false makes every alert ring as before"},
 		Leaf{Key: "delivery.overlap_notes", Label: "Warn live workers who change the same files", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
 			Summary: "every 2 minutes, when two live workers of one run change the same files, send each one a `[mesh overlap]` info telling it to settle order with the other (once per pair per task), and give the lead a quiet alert (once per worker per task); false turns it off"},
+		Leaf{Key: "delivery.cross_run_questions", Label: "Let a worker ask another run", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
+			Summary: "a worker may start one question to a live agent of another open run (answered at its idle moment); its lead gets a quiet note; false keeps the old reply-only rule"},
 		Leaf{Key: "backlog.age", Label: "Hint the lead about held work after", Group: GroupProjects, Advanced: true, Type: Seconds, Default: 14400.0,
 			Summary: "seconds the oldest task held for later (`mesh hold`) in an area waits before the daemon hints the run's lead to start the area or send one of them as a follow-up, so that a batch of two that never reaches `backlog.group_at` is not lost when the run ends; once per area and oldest task; 0 never hints by age"},
 		Leaf{Key: "backlog.group_at", Label: "Hold work until an area has", Group: GroupProjects, Advanced: true, Type: Int, Default: 3.0,
