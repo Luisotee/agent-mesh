@@ -323,4 +323,93 @@ public interface RatingCellOrBuilder extends
    */
   com.google.protobuf.ByteString
       getNotesBytes(int index);
+
+  /**
+   * <pre>
+   * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+   * cell then covers every version of the model). Cells are split by version when it is known.
+   * </pre>
+   *
+   * <code>string version = 32 [json_name = "version"];</code>
+   * @return The version.
+   */
+  java.lang.String getVersion();
+  /**
+   * <pre>
+   * The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+   * cell then covers every version of the model). Cells are split by version when it is known.
+   * </pre>
+   *
+   * <code>string version = 32 [json_name = "version"];</code>
+   * @return The bytes for version.
+   */
+  com.google.protobuf.ByteString
+      getVersionBytes();
+
+  /**
+   * <pre>
+   * Known-size PRs (size measured at review start) and distinct workers, for author cells; reviews and distinct
+   * workers for review cells. A call needs at least 20 of these and 5 workers.
+   * </pre>
+   *
+   * <code>int64 known_size_prs = 33 [json_name = "knownSizePrs"];</code>
+   * @return The knownSizePrs.
+   */
+  long getKnownSizePrs();
+
+  /**
+   * <code>int64 workers = 34 [json_name = "workers"];</code>
+   * @return The workers.
+   */
+  long getWorkers();
+
+  /**
+   * <pre>
+   * Expected serious (agreed blocking) findings for this cell's work: pooled from all cells of the same size
+   * band (up to 100, 300, 800, more lines). value is the cell's serious findings against it, in the same
+   * units; expected is 0 when the cell has no known-size work to judge.
+   * </pre>
+   *
+   * <code>double expected = 35 [json_name = "expected"];</code>
+   * @return The expected.
+   */
+  double getExpected();
+
+  /**
+   * <code>int64 serious = 36 [json_name = "serious"];</code>
+   * @return The serious.
+   */
+  long getSerious();
+
+  /**
+   * <pre>
+   * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+   * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+   * @return Whether the authorBands field is set.
+   */
+  boolean hasAuthorBands();
+  /**
+   * <pre>
+   * Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+   * known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.RatingBands author_bands = 37 [json_name = "authorBands"];</code>
+   * @return The authorBands.
+   */
+  dev.agentmesh.gen.agentmesh.v1.RatingBands getAuthorBands();
+
+  /**
+   * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+   * @return Whether the reviewerBands field is set.
+   */
+  boolean hasReviewerBands();
+  /**
+   * <code>.agentmesh.v1.RatingBands reviewer_bands = 38 [json_name = "reviewerBands"];</code>
+   * @return The reviewerBands.
+   */
+  dev.agentmesh.gen.agentmesh.v1.RatingBands getReviewerBands();
 }

@@ -99,4 +99,26 @@ public interface AskAuthorOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLevelBytes();
+
+  /**
+   * <pre>
+   * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+   * keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 7 [json_name = "version"];</code>
+   * @return The version.
+   */
+  java.lang.String getVersion();
+  /**
+   * <pre>
+   * The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+   * keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 7 [json_name = "version"];</code>
+   * @return The bytes for version.
+   */
+  com.google.protobuf.ByteString
+      getVersionBytes();
 }

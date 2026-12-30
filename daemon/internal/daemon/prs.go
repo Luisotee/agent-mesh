@@ -737,6 +737,15 @@ func handSize(ctx context.Context, dir string, p ghPRState) (files, changed int3
 	return 0, 0
 }
 
+// prSizeAtStart measures a PR's diff at review-round start, while the PR is still open, for `Ask.pr_files` and
+// `Ask.pr_lines` (`mesh ratings` compares findings against PRs of a similar size). Zeros when it cannot be measured.
+func prSizeAtStart(ctx context.Context, top string, pr *prInfo) (files, changed int32) {
+	if pr == nil || pr.BaseRef == "" || pr.Head == "" {
+		return 0, 0
+	}
+	return handSize(ctx, top, ghPRState{BaseRef: pr.BaseRef, HeadRefOid: pr.Head, State: "open"})
+}
+
 // settledRecheck is how long a judgment that a retired worker is settled stands before the run's messages are read again.
 const settledRecheck = 10 * time.Minute
 

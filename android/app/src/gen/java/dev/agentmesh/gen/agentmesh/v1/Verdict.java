@@ -26,6 +26,7 @@ public  final class Verdict extends
     judge_ = "";
     effort_ = "";
     profile_ = "";
+    version_ = "";
   }
   private int bitField0_;
   public static final int REVIEWER_FIELD_NUMBER = 1;
@@ -680,6 +681,78 @@ public  final class Verdict extends
   private void clearAuthorDeclinedBlocking() {
 
     authorDeclinedBlocking_ = 0;
+  }
+
+  public static final int VERSION_FIELD_NUMBER = 15;
+  private java.lang.String version_;
+  /**
+   * <pre>
+   * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+   * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 15 [json_name = "version"];</code>
+   * @return The version.
+   */
+  @java.lang.Override
+  public java.lang.String getVersion() {
+    return version_;
+  }
+  /**
+   * <pre>
+   * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+   * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 15 [json_name = "version"];</code>
+   * @return The bytes for version.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getVersionBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(version_);
+  }
+  /**
+   * <pre>
+   * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+   * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 15 [json_name = "version"];</code>
+   * @param value The version to set.
+   */
+  private void setVersion(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    version_ = value;
+  }
+  /**
+   * <pre>
+   * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+   * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 15 [json_name = "version"];</code>
+   */
+  private void clearVersion() {
+
+    version_ = getDefaultInstance().getVersion();
+  }
+  /**
+   * <pre>
+   * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+   * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+   * </pre>
+   *
+   * <code>string version = 15 [json_name = "version"];</code>
+   * @param value The bytes for version to set.
+   */
+  private void setVersionBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    version_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Verdict parseFrom(
@@ -1463,6 +1536,80 @@ public  final class Verdict extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+     * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+     * </pre>
+     *
+     * <code>string version = 15 [json_name = "version"];</code>
+     * @return The version.
+     */
+    @java.lang.Override
+    public java.lang.String getVersion() {
+      return instance.getVersion();
+    }
+    /**
+     * <pre>
+     * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+     * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+     * </pre>
+     *
+     * <code>string version = 15 [json_name = "version"];</code>
+     * @return The bytes for version.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getVersionBytes() {
+      return instance.getVersionBytes();
+    }
+    /**
+     * <pre>
+     * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+     * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+     * </pre>
+     *
+     * <code>string version = 15 [json_name = "version"];</code>
+     * @param value The version to set.
+     * @return This builder for chaining.
+     */
+    public Builder setVersion(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setVersion(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+     * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+     * </pre>
+     *
+     * <code>string version = 15 [json_name = "version"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearVersion() {
+      copyOnWrite();
+      instance.clearVersion();
+      return this;
+    }
+    /**
+     * <pre>
+     * The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+     * `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+     * </pre>
+     *
+     * <code>string version = 15 [json_name = "version"];</code>
+     * @param value The bytes for version to set.
+     * @return This builder for chaining.
+     */
+    public Builder setVersionBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setVersionBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Verdict)
   }
   @java.lang.Override
@@ -1494,11 +1641,12 @@ public  final class Verdict extends
             "effort_",
             "profile_",
             "authorDeclinedBlocking_",
+            "version_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0004\u0006\u0004\u0007\u0004\b\u0004\t\u1009\u0000" +
-              "\n\u0208\u000b\u0004\f\u0208\r\u0208\u000e\u0004";
+              "\n\u0208\u000b\u0004\f\u0208\r\u0208\u000e\u0004\u000f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

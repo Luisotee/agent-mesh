@@ -446,4 +446,22 @@ public interface AskOrBuilder extends
    * @return The author.
    */
   dev.agentmesh.gen.agentmesh.v1.AskAuthor getAuthor();
+
+  /**
+   * <pre>
+   * The PR's diff size measured when the round started, while the PR was still open (files and changed lines,
+   * `handSize`): `mesh ratings` compares findings against PRs of a similar size. Zeros when it could not be
+   * measured then (an ask made before this was recorded, or the PR was not open).
+   * </pre>
+   *
+   * <code>int32 pr_files = 32 [json_name = "prFiles"];</code>
+   * @return The prFiles.
+   */
+  int getPrFiles();
+
+  /**
+   * <code>int32 pr_lines = 33 [json_name = "prLines"];</code>
+   * @return The prLines.
+   */
+  int getPrLines();
 }

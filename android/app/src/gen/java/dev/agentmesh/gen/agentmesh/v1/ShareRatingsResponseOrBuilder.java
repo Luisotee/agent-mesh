@@ -44,7 +44,7 @@ public interface ShareRatingsResponseOrBuilder extends
 
   /**
    * <pre>
-   * The exact payload (JSON) sent, or that the weekly share sends.
+   * The exact payload (JSON) sent, or that the next share sends.
    * </pre>
    *
    * <code>string text = 3 [json_name = "text"];</code>
@@ -53,7 +53,7 @@ public interface ShareRatingsResponseOrBuilder extends
   java.lang.String getText();
   /**
    * <pre>
-   * The exact payload (JSON) sent, or that the weekly share sends.
+   * The exact payload (JSON) sent, or that the next share sends.
    * </pre>
    *
    * <code>string text = 3 [json_name = "text"];</code>

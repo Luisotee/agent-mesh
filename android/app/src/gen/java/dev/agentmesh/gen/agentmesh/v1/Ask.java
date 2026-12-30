@@ -1722,6 +1722,76 @@ public  final class Ask extends
     bitField0_ = (bitField0_ & ~0x00000008);
   }
 
+  public static final int PR_FILES_FIELD_NUMBER = 32;
+  private int prFiles_;
+  /**
+   * <pre>
+   * The PR's diff size measured when the round started, while the PR was still open (files and changed lines,
+   * `handSize`): `mesh ratings` compares findings against PRs of a similar size. Zeros when it could not be
+   * measured then (an ask made before this was recorded, or the PR was not open).
+   * </pre>
+   *
+   * <code>int32 pr_files = 32 [json_name = "prFiles"];</code>
+   * @return The prFiles.
+   */
+  @java.lang.Override
+  public int getPrFiles() {
+    return prFiles_;
+  }
+  /**
+   * <pre>
+   * The PR's diff size measured when the round started, while the PR was still open (files and changed lines,
+   * `handSize`): `mesh ratings` compares findings against PRs of a similar size. Zeros when it could not be
+   * measured then (an ask made before this was recorded, or the PR was not open).
+   * </pre>
+   *
+   * <code>int32 pr_files = 32 [json_name = "prFiles"];</code>
+   * @param value The prFiles to set.
+   */
+  private void setPrFiles(int value) {
+    
+    prFiles_ = value;
+  }
+  /**
+   * <pre>
+   * The PR's diff size measured when the round started, while the PR was still open (files and changed lines,
+   * `handSize`): `mesh ratings` compares findings against PRs of a similar size. Zeros when it could not be
+   * measured then (an ask made before this was recorded, or the PR was not open).
+   * </pre>
+   *
+   * <code>int32 pr_files = 32 [json_name = "prFiles"];</code>
+   */
+  private void clearPrFiles() {
+
+    prFiles_ = 0;
+  }
+
+  public static final int PR_LINES_FIELD_NUMBER = 33;
+  private int prLines_;
+  /**
+   * <code>int32 pr_lines = 33 [json_name = "prLines"];</code>
+   * @return The prLines.
+   */
+  @java.lang.Override
+  public int getPrLines() {
+    return prLines_;
+  }
+  /**
+   * <code>int32 pr_lines = 33 [json_name = "prLines"];</code>
+   * @param value The prLines to set.
+   */
+  private void setPrLines(int value) {
+    
+    prLines_ = value;
+  }
+  /**
+   * <code>int32 pr_lines = 33 [json_name = "prLines"];</code>
+   */
+  private void clearPrLines() {
+
+    prLines_ = 0;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Ask parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -3583,6 +3653,80 @@ public  final class Ask extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The PR's diff size measured when the round started, while the PR was still open (files and changed lines,
+     * `handSize`): `mesh ratings` compares findings against PRs of a similar size. Zeros when it could not be
+     * measured then (an ask made before this was recorded, or the PR was not open).
+     * </pre>
+     *
+     * <code>int32 pr_files = 32 [json_name = "prFiles"];</code>
+     * @return The prFiles.
+     */
+    @java.lang.Override
+    public int getPrFiles() {
+      return instance.getPrFiles();
+    }
+    /**
+     * <pre>
+     * The PR's diff size measured when the round started, while the PR was still open (files and changed lines,
+     * `handSize`): `mesh ratings` compares findings against PRs of a similar size. Zeros when it could not be
+     * measured then (an ask made before this was recorded, or the PR was not open).
+     * </pre>
+     *
+     * <code>int32 pr_files = 32 [json_name = "prFiles"];</code>
+     * @param value The prFiles to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPrFiles(int value) {
+      copyOnWrite();
+      instance.setPrFiles(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The PR's diff size measured when the round started, while the PR was still open (files and changed lines,
+     * `handSize`): `mesh ratings` compares findings against PRs of a similar size. Zeros when it could not be
+     * measured then (an ask made before this was recorded, or the PR was not open).
+     * </pre>
+     *
+     * <code>int32 pr_files = 32 [json_name = "prFiles"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPrFiles() {
+      copyOnWrite();
+      instance.clearPrFiles();
+      return this;
+    }
+
+    /**
+     * <code>int32 pr_lines = 33 [json_name = "prLines"];</code>
+     * @return The prLines.
+     */
+    @java.lang.Override
+    public int getPrLines() {
+      return instance.getPrLines();
+    }
+    /**
+     * <code>int32 pr_lines = 33 [json_name = "prLines"];</code>
+     * @param value The prLines to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPrLines(int value) {
+      copyOnWrite();
+      instance.setPrLines(value);
+      return this;
+    }
+    /**
+     * <code>int32 pr_lines = 33 [json_name = "prLines"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPrLines() {
+      copyOnWrite();
+      instance.clearPrLines();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Ask)
   }
   @java.lang.Override
@@ -3633,14 +3777,16 @@ public  final class Ask extends
             "peerRequest_",
             "askerRole_",
             "author_",
+            "prFiles_",
+            "prLines_",
           };
           java.lang.String info =
-              "\u0000\u001f\u0000\u0001\u0001\u001f\u001f\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\f\u0006\f\u0007\u0208\b\u0004\t\u0208\n\u0208\u000b" +
-              "\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u001b\u0010\u0007\u0011\u0208\u0012\u0004" +
-              "\u0013\u001b\u0014\u1009\u0000\u0015\u1009\u0001\u0016\u1009\u0002\u0017\u0007\u0018" +
-              "\u0208\u0019\u0004\u001a\u0208\u001b\u0007\u001c\n\u001d\n\u001e\u0208\u001f\u1009" +
-              "\u0003";
+              "\u0000!\u0000\u0001\u0001!!\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0208\u0005\f\u0006\f\u0007\u0208\b\u0004\t\u0208\n\u0208\u000b\u0208\f\u0208" +
+              "\r\u0208\u000e\u0208\u000f\u001b\u0010\u0007\u0011\u0208\u0012\u0004\u0013\u001b" +
+              "\u0014\u1009\u0000\u0015\u1009\u0001\u0016\u1009\u0002\u0017\u0007\u0018\u0208\u0019" +
+              "\u0004\u001a\u0208\u001b\u0007\u001c\n\u001d\n\u001e\u0208\u001f\u1009\u0003 \u0004" +
+              "!\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

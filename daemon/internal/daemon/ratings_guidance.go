@@ -77,11 +77,11 @@ func (g *guidanceWalk) help(w *ratingWalk, a *v1.Agent, k ratingKey) *v1.RatingC
 		return nil
 	}
 	if s != k {
-		w.acc(k).cell.Tasks++
+		w.accResolved(k).cell.Tasks++
 		g.stint[a.Id] = k
 	}
 	g.saw(a.Id, k)
-	return w.acc(k).cell
+	return w.accResolved(k).cell
 }
 
 // isApproval is the answer a plan's approval sends (reopen.go), whatever the approver added to it: only while a plan
@@ -142,7 +142,7 @@ func (g *guidanceWalk) read(w *ratingWalk, ev *v1.Event, byID map[string]*v1.Age
 			g.saw(a.Id, agentRatingKey(a, curModel(cur, a)))
 			note := at.Local().Format("2006-01-02") + " " + a.Name + ": " + p.WorkerNoted.GetText()
 			for _, k := range g.ran[a.Id] {
-				c := w.acc(k).cell
+				c := w.accResolved(k).cell
 				c.Notes = append(c.Notes, note)
 			}
 		}
@@ -158,9 +158,9 @@ func (g *guidanceWalk) fromWorker(w *ratingWalk, a *v1.Agent, typ v1.MessageType
 	switch typ {
 	case v1.MessageType_MESSAGE_TYPE_PLAN:
 		if pk, open := g.plan[a.Id]; open && counts {
-			w.acc(pk).cell.SentBack++
+			w.accResolved(pk).cell.SentBack++
 			if ak, ok := g.planAnswer[a.Id]; ok {
-				w.acc(ak).cell.Guidance-- // the answer that sent it back is this send-back, not guidance as well
+				w.accResolved(ak).cell.Guidance-- // the answer that sent it back is this send-back, not guidance as well
 			}
 		}
 		g.plan[a.Id] = k
@@ -190,7 +190,7 @@ func (g *guidanceWalk) toWorker(w *ratingWalk, a *v1.Agent, m *v1.Message, k rat
 			if reported {
 				by = doneKey
 			}
-			w.acc(by).cell.SentBack++
+			w.accResolved(by).cell.SentBack++
 			if !inStint {
 				g.startTask(w, a, k)
 			} else {
@@ -222,7 +222,7 @@ func (g *guidanceWalk) toWorker(w *ratingWalk, a *v1.Agent, m *v1.Message, k rat
 
 // startTask counts a new task on k and starts the worker's stint there.
 func (g *guidanceWalk) startTask(w *ratingWalk, a *v1.Agent, k ratingKey) {
-	w.acc(k).cell.Tasks++
+	w.accResolved(k).cell.Tasks++
 	g.stint[a.Id] = k
 	g.saw(a.Id, k)
 }

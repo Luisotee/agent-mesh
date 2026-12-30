@@ -25,25 +25,27 @@ import (
 )
 
 // Sharing rating evidence: one host sees too few jobs on most models to tell a rating is wrong, so each host sends the
-// maintainers the counts behind `mesh ratings`, anonymously, once a week. Only counts leave the host, per model of
-// the signed catalog (a host's own pinned or local model never), CLI, job and level, with the signed catalog's rating
-// for that cell, the daemon's version, the chains serial and the window's length: no repo, path, run, agent, task,
-// PR, incident text, account, host id or time of day. The payload is built here from those fields alone (no agent
-// writes any of it), shown in full by `mesh ratings share`, and POSTed without any credential to `ratings.share_url`
-// (the maintainers' collector, daemon/packaging/ratings-collector). On by default (the user's decision, disclosed by
-// install.sh, the setup agent and docs/configuration.md); `ratings.share` false turns it off, as DO_NOT_TRACK does.
-// A missing or failing collector is a log line, never a notice, a retry storm or a block.
+// maintainers the counts behind `mesh ratings`, anonymously, once a day since its last successful send (at most 30
+// days). Only counts leave the host, per model of the signed catalog (a host's own pinned or local model never), CLI,
+// job and level and model version, with size-band counts, the signed catalog's rating for that cell, the daemon's
+// version, the chains serial and the window's length: no repo, path, run, agent, task, PR, exact size, incident text,
+// account, host id or time of day. The payload is built here from those fields alone (no agent writes any of it),
+// shown in full by `mesh ratings share`, and POSTed without any credential to `ratings.share_url` (the maintainers'
+// collector, daemon/packaging/ratings-collector). On by default (the user's decision, disclosed by install.sh, the
+// setup agent and docs/configuration.md); `ratings.share` false turns it off, as DO_NOT_TRACK does. A missing or
+// failing collector is a log line, never a notice, a retry storm or a block.
 const (
-	ratingsShareWindow    = 30 * 24 * time.Hour  // what a share counts: always this, whatever a preview's --since
-	ratingsShareEvery     = 7 * 24 * time.Hour   // one share per host in this time
+	ratingsShareWindow    = 30 * 24 * time.Hour  // the most a share counts back: since the last successful send, at most this
+	ratingsShareEvery     = 24 * time.Hour       // one share per host in this time
 	ratingsShareRetry     = 24 * time.Hour       // after a failed send, the next try
 	ratingsShareTick      = time.Hour            // how often the loop looks whether a share is due
 	ratingsShareFirst     = time.Hour            // the loop's first look after the daemon starts
 	ratingsShareFirstWait = 24 * time.Hour       // a host\'s very first share waits this after the user is told (shareIntro)
 	ratingsShareMax       = 256 << 10            // the payload's size cap (the collector's own is the same)
 	ratingsShareMeta      = "ratings.share.next" // meta: unix seconds before which no share is sent
+	ratingsShareLast      = "ratings.share.last" // meta: unix seconds of the last successful send
 	ratingsShareTold      = "ratings.share.told" // meta: set once the user was told sharing is on (a new or an upgraded host)
-	ratingsShareSchema    = 1                    // the payload's format, checked by the collector
+	ratingsShareSchema    = 2                    // the payload's format, checked by the collector (schema 1 still accepted)
 )
 
 // ratingsShareOn reports `ratings.share` (on by default), off under DO_NOT_TRACK (any value but empty, 0 or false).
@@ -56,26 +58,58 @@ func (d *Daemon) ratingsShareOn(ctx context.Context) bool {
 	return err == nil && ok && on // an unreadable setting is off
 }
 
+// sharedBand is one size band's counts: changed lines up to 100, 300, 800, or more.
+type sharedBand struct {
+	Band    string `json:"band"`
+	N       int64  `json:"n,omitempty"`
+	Serious int64  `json:"serious,omitempty"`
+}
+
+var sharedBandNames = []string{"le100", "le300", "le800", "gt800"}
+
+func sharedBands(b *v1.RatingBands) []sharedBand {
+	if b == nil {
+		return nil
+	}
+	var out []sharedBand
+	for i, name := range sharedBandNames {
+		var n, s int64
+		if i < len(b.Counts) {
+			n = b.Counts[i]
+		}
+		if i < len(b.Serious) {
+			s = b.Serious[i]
+		}
+		if n > 0 {
+			out = append(out, sharedBand{Band: name, N: n, Serious: s})
+		}
+	}
+	return out
+}
+
 // sharedCell is what one cell sends: counts and the catalog's names, nothing of the host's.
 type sharedCell struct {
-	Model          string `json:"model"`
-	CLI            string `json:"cli"`
-	Job            string `json:"job"`
-	Level          string `json:"level"`
-	Rating         string `json:"rating,omitempty"`
-	PRs            int64  `json:"prs,omitempty"`
-	Rounds         int64  `json:"rounds,omitempty"`
-	FixRounds      int64  `json:"fix_rounds,omitempty"`
-	Findings       int64  `json:"findings,omitempty"`
-	Agreed         int64  `json:"agreed,omitempty"`
-	Blocking       int64  `json:"blocking,omitempty"`
-	Reviews        int64  `json:"reviews,omitempty"`
-	ReviewFindings int64  `json:"review_findings,omitempty"`
-	ReviewAgreed   int64  `json:"review_agreed,omitempty"`
-	UpSwitches     int64  `json:"up_switches,omitempty"`
-	Failed         int64  `json:"failed,omitempty"`
-	ClosedUnmerged int64  `json:"closed_unmerged,omitempty"`
-	Overruled      int64  `json:"overruled,omitempty"`
+	Model          string       `json:"model"`
+	CLI            string       `json:"cli"`
+	Job            string       `json:"job"`
+	Level          string       `json:"level"`
+	Version        string       `json:"version,omitempty"`
+	AuthorBands    []sharedBand `json:"author_bands,omitempty"`
+	ReviewerBands  []sharedBand `json:"reviewer_bands,omitempty"`
+	Rating         string       `json:"rating,omitempty"`
+	PRs            int64        `json:"prs,omitempty"`
+	Rounds         int64        `json:"rounds,omitempty"`
+	FixRounds      int64        `json:"fix_rounds,omitempty"`
+	Findings       int64        `json:"findings,omitempty"`
+	Agreed         int64        `json:"agreed,omitempty"`
+	Blocking       int64        `json:"blocking,omitempty"`
+	Reviews        int64        `json:"reviews,omitempty"`
+	ReviewFindings int64        `json:"review_findings,omitempty"`
+	ReviewAgreed   int64        `json:"review_agreed,omitempty"`
+	UpSwitches     int64        `json:"up_switches,omitempty"`
+	Failed         int64        `json:"failed,omitempty"`
+	ClosedUnmerged int64        `json:"closed_unmerged,omitempty"`
+	Overruled      int64        `json:"overruled,omitempty"`
 }
 
 type sharePayload struct {
@@ -121,7 +155,8 @@ func (d *Daemon) sharedCells(cells []*v1.RatingCell) []sharedCell {
 		if lvl, rated := ratingOf(signed, c.Cli, c.Model, routing.Kind(c.Job)); rated {
 			rating = lvl.String()
 		}
-		out = append(out, sharedCell{Model: c.CatalogModel, CLI: c.Cli, Job: c.Job, Level: c.Level, Rating: rating,
+		out = append(out, sharedCell{Model: c.CatalogModel, CLI: c.Cli, Job: c.Job, Level: c.Level, Version: c.Version,
+			AuthorBands: sharedBands(c.AuthorBands), ReviewerBands: sharedBands(c.ReviewerBands), Rating: rating,
 			PRs: c.Prs, Rounds: c.Rounds, FixRounds: c.FixRounds, Findings: c.Findings, Agreed: c.Agreed, Blocking: c.Blocking,
 			Reviews: c.Reviews, ReviewFindings: c.ReviewFindings, ReviewAgreed: c.ReviewAgreed,
 			UpSwitches: c.UpSwitches, Failed: c.Failed, ClosedUnmerged: c.ClosedUnmerged, Overruled: c.Overruled})
@@ -129,10 +164,24 @@ func (d *Daemon) sharedCells(cells []*v1.RatingCell) []sharedCell {
 	return out
 }
 
-// sharePayloadJSON builds the payload of the last ratingsShareWindow, and how many cells it holds.
+// shareSince is the window's start: the last successful send, at most ratingsShareWindow back (no send yet: the
+// full window, whatever a preview's --since).
+func (d *Daemon) shareSince(r store.Reader, until time.Time) time.Time {
+	since := until.Add(-ratingsShareWindow)
+	if v, err := r.Meta(ratingsShareLast); err == nil {
+		if n, perr := strconv.ParseInt(v, 10, 64); perr == nil && time.Unix(n, 0).After(since) {
+			return time.Unix(n, 0)
+		}
+	}
+	return since
+}
+
+// sharePayloadJSON builds the payload since the last successful send (at most ratingsShareWindow), and how many
+// cells it holds.
 func (d *Daemon) sharePayloadJSON(r store.Reader) ([]byte, int, error) {
 	until := d.nowTime()
-	cells, err := d.ratingCells(r, until.Add(-ratingsShareWindow), until)
+	since := d.shareSince(r, until)
+	cells, err := d.ratingCells(r, since, until)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -140,8 +189,12 @@ func (d *Daemon) sharePayloadJSON(r store.Reader) ([]byte, int, error) {
 	if shared == nil {
 		shared = []sharedCell{}
 	}
+	days := int(until.Sub(since).Round(24*time.Hour) / (24 * time.Hour))
+	if days < 1 {
+		days = 1
+	}
 	body, err := json.MarshalIndent(sharePayload{Schema: ratingsShareSchema, Version: version.Version, Serial: d.appliedSerial(),
-		Days: int(ratingsShareWindow / (24 * time.Hour)), Cells: shared}, "", " ")
+		Days: days, Cells: shared}, "", " ")
 	if err != nil {
 		return nil, 0, err
 	}
@@ -160,7 +213,14 @@ func (d *Daemon) ratingsShareURL(r store.Reader) string {
 	return strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(s), "/"), "/v1/evidence") // the path is added on send
 }
 
-// claimShare takes the weekly budget: one write checks the share is due and moves `ratings.share.next` a week ahead,
+// recordShareSent stamps the last successful send, so the next share counts only what came since.
+func (d *Daemon) recordShareSent(ctx context.Context, now time.Time) {
+	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		return tx.PutMeta(ratingsShareLast, strconv.FormatInt(now.Unix(), 10))
+	})
+}
+
+// claimShare takes the daily budget: one write checks the share is due and moves `ratings.share.next` a day ahead,
 // so two callers (the loop and `--send`) cannot both send. false with why when it is not due or the store fails.
 func (d *Daemon) claimShare(ctx context.Context, now time.Time) (bool, string) {
 	claimed, why := false, ""
@@ -239,8 +299,8 @@ func (d *Daemon) shareIntro(ctx context.Context) {
 	}
 	now := d.nowTime()
 	d.deferShare(ctx, now, now.Add(ratingsShareFirstWait), false)
-	n := &notice.Notice{Kind: notice.Notify, Title: say.Say("Model rating evidence is shared weekly"),
-		Body: say.Say("From tomorrow, once a week, agent-mesh sends its maintainers anonymous counts of how each catalog model did on this host (no repo, path, task, agent, PR, account or host id; your address is seen in transit and not stored), to correct model ratings for everyone. `mesh ratings share` shows the exact payload; `mesh set --key ratings.share --value false` turns it off."),
+	n := &notice.Notice{Kind: notice.Notify, Title: say.Say("Model rating evidence is shared daily"),
+		Body: say.Say("From tomorrow, once a day, agent-mesh sends its maintainers anonymous counts of how each catalog model did on this host since the last send (no repo, path, task, agent, PR, account or host id; your address is seen in transit and not stored), to correct model ratings for everyone. `mesh ratings share` shows the exact payload; `mesh set --key ratings.share --value false` turns it off."),
 		Tab:  notice.TabOverview, ForUser: true, Tag: "ratings-share"}
 	if d.push != nil {
 		d.push.announce(ctx, &v1.Event{}, n)
@@ -250,7 +310,7 @@ func (d *Daemon) shareIntro(ctx context.Context) {
 	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(ratingsShareTold, "1") })
 }
 
-// shareNow sends this week's share if it is on, due and holds anything. action is posted or skipped.
+// shareNow sends today's share if it is on, due and holds anything. action is posted or skipped.
 func (d *Daemon) shareNow(ctx context.Context) (action, reason string) {
 	if !d.ratingsShareOn(ctx) {
 		return "skipped", "sharing is off here (`ratings.share` false, or DO_NOT_TRACK); nothing was sent"
@@ -271,7 +331,7 @@ func (d *Daemon) shareNow(ctx context.Context) (action, reason string) {
 	if n == 0 {
 		now := d.nowTime()
 		d.deferShare(ctx, now, now.Add(ratingsShareRetry), true) // nothing yet: look again in a day, not every hour
-		return "skipped", "no cell of a signed-catalog model has data in the last 30 days; nothing was sent"
+		return "skipped", "no cell of a signed-catalog model has data since the last share; nothing was sent"
 	}
 	now := d.nowTime()
 	if ok, why := d.claimShare(ctx, now); !ok {
@@ -282,11 +342,12 @@ func (d *Daemon) shareNow(ctx context.Context) (action, reason string) {
 		d.log.Info("ratings: share not sent; tried again in a day", "url", url, "err", err)
 		return "skipped", "the collector could not take it (" + err.Error() + "); tried again in a day"
 	}
-	d.log.Info("ratings: shared the week's rating evidence", "url", url, "cells", n)
+	d.recordShareSent(ctx, now)
+	d.log.Info("ratings: shared the day's rating evidence", "url", url, "cells", n)
 	return "posted", ""
 }
 
-// ratingsShareLoop sends the week's share when it is due: silent apart from a log line, whatever the collector does.
+// ratingsShareLoop sends the day's share when it is due: silent apart from a log line, whatever the collector does.
 func (d *Daemon) ratingsShareLoop(ctx context.Context) {
 	select {
 	case <-ctx.Done():
@@ -315,7 +376,7 @@ func shareDue(next string, now time.Time) bool {
 	return err != nil || now.Unix() >= n
 }
 
-// ShareRatings shows the exact payload a share sends, or with send sends it now (within the weekly budget).
+// ShareRatings shows the exact payload a share sends, or with send sends it now (within the daily budget).
 func (d *Daemon) ShareRatings(ctx context.Context, req *connect.Request[v1.ShareRatingsRequest]) (*connect.Response[v1.ShareRatingsResponse], error) {
 	r := d.store.Read(ctx)
 	if err := d.ratingsCaller(ctx, r); err != nil {
@@ -340,6 +401,6 @@ func (d *Daemon) ShareRatings(ctx context.Context, req *connect.Request[v1.Share
 			next = "the next is due after " + time.Unix(n, 0).Local().Format("2006-01-02 15:04")
 		}
 	}
-	resp.Reason = "nothing was sent now; this is what the weekly share sends (" + next + ")"
+	resp.Reason = "nothing was sent now; this is what the next share sends (" + next + ")"
 	return connect.NewResponse(resp), nil
 }

@@ -335,9 +335,11 @@ func (d *Daemon) queueRelayStep(ctx context.Context, actor *v1.Actor, m *v1.AskR
 			until = cap
 		}
 	}
+	prFiles, prLines := prSizeAtStart(ctx, top, pr)
 	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
 		Kind: v1.AskKind_ASK_KIND_REVIEW, Author: d.askAuthorSnap(ctx, actor, pr.URL), Status: v1.AskStatus_ASK_STATUS_OPEN, Pr: pr.URL, PrNumber: pr.Number, Repo: top,
 		Head: pr.Head, Since: job.since, Size: cm.Size, Tier: cm.Tier, Body: body, Collected: true, Round: int32(done + 1),
+		PrFiles: prFiles, PrLines: prLines,
 		AnswersPath: d.answersPath(actor.RunId, pr.Number, now), CreatedAt: timestamppb.New(now), Deadline: timestamppb.New(until),
 		RelayStep: int32(job.step), RelayOf: job.of}
 	return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {

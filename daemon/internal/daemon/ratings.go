@@ -19,43 +19,80 @@ import (
 )
 
 // Ratings (`mesh ratings`): whether a model the catalog rates is rated too high or too low for the jobs it gets, from
-// what the mesh already records, never from a test call. Each cell is one model of one CLI at one job and level:
+// what the mesh already records, never from a test call. Each cell is one model version of one CLI at one job and
+// level:
 //
-//   - as an author, the review rounds of its PRs (findings agreed or useful, the agreed blocking ones, fix rounds),
-//     credited to the model the worker ran when the round started (`Ask.author`);
-//   - as a reviewer, the verdicts on its findings (the share agreed or useful);
+//   - as an author, the review rounds of its PRs, credited to the model and version the worker ran when the round
+//     started (`Ask.author`, `Ask.pr_lines`): serious (agreed blocking) findings against the pooled expected for
+//     PRs of the same size band (up to 100, 300, 800, more lines);
+//   - as a reviewer, the verdicts on its findings: serious findings against the pooled expected for reviews of
+//     PRs of the same size band. The share agreed is not used: most verdicts are the PR author's own;
 //   - incidents: a lead or the user moved the agent to a model rated higher for its job, the agent reported `failed`,
 //     its PR was closed unmerged, or a lead or the user overruled the author's decline of a blocking finding;
 //   - guidance, as a worker (ratings_guidance.go): the help it needed per task, and the lead's notes on it. Shown
 //     beside the call, never part of it.
 //
-// A cell is compared with the same job and level's other models on this host (their median, the cell's own value
-// shrunk toward it by its size, as speed.go does for busy time), because jobs differ in difficulty and the level
-// stands in for it. Routing only sends a model the jobs it is rated for, so a model rated too low never shows here:
-// that needs a paired calibration (ORCHESTRATE.md, "Ratings"). The calls are advice for the lead; nothing here
+// A cell is named `too high` or `too low` only on strong evidence (at least 20 known-size PRs or reviews from at
+// least 5 workers, at least 1.5x (builder) or at most 1/1.5 (reviewer) the expected serious findings, and at
+// least 1.2x / at most 1/1.2 in both halves of the window; a builder also needs at least 2 direct failures from
+// different workers). A `too low` builder is named only on work picked above its rating and over 300 lines, and
+// is a re-grading note only. Unknown-size work is shown but not judged. Routing only sends a model the jobs it
+// is rated for, so a model rated too low rarely shows here. The calls are advice for the lead; nothing here
 // changes a rating.
 const (
 	ratingsDefaultWindow = 30 * 24 * time.Hour
-	ratingsMinN          = 10   // PRs or reviews a cell needs before it is compared with its peers
-	ratingsMinPeer       = 5    // what a peer needs to count toward the median
-	ratingsShrink        = 5    // weight, in PRs or reviews, of the peers' median a cell is pulled toward
-	ratingsBlockRatio    = 1.5  // blocking per PR this many times the peers' (and ratingsBlockMargin apart) is a call
-	ratingsBlockMargin   = 0.5  // in agreed blocking findings per PR
-	ratingsShareMargin   = 0.15 // in the share of a reviewer's findings agreed
-	ratingsLookMin       = 2    // incidents that make a cell worth reading, when they are at least ratingsLookShare
-	ratingsLookShare     = 0.2  // of its PRs (counted as at least ratingsMinN)
+	ratingsMinN          = 20  // known-size PRs or reviews a cell needs before it can be named
+	ratingsMinWorkers    = 5   // distinct workers a named cell needs
+	ratingsRatioHigh     = 1.5 // builder serious findings, times the expected, to name it too high
+	ratingsRatioHalf     = 1.2 // the same, required in both halves of the window
+	ratingsDirectMin     = 2   // direct failures from different workers a too-high builder also needs
+	// Guidance only (ratings_guidance.go): peers need this many tasks, and a cell's guided value is shrunk
+	// toward their median by this weight.
+	ratingsMinPeer = 5
+	ratingsShrink  = 5
+	// Guidance only: a cell stands out at this many times its peers' guided value, this far apart.
+	ratingsBlockRatio  = 1.5
+	ratingsBlockMargin = 0.5
 	// How far before the window the event log is read to learn which model each agent ran when the window opened: an
 	// up-switch whose earlier model is not known from it is not counted.
 	ratingsModelLookback = 14 * 24 * time.Hour
 )
 
 const (
-	ratingKeep   = "keep"
-	ratingFew    = "too few"
-	ratingLook   = "look"
-	ratingWorse  = "worse than peers"
-	ratingBetter = "better than peers"
+	ratingKeep    = "keep"
+	ratingFew     = "too few"
+	ratingTooHigh = "too high"
+	ratingTooLow  = "too low"
 )
+
+// sizeBand is a PR's size band by changed lines: up to 100, 300, 800, more. -1 when the size was not measured.
+func sizeBand(lines int32) int {
+	switch {
+	case lines <= 0:
+		return -1
+	case lines <= 100:
+		return 0
+	case lines <= 300:
+		return 1
+	case lines <= 800:
+		return 2
+	default:
+		return 3
+	}
+}
+
+func levelRank(s string) int {
+	switch s {
+	case "light":
+		return 1
+	case "mid":
+		return 2
+	case "strong":
+		return 3
+	default:
+		return 0
+	}
+}
 
 // askAuthorSnap is the author of the PR a review ask is about, as it runs now: the caller when it is a worker,
 // else the worker of the caller's run that owns the PR. nil when none is known.
@@ -73,7 +110,7 @@ func (d *Daemon) askAuthorSnap(ctx context.Context, actor *v1.Actor, prURL strin
 		return nil
 	}
 	return &v1.AskAuthor{AgentId: a.Id, Kind: a.Kind, Model: agentModel(a), Effort: a.Effort,
-		Job: string(agentCatKind(a)), Level: agentLevel(a)}
+		Job: string(agentCatKind(a)), Level: agentLevel(a), Version: a.ObservedModel}
 }
 
 // authorAsRan is the author agent with the CLI, model, effort and level its round's ask recorded, so a worker
@@ -139,11 +176,29 @@ var ratingsInfraFailRE = regexp.MustCompile(`(?i)rate[-_ ]?limit|usage limit|too
 	`\blog(?:ged)?[- ]?(?:in|out)\b|login|unauthori[sz]ed|authenticat|credential|token (?:expired|invalid)|permission denied|` +
 	`not installed|command not found|\bcli\b|tool (?:error|failed|unavailable)|sandbox|network|connection (?:refused|reset)|timed out|gh auth`)
 
-type ratingKey struct{ cli, model, job, level string }
+type ratingKey struct{ cli, model, job, level, version string }
+
+type prDetail struct {
+	lines    int32
+	blocking int64
+	at       time.Time
+	authorID string
+}
+
+type reviewDetail struct {
+	band     int
+	blocking int64
+	at       time.Time
+	reviewer string
+}
 
 type ratingAcc struct {
-	cell *v1.RatingCell
-	prs  map[string]bool
+	cell    *v1.RatingCell
+	prs     map[string]bool
+	detail  map[string]*prDetail
+	workers map[string]bool
+	direct  map[string]bool
+	rev     []reviewDetail
 }
 
 type ratingWalk struct {
@@ -155,13 +210,41 @@ func (w *ratingWalk) acc(k ratingKey) *ratingAcc {
 	if a := w.cells[k]; a != nil {
 		return a
 	}
-	c := &v1.RatingCell{Cli: k.cli, Model: k.model, Job: k.job, Level: k.level, CatalogModel: catalogKeyOf(w.cat, k.cli, k.model)}
+	c := &v1.RatingCell{Cli: k.cli, Model: k.model, Job: k.job, Level: k.level, Version: k.version, CatalogModel: catalogKeyOf(w.cat, k.cli, k.model)}
 	if lvl, rated := ratingOf(w.cat, k.cli, k.model, routing.Kind(k.job)); rated {
 		c.Rating = lvl.String()
 	}
-	a := &ratingAcc{cell: c, prs: map[string]bool{}}
+	a := &ratingAcc{cell: c, prs: map[string]bool{}, detail: map[string]*prDetail{}, workers: map[string]bool{}, direct: map[string]bool{}}
 	w.cells[k] = a
 	return a
+}
+
+// accResolved is acc for events and guidance, which carry no version: when exactly one versioned cell for the
+// same model, job and level already exists (from the asks), the event counts under it; else under the
+// unversioned cell.
+func (w *ratingWalk) accResolved(k ratingKey) *ratingAcc {
+	if k.version != "" {
+		return w.acc(k)
+	}
+	var found *ratingAcc
+	for kk, a := range w.cells {
+		if kk.version != "" && kk.cli == k.cli && kk.model == k.model && kk.job == k.job && kk.level == k.level {
+			if found != nil {
+				return w.acc(k)
+			}
+			found = a
+		}
+	}
+	if found != nil {
+		return found
+	}
+	return w.acc(k)
+}
+
+func (w *ratingWalk) markDirect(k ratingKey, agentID string) {
+	if agentID != "" {
+		w.accResolved(k).direct[agentID] = true
+	}
 }
 
 func agentRatingKey(a *v1.Agent, model string) ratingKey {
@@ -170,7 +253,7 @@ func agentRatingKey(a *v1.Agent, model string) ratingKey {
 
 // incident records one case behind a cell's counts, worth n of its kind (an overruled verdict counts each finding).
 func (w *ratingWalk) incident(k ratingKey, inc *v1.RatingIncident, n int64) {
-	c := w.acc(k).cell
+	c := w.accResolved(k).cell
 	switch inc.What {
 	case "up-switch":
 		c.UpSwitches += n
@@ -237,10 +320,13 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			if v.Kind == "" {
 				continue
 			}
-			c := w.acc(ratingKey{cli: v.Kind, model: v.Model, job: string(routing.Review), level: v.Tier}).cell
+			acc := w.acc(ratingKey{cli: v.Kind, model: v.Model, job: string(routing.Review), level: v.Tier, version: v.Version})
+			c := acc.cell
 			c.Reviews++
 			c.ReviewFindings += int64(v.Agree + v.Other + v.Disagree)
 			c.ReviewAgreed += int64(v.Agree + v.Other)
+			acc.workers[v.Reviewer] = true
+			acc.rev = append(acc.rev, reviewDetail{band: sizeBand(ask.PrLines), blocking: int64(v.Blocking), at: ask.CreatedAt.AsTime(), reviewer: v.Reviewer})
 		}
 		pk := reviewPRKey(ask.Repo, ask.Pr, ask.PrNumber)
 		if ask.Security || pk == "" {
@@ -255,7 +341,7 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 		}
 		key := agentRatingKey(author, agentModel(author))
 		if s := ask.Author; s != nil && s.AgentId == author.Id && s.Kind != "" {
-			key = ratingKey{cli: s.Kind, model: s.Model, job: s.Job, level: s.Level}
+			key = ratingKey{cli: s.Kind, model: s.Model, job: s.Job, level: s.Level, version: s.Version}
 		}
 		acc := w.acc(key)
 		c := acc.cell
@@ -263,6 +349,19 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			lastRounds[store.PRKey(ask.Pr)] = lastRound{at: ask.CreatedAt.AsTime(), key: key, run: ask.RunId, author: author.Name}
 		}
 		acc.prs[pk] = true
+		acc.workers[author.Id] = true
+		var askBlocking int64
+		for _, v := range ask.Verdicts {
+			askBlocking += int64(v.Blocking)
+		}
+		if d, ok := acc.detail[pk]; ok {
+			d.blocking += askBlocking
+			if d.lines == 0 && ask.PrLines > 0 {
+				d.lines = ask.PrLines
+			}
+		} else {
+			acc.detail[pk] = &prDetail{lines: ask.PrLines, blocking: askBlocking, at: ask.CreatedAt.AsTime(), authorID: author.Id}
+		}
 		if ask.RelayStep == 0 {
 			c.Rounds++
 		}
@@ -322,6 +421,7 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			}
 			w.incident(agentRatingKey(a, old), &v1.RatingIncident{At: ev.Time, What: "up-switch", RunId: a.RunId,
 				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace("to "+ro.Model+": "+ro.Reason)), 200)}, 1)
+			w.markDirect(agentRatingKey(a, old), a.Id)
 		case *v1.Event_MessageSent:
 			m := p.MessageSent.GetMessage()
 			if m.GetType() != v1.MessageType_MESSAGE_TYPE_FAILED || ev.Time == nil || !in(ev.Time.AsTime()) {
@@ -337,6 +437,7 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			}
 			w.incident(agentRatingKey(a, model), &v1.RatingIncident{At: ev.Time, What: "failed", RunId: a.RunId,
 				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace(m.Body)), 200)}, 1)
+			w.markDirect(agentRatingKey(a, model), a.Id)
 		}
 	})
 	if err != nil {
@@ -364,6 +465,7 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 		}
 	}
 
+	finalizeRatingCells(w, since, until)
 	out := make([]*v1.RatingCell, 0, len(w.cells))
 	for _, a := range w.cells {
 		a.cell.Prs = int64(len(a.prs))
@@ -374,81 +476,200 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 }
 
 func (a *ratingAcc) key() ratingKey {
-	return ratingKey{cli: a.cell.Cli, model: a.cell.Model, job: a.cell.Job, level: a.cell.Level}
+	return ratingKey{cli: a.cell.Cli, model: a.cell.Model, job: a.cell.Job, level: a.cell.Level, version: a.cell.Version}
 }
 
-// isWorker is a change worker of the host's own (a peer's asker, a reviewer or a remote mirror is not one).
-func isWorker(a *v1.Agent) bool {
-	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && !a.Peer && a.HostId == "" && !a.Bridge
-}
-
-// ratingMeasure is what a cell is compared by, and over how many: a review cell by the share of its findings agreed
-// (higher is better), any other by agreed blocking findings per PR (lower is better). ok is false with nothing to
-// measure.
-func ratingMeasure(c *v1.RatingCell) (value float64, n int64, higherBetter, ok bool) {
-	if c.Job == string(routing.Review) {
-		if c.ReviewFindings == 0 {
-			return 0, c.Reviews, true, false
+// finalizeRatingCells pools the expected serious findings per size band, then sets each cell's expected, serious,
+// value (serious against expected, 1 is average) and call under the strong-evidence thresholds.
+func finalizeRatingCells(w *ratingWalk, since, until time.Time) {
+	type pool struct {
+		serious int64
+		n       int64
+	}
+	authorPool := map[int]*pool{}
+	reviewerPool := map[int]*pool{}
+	for _, a := range w.cells {
+		if a.cell.Job == string(routing.Review) {
+			for _, rd := range a.rev {
+				if rd.band < 0 {
+					continue
+				}
+				p := reviewerPool[rd.band]
+				if p == nil {
+					p = &pool{}
+					reviewerPool[rd.band] = p
+				}
+				p.serious += rd.blocking
+				p.n++
+			}
+			continue
 		}
-		return float64(c.ReviewAgreed) / float64(c.ReviewFindings), c.Reviews, true, true
+		for _, d := range a.detail {
+			b := sizeBand(d.lines)
+			if b < 0 {
+				continue
+			}
+			p := authorPool[b]
+			if p == nil {
+				p = &pool{}
+				authorPool[b] = p
+			}
+			p.serious += d.blocking
+			p.n++
+		}
 	}
-	if c.Prs == 0 {
-		return 0, 0, false, false
+	avg := func(pools map[int]*pool, b int) float64 {
+		if p := pools[b]; p != nil && p.n > 0 {
+			return float64(p.serious) / float64(p.n)
+		}
+		return 0
 	}
-	return float64(c.Blocking) / float64(c.Prs), c.Prs, false, true
+	mid := since.Add(until.Sub(since) / 2)
+	ratio := func(obs, exp float64) float64 {
+		if exp <= 0 {
+			return 0
+		}
+		return obs / exp
+	}
+	for _, a := range w.cells {
+		c := a.cell
+		c.Workers = int64(len(a.workers))
+		// Size-band counts for the shared evidence (unknown sizes left out).
+		if c.Job == string(routing.Review) {
+			counts, serious := make([]int64, 4), make([]int64, 4)
+			for _, rd := range a.rev {
+				if rd.band >= 0 {
+					counts[rd.band]++
+					serious[rd.band] += rd.blocking
+				}
+			}
+			c.ReviewerBands = &v1.RatingBands{Counts: counts, Serious: serious}
+		} else {
+			counts, serious := make([]int64, 4), make([]int64, 4)
+			for _, d := range a.detail {
+				if b := sizeBand(d.lines); b >= 0 {
+					counts[b]++
+					serious[b] += d.blocking
+				}
+			}
+			c.AuthorBands = &v1.RatingBands{Counts: counts, Serious: serious}
+		}
+		if c.Job == string(routing.Review) {
+			var obs, exp float64
+			var obs0, exp0, obs1, exp1 float64
+			known := 0
+			for _, rd := range a.rev {
+				if rd.band < 0 {
+					continue
+				}
+				known++
+				e := avg(reviewerPool, rd.band)
+				obs += float64(rd.blocking)
+				exp += e
+				if rd.at.Before(mid) {
+					obs0 += float64(rd.blocking)
+					exp0 += e
+				} else {
+					obs1 += float64(rd.blocking)
+					exp1 += e
+				}
+			}
+			c.KnownSizePrs = int64(known)
+			c.Serious = int64(obs)
+			c.Expected = exp
+			if exp > 0 {
+				c.Value = ratio(obs, exp)
+			}
+			switch {
+			case known < ratingsMinN || len(a.workers) < ratingsMinWorkers || exp <= 0:
+				c.Call = ratingFew
+			case c.Value <= 1/ratingsRatioHigh && ratio(obs0, exp0) <= 1/ratingsRatioHalf && ratio(obs1, exp1) <= 1/ratingsRatioHalf && exp0 > 0 && exp1 > 0:
+				c.Call = ratingTooHigh
+			default:
+				c.Call = ratingKeep
+			}
+			continue
+		}
+		var obs, exp float64
+		var obs0, exp0, obs1, exp1 float64
+		known := 0
+		for _, d := range a.detail {
+			b := sizeBand(d.lines)
+			if b < 0 {
+				continue
+			}
+			known++
+			e := avg(authorPool, b)
+			obs += float64(d.blocking)
+			exp += e
+			if d.at.Before(mid) {
+				obs0 += float64(d.blocking)
+				exp0 += e
+			} else {
+				obs1 += float64(d.blocking)
+				exp1 += e
+			}
+		}
+		c.KnownSizePrs = int64(known)
+		c.Serious = int64(obs)
+		c.Expected = exp
+		if exp > 0 {
+			c.Value = ratio(obs, exp)
+		}
+		aboveRating := levelRank(c.Level) > levelRank(c.Rating) && c.Rating != ""
+		// Too-low counts only work over 300 lines, picked above the rating.
+		var loObs, loExp, loObs0, loExp0, loObs1, loExp1 float64
+		loKnown := 0
+		if aboveRating {
+			for _, d := range a.detail {
+				if d.lines <= 300 {
+					continue
+				}
+				loKnown++
+				e := avg(authorPool, sizeBand(d.lines))
+				loObs += float64(d.blocking)
+				loExp += e
+				if d.at.Before(mid) {
+					loObs0 += float64(d.blocking)
+					loExp0 += e
+				} else {
+					loObs1 += float64(d.blocking)
+					loExp1 += e
+				}
+			}
+		}
+		switch {
+		case known < ratingsMinN || len(a.workers) < ratingsMinWorkers || exp <= 0:
+			c.Call = ratingFew
+		case c.Value >= ratingsRatioHigh && ratio(obs0, exp0) >= ratingsRatioHalf && ratio(obs1, exp1) >= ratingsRatioHalf && exp0 > 0 && exp1 > 0 && len(a.direct) >= ratingsDirectMin:
+			c.Call = ratingTooHigh
+		case aboveRating && loKnown >= ratingsMinN && loExp > 0 && loExp0 > 0 && loExp1 > 0 &&
+			ratio(loObs, loExp) <= 1/ratingsRatioHigh && ratio(loObs0, loExp0) <= 1/ratingsRatioHalf && ratio(loObs1, loExp1) <= 1/ratingsRatioHalf:
+			c.Call = ratingTooLow
+		default:
+			c.Call = ratingKeep
+		}
+	}
 }
 
-// rateCells sets each cell's value, peer median and call, and its guidance (rateGuided).
+// rateCells sets each cell's peer median (other models of the same job and level, by value), its guidance
+// (rateGuided), and sorts the cells.
 func rateCells(cells []*v1.RatingCell) {
 	rateGuided(cells)
 	type group struct{ job, level string }
 	peers := map[group][]*v1.RatingCell{}
 	for _, c := range cells {
-		g := group{c.Job, c.Level}
-		peers[g] = append(peers[g], c)
+		peers[group{c.Job, c.Level}] = append(peers[group{c.Job, c.Level}], c)
 	}
 	for _, c := range cells {
-		value, n, higher, ok := ratingMeasure(c)
 		var others []float64
 		for _, p := range peers[group{c.Job, c.Level}] {
-			if p == c {
-				continue
-			}
-			if pv, pn, _, pok := ratingMeasure(p); pok && pn >= ratingsMinPeer {
-				others = append(others, pv)
+			if p != c && p.Expected > 0 {
+				others = append(others, p.Value)
 			}
 		}
 		if len(others) > 0 {
 			c.Peer, c.HasPeer = median(others), true
-		}
-		if ok {
-			c.Value = value
-			if c.HasPeer {
-				c.Value = (float64(n)*value + ratingsShrink*c.Peer) / (float64(n) + ratingsShrink)
-			}
-		}
-		incidents := c.UpSwitches + c.Failed + c.ClosedUnmerged + c.Overruled
-		base := n
-		if base < ratingsMinN {
-			base = ratingsMinN
-		}
-		switch {
-		case incidents >= ratingsLookMin && float64(incidents) >= ratingsLookShare*float64(base):
-			c.Call = ratingLook
-		case !ok || n < ratingsMinN:
-			c.Call = ratingFew
-		case !c.HasPeer:
-			c.Call = ratingKeep
-		case higher && c.Value <= c.Peer-ratingsShareMargin:
-			c.Call = ratingWorse
-		case higher && c.Value >= c.Peer+ratingsShareMargin:
-			c.Call = ratingBetter
-		case !higher && c.Value >= c.Peer*ratingsBlockRatio && c.Value-c.Peer >= ratingsBlockMargin:
-			c.Call = ratingWorse
-		case !higher && c.Peer >= c.Value*ratingsBlockRatio && c.Peer-c.Value >= ratingsBlockMargin:
-			c.Call = ratingBetter
-		default:
-			c.Call = ratingKeep
 		}
 		sort.Slice(c.Incidents, func(i, j int) bool { return c.Incidents[i].At.AsTime().Before(c.Incidents[j].At.AsTime()) })
 	}
@@ -460,16 +681,26 @@ func rateCells(cells []*v1.RatingCell) {
 		if a.Level != b.Level {
 			return a.Level < b.Level
 		}
-		_, an, _, _ := ratingMeasure(a)
-		_, bn, _, _ := ratingMeasure(b)
+		an, bn := a.KnownSizePrs, b.KnownSizePrs
+		if a.Job == string(routing.Review) {
+			an, bn = a.Reviews, b.Reviews
+		}
 		if an != bn {
 			return an > bn
 		}
 		if a.Cli != b.Cli {
 			return a.Cli < b.Cli
 		}
-		return a.Model < b.Model
+		if a.Model != b.Model {
+			return a.Model < b.Model
+		}
+		return a.Version < b.Version
 	})
+}
+
+// isWorker is a change worker of the host's own (a peer's asker, a reviewer or a remote mirror is not one).
+func isWorker(a *v1.Agent) bool {
+	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && !a.Peer && a.HostId == "" && !a.Bridge
 }
 
 func median(v []float64) float64 {
@@ -541,8 +772,8 @@ func (d *Daemon) GetRatings(ctx context.Context, req *connect.Request[v1.GetRati
 		resp.Notes = append(resp.Notes, fmt.Sprintf("%d cells with nothing to act on are hidden (--all shows them)", hidden))
 	}
 	resp.Notes = append(resp.Notes,
-		fmt.Sprintf("compared with the same job and level's other models (median of those with %d or more); a call needs %d PRs or reviews; values are shrunk toward the median by %d", ratingsMinPeer, ratingsMinN, ratingsShrink),
-		"author cells: agreed blocking findings per PR (lower is better); review cells: share of findings agreed (higher is better); most verdicts are the PR author's own, so agreement leans generous",
+		fmt.Sprintf("value is serious findings against the pooled expected for the same size band (1 is average); a cell is named only with %d known-size PRs or reviews from %d workers, at least %.1fx (or at most 1/%.1f) the expected in both halves, and a builder also at least %d direct failures from different workers; `too low` for a builder counts only work over 300 lines picked above its rating", ratingsMinN, ratingsMinWorkers, ratingsRatioHigh, ratingsRatioHigh, ratingsDirectMin),
+		"cells are split by model version when the CLI reports one; unknown-size work is shown but not judged; review cells count serious findings, not the share agreed (most verdicts are the PR author's own)",
 		"a model rated too low gets no work and never shows here: settle that with a paired calibration (ORCHESTRATE.md, \"Ratings\")",
 		"reviewer recall (bugs a review missed) is not measured",
 		"guided: the lead's or user's answers, infos and queued prompts plus work sent back (a plan replaced before approval, a task sent with --redo), per task; a task after a done without --redo is a follow-up (advice beside the call, never part of it; a hard task needs more help whatever the model); notes are the lead's (`mesh ratings-note`)")

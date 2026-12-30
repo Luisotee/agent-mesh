@@ -2427,6 +2427,10 @@ pub struct Verdict {
     /// decline is overruled (`mesh cost`).
     #[prost(int32, tag = "14")]
     pub author_declined_blocking: i32,
+    /// The exact model version the reviewer ran on, as its CLI reported it (`Agent.observed_model`), when known:
+    /// `mesh ratings` keeps versions apart. Empty when the CLI does not report one.
+    #[prost(string, tag = "15")]
+    pub version: ::prost::alloc::string::String,
 }
 /// Ask is the record of one `mesh ask` that started or reached agents.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -2520,6 +2524,13 @@ pub struct Ask {
     /// known: those read the author agent's current fields.
     #[prost(message, optional, tag = "31")]
     pub author: ::core::option::Option<AskAuthor>,
+    /// The PR's diff size measured when the round started, while the PR was still open (files and changed lines,
+    /// `handSize`): `mesh ratings` compares findings against PRs of a similar size. Zeros when it could not be
+    /// measured then (an ask made before this was recorded, or the PR was not open).
+    #[prost(int32, tag = "32")]
+    pub pr_files: i32,
+    #[prost(int32, tag = "33")]
+    pub pr_lines: i32,
 }
 /// AskAuthor is the worker that wrote a reviewed PR, as it ran when the review started.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -2539,6 +2550,10 @@ pub struct AskAuthor {
     pub job: ::prost::alloc::string::String,
     #[prost(string, tag = "6")]
     pub level: ::prost::alloc::string::String,
+    /// The exact model version it ran on, as its CLI reported it (`Agent.observed_model`), when known: `mesh ratings`
+    /// keeps versions apart. Empty when the CLI does not report one.
+    #[prost(string, tag = "7")]
+    pub version: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct AskRequest {
@@ -6310,6 +6325,37 @@ pub struct RatingCell {
     pub has_guided_peer: bool,
     #[prost(string, repeated, tag = "31")]
     pub notes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The exact model version this cell's work ran on, as the CLI reported it ("" when none was recorded: the
+    /// cell then covers every version of the model). Cells are split by version when it is known.
+    #[prost(string, tag = "32")]
+    pub version: ::prost::alloc::string::String,
+    /// Known-size PRs (size measured at review start) and distinct workers, for author cells; reviews and distinct
+    /// workers for review cells. A call needs at least 20 of these and 5 workers.
+    #[prost(int64, tag = "33")]
+    pub known_size_prs: i64,
+    #[prost(int64, tag = "34")]
+    pub workers: i64,
+    /// Expected serious (agreed blocking) findings for this cell's work: pooled from all cells of the same size
+    /// band (up to 100, 300, 800, more lines). value is the cell's serious findings against it, in the same
+    /// units; expected is 0 when the cell has no known-size work to judge.
+    #[prost(double, tag = "35")]
+    pub expected: f64,
+    #[prost(int64, tag = "36")]
+    pub serious: i64,
+    /// Size-band counts, by changed lines (up to 100, 300, 800, more): known-size PRs (author cells) and
+    /// known-size reviews (review cells), with their serious findings. Used only by the shared evidence.
+    #[prost(message, optional, tag = "37")]
+    pub author_bands: ::core::option::Option<RatingBands>,
+    #[prost(message, optional, tag = "38")]
+    pub reviewer_bands: ::core::option::Option<RatingBands>,
+}
+/// RatingBands counts work per size band (index 0: up to 100 lines, 1: 300, 2: 800, 3: more).
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RatingBands {
+    #[prost(int64, repeated, tag = "1")]
+    pub counts: ::prost::alloc::vec::Vec<i64>,
+    #[prost(int64, repeated, tag = "2")]
+    pub serious: ::prost::alloc::vec::Vec<i64>,
 }
 /// RatingIncident is one case behind a cell's incident counts, for the lead to read.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -6340,15 +6386,15 @@ pub struct GetRatingsResponse {
     #[prost(string, repeated, tag = "3")]
     pub notes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
-/// Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts of the last 30
-/// days per signed-catalog model, CLI, job and level, sent anonymously (no credential, no host id) to `ratings.share_url`
-/// once a week by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
+/// Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts since the last
+/// successful send (at most 30 days) per signed-catalog model, CLI, job and level and model version, sent anonymously
+/// (no credential, no host id) to `ratings.share_url` once a day by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
 /// sends nothing and returns the exact payload.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ShareRatingsRequest {
     #[prost(message, optional, tag = "1")]
     pub meta: ::core::option::Option<RequestMeta>,
-    /// Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
+    /// Send it now, within the daily budget (one share a day, whoever sends it); without, a preview.
     #[prost(bool, tag = "3")]
     pub send: bool,
 }
@@ -6359,7 +6405,7 @@ pub struct ShareRatingsResponse {
     pub action: ::prost::alloc::string::String,
     #[prost(string, tag = "2")]
     pub reason: ::prost::alloc::string::String,
-    /// The exact payload (JSON) sent, or that the weekly share sends.
+    /// The exact payload (JSON) sent, or that the next share sends.
     #[prost(string, tag = "3")]
     pub text: ::prost::alloc::string::String,
     /// The collector it goes to (`ratings.share_url`).
