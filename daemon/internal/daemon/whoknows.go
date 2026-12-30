@@ -112,15 +112,11 @@ func (d *Daemon) whoKnowsMayRead(r store.Reader, actor *v1.Actor, caller *v1.Age
 			return false
 		}
 	}
-	if agent == nil {
+	// Workers' records only, searched or read by id: a root may use every connected service, and askers and reviewers have none to offer.
+	if agent == nil || agent.Role != v1.AgentRole_AGENT_ROLE_WORKER {
 		return false
 	}
-	// Agents that used connected services: left out across projects.
-	// Roots have connector access by default (even with empty Connectors) and reopen can clear the
-	// fields, so exclude roots and any agent with connector use recorded on it.
-	if agent.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-		return false
-	}
+	// Agents that used connected services are left out across projects; a reopen can clear the fields, so recorded use counts too.
 	if len(agent.Connectors) > 0 || agent.McpAll || len(agent.McpConnectors) > 0 {
 		return false
 	}
