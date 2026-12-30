@@ -1601,11 +1601,14 @@ func (d *Daemon) SetReserve(ctx context.Context, req *connect.Request[v1.SetRese
 
 // reserveAlertPass notifies the lead of any open run (not over_reserve) when a vendor window or active agy
 // model reaches its reserve (`quota_stop`, `quota_stop_weekly`) or its reviews-only line, deduped per run + alert
-// key + reset window. Each account's agents are read on that account's own meter, and the alert names it.
+// key + reset window. Each account's agents are read on that account's own meter, and the alert names it. Codex
+// (its app-server rate limits) and Grok Build (its weekly pool) are read the same way. Copilot has no window meter
+// to read (its usage is per-session tokens), so this pass tells nothing of a Copilot run's reserve.
 func (d *Daemon) reserveAlertPass(ctx context.Context) {
 	r := d.store.Read(ctx)
 	climits, alimits, golimits := d.reserveLimits(r, "claude"), d.reserveLimits(r, "agy"), d.reserveLimits(r, opencode.Kind)
-	if climits.off() && alimits.off() && golimits.off() {
+	xlimits, glimits := d.reserveLimits(r, codex.Kind), d.reserveLimits(r, cursor.Kind)
+	if climits.off() && alimits.off() && golimits.off() && xlimits.off() && glimits.off() {
 		return
 	}
 	runs, err := r.ListRuns(true)
@@ -1623,11 +1626,14 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 	}
 	leadsByRun := map[string]*v1.Agent{}
 	usedClaudeAccounts, usedAgyAccounts, usedGoAccounts := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	usedCodexAccounts, usedGrokAccounts := map[string]bool{}, map[string]bool{}
 	// The models of a run's live agents, per account; true when an agent that is not a reviewer is on it (a model
 	// only reviewers use is never held back from them by the reviews-only line, so it is not told of it).
 	activeClaudeModels := map[string]map[string]map[string]bool{}     // run -> account -> model -> non-reviewer
 	activeAgyModels := map[string]map[string]map[agyResolveKey]bool{} // run -> account -> model/effort -> non-reviewer
 	activeGo := map[string]map[string]bool{}                          // run -> Go key account
+	activeCodex := map[string]map[string]bool{}                       // run -> Codex account
+	activeGrok := map[string]map[string]bool{}                        // run -> Grok Build account
 	for _, a := range agents {
 		if stopped(a) {
 			continue
@@ -1670,6 +1676,18 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 				activeAgyModels[a.RunId][a.Account][k] = activeAgyModels[a.RunId][a.Account][k] || !isReviewer(a)
 				usedAgyAccounts[a.Account] = true
 			}
+		case codex.Kind:
+			if activeCodex[a.RunId] == nil {
+				activeCodex[a.RunId] = map[string]bool{}
+			}
+			activeCodex[a.RunId][a.Account] = true
+			usedCodexAccounts[a.Account] = true
+		case cursor.Kind:
+			if activeGrok[a.RunId] == nil {
+				activeGrok[a.RunId] = map[string]bool{}
+			}
+			activeGrok[a.RunId][a.Account] = true
+			usedGrokAccounts[a.Account] = true
 		}
 	}
 
@@ -1682,6 +1700,12 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 	}
 	for account := range usedGoAccounts {
 		d.goUsage(ctx, account, true, false)
+	}
+	for account := range usedCodexAccounts {
+		d.codexRateLimits(ctx, account, false) // cached ten minutes, with a failure backoff: a live reading is what an alert needs
+	}
+	for account := range usedGrokAccounts {
+		d.grokRateLimits(ctx, account, false)
 	}
 
 	now := d.now()
@@ -1816,6 +1840,62 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 						key += ":acct:" + account
 					}
 					alerts = append(alerts, alertItem{key: key, expiresAt: expiresAt, body: body})
+				}
+			}
+		}
+		if accounts := activeCodex[run.Id]; len(accounts) > 0 && !xlimits.off() {
+			for account := range accounts {
+				if hit := d.codexAtReserve(ctx, account, xlimits, false, false); hit != nil {
+					who := ""
+					if account != "" {
+						who = " (account " + accountLabel(r, codex.Kind, account) + ")"
+					}
+					rt, hasReset := parseClaudeReset(hit.resets)
+					dedupeKey, expiresAt := formatAlertResetKey("codex:"+hit.label, hit.resets, rt, hasReset, now)
+					if account != "" {
+						dedupeKey += ":acct:" + account
+					}
+					if min := now.Add(reserveAlertCooldown); expiresAt.Before(min) {
+						expiresAt = min
+					}
+					resetPart := ""
+					if hit.resets != "" {
+						resetPart = ", resets " + hit.resets
+					}
+					body := fmt.Sprintf("[mesh alert reserve codex-%s] codex %s%s is at %.0f%% (%s %.0f%%%s). "+
+						"New tasks on codex%s are held until reset or the run's lead runs `mesh reserve off`.",
+						strings.TrimSuffix(hit.label, " window"), hit.label, who, hit.used, stopKey(hit.weekly), hit.line, resetPart, who)
+					alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
+				}
+			}
+		}
+		if accounts := activeGrok[run.Id]; len(accounts) > 0 && !glimits.off() {
+			for account := range accounts {
+				if hit := d.grokAtReserve(ctx, account, glimits, false, false); hit != nil {
+					who := ""
+					if account != "" {
+						who = " (account " + accountLabel(r, cursor.Kind, account) + ")"
+					}
+					plan := hit.plan
+					if plan != "" {
+						plan += " "
+					}
+					rt, hasReset := parseClaudeReset(hit.resets)
+					dedupeKey, expiresAt := formatAlertResetKey("grok:weekly", hit.resets, rt, hasReset, now)
+					if account != "" {
+						dedupeKey += ":acct:" + account
+					}
+					if min := now.Add(reserveAlertCooldown); expiresAt.Before(min) {
+						expiresAt = min
+					}
+					resetPart := ""
+					if hit.resets != "" {
+						resetPart = ", resets " + hit.resets
+					}
+					body := fmt.Sprintf("[mesh alert reserve grok-weekly] grok build %sweekly pool%s is at %.0f%% (%s %.0f%%%s). "+
+						"New tasks on grok build%s are held until reset or the run's lead runs `mesh reserve off`.",
+						plan, who, hit.used, stopKey(true), hit.line, resetPart, who)
+					alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
 				}
 			}
 		}
