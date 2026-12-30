@@ -175,7 +175,7 @@ func overlapSafe(s string, max int) string {
 }
 
 // overlapNote is the info one worker gets about the other, and leadNote the quiet alert its lead gets.
-func overlapNote(self, other *v1.Agent, shared []string) (body, lead string) {
+func overlapNote(self, other *v1.Agent, shared []string, canAsk bool) (body, lead string) {
 	files := make([]string, len(shared))
 	for i, f := range shared {
 		files[i] = overlapSafe(f, 80)
@@ -194,8 +194,12 @@ func overlapNote(self, other *v1.Agent, shared []string) (body, lead string) {
 	if other.RunId != "" && other.Name != "" {
 		ref = other.RunId + "/" + other.Name
 	}
-	body = fmt.Sprintf("[mesh overlap %s] %s also changes: %s%s. Send it one message to settle who changes what and who goes first (`mesh send %s --type question`); don't wait on a reply.",
-		other.Id, who, strings.Join(files, ", "), more, ref)
+	action := fmt.Sprintf("Send it one message to settle who changes what and who goes first (`mesh send %s --type question`); don't wait on a reply.", ref)
+	if !canAsk {
+		action = "Coordinate through your lead (a cross-run question is not available here); don't wait on a reply."
+	}
+	body = fmt.Sprintf("[mesh overlap %s] %s also changes: %s%s. %s",
+		other.Id, who, strings.Join(files, ", "), more, action)
 	lead = fmt.Sprintf("%s and %s both change %s%s; each was sent a `[mesh overlap]` note to settle order.",
 		overlapSafe(self.Name, 80), otherName, strings.Join(files, ", "), more)
 	return body, lead
@@ -220,11 +224,26 @@ func overlapTold(r store.Reader, selfID string, task *v1.Message, otherID string
 	return false, nil
 }
 
+func (d *Daemon) overlapCanAsk(r store.Reader, self, other *v1.Agent) bool {
+	if self == nil || other == nil {
+		return false
+	}
+	if self.RunId == other.RunId {
+		return true
+	}
+	if !d.settingBool(r, "delivery.cross_run_questions") {
+		return false
+	}
+	if d.freeAgent(self) && (!d.trainingAcceptAll(r) || d.freeModelsOff(r, other.Repo) != "") {
+		return false
+	}
+	return true
+}
+
 // sendOverlapNote stores one overlap note for self (unless it already has one about other since its current task) and
 // its lead's quiet alert, and tells the note in the agent's running turn through the busy channel (never by typing,
 // so no tool call is cut), ringing at its next prompt otherwise. The note is peer data, not an instruction.
 func (d *Daemon) sendOverlapNote(ctx context.Context, self, other *v1.Agent, shared []string) {
-	body, leadText := overlapNote(self, other, shared)
 	mu := d.agentLock(self.Id)
 	mu.Lock()
 	var stored, told *v1.Message
@@ -240,6 +259,7 @@ func (d *Daemon) sendOverlapNote(ctx context.Context, self, other *v1.Agent, sha
 		if cur.Role != v1.AgentRole_AGENT_ROLE_WORKER || stopped(cur) || stopped(otherCur) {
 			return nil
 		}
+		body, leadText := overlapNote(cur, otherCur, shared, d.overlapCanAsk(tx.Reader, cur, otherCur))
 		task, _, err := currentTask(tx.Reader, cur)
 		if err != nil {
 			return err
