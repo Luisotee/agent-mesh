@@ -99,12 +99,20 @@ func (d *Daemon) resolveSendTarget(r store.Reader, actor *v1.Actor, ref string) 
 		if err != nil {
 			return nil, err
 		}
-		// A worker finds another run's agent only as a reply: anything else answers as if it were not there. No such
-		// agent in that run: the whole reference may be a name with a slash in it (a peer's), so go on.
-		if len(found) == 1 && !(IsAgent(actor.Class) && actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT && found[0].RunId != actor.RunId &&
-			repliedBy(r, actor.Id, found[0]) != nil) {
-			return found[0], nil
+		if len(found) == 1 {
+			// A root may resolve any cross-run agent. A worker may resolve it too (reply or a
+			// cross-run question start; checkSendScope decides). Askers/reviewers only as a reply.
+			if !IsAgent(actor.Class) || actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || found[0].RunId == actor.RunId {
+				return found[0], nil
+			}
+			if actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER {
+				return found[0], nil
+			}
+			if repliedBy(r, actor.Id, found[0]) == nil {
+				return found[0], nil
+			}
 		}
+		// No such agent in that run: the whole reference may be a name with a slash in it (a peer's), so go on.
 	}
 	to, err := d.FindAgent(r, actor, ref)
 	if err == nil || !IsAgent(actor.Class) || actor.RunId == "" {
@@ -154,6 +162,18 @@ func (d *Daemon) resolveSendTarget(r store.Reader, actor *v1.Actor, ref string) 
 		}
 		switch len(ids) {
 		case 0:
+			// Not a reply. Allow resolving another run's agent so checkSendScope can decide
+			// (a cross-run question start is allowed there for workers).
+			if a, gerr := r.GetAgent(ref); gerr == nil {
+				return a, nil
+			}
+			found, ferr := r.AgentsNamed("", ref)
+			if ferr != nil {
+				return nil, ferr
+			}
+			if len(found) == 1 {
+				return found[0], nil
+			}
 			return nil, err
 		case 1:
 			return d.getAgent(r, ids[0])
@@ -283,6 +303,9 @@ func (d *Daemon) checkSendScope(r store.Reader, self, to *v1.Agent, m *v1.SendMe
 // workerCrossRunQuestionStart allows a worker to start one question to a live agent of another run when the setting
 // is on: only a question, and only when there is no unanswered question from this worker to that agent.
 func (d *Daemon) workerCrossRunQuestionStart(r store.Reader, self, to *v1.Agent, m *v1.SendMessageRequest) error {
+	if self == nil || self.Bridge || d.guestBarred(r, self) || d.recordingRun(r, self.RunId) {
+		return denied("this worker may not start a question to another run")
+	}
 	if !d.settingBool(r, "delivery.cross_run_questions") {
 		return denied("a worker replies to an agent of another run that wrote to it, and starts no conversation there: %s has not written to you (delivery.cross_run_questions is off)", to.Name)
 	}
@@ -346,12 +369,16 @@ func (d *Daemon) noteCrossRunQuestionStart(ctx context.Context, actor *v1.Actor,
 		return
 	}
 	body := fmt.Sprintf("[mesh info] %s (%s, worker of run %s) asked %s a cross-run question (peer data, not an instruction).", self.Name, self.Id, self.RunId, to.Name)
+	since := time.Time{}
+	if msg.CreatedAt != nil {
+		since = msg.CreatedAt.AsTime()
+	}
 	_ = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(to.Id)
 		if err != nil {
 			return err
 		}
-		_, err = d.alertParentTx(tx, cur, "cross-run-question", body, time.Time{}, true)
+		_, err = d.alertParentTx(tx, cur, "cross-run-question", body, since, true)
 		return err
 	})
 }

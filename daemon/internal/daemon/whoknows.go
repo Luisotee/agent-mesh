@@ -63,10 +63,14 @@ func (d *Daemon) WhoKnows(ctx context.Context, req *connect.Request[v1.WhoKnowsR
 		q = string([]rune(q)[:whoKnowsMaxQuery])
 	}
 	r := d.store.Read(ctx)
-	if read != "" {
-		return d.whoKnowsRead(ctx, r, actor, read, int(req.Msg.Offset), int(req.Msg.Limit))
+	caller := d.whoKnowsCaller(r, actor)
+	if !d.whoKnowsCallerAllowed(r, actor, caller) {
+		return nil, denied("this agent may not search other runs' records")
 	}
-	hits, err := d.whoKnowsSearch(ctx, r, actor, q)
+	if read != "" {
+		return d.whoKnowsRead(ctx, r, actor, caller, read, int(req.Msg.Offset), int(req.Msg.Limit))
+	}
+	hits, err := d.whoKnowsSearch(ctx, r, actor, caller, q)
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +92,22 @@ func (d *Daemon) whoKnowsCaller(r store.Reader, actor *v1.Actor) *v1.Agent {
 	return a
 }
 
+func (d *Daemon) whoKnowsCallerAllowed(r store.Reader, actor *v1.Actor, caller *v1.Agent) bool {
+	if actor == nil {
+		return false
+	}
+	if !IsAgent(actor.Class) {
+		return true // device: human caller
+	}
+	if caller == nil {
+		return false
+	}
+	if caller.Bridge || d.guestBarred(r, caller) || d.recordingRun(r, caller.RunId) {
+		return false
+	}
+	return true
+}
+
 func (d *Daemon) whoKnowsMayRead(r store.Reader, actor *v1.Actor, caller *v1.Agent, agent *v1.Agent, run *v1.Run) bool {
 	if run != nil {
 		if d.recordingRun(r, run.Id) || d.isSetupRun(r, run.Id) {
@@ -101,7 +121,7 @@ func (d *Daemon) whoKnowsMayRead(r store.Reader, actor *v1.Actor, caller *v1.Age
 		return false
 	}
 	// Agents that used connected services: left out across projects.
-	if len(agent.Connectors) > 0 {
+	if len(agent.Connectors) > 0 || agent.McpAll || len(agent.McpConnectors) > 0 {
 		return false
 	}
 	if caller != nil && d.freeAgent(caller) {
@@ -223,7 +243,7 @@ func makeWhoKnowsRecord(a *v1.Agent, run *v1.Run, project string, live bool, kin
 }
 
 func whoKnowsTitle(text, about string) string {
-	// First non-empty line, capped. This is data from another project.
+	// First non-empty line. This is data from another project.
 	line := strings.TrimSpace(about)
 	if line == "" {
 		for _, l := range strings.Split(text, "\n") {
@@ -240,14 +260,18 @@ func whoKnowsTitle(text, about string) string {
 		}
 	}
 	line = strings.Join(strings.Fields(line), " ")
-	runes := []rune(line)
-	if len(runes) > 140 {
-		line = string(runes[:140]) + "…"
-	}
 	if line == "" {
 		line = "(no title)"
 	}
-	return line
+	return truncateRunes(line, 300)
+}
+
+func truncateRunes(s string, max int) string {
+	runes := []rune(s)
+	if len(runes) > max {
+		return string(runes[:max]) + "…"
+	}
+	return s
 }
 
 func projectOfRepo(repo string) string {
@@ -289,20 +313,61 @@ func whoKnowsLastReport(msgs []*v1.Message) *v1.Message {
 	return nil
 }
 
+var whoKnowsStop = map[string]bool{
+	"the": true, "and": true, "for": true, "that": true, "this": true, "with": true, "from": true,
+	"are": true, "was": true, "were": true, "but": true, "not": true, "you": true, "your": true,
+	"its": true, "has": true, "have": true, "had": true, "can": true, "all": true, "into": true,
+	"how": true, "what": true, "when": true, "why": true, "who": true, "which": true, "than": true,
+	"then": true, "them": true, "they": true, "their": true, "our": true, "out": true, "also": true,
+	"one": true, "two": true, "use": true, "used": true, "using": true, "just": true, "only": true,
+	"more": true, "some": true, "any": true, "other": true, "after": true, "before": true, "over": true,
+	"same": true, "run": true, "runs": true, "agent": true, "agents": true, "mesh": true, "task": true,
+	"plan": true, "make": true, "need": true, "needs": true, "should": true, "work": true, "works": true,
+	"done": true, "first": true, "line": true, "file": true, "files": true, "change": true, "changes": true,
+	"code": true, "repo": true, "send": true, "read": true, "show": true, "step": true, "steps": true,
+}
+
 func whoKnowsTokens(q string) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, tok := range strings.FieldsFunc(strings.ToLower(q), func(r rune) bool {
 		return !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '-')
 	}) {
-		if len(tok) < 2 || seen[tok] {
+		if len(tok) < 3 || len(tok) > 64 || seen[tok] || whoKnowsStop[tok] {
 			continue
 		}
 		seen[tok] = true
 		out = append(out, tok)
 	}
 	sort.Slice(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
+	if len(out) > 24 {
+		out = out[:24]
+	}
 	return out
+}
+
+func whoKnowsWordMatch(hay, tok string) bool {
+	// Whole-word match to avoid "to" matching "tomorrow".
+	needle := strings.ToLower(tok)
+	for i := 0; i < len(hay); {
+		j := strings.Index(hay[i:], needle)
+		if j < 0 {
+			return false
+		}
+		j += i
+		before := j == 0 || !isWordByte(hay[j-1])
+		afterEnd := j + len(needle)
+		after := afterEnd == len(hay) || !isWordByte(hay[afterEnd])
+		if before && after {
+			return true
+		}
+		i = j + 1
+	}
+	return false
+}
+
+func isWordByte(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_' || b == '-'
 }
 
 func whoKnowsScore(rec whoKnowsRecord, tokens []string) int {
@@ -313,40 +378,42 @@ func whoKnowsScore(rec whoKnowsRecord, tokens []string) int {
 	matched := 0
 	title := strings.ToLower(rec.title)
 	for _, tok := range tokens {
-		if strings.Contains(rec.hay, tok) {
-			matched++
-			s := rec.weight
-			if strings.Contains(title, tok) {
-				s += 3
-			}
-			// longer tokens matter a bit more
-			if len(tok) >= 5 {
-				s++
-			}
-			score += s
+		if !whoKnowsWordMatch(rec.hay, tok) {
+			continue
 		}
+		matched++
+		s := rec.weight
+		if whoKnowsWordMatch(title, tok) {
+			s += 4
+		}
+		if len(tok) >= 6 {
+			s += 2
+		} else if len(tok) >= 4 {
+			s++
+		}
+		score += s
 	}
 	if matched == 0 {
 		return 0
 	}
-	// reward matching more of the query
+	// Require enough distinct evidence: one short/common token is not enough.
+	if matched < 2 && (len(tokens) > 1 || len(tokens) == 1 && len(tokens[0]) < 6) {
+		return 0
+	}
 	score += matched * 2
-	// small bonus for recent
 	if !rec.when.IsZero() {
 		age := time.Since(rec.when)
 		switch {
 		case age < 7*24*time.Hour:
-			score += 3
-		case age < 30*24*time.Hour:
 			score += 2
-		case age < 90*24*time.Hour:
+		case age < 30*24*time.Hour:
 			score += 1
 		}
 	}
 	return score
 }
 
-func (d *Daemon) whoKnowsSearch(ctx context.Context, r store.Reader, actor *v1.Actor, q string) ([]*v1.WhoKnowsHit, error) {
+func (d *Daemon) whoKnowsSearch(ctx context.Context, r store.Reader, actor *v1.Actor, caller *v1.Agent, q string) ([]*v1.WhoKnowsHit, error) {
 	recs, err := d.whoKnowsIndex(ctx, r)
 	if err != nil {
 		return nil, err
@@ -355,7 +422,6 @@ func (d *Daemon) whoKnowsSearch(ctx context.Context, r store.Reader, actor *v1.A
 	if len(tokens) == 0 {
 		return nil, invalid("give at least one search word")
 	}
-	caller := d.whoKnowsCaller(r, actor)
 	type scored struct {
 		rec   whoKnowsRecord
 		score int
@@ -393,12 +459,17 @@ func (d *Daemon) whoKnowsSearch(ctx context.Context, r store.Reader, actor *v1.A
 		if red, _, _ := scanText(rec.agentID+":title", title); red != "" {
 			title = red
 		}
+		title = truncateRunes(title, 140)
+		runTitle := rec.runTitle
+		if red, _, _ := scanText(rec.agentID+":runtitle", runTitle); red != "" {
+			runTitle = red
+		}
 		h := &v1.WhoKnowsHit{
 			AgentId:   rec.agentID,
 			AgentName: rec.agentName,
 			Project:   rec.project,
 			RunId:     rec.runID,
-			RunTitle:  rec.runTitle,
+			RunTitle:  runTitle,
 			Live:      rec.live,
 			Title:     title,
 			Kind:      rec.kind,
@@ -423,12 +494,11 @@ func (d *Daemon) whoKnowsVisible(r store.Reader, actor *v1.Actor, caller *v1.Age
 	return d.whoKnowsMayRead(r, actor, caller, agent, run)
 }
 
-func (d *Daemon) whoKnowsRead(ctx context.Context, r store.Reader, actor *v1.Actor, agentID string, offset, limit int) (*connect.Response[v1.WhoKnowsResponse], error) {
+func (d *Daemon) whoKnowsRead(ctx context.Context, r store.Reader, actor *v1.Actor, caller *v1.Agent, agentID string, offset, limit int) (*connect.Response[v1.WhoKnowsResponse], error) {
 	recs, err := d.whoKnowsIndex(ctx, r)
 	if err != nil {
 		return nil, err
 	}
-	caller := d.whoKnowsCaller(r, actor)
 	// Pick the best record for this agent: report > plan > task.
 	best := -1
 	bestRank := -1
@@ -466,6 +536,7 @@ func (d *Daemon) whoKnowsRead(ctx context.Context, r store.Reader, actor *v1.Act
 	if red, _, _ := scanText(rec.agentID+":title", title); red != "" {
 		title = red
 	}
+	title = truncateRunes(title, 140)
 	lines := strings.Split(text, "\n")
 	if offset < 0 {
 		offset = 0
@@ -520,7 +591,7 @@ func (d *Daemon) whoKnowsNudge(ctx context.Context, a *v1.Agent, msgs []*v1.Mess
 	r := d.store.Read(ctx)
 	actor := &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_WORKER, Id: a.Id, Name: a.Name, RunId: a.RunId}
 	caller := a
-	if d.freeAgent(caller) && !d.trainingAcceptAll(r) {
+	if !d.whoKnowsCallerAllowed(r, actor, caller) {
 		return ""
 	}
 	recs, err := d.whoKnowsIndex(ctx, r)

@@ -56,6 +56,9 @@ func (d *Daemon) scanOverlaps(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		if d.recordingRun(r, run.Id) || d.isSetupRun(r, run.Id) || run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST {
+			continue
+		}
 		as, err := r.ListAgents(run.Id)
 		if err != nil {
 			d.log.Warn("overlap sweep: listing agents", "run", run.Id, "err", err)
@@ -187,8 +190,12 @@ func overlapNote(self, other *v1.Agent, shared []string) (body, lead string) {
 	if about := overlapSafe(other.About, 80); about != "" {
 		who += " (" + about + ")"
 	}
+	ref := other.Id
+	if other.RunId != "" && other.Name != "" {
+		ref = other.RunId + "/" + other.Name
+	}
 	body = fmt.Sprintf("[mesh overlap %s] %s also changes: %s%s. Send it one message to settle who changes what and who goes first (`mesh send %s --type question`); don't wait on a reply.",
-		other.Id, who, strings.Join(files, ", "), more, otherName)
+		other.Id, who, strings.Join(files, ", "), more, ref)
 	lead = fmt.Sprintf("%s and %s both change %s%s; each was sent a `[mesh overlap]` note to settle order.",
 		overlapSafe(self.Name, 80), otherName, strings.Join(files, ", "), more)
 	return body, lead
