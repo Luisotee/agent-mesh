@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -62,8 +63,8 @@ import kotlinx.coroutines.delay
 import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tn
 
-/** A place that is no project of the host yet, as it was picked: a folder's [path], a repo's [url], or (neither) a new project. */
-data class PlaceAsk(val path: String = "", val url: String = "", /** The folder's name, when the user gave one. */ val name: String = "") {
+/** A place that is no project of the host yet, as it was picked: a folder's [path], a repo's [url], or (neither) a new project, which may also get [github] a private GitHub repo. */
+data class PlaceAsk(val path: String = "", val url: String = "", /** The folder's name or path, when the user gave one. */ val name: String = "", val github: Boolean = false) {
     val new: Boolean get() = path.isEmpty() && url.isEmpty()
 }
 
@@ -90,6 +91,9 @@ class Where(repo: String, group: String) {
 
     fun pick(next: PlaceAsk) { repo = ""; group = ""; ask = next; found = null; error = ""; open = false }
 
+    /** A new project's private GitHub repo, on or off: the host looks again. */
+    fun github(on: Boolean) { ask = ask?.copy(github = on); checked = false }
+
     /** Another folder name for a clone or a new project; what was found stays on screen until the host has looked again. */
     fun rename(name: String) { ask = ask?.copy(name = name); checked = false }
 
@@ -111,7 +115,7 @@ fun FollowWhere(runtime: HostRuntime, where: Where, message: String) {
         where.checked = false
         if (where.found != null) delay(500)
         try {
-            val r = runtime.awaitApi().checkPlace(ask.path, ask.url, ask.name, task)
+            val r = runtime.awaitApi().checkPlace(ask.path, ask.url, ask.name, task, github = ask.github)
             // A folder of a repo, or a URL cloned here already, is a project like any other.
             if (r.problem.isEmpty() && r.place.kind == PlaceKind.PLACE_KIND_REPO) where.pick(r.place.path, "") else { where.found = r; where.checked = true; where.error = "" }
         } catch (e: CancellationException) {
@@ -148,7 +152,7 @@ fun WhereField(runtime: HostRuntime, where: Where, known: List<KnownProject>, en
                 else -> Tile(Lucide.Folder)
             }
             Column(Modifier.weight(1f)) {
-                val name = picked?.name ?: where.group.ifEmpty { where.repo.takeIf { it.isNotEmpty() }?.let(::repoName) } ?: place?.name?.takeUnless { it.isEmpty() || where.unwritten && ask?.new == true } ?: ask?.let { it.name.ifEmpty { it.path.ifEmpty { it.url.ifEmpty { t("New project") } } } }
+                val name = picked?.name ?: where.group.ifEmpty { where.repo.takeIf { it.isNotEmpty() }?.let(::repoName) } ?: if (ask?.new == true) t("New project") else place?.name?.takeUnless { it.isEmpty() } ?: ask?.let { it.name.ifEmpty { it.path.ifEmpty { it.url.ifEmpty { t("New project") } } } }
                 Text(name ?: if (reposOnly) t("Pick a project") else t("Pick or add a project"), style = MaterialTheme.typography.titleSmall, fontWeight = if (name == null) FontWeight.Normal else FontWeight.Bold, color = if (name == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val line = if (place != null && ask?.new == true && where.unwritten) t("A new folder, named from your first message") else if (place != null) placeLine(place) else if (ask != null && where.error.isEmpty()) t("Checking") else if (picked == null) where.repo else ""
                 if (line.isNotEmpty()) Text(line, Modifier.testTag("where-line"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -215,9 +219,13 @@ private fun WhereList(runtime: HostRuntime, where: Where, known: List<KnownProje
         val waits = !url && (here == null || finds && !path && !reposOnly && github == null)
         if (waits) item(key = "waits") { SkeletonRows(t("Looking for projects"), Modifier.padding(horizontal = 12.dp, vertical = 14.dp), rows = 2) }
         listOf(here, github).forEachIndexed { i, r -> if (r != null && r.problem.isNotEmpty() && !url && !(i == 1 && path)) item(key = "problem-$i") { Text(r.problem, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
-        if (finds && !reposOnly && !url && !path) {
+        val trimmed = query.trimEnd('/')
+        val exact = places.any { it.path == trimmed || it.shownPath == trimmed }
+        val canNew = finds && !reposOnly && !url && (!path || here != null && !exact)
+        if (canNew) {
             item(key = "line-2") { Line() }
-            item(key = "new") { WhereRow(Lucide.Plus, if (query.isEmpty()) t("New empty project") else t("New project \"{name}\"", "name" to query), "", rail.drawn, MaterialTheme.colorScheme.background, tag = "where-new") { where.pick(PlaceAsk(name = query)) } }
+            val label = if (query.isEmpty()) t("New project") else if (path) t("New project at {path}", "path" to query) else t("New project \"{name}\"", "name" to query)
+            item(key = "new") { WhereRow(Lucide.Plus, label, "", rail.drawn, MaterialTheme.colorScheme.background, tag = "where-new") { where.pick(PlaceAsk(name = query)) } }
         } else if (!waits && !url && mine.isEmpty() && places.isEmpty()) item(key = "none") { Text(t("Nothing has that name."), Modifier.padding(horizontal = 12.dp, vertical = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
@@ -257,9 +265,17 @@ private fun WhereNotes(where: Where, enabled: Boolean) {
             Modifier.testTag("where-owner"), style = MaterialTheme.typography.bodyMedium, color = rail.needText,
         )
         if (ask.path.isEmpty()) OutlinedTextField(
-            ask.name, { n -> where.rename(n) }, Modifier.fillMaxWidth().testTag("where-name"), enabled = enabled, singleLine = true, label = { Text(t("Folder name")) },
+            ask.name, { n -> where.rename(n) }, Modifier.fillMaxWidth().testTag("where-name"), enabled = enabled, singleLine = true, label = { Text(if (ask.new) t("Name or path") else t("Folder name")) },
             placeholder = { Text(if (where.unwritten && ask.new) t("From the task") else place?.name.orEmpty()) }, shape = RoundedCornerShape(14.dp),
         )
+        val login = found?.githubLogin.orEmpty()
+        if (ask.new && login.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(t("Private GitHub repo"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(t("Goes to {login} on GitHub", "login" to login), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = ask.github, onCheckedChange = { where.github(it) }, enabled = enabled, modifier = Modifier.testTag("where-github"))
+        }
         if (found != null && found.hasFirstCommit()) FirstCommitNote(found)
     }
 }

@@ -77,6 +77,8 @@ import dev.agentmesh.android.derive.modeOf
 import dev.agentmesh.android.derive.paceOf
 import dev.agentmesh.android.derive.projectKey
 import dev.agentmesh.android.derive.startAtWork
+import dev.agentmesh.android.derive.setupOf
+import dev.agentmesh.android.derive.SetupStepName
 import dev.agentmesh.android.derive.startWords
 import dev.agentmesh.android.derive.projectLaunch
 import dev.agentmesh.android.derive.withProjectLaunch
@@ -101,11 +103,11 @@ import dev.agentmesh.android.lang.tr
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone: Tone = toneOf(0), beside: Boolean = false, known: List<KnownProject> = emptyList(), onStarted: (agentId: String, promptProblem: String?) -> Unit) {
+fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone: Tone = toneOf(0), beside: Boolean = false, known: List<KnownProject> = emptyList(), onSetup: (kind: String, step: SetupStepName) -> Unit = { _, _ -> }, onStarted: (agentId: String, promptProblem: String?) -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     // Opened from no project, it asks for one: the host starts nothing without.
     val asksProject = asked.role != DraftRole.Worker && asked.repo.isEmpty() && asked.group.isEmpty()
-    val where = remember { Where(asked.repo, asked.group) }
+    val where = remember { Where(asked.repo, asked.group).also { if (asked.newProject && it.ask == null && !it.known) it.pick(PlaceAsk()) } }
     val spec = asked.copy(repo = where.repo, group = where.group)
     val text = rememberTextFieldState()
     // The host makes the project and starts the lead by itself (`StartProject`); this follows it, also when opened again later.
@@ -141,6 +143,9 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     val prefs = LocalContainer.current.prefs
     val scope = rememberCoroutineScope()
     val connected = state.conn is ConnState.Ready
+    // What this computer lacks before a lead can start: the card below says it, and Start waits.
+    val setup = remember(state.daemon, state.settings["agents.kinds_off"]?.value) { setupOf(state.daemon, kindsOff(state.settings["agents.kinds_off"]?.value)) }
+    val blocked = spec.role == DraftRole.Lead && setup?.blocked == true
     // The hosts paired to this one, a worker's "runs on" choices (empty: this host alone), and the one picked.
     var hosts by remember { mutableStateOf<List<dev.agentmesh.gen.agentmesh.v1.Host>>(emptyList()) }
     var host by remember { mutableStateOf("") }
@@ -162,7 +167,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 if (text.text.isBlank()) text.edit { append(s.lead.task) }
                 if (!where.known && where.ask == null) where.pick(when (s.place.kind) {
                     PlaceKind.PLACE_KIND_REMOTE -> PlaceAsk(url = s.place.url, name = s.place.name)
-                    PlaceKind.PLACE_KIND_NEW -> PlaceAsk(name = s.place.name)
+                    PlaceKind.PLACE_KIND_NEW -> PlaceAsk(name = s.place.name, github = s.github)
                     else -> PlaceAsk(path = s.place.path)
                 })
             }
@@ -173,7 +178,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     // The one send path: the button and any key reach it.
     fun send() {
         val msg = text.text.toString()
-        if (busy || msg.isBlank() || asksProject && !where.ready) return
+        if (busy || msg.isBlank() || asksProject && !where.ready || blocked) return
         if (kind.isEmpty() || kind in unavailable) {
             error = unavailable[kind]?.let { t("{cli} cannot start here: it is {why}. Pick another CLI in the model sheet.", "cli" to cliName(kind), "why" to it) }
                 ?: t("No agent CLI can start on this host yet: install one (Claude Code, Antigravity, OpenCode, Copilot, Codex or Grok Build) and log in to it, then send again.")
@@ -190,7 +195,10 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 // One that failed is forgotten when it is tried again: its empty run goes with it.
                 if (start != null) runtime.endStart(start.id)
                 val place = where.found
-                if (asksProject && !where.known && place != null) { startId = runtime.startProject(msg, c, place, where.ask?.name.orEmpty()); return@launch }
+                if (asksProject && !where.known && place != null) {
+                    startId = runtime.startProject(msg, c, place, where.ask?.name.orEmpty(), github = where.ask?.github == true && place.githubLogin.isNotEmpty())
+                    return@launch
+                }
                 if (spec.repo.isNotEmpty()) prefs.unhide(projectKey(spec.hostId, spec.repo)) else if (spec.group.isNotEmpty()) prefs.unhide(projectKey(spec.hostId, "group:${spec.group}"))
                 val started = runtime.startDraft(spec, msg, c)
                 onStarted(started.agent.id, started.promptError?.let { t("The agent started, but its first message was not sent: {error}", "error" to it) })
@@ -226,7 +234,12 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
             Column(Modifier.widthIn(max = ReadingWidth).fillMaxSize().imePadding().padding(horizontal = 12.dp).padding(bottom = 10.dp).testTag("draft"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 18.dp)) {
                     if (making) MakingProject(start!!) { scope.launch { try { runtime.endStart(start.id); startId = "" } catch (e: CancellationException) { throw e } catch (e: Exception) { error = say(e) } } }
-                    else if (asksProject) WhereField(runtime, where, known, !busy, reposOnly = spec.role == DraftRole.Agent)
+                    else {
+                        if (asksProject) WhereField(runtime, where, known, !busy, reposOnly = spec.role == DraftRole.Agent)
+                        if (spec.role == DraftRole.Lead && setup != null && setup.blocked) {
+                            SetupCard(runtime, runtime.host?.name.orEmpty(), setup, onRun = onSetup, modifier = Modifier.padding(top = 10.dp), hideSkip = true)
+                        }
+                    }
                 }
                 if (!connected) Text(t("Not connected."), Modifier.padding(horizontal = 12.dp).testTag("draft-offline"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 12.dp).testTag("draft-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -241,7 +254,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                     Row {
                     MarkdownField(
                         text, Modifier.weight(1f).padding(start = 4.dp, end = 4.dp, top = 6.dp), tag = "draft-text", enabled = !busy, accent = tone.color, framed = false, formatting = false, minLines = 3,
-                        placeholder = if (spec.role == DraftRole.Agent) t("Message {cli}", "cli" to cliName(kind)) else if (spec.role == DraftRole.Lead) t("What should the lead do?") else t("What should it do?"),
+                        placeholder = if (spec.role == DraftRole.Agent) t("Message {cli}", "cli" to cliName(kind)) else if (spec.role == DraftRole.Lead) if (spec.newProject) t("Describe the project") else t("What should the lead do?") else t("What should it do?"),
                     )
                     VoiceButton(runtime, draft = { text.text.toString() }, enabled = connected && !busy, runId = if (spec.role == DraftRole.Worker) spec.runId else "", language = language, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
                     }
@@ -263,7 +276,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                             }
                             if (spec.role == DraftRole.Lead) RunModeChoice(runtime, spec.repo, mode, pace, !busy, { mode = it }) { pace = it }
                         }
-                        Button(::send, Modifier.heightIn(min = 48.dp).testTag("draft-send"), enabled = text.text.isNotBlank() && connected && !busy && kind.isNotEmpty() && kind !in unavailable && (!asksProject || where.ready), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background)) { Text(t("Start")) }
+                        Button(::send, Modifier.heightIn(min = 48.dp).testTag("draft-send"), enabled = text.text.isNotBlank() && connected && !busy && !blocked && kind.isNotEmpty() && kind !in unavailable && (!asksProject || where.ready), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background)) { Text(t("Start")) }
                     }
                 }
             }

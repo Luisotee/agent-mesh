@@ -37,7 +37,7 @@ fun startWords(s: ProjectStart): String = when {
 /** What starting in a place does to the host's disk; nothing for a repo it has. */
 fun placeLine(p: Place): String = when (p.kind) {
     PlaceKind.PLACE_KIND_REMOTE -> t("Clones to {path}", "path" to p.shownPath)
-    PlaceKind.PLACE_KIND_NEW -> t("Creates {path}", "path" to p.shownPath)
+    PlaceKind.PLACE_KIND_NEW -> t("Creates {path} with a Git repo, then starts", "path" to p.shownPath)
     else -> p.shownPath
 }
 
