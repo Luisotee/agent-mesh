@@ -80,14 +80,26 @@ func (d *Daemon) AddPromise(ctx context.Context, req *connect.Request[v1.AddProm
 	var ringID string
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceAddPromiseProcedure, out, func(t *store.Tx) error {
 		// Same two agents, already open: one record, not two that both ring.
-		for _, p := range mustPromises(t.OpenPromises()) {
+		open, err := t.OpenPromises()
+		if err != nil {
+			return err
+		}
+		for _, p := range open {
 			if (p.PromiserId == self.Id && p.WaiterId == other.Id) || (p.PromiserId == other.Id && p.WaiterId == self.Id) {
 				out.ExistingId = p.Id
 				out.Promise = p
 				return nil
 			}
 		}
-		if len(mustPromises(t.OpenPromisesFor(self.Id))) >= promiseMaxOpen || len(mustPromises(t.OpenPromisesFor(other.Id))) >= promiseMaxOpen {
+		selfOpen, err := t.OpenPromisesFor(self.Id)
+		if err != nil {
+			return err
+		}
+		otherOpen, err := t.OpenPromisesFor(other.Id)
+		if err != nil {
+			return err
+		}
+		if len(selfOpen) >= promiseMaxOpen || len(otherOpen) >= promiseMaxOpen {
 			return invalid("an agent may have at most %d open promises", promiseMaxOpen)
 		}
 		p := &v1.Promise{
@@ -128,13 +140,6 @@ func (d *Daemon) AddPromise(ctx context.Context, req *connect.Request[v1.AddProm
 		d.deliverSoon(ringID)
 	}
 	return connect.NewResponse(out), nil
-}
-
-func mustPromises(ps []*v1.Promise, err error) []*v1.Promise {
-	if err != nil {
-		return nil
-	}
-	return ps
 }
 
 func parsePromiseBy(s string, now time.Time) (time.Time, error) {
@@ -295,7 +300,7 @@ func (d *Daemon) UpdatePromise(ctx context.Context, req *connect.Request[v1.Upda
 			if waiter := d.promiseParty(t.Reader, cur, false); waiter != nil {
 				recipients = append(recipients, recipient{waiter, v1.MessageType_MESSAGE_TYPE_INFO})
 			}
-			if promiser := d.promiseParty(t.Reader, cur, true); promiser != nil && promiser.Id != ringID {
+			if promiser := d.promiseParty(t.Reader, cur, true); promiser != nil {
 				recipients = append(recipients, recipient{promiser, v1.MessageType_MESSAGE_TYPE_INFO})
 			}
 		}
