@@ -8,14 +8,13 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/memguard"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -25,10 +24,6 @@ const (
 	// ReserveFor is how long a launched agent counts as AgentMB used: about how long it takes to reach its idle
 	// size, until when MemAvailable doesn't show it yet, so four launches in a row don't read the same free memory.
 	ReserveFor = 120 * time.Second
-	// minFreeHeadroomMB and minFreeLeastMB shape `min_free_mb: auto`: 10% of RAM plus 10% of swap, plus room for
-	// the agent itself and a build in it, and at least this.
-	minFreeHeadroomMB = 1024
-	minFreeLeastMB    = 2048
 )
 
 // guard is the memory reservations and the lock that keeps a check and its reservation together.
@@ -179,30 +174,11 @@ func (d *Daemon) memInfo() map[string]int64 {
 	if err != nil {
 		return nil
 	}
-	info := map[string]int64{}
-	for _, line := range strings.Split(string(b), "\n") {
-		key, rest, ok := strings.Cut(line, ":")
-		if !ok {
-			continue
-		}
-		if f := strings.Fields(rest); len(f) > 0 {
-			if n, err := strconv.ParseInt(f[0], 10, 64); err == nil {
-				info[strings.TrimSpace(key)] = n
-			}
-		}
-	}
-	return info
+	return memguard.ParseMeminfo(b)
 }
 
-// memFloorMB is the floor of `min_free_mb` in MB: the number set, or for "auto" 10% of RAM plus 10% of swap plus
-// 1 GB, at least 2 GB.
-func memFloorMB(v any, info map[string]int64) int64 {
-	if f, ok := v.(float64); ok {
-		return int64(f)
-	}
-	total := info["MemTotal"] + info["SwapTotal"]
-	return max(minFreeLeastMB, total/10/1024+minFreeHeadroomMB)
-}
+// memFloorMB is the floor of `min_free_mb` in MB (internal/memguard, shared with `mesh offload`).
+func memFloorMB(v any, info map[string]int64) int64 { return memguard.FloorMB(v, info) }
 
 // memoryPressure is the share of the last minute in which every runnable task stalled on memory (`full avg60`
 // of /proc/pressure/memory), in percent; ok is false without the file (no PSI: no signal).
@@ -211,23 +187,7 @@ func (d *Daemon) memoryPressure() (float64, bool) {
 	if path == "" {
 		path = "/proc/pressure/memory"
 	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return 0, false
-	}
-	for _, line := range strings.Split(string(b), "\n") {
-		f := strings.Fields(line)
-		if len(f) == 0 || f[0] != "full" {
-			continue
-		}
-		for _, kv := range f[1:] {
-			if v, ok := strings.CutPrefix(kv, "avg60="); ok {
-				n, err := strconv.ParseFloat(v, 64)
-				return n, err == nil
-			}
-		}
-	}
-	return 0, false
+	return memguard.Pressure(path)
 }
 
 // memoryGuard refuses a launch while memory plus swap is under the floor (`min_free_mb`: MB, "auto", or 0 for

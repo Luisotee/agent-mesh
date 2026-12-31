@@ -2,6 +2,7 @@ package cli
 
 import (
 	"archive/tar"
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha1" // #nosec G505 -- a short name for a folder, not a security use
@@ -16,7 +17,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -27,6 +27,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hkclean"
+	"github.com/Luisotee/agent-mesh/daemon/internal/memguard"
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 )
 
@@ -212,17 +213,12 @@ func Offload(env Env, args []string) int {
 	}
 	rc, why := offloadRun(env, *st, *host, *user, top, wd, rest)
 	if why == offloadWaited {
-		// Run here only when this machine has memory room (the daemon's floor and pressure reading); else keep
-		// the queue place for another wait round. A second expiry falls back here anyway: never a lock-out.
-		if localHasRoom(env, *st) {
-			return runHere(why)
+		// The queue kept its place through up to 3 wait rounds, asking here at each expiry (see offloadRun's
+		// stdout marker); this is the end of them, so run here in turn, and say memory is short when it is.
+		if !localHasRoom(env, *st) {
+			fmt.Fprintln(env.Stderr, "mesh offload: memory is short here too: running here anyway")
 		}
-		fmt.Fprintln(env.Stderr, "mesh offload: no memory room here either: keeping the queue place for another wait round")
-		rc, why = offloadRun(env, *st, *host, *user, top, wd, rest)
-		if why != "" {
-			return runHere(why)
-		}
-		return rc
+		return runHere(why)
 	}
 	if why != "" {
 		return runHere(why)
@@ -254,9 +250,10 @@ func runHereLocked(env Env, state string, waitMin int, command []string, wd stri
 	return runChildIn(env, command, append(envOf(env), "AGENT_MESH_OFFLOAD_LOCAL=1"), wd)
 }
 
-// localHasRoom reports whether this machine may take a local fallback: the daemon's memory floor (`min_free_mb`,
-// "auto" = 10% of RAM plus 10% of swap plus 1 GB, at least 2 GB) and pressure guard (`memory_pressure_max`), read
-// from /proc like the daemon does. No reading (no /proc) means no signal, so room is assumed.
+// localHasRoom reports whether this machine may take a local fallback: the daemon's launch guard, read the same
+// way it reads it (the `min_free_mb` floor and `memory_pressure_max` guard, internal/memguard, so the two cannot
+// drift) and from /proc like the daemon does. No reading (no /proc, e.g. Windows) means no signal, so room is
+// assumed: the daemon's own "nothing to tell by" case.
 func localHasRoom(env Env, state string) bool {
 	var floorV any
 	pmax := 0.0
@@ -267,7 +264,12 @@ func localHasRoom(env Env, state string) bool {
 				for _, s := range resp.Msg.Settings {
 					switch s.Key {
 					case "min_free_mb":
-						floorV = s.Value.GetKind()
+						switch v := s.Value.GetKind().(type) {
+						case *structpb.Value_NumberValue:
+							floorV = v.NumberValue
+						case *structpb.Value_StringValue:
+							floorV = v.StringValue
+						}
 					case "memory_pressure_max":
 						pmax = s.Value.GetNumberValue()
 					}
@@ -277,60 +279,23 @@ func localHasRoom(env Env, state string) bool {
 		}
 	}
 	if pmax > 0 {
-		if b, err := os.ReadFile("/proc/pressure/memory"); err == nil {
-			for _, line := range strings.Split(string(b), "\n") {
-				f := strings.Fields(line)
-				if len(f) == 0 || f[0] != "full" {
-					continue
-				}
-				for _, kv := range f[1:] {
-					if v, ok := strings.CutPrefix(kv, "avg60="); ok {
-						if n, err := strconv.ParseFloat(v, 64); err == nil && n > pmax {
-							return false
-						}
-					}
-				}
-			}
+		if p, ok := memguard.Pressure("/proc/pressure/memory"); ok && p > pmax {
+			return false
 		}
 	}
-	info := readMeminfo()
+	b, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return true
+	}
+	info := memguard.ParseMeminfo(b)
 	if _, ok := info["MemAvailable"]; !ok {
 		return true
 	}
-	floor := int64(0)
-	switch v := floorV.(type) {
-	case *structpb.Value_NumberValue:
-		floor = int64(v.NumberValue)
-	case *structpb.Value_StringValue:
-		if v.StringValue == "auto" {
-			total := info["MemTotal"] + info["SwapTotal"]
-			floor = max(int64(2048), total/10/1024+1024)
-		}
-	}
+	floor := memguard.FloorMB(floorV, info)
 	if floor == 0 {
 		return true
 	}
 	return (info["MemAvailable"]+info["SwapFree"])/1024 >= floor
-}
-
-func readMeminfo() map[string]int64 {
-	info := map[string]int64{}
-	b, err := os.ReadFile("/proc/meminfo")
-	if err != nil {
-		return info
-	}
-	for _, line := range strings.Split(string(b), "\n") {
-		key, rest, ok := strings.Cut(line, ":")
-		if !ok {
-			continue
-		}
-		if f := strings.Fields(rest); len(f) > 0 {
-			if n, err := strconv.ParseInt(f[0], 10, 64); err == nil {
-				info[strings.TrimSpace(key)] = n
-			}
-		}
-	}
-	return info
 }
 
 // offloadSettings reads the offload settings; any failure is "not set". maxRuns 0 and waitMin 30 are the schema
@@ -599,7 +564,9 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		wantGates = "1"
 	}
 	// The queue runs first, in this same session: it takes a ticket and holds it until cleanup_slot drops it,
-	// so a run counts against the host's limit for its whole life. The tree was sent before the wait.
+	// so a run counts against the host's limit for its whole life. The tree was sent before the wait. The
+	// pre-command subshells close fds 8 and 9 (slot and ticket locks) so a `git gc --auto` daemon spawned
+	// there cannot hold either past the run; the command and its watcher close them too.
 	_, _, _, maxRuns, waitMin := offloadSettings(env, state)
 	label := filepath.Base(top) + ": " + command[0]
 	var lb strings.Builder
@@ -639,7 +606,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		"    chmod -R u+w \"$slot_dir\" 2>/dev/null || true\n" +
 		"    git -C \"$slot_dir\" clean -ffdx -q 2>/dev/null || true\n" +
 		"  else\n" +
-		"    ( exec 7>>\"$base_dir/.repo.lock\" && flock 7; git -C \"$base_dir/repo.git\" worktree remove --force \"$slot_dir\" 2>/dev/null || rm -rf \"$slot_dir\" )\n" +
+		"    ( exec 7>>\"$base_dir/.repo.lock\" && flock 7; git -C \"$base_dir/repo.git\" worktree remove --force \"$slot_dir\" 2>/dev/null || rm -rf \"$slot_dir\" ) 8>&- 9>&-\n" +
 		"  fi\n" +
 		"  if [ -n \"${q_ticket:-}\" ]; then exec 9>&- 2>/dev/null || true; rm -f \"$q_ticket\" \"$q_ticket.started\"; fi\n" +
 		"}\n" +
@@ -655,7 +622,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		"  fi\n" +
 		"  git -C \"$base_dir/repo.git\" update-ref -d " + ref + " 2>/dev/null\n" +
 		"  gd=$(git -C \"$slot_dir\" rev-parse --absolute-git-dir) && rm -f \"$gd\"/gate-*.done\n" +
-		") || exit 194\n" +
+		") 8>&- 9>&- || exit 194\n" +
 		// Under /var/tmp, not in the slot: a unix socket's path holds about 107 bytes. The link tells the cleaner whose it is.
 		"slot_tmp=$(mktemp -d /var/tmp/mo.XXXXXX) && ln -sfn \"$slot_tmp\" \"$tmp_link\" || exit 194\n" +
 		"export TMPDIR=\"$slot_tmp\" GOTMPDIR=\"$slot_tmp\" TEMP=\"$slot_tmp\" TMP=\"$slot_tmp\"\n" +
@@ -669,7 +636,37 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	if perr != nil {
 		return 0, "can't make a pipe (" + oneLine(perr.Error()) + ")"
 	}
-	code, err := remote(script, hold, env.Stdout)
+	// The queue's wait-expiry marker comes back on stdout: answer it on the stdin pipe (keep the place when
+	// there is no memory room here, run here when there is) and forward everything else untouched.
+	outR, outW, oerr := os.Pipe()
+	if oerr != nil {
+		_ = hold.Close()
+		_ = release.Close()
+		return 0, "can't make a pipe (" + oneLine(oerr.Error()) + ")"
+	}
+	forwardDone := make(chan struct{})
+	go func() {
+		defer close(forwardDone)
+		r := bufio.NewReader(outR)
+		for {
+			line, rerr := r.ReadString('\n')
+			if strings.TrimSpace(line) == "__MESH_OFFLOAD_QUEUE_EXPIRED__" {
+				decision := "local"
+				if !localHasRoom(env, state) {
+					decision = "keep"
+				}
+				_, _ = release.WriteString(decision + "\n")
+			} else if line != "" {
+				_, _ = io.WriteString(env.Stdout, line)
+			}
+			if rerr != nil {
+				return
+			}
+		}
+	}()
+	code, err := remote(script, hold, outW)
+	_ = outW.Close()
+	<-forwardDone
 	_ = hold.Close()
 	_ = release.Close()
 	if err != nil || code == 255 {
