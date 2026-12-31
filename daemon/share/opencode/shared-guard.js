@@ -25,6 +25,7 @@ const ask = (event, command) =>
     let out = ""
     try {
       const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agent, event], {
+        windowsHide: true,
         stdio: ["pipe", "pipe", "ignore"],
       })
       const timer = setTimeout(() => {

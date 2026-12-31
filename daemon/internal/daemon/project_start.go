@@ -316,6 +316,9 @@ func (d *Daemon) runProjectStart(ctx context.Context, job *projectJob, s *v1.Pro
 		d.failStart(ctx, s, err) // of one the user ended, the row is deleted by EndProjectStart after this
 		return
 	}
+	if top, err := topOf(ctx, s.Place.Path); err == nil {
+		s.Place.Path = top // as its agents' repo is named, were a folder above it a link
+	}
 	s.Place.Kind, s.Place.Project = v1.PlaceKind_PLACE_KIND_REPO, true
 	s.State, s.Percent = v1.ProjectStartState_PROJECT_START_STATE_STARTING, 100
 	err = d.putStart(ctx, s, func(t *store.Tx) error {

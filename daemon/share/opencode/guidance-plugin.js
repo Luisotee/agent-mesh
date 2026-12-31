@@ -20,7 +20,7 @@ const ask = (dir, model) =>
     if (dir) args.push("--cwd", dir)
     if (model) args.push("--model", model)
     try {
-      execFile("mesh", args, { timeout: TIMEOUT_MS, maxBuffer: 1 << 20 }, (_err, stdout) => {
+      execFile("mesh", args, { windowsHide: true, timeout: TIMEOUT_MS, maxBuffer: 1 << 20 }, (_err, stdout) => {
         resolve(typeof stdout === "string" ? stdout.trim() : "")
       })
     } catch {

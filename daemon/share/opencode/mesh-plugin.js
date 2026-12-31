@@ -66,6 +66,7 @@ const report = (event, sessionID, extra) => {
   if (!meshState || !agent) return // a session the mesh did not start
   try {
     const child = spawn("mesh", ["hook", "opencode", "--state", meshState, "--agent", agent, event], {
+      windowsHide: true,
       stdio: ["pipe", "ignore", "ignore"],
     })
     child.on("error", () => {})
@@ -115,6 +116,7 @@ const remind = (sessionID) => {
     new Promise((done) => {
       try {
         const child = spawn("mesh", ["hook", "opencode", "--state", meshState, "--agent", agent, "compacted"], {
+          windowsHide: true,
           stdio: ["pipe", "pipe", "ignore"],
         })
         let out = ""
@@ -199,6 +201,7 @@ const ask = (input, kind, props) => {
   if (!meshState || !agent || !id || pending.has(id)) return
   try {
     const child = spawn("mesh", ["hook", "opencode", "--state", meshState, "--agent", agent, kind + "-request"], {
+      windowsHide: true,
       stdio: ["pipe", "pipe", "ignore"],
     })
     pending.set(id, child)
