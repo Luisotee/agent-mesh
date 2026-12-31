@@ -36,7 +36,9 @@ q_hhmm() { date -d "@$1" +%H:%M 2>/dev/null || date +%H:%M; }
 # lock: it never holds the lock, and the owner takes its lock with a blocking flock, so a probe cannot steal it.
 q_is_locked() {
   [ -f "$1" ] || return 1
-  ! ( exec 8<"$1" && flock -n 8 ) 2>/dev/null
+  local rc=0
+  ( exec 8<"$1" || exit 2; flock -n 8 ) 2>/dev/null || rc=$?
+  [ "$rc" -eq 1 ] # 1 = held by another; 0 = free, 2 = could not open (not "locked")
 }
 
 # A ticket counts while its holder holds the flock; a started one stops counting q_stale seconds after
@@ -49,9 +51,10 @@ q_live() { # $1 ticket file, $2 started epoch (0 = still waiting)
   q_is_locked "$1"
 }
 
-q_ticket_epoch() { sed -n '2p' "$1" 2>/dev/null || echo 0; }
-q_ticket_label() { sed -n '1p' "$1" 2>/dev/null || echo offload; }
-q_started_epoch() { [ -f "$1.started" ] && cat "$1.started" 2>/dev/null || echo 0; }
+q_num_or_0() { case "${1:-}" in ''|*[!0-9]*) echo 0 ;; *) printf '%s\n' "$1" ;; esac; }
+q_ticket_epoch() { q_num_or_0 "$(sed -n '2p' "$1" 2>/dev/null)"; }
+q_ticket_label() { local v; v=$(sed -n '1p' "$1" 2>/dev/null); [ -n "$v" ] && printf '%s\n' "$v" || printf 'offload\n'; }
+q_started_epoch() { local v=""; [ -f "$1.started" ] && v=$(cat "$1.started" 2>/dev/null); q_num_or_0 "$v"; }
 
 # Remove tickets with no holder (a killed run, an exit before the slot's trap). Under .seq.lock, so a ticket
 # being taken is never seen half-created: its owner locks it before releasing the sequence lock.
@@ -76,25 +79,29 @@ q_prune_dead() {
 
 # Live release builds on this host (pid without rc), one ahead, capped at q_stale by the pid file's age.
 q_release_ahead() {
-  local p pid now
+  local p pid now mtime
   [ -d "$HOME/agent-mesh-release" ] || return 0
   for p in "$HOME"/agent-mesh-release/*/; do
     p="${p%/}"
     [ -f "$p/pid" ] && [ ! -f "$p/rc" ] || continue
     now=$(date +%s)
-    [ $((now - $(stat -c %Y "$p/pid" 2>/dev/null || echo 0))) -lt "$q_stale" ] || continue
+    mtime=$(stat -c %Y "$p/pid" 2>/dev/null || echo 0)
+    case "$mtime" in ''|*[!0-9]*) continue ;; esac
+    [ $((now - mtime)) -lt "$q_stale" ] || continue
     pid=$(cat "$p/pid" 2>/dev/null || true)
-    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && printf 'release build|%s|0\n' "$(date +%s)" && return 0
+    case "$pid" in ''|*[!0-9]*|0) continue ;; esac
+    kill -0 "$pid" 2>/dev/null && printf '999999999|release build|%s|%s\n' "$mtime" "$mtime" && return 0
   done
 }
 
 # Prints, one per line, the live tickets ahead of seq $1 (its own included only when $1 is empty, for status),
-# each as "<label>|<epoch>|<started-epoch or 0>"; then a line for a live release build.
+# each as "<label>|<epoch>|<started-epoch or 0>", in ticket-number order (the glob is lexicographic, so the
+# seq is sorted numerically first); then a line for a live release build.
 q_ahead() {
   local mine="${1:-}"
   [ -d "$qdir" ] || return 0
   q_prune_dead
-  local t seq ep started
+  local t seq ep started lines=""
   for t in "$qdir"/ticket-*; do
     [ -f "$t" ] || continue
     case "${t##*/}" in ticket-[0-9]*) ;; *) continue ;; esac
@@ -104,9 +111,15 @@ q_ahead() {
     ep=$(q_ticket_epoch "$t")
     started=$(q_started_epoch "$t")
     q_live "$t" "$started" || continue
-    printf '%s|%s|%s\n' "$(q_ticket_label "$t")" "$ep" "$started"
+    lines="${lines:+$lines
+}$seq|$(q_ticket_label "$t")|$ep|$started"
   done
-  q_release_ahead
+  local rel
+  rel=$(q_release_ahead)
+  [ -n "$rel" ] && lines="${lines:+$lines
+}$rel"
+  [ -n "$lines" ] || return 0
+  printf '%s\n' "$lines" | sort -t'|' -k1,1n | cut -d'|' -f2-
 }
 
 if [ "$q_mode" = status ]; then
@@ -144,18 +157,23 @@ if [ -d "$qdir" ]; then
     if flock 7; then
       seq=$(cat "$qdir/.seq" 2>/dev/null || echo 0)
       case "$seq" in ''|*[!0-9]*) seq=0 ;; esac
-      seq=$((seq + 1))
-      printf '%s\n' "$seq" >"$qdir/.seq"
-      q_ticket="$qdir/ticket-$seq"
-      printf '%s\n%s\n' "$q_label" "$(date +%s)" >"$q_ticket"
-      if exec 9>>"$q_ticket" && flock 9; then
+      # Skip numbers already taken (a truncated .seq must not overwrite a live ticket).
+      while :; do seq=$((seq + 1)); [ -e "$qdir/ticket-$seq" ] || break; done
+      if ! { printf '%s\n' "$seq" >"$qdir/.seq.tmp" && mv -f "$qdir/.seq.tmp" "$qdir/.seq"; }; then
+        exec 7>&- || true
+        echo "mesh offload: the queue on $q_host is unavailable: running without it" >&2
+      elif ! printf '%s\n%s\n' "$q_label" "$(date +%s)" >"$qdir/ticket-$seq"; then
+        exec 7>&- || true
+        rm -f "$qdir/ticket-$seq"
+        echo "mesh offload: the queue on $q_host is unavailable: running without it" >&2
+      elif exec 9>>"$qdir/ticket-$seq" && flock -w 5 9; then
+        q_ticket="$qdir/ticket-$seq"
         q_seq="$seq"
         exec 7>&- || true # release the sequence lock, keep fd 9
       else
         exec 7>&- || true
         exec 9>&- || true
-        rm -f "$q_ticket"
-        q_ticket=""
+        rm -f "$qdir/ticket-$seq"
         echo "mesh offload: the queue on $q_host is unavailable: running without it" >&2
       fi
     else
@@ -177,7 +195,8 @@ if [ -z "$q_ticket" ]; then
   q_max_n=0 # no ticket: the slot loop runs without the queue
 else
 q_max_n=$(q_compute_max)
-q_start=$(date +%s)
+q_first=$(date +%s) # first wait, for the "started after N min" total across rounds
+q_start=$q_first
 q_deadline=0
 [ "$q_wait" -gt 0 ] 2>/dev/null && q_deadline=$((q_start + q_wait * 60))
 q_round=1
@@ -202,7 +221,11 @@ EOF
   [ "$n" -gt 3 ] && list="$list; …"
   local tail=""
   if [ "$q_deadline" -gt 0 ]; then
-    tail=" Runs here if there is no place by $(q_hhmm "$q_deadline") (round $q_round of $q_rounds)."
+    if [ "$q_round" -lt "$q_rounds" ]; then
+      tail=" At $(q_hhmm "$q_deadline") it checks memory here and keeps its place if there is no room (round $q_round of $q_rounds)."
+    else
+      tail=" Runs here if there is no place by $(q_hhmm "$q_deadline") (round $q_round of $q_rounds)."
+    fi
   fi
   printf 'mesh offload: waiting for %s (%s at a time), %d ahead: %s.%s If your tool limits a command'\''s time, run this in the background.\n' \
     "$q_host" "$q_max_n" "$count" "$list" "$tail" >&2
@@ -219,7 +242,7 @@ while :; do
     fi
     printf 'mesh offload: no place on %s after %d min (round %d of %d): asking here if there is memory room\n' \
       "$q_host" "$q_wait" "$q_round" "$q_rounds" >&2
-    printf '__MESH_OFFLOAD_QUEUE_EXPIRED__\n'
+    printf '__MESH_OFFLOAD_QUEUE_EXPIRED__:%s\n' "${q_token:-}"
     q_decision=""
     IFS= read -r -t 60 q_decision <&0 || q_decision=""
     if [ "$q_decision" = keep ]; then
@@ -247,8 +270,11 @@ while :; do
     exit 198
   fi
 done
-printf '%s\n' "$(date +%s)" >"$q_ticket.started"
-if [ $(( $(date +%s) - q_start )) -gt 0 ]; then
-  printf 'mesh offload: started on %s after %d min\n' "$q_host" $(( ($(date +%s) - q_start) / 60 )) >&2
+if ! printf '%s\n' "$(date +%s)" >"$q_ticket.started"; then
+  echo "mesh offload: could not record the start on $q_host: the 60-minute stop-counting cutoff may not apply" >&2
+fi
+if [ $(( $(date +%s) - q_first )) -gt 0 ]; then
+  printf 'mesh offload: started on %s after %d min\n' "$q_host" $(( ($(date +%s) - q_first) / 60 )) >&2
 fi
 fi
+printf '__MESH_OFFLOAD_QUEUE_DONE__:%s\n' "${q_token:-}"

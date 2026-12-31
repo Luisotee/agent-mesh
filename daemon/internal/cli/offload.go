@@ -169,8 +169,9 @@ func Offload(env Env, args []string) int {
 		return runHere("")
 	}
 	cfgHost, cfgUser, localRepos := "", "", []string(nil)
+	maxRuns := 0
 	if *st != "" {
-		cfgHost, cfgUser, localRepos, _, waitMin = offloadSettings(env, *st)
+		cfgHost, cfgUser, localRepos, maxRuns, waitMin = offloadSettings(env, *st)
 	}
 	if (*host != "" || *user != "") && env.Getenv(client.TokenEnv) != "" {
 		fmt.Fprintln(env.Stderr, "mesh offload: --host and --user are for a person at a terminal: an agent's host and account are the \"offload.host\" and \"offload.user\" settings, which only the user or a lead sets")
@@ -185,15 +186,11 @@ func Offload(env Env, args []string) int {
 	if *host == "" {
 		return runHere("") // not set up: a plain pass-through
 	}
-	if u := strings.ToLower(*user); u == "root" || u == "0" {
-		fmt.Fprintln(env.Stderr, "mesh offload: the account on the build host must not be root")
-		return ExitError
-	}
 	if *user == "" {
 		return runHere("offload.user is not set (commands never run as the host's login user)")
 	}
-	if !regexp.MustCompile(`^[a-z_][a-z0-9_-]*\$?$`).MatchString(*user) {
-		fmt.Fprintf(env.Stderr, "mesh offload: %q is not an account name\n", *user)
+	if why := offloadUserWhy(*user); why != "" {
+		fmt.Fprintln(env.Stderr, "mesh offload: "+why)
 		return ExitError
 	}
 	if *st == "" {
@@ -211,7 +208,7 @@ func Offload(env Env, args []string) int {
 	if !guardLockout(env, "ssh", *st, *host, rest) {
 		return ExitError
 	}
-	rc, why := offloadRun(env, *st, *host, *user, top, wd, rest)
+	rc, why := offloadRun(env, *st, *host, *user, top, wd, rest, maxRuns, waitMin)
 	if why == offloadWaited {
 		// The queue kept its place through up to 3 wait rounds, asking here at each expiry (see offloadRun's
 		// stdout marker); this is the end of them, so run here in turn, and say memory is short when it is.
@@ -237,9 +234,21 @@ func runHereLocked(env Env, state string, waitMin int, command []string, wd stri
 	defer f.Close()
 	if waitMin > 0 {
 		deadline := time.Now().Add(time.Duration(waitMin) * time.Minute)
+		announced := false
 		for {
 			err := fsutil.LockFile(f, false)
-			if err == nil || !errors.Is(err, fsutil.ErrLocked) || !time.Now().Before(deadline) {
+			if err == nil {
+				break
+			}
+			if !errors.Is(err, fsutil.ErrLocked) {
+				break
+			}
+			if !announced {
+				fmt.Fprintf(env.Stderr, "mesh offload: waiting for another local fallback to finish (up to %d min)\n", waitMin)
+				announced = true
+			}
+			if !time.Now().Before(deadline) {
+				fmt.Fprintln(env.Stderr, "mesh offload: no local fallback finished in time: running here anyway")
 				break
 			}
 			time.Sleep(2 * time.Second)
@@ -258,9 +267,15 @@ func localHasRoom(env Env, state string) bool {
 	var floorV any
 	pmax := 0.0
 	if state != "" {
-		if conn, err := dialAs(env, state); err == nil {
+		conn, derr := dialAs(env, state)
+		if derr != nil {
+			fmt.Fprintln(env.Stderr, "mesh offload: could not read the memory settings: using the auto floor")
+		} else {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			if resp, err := conn.Mesh.ListSettings(ctx, connect.NewRequest(&v1.ListSettingsRequest{})); err == nil {
+			resp, serr := conn.Mesh.ListSettings(ctx, connect.NewRequest(&v1.ListSettingsRequest{}))
+			if serr != nil {
+				fmt.Fprintln(env.Stderr, "mesh offload: could not read the memory settings: using the auto floor")
+			} else if resp != nil {
 				for _, s := range resp.Msg.Settings {
 					switch s.Key {
 					case "min_free_mb":
@@ -298,6 +313,18 @@ func localHasRoom(env Env, state string) bool {
 	return (info["MemAvailable"]+info["SwapFree"])/1024 >= floor
 }
 
+// offloadUserWhy returns why an offload account name may not be used, or "" when it may. Shared by Offload and
+// offloadStatus, so --status cannot reach the host as an account the run path would refuse.
+func offloadUserWhy(user string) string {
+	if strings.EqualFold(user, "root") || user == "0" {
+		return "the account on the build host must not be root"
+	}
+	if !regexp.MustCompile(`^[a-z_][a-z0-9_-]*\$?$`).MatchString(user) {
+		return fmt.Sprintf("%q is not an account name", user)
+	}
+	return ""
+}
+
 // offloadSettings reads the offload settings; any failure is "not set". maxRuns 0 and waitMin 30 are the schema
 // defaults when the daemon answers; a missing wait is also 30 here.
 func offloadSettings(env Env, state string) (host, user string, local []string, maxRuns, waitMin int) {
@@ -330,6 +357,12 @@ func offloadSettings(env Env, state string) (host, user string, local []string, 
 			waitMin = int(s.Value.GetNumberValue())
 		}
 	}
+	if maxRuns < 0 {
+		maxRuns = 0
+	}
+	if waitMin < 0 {
+		waitMin = 30
+	}
 	return
 }
 
@@ -344,7 +377,7 @@ func offloadStatus(env Env, state, host, user string) int {
 		fmt.Fprintln(env.Stderr, "mesh offload: no daemon state dir to sign the ssh login with")
 		return ExitError
 	}
-	cfgHost, cfgUser, _, _, _ := offloadSettings(env, state)
+	cfgHost, cfgUser, _, maxRuns, waitMin := offloadSettings(env, state)
 	if host == "" {
 		host = cfgHost
 	}
@@ -355,6 +388,10 @@ func offloadStatus(env Env, state, host, user string) int {
 		fmt.Fprintln(env.Stderr, "mesh offload: no build host set")
 		return ExitError
 	}
+	if why := offloadUserWhy(user); why != "" {
+		fmt.Fprintln(env.Stderr, "mesh offload: "+why)
+		return ExitError
+	}
 	remote, stop, err := offloadRemote(env, state, host, user)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "mesh offload: %s\n", err)
@@ -362,7 +399,7 @@ func offloadStatus(env Env, state, host, user string) int {
 	}
 	defer stop()
 	var out bytes.Buffer
-	script := "q_max=0 q_wait=30 q_label=status q_host=" + shQuote(host) + " q_mode=status\n" + OffloadQueue
+	script := fmt.Sprintf("q_max=%d q_wait=%d q_label=status q_host=%s q_mode=status\n", maxRuns, waitMin, shQuote(host)) + OffloadQueue
 	if code, rerr := remote(script, nil, &out); rerr != nil || code != 0 {
 		fmt.Fprintf(env.Stderr, "mesh offload: can't read the queue on %s\n", host)
 		return ExitError
@@ -410,7 +447,7 @@ func offloadRemote(env Env, state, host, user string) (func(string, io.Reader, i
 
 // offloadRun does the remote run. It returns the command's exit code, or a reason (and no code) when the command was
 // not run there, or its connection was lost: the caller then runs it here.
-func offloadRun(env Env, state, host, user, top, wd string, command []string) (int, string) {
+func offloadRun(env Env, state, host, user, top, wd string, command []string, maxRuns, waitMin int) (int, string) {
 	if _, err := exec.LookPath("ssh"); err != nil {
 		return 0, "no ssh client here"
 	}
@@ -567,7 +604,6 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	// so a run counts against the host's limit for its whole life. The tree was sent before the wait. The
 	// pre-command subshells close fds 8 and 9 (slot and ticket locks) so a `git gc --auto` daemon spawned
 	// there cannot hold either past the run; the command and its watcher close them too.
-	_, _, _, maxRuns, waitMin := offloadSettings(env, state)
 	label := filepath.Base(top) + ": " + command[0]
 	var lb strings.Builder
 	for _, r := range label {
@@ -582,7 +618,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	if len(label) > 80 {
 		label = label[:80]
 	}
-	script := fmt.Sprintf("q_max=%d q_wait=%d q_label=%s q_host=%s q_mode=wait\n", maxRuns, waitMin, shQuote(label), shQuote(host)) +
+	script := fmt.Sprintf("q_max=%d q_wait=%d q_label=%s q_host=%s q_mode=wait q_token=%s\n", maxRuns, waitMin, shQuote(label), shQuote(host), shQuote(id)) +
 		OffloadQueue + "\n" +
 		"command -v flock >/dev/null 2>&1 || exit 193; set -e; cd " + dir + "; base_dir=\"$PWD\"; mkdir -p runs\n" +
 		"slot=\"\"\n" +
@@ -650,14 +686,22 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		r := bufio.NewReader(outR)
 		for {
 			line, rerr := r.ReadString('\n')
-			if strings.TrimSpace(line) == "__MESH_OFFLOAD_QUEUE_EXPIRED__" {
+			switch strings.TrimSpace(line) {
+			case "__MESH_OFFLOAD_QUEUE_DONE__:" + id:
+				// The queue is over: passthrough untouched from here, so a command printing
+				// the marker names is never intercepted or delayed.
+				_, _ = io.Copy(env.Stdout, r)
+				return
+			case "__MESH_OFFLOAD_QUEUE_EXPIRED__:" + id:
 				decision := "local"
 				if !localHasRoom(env, state) {
 					decision = "keep"
 				}
 				_, _ = release.WriteString(decision + "\n")
-			} else if line != "" {
-				_, _ = io.WriteString(env.Stdout, line)
+			default:
+				if line != "" {
+					_, _ = io.WriteString(env.Stdout, line)
+				}
 			}
 			if rerr != nil {
 				return
