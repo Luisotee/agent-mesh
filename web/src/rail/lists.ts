@@ -1,5 +1,5 @@
 import { runsAJob, waitsForMore, worksForLead } from '@/active'
-import { exitKind, heldForLead, isLead, isStandbyPlanner, repoName } from '@/derive'
+import { exitKind, heldForLead, isGroupFolder, isLead, isStandbyPlanner, repoName } from '@/derive'
 import { AgentWaitKind, type AgentWait, type PendingPermission, type Waiting as WaitingRow } from '@/gen/agentmesh/v1/mesh_pb'
 import type { PullRequest } from '@/gen/agentmesh/v1/pr_pb'
 import { AgentPhase, AgentRole, AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from '@/gen/agentmesh/v1/types_pb'
@@ -347,7 +347,7 @@ function projectsOf(hostId: string, s: HostState, leads: Lead[], pinned: string[
   for (const [name, repos] of Object.entries(groupsOf(jsonOf(s.settings[GROUPS])))) {
     if (repos.length === 0) continue
     // The group's own agents run in its scratch folder (`<state>/groups/<name>`).
-    const own = [...by.values()].find((p) => p.repo.endsWith(`/groups/${name}`))
+    const own = [...by.values()].find((p) => isGroupFolder(p.repo, name))
     const parts = repos.map(get)
     const look = looks[`group:${name}`]
     const group: Project = {

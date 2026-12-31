@@ -3,7 +3,7 @@ package codex
 import (
 	"context"
 	"encoding/json"
-	"os/exec"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"strings"
 	"time"
 )
@@ -19,7 +19,7 @@ func (a *Adapter) ListedModels(ctx context.Context, binary string, env map[strin
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, binary, "debug", "models")
+	cmd := proc.CommandContext(ctx, binary, "debug", "models")
 	cmd.Env = envList(env)
 	out, err := cmd.Output()
 	if err != nil {

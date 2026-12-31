@@ -16,11 +16,11 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"io"
 	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
@@ -122,7 +122,7 @@ func env(extra ...string) []string {
 var fixed = []string{"-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.autocrlf=false", "-c", "core.longpaths=true"}
 
 func run(ctx context.Context, dir string, environ []string, in []byte, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // G204: git with arguments built here, never a shell
+	cmd := proc.CommandContext(ctx, "git", args...) //nolint:gosec // G204: git with arguments built here, never a shell
 	cmd.Dir, cmd.Env, cmd.WaitDelay = dir, environ, 2*time.Second
 	if in != nil {
 		cmd.Stdin = bytes.NewReader(in)
@@ -644,7 +644,7 @@ func (s *Store) Restore(ctx context.Context, src Source, target, now Snapshot, p
 	for _, p := range write {
 		ids.WriteString(want[p].id + "\n")
 	}
-	cmd := exec.CommandContext(ctx, "git", "--git-dir="+s.dir, "cat-file", "--batch") //nolint:gosec // G204: fixed arguments
+	cmd := proc.CommandContext(ctx, "git", "--git-dir="+s.dir, "cat-file", "--batch") //nolint:gosec // G204: fixed arguments
 	cmd.Env, cmd.Stdin = env(), strings.NewReader(ids.String())
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {

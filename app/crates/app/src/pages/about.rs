@@ -259,16 +259,14 @@ impl Render for View {
         let shell = self.ctx.shell.clone();
         let links = LINKS.map(|(name, url, icon)| {
             let label = lang::tr(name);
+            let row = Row::new(icon, label.as_ref(), cx);
             if url.is_empty() {
                 // The release notes open in the app, from the notes it carries.
                 let shell = shell.clone();
-                return Row::new(icon, label.as_ref(), cx)
-                    .action(kit::icon_button(name, IconName::ArrowRight, t!("Open {name}", name = label), cx).on_click(move |_, window, cx| {
-                        let _ = shell.update(cx, |shell, cx| shell.open_screen(Screen::News, window, cx));
-                    }))
-                    .build(cx);
+                let open = move |_: &ClickEvent, window: &mut Window, cx: &mut App| drop(shell.update(cx, |shell, cx| shell.open_screen(Screen::News, window, cx)));
+                return kit::opens(row, name, t!("Open {name}", name = label), IconName::ArrowRight, cx).on_click(open).into_any_element();
             }
-            Row::new(icon, label.as_ref(), cx).action(kit::icon_button(name, IconName::ExternalLink, t!("Open {name}", name = label), cx).on_click(move |_, _, cx| cx.open_url(url))).build(cx)
+            kit::opens(row, name, t!("Open {name}", name = label), IconName::ExternalLink, cx).on_click(move |_, _, cx| cx.open_url(url)).into_any_element()
         });
         parts.push(kit::section(t!("More"), None, None, links.into(), cx));
         page(Screen::About, [], kit::column(parts), cx)

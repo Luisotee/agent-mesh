@@ -92,6 +92,7 @@ import dev.agentmesh.android.derive.cliName
 import dev.agentmesh.android.derive.cliChoices
 import dev.agentmesh.android.derive.LeadItem
 import dev.agentmesh.android.derive.endedWords
+import dev.agentmesh.android.derive.isGroupFolder
 import dev.agentmesh.android.derive.Mode
 import dev.agentmesh.android.derive.Notes
 import dev.agentmesh.android.derive.Pace
@@ -590,7 +591,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
         sections.forEach { s ->
             val p = s.project
             if (titled && (s.leads.isNotEmpty() || p.shells.isNotEmpty() || s.also.any { it.across.isEmpty() })) item(key = "s:${p.key}", contentType = "section") {
-                Text(if (p.repo.endsWith("/groups/${tab.group}")) tab.name else p.name, Modifier.padding(start = 28.dp, top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (isGroupFolder(p.repo, tab.group)) tab.name else p.name, Modifier.padding(start = 28.dp, top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             s.leads.forEach { l -> leadBlock(l, "", p.repo, tone, canAct, a, waits, opened, ::flip) }
             itemsIndexed(p.shells, key = { _, sh -> "sh:${sh.id}" }, contentType = { _, _ -> "shell" }) { i, sh -> Box(motionItem()) { ShellLine(tab.hostId, sh, p.shells.size > 1, i, canAct, a) } }

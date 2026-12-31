@@ -609,8 +609,7 @@ fn projects(s: &HostState, leads: Vec<Lead>) -> (Vec<Group>, Vec<Project>) {
                 continue;
             }
             // The group's own agents run in its scratch folder (`<state>/groups/<name>`).
-            let scratch = format!("/groups/{name}");
-            let own = by.values().find(|p| p.repo.ends_with(&scratch)).cloned();
+            let own = by.values().find(|p| words::is_group_folder(&p.repo, &name)).cloned();
             let projects: Vec<Project> = repos.iter().map(|r| by.get(r).cloned().unwrap_or_else(|| empty(r))).collect();
             let needs = own.iter().chain(&projects).map(|p| p.needs).sum();
             let newest = own.iter().chain(&projects).map(|p| p.newest).max().unwrap_or_default();

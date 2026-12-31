@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -246,7 +246,7 @@ func (d *Daemon) AddPeer(ctx context.Context, req *connect.Request[v1.AddPeerReq
 		if err != nil {
 			return nil, invalid("source: %v", err)
 		}
-		if clone, err = git(ctx, abs, "rev-parse", "--show-toplevel"); err != nil {
+		if clone, err = gitPath(git(ctx, abs, "rev-parse", "--show-toplevel")); err != nil {
 			return nil, invalid("%s is not a git repository", src)
 		}
 	}
@@ -272,7 +272,7 @@ func (d *Daemon) AddPeer(ctx context.Context, req *connect.Request[v1.AddPeerReq
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		defer cancel()
 		// Without file contents (fetched when a checkout needs them): a peer is read, and the history of every file is most of a clone.
-		cmd := exec.CommandContext(cctx, "git", "clone", "--quiet", "--filter=blob:none", "--", src, clone)
+		cmd := proc.CommandContext(cctx, "git", "clone", "--quiet", "--filter=blob:none", "--", src, clone)
 		cmd.Env = peerCloneEnv()
 		if out, err := cmd.CombinedOutput(); err != nil {
 			os.RemoveAll(clone)
@@ -683,7 +683,7 @@ func (d *Daemon) preparePeer(ctx context.Context, p *v1.Peer, refresh bool, held
 		b.WriteString("This project has no upstream recorded: your checkout is as you left it.")
 	default:
 		fctx, cancel := context.WithTimeout(ctx, 60*time.Second)
-		cmd := exec.CommandContext(fctx, "git", "-C", p.Repo, "fetch", "--quiet", "--", up.Remote)
+		cmd := proc.CommandContext(fctx, "git", "-C", p.Repo, "fetch", "--quiet", "--", up.Remote)
 		// Never a prompt for a password or a passphrase: a peer that needs one is reported, not waited on.
 		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 		fout, err := cmd.CombinedOutput()

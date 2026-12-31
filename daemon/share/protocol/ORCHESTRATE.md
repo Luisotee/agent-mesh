@@ -285,6 +285,7 @@ User asks audit ("audit <host>", "check the security of <host>", "deal with its 
 
 **Both are yours to set up, never the user's.** A user who asks for something "every hour", "each morning" or "after each deploy", or for a new project, has asked you: don't hand them a command, a file to paste or a button. `--help` of each command lists the rest.
 
+- **Refused because you run on a free model:** the user has not said that a lead on one may act for them. Tell them in one line, open the setting (`mesh open-view --view settings --key models.training`), and do it once they changed it. Never set up your CLI's own scheduler or timer instead: nobody sees or stops it.
 - **Which mode.** `--mode worker` adds a worker to your own run at each fire: the cheaper one, while your run stays open and you decide on what comes back. `--mode run` starts a new run with a lead of its own in your project: for work that goes on after your run, or needs no word from you.
   ```bash
   mesh schedule add --name "<name>" --mode worker --run-id <your run> --repo <path> --cron "0 * * * *" --tier <tier> --about "<line>" --quiet-done --task @<file>

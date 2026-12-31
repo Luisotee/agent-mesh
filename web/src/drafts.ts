@@ -25,7 +25,7 @@ export const choiceKey = (p: { hostId: string; repo: string; group?: string }) =
 export function loadChoice(project: string, store: Pick<Storage, 'getItem'> = localStorage): Choice {
   try {
     const all: unknown = JSON.parse(store.getItem(CHOICE_KEY) ?? '{}')
-    const c = all && typeof all === 'object' ? (all as Record<string, unknown>)[project] : undefined
+    const c = all && typeof all === 'object' ? ((all as Record<string, unknown>)[project] ?? (all as Record<string, unknown>)[project.replaceAll('\\', '/')]) : undefined
     return c && typeof c === 'object' ? (c as Choice) : {}
   } catch {
     return {}

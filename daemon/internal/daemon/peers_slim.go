@@ -3,8 +3,8 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -123,13 +123,13 @@ func (d *Daemon) peerRemakeable(ctx context.Context, peersDir string, p *v1.Peer
 		return "its worktrees can't be read"
 	}
 	for _, line := range strings.Split(wts, "\n") {
-		if w, ok := strings.CutPrefix(line, "worktree "); ok && filepath.Clean(w) != filepath.Clean(p.Repo) && filepath.Clean(w) != filepath.Clean(p.Worktree) {
+		if w, ok := strings.CutPrefix(line, "worktree "); ok && !sameDir(w, p.Repo) && !sameDir(w, p.Worktree) {
 			return "it has another worktree (" + w + ")"
 		}
 	}
 	lctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(lctx, "git", "ls-remote", "--tags", "--", url)
+	cmd := proc.CommandContext(lctx, "git", "ls-remote", "--tags", "--", url)
 	cmd.Env, cmd.Dir = peerCloneEnv(), p.Repo
 	out, err := cmd.Output()
 	if err != nil {
@@ -252,7 +252,7 @@ func (d *Daemon) slimPeer(ctx context.Context, p *v1.Peer) (int64, error) {
 	next, old := p.Repo+".slim-"+stamp, p.Repo+".old-"+stamp
 	cctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(cctx, "git", "clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", url, next)
+	cmd := proc.CommandContext(cctx, "git", "clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", url, next)
 	cmd.Env = peerCloneEnv()
 	if out, err := cmd.CombinedOutput(); err != nil {
 		_ = os.RemoveAll(next)

@@ -48,6 +48,7 @@ const report = (event, sessionID, extra) => {
   if (!mine) return
   try {
     const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, event], {
+      windowsHide: true,
       stdio: ["pipe", "ignore", "ignore"],
     })
     child.on("error", () => {})
@@ -85,6 +86,7 @@ const remind = (sessionID) => {
     new Promise((done) => {
       try {
         const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, "compacted"], {
+          windowsHide: true,
           stdio: ["pipe", "pipe", "ignore"],
         })
         let out = ""
@@ -369,6 +371,7 @@ export default {
       if (!mine || !id || pending.has(id)) return
       try {
         const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, event], {
+          windowsHide: true,
           stdio: ["pipe", "pipe", "ignore"],
         })
         pending.set(id, child)

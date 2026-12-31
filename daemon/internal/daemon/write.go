@@ -76,3 +76,13 @@ func (d *Daemon) writeRedacted(ctx context.Context, meta *v1.RequestMeta, proced
 func reusedMutation(mid, proc string) error {
 	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("mutation id %s was already used for %s", mid, proc))
 }
+
+// replayOf reads into out the answer an actor's write with this mutation id already got, and reports whether there is one.
+func (d *Daemon) replayOf(r store.Reader, actorID string, meta *v1.RequestMeta, procedure string, out proto.Message) bool {
+	mid := meta.GetMutationId()
+	if mid == "" {
+		return false
+	}
+	proc, resp, err := r.Mutation(actorID, mid)
+	return err == nil && proc == procedure && proto.Unmarshal(resp, out) == nil
+}

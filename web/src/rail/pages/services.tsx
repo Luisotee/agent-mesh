@@ -5,7 +5,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
 import { useApp } from '@/context'
-import { repoName } from '@/derive'
+import { isGroupFolder, repoName } from '@/derive'
 import type { Connector, ConnectorAccess, ConnectorAccount, ConnectorPermission, ConnectorRequest, ListConnectorsResponse } from '@/gen/agentmesh/v1/connectors_pb'
 import type { HostRuntime } from '@/model'
 import { refusal } from '@/models'
@@ -204,7 +204,7 @@ function Account({ host, account: a, list, locked, onConnect, onDone }: { host: 
     const chosen = (v: Values) => (all.length > 1 ? v.many('services') : all)
     const maySend = (v: Values) => chosen(v).includes(MAIL) && !v.on('read') && !['', OTHERS].includes(project(v))
     const has = (path: string) => rules.some((x) => x.here && x.path === path)
-    const hasGroup = (name: string) => rules.some((x) => x.here && x.path.replaceAll('\\', '/').endsWith(`/groups/${name}`))
+    const hasGroup = (name: string) => rules.some((x) => x.here && isGroupFolder(x.path, name))
     openForm({
       title: rule ? t('{project} on “{name}”', { project: projectName(rule), name: a.name }) : t('Let a project use “{name}”', { name: a.name }), verb: t('Save'),
       fields: [

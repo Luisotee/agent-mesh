@@ -6,7 +6,7 @@ use agent_mesh_client::lists::{AgentView, Ask, Bucket, Exit, Group, Lead, Lists,
 use agent_mesh_client::models::{Vendor, choice_label, cli_name};
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
 use agent_mesh_client::t;
-use agent_mesh_client::words::repo_name;
+use agent_mesh_client::words::{self, repo_name};
 use gpui_kit::assets::IconName;
 
 use crate::parts::Badge;
@@ -96,7 +96,7 @@ impl<'a> Entry<'a> {
 
     /// A lead in this folder is this project's own: a super project's run in a folder named after it.
     pub fn is_home(&self, repo: &str) -> bool {
-        self.group_name().map_or(repo == self.repo, |g| repo.strip_suffix(g).is_some_and(|r| r.ends_with("/groups/")))
+        self.group_name().map_or(repo == self.repo, |g| words::is_group_folder(repo, g))
     }
 
     /// The run is this project's, ended or not.

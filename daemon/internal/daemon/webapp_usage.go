@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -144,7 +144,7 @@ func (d *Daemon) readWebappUsage(ctx context.Context, w *webappRecipe) webappRea
 // runBrowse runs the browse binary with its own fixed arguments and returns its stdout.
 func runBrowse(ctx context.Context, bin string, args ...string) ([]byte, error) {
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // G204: the browse binary the daemon resolved, with fixed arguments and recipe values
+	cmd := proc.CommandContext(ctx, bin, args...) //nolint:gosec // G204: the browse binary the daemon resolved, with fixed arguments and recipe values
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {

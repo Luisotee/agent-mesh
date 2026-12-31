@@ -167,7 +167,8 @@ func (d *Daemon) launchStart(ctx context.Context, s *v1.ProjectStart) {
 	}
 	res, err := d.spawnAgent(sctx, connect.NewRequest(spawn))
 	if w := roomWait(err); w != nil && s.Lead.Wait && ctx.Err() == nil {
-		if s.Wait != nil {
+		told := s.Wait != nil
+		if told {
 			w = waitsAs(w, s.Wait)
 		} else {
 			w.Since, w.By = timestamppb.New(d.now()), &v1.Actor{Id: actor.Id, Class: actor.Class, Name: actor.Name}
@@ -175,6 +176,8 @@ func (d *Daemon) launchStart(ctx context.Context, s *v1.ProjectStart) {
 		s.State, s.Wait = v1.ProjectStartState_PROJECT_START_STATE_WAITING, w
 		if err := d.putStart(ctx, s, nil); err != nil && !errors.Is(err, store.ErrNotFound) {
 			d.log.Error("storing a waiting start", "start", s.Id, "err", err)
+		} else if err == nil && !told {
+			d.tellProjectStart(ctx, s)
 		}
 		d.personWaits.Store(true)
 		return
@@ -199,6 +202,9 @@ func (d *Daemon) startedAs(ctx context.Context, s *v1.ProjectStart, agent *v1.Ag
 		}
 		d.keepSent(ctx, auth.ActorFrom(ctx), agent.GetId(), prompt)
 	}
+	if s.Wait == nil { // else the user was told when it began to wait
+		d.tellProjectStart(ctx, s)
+	}
 	s.State, s.AgentId, s.Lead, s.Wait = v1.ProjectStartState_PROJECT_START_STATE_DONE, agent.GetId(), nil, nil
 	d.tellStarter(ctx, s, fmt.Sprintf("its lead %s runs in run %s, in %s", agent.GetName(), s.RunId, s.Place.GetPath()))
 	if err := d.putStart(ctx, s, nil); err != nil && !errors.Is(err, store.ErrNotFound) {
@@ -217,7 +223,12 @@ func (d *Daemon) failStart(ctx context.Context, s *v1.ProjectStart, why error) {
 		}
 		return // ended meanwhile: nobody waits for it
 	}
-	d.tellStarter(ctx, s, "it failed: "+s.Error+". `mesh end-project-start --id "+s.Id+"` clears it; then start it again")
+	again := "then start it again"
+	if s.Lead.GetGroup() == "" && isDir(s.Place.GetPath()) {
+		again += " with `--path " + s.Place.Path + "`: its folder is there already"
+	}
+	d.tellStarter(ctx, s, "it failed: "+s.Error+". `mesh end-project-start --id "+s.Id+"` clears it; "+again)
+	d.tellProjectLeft(ctx, s)
 }
 
 // runWaitingStart runs a waiting start there is room for, holding its job so a cancel can't cross it.

@@ -3,8 +3,8 @@ package copilot
 import (
 	"context"
 	"encoding/json"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -18,7 +18,7 @@ func ListedModels(ctx context.Context, binary string, env map[string]string) ([]
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, binary, "help", "config")
+	cmd := proc.CommandContext(ctx, binary, "help", "config")
 	var pairs []string
 	for k, v := range env {
 		pairs = append(pairs, k+"="+v)

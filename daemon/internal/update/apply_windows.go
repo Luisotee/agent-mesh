@@ -4,8 +4,8 @@ package update
 
 import (
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"syscall"
 	"time"
@@ -25,7 +25,7 @@ func Available() error { return nil }
 // breakaway (a job without JOB_OBJECT_LIMIT_BREAKAWAY_OK) the launch fails and is reported, never silently run in a
 // job that stopping the task would kill.
 func Launch(exe, planPath string) error {
-	cmd := exec.Command(exe, "--apply-update", planPath)
+	cmd := proc.Command(exe, "--apply-update", planPath)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: createBreakawayFromJob | detachedProcess | createNewProcessGroup,
@@ -42,7 +42,7 @@ func snapshotService(p Plan, prev string) error { return nil }
 func restoreService(p Plan, prev string, logf func(string, ...any)) error { return nil }
 
 func stopServiceForRestore(p Plan, logf func(string, ...any)) {
-	_ = exec.Command("schtasks", "/End", "/TN", "agent-mesh").Run()
+	_ = proc.Command("schtasks", "/End", "/TN", "agent-mesh").Run()
 	time.Sleep(time.Second)
 }
 
@@ -51,7 +51,7 @@ func restartService(p Plan, logf func(string, ...any)) error {
 	if _, err := os.Stat(mesh); err != nil {
 		return err
 	}
-	out, err := exec.Command(mesh, "service", "install", "--from", p.Lib).CombinedOutput()
+	out, err := proc.Command(mesh, "service", "install", "--from", p.Lib).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("mesh service install --from %s: %v: %s", p.Lib, err, out)
 	}

@@ -134,7 +134,7 @@ func (d *Daemon) groupsOf(r store.Reader, main string) []string {
 			continue
 		}
 		for _, p := range repos {
-			if filepath.Clean(expandHome(p)) == main {
+			if sameDir(expandHome(p), main) {
 				out = append(out, name)
 				break
 			}

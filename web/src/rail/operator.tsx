@@ -117,13 +117,15 @@ function FirstSteps({ at }: { at: HostLists }) {
   const daemon = useHostState(host, (s) => s.daemon)
   const mode = useHostState(host, (s) => s.settings['mode'])
   const training = useHostState(host, (s) => jsonOf(s.settings['models.training']))
+  // Asked right after a yes, once: what a lead on such a model may do for the user.
+  const [asksRights, setAsksRights] = useState(false)
   if (at.loading || !at.up || at.lists.projects.some((p) => p.leads.length + p.earlier.length > 0)) return null
   // Where the host can set itself up, the card above says what its CLIs lack.
   const clis = daemon?.capabilities.includes('setup_terminal') ? undefined : hostCliStates(daemon)?.filter((c) => c.installed)
   const set = (key: string, value: string) => void tell(app, setSetting(host.client, key, value))
   const asksMode = !!mode && !mode.isSet
-  if (!clis && !asksMode && training !== 'unanswered') return null
-  const ask = (question: string, answers: ReactNode) => <div className="flex flex-col items-center gap-2.5"><p className="text-[15px]">{question}</p><div className="flex flex-wrap justify-center gap-2">{answers}</div></div>
+  if (!clis && !asksMode && training !== 'unanswered' && !asksRights) return null
+  const ask = (question: string, answers: ReactNode) => <div className="flex flex-col items-center gap-2.5"><p className="max-w-[60ch] text-center text-[15px]">{question}</p><div className="flex flex-wrap justify-center gap-2">{answers}</div></div>
   return (
     <div className="mt-2 flex w-full flex-col items-center gap-6 rounded-2xl bg-card px-5 py-6">
       {clis && (clis.length === 0
@@ -134,7 +136,8 @@ function FirstSteps({ at }: { at: HostLists }) {
           return c.login === 'out' ? <a key={c.kind} href={href({ at: 'page', page: 'accounts' })} className={`${look} hover:bg-hover`}>{body}</a> : <span key={c.kind} className={look}>{body}</span>
         })))}
       {asksMode && ask(t('How should agents spend your plans?'), MODES.map(([id, name, Icon]) => <Action key={id} fill={jsonOf(mode) === id ? 'accent' : 'soft'} onClick={() => set('mode', id)}><Icon aria-hidden />{tr(name)}</Action>))}
-      {training === 'unanswered' && ask(t('Some models, free ones above all, may train on what they read. May they see your code?'), <><Action onClick={() => set('models.training', 'accept')}>{t('Yes')}</Action><Action onClick={() => set('models.training', 'avoid')}>{t('No')}</Action></>)}
+      {training === 'unanswered' && ask(t('Some models, free ones above all, may train on what they read. May they see your code?'), <><Action onClick={() => { set('models.training', 'accept'); setAsksRights(true) }}>{t('Yes')}</Action><Action onClick={() => set('models.training', 'avoid')}>{t('No')}</Action></>)}
+      {asksRights && training !== 'unanswered' && ask(t('May a lead on such a model also act for you, as one on a paid model does? It can then repeat work, start projects, read your notes on servers and use stored secrets, whose values it never sees. The model\'s provider may keep all it reads and train on it, your notes on servers included.'), <><Action fill="accent" onClick={() => setAsksRights(false)}>{t('No')}</Action><Action onClick={() => { set('models.training', 'accept_all'); setAsksRights(false) }}>{t('Yes')}</Action></>)}
     </div>
   )
 }

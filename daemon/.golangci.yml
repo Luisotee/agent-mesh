@@ -6,8 +6,12 @@ run:
   tests: false
 linters:
   default: standard
-  enable: [gosec]
+  enable: [gosec, forbidigo]
   settings:
+    forbidigo:
+      forbid:
+        - pattern: ^exec\.Command(Context)?$
+          msg: "use proc.Command: on Windows a program the daemon starts opens a window otherwise"
     staticcheck:
       # Bug and simplification checks only: the QF quickfix and ST style checks are taste, not defects.
       checks: ["all", "-QF*", "-ST*"]
@@ -46,6 +50,9 @@ linters:
     presets: [std-error-handling, common-false-positives]
     paths: ["^gen/"]
     rules:
+      # The CLI runs in the user's own console, the supervisor hides its child itself, and only Windows opens windows.
+      - path: (internal/cli/|internal/testutil/|cmd/|_(linux|darwin|unix)\.go$)
+        linters: [forbidigo]
       # The fake claude, agy, copilot and opencode the old tests start, and the capture tools: test support, deprecated.
       - path: internal/testutil/
         linters: [errcheck, gosec, staticcheck, unused]

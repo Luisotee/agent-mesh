@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"io"
 	"os"
 	"os/exec"
@@ -156,11 +157,11 @@ func installRelease(p Plan, tree string, logf func(string, ...any)) error {
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
 		mesh := filepath.Join(tree, "bin", "mesh.exe")
-		cmd = exec.Command(mesh, "service", "install", "--from", tree)
+		cmd = proc.Command(mesh, "service", "install", "--from", tree)
 	} else {
 		// --versioned asks for the releases/<name> + current layout. A versioned install can be rolled back by
 		// flipping current; a legacy one is snapshotted whole, and the installer keeps it in place.
-		cmd = exec.Command("bash", filepath.Join(tree, "install.sh"), "--versioned")
+		cmd = proc.Command("bash", filepath.Join(tree, "install.sh"), "--versioned")
 	}
 	cmd.Dir = tree
 	cmd.Env = os.Environ()

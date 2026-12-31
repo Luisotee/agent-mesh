@@ -153,7 +153,7 @@ func (d *Daemon) projectPaths(ctx context.Context) (paths []string, used map[str
 		return nil, nil, nil, err
 	}
 	for _, e := range shown.([]any) {
-		paths = append(paths, filepath.Clean(e.(string)))
+		paths = append(paths, nativePath(e.(string)))
 	}
 	for p := range used {
 		paths = append(paths, p)
@@ -163,6 +163,7 @@ func (d *Daemon) projectPaths(ctx context.Context) (paths []string, used map[str
 
 // gitFolders are the folders directly under dir that are a git repo's top (a `.git` folder, or a file for a worktree).
 func gitFolders(dir string) []string {
+	dir = nativePath(dir)
 	ents, err := os.ReadDir(dir)
 	if err != nil {
 		return nil

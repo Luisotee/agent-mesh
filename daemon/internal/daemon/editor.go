@@ -53,7 +53,8 @@ func (d *Daemon) OpenInEditor(ctx context.Context, req *connect.Request[v1.OpenI
 	}
 	out := &v1.OpenInEditorResponse{}
 	_, err = d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceOpenInEditorProcedure, out, func(*store.Tx) error {
-		cmd := exec.Command(bin, append(argv[1:], target)...)
+		// With its window: a console editor has no other on Windows.
+		cmd := exec.Command(bin, append(argv[1:], target)...) //nolint:forbidigo // see above
 		cmd.Dir = a.Worktree
 		if err := cmd.Start(); err != nil {
 			return failedPrecondition("couldn't start %s: %v", argv[0], err)

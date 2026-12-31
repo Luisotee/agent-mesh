@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
 	"os/exec"
 	"path"
@@ -44,7 +45,7 @@ func releasedCheckoutOf(ctx context.Context, prog, dir string) (releasedCheckout
 	if err != nil || !st.Mode().IsRegular() {
 		return releasedCheckout{}, fmt.Errorf("%s is not a regular file", prog)
 	}
-	top, err := gitRO(ctx, filepath.Dir(prog), "rev-parse", "--show-toplevel")
+	top, err := gitPath(gitRO(ctx, filepath.Dir(prog), "rev-parse", "--show-toplevel"))
 	if err != nil {
 		return releasedCheckout{}, fmt.Errorf("%s is not in a git checkout", prog)
 	}
@@ -202,7 +203,7 @@ func lsRemote(ctx context.Context, args ...string) (string, error) {
 			return "", fmt.Errorf("%q is not a repository URL", a)
 		}
 	}
-	cmd := exec.CommandContext(ctx, "git", append([]string{"ls-remote"}, args...)...)
+	cmd := proc.CommandContext(ctx, "git", append([]string{"ls-remote"}, args...)...)
 	cmd.Dir = "/"
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	out, err := cmd.Output()

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -273,9 +272,6 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 		return connect.NewResponse(out), nil
 	}
 	start := proto.CloneOf(out.Start)
-	if me != nil {
-		d.tellProjectStart(ctx, me, start)
-	}
 	if !d.goBG(func() {
 		defer close(job.done)
 		defer drop()
@@ -319,6 +315,9 @@ func (d *Daemon) runProjectStart(ctx context.Context, job *projectJob, s *v1.Pro
 	if err != nil {
 		d.failStart(ctx, s, err) // of one the user ended, the row is deleted by EndProjectStart after this
 		return
+	}
+	if top, err := topOf(ctx, s.Place.Path); err == nil {
+		s.Place.Path = top // as its agents' repo is named, were a folder above it a link
 	}
 	s.Place.Kind, s.Place.Project = v1.PlaceKind_PLACE_KIND_REPO, true
 	s.State, s.Percent = v1.ProjectStartState_PROJECT_START_STATE_STARTING, 100
@@ -413,7 +412,7 @@ func (d *Daemon) clonePlace(ctx context.Context, job *projectJob, source, dir st
 	for i := 1; i < len(login); i += 2 {
 		args = append(args, "--config", login[i]) // kept in the clone: its agents fetch and push with the same login
 	}
-	cmd := exec.CommandContext(ctx, "git", append(args, "--", source, dir)...) //nolint:gosec // G204: a URL cloneSource passed, after `--`, never through a shell
+	cmd := proc.CommandContext(ctx, "git", append(args, "--", source, dir)...) //nolint:gosec // G204: a URL cloneSource passed, after `--`, never through a shell
 	cmd.Env = placeCloneEnv(ctx)
 	group := proc.Isolate(cmd, true) // no terminal to ask at, and its ssh ends with it
 	defer group.Close()
@@ -581,6 +580,7 @@ func (d *Daemon) EndProjectStart(ctx context.Context, req *connect.Request[v1.En
 
 // settleStarts settles the starts the last daemon died in, and forgets old ones.
 func (d *Daemon) settleStarts(ctx context.Context) {
+	var ran, failed []*v1.ProjectStart // of ran, the leads ran before anyone was told
 	err := d.store.Write(ctx, meshdActor, "", func(t *store.Tx) error {
 		all, err := t.ListProjectStarts()
 		if err != nil {
@@ -610,8 +610,10 @@ func (d *Daemon) settleStarts(ctx context.Context) {
 				}
 				if at := slices.IndexFunc(agents, func(a *v1.Agent) bool { return a.Role == v1.AgentRole_AGENT_ROLE_ROOT }); at >= 0 {
 					s.State, s.AgentId, s.Lead = v1.ProjectStartState_PROJECT_START_STATE_DONE, agents[at].Id, nil
+					ran = append(ran, s)
 				} else {
 					s.State, s.Error = v1.ProjectStartState_PROJECT_START_STATE_FAILED, "agent-mesh was stopped meanwhile: start it again"
+					failed = append(failed, s)
 				}
 				err = t.PutProjectStart(s)
 			}
@@ -623,5 +625,12 @@ func (d *Daemon) settleStarts(ctx context.Context) {
 	})
 	if err != nil {
 		d.log.Error("settling the project starts", "err", err)
+		return
+	}
+	for _, s := range ran {
+		d.tellProjectStart(auth.WithActor(ctx, meshdActor), s)
+	}
+	for _, s := range failed {
+		d.tellProjectLeft(ctx, s)
 	}
 }

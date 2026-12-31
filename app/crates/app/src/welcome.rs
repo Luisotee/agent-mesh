@@ -46,6 +46,8 @@ enum Step {
     Repos,
     Mode,
     Training,
+    /// What a lead on a model that trains may do for the user.
+    Rights,
     End,
 }
 
@@ -367,6 +369,21 @@ impl Shell {
     fn set_training(&mut self, yes: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.welcome_host() else { return };
         let call = set(&host, TRAINING, &json!(if yes { "accept" } else { "avoid" }));
+        let (next, asks) = if yes {
+            let asks = t!(
+                "May a lead on such a model also act for you, as one on a paid model does? It can then repeat work, start projects, read your notes on servers and use stored secrets, whose values it never sees. The model's provider may keep all it reads and train on it, your notes on servers included."
+            );
+            (Step::Rights, asks)
+        } else {
+            (Step::End, "")
+        };
+        self.answer_welcome(call, if yes { t!("Yes") } else { t!("No") }.to_owned(), asks, next, window, cx);
+    }
+
+    /// No leaves the setting as the question before set it.
+    fn set_training_rights(&mut self, yes: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = self.welcome_host() else { return };
+        let call = set(&host, TRAINING, &json!(if yes { "accept_all" } else { "accept" }));
         self.answer_welcome(call, if yes { t!("Yes") } else { t!("No") }.to_owned(), "", Step::End, window, cx);
     }
 
@@ -407,6 +424,11 @@ impl Shell {
                 let yes = kit::button("training-yes", t!("Yes"), Some(IconName::Check), cx).on_click(cx.listener(|this, _, window, cx| this.set_training(true, window, cx)));
                 let no = kit::button("training-no", t!("No"), Some(IconName::ShieldCheck), cx).on_click(cx.listener(|this, _, window, cx| this.set_training(false, window, cx)));
                 Some(card(&rail).child(h_flex().gap(px(8.)).child(kit::off(yes, w.busy)).child(kit::off(no, w.busy))).into_any_element())
+            }
+            Step::Rights => {
+                let no = kit::main_button("rights-no", t!("No"), Some(IconName::ShieldCheck), cx).on_click(cx.listener(|this, _, window, cx| this.set_training_rights(false, window, cx)));
+                let yes = kit::button("rights-yes", t!("Yes"), Some(IconName::Check), cx).on_click(cx.listener(|this, _, window, cx| this.set_training_rights(true, window, cx)));
+                Some(card(&rail).child(h_flex().gap(px(8.)).child(kit::off(no, w.busy)).child(kit::off(yes, w.busy))).into_any_element())
             }
             Step::End => None,
         };

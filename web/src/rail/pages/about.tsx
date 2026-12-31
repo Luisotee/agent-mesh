@@ -42,9 +42,7 @@ export function AboutPage() {
           </Group>
         </Section>
         <Section name={t('Hosts')} count={hosts.length}><Group>{hosts.map((h) => <HostRow key={h.info.id} host={h} />)}</Group></Section>
-        <Section name={t('More')}><Group>{LINKS.map(([name, url, icon]) => url === null
-          ? <Row key={name} icon={icon} name={<button type="button" onClick={() => go({ at: 'page', page: 'news' })} className="cursor-pointer hover:underline">{tr(name)}</button>} actions={<Sparkles aria-hidden className="mr-2 size-4 text-muted-foreground" />} />
-          : <Row key={name} icon={icon} name={<a href={url} target="_blank" rel="noreferrer" className="hover:underline">{tr(name)}</a>} actions={<ExternalLink aria-hidden className="mr-2 size-4 text-muted-foreground" />} />)}</Group></Section>
+        <Section name={t('More')}><Group>{LINKS.map(([name, url, icon]) => <Row key={name} icon={icon} name={tr(name)} open={url ?? (() => go({ at: 'page', page: 'news' }))} actions={url === null ? <Sparkles aria-hidden className="mr-2 size-4 text-muted-foreground" /> : <ExternalLink aria-hidden className="mr-2 size-4 text-muted-foreground" />} />)}</Group></Section>
       </Column>
     </Page>
   )

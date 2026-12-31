@@ -3,7 +3,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
-	"os/exec"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"strings"
 	"time"
 )
@@ -105,7 +105,7 @@ func runProjectGit(ctx context.Context, dir string, args ...string) error {
 	ctx, cancel := context.WithTimeout(ctx, githubPushTime)
 	defer cancel()
 	argv := append([]string{"-C", dir, "-c", "commit.gpgsign=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false"}, args...)
-	cmd := exec.CommandContext(ctx, "git", argv...) //nolint:gosec // G204: the daemon's own argv, never through a shell
+	cmd := proc.CommandContext(ctx, "git", argv...) //nolint:gosec // G204: the daemon's own argv, never through a shell
 	cmd.Env = placeCloneEnv(ctx)
 	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.CombinedOutput()

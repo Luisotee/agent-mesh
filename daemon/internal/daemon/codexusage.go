@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"os/exec"
 	"time"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
@@ -78,7 +77,7 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context, env map[string]string
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "app-server", "--listen", "stdio://")
+	cmd := proc.CommandContext(ctx, bin, "app-server", "--listen", "stdio://")
 	if env == nil {
 		env = d.cliBaseEnv()
 	}

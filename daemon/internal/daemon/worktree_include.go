@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"io"
 	"io/fs"
 	"os"
@@ -144,7 +145,7 @@ func gitIgnored(ctx context.Context, repo string, paths []string) ([]string, err
 	if len(paths) == 0 {
 		return nil, nil
 	}
-	cmd := exec.CommandContext(ctx, "git", "-C", repo, "check-ignore", "-z", "--stdin")
+	cmd := proc.CommandContext(ctx, "git", "-C", repo, "check-ignore", "-z", "--stdin")
 	cmd.Env = gitROEnv()
 	cmd.Stdin = strings.NewReader(strings.Join(paths, "\x00") + "\x00")
 	var stdout bytes.Buffer

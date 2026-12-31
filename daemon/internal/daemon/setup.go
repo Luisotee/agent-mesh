@@ -87,13 +87,7 @@ func (d *Daemon) isSetupFolder(repo string) bool {
 	if strings.TrimSpace(repo) == "" {
 		return false
 	}
-	want := filepath.Join(d.paths.Dir, "setup")
-	if filepath.Clean(repo) == filepath.Clean(want) {
-		return true
-	}
-	a, errA := filepath.EvalSymlinks(repo)
-	b, errB := filepath.EvalSymlinks(want)
-	return errA == nil && errB == nil && a == b
+	return sameDir(repo, filepath.Join(d.paths.Dir, "setup"))
 }
 
 // requireHostOrSetup lets the host's own device through, and the root of the setup run: the setup agent pairs

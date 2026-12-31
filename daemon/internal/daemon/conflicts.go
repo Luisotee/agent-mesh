@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"io"
 	"os"
 	"os/exec"
@@ -305,7 +306,7 @@ func under(dir, path string) string {
 // gitROCmd is a git command that only reads. Read-only mesh queries must not run a repo's fsmonitor or hooks: a worker's
 // config must not run a command in the daemon process unattended (the overlap sweep runs every 2 minutes).
 func gitROCmd(ctx context.Context, dir string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
+	cmd := proc.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
 	cmd.Env = gitROEnv()
 	cmd.WaitDelay = 2 * time.Second // a filter git started may hold its output open once git was stopped
 	return cmd

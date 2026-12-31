@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"io"
 	"maps"
 	"net"
@@ -2234,7 +2235,7 @@ func runEngineCommand(ctx context.Context, argv []string) error {
 	ctx, cancel := context.WithTimeout(ctx, localCmdTimeout)
 	defer cancel()
 	var out bytes.Buffer
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: the host's own `local.engines` command (host-only setting), run with no shell
+	cmd := proc.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: the host's own `local.engines` command (host-only setting), run with no shell
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
 		s := strings.TrimSpace(out.String())

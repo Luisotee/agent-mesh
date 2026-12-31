@@ -270,7 +270,7 @@ func topOf(ctx context.Context, repo string) (string, error) {
 	if err != nil {
 		return "", invalid("repo: %v", err)
 	}
-	top, err := git(ctx, abs, "rev-parse", "--show-toplevel")
+	top, err := gitPath(git(ctx, abs, "rev-parse", "--show-toplevel"))
 	if err != nil {
 		return "", invalid("%s is not a git repository: %v", repo, err)
 	}

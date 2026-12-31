@@ -17,7 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"strings"
 	"sync"
 	"time"
@@ -221,7 +221,7 @@ func (d *Daemon) ghRefused(ctx context.Context, cwd, bucket string) error {
 
 // execGH runs gh itself, with no gate: the gate's own probe, and what the gate wraps.
 func (d *Daemon) execGH(ctx context.Context, cwd string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, d.ghBinary(), args...)
+	cmd := proc.CommandContext(ctx, d.ghBinary(), args...)
 	cmd.Dir = cwd
 	return cmd.Output()
 }

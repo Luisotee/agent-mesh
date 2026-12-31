@@ -9,8 +9,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -1248,7 +1248,7 @@ func branchHasWork(ctx context.Context, repo, branch, baseCommit string) (bool, 
 		return false, ""
 	}
 	// An agent recorded without its start: commits reachable from the branch and from no other branch or remote.
-	cmd := exec.CommandContext(ctx, "git", "-C", repo, "rev-list", "--count", "refs/heads/"+branch,
+	cmd := proc.CommandContext(ctx, "git", "-C", repo, "rev-list", "--count", "refs/heads/"+branch,
 		"--not", "--exclude="+branch, "--branches", "--remotes")
 	if b, err := cmd.Output(); err != nil || strings.TrimSpace(string(b)) != "0" {
 		return true, "its branch has commits of its own: kept"

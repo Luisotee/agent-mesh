@@ -648,6 +648,7 @@ func (d *Daemon) Handler() http.Handler {
 func (d *Daemon) Serve(ctx context.Context) error {
 	defer d.close()
 	d.startedAt = d.now()
+	d.joinSpellings(ctx)
 	// Terminals first: adopt what survived the last daemon before anything can act on its agents.
 	if err := d.startTerminals(ctx); err != nil {
 		return err

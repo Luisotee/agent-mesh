@@ -201,7 +201,7 @@ func Offload(env Env, args []string) int {
 		return runHere("not in a git repo")
 	}
 	for _, r := range localRepos {
-		if r == top || r == filepath.Base(top) {
+		if filepath.Clean(r) == filepath.Clean(top) || r == filepath.Base(top) { // git prints `/` on Windows, the setting has `\`
 			return runHere("")
 		}
 	}

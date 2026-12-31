@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.ProjectTab
+import dev.agentmesh.android.derive.isGroupFolder
 import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.store.toMillis
@@ -120,7 +121,7 @@ private fun Line(text: String, color: Color = MaterialTheme.colorScheme.onSurfac
     if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 3, overflow = TextOverflow.Ellipsis)
 }
 
-private fun inProject(repo: String, tab: ProjectTab): Boolean = if (tab.repo.isNotEmpty()) repo == tab.repo else tab.group.isNotEmpty() && repo.endsWith("/groups/${tab.group}")
+private fun inProject(repo: String, tab: ProjectTab): Boolean = if (tab.repo.isNotEmpty()) repo == tab.repo else tab.group.isNotEmpty() && isGroupFolder(repo, tab.group)
 
 private fun whenOf(s: Schedule): String = when {
     s.trigger.hasCron() -> s.trigger.cron.let { if (it.timezone.isEmpty()) it.spec else "${it.spec} (${it.timezone})" }

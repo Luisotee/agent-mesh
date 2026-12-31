@@ -336,7 +336,7 @@ fun buildHosts(hosts: List<SidebarHost>, pins: Map<String, List<String>>): List<
         val groups = h.groups.filter { it.value.isNotEmpty() }.map { (name, listed) ->
             val repos = listed.filter { claimed.add(it) }
             // The group's own agents run in its scratch folder (`<state>/groups/<name>`): they head its tree, named for it.
-            val own = mine.firstOrNull { it.repo.endsWith("/groups/$name") }
+            val own = mine.firstOrNull { isGroupFolder(it.repo, name) }
             val projects = repos.map { r -> mine.firstOrNull { it.repo == r } ?: empty(r) }
             val all = listOfNotNull(own) + projects
             held.addAll(repos)

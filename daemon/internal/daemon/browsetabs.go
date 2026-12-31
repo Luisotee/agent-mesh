@@ -21,9 +21,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"net/url"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -544,7 +544,7 @@ func (d *Daemon) browseBinary(r store.Reader) (string, bool) {
 // readBrowseState runs `browse status --json`: whether the browser is connected and its tabs.
 func readBrowseState(ctx context.Context, bin string) (browseState, error) {
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, bin, "status", "--json") //nolint:gosec // G204: the browse binary the daemon resolved, with its own fixed arguments
+	cmd := proc.CommandContext(ctx, bin, "status", "--json") //nolint:gosec // G204: the browse binary the daemon resolved, with its own fixed arguments
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
@@ -564,7 +564,7 @@ func runBrowseTabs(ctx context.Context, bin string, args map[string]any) ([]byte
 		return nil, err
 	}
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, bin, "tabs", "--json", string(raw)) //nolint:gosec // G204: the browse binary the daemon resolved, with its own fixed arguments
+	cmd := proc.CommandContext(ctx, bin, "tabs", "--json", string(raw)) //nolint:gosec // G204: the browse binary the daemon resolved, with its own fixed arguments
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
