@@ -7,7 +7,6 @@ package daemon
 import (
 	"context"
 	"encoding/json"
-	"slices"
 	"strings"
 	"time"
 
@@ -122,34 +121,17 @@ func (d *Daemon) leadMayStartProject(ctx context.Context, me *v1.Agent, lead *v1
 	return handPickWhy(ctx, auth.ActorFrom(ctx), "start-project", lead.Why, lead.Kind != "" || lead.Model != "")
 }
 
-// usersOwnRepo reports whether a clone's source is a repo of the user's GitHub login.
+// usersOwnRepo reports whether a clone's source belongs to the user's GitHub login. One they only collaborate on is
+// somebody else's.
 func (d *Daemon) usersOwnRepo(ctx context.Context, url string) bool {
 	_, host, path, err := cloneSource(url)
-	if err != nil {
-		return false
-	}
-	mine, _ := d.githubPlaces(ctx)
-	return slices.ContainsFunc(mine, func(p *v1.Place) bool {
-		_, h, q, err := cloneSource(p.Url)
-		return err == nil && cloneKey(h, q) == cloneKey(host, path)
-	})
+	owner, _, _ := strings.Cut(path, "/")
+	login := d.githubLogin(ctx)
+	return err == nil && strings.EqualFold(host, "github.com") && login != "" && strings.EqualFold(owner, login)
 }
 
-// runForProject makes the run of a project a lead starts, within `projects.leads_daily`, and tells the user of it.
-func (d *Daemon) runForProject(ctx context.Context, me *v1.Agent, lead *v1.SpawnAgentRequest, place *v1.Place, startID string) error {
-	limit, err := d.settingInt(d.store.Read(ctx), "projects.leads_daily")
-	if err != nil {
-		return err
-	}
-	if err := d.store.Write(ctx, auth.ActorFrom(ctx), "", func(t *store.Tx) error {
-		n, ok, err := takeDaily(t, "projects.lead_starts", limit)
-		if err == nil && !ok {
-			err = failedPrecondition("leads started %d projects in the last 24 h, the most they may by themselves (`projects.leads_daily`)", n)
-		}
-		return err
-	}); err != nil {
-		return err
-	}
+// runForProject makes the run of a project a lead starts.
+func (d *Daemon) runForProject(ctx context.Context, me *v1.Agent, lead *v1.SpawnAgentRequest, place *v1.Place) error {
 	title := strings.TrimSpace(lead.Title)
 	if title == "" {
 		title = place.Name
@@ -162,12 +144,29 @@ func (d *Daemon) runForProject(ctx context.Context, me *v1.Agent, lead *v1.Spawn
 		return err
 	}
 	lead.RunId, lead.Wait = res.Msg.Run.Id, true // with no room for it now, it starts by itself later
-	if _, err := d.record(ctx, lead.RunId, &notice.Notice{Kind: notice.Notify, Title: say.Say("{agent} started a project: {name}", me.Name, place.Name),
-		Body: say.Say("In {folder}. Stop its run if you do not want it; the folder stays.", place.ShownPath),
-		Tab:  notice.TabOverview, ForUser: true, Tag: "project-start:" + startID, Notify: true}); err != nil {
-		d.log.Warn("recording a lead's project start", "start", startID, "err", err)
-	}
 	return nil
+}
+
+// countProjectStart counts a lead's start against `projects.leads_daily`, in the write that stores it.
+func (d *Daemon) countProjectStart(t *store.Tx) error {
+	limit, err := d.settingInt(t.Reader, "projects.leads_daily")
+	if err != nil {
+		return err
+	}
+	n, ok, err := takeDaily(t, "projects.lead_starts", limit)
+	if err == nil && !ok {
+		err = failedPrecondition("leads started %d projects in the last 24 h, the most they may by themselves (`projects.leads_daily`)", n)
+	}
+	return err
+}
+
+// tellProjectStart tells the user of a project a lead starts.
+func (d *Daemon) tellProjectStart(ctx context.Context, me *v1.Agent, s *v1.ProjectStart) {
+	if _, err := d.record(ctx, s.RunId, &notice.Notice{Kind: notice.Notify, Title: say.Say("{agent} started a project: {name}", me.Name, s.Place.Name),
+		Body: say.Say("In {folder}. Stop its run if you do not want it; the folder stays.", s.Place.ShownPath),
+		Tab:  notice.TabOverview, ForUser: true, Tag: "project-start:" + s.Id, Notify: true}); err != nil {
+		d.log.Warn("recording a lead's project start", "start", s.Id, "err", err)
+	}
 }
 
 // dropEmptyRun closes a run made for a start that did not come to be.

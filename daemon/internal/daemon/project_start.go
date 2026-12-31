@@ -212,7 +212,7 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 	}
 	drop := func() { d.projectJobs.remove(id); cancel() }
 	if me != nil {
-		if err := d.runForProject(ctx, me, lead, place, id); err != nil {
+		if err := d.runForProject(ctx, me, lead, place); err != nil {
 			drop()
 			return nil, err
 		}
@@ -251,6 +251,9 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 		out.Start = &v1.ProjectStart{Id: id, Place: place, State: v1.ProjectStartState_PROJECT_START_STATE_PREPARING, RunId: lead.RunId, Lead: lead,
 			Github: m.Github, CreatedAt: timestamppb.New(t.Now())}
 		if me != nil {
+			if err := d.countProjectStart(t); err != nil {
+				return err
+			}
 			out.Start.StartedBy = &v1.Actor{Class: actor.Class, Id: actor.Id, Name: actor.Name, RunId: actor.RunId}
 		}
 		return t.PutProjectStart(out.Start)
@@ -266,6 +269,9 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 		return connect.NewResponse(out), nil
 	}
 	start := proto.CloneOf(out.Start)
+	if me != nil {
+		d.tellProjectStart(ctx, me, start)
+	}
 	if !d.goBG(func() {
 		defer close(job.done)
 		defer drop()

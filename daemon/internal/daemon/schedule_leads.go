@@ -260,10 +260,10 @@ func (d *Daemon) closeScheduledRunsPass(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if run.ScheduleId == "" || run.Status != v1.RunStatus_RUN_STATUS_OPEN || run.LeadId != "" {
+		if run.ScheduleId == "" || run.Status != v1.RunStatus_RUN_STATUS_OPEN {
 			continue
 		}
-		lead, err := ownRoot(r, run.Id)
+		lead, err := runRoot(r, run.Id)
 		if err != nil || !stopped(lead) && lead.State != v1.AgentState_AGENT_STATE_IDLE || lead.PendingReopen != nil || lead.Waits != nil {
 			continue
 		}
