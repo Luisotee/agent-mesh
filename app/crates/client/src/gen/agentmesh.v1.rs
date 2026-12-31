@@ -10009,7 +10009,8 @@ pub struct Promise {
     /// What exactly ends it: the word owed, as the promiser words it.
     #[prost(string, tag = "8")]
     pub body: ::prost::alloc::string::String,
-    /// What the waiter does when the word comes.
+    /// What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+    /// itself may be reminded of it as its own plan.
     #[prost(string, tag = "9")]
     pub then: ::prost::alloc::string::String,
     /// When word is due; unset when only `promises.remind` applies.
@@ -10026,7 +10027,7 @@ pub struct Promise {
     pub last_news: ::prost::alloc::string::String,
     #[prost(message, optional, tag = "14")]
     pub last_news_at: ::core::option::Option<::prost_types::Timestamp>,
-    /// How it ended: "kept", "dropped" or "lapsed"; empty while open.
+    /// How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
     #[prost(string, tag = "15")]
     pub outcome: ::prost::alloc::string::String,
     #[prost(message, optional, tag = "16")]
@@ -10043,6 +10044,16 @@ pub struct Promise {
     pub waiter_rings: i32,
     #[prost(message, optional, tag = "21")]
     pub last_ring_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+    /// field, so telling it never overwrites the last news an agent gave.
+    #[prost(string, tag = "22")]
+    pub pr_told: ::prost::alloc::string::String,
+    /// Who gave the last news, by name; empty until news was given.
+    #[prost(string, tag = "23")]
+    pub last_news_by: ::prost::alloc::string::String,
+    /// Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+    #[prost(string, tag = "24")]
+    pub body_by: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct AddPromiseRequest {

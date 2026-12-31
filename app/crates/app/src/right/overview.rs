@@ -286,7 +286,12 @@ impl Shell {
                     bits.push(t!("Then: {then}", then = &p.then));
                 }
                 if !p.last_news.is_empty() {
-                    bits.push(t!("Last news: {news}", news = &p.last_news));
+                    let at = millis(p.last_news_at);
+                    if at > 0 {
+                        bits.push(t!("Last news {time}: {news}", time = short_time(at), news = &p.last_news));
+                    } else {
+                        bits.push(t!("Last news: {news}", news = &p.last_news));
+                    }
                 }
                 v_flex()
                     .flex_none()

@@ -8990,7 +8990,8 @@ type Promise struct {
 	WaiterRunId string `protobuf:"bytes,7,opt,name=waiter_run_id,json=waiterRunId,proto3" json:"waiter_run_id,omitempty"`
 	// What exactly ends it: the word owed, as the promiser words it.
 	Body string `protobuf:"bytes,8,opt,name=body,proto3" json:"body,omitempty"`
-	// What the waiter does when the word comes.
+	// What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+	// itself may be reminded of it as its own plan.
 	Then string `protobuf:"bytes,9,opt,name=then,proto3" json:"then,omitempty"`
 	// When word is due; unset when only `promises.remind` applies.
 	By *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=by,proto3" json:"by,omitempty"`
@@ -9001,7 +9002,7 @@ type Promise struct {
 	// The last news given on it, and when.
 	LastNews   string                 `protobuf:"bytes,13,opt,name=last_news,json=lastNews,proto3" json:"last_news,omitempty"`
 	LastNewsAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=last_news_at,json=lastNewsAt,proto3" json:"last_news_at,omitempty"`
-	// How it ended: "kept", "dropped" or "lapsed"; empty while open.
+	// How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
 	Outcome   string                 `protobuf:"bytes,15,opt,name=outcome,proto3" json:"outcome,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
@@ -9011,6 +9012,13 @@ type Promise struct {
 	PromiserRings int32                  `protobuf:"varint,19,opt,name=promiser_rings,json=promiserRings,proto3" json:"promiser_rings,omitempty"`
 	WaiterRings   int32                  `protobuf:"varint,20,opt,name=waiter_rings,json=waiterRings,proto3" json:"waiter_rings,omitempty"`
 	LastRingAt    *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=last_ring_at,json=lastRingAt,proto3" json:"last_ring_at,omitempty"`
+	// The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+	// field, so telling it never overwrites the last news an agent gave.
+	PrTold string `protobuf:"bytes,22,opt,name=pr_told,json=prTold,proto3" json:"pr_told,omitempty"`
+	// Who gave the last news, by name; empty until news was given.
+	LastNewsBy string `protobuf:"bytes,23,opt,name=last_news_by,json=lastNewsBy,proto3" json:"last_news_by,omitempty"`
+	// Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+	BodyBy        string `protobuf:"bytes,24,opt,name=body_by,json=bodyBy,proto3" json:"body_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9190,6 +9198,27 @@ func (x *Promise) GetLastRingAt() *timestamppb.Timestamp {
 		return x.LastRingAt
 	}
 	return nil
+}
+
+func (x *Promise) GetPrTold() string {
+	if x != nil {
+		return x.PrTold
+	}
+	return ""
+}
+
+func (x *Promise) GetLastNewsBy() string {
+	if x != nil {
+		return x.LastNewsBy
+	}
+	return ""
+}
+
+func (x *Promise) GetBodyBy() string {
+	if x != nil {
+		return x.BodyBy
+	}
+	return ""
 }
 
 type AddPromiseRequest struct {
@@ -25679,7 +25708,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x12ListBacklogRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"F\n" +
 	"\x13ListBacklogResponse\x12/\n" +
-	"\x05items\x18\x01 \x03(\v2\x19.agentmesh.v1.BacklogItemR\x05items\"\x8c\x06\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.agentmesh.v1.BacklogItemR\x05items\"\xe0\x06\n" +
 	"\aPromise\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vpromiser_id\x18\x02 \x01(\tR\n" +
@@ -25709,7 +25738,11 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0epromiser_rings\x18\x13 \x01(\x05R\rpromiserRings\x12!\n" +
 	"\fwaiter_rings\x18\x14 \x01(\x05R\vwaiterRings\x12<\n" +
 	"\flast_ring_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"lastRingAt\"\xd9\x01\n" +
+	"lastRingAt\x12\x17\n" +
+	"\apr_told\x18\x16 \x01(\tR\x06prTold\x12 \n" +
+	"\flast_news_by\x18\x17 \x01(\tR\n" +
+	"lastNewsBy\x12\x17\n" +
+	"\abody_by\x18\x18 \x01(\tR\x06bodyBy\"\xd9\x01\n" +
 	"\x11AddPromiseRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x0e\n" +

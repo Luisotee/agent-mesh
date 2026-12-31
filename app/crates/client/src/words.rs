@@ -353,10 +353,10 @@ pub fn ended_words(ended: usize, failed: usize) -> String {
     }
 }
 
-/// When a declared wait ends, if that is still ahead.
+/// When a declared wait, or promised word, ends, if that is still ahead.
 pub fn wait_until(w: &AgentWait) -> Option<SystemTime> {
     let until = UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(w.until?.seconds).ok()?);
-    (w.kind() == AgentWaitKind::Declared && until > SystemTime::now()).then_some(until)
+    ((w.kind() == AgentWaitKind::Declared || w.kind() == AgentWaitKind::Promise) && until > SystemTime::now()).then_some(until)
 }
 
 pub(crate) fn cut(text: &str, most: usize) -> String {

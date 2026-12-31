@@ -172,7 +172,18 @@ fun waitSentence(w: AgentWait, who: String = w.from): String {
         AgentWaitKind.AGENT_WAIT_KIND_NEXT_TASK -> if (w.detail.isNotEmpty()) t("Next task queued: {task}", "task" to cut(w.detail)) else t("Next task queued")
         AgentWaitKind.AGENT_WAIT_KIND_CONTINUING -> t("Continuing")
         AgentWaitKind.AGENT_WAIT_KIND_NO_REPORT -> t("No report yet")
-        AgentWaitKind.AGENT_WAIT_KIND_PROMISE -> if (w.detail.isNotEmpty()) t("Waiting on {who}: {detail}", "who" to who.ifEmpty { t("another agent") }, "detail" to cut(w.detail)) else t("Waiting on {who}", "who" to who.ifEmpty { t("another agent") })
+        AgentWaitKind.AGENT_WAIT_KIND_PROMISE -> {
+            val end = if (w.hasUntil()) java.util.Date(w.until.seconds * 1000) else null
+            val time = end?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, languageLocale()).format(it) }
+            val due = if (end == null || time == null) null else if (end.time > System.currentTimeMillis()) t("due {time}", "time" to time) else t("overdue, due {time}", "time" to time)
+            val whoName = who.ifEmpty { t("another agent") }
+            when {
+                w.detail.isNotEmpty() && due != null -> t("Waiting on {who}: {detail}, {due}", "who" to whoName, "detail" to cut(w.detail), "due" to due)
+                w.detail.isNotEmpty() -> t("Waiting on {who}: {detail}", "who" to whoName, "detail" to cut(w.detail))
+                due != null -> t("Waiting on {who}, {due}", "who" to whoName, "due" to due)
+                else -> t("Waiting on {who}", "who" to whoName)
+            }
+        }
         // Its turn has just ended, and the host was not asked yet.
         AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED -> t("Working")
         else -> if (w.from.isEmpty() || w.from == "user") t("Idle") else t("Idle, waiting for a task from {from}", "from" to who)

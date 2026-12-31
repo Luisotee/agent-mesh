@@ -493,7 +493,9 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 }
 
 // promiseBriefLines lists the caller's open promises in both directions: what it waits on, and what it owes.
-// A waiter on an overdue promise gets NOW, with when word is due and when the last news came.
+// A waiter on an overdue promise gets NOW, with when word is due and when the last news came. Times are the
+// host's local time, texts are quoted under their authors, and a `then` is repeated only to the waiter that
+// wrote it itself.
 func promiseBriefLines(r store.Reader, me *v1.Agent, now time.Time) []string {
 	ps, err := r.OpenPromisesFor(me.Id)
 	if err != nil || len(ps) == 0 {
@@ -505,17 +507,19 @@ func promiseBriefLines(r store.Reader, me *v1.Agent, now time.Time) []string {
 			due := "no due time"
 			overdue := false
 			if p.By != nil {
-				due = "due " + p.By.AsTime().Format(time.RFC3339)
+				due = "due " + p.By.AsTime().Local().Format(time.RFC3339)
 				overdue = now.After(p.By.AsTime())
 			}
-			line := fmt.Sprintf("waiting on %s: %s (%s, promise %s)", p.PromiserName, firstLineOf(p.Body, 140), due, p.Id)
+			line := fmt.Sprintf("waiting on %s: %s (%s, promise %s)", p.PromiserName, promiseQuoted(p.BodyBy, p.Body, 200), due, p.Id)
 			if p.LastNewsAt != nil {
 				line += fmt.Sprintf("; last news %s ago", ago(now.Sub(p.LastNewsAt.AsTime())))
 				if p.LastNews != "" {
-					line += ": " + firstLineOf(p.LastNews, 100)
+					line += ": " + promiseQuoted(p.LastNewsBy, p.LastNews, 200)
 				}
 			}
-			line += fmt.Sprintf("; then: %s", firstLineOf(p.Then, 120))
+			if s := promiseThenForReader(p, me.Id); s != "" {
+				line += "; " + s
+			}
 			if overdue {
 				line = "NOW: " + line
 			}
@@ -523,9 +527,9 @@ func promiseBriefLines(r store.Reader, me *v1.Agent, now time.Time) []string {
 		} else {
 			due := "no due time"
 			if p.By != nil {
-				due = "due " + p.By.AsTime().Format(time.RFC3339)
+				due = "due " + p.By.AsTime().Local().Format(time.RFC3339)
 			}
-			out = append(out, fmt.Sprintf("you owe %s word: %s (%s, promise %s; `mesh promise-update --id %s --body …`)", p.WaiterName, firstLineOf(p.Body, 140), due, p.Id, p.Id))
+			out = append(out, fmt.Sprintf("you owe %s word: %s (%s, promise %s; `mesh promise-update --id %s --body …`)", p.WaiterName, promiseQuoted(p.BodyBy, p.Body, 200), due, p.Id, p.Id))
 		}
 	}
 	return out

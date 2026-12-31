@@ -147,6 +147,26 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 		if err := tx.PutAgent(e); err != nil {
 			return err
 		}
+		// Promised word the planner held comes with the plan: the record moves to the executor in this
+		// write, the other side is told who holds it now, and the executor is told what it holds.
+		moved, merr := d.movePromisePartyTx(tx, p, e)
+		if merr != nil {
+			return merr
+		}
+		for _, mp := range moved {
+			if mp.Outcome != "" {
+				continue
+			}
+			role := "you owe them word"
+			if mp.WaiterId == e.Id {
+				role = "you wait on their word"
+			}
+			line := fmt.Sprintf("[mesh promise] promise %s came to you with the plan: %s (%s). %s",
+				mp.Id, role, promiseDueText(mp), promiseQuoted(mp.BodyBy, mp.Body, 200))
+			if _, err := storeMessage(tx, e, v1.MessageType_MESSAGE_TYPE_INFO, line); err != nil {
+				return err
+			}
+		}
 		// The plan is handed over: it stops waiting on its recipient, as an approved one is closed by its answer.
 		if err := tx.ClearWaiting(p.Id, rep.Id); err != nil {
 			return err
@@ -667,6 +687,10 @@ func (d *Daemon) linkSuccessorTx(tx *store.Tx, p, e *v1.Agent, parentID string) 
 				return err
 			}
 		}
+	}
+	// Promised word the predecessor held moves to its successor in this write, and the other side is told.
+	if _, err := d.movePromisePartyTx(tx, p, e); err != nil {
+		return err
 	}
 	return nil
 }

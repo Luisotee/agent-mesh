@@ -371,8 +371,9 @@ func (w *waitReader) asked(a *v1.Agent) *v1.AgentWait {
 	return nil
 }
 
-// promise is the wait on promised word: an open promise where this agent waits. The detail carries when word is
-// due and when the last news came, so the line is worth reading on its own.
+// promise is the wait on promised word: an open promise where this agent waits. The detail is the
+// condition alone; when word is due goes as `until`, a time, and each app writes it in its own local
+// time and language. Last news likewise travels as a time on the promise itself (the overview).
 func (w *waitReader) promise(a *v1.Agent) *v1.AgentWait {
 	if w.promises == nil {
 		w.promises, _ = w.r.OpenPromises()
@@ -381,21 +382,7 @@ func (w *waitReader) promise(a *v1.Agent) *v1.AgentWait {
 		if p.WaiterId != a.Id {
 			continue
 		}
-		detail := firstLineOf(p.Body, 140)
-		if p.By != nil {
-			if w.now.After(p.By.AsTime()) {
-				detail += " — overdue, due " + p.By.AsTime().Format("15:04 Mon")
-			} else {
-				detail += " — due " + p.By.AsTime().Format("15:04 Mon")
-			}
-		}
-		if p.LastNewsAt != nil {
-			detail += "; last news " + ago(w.now.Sub(p.LastNewsAt.AsTime())) + " ago"
-			if p.LastNews != "" {
-				detail += ": " + firstLineOf(p.LastNews, 80)
-			}
-		}
-		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_PROMISE, Detail: detail, From: p.PromiserName, FromId: p.PromiserId, Until: p.By}
+		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_PROMISE, Detail: firstLineOf(p.Body, 140), From: p.PromiserName, FromId: p.PromiserId, Until: p.By}
 	}
 	return nil
 }

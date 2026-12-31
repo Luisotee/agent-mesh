@@ -4629,7 +4629,8 @@ message Promise {
   string waiter_run_id = 7;
   // What exactly ends it: the word owed, as the promiser words it.
   string body = 8;
-  // What the waiter does when the word comes.
+  // What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+  // itself may be reminded of it as its own plan.
   string then = 9;
   // When word is due; unset when only `promises.remind` applies.
   google.protobuf.Timestamp by = 10;
@@ -4640,7 +4641,7 @@ message Promise {
   // The last news given on it, and when.
   string last_news = 13;
   google.protobuf.Timestamp last_news_at = 14;
-  // How it ended: "kept", "dropped" or "lapsed"; empty while open.
+  // How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
   string outcome = 15;
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp updated_at = 17;
@@ -4650,6 +4651,13 @@ message Promise {
   int32 promiser_rings = 19;
   int32 waiter_rings = 20;
   google.protobuf.Timestamp last_ring_at = 21;
+  // The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+  // field, so telling it never overwrites the last news an agent gave.
+  string pr_told = 22;
+  // Who gave the last news, by name; empty until news was given.
+  string last_news_by = 23;
+  // Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+  string body_by = 24;
 }
 
 message AddPromiseRequest {

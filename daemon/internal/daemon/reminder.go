@@ -187,16 +187,16 @@ func promiseReminderLine(r store.Reader, a *v1.Agent) string {
 	}
 	p := ps[0]
 	if p.WaiterId == a.Id {
-		line := fmt.Sprintf("Promised word: waiting on %s: %s (promise %s", p.PromiserName, firstLineOf(p.Body, 120), p.Id)
+		line := fmt.Sprintf("Promised word: waiting on %s: %s (promise %s", p.PromiserName, promiseQuoted(p.BodyBy, p.Body, 200), p.Id)
 		if p.By != nil {
-			line += ", due " + p.By.AsTime().Format("15:04 Mon")
+			line += ", due " + p.By.AsTime().Local().Format("15:04 Mon")
 		}
 		if p.LastNewsAt != nil {
 			line += ", last news " + ago(time.Since(p.LastNewsAt.AsTime())) + " ago"
 		}
 		return line + ")."
 	}
-	return fmt.Sprintf("Promised word: you owe %s: %s (promise %s; `mesh promise-update --id %s --body …`).", p.WaiterName, firstLineOf(p.Body, 120), p.Id, p.Id)
+	return fmt.Sprintf("Promised word: you owe %s: %s (promise %s; `mesh promise-update --id %s --body …`).", p.WaiterName, promiseQuoted(p.BodyBy, p.Body, 200), p.Id, p.Id)
 }
 
 // doneSoFar is what a worker's worktree shows it has done, for the reminder after a compaction: its commits since its

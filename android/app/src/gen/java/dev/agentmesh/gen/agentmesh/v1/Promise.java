@@ -34,6 +34,9 @@ public  final class Promise extends
     lastNews_ = "";
     outcome_ = "";
     recordedBy_ = "";
+    prTold_ = "";
+    lastNewsBy_ = "";
+    bodyBy_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -476,7 +479,8 @@ public  final class Promise extends
   private java.lang.String then_;
   /**
    * <pre>
-   * What the waiter does when the word comes.
+   * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+   * itself may be reminded of it as its own plan.
    * </pre>
    *
    * <code>string then = 9 [json_name = "then"];</code>
@@ -488,7 +492,8 @@ public  final class Promise extends
   }
   /**
    * <pre>
-   * What the waiter does when the word comes.
+   * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+   * itself may be reminded of it as its own plan.
    * </pre>
    *
    * <code>string then = 9 [json_name = "then"];</code>
@@ -501,7 +506,8 @@ public  final class Promise extends
   }
   /**
    * <pre>
-   * What the waiter does when the word comes.
+   * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+   * itself may be reminded of it as its own plan.
    * </pre>
    *
    * <code>string then = 9 [json_name = "then"];</code>
@@ -515,7 +521,8 @@ public  final class Promise extends
   }
   /**
    * <pre>
-   * What the waiter does when the word comes.
+   * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+   * itself may be reminded of it as its own plan.
    * </pre>
    *
    * <code>string then = 9 [json_name = "then"];</code>
@@ -526,7 +533,8 @@ public  final class Promise extends
   }
   /**
    * <pre>
-   * What the waiter does when the word comes.
+   * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+   * itself may be reminded of it as its own plan.
    * </pre>
    *
    * <code>string then = 9 [json_name = "then"];</code>
@@ -829,7 +837,7 @@ public  final class Promise extends
   private java.lang.String outcome_;
   /**
    * <pre>
-   * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+   * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
    * </pre>
    *
    * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -841,7 +849,7 @@ public  final class Promise extends
   }
   /**
    * <pre>
-   * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+   * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
    * </pre>
    *
    * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -854,7 +862,7 @@ public  final class Promise extends
   }
   /**
    * <pre>
-   * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+   * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
    * </pre>
    *
    * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -868,7 +876,7 @@ public  final class Promise extends
   }
   /**
    * <pre>
-   * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+   * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
    * </pre>
    *
    * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -879,7 +887,7 @@ public  final class Promise extends
   }
   /**
    * <pre>
-   * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+   * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
    * </pre>
    *
    * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -1162,6 +1170,212 @@ public  final class Promise extends
   private void clearLastRingAt() {
     lastRingAt_ = null;
     bitField0_ = (bitField0_ & ~0x00000010);
+  }
+
+  public static final int PR_TOLD_FIELD_NUMBER = 22;
+  private java.lang.String prTold_;
+  /**
+   * <pre>
+   * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+   * field, so telling it never overwrites the last news an agent gave.
+   * </pre>
+   *
+   * <code>string pr_told = 22 [json_name = "prTold"];</code>
+   * @return The prTold.
+   */
+  @java.lang.Override
+  public java.lang.String getPrTold() {
+    return prTold_;
+  }
+  /**
+   * <pre>
+   * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+   * field, so telling it never overwrites the last news an agent gave.
+   * </pre>
+   *
+   * <code>string pr_told = 22 [json_name = "prTold"];</code>
+   * @return The bytes for prTold.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPrToldBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(prTold_);
+  }
+  /**
+   * <pre>
+   * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+   * field, so telling it never overwrites the last news an agent gave.
+   * </pre>
+   *
+   * <code>string pr_told = 22 [json_name = "prTold"];</code>
+   * @param value The prTold to set.
+   */
+  private void setPrTold(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    prTold_ = value;
+  }
+  /**
+   * <pre>
+   * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+   * field, so telling it never overwrites the last news an agent gave.
+   * </pre>
+   *
+   * <code>string pr_told = 22 [json_name = "prTold"];</code>
+   */
+  private void clearPrTold() {
+
+    prTold_ = getDefaultInstance().getPrTold();
+  }
+  /**
+   * <pre>
+   * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+   * field, so telling it never overwrites the last news an agent gave.
+   * </pre>
+   *
+   * <code>string pr_told = 22 [json_name = "prTold"];</code>
+   * @param value The bytes for prTold to set.
+   */
+  private void setPrToldBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    prTold_ = value.toStringUtf8();
+
+  }
+
+  public static final int LAST_NEWS_BY_FIELD_NUMBER = 23;
+  private java.lang.String lastNewsBy_;
+  /**
+   * <pre>
+   * Who gave the last news, by name; empty until news was given.
+   * </pre>
+   *
+   * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+   * @return The lastNewsBy.
+   */
+  @java.lang.Override
+  public java.lang.String getLastNewsBy() {
+    return lastNewsBy_;
+  }
+  /**
+   * <pre>
+   * Who gave the last news, by name; empty until news was given.
+   * </pre>
+   *
+   * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+   * @return The bytes for lastNewsBy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLastNewsByBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(lastNewsBy_);
+  }
+  /**
+   * <pre>
+   * Who gave the last news, by name; empty until news was given.
+   * </pre>
+   *
+   * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+   * @param value The lastNewsBy to set.
+   */
+  private void setLastNewsBy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    lastNewsBy_ = value;
+  }
+  /**
+   * <pre>
+   * Who gave the last news, by name; empty until news was given.
+   * </pre>
+   *
+   * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+   */
+  private void clearLastNewsBy() {
+
+    lastNewsBy_ = getDefaultInstance().getLastNewsBy();
+  }
+  /**
+   * <pre>
+   * Who gave the last news, by name; empty until news was given.
+   * </pre>
+   *
+   * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+   * @param value The bytes for lastNewsBy to set.
+   */
+  private void setLastNewsByBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    lastNewsBy_ = value.toStringUtf8();
+
+  }
+
+  public static final int BODY_BY_FIELD_NUMBER = 24;
+  private java.lang.String bodyBy_;
+  /**
+   * <pre>
+   * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+   * </pre>
+   *
+   * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+   * @return The bodyBy.
+   */
+  @java.lang.Override
+  public java.lang.String getBodyBy() {
+    return bodyBy_;
+  }
+  /**
+   * <pre>
+   * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+   * </pre>
+   *
+   * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+   * @return The bytes for bodyBy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getBodyByBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(bodyBy_);
+  }
+  /**
+   * <pre>
+   * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+   * </pre>
+   *
+   * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+   * @param value The bodyBy to set.
+   */
+  private void setBodyBy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    bodyBy_ = value;
+  }
+  /**
+   * <pre>
+   * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+   * </pre>
+   *
+   * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+   */
+  private void clearBodyBy() {
+
+    bodyBy_ = getDefaultInstance().getBodyBy();
+  }
+  /**
+   * <pre>
+   * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+   * </pre>
+   *
+   * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+   * @param value The bytes for bodyBy to set.
+   */
+  private void setBodyByBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    bodyBy_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Promise parseFrom(
@@ -1721,7 +1935,8 @@ public  final class Promise extends
 
     /**
      * <pre>
-     * What the waiter does when the word comes.
+     * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+     * itself may be reminded of it as its own plan.
      * </pre>
      *
      * <code>string then = 9 [json_name = "then"];</code>
@@ -1733,7 +1948,8 @@ public  final class Promise extends
     }
     /**
      * <pre>
-     * What the waiter does when the word comes.
+     * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+     * itself may be reminded of it as its own plan.
      * </pre>
      *
      * <code>string then = 9 [json_name = "then"];</code>
@@ -1746,7 +1962,8 @@ public  final class Promise extends
     }
     /**
      * <pre>
-     * What the waiter does when the word comes.
+     * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+     * itself may be reminded of it as its own plan.
      * </pre>
      *
      * <code>string then = 9 [json_name = "then"];</code>
@@ -1761,7 +1978,8 @@ public  final class Promise extends
     }
     /**
      * <pre>
-     * What the waiter does when the word comes.
+     * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+     * itself may be reminded of it as its own plan.
      * </pre>
      *
      * <code>string then = 9 [json_name = "then"];</code>
@@ -1774,7 +1992,8 @@ public  final class Promise extends
     }
     /**
      * <pre>
-     * What the waiter does when the word comes.
+     * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+     * itself may be reminded of it as its own plan.
      * </pre>
      *
      * <code>string then = 9 [json_name = "then"];</code>
@@ -2086,7 +2305,7 @@ public  final class Promise extends
 
     /**
      * <pre>
-     * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+     * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
      * </pre>
      *
      * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -2098,7 +2317,7 @@ public  final class Promise extends
     }
     /**
      * <pre>
-     * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+     * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
      * </pre>
      *
      * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -2111,7 +2330,7 @@ public  final class Promise extends
     }
     /**
      * <pre>
-     * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+     * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
      * </pre>
      *
      * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -2126,7 +2345,7 @@ public  final class Promise extends
     }
     /**
      * <pre>
-     * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+     * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
      * </pre>
      *
      * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -2139,7 +2358,7 @@ public  final class Promise extends
     }
     /**
      * <pre>
-     * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+     * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
      * </pre>
      *
      * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -2431,6 +2650,218 @@ public  final class Promise extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+     * field, so telling it never overwrites the last news an agent gave.
+     * </pre>
+     *
+     * <code>string pr_told = 22 [json_name = "prTold"];</code>
+     * @return The prTold.
+     */
+    @java.lang.Override
+    public java.lang.String getPrTold() {
+      return instance.getPrTold();
+    }
+    /**
+     * <pre>
+     * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+     * field, so telling it never overwrites the last news an agent gave.
+     * </pre>
+     *
+     * <code>string pr_told = 22 [json_name = "prTold"];</code>
+     * @return The bytes for prTold.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPrToldBytes() {
+      return instance.getPrToldBytes();
+    }
+    /**
+     * <pre>
+     * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+     * field, so telling it never overwrites the last news an agent gave.
+     * </pre>
+     *
+     * <code>string pr_told = 22 [json_name = "prTold"];</code>
+     * @param value The prTold to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPrTold(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPrTold(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+     * field, so telling it never overwrites the last news an agent gave.
+     * </pre>
+     *
+     * <code>string pr_told = 22 [json_name = "prTold"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPrTold() {
+      copyOnWrite();
+      instance.clearPrTold();
+      return this;
+    }
+    /**
+     * <pre>
+     * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+     * field, so telling it never overwrites the last news an agent gave.
+     * </pre>
+     *
+     * <code>string pr_told = 22 [json_name = "prTold"];</code>
+     * @param value The bytes for prTold to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPrToldBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPrToldBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Who gave the last news, by name; empty until news was given.
+     * </pre>
+     *
+     * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+     * @return The lastNewsBy.
+     */
+    @java.lang.Override
+    public java.lang.String getLastNewsBy() {
+      return instance.getLastNewsBy();
+    }
+    /**
+     * <pre>
+     * Who gave the last news, by name; empty until news was given.
+     * </pre>
+     *
+     * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+     * @return The bytes for lastNewsBy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLastNewsByBytes() {
+      return instance.getLastNewsByBytes();
+    }
+    /**
+     * <pre>
+     * Who gave the last news, by name; empty until news was given.
+     * </pre>
+     *
+     * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+     * @param value The lastNewsBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLastNewsBy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLastNewsBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Who gave the last news, by name; empty until news was given.
+     * </pre>
+     *
+     * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLastNewsBy() {
+      copyOnWrite();
+      instance.clearLastNewsBy();
+      return this;
+    }
+    /**
+     * <pre>
+     * Who gave the last news, by name; empty until news was given.
+     * </pre>
+     *
+     * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+     * @param value The bytes for lastNewsBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLastNewsByBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLastNewsByBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+     * </pre>
+     *
+     * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+     * @return The bodyBy.
+     */
+    @java.lang.Override
+    public java.lang.String getBodyBy() {
+      return instance.getBodyBy();
+    }
+    /**
+     * <pre>
+     * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+     * </pre>
+     *
+     * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+     * @return The bytes for bodyBy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getBodyByBytes() {
+      return instance.getBodyByBytes();
+    }
+    /**
+     * <pre>
+     * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+     * </pre>
+     *
+     * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+     * @param value The bodyBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBodyBy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setBodyBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+     * </pre>
+     *
+     * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBodyBy() {
+      copyOnWrite();
+      instance.clearBodyBy();
+      return this;
+    }
+    /**
+     * <pre>
+     * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+     * </pre>
+     *
+     * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+     * @param value The bytes for bodyBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBodyByBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setBodyByBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Promise)
   }
   @java.lang.Override
@@ -2469,12 +2900,16 @@ public  final class Promise extends
             "promiserRings_",
             "waiterRings_",
             "lastRingAt_",
+            "prTold_",
+            "lastNewsBy_",
+            "bodyBy_",
           };
           java.lang.String info =
-              "\u0000\u0015\u0000\u0001\u0001\u0015\u0015\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0018\u0000\u0001\u0001\u0018\u0018\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u1009" +
               "\u0000\u000b\u0208\f\u0007\r\u0208\u000e\u1009\u0001\u000f\u0208\u0010\u1009\u0002" +
-              "\u0011\u1009\u0003\u0012\u0208\u0013\u0004\u0014\u0004\u0015\u1009\u0004";
+              "\u0011\u1009\u0003\u0012\u0208\u0013\u0004\u0014\u0004\u0015\u1009\u0004\u0016\u0208" +
+              "\u0017\u0208\u0018\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

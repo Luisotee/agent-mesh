@@ -132,7 +132,8 @@ public interface PromiseOrBuilder extends
 
   /**
    * <pre>
-   * What the waiter does when the word comes.
+   * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+   * itself may be reminded of it as its own plan.
    * </pre>
    *
    * <code>string then = 9 [json_name = "then"];</code>
@@ -141,7 +142,8 @@ public interface PromiseOrBuilder extends
   java.lang.String getThen();
   /**
    * <pre>
-   * What the waiter does when the word comes.
+   * What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+   * itself may be reminded of it as its own plan.
    * </pre>
    *
    * <code>string then = 9 [json_name = "then"];</code>
@@ -232,7 +234,7 @@ public interface PromiseOrBuilder extends
 
   /**
    * <pre>
-   * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+   * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
    * </pre>
    *
    * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -241,7 +243,7 @@ public interface PromiseOrBuilder extends
   java.lang.String getOutcome();
   /**
    * <pre>
-   * How it ended: "kept", "dropped" or "lapsed"; empty while open.
+   * How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
    * </pre>
    *
    * <code>string outcome = 15 [json_name = "outcome"];</code>
@@ -318,4 +320,66 @@ public interface PromiseOrBuilder extends
    * @return The lastRingAt.
    */
   com.google.protobuf.Timestamp getLastRingAt();
+
+  /**
+   * <pre>
+   * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+   * field, so telling it never overwrites the last news an agent gave.
+   * </pre>
+   *
+   * <code>string pr_told = 22 [json_name = "prTold"];</code>
+   * @return The prTold.
+   */
+  java.lang.String getPrTold();
+  /**
+   * <pre>
+   * The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+   * field, so telling it never overwrites the last news an agent gave.
+   * </pre>
+   *
+   * <code>string pr_told = 22 [json_name = "prTold"];</code>
+   * @return The bytes for prTold.
+   */
+  com.google.protobuf.ByteString
+      getPrToldBytes();
+
+  /**
+   * <pre>
+   * Who gave the last news, by name; empty until news was given.
+   * </pre>
+   *
+   * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+   * @return The lastNewsBy.
+   */
+  java.lang.String getLastNewsBy();
+  /**
+   * <pre>
+   * Who gave the last news, by name; empty until news was given.
+   * </pre>
+   *
+   * <code>string last_news_by = 23 [json_name = "lastNewsBy"];</code>
+   * @return The bytes for lastNewsBy.
+   */
+  com.google.protobuf.ByteString
+      getLastNewsByBytes();
+
+  /**
+   * <pre>
+   * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+   * </pre>
+   *
+   * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+   * @return The bodyBy.
+   */
+  java.lang.String getBodyBy();
+  /**
+   * <pre>
+   * Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+   * </pre>
+   *
+   * <code>string body_by = 24 [json_name = "bodyBy"];</code>
+   * @return The bytes for bodyBy.
+   */
+  com.google.protobuf.ByteString
+      getBodyByBytes();
 }
