@@ -459,6 +459,7 @@ func (d *Daemon) setScheduleEnabled(ctx context.Context, meta *v1.RequestMeta, p
 			return denied("this schedule is another project's: its own lead switches it off")
 		}
 		changed = s.Enabled != enabled
+		said := d.spokeSince(me, s)
 		s.Enabled = enabled
 		s.UpdatedAt = timestamppb.New(t.Now())
 		if enabled {
@@ -470,7 +471,7 @@ func (d *Daemon) setScheduleEnabled(ctx context.Context, meta *v1.RequestMeta, p
 			if !next.IsZero() {
 				s.NextFireAt = timestamppb.New(next)
 			}
-			if !d.userSpoke(me) && d.waitForYes(t.Reader, me, s) { // the user saying it in the lead's chat is their yes
+			if !said && d.waitForYes(t.Reader, me, s) { // the user saying it in the lead's chat is their yes
 				changed = false
 			}
 		} else if changed || isUser(t.Reader, actor) { // the user's off is kept over an agent's

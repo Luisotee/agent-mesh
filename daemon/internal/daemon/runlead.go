@@ -501,7 +501,7 @@ func (d *Daemon) moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, ha
 			continue // nothing for the new lead to decide
 		}
 		s.CreatedBy = actor
-		if handOver {
+		if handOver && s.Enabled { // one the user switched off stays theirs to switch on
 			switchOff(s, meshActor, "its run changed lead")
 		}
 		left.schedules = append(left.schedules, s)

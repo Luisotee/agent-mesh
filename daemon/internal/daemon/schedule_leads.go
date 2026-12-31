@@ -6,6 +6,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -65,10 +66,16 @@ func (d *Daemon) scheduleWrite(r store.Reader, me *v1.Agent, s *v1.Schedule) err
 	case s.CreatedBy.Id != me.Id && !(runMode(s) && d.leadsProject(r, me, projectPath(s.GetTarget().GetRepo()))) &&
 		!(!runMode(s) && s.GetTarget().GetRunId() == me.RunId):
 		return denied("this schedule is another project's: its own lead changes it")
-	case !s.Enabled && isUser(r, s.OffBy) && !d.userSpoke(me):
+	case !s.Enabled && s.OffBy.GetClass() == v1.ActorClass_ACTOR_CLASS_DEVICE && !d.spokeSince(me, s): // a device since removed was the user's too
 		return denied("the user switched this schedule off: it stays off until they ask you for it in your chat")
 	}
 	return nil
+}
+
+// spokeSince reports whether the user wrote to a lead after a schedule was last changed, in the turn that runs now: what
+// they said before they switched it off, or before the lead stored it, is no yes to it.
+func (d *Daemon) spokeSince(me *v1.Agent, s *v1.Schedule) bool {
+	return d.userSpoke(me) && me.UserTurnAt.AsTime().After(s.UpdatedAt.AsTime())
 }
 
 // scheduleMayRun refuses a lead that sets up or switches on what it may not start.
@@ -173,8 +180,10 @@ func (d *Daemon) leadMayFire(r store.Reader, s *v1.Schedule) string {
 // keeps the slot: two at once is what this is there to stop.
 func scheduleBusy(r store.Reader, s *v1.Schedule) string {
 	last, err := r.LastStartedScheduleRun(s.Id)
-	if err != nil {
+	if errors.Is(err, store.ErrNotFound) {
 		return ""
+	} else if err != nil {
+		return "its last fire can't be read: " + firstLine(err.Error())
 	}
 	if runMode(s) {
 		if prev, err := r.GetRun(last.RunId); err == nil && prev.Status == v1.RunStatus_RUN_STATUS_OPEN {
