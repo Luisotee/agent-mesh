@@ -80,7 +80,7 @@ func (d *Daemon) reminderInHook(ctx context.Context, a *v1.Agent, req *v1.Report
 	case a.Plain:
 		return ""
 	case req.EventName == "PostCompact":
-		if own {
+		if own && !busyNoticeSubagent(a.Kind, req.Payload) {
 			d.noteCompaction(ctx, a.Id) // its output never reaches the model: the next hook that does carries the reminder
 		}
 		return ""
@@ -94,7 +94,7 @@ func (d *Daemon) reminderInHook(ctx context.Context, a *v1.Agent, req *v1.Report
 			return ""
 		}
 	case own && reminderEvent(a.Kind, req.EventName):
-		if busyNoticeSubagent(a.Kind, req.Payload) || d.now().Sub(fired) > reminderHookMaxAge {
+		if busyNoticeSubagent(a.Kind, req.Payload) {
 			return ""
 		}
 		if a.Kind == agy.Kind {
@@ -102,6 +102,9 @@ func (d *Daemon) reminderInHook(ctx context.Context, a *v1.Agent, req *v1.Report
 		}
 	default:
 		return ""
+	}
+	if d.now().Sub(fired) > reminderHookMaxAge {
+		return "" // what is due stays due
 	}
 	cur, due := d.takeReminderDue(ctx, a.Id)
 	switch {
@@ -174,11 +177,12 @@ func (d *Daemon) readAgyCompaction(ctx context.Context, a *v1.Agent) {
 	}
 	env := d.cliBaseEnv()
 	d.applyAccountEnv(cur, env)
-	step := agy.LastCompaction(env, cur.SessionId, c.Step)
-	if step <= c.Step {
+	step, ok := agy.LastCompaction(env, cur.SessionId)
+	if !ok || step == c.Step {
 		return
 	}
-	c.Step, c.Due = step, true
+	c.Due = c.Due || step > c.Step // lower: the conversation went back to before that compaction
+	c.Step = step
 	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error { return tx.PutCompaction(a.Id, c) }); err != nil {
 		d.log.Warn("recording a compaction to tell of", "agent", a.Id, "err", err)
 	}
@@ -291,7 +295,7 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 			line += " Your instructions: " + filepath.Join(share, "protocol", setupFile) + "."
 			again = "Your earlier context may be gone: read your instructions again and carry on with the user."
 		}
-		return strings.Join(append([]string{line, again}, d.reminderTail(r, a, source)...), "\n")
+		return strings.Join(append([]string{line, again}, reminderTail(r, a, source)...), "\n")
 	}
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 		lines := []string{
@@ -299,7 +303,7 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 				source, a.Name, a.RunId, dir),
 			"Your earlier context may be gone: run `mesh brief` now and act by the root card it prints, not from memory.",
 		}
-		return strings.Join(append(lines, d.reminderTail(r, a, source)...), "\n")
+		return strings.Join(append(lines, reminderTail(r, a, source)...), "\n")
 	}
 	parent := a.ParentId
 	if p, err := d.getAgent(r, a.ParentId); err == nil {
@@ -343,14 +347,14 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 			lines = append(lines, done)
 		}
 	}
-	lines = append(lines, d.reminderTail(r, a, source)...)
+	lines = append(lines, reminderTail(r, a, source)...)
 	lines = append(lines, "Report with `mesh send parent …`. Run `mesh inbox` now.")
 	return strings.Join(lines, "\n")
 }
 
 // reminderTail is what every role's reminder ends with: its open promises and, after a compaction, where to read the
 // user's guidance when the CLI's own context has none.
-func (d *Daemon) reminderTail(r store.Reader, a *v1.Agent, source string) []string {
+func reminderTail(r store.Reader, a *v1.Agent, source string) []string {
 	lines := promiseReminderLines(r, a)
 	if p := guidancePointer(a); p != "" && source == "compact" {
 		lines = append(lines, strings.TrimSpace(p))

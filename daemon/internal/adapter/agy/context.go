@@ -170,23 +170,21 @@ func conversationTokens(path string) (int64, bool) {
 	return 0, false
 }
 
-// LastCompaction is the index of the newest finished compaction (a `/compact`, or agy's own) in a conversation past the
-// step after, or after itself when there is none or the file can't be read.
-func LastCompaction(env map[string]string, session string, after int64) int64 {
+// LastCompaction is the step index of a conversation's newest finished compaction (a `/compact`, or agy's own), 0 when it
+// has none. False when the file can't be read.
+func LastCompaction(env map[string]string, session string) (int64, bool) {
 	path := conversationFile(env, session)
 	if path == "" {
-		return after
+		return 0, false
 	}
 	db, err := openConversation(path)
 	if err != nil {
-		return after
+		return 0, false
 	}
 	defer db.Close()
-	var idx sql.NullInt64
-	if err := db.QueryRow(`SELECT MAX(idx) FROM steps WHERE idx > ? AND step_type = ? AND status = ?`, after, compactionStep, stepDone).Scan(&idx); err != nil || !idx.Valid {
-		return after
-	}
-	return idx.Int64
+	var idx int64
+	err = db.QueryRow(`SELECT COALESCE(MAX(idx), 0) FROM steps WHERE step_type = ? AND status = ?`, compactionStep, stepDone).Scan(&idx)
+	return idx, err == nil
 }
 
 // MeasureContext reads a conversation's size. Cold is whether the file (or its WAL) was last written more than

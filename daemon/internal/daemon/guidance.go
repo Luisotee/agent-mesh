@@ -1180,7 +1180,9 @@ func inMeshWorktree(a *v1.Agent) bool {
 // guidancePointer is the first doorbell's line for an agent whose CLI got no guidance in its context: an agy or Grok Build
 // agent in a main checkout, where no rules file is written, and a fenced Copilot one, which reads no instructions.
 func guidancePointer(a *v1.Agent) string {
-	if (ruleGuidanceFiles[a.Kind] == "" || inMeshWorktree(a)) && (a.Kind != copilot.Kind || !adapter.Fenced(a.Role)) {
+	noRulesFile := ruleGuidanceFiles[a.Kind] != "" && !inMeshWorktree(a)
+	noInstructions := a.Kind == copilot.Kind && adapter.Fenced(a.Role)
+	if !noRulesFile && !noInstructions {
 		return ""
 	}
 	return " The user's guidance (their preferences, and this project's notes if you may be told them) is not in your context here: read it once with `mesh guidance`."
