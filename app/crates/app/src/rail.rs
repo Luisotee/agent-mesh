@@ -330,7 +330,8 @@ impl Shell {
             None => menu,
         });
 
-        let asking = self.nav.page == Page::NewLead && self.whereto.bare && !self.nav.all_projects;
+        let on_project = self.on_new_project();
+        let asking = self.nav.page == Page::NewLead && self.whereto.bare && !self.nav.all_projects && !on_project;
         let new_lead = parts::plain("rail-new-lead", 18., asking.then_some(rail.soft), cx)
             .accessibility_label(t!("New lead in any project"))
             .on_click(cx.listener(|this, _, window, cx| this.open_new_lead(window, cx)))
@@ -350,6 +351,25 @@ impl Shell {
                     )
                     .child(caption(t!("New lead"), CAPTION, if asking { rail.fg } else { rail.muted }, if asking { 700. } else { 600. })),
             );
+        let new_project = self.can_start_project().then(|| {
+            parts::plain("rail-new-project", 18., on_project.then_some(rail.soft), cx)
+                .accessibility_label(t!("New project"))
+                .on_click(cx.listener(|this, _, window, cx| this.open_new_project(window, cx)))
+                .child(
+                    v_flex()
+                        .w_full()
+                        .items_center()
+                        .gap(px(7.))
+                        .pt(px(11.))
+                        .pb(px(9.))
+                        .child(div().size(px(44.)).rounded(px(14.)).bg(rail.soft).flex().items_center().justify_center().child(parts::icon(IconName::FolderPlus, 21.).text_color(if on_project {
+                            rail.fg
+                        } else {
+                            rail.muted
+                        })))
+                        .child(caption(t!("New project"), CAPTION, if on_project { rail.fg } else { rail.muted }, if on_project { 700. } else { 600. })),
+                )
+        });
 
         let open = open.filter(|_| !operator_open && !app_screen && !self.nav.all_projects);
         {
@@ -417,5 +437,6 @@ impl Shell {
                         ),
                 )
             })
+            .children(new_project)
     }
 }

@@ -233,12 +233,12 @@ function Phone({ all, route, place, open, projects, style }: Parts) {
   }
   const project = place.project
   const operator = route.at === 'page' && route.page === 'operator'
-  if (route.at === 'new' || operator)
+  if (route.at === 'new' || route.at === 'new-project' || operator)
     return (
       <div style={{ ...style, '--under': 'var(--background)' } as React.CSSProperties} className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
         <header className="flex h-14 shrink-0 items-center gap-1 px-1.5">
           <IconButton icon={ArrowLeft} label={t("Back")} size={24} onClick={() => back(project ? projectRoute(project) : { at: 'home' })} />
-          <h1 className="truncate text-[19px] font-bold">{operator ? t('Operator') : route.at === 'new' && route.run ? t('Add an agent') : t('New lead')}</h1>
+          <h1 className="truncate text-[19px] font-bold">{operator ? t('Operator') : route.at === 'new' && route.run ? t('Add an agent') : route.at === 'new-project' ? t('New project') : t('New lead')}</h1>
         </header>
         <main className="flex min-h-0 flex-1 flex-col">
           <Notes all={all} at={place.at ?? all[0]} />
@@ -302,13 +302,13 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
     <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <TitleBar all={all} />
       <div className="relative flex min-h-0 flex-1">
-        <Rail all={all} open={project?.key} page={operator ? 'operator' : route.at === 'all' ? 'all' : route.at === 'new' && !project ? 'new' : undefined} />
+        <Rail all={all} open={project?.key} page={operator ? 'operator' : route.at === 'all' ? 'all' : route.at === 'new' && !project ? 'new' : route.at === 'new-project' ? 'new-project' : undefined} />
         <div style={style} className="relative flex min-w-0 flex-1 rounded-tl-3xl bg-tint">
           {content && docked && <aside className="flex w-[304px] shrink-0 flex-col">{content}</aside>}
           <main style={{ '--under': 'var(--background)' } as React.CSSProperties} className={cn('m-3 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-background', content && docked && 'ml-0')}>
             <Notes all={all} at={at} />
             {open && <ChatHead open={open} projects={projects} terminal={terminal} onTerminal={() => toggleTerminal(route as Extract<Route, { at: 'agent' }>)} extra={<><NextWaiting all={all} open={open.agent.id} />{narrow && content && <Action onClick={() => setPane(true)}>{t('Agents')}</Action>}</>} />}
-            {route.at === 'agent' ? <AgentArea open={open} place={place} route={route} /> : route.at === 'new' || (operator && !setup) ? <Start {...{ all, route, place, projects }} phone={false} /> : route.at === 'page' ? <PageAt page={route.page} sub={route.sub} /> : route.at === 'all' ? <AllLeads all={all} /> : <Gone route={route} at={at} />}
+            {route.at === 'agent' ? <AgentArea open={open} place={place} route={route} /> : route.at === 'new' || route.at === 'new-project' || (operator && !setup) ? <Start {...{ all, route, place, projects }} phone={false} /> : route.at === 'page' ? <PageAt page={route.page} sub={route.sub} /> : route.at === 'all' ? <AllLeads all={all} /> : <Gone route={route} at={at} />}
           </main>
           {open && route.at === 'agent' && <Side open={open} route={route} room={room} narrow={narrow} />}
           <AnimatePresence>
@@ -354,7 +354,8 @@ function Side({ open, route, room, narrow }: { open: Open; route: Extract<Route,
 function Start({ all, route, place, projects, phone }: { all: HostLists[]; route: Route; place: ReturnType<typeof usePlace>; projects: Project[]; phone: boolean }) {
   if (route.at === 'page') return all[0] ? <OperatorStart at={all[0]} /> : null
   if (route.at === 'new' && route.run) return <AddAgent place={place} phone={phone} />
-  return <NewLead all={all} projects={projects} place={place} phone={phone} />
+  const newProject = route.at === 'new-project'
+  return <NewLead key={newProject ? 'new-project' : 'new'} newProject={newProject} all={all} projects={projects} place={place} phone={phone} />
 }
 
 /** The agent's chat, or its terminal in its place; the chat stays, so that what was read and written is there on the way back. */

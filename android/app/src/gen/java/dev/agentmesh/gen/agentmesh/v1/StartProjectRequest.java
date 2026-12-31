@@ -19,6 +19,7 @@ public  final class StartProjectRequest extends
     url_ = "";
     name_ = "";
     firstCommitSeen_ = "";
+    expectedPath_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -366,6 +367,116 @@ public  final class StartProjectRequest extends
   private void clearLead() {
     lead_ = null;
     bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int GITHUB_FIELD_NUMBER = 7;
+  private boolean github_;
+  /**
+   * <pre>
+   * For a NEW project: make a private GitHub repo for it and push the first commit; refused for any other place.
+   * </pre>
+   *
+   * <code>bool github = 7 [json_name = "github"];</code>
+   * @return The github.
+   */
+  @java.lang.Override
+  public boolean getGithub() {
+    return github_;
+  }
+  /**
+   * <pre>
+   * For a NEW project: make a private GitHub repo for it and push the first commit; refused for any other place.
+   * </pre>
+   *
+   * <code>bool github = 7 [json_name = "github"];</code>
+   * @param value The github to set.
+   */
+  private void setGithub(boolean value) {
+    
+    github_ = value;
+  }
+  /**
+   * <pre>
+   * For a NEW project: make a private GitHub repo for it and push the first commit; refused for any other place.
+   * </pre>
+   *
+   * <code>bool github = 7 [json_name = "github"];</code>
+   */
+  private void clearGithub() {
+
+    github_ = false;
+  }
+
+  public static final int EXPECTED_PATH_FIELD_NUMBER = 8;
+  private java.lang.String expectedPath_;
+  /**
+   * <pre>
+   * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+   * another one; empty skips the check.
+   * </pre>
+   *
+   * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+   * @return The expectedPath.
+   */
+  @java.lang.Override
+  public java.lang.String getExpectedPath() {
+    return expectedPath_;
+  }
+  /**
+   * <pre>
+   * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+   * another one; empty skips the check.
+   * </pre>
+   *
+   * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+   * @return The bytes for expectedPath.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getExpectedPathBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(expectedPath_);
+  }
+  /**
+   * <pre>
+   * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+   * another one; empty skips the check.
+   * </pre>
+   *
+   * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+   * @param value The expectedPath to set.
+   */
+  private void setExpectedPath(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    expectedPath_ = value;
+  }
+  /**
+   * <pre>
+   * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+   * another one; empty skips the check.
+   * </pre>
+   *
+   * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+   */
+  private void clearExpectedPath() {
+
+    expectedPath_ = getDefaultInstance().getExpectedPath();
+  }
+  /**
+   * <pre>
+   * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+   * another one; empty skips the check.
+   * </pre>
+   *
+   * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+   * @param value The bytes for expectedPath to set.
+   */
+  private void setExpectedPathBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    expectedPath_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.StartProjectRequest parseFrom(
@@ -825,6 +936,120 @@ public  final class StartProjectRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For a NEW project: make a private GitHub repo for it and push the first commit; refused for any other place.
+     * </pre>
+     *
+     * <code>bool github = 7 [json_name = "github"];</code>
+     * @return The github.
+     */
+    @java.lang.Override
+    public boolean getGithub() {
+      return instance.getGithub();
+    }
+    /**
+     * <pre>
+     * For a NEW project: make a private GitHub repo for it and push the first commit; refused for any other place.
+     * </pre>
+     *
+     * <code>bool github = 7 [json_name = "github"];</code>
+     * @param value The github to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithub(boolean value) {
+      copyOnWrite();
+      instance.setGithub(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a NEW project: make a private GitHub repo for it and push the first commit; refused for any other place.
+     * </pre>
+     *
+     * <code>bool github = 7 [json_name = "github"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGithub() {
+      copyOnWrite();
+      instance.clearGithub();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+     * another one; empty skips the check.
+     * </pre>
+     *
+     * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+     * @return The expectedPath.
+     */
+    @java.lang.Override
+    public java.lang.String getExpectedPath() {
+      return instance.getExpectedPath();
+    }
+    /**
+     * <pre>
+     * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+     * another one; empty skips the check.
+     * </pre>
+     *
+     * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+     * @return The bytes for expectedPath.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExpectedPathBytes() {
+      return instance.getExpectedPathBytes();
+    }
+    /**
+     * <pre>
+     * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+     * another one; empty skips the check.
+     * </pre>
+     *
+     * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+     * @param value The expectedPath to set.
+     * @return This builder for chaining.
+     */
+    public Builder setExpectedPath(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setExpectedPath(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+     * another one; empty skips the check.
+     * </pre>
+     *
+     * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearExpectedPath() {
+      copyOnWrite();
+      instance.clearExpectedPath();
+      return this;
+    }
+    /**
+     * <pre>
+     * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+     * another one; empty skips the check.
+     * </pre>
+     *
+     * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+     * @param value The bytes for expectedPath to set.
+     * @return This builder for chaining.
+     */
+    public Builder setExpectedPathBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setExpectedPathBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.StartProjectRequest)
   }
   @java.lang.Override
@@ -848,10 +1073,12 @@ public  final class StartProjectRequest extends
             "name_",
             "firstCommitSeen_",
             "lead_",
+            "github_",
+            "expectedPath_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u1009\u0001";
+              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0208\u0004\u0208\u0005\u0208\u0006\u1009\u0001\u0007\u0007\b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

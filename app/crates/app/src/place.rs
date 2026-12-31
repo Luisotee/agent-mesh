@@ -12,6 +12,7 @@ use agent_mesh_client::state::Connection;
 use agent_mesh_client::{Host, HostState};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Enter, Escape, Input, InputEvent, InputState, MoveDown, MoveUp};
+use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -85,6 +86,9 @@ pub struct Pick {
     pub(crate) named: bool,
     /// The run of the failed start that is tried again.
     pub(crate) run: Option<String>,
+    /// A new project also gets a private GitHub repo, and the account `gh` is signed in to on its computer.
+    pub(crate) github: bool,
+    login: String,
     _check: Option<Task<()>>,
 }
 
@@ -115,7 +119,7 @@ pub struct Starts {
 }
 
 /// The host can start a lead in a place it doesn't have as a project, for this device.
-fn can_add(state: &HostState) -> bool {
+pub(crate) fn can_add(state: &HostState) -> bool {
     state.daemon.as_ref().is_some_and(|d| d.capabilities.iter().any(|c| c == "project_start") && d.actor.as_ref().is_some_and(|a| a.class() == ActorClass::Device))
 }
 
@@ -165,6 +169,41 @@ fn one_line(text: impl Into<SharedString>, size: f32, weight: f32) -> Div {
 impl Shell {
     // ── opening and choosing ──
 
+    /// A connected computer can make a new project for this device.
+    pub(crate) fn can_start_project(&self) -> bool {
+        self.hosts.iter().any(|s| matches!(s.state.connection, Connection::Ready) && can_add(&s.state))
+    }
+
+    /// The page is a new project's own, with its place already picked.
+    pub(crate) fn on_new_project(&self) -> bool {
+        self.nav.page == Page::NewLead && self.whereto.bare && !self.nav.all_projects && self.whereto.pick.as_ref().is_some_and(|p| p.place.kind() == PlaceKind::New)
+    }
+
+    /// Opens the page of a new project: the place is a new folder, ready to be named from the first message.
+    pub(crate) fn open_new_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hosts.is_empty() {
+            t!("A lead runs on a computer: set up this one or connect another first.").clone_into(&mut self.local.error);
+            cx.notify();
+            return;
+        }
+        self.nav = Nav { page: Page::NewLead, host: self.nav.host.take(), ..Nav::default() };
+        self.whereto.bare = true;
+        self.whereto.open = false;
+        // Another device may have begun a start since.
+        let ready: Vec<Host> = self.hosts.iter().filter(|s| self.starts.contains_key(s.host.id())).map(|s| s.host.clone()).collect();
+        for host in ready {
+            self.follow_starts(host, window, cx);
+        }
+        let startable = |s: &HostSlot| matches!(s.state.connection, Connection::Ready) && can_add(&s.state);
+        let host =
+            self.nav.host.as_deref().and_then(|id| self.hosts.iter().find(|s| s.host.id() == id && startable(s))).or_else(|| self.hosts.iter().find(|s| startable(s))).map(|s| s.host.id().to_owned());
+        if let Some(host) = host {
+            self.nav.host = Some(host.clone());
+            self.pick_place(host, Place { kind: PlaceKind::New.into(), ..Default::default() }, false, None, window, cx);
+        }
+        cx.notify();
+    }
+
     /// Opens the page of a new lead with nothing chosen: the list of places is open.
     pub(crate) fn open_new_lead(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.hosts.is_empty() {
@@ -172,6 +211,10 @@ impl Shell {
             t!("A lead runs on a computer: set up this one or connect another first.").clone_into(&mut self.local.error);
             cx.notify();
             return;
+        }
+        // A new project's place does not belong to the New lead page.
+        if self.whereto.pick.as_ref().is_some_and(|p| p.place.kind() == PlaceKind::New) {
+            self.whereto.pick = None;
         }
         let picked = self.whereto.pick.is_some();
         self.nav = Nav { page: Page::NewLead, host: self.nav.host.take(), ..Nav::default() };
@@ -283,7 +326,7 @@ impl Shell {
         let listed = |p: &&Place| !entries.iter().any(|e| e.host == id && e.repo == p.path);
         out.extend(self.whereto.here.places.iter().filter(listed).take(limit).cloned().map(Choice::Place));
         out.extend(self.whereto.github.places.iter().take(limit).cloned().map(Choice::Place));
-        if !is_path(&typed) {
+        if !is_path(&typed) || !self.whereto.here.places.iter().any(|p| p.path == typed.trim_end_matches(['/', '\\']) || p.shown_path == typed.trim_end_matches(['/', '\\'])) {
             out.push(Choice::New(typed));
         }
         out
@@ -314,10 +357,15 @@ impl Shell {
             Choice::Url(url) => (Place { kind: PlaceKind::Remote.into(), name: url.clone(), url, ..Default::default() }, false),
             Choice::New(name) => (Place { kind: PlaceKind::New.into(), name: name.clone(), ..Default::default() }, !name.is_empty()),
         };
-        self.pick_place(host, place, named, run, window, cx);
+        self.pick_place(host, place, named, run.map(|run| (run, false)), window, cx);
     }
 
-    fn pick_place(&mut self, host: String, place: Place, named: bool, run: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    /// Picks a place; `retry` is the run of a failed start and whether its new project also goes to GitHub.
+    fn pick_place(&mut self, host: String, place: Place, named: bool, retry: Option<(String, bool)>, window: &mut Window, cx: &mut Context<Self>) {
+        let (run, github) = match retry {
+            Some((run, github)) => (Some(run), github),
+            None => (None, false),
+        };
         let name = (place.kind() == PlaceKind::New).then(|| {
             let name = cx.new(|cx| InputState::new(window, cx).placeholder(t!("From the task")));
             name.update(cx, |input, cx| input.set_value(place.name.clone(), window, cx));
@@ -331,7 +379,7 @@ impl Shell {
             });
             (name, typed)
         });
-        self.whereto.pick = Some(Pick { host, place, checking: false, problem: String::new(), first_commit: None, all_files: false, name, named, run, _check: None });
+        self.whereto.pick = Some(Pick { host, place, checking: false, problem: String::new(), first_commit: None, all_files: false, name, named, run, github, login: String::new(), _check: None });
         self.check_place(Duration::ZERO, window, cx);
     }
 
@@ -342,8 +390,8 @@ impl Shell {
         let Some(host) = self.hosts.iter().find(|s| s.host.id() == pick.host).map(|s| s.host.clone()) else { return };
         let request = match pick.place.kind() {
             PlaceKind::Remote => CheckPlaceRequest { url: pick.place.url.clone(), ..Default::default() },
-            PlaceKind::New if pick.named => CheckPlaceRequest { name: pick.place.name.clone(), ..Default::default() },
-            PlaceKind::New => CheckPlaceRequest { task, ..Default::default() },
+            PlaceKind::New if pick.named => CheckPlaceRequest { name: pick.place.name.clone(), github: pick.github, ..Default::default() },
+            PlaceKind::New => CheckPlaceRequest { task, github: pick.github, ..Default::default() },
             _ => CheckPlaceRequest { path: pick.place.path.clone(), ..Default::default() },
         };
         pick.checking = true;
@@ -379,6 +427,7 @@ impl Shell {
         pick.checking = false;
         pick.problem = answer.problem;
         pick.first_commit = answer.first_commit;
+        pick.login = answer.github_login;
         let Some(place) = answer.place else { return };
         let typed = pick.place.name.clone();
         pick.place = place;
@@ -494,7 +543,11 @@ impl Shell {
 
     /// Puts a failed start back in the page, to be changed and tried again.
     fn edit_start(&mut self, host: &str, start: &ProjectStart, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(lead), Some(place)) = (start.lead.clone(), start.place.clone()) else { return };
+        let (Some(lead), Some(mut place)) = (start.lead.clone(), start.place.clone()) else { return };
+        // A new project goes back as the folder shown: a typed path keeps its folder.
+        if place.kind() == PlaceKind::New && !place.shown_path.is_empty() {
+            place.name = place.shown_path.clone();
+        }
         let input = self.composer(NEW_LEAD, crate::new_lead::ask(), window, cx);
         // What was typed since stays, under it; a message put back before is not put back twice.
         let typed = input.read(cx).value().trim().to_owned();
@@ -508,7 +561,7 @@ impl Shell {
         self.nav.host = Some(host.to_owned());
         self.nav.project = None;
         self.whereto.open = false;
-        self.pick_place(host.to_owned(), place, true, Some(start.run_id.clone()), window, cx);
+        self.pick_place(host.to_owned(), place, true, Some((start.run_id.clone(), start.github)), window, cx);
     }
 
     fn end_start(&mut self, host: &str, start: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -600,13 +653,13 @@ impl Shell {
                 PlaceKind::Remote if place.size > 50 << 20 => t!("Clones it to {folder} ({size}), then starts", folder = shown, size = size_words(place.size.unsigned_abs())),
                 PlaceKind::Remote => t!("Clones it to {folder}, then starts", folder = shown),
                 PlaceKind::New if !pick.named && self.new_box_is_empty(cx) => t!("A new folder, named from your first message").to_owned(),
-                PlaceKind::New => t!("Creates {folder}, then starts", folder = shown),
+                PlaceKind::New => t!("Creates {folder} with a Git repo, then starts", folder = shown),
                 PlaceKind::Folder => t!("Not a git repo yet: makes its first commit, then starts").to_owned(),
                 _ if place.project => t!("Starts right away").to_owned(),
                 _ => t!("Adds it, then starts").to_owned(),
             };
             let name = match place.kind() {
-                PlaceKind::New => t!("New empty project").to_owned(),
+                PlaceKind::New => t!("New project").to_owned(),
                 _ => title_of(place),
             };
             (mark(38., icon_of(place), place.kind() == PlaceKind::New, &rail).into_any_element(), Some(name), does)
@@ -684,8 +737,50 @@ impl Shell {
         let pick = self.whereto.pick.as_ref()?;
         let rail = Rail::of(cx);
         if let Some((name, _)) = &pick.name {
-            let row = h_flex().w_full().gap(px(12.)).items_center().child(div().flex_none().text_size(px(14.)).text_color(rail.muted).child(t!("Name")));
-            return Some(row.child(div().flex_1().min_w_0().child(Input::new(name).aria_label(t!("The new project's name")))).into_any_element());
+            let mut out = v_flex().w_full().gap(px(12.));
+            let row = h_flex().w_full().gap(px(12.)).items_center().child(div().flex_none().text_size(px(14.)).text_color(rail.muted).child(t!("Name or path")));
+            out = out.child(row.child(div().flex_1().min_w_0().child(Input::new(name).aria_label(t!("The new project's name or path")))));
+            let startable: Vec<&HostSlot> = self.hosts.iter().filter(|s| matches!(s.state.connection, Connection::Ready) && can_add(&s.state)).collect();
+            if startable.len() > 1 {
+                let options: Vec<(SharedString, SharedString)> = startable.iter().map(|s| (s.host.id().to_owned().into(), s.host.info().name.clone().into())).collect();
+                let me = cx.weak_entity();
+                let at = pick.host.clone();
+                let computers = kit::segments("new-project-host", &options, &at, cx, move |id, window, cx| {
+                    let id = id.to_owned();
+                    let window = &mut *window;
+                    let _ = me.update(cx, |this, cx| {
+                        if let Some(pick) = this.whereto.pick.as_mut().filter(|p| p.host != id) {
+                            pick.host.clone_from(&id);
+                            pick.login.clear();
+                            pick.github = false;
+                            pick.first_commit = None;
+                            this.nav.host = Some(id);
+                        }
+                        this.check_place(Duration::ZERO, window, cx);
+                    });
+                });
+                out = out.child(h_flex().w_full().gap(px(12.)).items_center().child(div().flex_none().text_size(px(14.)).text_color(rail.muted).child(t!("Computer"))).child(computers));
+            }
+            if !pick.login.is_empty() || pick.github {
+                let (login, on) = (pick.login.clone(), pick.github);
+                let toggle = Switch::new("new-github").accessibility_label(t!("Private GitHub repo")).checked(on).on_change(cx.listener(|this, on: &bool, window, cx| {
+                    if let Some(pick) = this.whereto.pick.as_mut() {
+                        pick.github = *on;
+                    }
+                    this.check_place(Duration::ZERO, window, cx);
+                }));
+                let note = if login.is_empty() { t!("GitHub's gh is not signed in on this computer").to_owned() } else { t!("Goes to {login} on GitHub", login = login).to_owned() };
+                out = out.child(
+                    h_flex().w_full().gap(px(12.)).items_center().child(toggle).child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(div().text_size(px(14.)).font_weight(FontWeight(600.)).child(t!("Private GitHub repo")))
+                            .child(div().text_size(px(13.)).text_color(rail.muted).child(note)),
+                    ),
+                );
+            }
+            return Some(out.into_any_element());
         }
         let note = |icon: IconName, text: String| {
             h_flex()
@@ -781,6 +876,7 @@ impl Shell {
         let on = self.computer_name(Some(&here)).map_or_else(|| t!("on this computer").to_owned(), |name| t!("on {computer}", computer = name));
         // A new project stays in sight under a long list.
         let ends_new = matches!(choices.last(), Some(Choice::New(_)));
+        let new_path = ends_new && is_path(&typed);
         let mut rows = self.place_rows(choices, at, &on, cx);
         let new = if ends_new { rows.pop() } else { None };
         let computers: Vec<(SharedString, SharedString)> = self.hosts.iter().filter(|_| self.hosts.len() > 1).map(|s| (s.host.id().to_owned().into(), s.host.info().name.clone().into())).collect();
@@ -797,7 +893,7 @@ impl Shell {
         let reading = !is_url(&typed) && (self.whereto.here.reading || self.whereto.github.reading);
         let note = if !adds {
             t!("To add projects from here, update agent-mesh on that computer.").to_owned()
-        } else if is_url(&typed) {
+        } else if is_url(&typed) || new_path {
             String::new()
         } else {
             [self.whereto.here.problem.as_str(), self.whereto.github.problem.as_str()].into_iter().find(|p| !p.is_empty()).unwrap_or_default().to_owned()
@@ -902,7 +998,13 @@ impl Shell {
                 }
                 Choice::New(typed) => (
                     mark(34., IconName::Plus, true, &rail).into_any_element(),
-                    if typed.is_empty() { t!("New empty project").to_owned() } else { t!("New empty project “{name}”", name = typed) },
+                    if typed.is_empty() {
+                        t!("New project").to_owned()
+                    } else if is_path(typed) {
+                        t!("New project at {folder}", folder = typed).to_owned()
+                    } else {
+                        t!("New project “{name}”", name = typed).to_owned()
+                    },
                     String::new(),
                 ),
             };

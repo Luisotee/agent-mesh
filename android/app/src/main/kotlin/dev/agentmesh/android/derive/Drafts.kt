@@ -22,6 +22,8 @@ data class DraftSpec(
     val runId: String = "",
     /** A project start (`ProjectStart.id`) this draft goes on with: its progress, or its message again after it failed. */
     val start: String = "",
+    /** The New project draft: a new folder is picked already. */
+    val newProject: Boolean = false,
 )
 
 /** What the composer sends with a draft's first message. */
@@ -60,6 +62,6 @@ fun draftSlug(text: String): String = slugOf(titleOf(text)).take(24).trim('-').i
 /** What a draft screen is called: what it will start. */
 fun DraftSpec.label(): String = when (role) {
     DraftRole.Worker -> t("Add an agent")
-    DraftRole.Lead -> if (group.isNotEmpty()) t("New lead on {group}", "group" to group) else t("New lead")
+    DraftRole.Lead -> if (newProject) t("New project") else if (group.isNotEmpty()) t("New lead on {group}", "group" to group) else t("New lead")
     DraftRole.Agent -> t("New plain agent")
 }

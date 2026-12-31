@@ -67,4 +67,24 @@ public interface CheckPlaceResponseOrBuilder extends
    * @return The firstCommit.
    */
   dev.agentmesh.gen.agentmesh.v1.FirstCommit getFirstCommit();
+
+  /**
+   * <pre>
+   * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+   * </pre>
+   *
+   * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+   * @return The githubLogin.
+   */
+  java.lang.String getGithubLogin();
+  /**
+   * <pre>
+   * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+   * </pre>
+   *
+   * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+   * @return The bytes for githubLogin.
+   */
+  com.google.protobuf.ByteString
+      getGithubLoginBytes();
 }

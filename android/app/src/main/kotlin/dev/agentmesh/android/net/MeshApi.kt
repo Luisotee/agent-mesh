@@ -666,11 +666,11 @@ interface MeshApi {
     /** Where a lead could work, by what was typed: the host's own repos and folders, or ([github]) the user's repos there. */
     suspend fun listPlaces(query: String, github: Boolean): ListPlacesResponse = error("not supported") // lang:ok: default interface stub
 
-    /** What starting in a place would do, before anything is done: a [path] of the host, a [url] to clone, or (neither) a new project. */
-    suspend fun checkPlace(path: String = "", url: String = "", name: String = "", task: String = ""): CheckPlaceResponse = error("not supported") // lang:ok: default interface stub
+    /** What starting in a place would do, before anything is done: a [path] of the host, a [url] to clone, or (neither) a new project; [github] also checks its name on GitHub. */
+    suspend fun checkPlace(path: String = "", url: String = "", name: String = "", task: String = "", github: Boolean = false): CheckPlaceResponse = error("not supported") // lang:ok: default interface stub
 
-    /** Makes a place a project (cloned, created, or given its first commit, whose [seen] list the user saw) and starts [lead] in it. */
-    suspend fun startProject(path: String, url: String, name: String, seen: String, lead: SpawnSpec): ProjectStart = error("not supported") // lang:ok: default interface stub
+    /** Makes a place a project (cloned, created, or given its first commit, whose [seen] list the user saw) and starts [lead] in it; a new project also goes to a private GitHub repo when [github], in [expectedPath] that was shown. */
+    suspend fun startProject(path: String, url: String, name: String, seen: String, lead: SpawnSpec, github: Boolean = false, expectedPath: String = ""): ProjectStart = error("not supported") // lang:ok: default interface stub
 
     suspend fun listProjectStarts(): List<ProjectStart> = error("not supported") // lang:ok: default interface stub
 
@@ -1038,11 +1038,14 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun listPlaces(query: String, github: Boolean): ListPlacesResponse =
         service.listPlaces(ListPlacesRequest.newBuilder().setQuery(query).setSource(if (github) PlaceSource.PLACE_SOURCE_GITHUB else PlaceSource.PLACE_SOURCE_HOST).build()).ok()
 
-    override suspend fun checkPlace(path: String, url: String, name: String, task: String): CheckPlaceResponse =
-        service.checkPlace(CheckPlaceRequest.newBuilder().setPath(path).setUrl(url).setName(name).setTask(task).build()).ok()
+    override suspend fun checkPlace(path: String, url: String, name: String, task: String, github: Boolean): CheckPlaceResponse =
+        service.checkPlace(CheckPlaceRequest.newBuilder().setPath(path).setUrl(url).setName(name).setTask(task).setGithub(github).build()).ok()
 
-    override suspend fun startProject(path: String, url: String, name: String, seen: String, lead: SpawnSpec): ProjectStart =
-        service.startProject(StartProjectRequest.newBuilder().setMeta(newMeta()).setPath(path).setUrl(url).setName(name).setFirstCommitSeen(seen).setLead(spawnRequest(lead)).build()).ok().start
+    override suspend fun startProject(path: String, url: String, name: String, seen: String, lead: SpawnSpec, github: Boolean, expectedPath: String): ProjectStart =
+        service.startProject(
+            StartProjectRequest.newBuilder().setMeta(newMeta()).setPath(path).setUrl(url).setName(name).setFirstCommitSeen(seen)
+                .setGithub(github).setExpectedPath(expectedPath).setLead(spawnRequest(lead)).build(),
+        ).ok().start
 
     override suspend fun listProjectStarts(): List<ProjectStart> = service.listProjectStarts(ListProjectStartsRequest.getDefaultInstance()).ok().startsList
 

@@ -519,6 +519,44 @@ public  final class ProjectStart extends
     bitField0_ = (bitField0_ & ~0x00000004);
   }
 
+  public static final int GITHUB_FIELD_NUMBER = 11;
+  private boolean github_;
+  /**
+   * <pre>
+   * The project was also made as a private GitHub repo.
+   * </pre>
+   *
+   * <code>bool github = 11 [json_name = "github"];</code>
+   * @return The github.
+   */
+  @java.lang.Override
+  public boolean getGithub() {
+    return github_;
+  }
+  /**
+   * <pre>
+   * The project was also made as a private GitHub repo.
+   * </pre>
+   *
+   * <code>bool github = 11 [json_name = "github"];</code>
+   * @param value The github to set.
+   */
+  private void setGithub(boolean value) {
+    
+    github_ = value;
+  }
+  /**
+   * <pre>
+   * The project was also made as a private GitHub repo.
+   * </pre>
+   *
+   * <code>bool github = 11 [json_name = "github"];</code>
+   */
+  private void clearGithub() {
+
+    github_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ProjectStart parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1133,6 +1171,46 @@ public  final class ProjectStart extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The project was also made as a private GitHub repo.
+     * </pre>
+     *
+     * <code>bool github = 11 [json_name = "github"];</code>
+     * @return The github.
+     */
+    @java.lang.Override
+    public boolean getGithub() {
+      return instance.getGithub();
+    }
+    /**
+     * <pre>
+     * The project was also made as a private GitHub repo.
+     * </pre>
+     *
+     * <code>bool github = 11 [json_name = "github"];</code>
+     * @param value The github to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithub(boolean value) {
+      copyOnWrite();
+      instance.setGithub(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The project was also made as a private GitHub repo.
+     * </pre>
+     *
+     * <code>bool github = 11 [json_name = "github"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGithub() {
+      copyOnWrite();
+      instance.clearGithub();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ProjectStart)
   }
   @java.lang.Override
@@ -1160,11 +1238,12 @@ public  final class ProjectStart extends
             "agentId_",
             "lead_",
             "createdAt_",
+            "github_",
           };
           java.lang.String info =
-              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0000\u0000\u0001\u0208\u0002\u1009\u0000\u0003" +
-              "\f\u0004\u0004\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u1009\u0001\n\u1009" +
-              "\u0002";
+              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u0208\u0002\u1009" +
+              "\u0000\u0003\f\u0004\u0004\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u1009\u0001" +
+              "\n\u1009\u0002\u000b\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

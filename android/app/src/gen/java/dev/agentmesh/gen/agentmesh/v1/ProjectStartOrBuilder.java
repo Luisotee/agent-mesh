@@ -139,4 +139,14 @@ public interface ProjectStartOrBuilder extends
    * @return The createdAt.
    */
   com.google.protobuf.Timestamp getCreatedAt();
+
+  /**
+   * <pre>
+   * The project was also made as a private GitHub repo.
+   * </pre>
+   *
+   * <code>bool github = 11 [json_name = "github"];</code>
+   * @return The github.
+   */
+  boolean getGithub();
 }

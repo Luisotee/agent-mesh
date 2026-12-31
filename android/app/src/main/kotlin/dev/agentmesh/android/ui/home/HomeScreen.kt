@@ -268,6 +268,17 @@ private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, lights:
                     ) { onSelect(i + 1) } }
                 }
             }
+            if (model.canNewProject) {
+                val startable = model.writable.filter { it.up && it.startsProjects }
+                key("new-project") {
+                    WithMenu({ d -> startable.forEach { h -> MenuItem(t("On {host}", "host" to h.name), tag = "new-project-${h.name}") { d(); a.newProject(h.hostId) } } }) { open ->
+                        TabTile(
+                            t("New project"), false, Lucide.FolderPlus, tile = rail.agent, ink = MaterialTheme.colorScheme.onSurface, ground = rail.page,
+                            label = MaterialTheme.colorScheme.onSurfaceVariant, asks = 0, fresh = false, marks = null, beside = true, up = true, host = "",
+                        ) { startable.singleOrNull()?.let { a.newProject(it.hostId) } ?: open() }
+                    }
+                }
+            }
         }
         if (before.isNotEmpty()) EdgeCount(before.sumOf { it.asks }, true, Modifier.align(Alignment.CenterStart)) { lights.clear(); scope.launch { show(before.last(), end = false) } }
         if (after.isNotEmpty()) EdgeCount(after.sumOf { it.asks }, false, Modifier.align(Alignment.CenterEnd)) { lights.clear(); scope.launch { show(after.first(), end = true) } }

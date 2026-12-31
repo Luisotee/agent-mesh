@@ -70,6 +70,8 @@ pub struct Welcome {
     /// Finds one of the list, or adds a path.
     find: Entity<InputState>,
     busy: bool,
+    /// The user chose to start a new project: the last step opens its page, not New lead.
+    new_project: bool,
     _keys: Subscription,
 }
 
@@ -144,6 +146,7 @@ impl Shell {
             picked: BTreeMap::new(),
             find,
             busy: false,
+            new_project: false,
             _keys: keys,
         });
         if step != Step::Ready {
@@ -283,13 +286,18 @@ impl Shell {
                 match done {
                     // Its page says the rest: where, and the first message.
                     Ok(_) if next == Step::End => {
+                        let new_project = w.new_project;
                         let added: Vec<String> = w.picked.keys().map(|path| format!("{host}:{path}")).collect();
                         this.welcome = None;
                         this.nav.host = Some(host);
-                        this.open_new_lead(window, cx);
-                        if let [only] = &added[..] {
-                            this.nav.project = Some(only.clone());
-                            this.close_places(cx);
+                        if new_project {
+                            this.open_new_project(window, cx);
+                        } else {
+                            this.open_new_lead(window, cx);
+                            if let [only] = &added[..] {
+                                this.nav.project = Some(only.clone());
+                                this.close_places(cx);
+                            }
                         }
                     }
                     Ok(_) => this.say_next(mine, answer, next, cx),
@@ -403,8 +411,11 @@ impl Shell {
             Step::End => None,
         };
         let opening = self.render_clis(&state, cx);
-        let asks =
-            if w.repos.as_ref().is_some_and(Vec::is_empty) { t!("I found no git repo in your home folder. Type the path of one, or go on without.") } else { t!("Which repos do you want here?") };
+        let asks = if w.repos.as_ref().is_some_and(Vec::is_empty) {
+            t!("I found no git repo in your home folder. Type the path of one, start a new project, or go on without.")
+        } else {
+            t!("Which repos do you want here?")
+        };
         let said = w
             .said
             .iter()
@@ -550,7 +561,20 @@ impl Shell {
             1 => tn!("Add {n} project", "Add {n} projects", 1),
             n => tn!("Add {n} project", "Add {n} projects", n),
         };
-        let add = kit::off(kit::main_button("add-repos", label, Some(IconName::FolderPlus), cx), picked == 0 || w.busy).on_click(cx.listener(|this, _, window, cx| this.add_repos(window, cx)));
+        let none = w.repos.as_ref().is_some_and(Vec::is_empty);
+        let add = if none { kit::button("add-repos", label, Some(IconName::FolderPlus), cx) } else { kit::main_button("add-repos", label, Some(IconName::FolderPlus), cx) };
+        let add = kit::off(add, picked == 0 || w.busy).on_click(cx.listener(|this, _, window, cx| this.add_repos(window, cx)));
+        let new_project = if none {
+            kit::main_button("welcome-new-project", t!("New project"), Some(IconName::FolderPlus), cx)
+        } else {
+            kit::button("welcome-new-project", t!("New project"), Some(IconName::FolderPlus), cx)
+        };
+        let new_project = kit::off(new_project, w.busy).on_click(cx.listener(|this, _, _, cx| {
+            if let Some(w) = &mut this.welcome {
+                w.new_project = true;
+            }
+            this.say_next(t!("New project").into(), t!("How should agents spend your plans?"), Step::Mode, cx);
+        }));
         let skip = kit::off(kit::button("skip-repos", t!("Not now"), None, cx), w.busy).on_click(cx.listener(|this, _, _, cx| {
             this.say_next(t!("Not now").into(), t!("How should agents spend your plans?"), Step::Mode, cx);
         }));
@@ -559,7 +583,7 @@ impl Shell {
             .when(!w.wrong.is_empty(), |el| el.child(div().text_size(px(14.)).text_color(rail.del).child(w.wrong.clone())))
             .when(unknown, |el| el.child(div().text_size(px(14.)).text_color(rail.muted).child(t!("No repo by that name here. Type its full path, then press Enter."))))
             .child(list)
-            .child(h_flex().gap(px(8.)).child(add).child(skip))
+            .child(h_flex().gap(px(8.)).child(new_project).child(add).child(skip))
             .into_any_element()
     }
 }
