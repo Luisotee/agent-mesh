@@ -30,6 +30,7 @@ func (t *Tx) DeleteRun(runID string) ([]string, error) {
 	for _, id := range agents {
 		for _, q := range []string{
 			`DELETE FROM rewinds WHERE agent_id = ?1`,
+			`DELETE FROM compactions WHERE agent_id = ?1`,
 			`DELETE FROM tokens WHERE subject_id = ?1`,
 			`DELETE FROM prompts WHERE agent_id = ?1`,
 			`DELETE FROM connector_allowed WHERE agent_id = ?1`,

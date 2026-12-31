@@ -322,21 +322,20 @@ func fencedDirsFor(kind string) []string {
 	}
 }
 
-// clearAgyGuidanceFile removes the daemon-written `.agent/rules/agent-mesh-guidance.md` and tidies its `.gitignore`
-// so restoring a quarantined `.agent/rules` folder does not collide with it.
-func clearAgyGuidanceFile(worktree, realWT string) {
-	p := filepath.Join(worktree, filepath.FromSlash(agyGuidanceFile))
-	fi, err := os.Lstat(p)
-	if err != nil || fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
-		return
-	}
-	if err := inside(realWT, p); err != nil {
-		return
-	}
-	if daemonIgnores(filepath.Join(filepath.Dir(p), ".gitignore"), "/"+path.Base(agyGuidanceFile)) {
-		_ = os.Remove(p)
-		tidyIgnore(worktree, agyGuidanceFile)
-		pruneEmptyParents(worktree, p)
+// clearRuleGuidance removes the daemon-written guidance files (ruleGuidanceFiles) and tidies their `.gitignore`, so
+// restoring a quarantined rules folder does not collide with them.
+func clearRuleGuidance(worktree, realWT string) {
+	for _, file := range ruleGuidanceFiles {
+		p := filepath.Join(worktree, filepath.FromSlash(file))
+		fi, err := os.Lstat(p)
+		if err != nil || !fi.Mode().IsRegular() || inside(realWT, p) != nil {
+			continue
+		}
+		if daemonIgnores(filepath.Join(filepath.Dir(p), ".gitignore"), "/"+path.Base(file)) {
+			_ = os.Remove(p)
+			tidyIgnore(worktree, file)
+			pruneEmptyParents(worktree, p)
+		}
 	}
 }
 
@@ -897,10 +896,10 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 			return err
 		}
 	}
-	// Remove our own daemon-written agy guidance/skills before checking fenced dirs so a reopen or a second peer asker
+	// Remove our own daemon-written guidance and agy skills before checking fenced dirs so a reopen or a second peer asker
 	// never quarantines the daemon's own files as if they were the repo's.
 	if kind == agy.Kind || kind == "codex" || kind == "cursor" || kind == "all" {
-		clearAgyGuidanceFile(worktree, realWT)
+		clearRuleGuidance(worktree, realWT)
 		clearAgyDaemonSkills(worktree, realWT, nil)
 	}
 	for _, dir := range fencedDirsFor(kind) {
@@ -1127,9 +1126,9 @@ func restoreReadOnlyFences(ctx context.Context, agentDir, worktree string) error
 			}
 		}
 	}
-	// Clear daemon-written agy guidance and skills before putting quarantined dirs back so Lstat does not collide.
+	// Clear daemon-written guidance and agy skills before putting quarantined dirs back so Lstat does not collide.
 	if len(st.Dirs) > 0 {
-		clearAgyGuidanceFile(worktree, realWT)
+		clearRuleGuidance(worktree, realWT)
 		clearAgyDaemonSkills(worktree, realWT, nil)
 	}
 	for _, rel := range st.Dirs {

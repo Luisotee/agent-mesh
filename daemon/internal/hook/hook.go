@@ -288,9 +288,9 @@ func report(o Options, p statedir.Paths, payload []byte, fired time.Time) error 
 	return nil
 }
 
-// printContext prints the daemon's reply context in the shape this CLI's event takes it in: Claude adds a
-// SessionStart hook's plain output to the session, the OpenCode plugin reads a compaction's output and adds it to
-// the session's next system prompt, a PostToolUse hook's `hookSpecificOutput.additionalContext` reaches the model
+// printContext prints the daemon's reply context in the shape this CLI's event takes it in: Claude and
+// Codex add a SessionStart hook's plain output to the session, the OpenCode plugin reads the output of a compaction (or
+// of a conversation it opened) and adds it to the session's system prompt, a PostToolUse hook's `hookSpecificOutput.additionalContext` reaches the model
 // beside the tool result (Claude Code, Codex and Grok Build), and agy's PreInvocation takes only its strict
 // `injectSteps` shape (an unknown key such as `additionalContext` voids the whole output). A Claude Stop hook's text
 // keeps the turn going.
@@ -299,7 +299,8 @@ func printContext(o Options, reply string) {
 		return
 	}
 	switch {
-	case o.Kind == claude.Kind && o.Event == "SessionStart", o.Kind == opencode.Kind && (o.Event == "compacted" || o.Event == "shared-after"):
+	case (o.Kind == claude.Kind || o.Kind == codex.Kind) && o.Event == "SessionStart",
+		o.Kind == opencode.Kind && (o.Event == "compacted" || o.Event == "opened" || o.Event == "shared-after"):
 		fmt.Fprintln(o.Stdout, reply)
 	case (o.Kind == claude.Kind || o.Kind == codex.Kind) && o.Event == "UserPromptSubmit":
 		b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{
@@ -319,10 +320,10 @@ func printContext(o Options, reply string) {
 	}
 }
 
-// printFallback is what a SessionStart that couldn't reach the daemon prints (Claude: compact, clear, resume): the
+// printFallback is what a SessionStart that couldn't reach the daemon prints (Claude and Codex: compact, clear, resume): the
 // daemon would have written the reminder, so the session is only told where to find what it lost.
 func printFallback(o Options, payload []byte) {
-	if o.Event != "SessionStart" || o.Kind != claude.Kind || o.Stdout == nil {
+	if o.Event != "SessionStart" || (o.Kind != claude.Kind && o.Kind != codex.Kind) || o.Stdout == nil {
 		return
 	}
 	var p struct {

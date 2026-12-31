@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -11,17 +12,25 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// The SessionStart reminder (docs/design.md, "The Stop hook"): a Claude session that starts again (a compaction, a
-// /clear, a resume) may have lost its context, and Claude adds what a SessionStart hook prints to it. The hook
-// prints ReportHookResponse.context, which is this text. Its wording must not look like a doorbell. It carries no
+// The reminder: a session that lost its context (a compaction, a /clear) or starts again (a resume) is told who it is,
+// its task, its rules and its promises, through a hook whose output its CLI gives the model
+// (ReportHookResponse.context, `mesh hook`'s printContext). Its wording must not look like a doorbell. It carries no
 // wall-clock time, so two renders of the same state match, and stays within a hook's output cap.
 //
-// An OpenCode session is told the same on its own compaction (`session.compacted`): its plugin adds the text to the
-// session's next system prompt, because OpenCode does not carry a system prompt across the compaction itself.
+// Claude Code and Codex fire SessionStart after a compaction and read what it prints. The others are told by the next
+// hook that reaches the model, so a compaction is recorded as due (store.Compaction) and the text is written when it is
+// delivered, never before: Grok Build on its next PostToolUse (it ignores a SessionStart hook's output and fires none
+// after a compaction), Antigravity on its next PreInvocation (no hook tells of a compaction: its conversation file does),
+// OpenCode through its plugin's system prompt. A headless compaction (compact.go) is recorded the same way. Copilot has no
+// hook of ours: it has only its instructions file (guidance.go, copilotInstructions).
 
 // reminderSources are the SessionStart sources that get a reminder.
 var reminderSources = map[string]bool{"compact": true, "clear": true, "resume": true}
@@ -31,11 +40,15 @@ var reminderSources = map[string]bool{"compact": true, "clear": true, "resume": 
 const (
 	reminderTask   = 2000
 	reminderAnswer = 1000
+	// reminderPromises is how many open promises a reminder lists; `mesh promises` has the rest.
+	reminderPromises = 5
+	// reminderHookMaxAge is how old a hook may be and still carry a reminder: a spooled one's reply is read by no one.
+	reminderHookMaxAge = 10 * time.Second
 )
 
 // reminderSource is the source of a SessionStart among decoded events, or "".
 func reminderSource(a *v1.Agent, evs []*adapterv1.AgentEvent) string {
-	if a.Kind != claude.Kind {
+	if a.Kind != claude.Kind && a.Kind != codex.Kind {
 		return ""
 	}
 	for _, ev := range evs {
@@ -44,6 +57,157 @@ func reminderSource(a *v1.Agent, evs []*adapterv1.AgentEvent) string {
 		}
 	}
 	return ""
+}
+
+// reminderEvent reports whether a hook event carries a reminder that is due to the model, for a CLI whose SessionStart
+// does not (or, for Codex, may come only with the next turn).
+func reminderEvent(kind, event string) bool {
+	switch kind {
+	case codex.Kind, cursor.Kind:
+		return event == "PostToolUse"
+	case agy.Kind:
+		return event == "PreInvocation"
+	}
+	return false
+}
+
+// reminderInHook is the reminder a hook of this agent carries back, "" for most. a is the agent before the hook was
+// applied; own is whether the hook decoded to events of its session (a foreign session's does not).
+func (d *Daemon) reminderInHook(ctx context.Context, a *v1.Agent, req *v1.ReportHookRequest, evs []*adapterv1.AgentEvent, fired time.Time) string {
+	own := len(evs) > 0
+	src := ""
+	switch {
+	case a.Plain:
+		return ""
+	case req.EventName == "PostCompact":
+		if own {
+			d.noteCompaction(ctx, a.Id) // its output never reaches the model: the next hook that does carries the reminder
+		}
+		return ""
+	case a.Kind == opencode.Kind && req.EventName == "compacted":
+		d.noteCompaction(ctx, a.Id)
+		src = "compact"
+	case a.Kind == opencode.Kind && req.EventName == "opened":
+		return d.openedReminder(ctx, a.Id, req.Payload)
+	case req.EventName == "SessionStart":
+		if src = reminderSource(a, evs); src == "" {
+			return ""
+		}
+	case own && reminderEvent(a.Kind, req.EventName):
+		if busyNoticeSubagent(a.Kind, req.Payload) || d.now().Sub(fired) > reminderHookMaxAge {
+			return ""
+		}
+		if a.Kind == agy.Kind {
+			d.readAgyCompaction(ctx, a)
+		}
+	default:
+		return ""
+	}
+	cur, due := d.takeReminderDue(ctx, a.Id)
+	switch {
+	case cur == nil || src == "" && !due:
+		return ""
+	case due:
+		src = "compact" // compacted headlessly, before this resume
+	}
+	return d.reminderText(ctx, cur, src)
+}
+
+// openedReminder is what an OpenCode process that opened the agent's conversation adds to its system prompt, which no
+// conversation carries: the whole reminder when a compaction is still to be told, else, in a conversation that was ever
+// compacted, its first line (who the agent is and where its card and task are).
+func (d *Daemon) openedReminder(ctx context.Context, agentID string, payload []byte) string {
+	var p struct {
+		SessionID string `json:"sessionID"`
+	}
+	r := d.store.Read(ctx)
+	a, err := r.GetAgent(agentID)
+	if err != nil || json.Unmarshal(payload, &p) != nil || p.SessionID == "" || p.SessionID != a.SessionId {
+		return ""
+	}
+	c, err := r.GetCompaction(agentID)
+	if err != nil || c.Session != a.SessionId {
+		return ""
+	}
+	if cur, due := d.takeReminderDue(ctx, agentID); due {
+		return d.reminderText(ctx, cur, "compact")
+	}
+	line, _, _ := strings.Cut(d.reminderText(ctx, a, "resume"), "\n")
+	return line
+}
+
+// noteCompaction records that an agent's conversation was compacted and that the agent is still to be told.
+func (d *Daemon) noteCompaction(ctx context.Context, agentID string) {
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error { return noteCompactionTx(tx, agentID) }); err != nil {
+		d.log.Warn("recording a compaction to tell of", "agent", agentID, "err", err)
+	}
+}
+
+func noteCompactionTx(tx *store.Tx, agentID string) error {
+	a, err := tx.GetAgent(agentID)
+	if err != nil {
+		return err
+	}
+	c, err := tx.GetCompaction(agentID)
+	if err != nil {
+		return err
+	}
+	if c.Session != a.SessionId {
+		c = store.Compaction{Session: a.SessionId}
+	}
+	c.Due = true
+	return tx.PutCompaction(agentID, c)
+}
+
+// readAgyCompaction records a compaction Antigravity did since the last look: its conversation file has it as a step.
+func (d *Daemon) readAgyCompaction(ctx context.Context, a *v1.Agent) {
+	cur, err := d.store.Read(ctx).GetAgent(a.Id)
+	if err != nil || cur.SessionId == "" {
+		return
+	}
+	c, err := d.store.Read(ctx).GetCompaction(a.Id)
+	if err != nil {
+		return
+	}
+	if c.Session != cur.SessionId {
+		c = store.Compaction{Session: cur.SessionId}
+	}
+	env := d.cliBaseEnv()
+	d.applyAccountEnv(cur, env)
+	step := agy.LastCompaction(env, cur.SessionId, c.Step)
+	if step <= c.Step {
+		return
+	}
+	c.Step, c.Due = step, true
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error { return tx.PutCompaction(a.Id, c) }); err != nil {
+		d.log.Warn("recording a compaction to tell of", "agent", a.Id, "err", err)
+	}
+}
+
+// takeReminderDue is the agent as it is now and whether a compaction of its conversation was still to be told, which
+// it then no longer is.
+func (d *Daemon) takeReminderDue(ctx context.Context, agentID string) (*v1.Agent, bool) {
+	r := d.store.Read(ctx)
+	a, err := r.GetAgent(agentID)
+	if err != nil {
+		return nil, false
+	}
+	if c, err := r.GetCompaction(agentID); err != nil || !c.Due || c.Session != a.SessionId {
+		return a, false
+	}
+	due := false
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		c, err := tx.GetCompaction(agentID)
+		if err != nil || !c.Due {
+			return err
+		}
+		due, c.Due = true, false
+		return tx.PutCompaction(agentID, c)
+	}); err != nil {
+		d.log.Warn("telling an agent of its compaction", "agent", agentID, "err", err)
+		return a, false
+	}
+	return a, due
 }
 
 // currentTask is the newest task sent to an agent, and the newest answer after it (if any).
@@ -110,8 +274,9 @@ func mayEdit(a *v1.Agent) string {
 	return ": this session may edit, commit, push and open the PR, so use your edit tools"
 }
 
-// reminderText is what a session that lost its context is told: a Claude session that started again (source: compact,
-// clear or resume), or an OpenCode one after its own compaction (source: compact). A root's is silent while its reset
+// reminderText is what a session that lost its context or started again is told (source: compact, clear or resume). Its
+// first line holds for as long as the agent lives (who it is, where its card and its task are): the OpenCode plugins
+// keep that line in the system prompt once the turn that got the whole text is over. A root's is silent while its reset
 // is typing: the prompt typed next says `mesh brief`.
 func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) string {
 	r := d.store.Read(ctx)
@@ -120,19 +285,21 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 		return "" // a plain agent knows nothing of the mesh, and is told nothing
 	}
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && d.isSetupRun(r, a.RunId) {
-		line := fmt.Sprintf("agent-mesh reminder (%s): you are %s, the setup agent of run %s (no parent to report to). Your earlier context may be gone.", source, a.Name, a.RunId)
+		line := fmt.Sprintf("agent-mesh reminder (%s): you are %s, the setup agent of run %s (no parent to report to).", source, a.Name, a.RunId)
+		again := "Your earlier context may be gone: carry on with the user."
 		if share := d.rt.cfg.Share; filepath.IsAbs(share) {
-			line += " Read " + filepath.Join(share, "protocol", setupFile) + " again and carry on with the user."
+			line += " Your instructions: " + filepath.Join(share, "protocol", setupFile) + "."
+			again = "Your earlier context may be gone: read your instructions again and carry on with the user."
 		}
-		return line
+		return strings.Join(append([]string{line, again}, d.reminderTail(r, a, source)...), "\n")
 	}
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-		line := fmt.Sprintf("agent-mesh reminder (%s): you are %s, the root of run %s (no parent to report to). Your earlier context may be gone: "+
-			"run `mesh brief` now and act by the root card it prints, not from memory. Run dir: %s.", source, a.Name, a.RunId, dir)
-		if p := promiseReminderLine(r, a); p != "" {
-			line += "\n" + p
+		lines := []string{
+			fmt.Sprintf("agent-mesh reminder (%s): you are %s, the root of run %s (no parent to report to). Run dir: %s. `mesh brief` prints your root card and where the run is.",
+				source, a.Name, a.RunId, dir),
+			"Your earlier context may be gone: run `mesh brief` now and act by the root card it prints, not from memory.",
 		}
-		return line
+		return strings.Join(append(lines, d.reminderTail(r, a, source)...), "\n")
 	}
 	parent := a.ParentId
 	if p, err := d.getAgent(r, a.ParentId); err == nil {
@@ -152,7 +319,12 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 		}
 		line += " Card: " + filepath.Join(share, "protocol", card) + " (it names the protocol parts to read)."
 	}
+	line += " Your task and its answers: `mesh inbox --all`; new mail: `mesh inbox`."
 	lines := []string{line}
+	if source == "compact" {
+		lines = append(lines, "Your context was compacted, and the text of your card and the protocol went with it: read the card again now, before you go on. "+
+			"What follows is how things stood at the compaction: mail you get later goes before it.")
+	}
 	task, answer, err := currentTask(r, a)
 	if err != nil || task == nil {
 		lines = append(lines, "No task yet.")
@@ -171,22 +343,38 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 			lines = append(lines, done)
 		}
 	}
-	if p := promiseReminderLine(r, a); p != "" {
-		lines = append(lines, p)
-	}
+	lines = append(lines, d.reminderTail(r, a, source)...)
 	lines = append(lines, "Report with `mesh send parent …`. Run `mesh inbox` now.")
 	return strings.Join(lines, "\n")
 }
 
-// promiseReminderLine is one line on an open promise, for roots and workers: what it waits on (with due time and
-// last news) or what it owes. "" when it has none.
-func promiseReminderLine(r store.Reader, a *v1.Agent) string {
-	ps, err := r.OpenPromisesFor(a.Id)
-	if err != nil || len(ps) == 0 {
-		return ""
+// reminderTail is what every role's reminder ends with: its open promises and, after a compaction, where to read the
+// user's guidance when the CLI's own context has none.
+func (d *Daemon) reminderTail(r store.Reader, a *v1.Agent, source string) []string {
+	lines := promiseReminderLines(r, a)
+	if p := guidancePointer(a); p != "" && source == "compact" {
+		lines = append(lines, strings.TrimSpace(p))
 	}
-	p := ps[0]
-	if p.WaiterId == a.Id {
+	return lines
+}
+
+// promiseReminderLines are an agent's open promises, oldest first: what it waits on (with due time, last news and what
+// it does then) or what it owes.
+func promiseReminderLines(r store.Reader, a *v1.Agent) []string {
+	ps, err := r.OpenPromisesFor(a.Id)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for i, p := range ps {
+		if i == reminderPromises {
+			out = append(out, fmt.Sprintf("… and %d more promised words: `mesh promises`.", len(ps)-i))
+			break
+		}
+		if p.WaiterId != a.Id {
+			out = append(out, fmt.Sprintf("Promised word: you owe %s: %s (promise %s; `mesh promise-update --id %s --body …`).", p.WaiterName, promiseQuoted(p.BodyBy, p.Body, 200), p.Id, p.Id))
+			continue
+		}
 		line := fmt.Sprintf("Promised word: waiting on %s: %s (promise %s", p.PromiserName, promiseQuoted(p.BodyBy, p.Body, 200), p.Id)
 		if p.By != nil {
 			line += ", due " + p.By.AsTime().Local().Format("15:04 Mon")
@@ -194,9 +382,13 @@ func promiseReminderLine(r store.Reader, a *v1.Agent) string {
 		if p.LastNewsAt != nil {
 			line += ", last news " + ago(time.Since(p.LastNewsAt.AsTime())) + " ago"
 		}
-		return line + ")."
+		line += ")."
+		if then := promiseThenForReader(p, a.Id); then != "" {
+			line += " " + then + "."
+		}
+		out = append(out, line)
 	}
-	return fmt.Sprintf("Promised word: you owe %s: %s (promise %s; `mesh promise-update --id %s --body …`).", p.WaiterName, promiseQuoted(p.BodyBy, p.Body, 200), p.Id, p.Id)
+	return out
 }
 
 // doneSoFar is what a worker's worktree shows it has done, for the reminder after a compaction: its commits since its

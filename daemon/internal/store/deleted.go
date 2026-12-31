@@ -96,6 +96,9 @@ func (t *Tx) DeleteAgents(runID string, ids []string) error {
 		if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM rewinds WHERE agent_id = ?`, id); err != nil {
 			return err
 		}
+		if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM compactions WHERE agent_id = ?`, id); err != nil {
+			return err
+		}
 		if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM agents WHERE id = ?`, id); err != nil {
 			return err
 		}
