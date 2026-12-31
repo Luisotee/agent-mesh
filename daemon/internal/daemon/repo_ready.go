@@ -174,10 +174,11 @@ func (d *Daemon) whoseRepo(ctx context.Context, top, base string) (works, shared
 		login = d.githubLoginWithin(ctx, time.Second)
 		if own := err == nil && login != "" && d.usersOwnRepo(ctx, url); !own {
 			var by []string
-			for _, a := range []string{email, noreplyOf(login)} {
-				if a != "" {
-					by = append(by, "--author="+a)
-				}
+			if email != "" {
+				by = append(by, "--author=<"+email+">")
+			}
+			if login != "" {
+				by = append(by, "--author=<"+noreplyOf(login)+">", "--author=+"+noreplyOf(login)+">")
 			}
 			if len(by) == 0 {
 				return false, true
@@ -199,7 +200,7 @@ func (d *Daemon) whoseRepo(ctx context.Context, top, base string) (works, shared
 		switch {
 		case mail == "" || strings.Contains(mail, "[bot]") || strings.Contains(who, "[bot]"):
 		case strings.EqualFold(mail, email), name != "" && strings.EqualFold(who, name):
-		case login != "" && strings.HasSuffix(strings.ToLower(mail), strings.ToLower(noreplyOf(login))):
+		case login != "" && (strings.EqualFold(mail, noreplyOf(login)) || strings.HasSuffix(strings.ToLower(mail), "+"+strings.ToLower(noreplyOf(login)))):
 		default:
 			return true, true
 		}
@@ -207,10 +208,8 @@ func (d *Daemon) whoseRepo(ctx context.Context, top, base string) (works, shared
 	return true, false
 }
 
-// noreplyOf is the end of the address GitHub gives a login's commits made on its site (`123+name@users.noreply.github.com`).
+// noreplyOf is the address GitHub gives a login's commits made on its site; newer ones have a number and a plus before it
+// (`123+name@users.noreply.github.com`).
 func noreplyOf(login string) string {
-	if login == "" {
-		return ""
-	}
 	return login + "@users.noreply.github.com"
 }

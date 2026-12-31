@@ -46,7 +46,7 @@ func (d *Daemon) checkText(ctx context.Context, a *v1.Agent) string {
 	}
 	if d.isGroupFolder(a.Repo) {
 		out = append(out, d.groupWork(ctx, d.store.Read(ctx), a)...)
-		return strings.Join(append(out, d.checkPRs(ctx, a, "none linked in its report")), "\n")
+		out = append(out, "in the super project's own folder:")
 	}
 	tip, err := gitRO(ctx, a.Repo, "rev-parse", "--verify", "refs/heads/"+a.Branch)
 	if err != nil {
@@ -109,11 +109,6 @@ func (d *Daemon) checkText(ctx context.Context, a *v1.Agent) string {
 			}
 		}
 	}
-	return strings.Join(append(out, d.checkPRs(ctx, a, "none found")), "\n")
-}
-
-// checkPRs is the line about a worker's pull requests, read from GitHub now; none is what it says when there are none.
-func (d *Daemon) checkPRs(ctx context.Context, a *v1.Agent, none string) string {
 	// A read-only device sees the PRs the daemon has stored: a phone polling this must not spend the host's GitHub
 	// rate limit or write the store.
 	readOnly := false
@@ -125,9 +120,11 @@ func (d *Daemon) checkPRs(ctx context.Context, a *v1.Agent, none string) string 
 	prs, _ := d.store.Read(ctx).AgentPRs(a.Id)
 	sort.SliceStable(prs, func(i, j int) bool { return prs[i].Number < prs[j].Number })
 	if txt := prText(&v1.AgentPullRequests{PullRequests: prs, ReadFailed: !readOnly && !d.prs.read(a.Id)}, false); txt != "" {
-		return "PRs: " + txt
+		out = append(out, "PRs: "+txt)
+	} else {
+		out = append(out, "PRs: none found")
 	}
-	return "PRs: " + none
+	return strings.Join(out, "\n")
 }
 
 func nonEmpty(lines []string) []string {

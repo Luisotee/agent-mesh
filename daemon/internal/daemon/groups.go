@@ -191,14 +191,14 @@ func (d *Daemon) membersBehind(ctx context.Context, r store.Reader, dir string) 
 	for _, m := range members {
 		base := defaultBaseRO(ctx, m)
 		if n, ok := commitsPast(ctx, m, "HEAD", base); ok && n > 0 {
-			behind = append(behind, fmt.Sprintf("%s %d behind %s", filepath.Base(m), n, base))
+			behind = append(behind, fmt.Sprintf("%s lacks %d of %s", filepath.Base(m), n, base))
 		}
 	}
 	if len(behind) == 0 {
 		return ""
 	}
-	return "The user's checkouts are old, as last fetched: " + strings.Join(behind, ", ") +
-		". What you were given of their rules is as old: fetch, and read `git show <branch>:<file>`, not the checkout."
+	return "Commits the user's checkouts don't have, as last fetched: " + strings.Join(behind, ", ") +
+		". What you were given of their rules may be as old: fetch, and read `git show <branch>:<file>`, not the checkout."
 }
 
 // membersBehindFor is membersBehind for a session that begins in a super project: its lead's, or a plain agent's.
@@ -209,10 +209,10 @@ func (d *Daemon) membersBehindFor(ctx context.Context, r store.Reader, who gcall
 	return d.membersBehind(ctx, r, dir)
 }
 
-// groupWork is what `mesh check` says of a worker of a super project's own folder: its commits are in the members, on the
-// branch of its name there.
+// groupWork is what `mesh check` says first of a worker of a super project's own folder: what it changed in the members, on
+// the branch of its name there.
 func (d *Daemon) groupWork(ctx context.Context, r store.Reader, a *v1.Agent) []string {
-	out := []string{"it works in the super project " + filepath.Base(a.Repo) + ", so its commits are in the repos of it:"}
+	out := []string{"it works in the super project " + filepath.Base(a.Repo) + "; in the repos of it:"}
 	members, err := d.groupMembers(r, filepath.Base(a.Repo))
 	if err != nil {
 		return append(out, "  they can't be read: "+err.Error())
@@ -223,12 +223,14 @@ func (d *Daemon) groupWork(ctx context.Context, r store.Reader, a *v1.Agent) []s
 			continue
 		}
 		base := defaultBaseRO(ctx, m)
+		past := "commits past " + base + " could not be counted"
 		if n, ok := commitsPast(ctx, m, base, tip); ok {
-			out = append(out, fmt.Sprintf("  %s: branch %s, %d commits past %s", m, a.Branch, n, base))
+			past = fmt.Sprintf("%d commits past %s", n, base)
 		}
+		out = append(out, "  "+m+": branch "+a.Branch+", "+past)
 	}
 	if len(out) == 1 {
-		out = append(out, "  none has a branch "+a.Branch+": look in its report for the branch or pull request it used")
+		out = append(out, "  none has a branch "+a.Branch+": if it changed one, its report says on which branch")
 	}
 	return out
 }
