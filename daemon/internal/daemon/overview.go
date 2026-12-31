@@ -144,6 +144,8 @@ func waitText(w *v1.AgentWait) string {
 		return about("Next task queued")
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_NO_REPORT:
 		return "No report yet"
+	case v1.AgentWaitKind_AGENT_WAIT_KIND_PROMISE:
+		return "Waiting on " + orDefault(w.From, "another agent") + ": " + w.Detail
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_REPORTED:
 		return "Reported to " + orDefault(w.From, "its parent") + ", nothing owed"
 	}
@@ -319,6 +321,15 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 	if out.Decisions, err = r.Decisions(runID, overviewDecide); err != nil {
 		return nil, err
 	}
+	if ps, err := r.OpenPromises(); err != nil {
+		return nil, err
+	} else {
+		for _, p := range ps {
+			if p.WaiterRunId == runID || p.PromiserRunId == runID {
+				out.Promises = append(out.Promises, p)
+			}
+		}
+	}
 	if run.HeadlineSeq > 0 {
 		if out.EventsSinceHeadline, err = d.sinceHeadline(r, run); err != nil {
 			return nil, err
@@ -373,6 +384,13 @@ func withholdFromViewer(out *v1.RunOverview, viewer string) {
 	out.NeedsYou = waits
 	out.Backlog, out.Held, out.Decisions = nil, nil, nil
 	out.Headline = "" // written from the run's messages
+	var kept []*v1.Promise
+	for _, p := range out.Promises {
+		if p.WaiterId == viewer || p.PromiserId == viewer {
+			kept = append(kept, p)
+		}
+	}
+	out.Promises = kept
 	for _, rows := range [][]*v1.OverviewAgent{out.Working, out.Idle, out.Trouble, out.DoneReports} {
 		for _, row := range rows {
 			if row.AgentId != viewer {

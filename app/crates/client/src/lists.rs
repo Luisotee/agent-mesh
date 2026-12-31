@@ -798,9 +798,14 @@ fn goes_on(a: &Agent, wait: Option<&AgentWait>, has_agents: bool) -> Option<Buck
     }
     let w = wait?;
     match w.kind() {
-        AgentWaitKind::Declared | AgentWaitKind::Agents | AgentWaitKind::Ask | AgentWaitKind::Queued | AgentWaitKind::NextTask | AgentWaitKind::Continuing | AgentWaitKind::NoReport => {
-            Some(Bucket::Later)
-        }
+        AgentWaitKind::Declared
+        | AgentWaitKind::Agents
+        | AgentWaitKind::Ask
+        | AgentWaitKind::Queued
+        | AgentWaitKind::NextTask
+        | AgentWaitKind::Continuing
+        | AgentWaitKind::NoReport
+        | AgentWaitKind::Promise => Some(Bucket::Later),
         AgentWaitKind::Answer if w.from != "user" => Some(Bucket::Later),
         _ => None,
     }

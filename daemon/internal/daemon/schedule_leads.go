@@ -296,7 +296,7 @@ func (d *Daemon) closeScheduledRunsPass(ctx context.Context) {
 			continue
 		}
 		agents, quiet := runQuiescent(r, run.Id, lead)
-		if !quiet || !stopped(lead) && !idleWait(waits.of(lead)) || openPR(r, agents) {
+		if !quiet || !stopped(lead) && !idleWait(waits.of(lead)) || openPR(r, agents) || promiseInRun(r, run.Id) {
 			continue
 		}
 		d.idleClosed.Store(run.Id, true) // no run_finished event: a schedule on that event would start itself again

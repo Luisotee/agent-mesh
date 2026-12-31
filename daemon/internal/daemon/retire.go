@@ -513,6 +513,11 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		if waiting && d.holdsWaiting(ctx, r, a, agents) || !waiting && holdsAsk(r, a, d.now()) {
 			continue
 		}
+		// An open promise holds the retire: the word it waits on (or owes) must reach this agent, and a
+		// retire with no successor would end it as lost on the next pass.
+		if ps, err := r.OpenPromisesFor(a.Id); err != nil || len(ps) > 0 {
+			continue
+		}
 		if err := d.autoRetire(ctx, a.Id, report.Id, after, waiting, reason); err != nil && ctx.Err() == nil {
 			d.log.Warn("idle retire", "agent", a.Name, "err", err)
 		}

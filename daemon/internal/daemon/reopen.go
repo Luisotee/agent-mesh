@@ -737,12 +737,18 @@ func requestReopenAs(tx *store.Tx, a *v1.Agent, model, effort string, deny bool,
 // storeMessage stores a message to an agent from the transaction's actor, with its event. An info is the host's own
 // note, whoever's action it follows, so it is the mesh's: from a device it would read as the user's own words.
 func storeMessage(tx *store.Tx, a *v1.Agent, typ v1.MessageType, body string) (*v1.Message, error) {
+	return storeMessageLateral(tx, a, typ, body, false)
+}
+
+// storeMessageLateral is storeMessage with the message marked as peer talk between workers of one run
+// (`Lateral`, so it reads as peer data, never a parent's answer).
+func storeMessageLateral(tx *store.Tx, a *v1.Agent, typ v1.MessageType, body string, lateral bool) (*v1.Message, error) {
 	from := tx.Actor
 	if typ == v1.MessageType_MESSAGE_TYPE_INFO {
 		from = meshActor
 	}
 	m := &v1.Message{Id: ids.New("m", 10), RunId: a.RunId, From: from, ToId: a.Id, ToName: a.Name, Type: typ,
-		Body: body, CreatedAt: timestamppb.New(tx.Now())}
+		Body: body, CreatedAt: timestamppb.New(tx.Now()), Lateral: lateral}
 	if err := tx.PutMessage(m); err != nil {
 		return nil, err
 	}

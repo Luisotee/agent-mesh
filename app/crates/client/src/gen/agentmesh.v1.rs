@@ -8778,6 +8778,9 @@ pub struct RunOverview {
     /// Work the lead holds for later (`mesh backlog`).
     #[prost(message, repeated, tag = "18")]
     pub backlog: ::prost::alloc::vec::Vec<BacklogItem>,
+    /// Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+    #[prost(message, repeated, tag = "19")]
+    pub promises: ::prost::alloc::vec::Vec<Promise>,
     /// The lead's decisions, newest first (the last 20).
     #[prost(message, repeated, tag = "16")]
     pub decisions: ::prost::alloc::vec::Vec<RunDecision>,
@@ -10017,6 +10020,153 @@ pub struct ListBacklogRequest {
 pub struct ListBacklogResponse {
     #[prost(message, repeated, tag = "1")]
     pub items: ::prost::alloc::vec::Vec<BacklogItem>,
+}
+/// Promised word between two agents: who owes, who waits, what ends it, what the waiter does then, when word is due.
+/// Either side records it; the daemon rings the one who owes when due, tells the waiter of news, slips and lapses,
+/// and ends it on a kept or dropped word, or after 7 days without news.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Promise {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    /// Who owes the word.
+    #[prost(string, tag = "2")]
+    pub promiser_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub promiser_name: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub promiser_run_id: ::prost::alloc::string::String,
+    /// Who waits on it.
+    #[prost(string, tag = "5")]
+    pub waiter_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "6")]
+    pub waiter_name: ::prost::alloc::string::String,
+    #[prost(string, tag = "7")]
+    pub waiter_run_id: ::prost::alloc::string::String,
+    /// What exactly ends it: the word owed, as the promiser words it.
+    #[prost(string, tag = "8")]
+    pub body: ::prost::alloc::string::String,
+    /// What the waiter does when the word comes. Written by whoever recorded the promise; only the waiter
+    /// itself may be reminded of it as its own plan.
+    #[prost(string, tag = "9")]
+    pub then: ::prost::alloc::string::String,
+    /// When word is due; unset when only `promises.remind` applies.
+    #[prost(message, optional, tag = "10")]
+    pub by: ::core::option::Option<::prost_types::Timestamp>,
+    /// An optional pull request the word turns on.
+    #[prost(string, tag = "11")]
+    pub on_pr: ::prost::alloc::string::String,
+    /// The merge of `on_pr` is itself the word.
+    #[prost(bool, tag = "12")]
+    pub ends_on_merge: bool,
+    /// The last news given on it, and when.
+    #[prost(string, tag = "13")]
+    pub last_news: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "14")]
+    pub last_news_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// How it ended: "kept", "dropped", "lapsed" or "lost"; empty while open.
+    #[prost(string, tag = "15")]
+    pub outcome: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "16")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag = "17")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// Who recorded it.
+    #[prost(string, tag = "18")]
+    pub recorded_by: ::prost::alloc::string::String,
+    /// Rings sent to each side, so a restart does not ring again.
+    #[prost(int32, tag = "19")]
+    pub promiser_rings: i32,
+    #[prost(int32, tag = "20")]
+    pub waiter_rings: i32,
+    #[prost(message, optional, tag = "21")]
+    pub last_ring_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// The pull request's state the waiter was already told ("merged" or "closed"); empty until told. Its own
+    /// field, so telling it never overwrites the last news an agent gave.
+    #[prost(string, tag = "22")]
+    pub pr_told: ::prost::alloc::string::String,
+    /// Who gave the last news, by name; empty until news was given.
+    #[prost(string, tag = "23")]
+    pub last_news_by: ::prost::alloc::string::String,
+    /// Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
+    #[prost(string, tag = "24")]
+    pub body_by: ::prost::alloc::string::String,
+    /// When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+    #[prost(message, optional, tag = "25")]
+    pub promiser_last_ring_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag = "26")]
+    pub waiter_last_ring_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddPromiseRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    /// The agent who owes the word: the caller waits on them.
+    #[prost(string, tag = "2")]
+    pub from: ::prost::alloc::string::String,
+    /// The agent who waits: the caller owes them word.
+    #[prost(string, tag = "3")]
+    pub to: ::prost::alloc::string::String,
+    /// What exactly ends it: the word owed.
+    #[prost(string, tag = "4")]
+    pub body: ::prost::alloc::string::String,
+    /// What the waiter does when the word comes.
+    #[prost(string, tag = "5")]
+    pub then: ::prost::alloc::string::String,
+    /// When word is due, as a duration from now (6h) or an RFC 3339 time.
+    #[prost(string, tag = "6")]
+    pub by: ::prost::alloc::string::String,
+    /// An optional pull request the word turns on.
+    #[prost(string, tag = "7")]
+    pub on_pr: ::prost::alloc::string::String,
+    /// The merge of `on_pr` is itself the word.
+    #[prost(bool, tag = "8")]
+    pub ends_on_merge: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddPromiseResponse {
+    #[prost(message, optional, tag = "1")]
+    pub promise: ::core::option::Option<Promise>,
+    /// Set when the same two agents already have an open promise: that one's id, instead of a second record.
+    #[prost(string, tag = "2")]
+    pub existing_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdatePromiseRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    #[prost(string, tag = "2")]
+    pub id: ::prost::alloc::string::String,
+    /// News on it, or what changed.
+    #[prost(string, tag = "3")]
+    pub body: ::prost::alloc::string::String,
+    /// A new due time, as a duration from now (6h) or an RFC 3339 time.
+    #[prost(string, tag = "4")]
+    pub by: ::prost::alloc::string::String,
+    /// A new condition: what ends it now.
+    #[prost(string, tag = "5")]
+    pub what: ::prost::alloc::string::String,
+    /// The word came: the promise is kept.
+    #[prost(bool, tag = "6")]
+    pub kept: bool,
+    /// The word will not come: the promise is dropped.
+    #[prost(bool, tag = "7")]
+    pub dropped: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdatePromiseResponse {
+    #[prost(message, optional, tag = "1")]
+    pub promise: ::core::option::Option<Promise>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListPromisesRequest {
+    /// An agent's id or name: the promises it waits on or owes. Empty for a device: every open promise.
+    #[prost(string, tag = "1")]
+    pub agent: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListPromisesResponse {
+    #[prost(message, repeated, tag = "1")]
+    pub promises: ::prost::alloc::vec::Vec<Promise>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RemoveBacklogItemRequest {
@@ -13418,6 +13568,8 @@ pub enum AgentWaitKind {
     NoReport = 12,
     /// A subagent in its own conversation still runs (Claude only).
     Subagent = 13,
+    /// It waits on a recorded promise (`mesh promise`): `from` is who owes, `detail` what ends it, `until` when word is due.
+    Promise = 14,
 }
 impl AgentWaitKind {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -13440,6 +13592,7 @@ impl AgentWaitKind {
             Self::Continuing => "AGENT_WAIT_KIND_CONTINUING",
             Self::NoReport => "AGENT_WAIT_KIND_NO_REPORT",
             Self::Subagent => "AGENT_WAIT_KIND_SUBAGENT",
+            Self::Promise => "AGENT_WAIT_KIND_PROMISE",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -13459,6 +13612,7 @@ impl AgentWaitKind {
             "AGENT_WAIT_KIND_CONTINUING" => Some(Self::Continuing),
             "AGENT_WAIT_KIND_NO_REPORT" => Some(Self::NoReport),
             "AGENT_WAIT_KIND_SUBAGENT" => Some(Self::Subagent),
+            "AGENT_WAIT_KIND_PROMISE" => Some(Self::Promise),
             _ => None,
         }
     }
@@ -13939,6 +14093,21 @@ impl crate::rpc::Mesh {
     /// names one, or every run when it names none.
     pub fn list_backlog(&self, request: ListBacklogRequest) -> crate::rpc::Call<ListBacklogResponse> {
         self.unary("ListBacklog", &request)
+    }
+    /// Record promised word between two agents: the one who owes and the one who waits. Either side records it:
+    /// `--from` names the one who owes (the caller waits), `--to` names the one who waits (the caller owes).
+    pub fn add_promise(&self, mut request: AddPromiseRequest) -> crate::rpc::Call<AddPromiseResponse> {
+        request.meta.get_or_insert_with(|| self.meta());
+        self.unary("AddPromise", &request)
+    }
+    /// News on a promise, a slip, or its end (kept or dropped).
+    pub fn update_promise(&self, mut request: UpdatePromiseRequest) -> crate::rpc::Call<UpdatePromiseResponse> {
+        request.meta.get_or_insert_with(|| self.meta());
+        self.unary("UpdatePromise", &request)
+    }
+    /// The promises an agent waits on or owes, in both directions; a device names an agent or sees every open one.
+    pub fn list_promises(&self, request: ListPromisesRequest) -> crate::rpc::Call<ListPromisesResponse> {
+        self.unary("ListPromises", &request)
     }
     /// Drop a held piece of work: it will not be started.
     pub fn remove_backlog_item(&self, mut request: RemoveBacklogItemRequest) -> crate::rpc::Call<RemoveBacklogItemResponse> {

@@ -195,6 +195,22 @@ public interface MeshServiceClientInterface {
   public suspend fun listBacklog(request: ListBacklogRequest, headers: Headers = emptyMap()): ResponseMessage<ListBacklogResponse>
 
   /**
+   *  Record promised word between two agents: the one who owes and the one who waits. Either side records it:
+   *  `--from` names the one who owes (the caller waits), `--to` names the one who waits (the caller owes).
+   */
+  public suspend fun addPromise(request: AddPromiseRequest, headers: Headers = emptyMap()): ResponseMessage<AddPromiseResponse>
+
+  /**
+   *  News on a promise, a slip, or its end (kept or dropped).
+   */
+  public suspend fun updatePromise(request: UpdatePromiseRequest, headers: Headers = emptyMap()): ResponseMessage<UpdatePromiseResponse>
+
+  /**
+   *  The promises an agent waits on or owes, in both directions; a device names an agent or sees every open one.
+   */
+  public suspend fun listPromises(request: ListPromisesRequest, headers: Headers = emptyMap()): ResponseMessage<ListPromisesResponse>
+
+  /**
    *  Drop a held piece of work: it will not be started.
    */
   public suspend fun removeBacklogItem(request: RemoveBacklogItemRequest, headers: Headers = emptyMap()): ResponseMessage<RemoveBacklogItemResponse>

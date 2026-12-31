@@ -86,6 +86,7 @@ export function doing(s: HostState, lists: Lists, a: Agent): string {
       case AgentWaitKind.NEXT_TASK: return en('Next task queued')
       case AgentWaitKind.CONTINUING: return en('Continuing')
       case AgentWaitKind.NO_REPORT: return en('No report yet')
+      case AgentWaitKind.PROMISE: return on(wait)
       case AgentWaitKind.REPORTED: return en('Finished')
       default: return en('Idle')
     }

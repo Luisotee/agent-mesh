@@ -510,6 +510,52 @@ public class MeshServiceClient(
 
 
   /**
+   *  Record promised word between two agents: the one who owes and the one who waits. Either side records it:
+   *  `--from` names the one who owes (the caller waits), `--to` names the one who waits (the caller owes).
+   */
+  override suspend fun addPromise(request: AddPromiseRequest, headers: Headers): ResponseMessage<AddPromiseResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/AddPromise",
+      dev.agentmesh.gen.agentmesh.v1.AddPromiseRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.AddPromiseResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  News on a promise, a slip, or its end (kept or dropped).
+   */
+  override suspend fun updatePromise(request: UpdatePromiseRequest, headers: Headers): ResponseMessage<UpdatePromiseResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/UpdatePromise",
+      dev.agentmesh.gen.agentmesh.v1.UpdatePromiseRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.UpdatePromiseResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The promises an agent waits on or owes, in both directions; a device names an agent or sees every open one.
+   */
+  override suspend fun listPromises(request: ListPromisesRequest, headers: Headers): ResponseMessage<ListPromisesResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListPromises",
+      dev.agentmesh.gen.agentmesh.v1.ListPromisesRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListPromisesResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Drop a held piece of work: it will not be started.
    */
   override suspend fun removeBacklogItem(request: RemoveBacklogItemRequest, headers: Headers): ResponseMessage<RemoveBacklogItemResponse> = client.unary(

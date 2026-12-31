@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { VendorIcon } from '@/components/vendor-icon'
 import { heldForLead, repoName } from '@/derive'
 import type { GetCostResponse } from '@/gen/agentmesh/v1/report_pb'
-import type { BacklogItem, OverviewPR, RunOverview } from '@/gen/agentmesh/v1/mesh_pb'
+import type { BacklogItem, OverviewPR, Promise as PromiseRecord, RunOverview } from '@/gen/agentmesh/v1/mesh_pb'
 import { AgentPhase } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
@@ -36,6 +36,7 @@ export function Overview({ at, lead }: { at: HostLists; lead: Lead }) {
       {error && <p role="alert" className="text-[13px] text-state-needs">{tr(error)}</p>}
       <Tasks at={at} lead={lead} o={o} />
       <Backlog host={at.host} runId={lead.run.id} />
+      <Promises o={o} />
       <hr className="border-foreground/15" />
       <Pulls o={o} />
       <hr className="border-foreground/15" />
@@ -215,6 +216,29 @@ function Used({ host, runId }: { host: HostRuntime; runId: string }) {
         </div>
       ))}
     </Part>
+  )
+}
+
+/** Promised word: who waits for whom, for what, due when, with the last news. Nothing shows while none is open. */
+function Promises({ o }: { o: RunOverview }) {
+  const open = o.promises.filter((p) => !p.outcome)
+  if (open.length === 0) return null
+  const when = (ts?: { seconds?: bigint }) => ts?.seconds ? new Date(Number(ts.seconds) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
+  return (
+    <>
+      <hr className="border-foreground/15" />
+      <Part title={t('Promises')} note={String(open.length)}>
+        {open.map((p: PromiseRecord) => {
+          const overdue = !!p.by && new Date(Number(p.by.seconds) * 1000).getTime() < Date.now()
+          return (
+            <div key={p.id}>
+              <p className="line-clamp-3 text-sm whitespace-pre-line">{t('{waiter} waits on {promiser}: {body}', { waiter: p.waiterName, promiser: p.promiserName, body: p.body })}</p>
+              <p className={cn('text-[12.5px]', overdue ? 'font-semibold text-state-needs' : 'text-muted-foreground')}>{[p.by ? (overdue ? t('Overdue, due {time}', { time: when(p.by) }) : t('Due {time}', { time: when(p.by) })) : t('No due time'), p.then && p.recordedBy === p.waiterId ? t('Then: {then}', { then: p.then }) : '', p.lastNews ? (p.lastNewsAt?.seconds ? t('Last news {time}: {news}', { time: when(p.lastNewsAt), news: p.lastNews }) : t('Last news: {news}', { news: p.lastNews })) : ''].filter(Boolean).join(' · ')}</p>
+            </div>
+          )
+        })}
+      </Part>
+    </>
   )
 }
 

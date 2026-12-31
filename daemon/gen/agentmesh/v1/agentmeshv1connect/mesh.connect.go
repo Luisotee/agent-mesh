@@ -105,6 +105,14 @@ const (
 	MeshServiceAddBacklogItemProcedure = "/agentmesh.v1.MeshService/AddBacklogItem"
 	// MeshServiceListBacklogProcedure is the fully-qualified name of the MeshService's ListBacklog RPC.
 	MeshServiceListBacklogProcedure = "/agentmesh.v1.MeshService/ListBacklog"
+	// MeshServiceAddPromiseProcedure is the fully-qualified name of the MeshService's AddPromise RPC.
+	MeshServiceAddPromiseProcedure = "/agentmesh.v1.MeshService/AddPromise"
+	// MeshServiceUpdatePromiseProcedure is the fully-qualified name of the MeshService's UpdatePromise
+	// RPC.
+	MeshServiceUpdatePromiseProcedure = "/agentmesh.v1.MeshService/UpdatePromise"
+	// MeshServiceListPromisesProcedure is the fully-qualified name of the MeshService's ListPromises
+	// RPC.
+	MeshServiceListPromisesProcedure = "/agentmesh.v1.MeshService/ListPromises"
 	// MeshServiceRemoveBacklogItemProcedure is the fully-qualified name of the MeshService's
 	// RemoveBacklogItem RPC.
 	MeshServiceRemoveBacklogItemProcedure = "/agentmesh.v1.MeshService/RemoveBacklogItem"
@@ -747,6 +755,13 @@ type MeshServiceClient interface {
 	// The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
 	// names one, or every run when it names none.
 	ListBacklog(context.Context, *connect.Request[v1.ListBacklogRequest]) (*connect.Response[v1.ListBacklogResponse], error)
+	// Record promised word between two agents: the one who owes and the one who waits. Either side records it:
+	// `--from` names the one who owes (the caller waits), `--to` names the one who waits (the caller owes).
+	AddPromise(context.Context, *connect.Request[v1.AddPromiseRequest]) (*connect.Response[v1.AddPromiseResponse], error)
+	// News on a promise, a slip, or its end (kept or dropped).
+	UpdatePromise(context.Context, *connect.Request[v1.UpdatePromiseRequest]) (*connect.Response[v1.UpdatePromiseResponse], error)
+	// The promises an agent waits on or owes, in both directions; a device names an agent or sees every open one.
+	ListPromises(context.Context, *connect.Request[v1.ListPromisesRequest]) (*connect.Response[v1.ListPromisesResponse], error)
 	// Drop a held piece of work: it will not be started.
 	RemoveBacklogItem(context.Context, *connect.Request[v1.RemoveBacklogItemRequest]) (*connect.Response[v1.RemoveBacklogItemResponse], error)
 	// Ask the run's lead to start a held piece of work now (the user's "start now"); it is marked and the lead told.
@@ -1562,6 +1577,24 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceListBacklogProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("ListBacklog")),
+			connect.WithClientOptions(opts...),
+		),
+		addPromise: connect.NewClient[v1.AddPromiseRequest, v1.AddPromiseResponse](
+			httpClient,
+			baseURL+MeshServiceAddPromiseProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("AddPromise")),
+			connect.WithClientOptions(opts...),
+		),
+		updatePromise: connect.NewClient[v1.UpdatePromiseRequest, v1.UpdatePromiseResponse](
+			httpClient,
+			baseURL+MeshServiceUpdatePromiseProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("UpdatePromise")),
+			connect.WithClientOptions(opts...),
+		),
+		listPromises: connect.NewClient[v1.ListPromisesRequest, v1.ListPromisesResponse](
+			httpClient,
+			baseURL+MeshServiceListPromisesProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListPromises")),
 			connect.WithClientOptions(opts...),
 		),
 		removeBacklogItem: connect.NewClient[v1.RemoveBacklogItemRequest, v1.RemoveBacklogItemResponse](
@@ -2836,6 +2869,9 @@ type meshServiceClient struct {
 	sendHeldTask           *connect.Client[v1.SendHeldTaskRequest, v1.SendHeldTaskResponse]
 	addBacklogItem         *connect.Client[v1.AddBacklogItemRequest, v1.AddBacklogItemResponse]
 	listBacklog            *connect.Client[v1.ListBacklogRequest, v1.ListBacklogResponse]
+	addPromise             *connect.Client[v1.AddPromiseRequest, v1.AddPromiseResponse]
+	updatePromise          *connect.Client[v1.UpdatePromiseRequest, v1.UpdatePromiseResponse]
+	listPromises           *connect.Client[v1.ListPromisesRequest, v1.ListPromisesResponse]
 	removeBacklogItem      *connect.Client[v1.RemoveBacklogItemRequest, v1.RemoveBacklogItemResponse]
 	requestBacklogStart    *connect.Client[v1.RequestBacklogStartRequest, v1.RequestBacklogStartResponse]
 	readInbox              *connect.Client[v1.ReadInboxRequest, v1.ReadInboxResponse]
@@ -3197,6 +3233,21 @@ func (c *meshServiceClient) AddBacklogItem(ctx context.Context, req *connect.Req
 // ListBacklog calls agentmesh.v1.MeshService.ListBacklog.
 func (c *meshServiceClient) ListBacklog(ctx context.Context, req *connect.Request[v1.ListBacklogRequest]) (*connect.Response[v1.ListBacklogResponse], error) {
 	return c.listBacklog.CallUnary(ctx, req)
+}
+
+// AddPromise calls agentmesh.v1.MeshService.AddPromise.
+func (c *meshServiceClient) AddPromise(ctx context.Context, req *connect.Request[v1.AddPromiseRequest]) (*connect.Response[v1.AddPromiseResponse], error) {
+	return c.addPromise.CallUnary(ctx, req)
+}
+
+// UpdatePromise calls agentmesh.v1.MeshService.UpdatePromise.
+func (c *meshServiceClient) UpdatePromise(ctx context.Context, req *connect.Request[v1.UpdatePromiseRequest]) (*connect.Response[v1.UpdatePromiseResponse], error) {
+	return c.updatePromise.CallUnary(ctx, req)
+}
+
+// ListPromises calls agentmesh.v1.MeshService.ListPromises.
+func (c *meshServiceClient) ListPromises(ctx context.Context, req *connect.Request[v1.ListPromisesRequest]) (*connect.Response[v1.ListPromisesResponse], error) {
+	return c.listPromises.CallUnary(ctx, req)
 }
 
 // RemoveBacklogItem calls agentmesh.v1.MeshService.RemoveBacklogItem.
@@ -4327,6 +4378,13 @@ type MeshServiceHandler interface {
 	// The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
 	// names one, or every run when it names none.
 	ListBacklog(context.Context, *connect.Request[v1.ListBacklogRequest]) (*connect.Response[v1.ListBacklogResponse], error)
+	// Record promised word between two agents: the one who owes and the one who waits. Either side records it:
+	// `--from` names the one who owes (the caller waits), `--to` names the one who waits (the caller owes).
+	AddPromise(context.Context, *connect.Request[v1.AddPromiseRequest]) (*connect.Response[v1.AddPromiseResponse], error)
+	// News on a promise, a slip, or its end (kept or dropped).
+	UpdatePromise(context.Context, *connect.Request[v1.UpdatePromiseRequest]) (*connect.Response[v1.UpdatePromiseResponse], error)
+	// The promises an agent waits on or owes, in both directions; a device names an agent or sees every open one.
+	ListPromises(context.Context, *connect.Request[v1.ListPromisesRequest]) (*connect.Response[v1.ListPromisesResponse], error)
 	// Drop a held piece of work: it will not be started.
 	RemoveBacklogItem(context.Context, *connect.Request[v1.RemoveBacklogItemRequest]) (*connect.Response[v1.RemoveBacklogItemResponse], error)
 	// Ask the run's lead to start a held piece of work now (the user's "start now"); it is marked and the lead told.
@@ -5138,6 +5196,24 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceListBacklogProcedure,
 		svc.ListBacklog,
 		connect.WithSchema(meshServiceMethods.ByName("ListBacklog")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceAddPromiseHandler := connect.NewUnaryHandler(
+		MeshServiceAddPromiseProcedure,
+		svc.AddPromise,
+		connect.WithSchema(meshServiceMethods.ByName("AddPromise")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceUpdatePromiseHandler := connect.NewUnaryHandler(
+		MeshServiceUpdatePromiseProcedure,
+		svc.UpdatePromise,
+		connect.WithSchema(meshServiceMethods.ByName("UpdatePromise")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListPromisesHandler := connect.NewUnaryHandler(
+		MeshServiceListPromisesProcedure,
+		svc.ListPromises,
+		connect.WithSchema(meshServiceMethods.ByName("ListPromises")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceRemoveBacklogItemHandler := connect.NewUnaryHandler(
@@ -6440,6 +6516,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceAddBacklogItemHandler.ServeHTTP(w, r)
 		case MeshServiceListBacklogProcedure:
 			meshServiceListBacklogHandler.ServeHTTP(w, r)
+		case MeshServiceAddPromiseProcedure:
+			meshServiceAddPromiseHandler.ServeHTTP(w, r)
+		case MeshServiceUpdatePromiseProcedure:
+			meshServiceUpdatePromiseHandler.ServeHTTP(w, r)
+		case MeshServiceListPromisesProcedure:
+			meshServiceListPromisesHandler.ServeHTTP(w, r)
 		case MeshServiceRemoveBacklogItemProcedure:
 			meshServiceRemoveBacklogItemHandler.ServeHTTP(w, r)
 		case MeshServiceRequestBacklogStartProcedure:
@@ -6983,6 +7065,18 @@ func (UnimplementedMeshServiceHandler) AddBacklogItem(context.Context, *connect.
 
 func (UnimplementedMeshServiceHandler) ListBacklog(context.Context, *connect.Request[v1.ListBacklogRequest]) (*connect.Response[v1.ListBacklogResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListBacklog is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) AddPromise(context.Context, *connect.Request[v1.AddPromiseRequest]) (*connect.Response[v1.AddPromiseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.AddPromise is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) UpdatePromise(context.Context, *connect.Request[v1.UpdatePromiseRequest]) (*connect.Response[v1.UpdatePromiseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.UpdatePromise is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListPromises(context.Context, *connect.Request[v1.ListPromisesRequest]) (*connect.Response[v1.ListPromisesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListPromises is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) RemoveBacklogItem(context.Context, *connect.Request[v1.RemoveBacklogItemRequest]) (*connect.Response[v1.RemoveBacklogItemResponse], error) {
