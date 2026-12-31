@@ -139,6 +139,10 @@ func renderOverview(m proto.Message, w io.Writer) {
 			pr(p)
 		}
 		for _, h := range o.Held {
+			if len(h.SpawnRequest) > 0 {
+				fmt.Fprintf(w, "  held spawn %s (%s): %s\n", h.SpawnName, h.Id, heldLine(h.WaitWhy, 100))
+				continue
+			}
 			fmt.Fprintf(w, "  held for %s: %s\n", h.After, heldLine(h.Body, 100))
 		}
 	}

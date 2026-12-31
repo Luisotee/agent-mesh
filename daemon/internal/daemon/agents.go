@@ -1758,7 +1758,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		} else if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 			defJob = roleDefaultJob("researcher")
 		}
-		k2, derr := d.defaultKindForJob(d.store.Read(ctx), runID, m.Repo, m.Model, defJob, m.Tier, m.ExecTier)
+		k2, derr := d.defaultKindForJobLean(d.store.Read(ctx), runID, m.Repo, m.Model, defJob, d.leanNow(ctx, d.store.Read(ctx), d.leanFor(d.store.Read(ctx), runID, m.Repo)), m.Tier, m.ExecTier)
 		if derr != nil {
 			return nil, derr
 		}
@@ -1945,12 +1945,24 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 			if model, effort, pickedAcct, pickNote, err = d.pickInJobNoteFor(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob, pin, spawnLean, catKind); err != nil {
 				var pw *patientWaitErr
 				if errors.As(err, &pw) {
-					d.patientRemind(runID, pw.rem)
+					// A patient spawn with nothing free or local to start on is held, not refused (held.go);
+					// only an unheld refusal reminds the run to try again when the slot frees.
+					if resp, herr := d.maybeHoldSpawn(ctx, actor, m, role, runID, modeRepo, pw.why, pw.rem.local); resp != nil || herr != nil {
+						return resp, herr
+					}
+					if ctx.Value(spawnHoldCheckCtxKey{}) == nil {
+						d.patientRemind(runID, pw.rem)
+					}
 				}
 				return nil, err
 			}
 			if !accountPinned {
 				account = pickedAcct
+			}
+			// The pick landed on a model that cannot start now but is waited for (a held free one, a busy local
+			// slot): held, not launched onto it (held.go).
+			if resp, herr := d.maybeHoldSpawnWaiting(ctx, actor, m, role, runID, modeRepo, kind, model, account); resp != nil || herr != nil {
+				return resp, herr
 			}
 		}
 	}

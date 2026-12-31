@@ -127,6 +127,13 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 			m.Tier = t
 		}
 	}
+	if m.Review != "" && m.Agent == "" && m.Peers == "" && m.Tier != "" && m.Profile == "" {
+		// An unknown tier is refused when asked, not queued for good (#942): a round's picks are computed
+		// from the tier's level, so a name like "standard" would otherwise match nothing, forever.
+		if err := d.reviewTierOK(d.store.Read(ctx), m.Tier); err != nil {
+			return nil, err
+		}
+	}
 	if strings.HasPrefix(m.Review, "-") {
 		return nil, invalid("review %q looks like an option: give the PR's number or URL", m.Review)
 	}
@@ -197,6 +204,22 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	}
 	res, err := d.reviewOne(ctx, actor, m, body, false)
 	return d.orQueue(ctx, actor, m, body, res, err)
+}
+
+// reviewTierOK is whether a review ask's tier names a tier a reviewer can run on: light, mid, strong or top, or
+// an `@profile` that resolves. Anything else is refused when asked (#942), never queued.
+func (d *Daemon) reviewTierOK(r store.Reader, tier string) error {
+	switch tier {
+	case "light", "mid", "strong", "top":
+		return nil
+	}
+	if strings.HasPrefix(tier, "@") {
+		if _, err := d.resolveRoute(r, "", tier); err != nil {
+			return invalid("tier %q: %v", tier, err)
+		}
+		return nil
+	}
+	return invalid("tier %q: light, mid, strong or top", tier)
 }
 
 // reviewSecurity is the security review of a PR (`mesh ask --review <PR> --security`): reviewOne in its security mode.
@@ -821,6 +844,13 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if m.Tier == "" {
 		return nil, invalid("give the tier the reviewers run on (--tier), or set `review.tier.<size>`")
 	}
+	if relay == nil {
+		// Also on a queued retry: a round stored before this check (or with a tier since removed) is refused
+		// here, so the queue drops it and tells its caller instead of holding it for good (#942).
+		if err := d.reviewTierOK(d.store.Read(ctx), m.Tier); err != nil {
+			return nil, err
+		}
+	}
 	top, err := d.reviewTop(ctx, actor, m.Repo, m.Review)
 	if err != nil {
 		return nil, err
@@ -847,22 +877,29 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if err := d.workerGuard(ctx, r, actor, top, pr, relay != nil); err != nil {
 		return nil, err
 	}
-	if err := d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, relay != nil, false); err != nil {
-		return nil, err
-	}
 	// A retry of the queued request itself gets its queued ask back; any other round of the PR waits for it (a relay's
-	// step of the PR is refused before it gets here).
+	// step of the PR is refused before it gets here). One exception (#942): the queued round's own asker asking
+	// again, corrected, replaces it when it cannot start (its tier no longer exists, or its PR is gone) — checked
+	// before the ceiling, which would refuse the corrected ask for the stuck one's sake.
 	if q, err := queuedRoundOf(r, pr.URL, ""); err != nil {
 		return nil, err
 	} else if q != nil && !queuedRun(ctx) {
 		if m.Meta.GetMutationId() != "" && q.Id == askIDFor(actor, m.Meta) {
 			return connect.NewResponse(&v1.AskResponse{Ask: q, Notes: []string{d.queuedNoteOf(q)}}), nil
 		}
-		if relay == nil {
+		if relay == nil && q.CallerId == actor.Id && d.queuedCantStart(r, q) {
+			caller, _ := r.GetAgent(actor.Id)
+			d.dropQueued(ctx, q, caller, "replaced by a corrected ask")
+			r = d.store.Read(ctx)
+		} else if relay == nil {
 			return nil, alreadyQueued(q)
+		} else {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+				"relay step %d of PR #%d is queued (ask %s): it waits for a reviewer that is held, starts when one frees, and its message comes then", q.RelayStep, q.PrNumber, q.Id))
 		}
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-			"relay step %d of PR #%d is queued (ask %s): it waits for a reviewer that is held, starts when one frees, and its message comes then", q.RelayStep, q.PrNumber, q.Id))
+	}
+	if err := d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, relay != nil, false); err != nil {
+		return nil, err
 	}
 	prior, err := roundsOf(r, pr.URL)
 	if err != nil {

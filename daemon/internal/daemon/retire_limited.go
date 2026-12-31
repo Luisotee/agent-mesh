@@ -348,6 +348,7 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 	}
 	var told *v1.Message
 	var gaveUp error
+	var paidNote string
 	err = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		woken, told, gaveUp = "", nil, nil
 		a, err := tx.GetAgent(agentID)
@@ -409,7 +410,11 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 		}
 		note := fmt.Sprintf("%s was retired at its usage limit and is resumed on %s (%s), in the same conversation, and carries on.",
 			a.Name, w.model, w.why)
-		if told, err = d.noteParentTx(tx, a, "moved", note, true); err != nil {
+		quiet := true
+		if paidNote = d.patientPaidMoveNote(tx.Reader, a, a.Kind, a.Model, a.Kind, w.model, account); paidNote != "" {
+			note, quiet = paidNote, false // a patient run moved from free or local to paid rings its lead at once
+		}
+		if told, err = d.noteParentTx(tx, a, "moved", note, quiet); err != nil {
 			return err
 		}
 		a.StateDetail = ""
@@ -427,6 +432,9 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 		d.log.Warn("wake at a usage limit refused", "agent", agentID, "err", gaveUp)
 	}
 	if woken != "" {
+		if paidNote != "" {
+			d.log.Info("patient run moved from a free model to a paid one", "agent", agentID, "note", paidNote)
+		}
 		d.deliverSoon(woken)
 	}
 	return nil
