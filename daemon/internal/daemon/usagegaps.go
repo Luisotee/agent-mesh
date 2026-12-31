@@ -21,6 +21,14 @@ const (
 	usageWindowMonth = "month"
 )
 
+// windowWord is a long window's label as prose ("weekly"/"monthly"), for messages and notes.
+func windowWord(label string) string {
+	if label == usageWindowMonth {
+		return "monthly"
+	}
+	return "weekly"
+}
+
 // noSuchLimit is what a CLI's own docs or meter rule out for all of its plans. A window that is not here and has no figure
 // is "not reported": several plans lack one (Codex Pro and agy's free plan have no five-hour limit), and the meter
 // doesn't say which it is.
@@ -61,7 +69,7 @@ func (d *Daemon) usageGaps(u *v1.GetUsageResponse, oldSpend map[string]bool) []*
 				}
 				if window != other {
 					gap.Reason = v1.UsageGapReason_USAGE_GAP_REASON_NO_LIMIT
-					gap.About = "Grok Build's pool is " + other + "y in this reading, with no " + window + " limit"
+					gap.About = "Grok Build's pool is " + windowWord(other) + " in this reading, with no " + windowWord(window) + " limit"
 				}
 			} else if cli == codex.Kind && window == usageWindowMonth && oldSpend[account] {
 				gap.About = "The monthly spend limit has reset since the last reading"

@@ -1138,7 +1138,7 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, account, model, effor
 				resetPart = ", resets " + hit.resets
 			}
 			return exhausted("%s: grok build %s %s pool is at %.0f%% (%s %.0f%%%s); wait for reset or the run's lead runs `mesh reserve off`",
-				what, hit.plan, hit.window, hit.used, hit.key, hit.line, resetPart)
+				what, hit.plan, windowWord(hit.window), hit.used, hit.key, hit.line, resetPart)
 		}
 	}
 	return nil
@@ -1318,7 +1318,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	if d.installed(cursor.Kind) {
 		if gr := d.grokRateLimits(ctx, "", refresh); gr != nil && !codexWindowStale(gr.resets, d.now()) {
 			out.CliWindows = append(out.CliWindows, d.grokWindowProtos(r, "", gr)...)
-			line := fmt.Sprintf("grok build %s %s pool: %.0f%% used", gr.plan, gr.window, gr.used)
+			line := fmt.Sprintf("grok build %s %s pool: %.0f%% used", gr.plan, windowWord(gr.window), gr.used)
 			if !gr.resets.IsZero() {
 				line += ", resets " + gr.resets.UTC().Format(time.RFC3339)
 			}
@@ -1473,7 +1473,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			case cursor.Kind:
 				if gr := d.grokRateLimits(ctx, ac.ID, refresh); gr != nil && !codexWindowStale(gr.resets, d.now()) {
 					entry.CliWindows = d.grokWindowProtos(r, ac.ID, gr)
-					out.Notes = append(out.Notes, fmt.Sprintf("grok build account %s %s %s pool: %.0f%% used", accountLabel(r, cursor.Kind, ac.ID), gr.plan, gr.window, gr.used))
+					out.Notes = append(out.Notes, fmt.Sprintf("grok build account %s %s %s pool: %.0f%% used", accountLabel(r, cursor.Kind, ac.ID), gr.plan, windowWord(gr.window), gr.used))
 				}
 			case codex.Kind:
 				// No Codex field on AccountUsage: its windows ride as notes (named, with the account), and its
@@ -1946,7 +1946,7 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 					}
 					body := fmt.Sprintf("[mesh alert reserve grok-%s] grok build %s%s pool%s is at %.0f%% (%s %.0f%%%s). "+
 						"New tasks on grok build%s are held until reset or the run's lead runs `mesh reserve off`.",
-						hit.window, plan, hit.window, who, hit.used, hit.key, hit.line, resetPart, who)
+						windowWord(hit.window), plan, windowWord(hit.window), who, hit.used, hit.key, hit.line, resetPart, who)
 					alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
 				}
 			}

@@ -32,10 +32,11 @@ type grokRateReading struct {
 }
 
 // grokWindowOf resolves a reading's pool window (usageWindowWeek or usageWindowMonth). The meter's own `period`
-// wins. Without it: a reset more than a week ahead cannot be a weekly window (one resets within seven days of
-// any reading in it), so the pool is monthly; a reading of the same reset that was itself taken more than a week
-// before it (or was already resolved monthly) is the same monthly window near its end, never a weekly one; the
-// Free plan is monthly (live evidence above). What remains reads weekly, the docs' paid-plan shape.
+// wins. Without it: a reset more than a week (and a day's slack for a skewed clock) ahead cannot be a weekly
+// window (one resets within seven days of any reading in it), so the pool is monthly; a reading of the same
+// reset that was itself taken more than that before it (or was already resolved monthly) is the same monthly
+// window near its end, never a weekly one; the Free plan is monthly (live evidence above). What remains reads
+// weekly, the docs' paid-plan shape.
 func grokWindowOf(r, prev *grokRateReading) string {
 	switch strings.ToLower(strings.TrimSpace(r.period)) {
 	case usageWindowMonth, "monthly":
@@ -43,11 +44,14 @@ func grokWindowOf(r, prev *grokRateReading) string {
 	case usageWindowWeek, "weekly":
 		return usageWindowWeek
 	}
-	if !r.resets.IsZero() && r.resets.Sub(r.at) > weeklyWindow {
+	farOff := func(from, resets time.Time) bool {
+		return !resets.IsZero() && resets.Sub(from) > weeklyWindow+24*time.Hour
+	}
+	if farOff(r.at, r.resets) {
 		return usageWindowMonth
 	}
 	if prev != nil && !prev.resets.IsZero() && prev.resets.Equal(r.resets) &&
-		(prev.window == usageWindowMonth || prev.resets.Sub(prev.at) > weeklyWindow) {
+		(prev.window == usageWindowMonth || farOff(prev.at, prev.resets)) {
 		return usageWindowMonth
 	}
 	if strings.EqualFold(strings.TrimSpace(r.plan), "Free") {
