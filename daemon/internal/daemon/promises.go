@@ -713,6 +713,7 @@ func (d *Daemon) movePromisePartyTx(tx *store.Tx, from, to *v1.Agent, runID stri
 		if !promiserSide && p.WaiterId != from.Id {
 			continue
 		}
+		wasRecorder := p.RecordedBy == from.Id
 		if promiserSide {
 			p.PromiserId, p.PromiserName, p.PromiserRunId = to.Id, to.Name, to.RunId
 		} else {
@@ -720,6 +721,12 @@ func (d *Daemon) movePromisePartyTx(tx *store.Tx, from, to *v1.Agent, runID stri
 		}
 		if p.PromiserId == p.WaiterId {
 			continue // the taker-over is the other side itself: leave the record as it was
+		}
+		// The successor takes over the old holder's plan, its `then` included: when the side that moves
+		// recorded the promise, the recording moves with it, so the inherited `then` stays the new
+		// waiter's own (in the daemon's lines and in the apps' overview alike).
+		if wasRecorder {
+			p.RecordedBy = to.Id
 		}
 		p.UpdatedAt = tsOf(tx.Now())
 		if err := tx.PutPromise(p); err != nil {
@@ -740,6 +747,10 @@ func (d *Daemon) movePromisePartyTx(tx *store.Tx, from, to *v1.Agent, runID stri
 		}
 		line := fmt.Sprintf("[mesh promise] promise %s: %s holds it now (%s). %s",
 			p.Id, to.Name, role, promiseQuoted(p.BodyBy, p.Body, 200))
+		if !promiserSide && wasRecorder && strings.TrimSpace(p.Then) != "" {
+			// The new waiter inherited the old waiter's `then` with the record: quote it, attributed.
+			line += fmt.Sprintf(" %s wrote they would then: %q.", to.Name, firstLineOf(p.Then, 200))
+		}
 		msg, err := tellTx(tx, other, line)
 		if err != nil {
 			return nil, err

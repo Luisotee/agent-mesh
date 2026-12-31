@@ -163,6 +163,9 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 			}
 			line := fmt.Sprintf("[mesh promise] promise %s came to you with the plan: %s (%s). %s",
 				mp.Id, role, promiseDueText(mp), promiseQuoted(mp.BodyBy, mp.Body, 200))
+			if s := promiseThenForReader(mp, e.Id); s != "" {
+				line += " " + s + "."
+			}
 			if _, err := storeMessage(tx, e, v1.MessageType_MESSAGE_TYPE_INFO, line); err != nil {
 				return err
 			}

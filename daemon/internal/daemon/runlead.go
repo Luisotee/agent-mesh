@@ -653,7 +653,11 @@ func (d *Daemon) tellMoveTx(tx *store.Tx, run *v1.Run, from, to *v1.Agent, by, w
 				continue
 			}
 			if p.WaiterId == to.Id {
-				fmt.Fprintf(&b, "- promise %s: you wait on %s: %s (due %s; `mesh promises`)\n", p.Id, p.PromiserName, promiseQuoted(p.BodyBy, p.Body, 200), promiseDueText(p))
+				then := ""
+				if s := promiseThenForReader(p, to.Id); s != "" {
+					then = "; " + s
+				}
+				fmt.Fprintf(&b, "- promise %s: you wait on %s: %s (due %s; `mesh promises`)%s\n", p.Id, p.PromiserName, promiseQuoted(p.BodyBy, p.Body, 200), promiseDueText(p), then)
 			} else {
 				fmt.Fprintf(&b, "- promise %s: %s waits on your word: %s (due %s; `mesh promise-update --id %s --body …`)\n", p.Id, p.WaiterName, promiseQuoted(p.BodyBy, p.Body, 200), promiseDueText(p), p.Id)
 			}
