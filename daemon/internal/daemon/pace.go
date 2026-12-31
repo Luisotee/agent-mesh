@@ -269,7 +269,7 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		// A fitting local or free entry can start now (or, with the walk's own skips, first): no paid or
 		// below-level entry stays in the chain to be fallen through to when that entry is taken between
 		// this check and the walk. They come back only past the cap with no local wait, or when nothing fits.
-		return append(append(fitLocal, fitFree...)), paceWait{}
+		return append(fitLocal, fitFree...), paceWait{}
 	}
 	if len(waitLocal) > 0 || w.local != "" {
 		// A local slot is waited for uncapped; beside it a free model is taken only if it comes back within the cap
