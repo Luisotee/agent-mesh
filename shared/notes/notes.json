@@ -1,6 +1,30 @@
 {
  "releases": [
   {
+   "version": "0.13.1",
+   "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.13.1",
+   "headline": "On Windows a project is one tile in the sidebar again, and agent-mesh no longer opens console windows.",
+   "sections": [
+    {
+     "title": "Better",
+     "items": [
+      "**Free models and your trust:** after Yes to models that train on what they read, the first start asks whether a lead on one may also act for you: repeat work, start projects, read your notes on servers and use stored secrets. No is the default.",
+      "A lead that lacks this now says so in one line and opens the setting."
+     ]
+    },
+    {
+     "title": "Fixed",
+     "items": [
+      "**Windows:** every project stood twice in the sidebar, once without its leads. The doubles are joined at the first start, with their settings.",
+      "**Windows:** console windows could open for a moment while agents worked and take your clicks. The programs agent-mesh runs by itself now start hidden.",
+      "A project started by a lead is announced once, when its lead runs or waits for room.",
+      "Two answers to one secret request at the same moment could both count, so a declined one could stay allowed. The first one counts now.",
+      "In About, the whole row opens, not only its arrow."
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.13.0",
    "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.13.0",
    "headline": "Trust your agents once and stop approving things one by one, and let a lead repeat work or start a project by itself.",
