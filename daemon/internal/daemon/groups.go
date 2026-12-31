@@ -19,11 +19,12 @@ import (
 // its repos. The agent runs in a scratch git repo of the daemon's (<state>/groups/<name>, as the setup agent does,
 // because the worktree machinery needs a repo) whose AGENTS.md and CLAUDE.md name each member and the rule files in
 // it, and its CLI gets each member as an extra folder (`--add-dir`): Claude Code then loads the member's skills,
-// subagents and commands, and its CLAUDE.md and rules too (`launchEnv` sets the variable that turns that on); agy and
-// copilot take the folders and read the rules the generated file names; OpenCode has no such flag and gets the file only.
+// subagents and commands, and its CLAUDE.md and rules too (`launchEnv` sets the variable that turns that on); agy loads
+// a member's AGENTS.md; copilot and codex take the folders, and OpenCode and Cursor / Grok Build get the file only, which tells
+// each of them to read the rules it names.
 
 // ruleFiles are the files of a repo an agent reads as its rules, in the order the generated file lists them.
-var ruleFiles = []string{"CLAUDE.md", "AGENTS.md", "GEMINI.md", ".claude/rules", ".claude/agents", ".claude/skills"}
+var ruleFiles = []string{"CLAUDE.md", "AGENTS.md", "GEMINI.md", ".claude/rules", ".claude/agents", ".claude/skills", ".agents/skills"}
 
 // groupMembers are the repos of a super project, as folders that exist.
 func (d *Daemon) groupMembers(r store.Reader, name string) ([]string, error) {
@@ -115,7 +116,9 @@ func groupRules(name string, members []string) string {
 			fmt.Fprintf(&b, "Rules: %s\n\n", strings.Join(found, ", "))
 		}
 	}
-	b.WriteString("Work in a member through its own path (run its commands from there), and make each repo's change on the branch the mesh registered for you (or a `-N` branch of it) or in a worktree of the member's own: a new branch checked out in a member's main checkout counts as the user's.\n")
+	b.WriteString("These are the user's own checkouts, and may be behind their origin: `git fetch` in a repo and read `git show origin/<branch>:<file>` before you rely on what a file says, its rules included. Never switch or update a checkout.\n\n" +
+		"A lead starts a worker in the repo a change belongs to (`mesh spawn --repo <path>`); a worker of the super project itself (`--group`) is for work that is in no single repo. " +
+		"One that has to change a repo all the same makes a worktree of it (`git -C <path> worktree add`), on a branch with the name this folder is on (`git branch --show-current` here), runs the repo's commands there, and links its pull request in its report.\n")
 	return b.String()
 }
 
@@ -167,6 +170,67 @@ func (d *Daemon) keepGroupDirs(old *v1.Agent, args []string) []string {
 			out = append(out, "--add-dir", dir)
 		}
 		i++
+	}
+	return out
+}
+
+// membersBehind says which members' checkouts lack commits of the default branch their origin had when last fetched, or
+// "". A group's agent reads the user's checkouts, however old, where a repo's own agent starts from that branch.
+func (d *Daemon) membersBehind(ctx context.Context, r store.Reader, dir string) string {
+	top := repoOfWorktree(ctx, dir)
+	if top == "" || !d.isGroupFolder(top) {
+		return ""
+	}
+	members, err := d.groupMembers(r, filepath.Base(top))
+	if err != nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, upkeepWait)
+	defer cancel()
+	var behind []string
+	for _, m := range members {
+		base := defaultBaseRO(ctx, m)
+		if n, ok := commitsPast(ctx, m, "HEAD", base); ok && n > 0 {
+			behind = append(behind, fmt.Sprintf("%s lacks %d of %s", filepath.Base(m), n, base))
+		}
+	}
+	if len(behind) == 0 {
+		return ""
+	}
+	return "Commits the user's checkouts don't have, as last fetched: " + strings.Join(behind, ", ") +
+		". What you were given of their rules may be as old: fetch, and read `git show <branch>:<file>`, not the checkout."
+}
+
+// membersBehindFor is membersBehind for a session that begins in a super project: its lead's, or a plain agent's.
+func (d *Daemon) membersBehindFor(ctx context.Context, r store.Reader, who gcaller, dir string) string {
+	if who.agent == nil || who.agent.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+		return ""
+	}
+	return d.membersBehind(ctx, r, dir)
+}
+
+// groupWork is what `mesh check` says first of a worker of a super project's own folder: what it changed in the members, on
+// the branch of its name there.
+func (d *Daemon) groupWork(ctx context.Context, r store.Reader, a *v1.Agent) []string {
+	out := []string{"it works in the super project " + filepath.Base(a.Repo) + "; in the repos of it:"}
+	members, err := d.groupMembers(r, filepath.Base(a.Repo))
+	if err != nil {
+		return append(out, "  they can't be read: "+err.Error())
+	}
+	for _, m := range members {
+		tip, err := gitRO(ctx, m, "rev-parse", "--verify", "-q", "refs/heads/"+a.Branch)
+		if err != nil {
+			continue
+		}
+		base := defaultBaseRO(ctx, m)
+		past := "commits past " + base + " could not be counted"
+		if n, ok := commitsPast(ctx, m, base, tip); ok {
+			past = fmt.Sprintf("%d commits past %s", n, base)
+		}
+		out = append(out, "  "+m+": branch "+a.Branch+", "+past)
+	}
+	if len(out) == 1 {
+		out = append(out, "  none has a branch "+a.Branch+": if it changed one, its report says on which branch")
 	}
 	return out
 }

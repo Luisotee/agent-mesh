@@ -338,7 +338,14 @@ func (d *Daemon) resolveScope(ctx context.Context, r store.Reader, who gcaller, 
 	if err := checkScope(scope); err != nil {
 		return "", err
 	}
-	if who.agent != nil && scope != guidanceAll && !isTopic(scope) && !slices.Contains(d.guidanceScopes(ctx, r, agentDir(who.agent)), scope) {
+	if who.agent != nil && scope != guidanceAll && !isTopic(scope) {
+		may := d.guidanceScopes(ctx, r, agentDir(who.agent))
+		if slices.Contains(may, scope) {
+			return scope, nil
+		}
+		if d.isGroupFolder(repoOfWorktree(ctx, agentDir(who.agent))) {
+			return "", denied("you work in a super project, so name which of its notes to change: --scope %s (or --scope repo --dir <the repo's folder>); %s is none of them", strings.Join(may, ", "), scope)
+		}
 		return "", denied("an agent may change only the `all` and `topic:` scopes, its own repo's (`--scope repo`) and its repo's super projects': %s is none of them", scope)
 	}
 	return scope, nil
@@ -490,7 +497,13 @@ func (d *Daemon) guidanceFor(ctx context.Context, r store.Reader, who gcaller, d
 			index = d.noteIndex(cctx, r, who)
 			secrets = d.secretIndex(cctx, r, who)
 		}
-		out.Text = renderGuidance(notes, part, index, secrets)
+		lines := ""
+		// The app reads a project's part to show it; a session's hook names its CLI, and `mesh guidance` no part.
+		if !list && part != guidanceAll && (who.agent != nil || who.kind != "" || part == "") {
+			// Never both: the first says nothing in a super project's folder, the second nothing anywhere else.
+			lines = d.upkeepAtSessionStart(ctx, r, who, dir) + d.membersBehindFor(ctx, r, who, dir)
+		}
+		out.Text = renderGuidance(notes, part, index, secrets, lines)
 		if !list { // a session's answer carries no topic's text: only the list in `text`
 			out.Notes = slices.DeleteFunc(slices.Clone(notes), func(n *v1.GuidanceNote) bool { return isTopic(n.Scope) })
 		}
@@ -716,7 +729,7 @@ func agentWrote(n *v1.GuidanceNote) string {
 // renderGuidance is the text a session gets: the `all` part, then the project part (the repo and group notes, then the
 // index of the knowledge store's notes and the list of stored secrets), each headed and cut to fit one hook output.
 // part limits it to one of them.
-func renderGuidance(notes []*v1.GuidanceNote, part, index, secrets string) string {
+func renderGuidance(notes []*v1.GuidanceNote, part, index, secrets, lines string) string {
 	var all string
 	var project []string
 	for _, n := range notes {
@@ -755,6 +768,9 @@ func renderGuidance(notes []*v1.GuidanceNote, part, index, secrets string) strin
 		if secrets != "" {
 			limit -= len(secrets) + 2 // the secrets list is kept whole too, as the index is
 		}
+		if lines != "" {
+			limit -= len(lines) + 2 // and so is what is said of the repo itself
+		}
 		// The last note is the most specific (the repo's, which wins on conflict): it is kept whole, and the general
 		// ones before it share what is left.
 		last := project[len(project)-1]
@@ -772,6 +788,9 @@ func renderGuidance(notes []*v1.GuidanceNote, part, index, secrets string) strin
 	}
 	if secrets != "" && part != guidanceAll {
 		private = strings.TrimPrefix(private+"\n\n"+secrets, "\n\n")
+	}
+	if lines != "" && part != guidanceAll {
+		private = strings.TrimPrefix(private+"\n\n"+lines, "\n\n")
 	}
 	if private != "" {
 		out = append(out, private)

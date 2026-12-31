@@ -44,6 +44,10 @@ func (d *Daemon) checkText(ctx context.Context, a *v1.Agent) string {
 	if a.Repo == "" || a.Branch == "" {
 		return strings.Join(append(out, "no repo or branch recorded"), "\n")
 	}
+	if d.isGroupFolder(a.Repo) {
+		out = append(out, d.groupWork(ctx, d.store.Read(ctx), a)...)
+		out = append(out, "in the super project's own folder:")
+	}
 	tip, err := gitRO(ctx, a.Repo, "rev-parse", "--verify", "refs/heads/"+a.Branch)
 	if err != nil {
 		return strings.Join(append(out, "branch "+a.Branch+" does not exist (any more)"), "\n")

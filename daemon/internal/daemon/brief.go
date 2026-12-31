@@ -225,6 +225,11 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		mode, source := d.modeFor(r, run.Id, "")
 		out = append(out, fmt.Sprintf("mode: %s (%s)", mode, source))
 	}
+	if isRoot {
+		if line := d.membersBehind(ctx, r, agentDir(me)); line != "" {
+			out = append(out, line)
+		}
+	}
 	if isRoot { // the user's brakes: repos they merge or approve plans in, and what to ask before
 		out = append(out, d.autonomyBrief(r, run)...)
 		if me != nil && run != nil {

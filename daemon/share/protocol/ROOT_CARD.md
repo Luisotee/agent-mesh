@@ -46,6 +46,8 @@ You are this run's root; act on this card every turn. Rules: `PROTOCOL.md` (**re
 | New work mid-run, not urgent | "Holding work for a group" |
 | Asking the peers | "Peers" |
 | Repeating work, or starting a project | "Repeated runs and new projects" |
+| A repo with no `AGENTS.md`, or whose rules are due a look | "Getting a repo ready" |
+| Leading a super project | "Super projects" |
 | Finishing | "Root" step 11 |
 | User asks how to … | "How do I …" (`mesh protocol how-do-i`) |
 | Rules every agent follows | `PROTOCOL.md` |
