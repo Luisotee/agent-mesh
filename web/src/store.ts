@@ -329,6 +329,8 @@ function applyEvent(s: HostState, e: Event): HostState {
       }))
     case 'agentPhaseChanged':
       return withAgent(next, e.agentId, (a) => ({ ...a, phase: p.value.to }))
+    case 'agentWaitsChanged':
+      return withAgent(next, e.agentId, (a) => ({ ...a, waits: p.value.waits }))
     case 'agentStepChanged':
       return withAgent(next, e.agentId, (a) => ({ ...a, step: p.value.to }))
     case 'agentAtisChanged':

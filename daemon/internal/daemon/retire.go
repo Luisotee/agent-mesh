@@ -37,6 +37,14 @@ func (d *Daemon) retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error
 // retireAgentTx is retireTx; forWake keeps a non-collected ask pending when the agent is only parked at a usage limit
 // to be resumed at its reset (`retireLimited`).
 func (d *Daemon) retireAgentTx(tx *store.Tx, a *v1.Agent, reason string, forWake bool) (bool, error) {
+	if a.Waits != nil && !forWake { // retired or archived, so it is not brought back when there is room
+		if err := setWaitsTx(tx, a, nil); err != nil {
+			return false, err
+		}
+		if err := tx.PutAgent(a); err != nil {
+			return false, err
+		}
+	}
 	if stopped(a) {
 		// Already stopped, but a resume may be on its way (stored, not launched yet): retiring ends that too, or
 		// it would launch into a retired agent, or a closed run. One the daemon retired at a usage limit is marked to
@@ -483,6 +491,10 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		since := report.CreatedAt.AsTime()
 		if a.LastActivity != nil && a.LastActivity.AsTime().After(since) {
 			since = a.LastActivity.AsTime()
+		}
+		// A person's start waits for room: a worker that is through makes it now.
+		if !waiting && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && d.personWaits.Load() {
+			after = 0
 		}
 		if d.now().Sub(since) < after {
 			continue

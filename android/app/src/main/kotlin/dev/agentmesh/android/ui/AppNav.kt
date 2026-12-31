@@ -248,7 +248,15 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         newProject = { h -> openDraft(DraftSpec(h, DraftRole.Lead, newProject = true)) },
         newAgent = { h, repo, group -> openDraft(DraftSpec(h, DraftRole.Agent, repo = if (group.isEmpty()) repo else "", group = group)) },
         addAgent = { h, run -> openDraft(DraftSpec(h, DraftRole.Worker, runId = run)) },
-        openStart = { h, start -> openDraft(DraftSpec(h, DraftRole.Lead, start = start)) },
+        openStart = { h, start ->
+            val asked = runtimes[h]?.state?.value?.starts?.firstOrNull { it.id == start }
+            val role = when {
+                asked?.lead?.role == dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_WORKER -> DraftRole.Worker
+                asked?.lead?.plain == true -> DraftRole.Agent
+                else -> DraftRole.Lead
+            }
+            openDraft(DraftSpec(h, role, repo = asked?.place?.path.orEmpty(), runId = if (role == DraftRole.Worker) asked?.runId.orEmpty() else "", start = start))
+        },
         group = { h, ask -> grouping = h to ask },
         startOperator = { h, kind ->
             scope.launch {

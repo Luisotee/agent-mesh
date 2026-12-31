@@ -1474,4 +1474,23 @@ public interface AgentOrBuilder extends
    * @return The personAt.
    */
   com.google.protobuf.Timestamp getPersonAt();
+
+  /**
+   * <pre>
+   * A stopped agent that was asked to start again and waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+   * @return Whether the waits field is set.
+   */
+  boolean hasWaits();
+  /**
+   * <pre>
+   * A stopped agent that was asked to start again and waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+   * @return The waits.
+   */
+  dev.agentmesh.gen.agentmesh.v1.StartWait getWaits();
 }

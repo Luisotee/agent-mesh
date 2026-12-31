@@ -80,6 +80,7 @@ import dev.agentmesh.android.derive.startAtWork
 import dev.agentmesh.android.derive.setupOf
 import dev.agentmesh.android.derive.SetupStepName
 import dev.agentmesh.android.derive.startWords
+import dev.agentmesh.android.derive.waitWords
 import dev.agentmesh.android.derive.projectLaunch
 import dev.agentmesh.android.derive.withProjectLaunch
 import dev.agentmesh.android.net.toJson
@@ -113,6 +114,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     // The host makes the project and starts the lead by itself (`StartProject`); this follows it, also when opened again later.
     var startId by rememberSaveable { mutableStateOf(asked.start) }
     val start = state.starts.firstOrNull { it.id == startId }
+    var editedRun by rememberSaveable { mutableStateOf("") }
     val making = start != null && startAtWork(start)
     val choices = remember(state.settings.keys, state.daemon) { cliChoices(state.settings.keys, state.daemon) }
     val kinds = choices.map { it.kind }
@@ -160,11 +162,11 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     LaunchedEffect(start?.id, start?.state) {
         val s = start ?: return@LaunchedEffect
         when (s.state) {
-            ProjectStartState.PROJECT_START_STATE_DONE -> { prefs.unhide(projectKey(asked.hostId, s.place.path)); onStarted(s.agentId, null) }
+            ProjectStartState.PROJECT_START_STATE_DONE -> { if (s.place.path.isNotEmpty()) prefs.unhide(projectKey(asked.hostId, s.place.path)); onStarted(s.agentId, null) }
             ProjectStartState.PROJECT_START_STATE_FAILED -> {
                 error = s.error
                 // Opened again from the list: its message and its place are taken up where they were.
-                if (text.text.isBlank()) text.edit { append(s.lead.task) }
+                if (text.text.isBlank()) text.edit { append(s.lead.task.ifEmpty { s.lead.prompt }) }
                 if (!where.known && (where.ask == null || asked.newProject && where.ask == PlaceAsk())) where.pick(when (s.place.kind) {
                     PlaceKind.PLACE_KIND_REMOTE -> PlaceAsk(url = s.place.url, name = s.place.name)
                     PlaceKind.PLACE_KIND_NEW -> PlaceAsk(name = s.place.shownPath.ifEmpty { s.place.name }, github = s.github)
@@ -191,7 +193,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 // With no model named, a worker starts on the tier the host's automatic pick uses (it has no default model);
                 // a lead or a plain agent takes its chain's or the CLI's own.
                 val tier = if (spec.role == DraftRole.Worker && model.isBlank()) (clis ?: runtime.awaitApi().listModelChoices(role = "worker", repo = spec.repo).clisList).firstOrNull { it.kind == kind }?.default?.tier.orEmpty() else ""
-                val c = DraftChoice(kind, tier, model.trim(), effort, base.trim(), launch, language, host, account, mode, pace)
+                val c = DraftChoice(kind, tier, model.trim(), effort, base.trim(), launch, language, host, account, mode, pace, editedRun)
                 // One that failed is forgotten when it is tried again: its empty run goes with it.
                 if (start != null) runtime.endStart(start.id)
                 val place = where.found
@@ -201,11 +203,16 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 }
                 if (spec.repo.isNotEmpty()) prefs.unhide(projectKey(spec.hostId, spec.repo)) else if (spec.group.isNotEmpty()) prefs.unhide(projectKey(spec.hostId, "group:${spec.group}"))
                 val started = runtime.startDraft(spec, msg, c)
-                onStarted(started.agent.id, started.promptError?.let { t("The agent started, but its first message was not sent: {error}", "error" to it) })
+                editedRun = ""
+                val agent = started.agent
+                if (agent == null) { text.edit { replace(0, length, "") }; startId = started.waiting; return@launch }
+                onStarted(agent.id, started.promptError?.let { t("The agent started, but its first message was not sent: {error}", "error" to it) })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 error = say(e)
+                // The run taken up again may be what was refused: the next try makes its own.
+                editedRun = ""
             } finally {
                 sending = false
             }
@@ -233,7 +240,21 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
         }) {
             Column(Modifier.widthIn(max = ReadingWidth).fillMaxSize().imePadding().padding(horizontal = 12.dp).padding(bottom = 10.dp).testTag("draft"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 18.dp)) {
-                    if (making) MakingProject(start!!) { scope.launch { try { runtime.endStart(start.id); startId = "" } catch (e: CancellationException) { throw e } catch (e: Exception) { error = say(e) } } }
+                    fun end(edit: Boolean) {
+                        val s = start ?: return
+                        scope.launch {
+                            try {
+                                val said = s.lead.task.ifEmpty { s.lead.prompt }
+                                // Its run stays only for the files the message names.
+                                val keep = edit && ("[file: " in said || "[image: " in said)
+                                runtime.endStart(s.id, keepRun = keep)
+                                if (keep) editedRun = s.runId
+                                startId = ""
+                                if (edit) text.edit { if (length > 0) append("\n\n"); append(said) }
+                            } catch (e: CancellationException) { throw e } catch (e: Exception) { error = say(e) }
+                        }
+                    }
+                    if (making) MakingProject(start!!, onEdit = { end(true) }) { end(false) }
                     else {
                         if (asksProject) WhereField(runtime, where, known, !busy, reposOnly = spec.role == DraftRole.Agent)
                         if (spec.role == DraftRole.Lead && setup != null && setup.blocked) {
@@ -343,14 +364,26 @@ private fun RunModeChoice(runtime: HostRuntime, repo: String, mode: String, pace
 
 /** The project being made ready: how far it is, and the way out. */
 @Composable
-private fun MakingProject(s: ProjectStart, onCancel: () -> Unit) {
+private fun MakingProject(s: ProjectStart, onEdit: () -> Unit, onCancel: () -> Unit) {
+    val waiting = s.state == ProjectStartState.PROJECT_START_STATE_WAITING
+    val lead = s.lead.role == dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT && !s.lead.plain
     val shape = RoundedCornerShape(18.dp)
     Column(Modifier.fillMaxWidth().background(rail.field, shape).padding(start = 18.dp, end = 10.dp, top = 16.dp, bottom = 6.dp).testTag("project-making")) {
-        Text(s.place.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val title = if (!waiting) s.place.name else if (lead) t("Waiting to start the lead in {name}", "name" to s.place.name) else t("Waiting to start an agent in {name}", "name" to s.place.name)
+        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(startWords(s), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium)
-        if (s.detail.isNotEmpty()) Text(s.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (waiting) {
+            Text(if (lead) t("The lead starts by itself once there is room.") else t("The agent starts by itself once there is room."), style = MaterialTheme.typography.bodyMedium)
+            val numbers = waitWords(s.wait).second
+            if (numbers.isNotEmpty()) Text(numbers, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val said = s.lead.task.ifEmpty { s.lead.prompt }
+            if (said.isNotEmpty()) Text(said, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        } else if (s.detail.isNotEmpty()) Text(s.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val bar = Modifier.fillMaxWidth().padding(top = 14.dp, end = 8.dp)
         if (s.percent > 0) LinearProgressIndicator({ s.percent / 100f }, bar) else LinearProgressIndicator(bar)
-        TextButton(onCancel, Modifier.align(Alignment.End).testTag("project-cancel")) { Text(t("Cancel")) }
+        Row(Modifier.align(Alignment.End)) {
+            if (waiting) TextButton(onEdit, Modifier.testTag("project-edit")) { Text(t("Edit")) }
+            TextButton(onCancel, Modifier.testTag("project-cancel")) { Text(t("Cancel")) }
+        }
     }
 }

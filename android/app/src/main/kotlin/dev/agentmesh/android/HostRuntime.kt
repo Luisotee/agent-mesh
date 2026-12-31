@@ -370,8 +370,10 @@ class HostRuntime(
             while (true) {
                 val list = try { awaitApi().listProjectStarts() } catch (e: CancellationException) { throw e } catch (e: Exception) { log("couldn't read the project starts: ${e.message ?: e.javaClass.simpleName}"); null }
                 if (list != null) _state.update { it.copy(starts = list) }
-                if ((list ?: _state.value.starts).none(::startAtWork)) return@launch
-                delay(1_000)
+                val busy = (list ?: _state.value.starts).filter(::startAtWork)
+                if (busy.isEmpty()) return@launch
+                // One that only waits for room is looked at seldom.
+                delay(if (busy.all { it.state == dev.agentmesh.gen.agentmesh.v1.ProjectStartState.PROJECT_START_STATE_WAITING }) 4_000 else 1_000)
             }
         }
     }
@@ -405,8 +407,8 @@ class HostRuntime(
     }
 
     /** Cancels a project start or forgets a failed one; its empty run is stopped with it. */
-    suspend fun endStart(id: String) {
-        connectedApi().endProjectStart(id)
+    suspend fun endStart(id: String, keepRun: Boolean = false) {
+        connectedApi().endProjectStart(id, keepRun)
         _state.update { s -> s.copy(starts = s.starts.filter { it.id != id }) }
         followStarts()
     }
@@ -671,8 +673,9 @@ class HostRuntime(
         val plain = d.role == dev.agentmesh.android.derive.DraftRole.Agent
         val worker = d.role == dev.agentmesh.android.derive.DraftRole.Worker
         val kind = c.kind.ifEmpty { d.kind }
-        val run = if (worker) null else api.startRun(dev.agentmesh.android.derive.titleOf(msg), autoTitle = true)
-        val runId = if (worker) d.runId else run?.id.orEmpty()
+        // A start taken back to be edited keeps its run, where its files are.
+        val run = if (worker || c.run.isNotEmpty()) null else api.startRun(dev.agentmesh.android.derive.titleOf(msg), autoTitle = true)
+        val runId = if (worker) d.runId else run?.id ?: c.run
         var started = false
         try {
             if (run != null) prepareRun(api, run.id, c.copy(language = ""))
@@ -681,9 +684,17 @@ class HostRuntime(
             // A paired host resolves a bare name in its own repos.dir; our absolute path is this host's.
             val remote = worker && c.host.isNotEmpty()
             val repo = if (remote && d.repo.isNotEmpty()) dev.agentmesh.android.derive.repoName(d.repo) else d.repo
-            val agent = api.spawn(
-                dev.agentmesh.android.net.SpawnSpec(runId, repo, slug, role, kind, c.tier, c.model, c.effort, if (plain) "" else msg, "", plain, c.base, c.launch, d.group, if (worker) c.host else "", c.account),
-            ).agent.let { made ->
+            val spawned = api.spawn(
+                dev.agentmesh.android.net.SpawnSpec(runId, repo, slug, role, kind, c.tier, c.model, c.effort, if (plain) "" else msg, "", plain, c.base, c.launch, d.group, if (worker) c.host else "", c.account, prompt = if (plain) msg else ""),
+            )
+            // No room for it yet: the host keeps the message and starts it once there is.
+            if (spawned.hasStart()) {
+                val start = spawned.start
+                _state.update { s -> s.copy(starts = listOf(start) + s.starts.filter { it.id != start.id }) }
+                followStarts()
+                return dev.agentmesh.android.derive.DraftStart(null, waiting = start.id)
+            }
+            val agent = spawned.agent.let { made ->
                 // The chip's choice is stored with the agent once it exists; a refusal leaves the host's default, which the chip shows.
                 if (c.language.isEmpty()) made else runCatching { api.setLanguage(agent = made.id, language = c.language).agent }.getOrNull() ?: made
             }

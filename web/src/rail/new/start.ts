@@ -49,11 +49,13 @@ export interface Start {
   more: More
   mode: string
   pace: string
+  /** The run of a start taken back to be edited: its files are there. */
+  run?: string
 }
 
 export async function upload(host: HostRuntime, to: string, files: Tile[]): Promise<string[]> {
   const paths: string[] = []
-  for (const f of files) paths.push((await addAttachment(host.client, to, f.name, new Uint8Array(await f.file.arrayBuffer()))).path)
+  for (const f of files) paths.push(f.path ?? (await addAttachment(host.client, to, f.name, new Uint8Array(await f.file!.arrayBuffer()))).path)
   return paths
 }
 export const withFiles = (paths: string[], text: string) => [...paths.map(attachRef), text].filter(Boolean).join('\n')
@@ -72,20 +74,21 @@ const launchOf = ({ more, kind }: Start) => (more.launch?.kind === kind ? more.l
 /** Arguments chosen for a CLI, or a conversation with it, start the agent on it, also when the pick was the host's to make. */
 const kindOf = (s: Start) => s.pick.kind || (launchOf(s) || s.more.plain ? s.kind : '')
 
-/** Starts a lead, or the user's own agent. Answers with the agent, or with nothing when its project has to be made first (`starts.tsx` follows that). */
+/** Starts a lead, or the user's own agent. Answers with the agent, or with nothing when the host goes on by itself: its project has to be made first, or there is no room yet (`starts.tsx` follows that). */
 export async function startLead(app: AppModel, host: HostRuntime, where: Where, s: Start): Promise<Agent | undefined> {
   const { client } = host
   const project = 'project' in where ? where.project : undefined
-  const { run } = await startRun(client, titleOf(s.text || s.files[0]?.name || ''), s.more.plain ? undefined : runAutonomyOf(s.more.level, s.more.ask), true)
-  if (!run) throw new Error(t('the host started no run'))
+  const made = s.run ? undefined : (await startRun(client, titleOf(s.text || s.files[0]?.name || ''), s.more.plain ? undefined : runAutonomyOf(s.more.level, s.more.ask), true)).run
+  const runId = s.run ?? made?.id
+  if (!runId) throw new Error(t('the host started no run'))
   let agent: Agent | undefined
   try {
-    if (s.mode) await setMode(client, { runId: run.id }, s.mode)
-    if (s.pace) await setPace(client, { runId: run.id }, s.pace)
-    const task = withFiles(await upload(host, run.id, s.files), s.text)
+    if (s.mode) await setMode(client, { runId: runId }, s.mode)
+    if (s.pace) await setPace(client, { runId: runId }, s.pace)
+    const task = withFiles(await upload(host, runId, s.files), s.text)
     // What the last lead of a project started with is where its next one starts.
     const choice = { kind: s.pick.kind, model: s.pick.model, effort: s.pick.effort }
-    const lead = { runId: run.id, slug: s.more.plain ? s.kind : 'lead', role: AgentRole.ROOT, kind: kindOf(s), tier: '', model: s.pick.model, effort: s.pick.effort, account: s.pick.account, task: s.more.plain ? '' : task, plain: s.more.plain, base: s.more.base || undefined }
+    const lead = { runId: runId, slug: s.more.plain ? s.kind : 'lead', role: AgentRole.ROOT, kind: kindOf(s), tier: '', model: s.pick.model, effort: s.pick.effort, account: s.pick.account, task: s.more.plain ? '' : task, prompt: s.more.plain ? task : '', wait: true, plain: s.more.plain, base: s.more.base || undefined }
     if (!project) {
       const { place, firstCommit, name, github } = where as Exclude<Where, { project: Project }>
       const launch = launchOf(s)
@@ -94,13 +97,20 @@ export async function startLead(app: AppModel, host: HostRuntime, where: Where, 
       if (start) followStarts(host, start, { language: s.more.language, choice })
       return undefined
     }
-    const made = await spawnAgent(client, { ...lead, repo: project.group ? '' : project.repo, group: project.group, launch: launchOf(s) })
-    agent = made.agent
+    const spawned = await spawnAgent(client, { ...lead, repo: project.group ? '' : project.repo, group: project.group, launch: launchOf(s) })
+    if (spawned.start) {
+      followStarts(host, spawned.start, { language: s.more.language })
+      saveChoice(choiceKey(project), choice)
+      app.toggleHidden(project.hostId, hiddenKey(project), false)
+      await remember(host, project.repo, s).catch(() => {})
+      return undefined
+    }
+    agent = spawned.agent
     if (!agent) throw new Error(t('the host started no agent'))
     // A lead in the operator's own folder is the operator, which has a run: the one made here is empty.
-    if (agent.runId && agent.runId !== run.id) void stopRun(client, run.id).catch(() => {})
+    if (agent.runId && agent.runId !== runId) void stopRun(client, runId).catch(() => {})
     if (s.more.language) agent = await setLanguage(client, { agent: agent.id }, s.more.language).then((r) => r.agent ?? agent!, () => agent!)
-    keep(host, agent, run)
+    keep(host, agent, made)
     if (s.more.plain && task) await promptAgent(client, agent.id, task).catch((e: unknown) => app.notify(t('It started, but its first message was not sent: {error}', { error: refusal(e) }), 'error'))
     saveChoice(choiceKey(project), choice)
     app.toggleHidden(project.hostId, hiddenKey(project), false)
@@ -108,13 +118,14 @@ export async function startLead(app: AppModel, host: HostRuntime, where: Where, 
     return agent
   } catch (e) {
     // A run with no agent is nothing to keep.
-    if (!agent) await stopRun(client, run.id).catch(() => {})
+    if (!agent && made) await stopRun(client, runId).catch(() => {})
     throw e
   }
 }
 
 /** Adds an agent to a run. */
-export async function startWorker(host: HostRuntime, runId: string, repo: string, s: Start): Promise<Agent> {
+/** Answers with nothing when there is no room yet: the host starts it once there is. */
+export async function startWorker(host: HostRuntime, runId: string, repo: string, s: Start): Promise<Agent | undefined> {
   const { client } = host
   let kind = kindOf(s)
   let tier = ''
@@ -125,11 +136,17 @@ export async function startWorker(host: HostRuntime, runId: string, repo: string
     if (pick?.default) [kind, tier] = [pick.kind, pick.default.tier]
   }
   const task = withFiles(await upload(host, runId, s.files), s.text)
-  const { agent } = await spawnAgent(client, {
+  const { agent, start } = await spawnAgent(client, {
+    wait: true,
     runId, role: AgentRole.WORKER, slug: slugOf(s.text || s.files[0]?.name || '', 'worker'), kind, tier, model: s.pick.model, effort: s.pick.effort, account: s.pick.account, task,
     // Another computer looks a bare name up among its own repos: this path is ours.
     repo: s.more.host ? repoName(repo) : repo, host: s.more.host || undefined, base: s.more.base || undefined, launch: launchOf(s),
   })
+  if (start) {
+    followStarts(host, start, { language: s.more.language })
+    await remember(host, repo, s).catch(() => {})
+    return undefined
+  }
   if (!agent) throw new Error(t('the host started no agent'))
   if (s.more.language) await setLanguage(client, { agent: agent.id }, s.more.language).catch(() => {})
   keep(host, agent)

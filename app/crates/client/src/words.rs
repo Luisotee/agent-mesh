@@ -4,9 +4,24 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::lang;
 use crate::lists::{Exit, Stage, exit_of, is_alive, is_lead, is_standby_planner};
-use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, Message};
+use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, Message, StartWait, StartWaitKind};
 use crate::state::HostState;
 use crate::{en, t, tn};
+
+/// Why a start waits for room on its computer, and the numbers it waits on (empty where there are none).
+pub fn wait_words(wait: &StartWait) -> (String, String) {
+    let short = || t!("This computer is short of memory.").to_owned();
+    let gb = |mb: i64| format!("{:.1}", mb as f64 / 1024.);
+    match wait.kind() {
+        StartWaitKind::Pressure => (short(), t!("Memory pressure {now}%, starts below {limit}%", now = wait.pressure.round(), limit = wait.pressure_max.round())),
+        StartWaitKind::Memory => (short(), t!("{left} GB of memory left, starts at {need} GB", left = gb(wait.free_mb), need = gb(wait.need_mb))),
+        StartWaitKind::Agents => {
+            let numbers = if wait.cap > 0 { t!("{n} of {cap} agents are running, starts when one stops", n = wait.agents, cap = wait.cap) } else { String::new() };
+            (t!("This computer runs as many agents as it may.").to_owned(), numbers)
+        }
+        StartWaitKind::Model | StartWaitKind::Unspecified => (wait.text.clone(), String::new()),
+    }
+}
 
 /// A repo's folder name.
 pub fn repo_name(repo: &str) -> &str {

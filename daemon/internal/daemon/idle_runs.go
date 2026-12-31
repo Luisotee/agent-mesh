@@ -98,7 +98,7 @@ func (d *Daemon) runPending(r store.Reader, run *v1.Run) (busy, waiting bool) {
 		if led, err := ledRuns(r, a.Id); err != nil || len(led) > 0 && a.Id != run.LeadId {
 			return true, false // it leads another open run
 		}
-		if hasProcess(a) {
+		if hasProcess(a) || a.Waits != nil {
 			return true, false
 		}
 		qs, err := r.QueuedPrompts(a.Id)

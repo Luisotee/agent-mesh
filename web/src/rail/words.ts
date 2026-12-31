@@ -2,7 +2,7 @@ import { exitKind, isLead, isStandbyPlanner } from '@/derive'
 import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { AgentWaitKind, type AgentWait } from '@/gen/agentmesh/v1/mesh_pb'
 import { PermissionKind } from '@/gen/agentmesh/v1/mesh_pb'
-import { AgentPhase, AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
+import { AgentPhase, AgentRole, AgentState, type Agent, StartWaitKind, type StartWait } from '@/gen/agentmesh/v1/types_pb'
 import type { HostState } from '@/store'
 import type { ToolCall } from '@/transcript'
 import { isAlive, shortName, waitUntil, type Lead, type Lists } from './lists'
@@ -24,6 +24,16 @@ export function saidAt(ms: number): string {
   const [at, now] = [new Date(ms), new Date()]
   if (at.toDateString() === now.toDateString()) return clock(at)
   return `${day(at, at.getFullYear() !== now.getFullYear())}, ${clock(at)}`
+}
+
+/** Why a start waits for room on its computer, and the numbers it waits on (empty where there are none). */
+export function waitWords(w: StartWait): [string, string] {
+  const short = t('This computer is short of memory.')
+  const gb = (mb: bigint) => (Number(mb) / 1024).toFixed(1)
+  if (w.kind === StartWaitKind.PRESSURE) return [short, t('Memory pressure {now}%, starts below {limit}%', { now: Math.round(w.pressure), limit: Math.round(w.pressureMax) })]
+  if (w.kind === StartWaitKind.MEMORY) return [short, t('{left} GB of memory left, starts at {need} GB', { left: gb(w.freeMb), need: gb(w.needMb) })]
+  if (w.kind === StartWaitKind.AGENTS) return [t('This computer runs as many agents as it may.'), w.cap > 0 ? t('{n} of {cap} agents are running, starts when one stops', { n: w.agents, cap: w.cap }) : '']
+  return [w.text, '']
 }
 
 export function roleName(a: Agent): string {

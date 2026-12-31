@@ -45,10 +45,12 @@ data class DraftChoice(
     /** The run's own mode and pace; empty follows the project's, then the host's. */
     val mode: String = "",
     val pace: String = "",
+    /** The run of a waiting start taken back to be edited: a new lead or plain agent takes it up again. */
+    val run: String = "",
 )
 
 /** The agent a draft started, and why its first message did not go (a plain agent starts first and is then prompted: a refusal is told, not undone). */
-class DraftStart(val agent: dev.agentmesh.gen.agentmesh.v1.Agent, val promptError: String? = null)
+class DraftStart(val agent: dev.agentmesh.gen.agentmesh.v1.Agent?, val promptError: String? = null, /** The start the host keeps while there is no room, with no agent yet. */ val waiting: String = "")
 
 /** A run's title from a first message: its first line, cut short. */
 fun titleOf(text: String): String {

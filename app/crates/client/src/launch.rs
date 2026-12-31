@@ -10,7 +10,7 @@ use crate::error::{Code, Error, Result};
 use crate::host::Host;
 use crate::proto::{
     AddAttachmentRequest, Agent, AgentRole, CheckPlaceRequest, LaunchArgs, ListModelChoicesRequest, ProjectStart, PromptAgentRequest, Run, RunAutonomy, SetLanguageRequest, SetModeRequest,
-    SpawnAgentRequest, StartProjectRequest, StartRunRequest, StopRunRequest,
+    SpawnAgentRequest, SpawnAgentResponse, StartProjectRequest, StartRunRequest, StopRunRequest,
 };
 use crate::rpc::Call;
 use crate::words::repo_name;
@@ -55,6 +55,8 @@ pub struct NewAgent {
     pub host: String,
     /// What a new lead may do by itself, for its run alone; `None` leaves it to the host's settings.
     pub autonomy: Option<RunAutonomy>,
+    /// The run of a waiting start taken back to be edited: a new lead takes it up again.
+    pub run: Option<String>,
 }
 
 /// A place that is no project of the host yet, as `check_place` answered for it: one of a folder, a URL to clone or a new
@@ -78,6 +80,15 @@ pub struct NewPlace {
     pub expected_path: String,
 }
 
+/// What a start came to.
+#[derive(Clone, Debug)]
+pub enum Spawned {
+    Running(Box<Started>),
+    /// The computer has no room for it yet: the host keeps the message and starts it once it has
+    /// (`list_project_starts` follows it).
+    Waiting(Box<ProjectStart>),
+}
+
 /// An agent that was started, and what of it did not go as asked.
 #[derive(Clone, Debug)]
 pub struct Started {
@@ -87,13 +98,14 @@ pub struct Started {
 }
 
 impl Host {
-    /// Starts an agent and gives it its first message. After an error nothing is left running.
-    pub fn start(&self, new: NewAgent) -> Call<Started> {
+    /// Starts an agent and gives it its first message, or has the host keep both until it has room. After an error
+    /// nothing is left running.
+    pub fn start(&self, new: NewAgent) -> Call<Spawned> {
         let host = self.clone();
         Call::spawn(self.runtime(), async move { host.start_now(new).await })
     }
 
-    async fn start_now(&self, new: NewAgent) -> Result<Started> {
+    async fn start_now(&self, new: NewAgent) -> Result<Spawned> {
         let api = self.api();
         let typed = new.text.trim();
         if typed.is_empty() && new.files.is_empty() {
@@ -105,11 +117,12 @@ impl Host {
         }
         let run = match &new.role {
             NewRole::Worker { .. } => None,
+            _ if new.run.is_some() => None,
             _ => Some(self.start_run_of(&new).await?),
         };
         let into = match &new.role {
             NewRole::Worker { run } => run.clone(),
-            _ => run.as_ref().map(|r| r.id.clone()).unwrap_or_default(),
+            _ => run.as_ref().map(|r| r.id.clone()).or_else(|| new.run.clone()).unwrap_or_default(),
         };
         let paths = match self.upload_all(&into, &new.files).await {
             Ok(paths) => paths,
@@ -122,8 +135,19 @@ impl Host {
         };
         let text = with_attachments(&paths, typed);
         let text = text.as_str();
-        let agent = match self.spawn(&new, text, run.as_ref().map(|r| r.id.clone())).await {
-            Ok(agent) => agent,
+        let answer = self.spawn(&new, text, Some(into.clone())).await.and_then(|r| match (r.agent, r.start) {
+            (Some(agent), _) => Ok(Ok(agent)),
+            (None, Some(start)) => Ok(Err(start)),
+            (None, None) => Err(Error::internal(t!("the host started no agent"))),
+        });
+        let agent = match answer {
+            Ok(Ok(agent)) => agent,
+            Ok(Err(start)) => {
+                if let Some(run) = run {
+                    self.update(move |s| s.put_run(Some(&run)));
+                }
+                return Ok(Spawned::Waiting(Box::new(start)));
+            }
             Err(e) => {
                 // A run without an agent is nothing to keep: a refused start must not leave one behind for each try.
                 if let Some(run) = run {
@@ -150,7 +174,7 @@ impl Host {
             NewRole::Plain => api.prompt_agent(PromptAgentRequest { agent: agent.id.clone(), text: text.to_owned(), ..Default::default() }).await.err().map(|e| e.message),
             _ => None,
         };
-        Ok(Started { agent, unsent })
+        Ok(Spawned::Running(Box::new(Started { agent, unsent })))
     }
 
     /// Starts a lead in a place that is no project yet. The host does the work, for as long as a clone takes, whether or
@@ -232,13 +256,13 @@ impl Host {
         Ok(paths)
     }
 
-    async fn spawn(&self, new: &NewAgent, text: &str, run: Option<String>) -> Result<Agent> {
+    async fn spawn(&self, new: &NewAgent, text: &str, run: Option<String>) -> Result<SpawnAgentResponse> {
         let mut request = SpawnAgentRequest { repo: new.repo.clone(), group: new.group.clone(), ..root_request(new, text, run.unwrap_or_default()) };
         match &new.role {
             NewRole::Lead => request.slug = "lead".into(),
             NewRole::Plain => {
                 request.slug.clone_from(&new.kind);
-                request.task.clear();
+                request.prompt = std::mem::take(&mut request.task);
                 request.plain = true;
             }
             NewRole::Worker { run } => {
@@ -268,7 +292,7 @@ impl Host {
                 }
             }
         }
-        self.api().spawn_agent(request).await?.agent.ok_or_else(|| Error::internal(t!("the host started no agent")))
+        self.api().spawn_agent(request).await
     }
 }
 
@@ -276,6 +300,7 @@ impl Host {
 fn root_request(new: &NewAgent, text: &str, run: String) -> SpawnAgentRequest {
     SpawnAgentRequest {
         role: AgentRole::Root.into(),
+        wait: true,
         kind: new.kind.clone(),
         model: new.model.clone(),
         effort: new.effort.clone(),

@@ -149,4 +149,23 @@ public interface ProjectStartOrBuilder extends
    * @return The github.
    */
   boolean getGithub();
+
+  /**
+   * <pre>
+   * What a WAITING start waits for, with its live numbers.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+   * @return Whether the wait field is set.
+   */
+  boolean hasWait();
+  /**
+   * <pre>
+   * What a WAITING start waits for, with its live numbers.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+   * @return The wait.
+   */
+  dev.agentmesh.gen.agentmesh.v1.StartWait getWait();
 }
