@@ -141,6 +141,7 @@ impl Shell {
             launch,
             autonomy: more.level.autonomy(more.ask.clone()),
             host: more.host.clone(),
+            run: self.edited.as_ref().filter(|(of, _)| worker.is_none() && *of == host).map(|(_, run)| run.clone()),
             ..Default::default()
         };
         let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else {
@@ -158,6 +159,9 @@ impl Shell {
             let _ = this.update_in(cx, |this, window, cx| match answer {
                 Ok(Spawned::Waiting(start)) => {
                     this.starting.remove(&draft_key);
+                    if worker.is_none() {
+                        this.edited = None;
+                    }
                     taken(&input, &text, window, cx);
                     this.used_more(&more_key);
                     if worker.is_none() && (!draft.mode.is_empty() || !draft.pace.is_empty()) {
@@ -169,6 +173,9 @@ impl Shell {
                 }
                 Ok(Spawned::Running(started)) => {
                     this.starting.remove(&draft_key);
+                    if worker.is_none() {
+                        this.edited = None;
+                    }
                     taken(&input, &text, window, cx);
                     if let Some(unsent) = started.unsent {
                         input.update(cx, |input, cx| input.set_value(unsent, window, cx));

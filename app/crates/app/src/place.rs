@@ -578,6 +578,7 @@ impl Shell {
             let draft = if worker { &mut this.picker.worker } else { &mut this.picker.draft };
             (draft.kind, draft.model, draft.effort, draft.account) = (lead.kind, lead.model, lead.effort, lead.account);
             if !worker {
+                this.edited = Some((host.id().to_owned(), start.run_id.clone()));
                 this.nav.host = Some(host.id().to_owned());
                 this.nav.project = Some(if lead.group.is_empty() { format!("{}:{}", host.id(), place.path) } else { format!("{}:group:{}", host.id(), lead.group) });
                 this.whereto.pick = None;

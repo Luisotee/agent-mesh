@@ -55,6 +55,8 @@ pub struct NewAgent {
     pub host: String,
     /// What a new lead may do by itself, for its run alone; `None` leaves it to the host's settings.
     pub autonomy: Option<RunAutonomy>,
+    /// The run of a waiting start taken back to be edited: a new lead takes it up again.
+    pub run: Option<String>,
 }
 
 /// A place that is no project of the host yet, as `check_place` answered for it: one of a folder, a URL to clone or a new
@@ -115,11 +117,12 @@ impl Host {
         }
         let run = match &new.role {
             NewRole::Worker { .. } => None,
+            _ if new.run.is_some() => None,
             _ => Some(self.start_run_of(&new).await?),
         };
         let into = match &new.role {
             NewRole::Worker { run } => run.clone(),
-            _ => run.as_ref().map(|r| r.id.clone()).unwrap_or_default(),
+            _ => run.as_ref().map(|r| r.id.clone()).or_else(|| new.run.clone()).unwrap_or_default(),
         };
         let paths = match self.upload_all(&into, &new.files).await {
             Ok(paths) => paths,
@@ -132,7 +135,7 @@ impl Host {
         };
         let text = with_attachments(&paths, typed);
         let text = text.as_str();
-        let answer = self.spawn(&new, text, run.as_ref().map(|r| r.id.clone())).await.and_then(|r| match (r.agent, r.start) {
+        let answer = self.spawn(&new, text, Some(into.clone())).await.and_then(|r| match (r.agent, r.start) {
             (Some(agent), _) => Ok(Ok(agent)),
             (None, Some(start)) => Ok(Err(start)),
             (None, None) => Err(Error::internal(t!("the host started no agent"))),
