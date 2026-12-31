@@ -479,6 +479,12 @@ func (d *Daemon) endCompaction(ctx context.Context, a *v1.Agent, pc *v1.PendingC
 		if outcome == "" {
 			return nil
 		}
+		if outcome == "done" && via == "headless" {
+			// No session of the agent saw it: the reopened one is told (reminder.go).
+			if err := noteCompactionTx(tx, cur.Id); err != nil {
+				return err
+			}
+		}
 		_, err = tx.AppendEvent(&v1.Event{RunId: cur.RunId, AgentId: cur.Id, Payload: &v1.Event_AgentCompacted{
 			AgentCompacted: &v1.AgentCompacted{Why: pc.Why, Via: via, TokensBefore: before, TokensAfter: after, Outcome: outcome}}})
 		return err

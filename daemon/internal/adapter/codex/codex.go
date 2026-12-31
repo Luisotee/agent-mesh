@@ -37,7 +37,7 @@ var hookEvents = []struct {
 	name    string
 	matcher string
 }{
-	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", ".*"}, {"PostToolUse", ".*"}, {"PermissionRequest", ".*"}, {"Stop", ""}, {"PostModelRequest", ""}, {"Notification", ""}, {"PreCompact", ""}, {"SessionEnd", ""},
+	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", ".*"}, {"PostToolUse", ".*"}, {"PermissionRequest", ".*"}, {"Stop", ""}, {"PostModelRequest", ""}, {"Notification", ""}, {"PreCompact", ""}, {"PostCompact", ""}, {"SessionEnd", ""},
 }
 
 // GuidanceTimeout bounds a guidance hook, as Claude's (the daemon gives the home host 8 s to answer).
@@ -70,8 +70,10 @@ func HooksJSON(hookArgv []string) ([]byte, error) {
 		}
 		entries := []map[string]any{{"type": "command", "command": cmd, "timeout": timeout}}
 		if ev.name == "SessionStart" {
+			// Codex cuts a hook's context at 2,500 tokens to a preview and a file path: 0 gives the model all of it.
+			entries[0]["additionalContextLimit"] = 0
 			if g := guidanceCmd(hookArgv); g != "" {
-				entries = append(entries, map[string]any{"type": "command", "command": g, "timeout": GuidanceTimeout})
+				entries = append(entries, map[string]any{"type": "command", "command": g, "timeout": GuidanceTimeout, "additionalContextLimit": 0})
 			}
 		}
 		group := map[string]any{"hooks": entries}
@@ -313,6 +315,9 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 		}
 	case "PreCompact":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Compacting{Compacting: &adapterv1.Compacting{}}})
+	case "PostCompact": // the turn goes on, or the agent is idle again: SessionStart (compact) may come only with its next turn
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_SessionStarted{SessionStarted: &adapterv1.SessionStarted{
+			SessionId: p.id(), Source: "compact"}}})
 	case "Stop":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: p.Model}}})
 	case "SessionEnd":
