@@ -49,6 +49,10 @@ What the user has (read-only, unasked; missing file no error):
 
 **Phone/other computer** `mesh pair --direct-url https://<address>:<port>` one-time link (chat it; works once/ten minutes; app "Phone" QR same). Reachable needed: no `tls` → ask listen (`AGENT_MESH_LISTEN=<address>:9443` drop-in `~/.config/systemd/user/agent-mesh.service.d/listen.conf`, `systemctl --user daemon-reload`, user Restart in app — in-chat restart ends chat), after saying what you'll write. Settings/files per-host: paired device sees this host's; other host own setup.
 
+## Setup what changed
+
+**What changed** in a release: its notes are `notes/<version>.md` in the share folder beside these protocol files (`~/.local/lib/agent-mesh/share/notes/` on Linux, `%LOCALAPPDATA%\agent-mesh\lib\share\notes\` on Windows), else the release page link the question gives (`https://github.com/Luisotee/agent-mesh/releases/tag/v<version>`). Read that version's notes, then `mesh settings` and `mesh hello` (CLIs installed and signed in) to compare with what is in force on this host. Answer in a line or two: what changed that matters for this setup, and which new or changed settings are worth a look (`mesh settings --prefix <key>`). Never change a setting unless the user asks, then by the rules of `SETUP.md`.
+
 ## Setup bug reports
 
 **Bug reports** **off till on** (`bugs.report`) — ask briefly (only fixes agent-mesh bugs). Agent hitting agent-mesh bug searches public issues, comments/files under user's `gh` login (≤15 issues, ≤40 comments/day each); same switch features (`mesh feature request`, `enhancement` label, own limits/redaction); no `gh` login nothing sent. Anonymised fixed template (behaviour only, never code/task/conversation; secrets/home/user/host/repo/agent names/addresses/URLs stripped). Redaction heuristic not promise — say so; `mesh bug report --dry-run`, `mesh feature request --dry-run` show exact text. Yes `mesh set --key bugs.report --value true`; no: off, silent (later settings screen). Ask once.

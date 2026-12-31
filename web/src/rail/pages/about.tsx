@@ -1,9 +1,10 @@
-import { BookOpen, Download, ExternalLink, FileText, Globe, House, MessageCircle, Server, Waypoints } from 'lucide-react'
+import { BookOpen, Download, ExternalLink, FileText, Globe, House, MessageCircle, Server, Sparkles, Waypoints, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { updateDaemon } from '@/actions'
 import { useApp, useAppState, useHostState } from '@/context'
 import type { HostRuntime } from '@/model'
 import { ask } from '../ask'
+import { go } from '../router'
 import { InstallRow } from './install'
 import { Btn, Column, Group, Page, Row, Section, Tag, useReadOnly } from './kit'
 import { en, t, tr } from '@/lang'
@@ -12,7 +13,10 @@ import { en, t, tr } from '@/lang'
 declare const __BUILD__: string
 
 const REPO = 'https://github.com/Luisotee/agent-mesh'
-const LINKS = [[en('Documentation'), `${REPO}/blob/main/docs/README.md`, BookOpen], [en('Release notes'), `${REPO}/releases`, FileText], [en('Report a problem'), `${REPO}/issues`, MessageCircle], [en('Source code'), REPO, Globe]] as const
+/** The release's page on GitHub, where its notes and files are. */
+const releaseUrl = (version: string) => `${REPO}/releases/tag/v${version}`
+// The release notes row opens the notes built into the page (`pages/news.tsx`); `null` is not an outside link.
+const LINKS: readonly (readonly [string, string | null, LucideIcon])[] = [[en('Documentation'), `${REPO}/blob/main/docs/README.md`, BookOpen], [en('Release notes'), null, FileText], [en('Report a problem'), `${REPO}/issues`, MessageCircle], [en('Source code'), REPO, Globe]]
 
 /** Brings a computer to a newer version; the agents on it keep running. */
 export const askUpdate = (host: HostRuntime, version: string, onStarted?: () => void) => ask({
@@ -38,7 +42,9 @@ export function AboutPage() {
           </Group>
         </Section>
         <Section name={t('Hosts')} count={hosts.length}><Group>{hosts.map((h) => <HostRow key={h.info.id} host={h} />)}</Group></Section>
-        <Section name={t('More')}><Group>{LINKS.map(([name, url, icon]) => <Row key={name} icon={icon} name={<a href={url} target="_blank" rel="noreferrer" className="hover:underline">{tr(name)}</a>} actions={<ExternalLink aria-hidden className="mr-2 size-4 text-muted-foreground" />} />)}</Group></Section>
+        <Section name={t('More')}><Group>{LINKS.map(([name, url, icon]) => url === null
+          ? <Row key={name} icon={icon} name={<button type="button" onClick={() => go({ at: 'page', page: 'news' })} className="cursor-pointer hover:underline">{tr(name)}</button>} actions={<Sparkles aria-hidden className="mr-2 size-4 text-muted-foreground" />} />
+          : <Row key={name} icon={icon} name={<a href={url} target="_blank" rel="noreferrer" className="hover:underline">{tr(name)}</a>} actions={<ExternalLink aria-hidden className="mr-2 size-4 text-muted-foreground" />} />)}</Group></Section>
       </Column>
     </Page>
   )
@@ -56,7 +62,7 @@ function HostRow({ host }: { host: HostRuntime }) {
       icon={Server} name={host.info.name} chips={running && <Tag>{running}</Tag>}
       lines={[at ? t('Updating to {version}', { version: to }) : conn === 'connecting' ? t('Connecting') : conn !== 'ready' ? '' : latest ? t('{version} is out', { version: latest }) : t('Up to date')]}
       wrong={!at && conn !== 'ready' && conn !== 'connecting' ? t('Can’t be reached') : undefined}
-      actions={!at && latest && conn === 'ready' && !readOnly && <Btn icon={Download} onClick={() => askUpdate(host, latest, () => setTo(latest))}>{t('Update')}</Btn>}
+      actions={<>{latest && conn === 'ready' && !at && <a href={releaseUrl(latest)} target="_blank" rel="noreferrer" aria-label={t('Release notes')} className="grid size-[34px] place-items-center rounded-[10px] text-muted-foreground hover:bg-soft hover:text-foreground coarse:size-11"><FileText aria-hidden className="size-[17px]" /></a>}{!at && latest && conn === 'ready' && !readOnly && <Btn icon={Download} onClick={() => askUpdate(host, latest, () => setTo(latest))}>{t('Update')}</Btn>}</>}
     />
   )
 }

@@ -1,16 +1,15 @@
 //! This app and each host: their versions, and bringing them up to date.
 
-use crate::parts::Tip as _;
 use crate::toast::Toast;
 use crate::toast::Toasting as _;
 use std::time::{Duration, Instant};
 
 use agent_mesh_client::proto::UpdateDaemonRequest;
 use agent_mesh_client::state::Connection;
-use agent_mesh_client::{Client, Host};
+use agent_mesh_client::{Client, Host, release_url};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex};
+use gpui_kit::component::{Sizable as _, WindowExt as _};
 use gpui_kit::*;
 
 use super::kit::{self, Row};
@@ -23,7 +22,7 @@ use agent_mesh_client::{en, lang, t};
 const REPO: &str = "https://github.com/Luisotee/agent-mesh"; // lang:ok: repository URL
 const LINKS: [(&str, &str, IconName); 4] = [
     (en!("Documentation"), "https://github.com/Luisotee/agent-mesh/blob/main/docs/README.md", IconName::BookOpen),
-    (en!("Release notes"), "https://github.com/Luisotee/agent-mesh/releases", IconName::FileText),
+    (en!("Release notes"), "", IconName::FileText),
     (en!("Report a problem"), "https://github.com/Luisotee/agent-mesh/issues", IconName::MessageCircle),
     (en!("Source code"), REPO, IconName::Globe),
 ];
@@ -53,33 +52,8 @@ pub fn follow_updates(client: &Client, cx: &mut Context<Shell>) {
     .detach();
 }
 
-impl Shell {
-    /// The title bar's word of an update, of this app or of a host, that was not put off.
-    pub(crate) fn render_update(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let updates = self.client.updates();
-        let app = updates.borrow().newer.as_ref().map(|r| r.version.clone());
-        let version = app.or_else(|| self.hosts.iter().find_map(|s| newer(&s.host)))?;
-        if self.client.store().get::<String>(LATER).is_some_and(|later| later == version) {
-            return None;
-        }
-        let rail = Rail::of(cx);
-        Some(
-            parts::plain("update", 10., Some(rail.soft), cx)
-                .flex_none()
-                .accessibility_label(SharedString::from(t!("Update to {version}", version = version)))
-                .tip(SharedString::from(t!("agent-mesh {version} is out", version = version)))
-                .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::About, window, cx)))
-                .child(h_flex().h(px(34.)).px(px(11.)).gap(px(7.)).items_center().text_size(px(14.)).child(parts::icon(IconName::Download, 16.).text_color(rail.done)).child(t!("Update")))
-                .into_any_element(),
-        )
-    }
-}
-
 /// An update that is not there after this long failed on the host: it is offered again.
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
-
-/// The version whose word in the title bar was put off.
-const LATER: &str = "update-later";
 
 impl View {
     pub fn new(ctx: Ctx, _: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -93,25 +67,48 @@ impl View {
         let mut row = Row::with(parts::icon(IconName::Waypoints, 20.).text_color(rail.fg).into_any_element(), "agent-mesh").chip(kit::chip(crate::VERSION, cx)); // lang:ok: product name
         let client = self.ctx.client.clone();
         let check = |cx: &App| kit::button("check", t!("Check for updates"), None, cx).on_click(move |_, _, _| client.check_for_updates());
-        row = match &state.newer {
-            Some(release) if state.ready => row
-                .line(t!("{version} is ready and installs when the app quits", version = release.version))
-                .action(kit::main_button("quit-install", t!("Quit and install"), None, cx).on_click(|_, _, cx| cx.quit())),
-            Some(release) => {
-                let url = release.url.clone();
-                row.line(t!("{version} is out", version = release.version)).action(kit::main_button("download", t!("Download"), Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| {
-                    if agent_mesh_client::is_web_link(&url) {
-                        cx.open_url(&url);
-                    }
-                }))
-            }
-            None if state.checking => row.line(t!("Checking for updates")).action(Spinner::new().small()),
-            None => match &state.error {
-                Some(why) => row.wrong(why.clone()).action(check(cx)),
-                None if state.enabled => row.line(t!("Up to date")).action(check(cx)),
-                None => row.line(t!("This copy does not look for updates")),
-            },
+        let restart = self.ctx.client.clone();
+        let restart_button = move |id, label: &'static str, cx: &App| {
+            let client = restart.clone();
+            kit::main_button(id, label, None, cx).on_click(move |_, _, cx| {
+                client.restart();
+                cx.quit();
+            })
         };
+        row = if state.replaced {
+            row.line(t!("A new version is installed")).action(restart_button("restart", t!("Restart"), cx))
+        } else {
+            match &state.newer {
+                Some(release) if state.ready => {
+                    let notes_url = release.url.clone();
+                    row.line(t!("{version} is ready: it installs when the app quits, or restart now to open it", version = release.version))
+                        .action(kit::icon_button("app-notes", IconName::ExternalLink, t!("Release notes"), cx).on_click(move |_, _, cx| cx.open_url(&notes_url)))
+                        .action(restart_button("restart-update", t!("Restart to update"), cx))
+                }
+                Some(release) => {
+                    let (notes_url, url) = (release.url.clone(), release.url.clone());
+                    row.line(t!("{version} is out", version = release.version))
+                        .action(kit::icon_button("app-notes", IconName::ExternalLink, t!("Release notes"), cx).on_click(move |_, _, cx| cx.open_url(&notes_url)))
+                        .action(kit::main_button("download", t!("Download"), Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| {
+                            if agent_mesh_client::is_web_link(&url) {
+                                cx.open_url(&url);
+                            }
+                        }))
+                }
+                None if state.checking => row.line(t!("Checking for updates")).action(Spinner::new().small()),
+                None => match &state.error {
+                    Some(why) => row.wrong(why.clone()).action(check(cx)),
+                    None if state.enabled => row.line(t!("Up to date")).action(check(cx)),
+                    None => row.line(t!("This copy does not look for updates")),
+                },
+            }
+        };
+        if let Some(version) = &state.failed {
+            let url = release_url(version);
+            row = row
+                .wrong(t!("The update to {version} did not install", version = version))
+                .action(kit::button("failed-download", t!("Download"), Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| cx.open_url(&url)));
+        }
         row.build(cx)
     }
 
@@ -155,7 +152,10 @@ impl View {
         row = match (&state.connection, newer(host)) {
             (Connection::Ready, Some(version)) => {
                 let (h, v) = (host.clone(), version.clone());
-                let row = row.line(t!("{version} is out", version = version));
+                let url = release_url(&version);
+                let row = row
+                    .line(t!("{version} is out", version = version))
+                    .action(kit::icon_button(("notes", i), IconName::ExternalLink, t!("Release notes"), cx).on_click(move |_, _, cx| cx.open_url(&url)));
                 if kit::read_only(&Ctx { host: Some(host.clone()), ..self.ctx.clone() }) {
                     row
                 } else {
@@ -178,20 +178,18 @@ impl Render for View {
             let rows = hosts.iter().enumerate().map(|(i, h)| self.host(i, h, cx)).collect();
             parts.push(kit::section(t!("Hosts"), Some(hosts.len()), None, rows, cx));
         }
-        let version = self.ctx.client.updates().borrow().newer.as_ref().map(|r| r.version.clone()).or_else(|| hosts.iter().find_map(newer));
-        if let Some(version) = version.filter(|v| self.ctx.client.store().get::<String>(LATER).as_ref() != Some(v)) {
-            let (client, shell) = (self.ctx.client.clone(), self.ctx.shell.clone());
-            parts.push(
-                h_flex()
-                    .child(kit::button("later", t!("Don't remind me of {version}", version = version), None, cx).on_click(move |_, _, cx| {
-                        client.store().set(LATER, &version);
-                        let _ = shell.update(cx, |_, cx| cx.notify());
-                    }))
-                    .into_any_element(),
-            );
-        }
+        let shell = self.ctx.shell.clone();
         let links = LINKS.map(|(name, url, icon)| {
             let label = lang::tr(name);
+            if url.is_empty() {
+                // The release notes open in the app, from the notes it carries.
+                let shell = shell.clone();
+                return Row::new(icon, label.as_ref(), cx)
+                    .action(kit::icon_button(name, IconName::ArrowRight, t!("Open {name}", name = label), cx).on_click(move |_, window, cx| {
+                        let _ = shell.update(cx, |shell, cx| shell.open_screen(Screen::News, window, cx));
+                    }))
+                    .build(cx);
+            }
             Row::new(icon, label.as_ref(), cx).action(kit::icon_button(name, IconName::ExternalLink, t!("Open {name}", name = label), cx).on_click(move |_, _, cx| cx.open_url(url))).build(cx)
         });
         parts.push(kit::section(t!("More"), None, None, links.into(), cx));

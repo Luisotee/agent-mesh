@@ -8,6 +8,7 @@ const GuidancePage = lazy(() => import('./guidance').then((m) => ({ default: m.G
 const DetailsPage = lazy(() => import('./details').then((m) => ({ default: m.DetailsPage })))
 const EarlierPage = lazy(() => import('./earlier').then((m) => ({ default: m.EarlierPage })))
 const HostsPage = lazy(() => import('./hosts').then((m) => ({ default: m.HostsPage })))
+const NewsPage = lazy(() => import('./news').then((m) => ({ default: m.NewsPage })))
 const KnowledgePage = lazy(() => import('./knowledge').then((m) => ({ default: m.KnowledgePage })))
 const PluginsPage = lazy(() => import('./plugins').then((m) => ({ default: m.PluginsPage })))
 const ProjectSettingsPage = lazy(() => import('./project').then((m) => ({ default: m.ProjectSettingsPage })))
@@ -37,6 +38,7 @@ export function PageAt({ page, sub }: { page: string; sub?: string }): ReactNode
       case 'details': return <DetailsPage sub={sub} />
       case 'recording': return <RecordingPage />
       case 'about': return <AboutPage />
+      case 'news': return <NewsPage />
       default: return null
     }
   }, [page, sub])

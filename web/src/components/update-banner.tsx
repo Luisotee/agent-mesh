@@ -53,6 +53,7 @@ export function UpdateBanner({ host }: { host: HostRuntime }) {
       <span className="min-w-0 flex-1 truncate">
         {error || note || t('agent-mesh {latest} is available (this host runs {version}).', { latest, version })}
       </span>
+      <a href={`https://github.com/Luisotee/agent-mesh/releases/tag/v${latest}`} target="_blank" rel="noreferrer" className="shrink-0 text-foreground underline underline-offset-2">{t('Release notes')}</a>
       <Button size="sm" variant="outline" disabled={busy || !!note} onClick={() => void go()}>
         {busy ? t('Starting…') : t('Update now')}
       </Button>

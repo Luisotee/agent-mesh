@@ -253,7 +253,7 @@ Section
     ${EndIf}
   ${EndIf}
 
-  ; "Restart to update" in the Electron app asks for the new one to be opened.
+  ; "Restart to update" in the app (and Electron's updater) asks for the new one to be opened.
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "--force-run" $1
@@ -261,6 +261,18 @@ Section
     Exec '"$INSTDIR\agent-mesh.exe"'
   ${EndIf}
 SectionEnd
+
+; A silent install that fails (a file held, an older app still running): "Restart to update" opens the app that is still
+; there, so the person is not left without it. An ordinary quit stays closed, as asked.
+Function .onInstFailed
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "--force-run" $1
+  ${IfNot} ${Errors}
+  ${AndIf} ${FileExists} "$INSTDIR\agent-mesh.exe"
+    Exec '"$INSTDIR\agent-mesh.exe"'
+  ${EndIf}
+FunctionEnd
 
 Section Uninstall
   !insertmacro WaitFor "$INSTDIR\agent-mesh.exe"

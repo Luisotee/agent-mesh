@@ -10,6 +10,7 @@ use crate::parts;
 use crate::phone;
 use crate::shell::{HostSlot, Page, Shell};
 use crate::theme::Rail;
+use agent_mesh_client::notes;
 use agent_mesh_client::state::Connection;
 use agent_mesh_client::t;
 
@@ -34,7 +35,8 @@ impl Shell {
                 .child(div().ml(px(8.)).font_weight(FontWeight::BOLD).child("agent-mesh"))
                 .child(div().flex_1().min_w_0().flex().justify_center().overflow_hidden().child(in_bar(self.render_limits(window, cx)).flex_shrink(1.).min_w_0().overflow_hidden()))
                 .child(in_bar(self.recording.clone()))
-                .children(self.render_update(cx).map(in_bar))
+                .children(self.render_restart(cx).map(in_bar))
+                .children(self.render_news(cx).map(in_bar))
                 .child(in_bar(
                     parts::plain("search", 10., None, cx)
                         .on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx)))
@@ -85,6 +87,46 @@ impl Shell {
                         .child(parts::icon(IconName::Smartphone, 17.))
                         .child(t!("Phone")),
                 )
+                .into_any_element(),
+        )
+    }
+
+    /// "What's new": what changed since the version last used here, for a look before it goes (opened, or after three
+    /// days). About's "Release notes" row opens the same page.
+    pub(crate) fn render_news(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let cycle = self.client.notes()?;
+        if !cycle.button(notes::now()) {
+            return None;
+        }
+        let rail = Rail::of(cx);
+        Some(
+            parts::plain("whats-new", 10., Some(rail.soft), cx)
+                .flex_none()
+                .accessibility_label(SharedString::from(t!("What's new")))
+                .tip(SharedString::from(t!("What's new")))
+                .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::News, window, cx)))
+                .child(h_flex().h(px(34.)).px(px(11.)).gap(px(7.)).items_center().text_size(px(14.)).child(parts::icon(IconName::Sparkles, 16.).text_color(rail.done)).child(t!("What's new")))
+                .into_any_element(),
+        )
+    }
+
+    /// A deb whose program file was replaced under it: starts the new one.
+    pub(crate) fn render_restart(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.client.updates().borrow().replaced {
+            return None;
+        }
+        let rail = Rail::of(cx);
+        let client = self.client.clone();
+        Some(
+            parts::plain("restart", 10., Some(rail.soft), cx)
+                .flex_none()
+                .accessibility_label(SharedString::from(t!("Restart")))
+                .tip(SharedString::from(t!("Restart to use the new version")))
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    client.restart();
+                    cx.quit();
+                }))
+                .child(h_flex().h(px(34.)).px(px(11.)).gap(px(7.)).items_center().text_size(px(14.)).child(parts::icon(IconName::RotateCcw, 16.).text_color(rail.done)).child(t!("Restart")))
                 .into_any_element(),
         )
     }

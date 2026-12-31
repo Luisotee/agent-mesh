@@ -597,7 +597,7 @@ def privacy_texts() -> list[Text]:
     return [Text(p, None, False, rel, text[: text.index(p)].count("\n") + 1) for p in re.split(r"\n{2,}", body)]
 
 
-def all_texts(parts: list[str]) -> list[Text]:
+def all_texts(parts: list[str], with_notes: bool = True) -> list[Text]:
     out = []
     for part in parts:
         if part == "site":
@@ -608,6 +608,10 @@ def all_texts(parts: list[str]) -> list[Text]:
             out += marked(src, path.suffix, rel)[0]
             if rel.startswith("daemon/internal/settings/"):
                 out += settings_names(src, rel)
+    if with_notes:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import notes
+        out += [Text(text, None, True, path, line) for text, path, line in notes.notes_texts(ROOT)]
     return out
 
 
@@ -629,7 +633,7 @@ def main(argv: list[str]) -> int:
         if len(rest) == 3 and rest[1] == "--file":
             return check(rest[0], rest[2])
     elif command == "texts" and all(p in PARTS for p in rest):
-        print(json.dumps([t.__dict__ for t in all_texts(rest or list(PARTS))], ensure_ascii=False, indent=1))
+        print(json.dumps([t.__dict__ for t in all_texts(rest or list(PARTS), with_notes=not rest)], ensure_ascii=False, indent=1))
         return 0
     elif command == "mark" and rest:
         for path in rest:

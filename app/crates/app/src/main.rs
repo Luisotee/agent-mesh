@@ -54,7 +54,9 @@ mod tray;
 mod voice;
 mod welcome;
 
-use agent_mesh_client::{Client, Config, PairingLink, lang, t};
+#[cfg(target_os = "linux")]
+use agent_mesh_client::t;
+use agent_mesh_client::{Client, Config, PairingLink, lang};
 
 /// app/scripts/package.sh stamps the release's version, which the updates compare with.
 const VERSION: &str = match option_env!("AGENT_MESH_APP_VERSION") {
@@ -155,6 +157,9 @@ fn main() {
     };
     // While someone is at this computer the hosts keep the phone quiet.
     client.report_presence(APP_ID);
+    // After every quit handler has run (and saved the drafts), an AppImage or deb update starts the program again.
+    #[cfg(target_os = "linux")]
+    let after = client.clone();
     gpui_kit::application().with_assets(assets::Assets).run(move |cx| {
         if let Err(e) = assets::add_fonts(cx) {
             eprintln!("agent-mesh: the built-in fonts did not load: {e}");
@@ -175,4 +180,12 @@ fn main() {
         slash::bind_keys(cx);
         background::start(client, events, link, cx);
     });
+    // The old program still held app.sock in the quit handler, so the new one starts only now. If the update did not
+    // install, the same path is the old program: it opens again.
+    #[cfg(target_os = "linux")]
+    if let Some(program) = after.restart_program() {
+        use std::os::unix::process::CommandExt as _;
+        let error = std::process::Command::new(&program).args(std::env::args_os().skip(1)).exec();
+        eprintln!("agent-mesh: couldn't start again after updating: {error}");
+    }
 }

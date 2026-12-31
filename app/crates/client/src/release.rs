@@ -80,6 +80,11 @@ pub(crate) fn is_newer(version: &str, than: &str) -> bool {
     matches!((Version::parse(version), Version::parse(than)), (Some(a), Some(b)) if a > b)
 }
 
+/// A version's release page on GitHub, where its notes and files are.
+pub fn release_url(version: &str) -> String {
+    format!("{PAGES}/v{}", version.strip_prefix('v').unwrap_or(version))
+}
+
 /// The newest published release, pre-releases included.
 pub(crate) async fn newest() -> Result<Option<Release>> {
     #[derive(Deserialize)]
