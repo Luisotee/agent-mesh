@@ -11,6 +11,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -45,26 +46,17 @@ const (
 )
 
 // trustFollowers are the settings that count as on while the user trusts their agents, unless they set one by hand.
-var trustFollowers = []string{secretsLeadsKey, sendKey, agentsRecordKey}
+var trustFollowers = []string{secretsLeadsKey, sendKey}
 
-// followsTrust reports whether an unset setting counts as on because the user trusts their agents. Recording what the
-// user allows in chat stays off while they keep sending off, or once said no to it: a recorded permission may be to send.
+// followsTrust reports whether an unset setting counts as on because the user trusts their agents. `connectors.agents_record`
+// is not one: what an agent records there runs for good, with no daily limit.
 func (d *Daemon) followsTrust(r store.Reader, key string) bool {
-	switch key {
-	case secretsLeadsKey, sendKey:
-	case agentsRecordKey:
-		if no, _ := r.Meta(agentsRecordNo); no != "" || !d.settingBool(r, sendKey) {
-			return false
-		}
-	default:
-		return false
-	}
-	return d.settingBool(r, trustKey)
+	return slices.Contains(trustFollowers, key) && d.settingBool(r, trustKey)
 }
 
 // tellFollowers says the new value of each setting that follows the one just changed.
 func (d *Daemon) tellFollowers(t *store.Tx, changed string) error {
-	if changed != trustKey && changed != sendKey {
+	if changed != trustKey {
 		return nil
 	}
 	for _, key := range trustFollowers {
@@ -157,12 +149,12 @@ func (d *Daemon) mayTrust(ctx context.Context, level trustLevel) (*v1.Agent, err
 		return nil, nil
 	}
 	r := d.store.Read(ctx)
-	me, ok := d.trustedAgentRowR(r, a)
+	me, ok := d.spokenLeadR(r, a)
 	switch {
 	case level == byUser:
 		return nil, denied("this stays for the user: bring them to the screen in the app, never ask them to run a command in their own terminal")
-	case !ok || a.Class != v1.ActorClass_ACTOR_CLASS_ROOT:
-		return nil, denied("only the user, or the lead of a run they asked something of, may do this: a worker asks its lead")
+	case !ok:
+		return nil, denied("only the user, or the lead of a run they asked something of, may do this: a worker asks its lead, and a lead another agent started waits until the user writes to it")
 	case !d.homeBool(ctx, r, trustKey):
 		return nil, denied("this waits for the user until they turn on “Trust my agents”: bring them to it (`mesh open-view --view settings --key %s`), which opens this and the like for good, or to the screen of this one thing. Never ask them to run a command in their own terminal", trustKey)
 	case level == byWord && !d.userSpoke(me):
@@ -235,7 +227,7 @@ func (d *Daemon) deciderOf(ctx context.Context, r store.Reader, a *v1.Agent, key
 			return nil
 		}
 	}
-	if _, ok := d.trustedAgentRowR(r, actorOf(lead)); !ok || !d.homeBool(ctx, r, trustKey) || !d.homeBool(ctx, r, key) {
+	if _, ok := d.spokenLeadR(r, actorOf(lead)); !ok || !d.homeBool(ctx, r, trustKey) || !d.homeBool(ctx, r, key) {
 		return nil
 	}
 	return lead

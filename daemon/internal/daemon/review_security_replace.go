@@ -126,6 +126,10 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 	actor := askerActor(caller, a)
 	pr, err := d.resolvePR(ctx, a.Repo, a.Pr)
 	if err != nil {
+		if d.now().Sub(a.CreatedAt.AsTime()) > 24*time.Hour {
+			giveUp("its PR can't be read any more")
+			return
+		}
 		d.log.Debug("a limited reviewer's PR can't be read: the next pass tries again", "ask", askID, "err", err)
 		return
 	}

@@ -170,6 +170,9 @@ func (d *Daemon) DecideConnectorRequest(ctx context.Context, req *connect.Reques
 	if lead && !d.isTrustedRootR(r, ctx) {
 		return nil, denied("only the user, or a run's lead in the trusted tier, answers this")
 	}
+	if _, ok := d.spokenLeadR(r, a); lead && !ok && !m.Decline {
+		return nil, denied("another agent started your run: until the user writes to you, only they approve this (you may decline it)")
+	}
 	held, err := r.HeldCalls()
 	if err != nil {
 		return nil, err

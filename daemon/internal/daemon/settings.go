@@ -681,16 +681,10 @@ var keptDeviceOnlySettings = map[string]bool{
 }
 
 // wordSettings are the ones of keptDeviceOnlySettings a lead sets when the user trusts their agents and asked for it in
-// that turn (byWord): they send audio elsewhere or change which connectors run, and are put back as easily.
+// that turn (byWord). None of `transcribe.*` is one: those name a stored secret and the address it is sent to, or a
+// command, so a lead that sets them could read any env secret.
 var wordSettings = map[string]bool{
-	"transcribe.provider":           true,
-	"transcribe.url":                true,
-	"transcribe.key_secret":         true,
-	"transcribe.cloudflare_account": true,
-	"transcribe.fallbacks":          true,
-	"transcribe.local.command":      true,
-	"transcribe.local.model":        true,
-	"connectors.replace_claude":     true,
+	"connectors.replace_claude": true,
 }
 
 // maySet is hostOnly for a set or a reset, where the user's trust also counts: it returns the lead that acts on it.

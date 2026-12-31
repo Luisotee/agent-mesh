@@ -1,9 +1,11 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -382,6 +384,16 @@ func logVisible(entry string, data []byte, kind string) bool {
 	return proto.Unmarshal(data, n) == nil && kindAllowed(n.Kinds, kind)
 }
 
+// versionByAgent reports whether an agent made a version of an entry; one that can't be read counts as the user's.
+func versionByAgent(entry string, data []byte) bool {
+	if entry == knowledgeEntryHost {
+		h := &v1.KnowledgeHost{}
+		return proto.Unmarshal(data, h) == nil && h.UpdatedBy.GetAgent()
+	}
+	n := &v1.KnowledgeNote{}
+	return proto.Unmarshal(data, n) == nil && n.UpdatedBy.GetAgent()
+}
+
 // RevertKnowledge puts a host or note back as an earlier version had it (or back from a deletion), as a new version by
 // the caller: the user's undo of an agent's change, or a lead's.
 func (d *Daemon) RevertKnowledge(ctx context.Context, req *connect.Request[v1.RevertKnowledgeRequest]) (*connect.Response[v1.RevertKnowledgeResponse], error) {
@@ -434,6 +446,10 @@ func (d *Daemon) RevertKnowledge(ctx context.Context, req *connect.Request[v1.Re
 		}
 		if row == nil {
 			return notFound("no version %d of %s %q (the log keeps the newest %d and the user's last)", m.Version, entry, name, knowledgeLogMax-1)
+		}
+		newest := slices.MaxFunc(rows, func(a, b store.KnowledgeVersionRow) int { return cmp.Compare(a.Version, b.Version) })
+		if by.Agent && !versionByAgent(entry, newest.Data) {
+			return denied("the user made the latest change of %s %q: a lead undoes only an agent's change", entry, name)
 		}
 		by.By += fmt.Sprintf(", revert to #%d", m.Version)
 		switch entry {

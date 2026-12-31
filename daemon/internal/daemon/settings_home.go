@@ -103,7 +103,7 @@ func (d *Daemon) forwardHomeSetting(ctx context.Context, meta *v1.RequestMeta, l
 	d.forgetHomeListMiss() // the home answered
 	d.forgetHomeTrust()
 	var follow []*v1.SettingChanged
-	if l.Key == trustKey || l.Key == sendKey {
+	if l.Key == trustKey {
 		home, _ := d.homeSettings(ctx, r)
 		for _, key := range trustFollowers {
 			if s := home[key]; s != nil && !s.IsSet && key != l.Key {
