@@ -4,16 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -305,6 +308,10 @@ func (d *Daemon) settleHeld(ctx context.Context, r store.Reader, id string) {
 		d.endHeld(ctx, h, "", false) // the run is over: nobody to tell
 		return
 	}
+	if len(h.SpawnRequest) > 0 {
+		d.settleHeldSpawn(ctx, r, h) // a patient spawn held for a model that can start (below)
+		return
+	}
 	if _, err := r.GetAgent(h.To); errors.Is(err, store.ErrNotFound) {
 		d.endHeld(ctx, h, "the agent it is for is gone", false)
 		return
@@ -427,6 +434,13 @@ func (d *Daemon) endHeld(ctx context.Context, h *v1.HeldTask, why string, sent b
 			if sent {
 				line = fmt.Sprintf("[mesh held %s] your task for %s was sent, but %s.", h.Id, to, why)
 			}
+			if len(h.SpawnRequest) > 0 {
+				// A held spawn has no agent yet: name the spawn it was for.
+				line = fmt.Sprintf("[mesh held %s] the spawn of %s was not sent: %s.", h.Id, h.SpawnName, why)
+				if sent {
+					line = fmt.Sprintf("[mesh held %s] the spawn of %s was sent, but %s.", h.Id, h.SpawnName, why)
+				}
+			}
 			if _, err := tellTx(t, inRun(root, h.RunId), line); err != nil {
 				return err
 			}
@@ -459,8 +473,11 @@ func (d *Daemon) ListHeldTasks(ctx context.Context, req *connect.Request[v1.List
 func (d *Daemon) CancelHeldTask(ctx context.Context, req *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error) {
 	out := &v1.CancelHeldTaskResponse{}
 	actor := auth.ActorFrom(ctx)
-	if a, err := d.store.Read(ctx).GetAsk(req.Msg.Id); err == nil && len(a.QueuedRequest) > 0 && isQuestionAsk(a) {
-		return d.cancelQueuedQuestion(ctx, actor, req.Msg, a)
+	if a, err := d.store.Read(ctx).GetAsk(req.Msg.Id); err == nil && len(a.QueuedRequest) > 0 {
+		if isQuestionAsk(a) {
+			return d.cancelQueuedQuestion(ctx, actor, req.Msg, a)
+		}
+		return d.cancelQueuedRound(ctx, actor, req.Msg, a) // a queued review round or relay step (#942)
 	}
 	if actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER {
 		return nil, denied("a worker cancels only its own queued question (`mesh cancel-held <ask id>`): held tasks are the lead's")
@@ -483,6 +500,10 @@ func (d *Daemon) CancelHeldTask(ctx context.Context, req *connect.Request[v1.Can
 		}
 		return t.DeleteHeldTask(h.Id)
 	})
+	if err == nil {
+		d.forgetQueuedSlot(req.Msg.Id) // a held spawn's kept slot goes with its row
+		d.heldSpawnTold.Delete(req.Msg.Id)
+	}
 	return connect.NewResponse(out), err
 }
 
@@ -501,6 +522,9 @@ func (d *Daemon) SendHeldTask(ctx context.Context, req *connect.Request[v1.SendH
 			return notFound("no held task %q (`mesh held`)", req.Msg.Id)
 		}
 		if leads, err := leadsNow(t.Reader, asLead{run: h.RunId, lead: h.From.GetId()}); !h.Paused && (err != nil || leads || !IsAgent(h.From.GetClass())) {
+			if len(h.SpawnRequest) > 0 {
+				return failedPrecondition("%s goes out by itself, when a fitting free or local model can take it", h.Id)
+			}
 			return failedPrecondition("%s goes out by itself, once %s done", h.Id, heldUntil(h.After))
 		}
 		h.From, h.Paused, runID = t.Actor, false, h.RunId
@@ -513,4 +537,371 @@ func (d *Daemon) SendHeldTask(ctx context.Context, req *connect.Request[v1.SendH
 		d.releaseHeldSoon(runID) // what it waits for may be done already
 	}
 	return connect.NewResponse(out), nil
+}
+
+// ── held spawns: a patient worker spawn that cannot start now ──
+//
+// A spawn of a worker with no model or CLI named, in a patient run, while nothing free or local that fits can
+// start now, is not refused and not launched onto a model known to be held (which would park it LIMITED, maybe
+// without a conversation to move in): it is stored as a held task with its request (SpawnRequest) and no agent is
+// created. The queue loop (`startHeldSpawns`, with the queued asks) and the held sweep (`settleHeld`) retry it with
+// a fresh pick across all CLIs, oldest first, and the first model back takes it; its lead is told. Past
+// `pace.patient.max_wait` it takes what can run, paid included, and its lead is rung. A named model or CLI, a
+// spawn from a device, and a normal or urgent run are refused as before.
+
+// spawnHoldCheckCtxKey marks a held spawn's retry: the spawn checks whether it can start now instead of holding
+// itself again.
+type spawnHoldCheckCtxKey struct{}
+
+// spawnHoldOK is whether a spawn may be held for a patient wait: an agent spawns a worker naming no CLI, model or
+// profile, in a run on the patient pace, and it is no daemon pick of routing's own.
+func (d *Daemon) spawnHoldOK(ctx context.Context, actor *v1.Actor, m *v1.SpawnAgentRequest, role v1.AgentRole, runID, repo string) bool {
+	if actor == nil || !IsAgent(actor.Class) || role != v1.AgentRole_AGENT_ROLE_WORKER ||
+		m.Kind != "" || m.Model != "" || strings.TrimSpace(m.Profile) != "" || m.Plain || strings.TrimSpace(m.Host) != "" {
+		return false
+	}
+	if ctx.Value(daemonPickCtxKey{}) != nil || ctx.Value(spawnHoldCheckCtxKey{}) != nil {
+		return false
+	}
+	r := d.store.Read(ctx)
+	// A guest run (led from a paired host) is never held: its lead host mirrors a started agent, and a held
+	// answer has none to mirror.
+	if run, err := r.GetRun(runID); err != nil || run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST {
+		return false
+	}
+	return d.resolvePace(r, d.leanFor(r, runID, repo).pace) == routing.PacePatient
+}
+
+// spawnWaitingNow reports whether a pick cannot start now but is waited for under patient pace: a local model whose
+// slot is taken, kept for another run, or whose engine cannot answer yet (and can come back), or a free model held
+// or at its reserve on the account picked. why says what is waited for; local is the local model waited for, if any.
+func (d *Daemon) spawnWaitingNow(r store.Reader, runID, repo, kind, model, account string) (why, local string, waiting bool) {
+	if model == "" {
+		return "", "", false
+	}
+	if d.isLocal(kind, model) {
+		if kept := d.localKeptOff(r, runID, repo); kept != "" && d.localWaitable(model) {
+			return kept, model, true
+		}
+		if w := d.localUnavailableAs(r, model, "", true); w != "" && d.localWaitable(model) {
+			return w, model, true
+		}
+		return "", "", false
+	}
+	if d.costFreeRoute(r, kind, model) {
+		if until, _ := d.entryHold(r, kind, account, model, d.now()); !until.IsZero() {
+			return fmt.Sprintf("patient pace: %s is held until %s", model, holdWhen(until, d.now())), "", true
+		}
+		overReserve := false
+		if run, err := r.GetRun(runID); err == nil && run.OverReserve {
+			overReserve = true // `mesh reserve off` for this run: its reserve stops nothing
+		}
+		if !overReserve && d.atReserveCached(r, kind, account, model) {
+			return fmt.Sprintf("patient pace: %s is at its reserve", model), "", true
+		}
+	}
+	return "", "", false
+}
+
+// maybeHoldSpawnWaiting is the post-pick half of the hold: when the pick cannot start now but is waited for, the
+// spawn is held (or, on a held spawn's retry, refused with the wait so the held task stays held).
+func (d *Daemon) maybeHoldSpawnWaiting(ctx context.Context, actor *v1.Actor, m *v1.SpawnAgentRequest, role v1.AgentRole, runID, repo, kind, model, account string) (*connect.Response[v1.SpawnAgentResponse], error) {
+	if ctx.Value(spawnHoldCheckCtxKey{}) != nil {
+		// A retry: it can start only when nothing is waited for any more. The eligibility already held, so no
+		// pace or naming check is repeated here. Past the longest wait (`withWaitOver`) nothing is waited for:
+		// the pick stands, held or at its reserve included, as a queued ask's does.
+		if ctx.Value(waitOverCtxKey{}) != nil {
+			return nil, nil
+		}
+		if why, local, waiting := d.spawnWaitingNow(d.store.Read(ctx), runID, repo, kind, model, account); waiting {
+			return nil, connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{
+				rem:  patientReminder{local: local, run: runID, repo: repo},
+				why:  why,
+				text: fmt.Sprintf("patient pace: %s; held rather than going paid", why),
+			})
+		}
+		return nil, nil
+	}
+	if !d.spawnHoldOK(ctx, actor, m, role, runID, repo) {
+		return nil, nil
+	}
+	why, local, waiting := d.spawnWaitingNow(d.store.Read(ctx), runID, repo, kind, model, account)
+	if !waiting {
+		return nil, nil
+	}
+	return d.maybeHoldSpawn(ctx, actor, m, role, runID, repo, why, local)
+}
+
+// maybeHoldSpawn holds a spawn that a patient wait refused (its pick found only a wait) when it may be held, and
+// returns nil (no error) when it may not, so the caller refuses as before.
+func (d *Daemon) maybeHoldSpawn(ctx context.Context, actor *v1.Actor, m *v1.SpawnAgentRequest, role v1.AgentRole, runID, repo, why, local string) (*connect.Response[v1.SpawnAgentResponse], error) {
+	if ctx.Value(spawnHoldCheckCtxKey{}) != nil {
+		return nil, nil // a retry: the refusal stands, and the held task stays held
+	}
+	if !d.spawnHoldOK(ctx, actor, m, role, runID, repo) {
+		return nil, nil
+	}
+	r := d.store.Read(ctx)
+	if max, err := d.settingInt(r, "held.max"); err == nil && max > 0 {
+		held, err := r.HeldTasks(runID)
+		if err != nil {
+			return nil, err
+		}
+		if len(held) >= max {
+			return nil, nil // full: refuse as before rather than hold past the cap
+		}
+	}
+	if repo != "" {
+		// The name a real spawn gets: its repo mapped to the main checkout first (a worktree path here would
+		// name it by the worktree and miss an agent already running under the real name).
+		if top, terr := d.repoTop(ctx, repo); terr == nil && top != "" {
+			repo = top
+		}
+	}
+	name := m.Slug
+	if repo != "" {
+		name = filepath.Base(repo) + "-" + m.Slug
+	}
+	// One held spawn per name: a second spawn of the same slug while the first waits is refused here, where the
+	// lead still hears it, not hours later when its start finds the name taken (or it finds a second held spawn
+	// to drop).
+	if same, err := r.AgentsNamed(runID, name); err != nil {
+		return nil, err
+	} else if len(same) > 0 {
+		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("an agent named %s already runs in this run: this spawn was not held", name))
+	}
+	if held, err := r.HeldTasks(runID); err != nil {
+		return nil, err
+	} else {
+		for _, h := range held {
+			if len(h.SpawnRequest) > 0 && h.SpawnName == name {
+				return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("the spawn of %s is already held (task %s) and starts by itself: do not spawn it again", name, h.Id))
+			}
+		}
+	}
+	hid := ids.New("h", 10)
+	req := proto.Clone(m).(*v1.SpawnAgentRequest)
+	if req.Meta == nil {
+		req.Meta = &v1.RequestMeta{}
+	}
+	// The retry spawns under a fresh mutation id of its own: the caller's, replayed, would return this held
+	// answer instead of starting the agent.
+	req.Meta.MutationId, req.Meta.ExpiresAt, req.RunId = "heldspawn:"+hid, nil, runID
+	raw, err := proto.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+	h := &v1.HeldTask{Id: hid, RunId: runID, SpawnRequest: raw, SpawnName: name, WaitWhy: why, WaitLocal: local,
+		Body: m.Task, About: capAbout(m.About), From: actor, CreatedAt: tsOf(d.now())}
+	out := &v1.SpawnAgentResponse{}
+	note := fmt.Sprintf("held (task %s): %s. It starts by itself as soon as a fitting free or local model can take it, "+
+		"and you are told: do not spawn again or poll. `mesh cancel-held %s` drops it", hid, why, hid)
+	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSpawnAgentProcedure, out, func(t *store.Tx) error {
+		if err := t.PutHeldTask(h); err != nil {
+			return err
+		}
+		out.HeldTask, out.Note, out.Pace = hid, note, string(routing.PacePatient)
+		_, err := t.AppendEvent(&v1.Event{RunId: runID, Payload: &v1.Event_DecisionRecorded{DecisionRecorded: &v1.DecisionRecorded{
+			Decision: &v1.RunDecision{By: t.Actor, Text: fmt.Sprintf("spawn of %s held (task %s): %s", name, hid, why)}}}})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	d.keepSpawnSlot(h)
+	// The run's own reminder of this wait would tell its root to spawn again: the hold does that itself.
+	if v, ok := d.patientWait.Load(runID); ok && local != "" && v.(patientReminder).local == local {
+		d.patientWait.CompareAndDelete(runID, v)
+	}
+	return connect.NewResponse(out), nil
+}
+
+// keepSpawnSlot records what a held spawn waits for: its local slot stays kept for its run (as a queued ask's
+// does), and localWaits throttles its retries.
+func (d *Daemon) keepSpawnSlot(h *v1.HeldTask) {
+	d.localWaits.Store(h.Id, localWait{local: h.WaitLocal, at: d.now()})
+	if h.WaitLocal != "" {
+		d.patientWait.Store(queuedSlotKey(h.Id), patientReminder{local: h.WaitLocal, run: h.RunId, at: d.now(), notified: true})
+	}
+}
+
+// startHeldSpawns retries held spawns, oldest first: the queue loop calls it with the queued asks.
+func (d *Daemon) startHeldSpawns(ctx context.Context) {
+	r := d.store.Read(ctx)
+	held, err := r.HeldTasks("")
+	if err != nil {
+		d.log.Warn("reading the held spawns", "err", err)
+		return
+	}
+	for _, h := range held {
+		if ctx.Err() != nil {
+			return
+		}
+		if len(h.SpawnRequest) > 0 {
+			d.settleHeld(ctx, r, h.Id)
+		}
+	}
+}
+
+// settleHeldSpawn tries one held spawn again: a fresh pick across all CLIs as its asker, unless it is paused (an
+// earlier lead left it: `mesh send-held` lets it go). Past `pace.patient.max_wait` it takes what can run. A start
+// refused for good ends the hold and tells the lead; a wait keeps it held.
+func (d *Daemon) settleHeldSpawn(ctx context.Context, r store.Reader, h *v1.HeldTask) {
+	if h.Paused {
+		return // the run's lead decides (SendHeldTask, CancelHeldTask)
+	}
+	if IsAgent(h.From.GetClass()) {
+		if _, err := r.GetAgent(h.From.GetId()); errors.Is(err, store.ErrNotFound) {
+			d.forgetQueuedSlot(h.Id)
+			d.heldSpawnTold.Delete(h.Id)
+			d.endHeld(ctx, h, "the agent that asked for it is gone", false)
+			return
+		} else if err != nil {
+			d.log.Error("reading a held spawn's asker", "id", h.Id, "err", err)
+			return
+		}
+	}
+	now := d.now()
+	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
+	over := maxWait > 0 && h.CreatedAt != nil && now.Sub(h.CreatedAt.AsTime()) >= maxWait
+	// Throttled at every age: past the longest wait a refusal that will not clear (a reserve) would otherwise
+	// be retried on every poll, silently, for days.
+	if v, ok := d.localWaits.Load(h.Id); ok && now.Sub(v.(localWait).at) < localQueueRetry {
+		return // tried a moment ago: something else than the wait may have changed by the next look
+	}
+	d.localWaits.Store(h.Id, localWait{local: h.WaitLocal, at: now})
+	req := &v1.SpawnAgentRequest{}
+	if err := proto.Unmarshal(h.SpawnRequest, req); err != nil {
+		d.forgetQueuedSlot(h.Id)
+		d.endHeld(ctx, h, "its spawn request could not be read", false)
+		return
+	}
+	req.RunId = h.RunId
+	sctx := context.WithValue(auth.WithActor(ctx, h.From), spawnHoldCheckCtxKey{}, true)
+	if h.From.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT {
+		as := asLead{run: h.RunId, lead: h.From.GetId(), live: true}
+		if live, err := leadsNow(r, as); err != nil || !live {
+			return // it starts in a lead's name: held until the run has that lead, live
+		}
+		sctx = context.WithValue(sctx, asLeadCtxKey{}, as)
+	}
+	if over {
+		sctx = withWaitOver(sctx) // patient pace no longer waits: it takes what can run, paid included
+	}
+	res, err := d.SpawnAgent(sctx, connect.NewRequest(req))
+	if err == nil && res != nil && res.Msg.Agent != nil {
+		d.endHeldSpawnStarted(ctx, h, res.Msg.Agent, over)
+		return
+	}
+	if err != nil && ctx.Err() != nil {
+		return // the daemon is stopping: the next start tries again
+	}
+	var pw *patientWaitErr
+	if errors.As(err, &pw) {
+		// Still waited for: keep the slot it now waits for, and stay held.
+		h.WaitLocal, h.WaitWhy = pw.rem.local, pw.why
+		d.keepSpawnSlot(h)
+		return
+	}
+	if err != nil {
+		if connect.CodeOf(err) == connect.CodeResourceExhausted {
+			if over {
+				d.tellHeldSpawnOverdue(ctx, h, err)
+			}
+			return // the cap, the memory floor, a reserve: transient whatever the wait's age, it waits on
+		}
+		if strings.Contains(err.Error(), "ask again then") {
+			return // a peak window (`peakError`): it ends by itself, so the hold stands
+		}
+		var ce *connect.Error
+		msg := err.Error()
+		if errors.As(err, &ce) {
+			msg = ce.Message()
+		}
+		if !refusal(err) {
+			d.log.Warn("starting a held spawn failed; it stays held", "id", h.Id, "err", err)
+			return
+		}
+		d.forgetQueuedSlot(h.Id)
+		d.heldSpawnTold.Delete(h.Id)
+		d.endHeld(ctx, h, "it was refused when it was due: "+clip(msg, 300), false)
+		return
+	}
+	// No agent and no error (a held answer again, which the check context prevents): it stays held.
+}
+
+// tellHeldSpawnOverdue tells a held spawn's asker once that it has waited past `pace.patient.max_wait` and is
+// still refused (a reserve, the cap): the hold stands and starts by itself when the refusal clears.
+func (d *Daemon) tellHeldSpawnOverdue(ctx context.Context, h *v1.HeldTask, err error) {
+	if _, told := d.heldSpawnTold.LoadOrStore(h.Id, true); told {
+		return
+	}
+	asker, gerr := d.store.Read(ctx).GetAgent(h.From.GetId())
+	if gerr != nil || asker == nil {
+		return // its run's root is told when it starts or is dropped
+	}
+	var ce *connect.Error
+	msg := err.Error()
+	if errors.As(err, &ce) {
+		msg = ce.Message()
+	}
+	text := fmt.Sprintf("[mesh held %s] the spawn of %s has waited past `pace.patient.max_wait` and still cannot start: %s. "+
+		"It starts by itself when that clears; nothing to do.", h.Id, h.SpawnName, clip(lineOf(msg), 300))
+	var ring *v1.Message
+	werr := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		var terr error
+		ring, terr = tellTx(tx, inRun(asker, h.RunId), text)
+		return terr
+	})
+	if werr != nil && ctx.Err() == nil {
+		d.log.Warn("telling a held spawn's asker its overdue wait", "id", h.Id, "err", werr)
+		return
+	}
+	d.ringMsg(ring)
+}
+
+// endHeldSpawnStarted drops a held spawn's row once its agent started, and tells who asked for it (its run's lead
+// when that agent is gone). A start on a paid model past the longest wait rings at once, like any other move from
+// free to paid in a patient run.
+func (d *Daemon) endHeldSpawnStarted(ctx context.Context, h *v1.HeldTask, ag *v1.Agent, over bool) {
+	d.heldSpawnTold.Delete(h.Id)
+	paid := d.paidRouteOf(d.store.Read(ctx), ag.Kind, ag.Model)
+	var ring string
+	_, err := d.write(auth.WithActor(ctx, meshdActor), &v1.RequestMeta{MutationId: "heldspawn-end:" + h.Id},
+		agentmeshv1connect.MeshServiceCancelHeldTaskProcedure, &v1.CancelHeldTaskResponse{}, func(t *store.Tx) error {
+			if err := t.DeleteHeldTask(h.Id); err != nil {
+				if errors.Is(err, store.ErrNotFound) {
+					return nil // cancelled meanwhile
+				}
+				return err
+			}
+			to, err := t.GetAgent(h.From.GetId())
+			if err != nil {
+				to, err = d.runRoot(t.Reader, h.RunId)
+			}
+			if err != nil || to == nil {
+				return nil
+			}
+			line := fmt.Sprintf("[mesh held %s] %s started on %s: its `done` comes to you.", h.Id, ag.Name, routePickName(ag.Kind, orDefaultModel(ag.Model)))
+			if paid && over {
+				line += fmt.Sprintf(" It waited `pace.patient.max_wait`, so it took a PAID model (%s) though its run is patient. "+
+					"`mesh switch %s --model <model>` moves it to a free or local model when one fits.", routePickName(ag.Kind, orDefaultModel(ag.Model)), ag.Name)
+			}
+			if _, err := tellTx(t, inRun(to, h.RunId), line); err != nil {
+				return err
+			}
+			ring = to.Id
+			return nil
+		})
+	d.forgetQueuedSlot(h.Id)
+	if err != nil && ctx.Err() == nil {
+		d.log.Error("ending a held spawn", "id", h.Id, "err", err)
+		return
+	}
+	if paid && over {
+		d.log.Info("patient spawn held past its longest wait started on a paid model", "agent", ag.Name, "held", h.Id)
+	}
+	if ring != "" {
+		d.deliverSoon(ring)
+	}
 }

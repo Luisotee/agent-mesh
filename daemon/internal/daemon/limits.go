@@ -1033,6 +1033,13 @@ func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string
 
 // nextFreeJobAs is nextFreeJob for a move of a patient run's agent when patient is set (see firstFreeJobAs).
 func (d *Daemon) nextFreeJobAs(patient bool, r store.Reader, kind, effort string, chain []string, i int, reviewer bool, job, account, pin string) pickOn {
+	return d.nextFreeJobSkip(patient, r, kind, effort, chain, i, reviewer, job, account, pin, nil)
+}
+
+// nextFreeJobSkip is nextFreeJobAs skipping the entries a loop already moved the agent off (`tried`, as
+// stuckTried lists them): the patient return pass must not bring a worker back to a model that proved unfit,
+// and must look past it to the next free or local entry below it.
+func (d *Daemon) nextFreeJobSkip(patient bool, r store.Reader, kind, effort string, chain []string, i int, reviewer bool, job, account, pin string, tried []string) pickOn {
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
 	// rest is the models to walk, each with the accounts to try: the current model's remaining accounts, then every
@@ -1083,7 +1090,7 @@ func (d *Daemon) nextFreeJobAs(patient bool, r store.Reader, kind, effort string
 	}
 	for _, e := range rest {
 		if e.model == "" || (kind == opencode.Kind && e.model == opencode.FreeFamily) || !d.goAllowed(r, e.model) ||
-			d.peakOf(r, kind, e.model).ok() {
+			d.peakOf(r, kind, e.model).ok() || len(tried) > 0 && leftEntry(tried, kind, e.model) {
 			continue
 		}
 		if d.isLocal(kind, e.model) {
@@ -1225,6 +1232,7 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	}
 	d.leadReservePass(ctx, auto)
 	d.peakPass(ctx, auto)
+	d.patientReturnPass(ctx, auto)
 	d.slotPass(ctx, auto)
 	d.orderPass(ctx, auto)
 	d.patientReminderPass(ctx)
@@ -1306,10 +1314,16 @@ func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) (stuck bo
 // moveIdle reopens one idle agent on the next entry of its chain when due says it must leave its model (the tx's
 // reader, the agent and its model), as movePeak and slotPass do; why names the cause in the reopen's record.
 func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due func(store.Reader, *v1.Agent, string) bool) (moved, stuck bool, err error) {
+	return d.moveIdleSkip(ctx, agentID, reason, why, nil, due)
+}
+
+// moveIdleSkip is moveIdle skipping the entries in `tried` (see nextFreeJobSkip) on the walk to the next entry.
+func (d *Daemon) moveIdleSkip(ctx context.Context, agentID, reason, why string, tried []string, due func(store.Reader, *v1.Agent, string) bool) (moved, stuck bool, err error) {
 	mu := d.agentLock(agentID)
 	mu.Lock()
 	defer mu.Unlock()
 	var told *v1.Message
+	var paidNote string
 	err = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		a, err := tx.GetAgent(agentID)
 		if err != nil || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
@@ -1322,7 +1336,7 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 		if !due(tx.Reader, a, model) {
 			return nil
 		}
-		next, _, err := d.nextOnChain(tx.Reader, a, model, effort)
+		next, _, err := d.nextOnChainSkip(tx.Reader, a, model, effort, tried)
 		if err != nil || next.Model == "" {
 			stuck = err == nil
 			return err
@@ -1334,6 +1348,10 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 			return err
 		}
 		note := fmt.Sprintf("%s is moved to %s, in the same conversation: %s.", a.Name, next.Model, reason)
+		quiet := true
+		if paidNote = d.patientPaidMoveNote(tx.Reader, a, a.Kind, a.Model, a.Kind, next.Model, next.Account); paidNote != "" {
+			note, quiet = paidNote, false // a patient run moved from free or local to paid rings its lead at once
+		}
 		if isCourier(a) {
 			// A courier's move is not silent for the courier itself: its new model needs its resume state before it
 			// touches the page again (other agents keep the silent move above).
@@ -1341,7 +1359,7 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 				return err
 			}
 		}
-		if told, err = d.noteParentTx(tx, a, "moved", note, true); err != nil {
+		if told, err = d.noteParentTx(tx, a, "moved", note, quiet); err != nil {
 			return err
 		}
 		moved = true
@@ -1349,6 +1367,9 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 	})
 	if err != nil || !moved {
 		return false, stuck, err
+	}
+	if paidNote != "" {
+		d.log.Info("patient run moved from a free model to a paid one", "agent", agentID, "note", paidNote)
 	}
 	d.ringMsg(told)
 	d.deliverSoon(agentID)
@@ -1521,6 +1542,7 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 	defer mu.Unlock()
 	moved := false
 	var told, settled *v1.Message
+	var paidNote string
 	err = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		a, err := tx.GetAgent(agentID)
 		if err != nil {
@@ -1686,7 +1708,11 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 		if isLocalModel(a.Model) {
 			note = fmt.Sprintf("%s, which was waiting for its local model %s, is reopened on %s, in the same conversation, and carries on.", a.Name, a.Model, model)
 		}
-		if told, err = d.noteParentTx(tx, a, "moved", note, true); err != nil {
+		quiet := true
+		if paidNote = d.patientPaidMoveNote(tx.Reader, a, a.Kind, a.Model, a.Kind, model, account); paidNote != "" {
+			note, quiet = paidNote, false // a patient run moved from free or local to paid rings its lead at once
+		}
+		if told, err = d.noteParentTx(tx, a, "moved", note, quiet); err != nil {
 			return err
 		}
 		moved = true
@@ -1701,6 +1727,9 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 	d.ringMsg(told)
 	if !moved {
 		return cross, nil
+	}
+	if paidNote != "" {
+		d.log.Info("patient run moved from a free model to a paid one", "agent", agentID, "note", paidNote)
 	}
 	d.deliverSoon(agentID)
 	return cross, nil
@@ -1770,6 +1799,11 @@ func limitDetail(a *v1.Agent) string {
 // they emptied the chain (not when kept models were merely held), so a chain they emptied settles with the reason,
 // not a generic line.
 func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) (pickOn, []string, error) {
+	return d.nextOnChainSkip(r, a, model, effort, nil)
+}
+
+// nextOnChainSkip is nextOnChain skipping the entries in `tried` (see nextFreeJobSkip).
+func (d *Daemon) nextOnChainSkip(r store.Reader, a *v1.Agent, model, effort string, tried []string) (pickOn, []string, error) {
 	slotFirst := d.agentPatient(r, a)
 	// A pinned agent stays on its account: only another model is offered, never another login.
 	pin := ""
@@ -1828,13 +1862,13 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		i := index(chain, model)
 		if i < 0 && wasIn && len(chain) > 0 {
 			// The pace changed or dropped the agent's own model from the chain: any entry is next.
-			return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin), nil, nil
+			return d.nextFreeJobSkip(slotFirst, r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin, tried), nil, nil
 		}
 		if i < 0 {
 			if d.isLocal(a.Kind, model) {
 				// A catalog-picked local model leaves the role's chain while its server is down (candidates skips
 				// it): the agent moves to the chain's first usable entry.
-				return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin), nil, nil
+				return d.nextFreeJobSkip(slotFirst, r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin, tried), nil, nil
 			}
 			// The agent was named a model outside its role's chain (`--kind claude --model opus`): it has no
 			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
@@ -1843,7 +1877,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		if d.peakOf(r, a.Kind, model).ok() || patient {
 			i = -1 // a computed chain ranks a model in its peak window last, and a patient one puts local slots first: every other entry is a candidate
 		}
-		return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, i, false, a.Job, a.Account, pin), nil, nil
+		return d.nextFreeJobSkip(slotFirst, r, a.Kind, effort, chain, i, false, a.Job, a.Account, pin, tried), nil, nil
 	}
 	chain, tierEffort, err := d.agentTierChain(r, a, tier)
 	if err != nil {
@@ -1882,14 +1916,14 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 	i := index(chain, model)
 	if i < 0 {
 		if (a.Kind == opencode.Kind || wasIn) && len(chain) > 0 {
-			return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, -1, isReviewer(a), a.Job, a.Account, pin), nil, nil
+			return d.nextFreeJobSkip(slotFirst, r, a.Kind, effort, chain, -1, isReviewer(a), a.Job, a.Account, pin, tried), nil, nil
 		}
 		return pickOn{}, nil, nil
 	}
 	if d.peakOf(r, a.Kind, model).ok() || patient {
 		i = -1 // as above
 	}
-	return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, i, isReviewer(a), a.Job, a.Account, pin), nil, nil
+	return d.nextFreeJobSkip(slotFirst, r, a.Kind, effort, chain, i, isReviewer(a), a.Job, a.Account, pin, tried), nil, nil
 }
 
 // nextAfterUnavailable moves an agent off a named model that cannot be served at all: it walks its kind's strong

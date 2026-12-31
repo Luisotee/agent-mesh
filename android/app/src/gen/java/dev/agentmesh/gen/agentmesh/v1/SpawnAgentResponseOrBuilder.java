@@ -232,4 +232,26 @@ public interface SpawnAgentResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getPaceSourceBytes();
+
+  /**
+   * <pre>
+   * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+   * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+   * </pre>
+   *
+   * <code>string held_task = 13 [json_name = "heldTask"];</code>
+   * @return The heldTask.
+   */
+  java.lang.String getHeldTask();
+  /**
+   * <pre>
+   * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+   * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+   * </pre>
+   *
+   * <code>string held_task = 13 [json_name = "heldTask"];</code>
+   * @return The bytes for heldTask.
+   */
+  com.google.protobuf.ByteString
+      getHeldTaskBytes();
 }

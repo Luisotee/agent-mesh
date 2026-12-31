@@ -26,6 +26,7 @@ public  final class SpawnAgentResponse extends
     note_ = "";
     pace_ = "";
     paceSource_ = "";
+    heldTask_ = "";
   }
   private int bitField0_;
   public static final int AGENT_FIELD_NUMBER = 1;
@@ -789,6 +790,78 @@ public  final class SpawnAgentResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     paceSource_ = value.toStringUtf8();
+
+  }
+
+  public static final int HELD_TASK_FIELD_NUMBER = 13;
+  private java.lang.String heldTask_;
+  /**
+   * <pre>
+   * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+   * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+   * </pre>
+   *
+   * <code>string held_task = 13 [json_name = "heldTask"];</code>
+   * @return The heldTask.
+   */
+  @java.lang.Override
+  public java.lang.String getHeldTask() {
+    return heldTask_;
+  }
+  /**
+   * <pre>
+   * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+   * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+   * </pre>
+   *
+   * <code>string held_task = 13 [json_name = "heldTask"];</code>
+   * @return The bytes for heldTask.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getHeldTaskBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(heldTask_);
+  }
+  /**
+   * <pre>
+   * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+   * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+   * </pre>
+   *
+   * <code>string held_task = 13 [json_name = "heldTask"];</code>
+   * @param value The heldTask to set.
+   */
+  private void setHeldTask(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    heldTask_ = value;
+  }
+  /**
+   * <pre>
+   * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+   * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+   * </pre>
+   *
+   * <code>string held_task = 13 [json_name = "heldTask"];</code>
+   */
+  private void clearHeldTask() {
+
+    heldTask_ = getDefaultInstance().getHeldTask();
+  }
+  /**
+   * <pre>
+   * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+   * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+   * </pre>
+   *
+   * <code>string held_task = 13 [json_name = "heldTask"];</code>
+   * @param value The bytes for heldTask to set.
+   */
+  private void setHeldTaskBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    heldTask_ = value.toStringUtf8();
 
   }
 
@@ -1675,6 +1748,80 @@ public  final class SpawnAgentResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+     * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+     * </pre>
+     *
+     * <code>string held_task = 13 [json_name = "heldTask"];</code>
+     * @return The heldTask.
+     */
+    @java.lang.Override
+    public java.lang.String getHeldTask() {
+      return instance.getHeldTask();
+    }
+    /**
+     * <pre>
+     * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+     * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+     * </pre>
+     *
+     * <code>string held_task = 13 [json_name = "heldTask"];</code>
+     * @return The bytes for heldTask.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getHeldTaskBytes() {
+      return instance.getHeldTaskBytes();
+    }
+    /**
+     * <pre>
+     * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+     * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+     * </pre>
+     *
+     * <code>string held_task = 13 [json_name = "heldTask"];</code>
+     * @param value The heldTask to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHeldTask(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setHeldTask(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+     * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+     * </pre>
+     *
+     * <code>string held_task = 13 [json_name = "heldTask"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHeldTask() {
+      copyOnWrite();
+      instance.clearHeldTask();
+      return this;
+    }
+    /**
+     * <pre>
+     * A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+     * local model comes back, and its lead is told. `mesh cancel-held &lt;id&gt;` drops it. Empty when the agent started.
+     * </pre>
+     *
+     * <code>string held_task = 13 [json_name = "heldTask"];</code>
+     * @param value The bytes for heldTask to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHeldTaskBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setHeldTaskBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentResponse)
   }
   @java.lang.Override
@@ -1704,11 +1851,12 @@ public  final class SpawnAgentResponse extends
             "note_",
             "pace_",
             "paceSource_",
+            "heldTask_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
               "\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b" +
-              "\u0208\f\u0208";
+              "\u0208\f\u0208\r\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
