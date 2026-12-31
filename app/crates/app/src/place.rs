@@ -194,7 +194,11 @@ impl Shell {
         for host in ready {
             self.follow_starts(host, window, cx);
         }
-        if let Some(host) = self.slot().map(|s| s.host.id().to_owned()) {
+        let startable = |s: &HostSlot| matches!(s.state.connection, Connection::Ready) && can_add(&s.state);
+        let host =
+            self.nav.host.as_deref().and_then(|id| self.hosts.iter().find(|s| s.host.id() == id && startable(s))).or_else(|| self.hosts.iter().find(|s| startable(s))).map(|s| s.host.id().to_owned());
+        if let Some(host) = host {
+            self.nav.host = Some(host.clone());
             self.pick_place(host, Place { kind: PlaceKind::New.into(), ..Default::default() }, false, None, window, cx);
         }
         cx.notify();
@@ -424,9 +428,6 @@ impl Shell {
         pick.problem = answer.problem;
         pick.first_commit = answer.first_commit;
         pick.login = answer.github_login;
-        if pick.login.is_empty() {
-            pick.github = false;
-        }
         let Some(place) = answer.place else { return };
         let typed = pick.place.name.clone();
         pick.place = place;
@@ -739,8 +740,9 @@ impl Shell {
             let mut out = v_flex().w_full().gap(px(12.));
             let row = h_flex().w_full().gap(px(12.)).items_center().child(div().flex_none().text_size(px(14.)).text_color(rail.muted).child(t!("Name or path")));
             out = out.child(row.child(div().flex_1().min_w_0().child(Input::new(name).aria_label(t!("The new project's name or path")))));
-            if self.hosts.len() > 1 {
-                let options: Vec<(SharedString, SharedString)> = self.hosts.iter().map(|s| (s.host.id().to_owned().into(), s.host.info().name.clone().into())).collect();
+            let startable: Vec<&HostSlot> = self.hosts.iter().filter(|s| matches!(s.state.connection, Connection::Ready) && can_add(&s.state)).collect();
+            if startable.len() > 1 {
+                let options: Vec<(SharedString, SharedString)> = startable.iter().map(|s| (s.host.id().to_owned().into(), s.host.info().name.clone().into())).collect();
                 let me = cx.weak_entity();
                 let at = pick.host.clone();
                 let computers = kit::segments("new-project-host", &options, &at, cx, move |id, window, cx| {
@@ -759,21 +761,22 @@ impl Shell {
                 });
                 out = out.child(h_flex().w_full().gap(px(12.)).items_center().child(div().flex_none().text_size(px(14.)).text_color(rail.muted).child(t!("Computer"))).child(computers));
             }
-            if !pick.login.is_empty() {
-                let login = pick.login.clone();
-                let toggle = Switch::new("new-github").accessibility_label(t!("Private GitHub repo")).checked(pick.github).on_change(cx.listener(|this, on: &bool, window, cx| {
+            if !pick.login.is_empty() || pick.github {
+                let (login, on) = (pick.login.clone(), pick.github);
+                let toggle = Switch::new("new-github").accessibility_label(t!("Private GitHub repo")).checked(on).on_change(cx.listener(|this, on: &bool, window, cx| {
                     if let Some(pick) = this.whereto.pick.as_mut() {
                         pick.github = *on;
                     }
                     this.check_place(Duration::ZERO, window, cx);
                 }));
+                let note = if login.is_empty() { t!("GitHub's gh is not signed in on this computer").to_owned() } else { t!("Goes to {login} on GitHub", login = login).to_owned() };
                 out = out.child(
                     h_flex().w_full().gap(px(12.)).items_center().child(toggle).child(
                         v_flex()
                             .flex_1()
                             .min_w_0()
                             .child(div().text_size(px(14.)).font_weight(FontWeight(600.)).child(t!("Private GitHub repo")))
-                            .child(div().text_size(px(13.)).text_color(rail.muted).child(t!("Goes to {login} on GitHub", login = login))),
+                            .child(div().text_size(px(13.)).text_color(rail.muted).child(note)),
                     ),
                 );
             }

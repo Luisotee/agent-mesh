@@ -269,10 +269,10 @@ private fun WhereNotes(where: Where, enabled: Boolean) {
             placeholder = { Text(if (where.unwritten && ask.new) t("From the task") else place?.name.orEmpty()) }, shape = RoundedCornerShape(14.dp),
         )
         val login = found?.githubLogin.orEmpty()
-        if (ask.new && login.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (ask.new && (login.isNotEmpty() || ask.github)) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(t("Private GitHub repo"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text(t("Goes to {login} on GitHub", "login" to login), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (login.isNotEmpty()) t("Goes to {login} on GitHub", "login" to login) else t("GitHub's gh is not signed in on this computer"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = ask.github, onCheckedChange = { where.github(it) }, enabled = enabled, modifier = Modifier.testTag("where-github"))
         }

@@ -26,7 +26,7 @@ import { MessageBox, useBox } from './box'
 import { MoreButton } from './more'
 import { AUTOMATIC, NO_MORE, startLead, startWorker, type Pick } from './start'
 import { StartCard, starts } from './starts'
-import { PlaceNotes, Where, useChecked, type Picked } from './where'
+import { PlaceNotes, Where, canStartProject, useChecked, type Picked } from './where'
 import { t, tr } from '@/lang'
 import { useAskOperator } from '../operator'
 
@@ -94,13 +94,13 @@ const TITLE = 'text-[28px] leading-tight font-[740] tracking-tight md:text-[32px
 export function NewLead({ all, projects, place, phone, newProject = false }: { all: HostLists[]; projects: Project[]; place: Place; phone: boolean; /** The New project page: a new folder is picked already. */ newProject?: boolean }) {
   const app = useApp()
   // A project is in the address; a place that is no project yet is only here.
-  const [other, setOther] = useState<Picked | undefined>(() => (newProject ? { at: all.find((h) => h.up) ?? all[0]!, ask: {} } : undefined))
+  const startHosts = all.filter((h) => h.up && canStartProject(h.host))
+  const [other, setOther] = useState<Picked | undefined>(() => (newProject ? { at: startHosts[0] ?? all.find((h) => h.up) ?? all[0]!, ask: {} } : undefined))
   const picked: Picked | undefined = place.at && place.project ? { at: place.at, project: place.project } : other
-  const at = picked?.at ?? all.find((h) => h.up) ?? all[0]!
+  const at = picked?.at ?? startHosts[0] ?? all.find((h) => h.up) ?? all[0]!
   const { host } = at
   const project = picked && 'project' in picked ? picked.project : undefined
   const asked = picked && 'ask' in picked ? picked.ask : undefined
-  const up = all.filter((h) => h.up)
   // Another project keeps what was written: only its place changes.
   const box = useBox('lead')
   const checked = useChecked(host, asked, box.text)
@@ -134,7 +134,7 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
     setBusy(true)
     setError('')
     try {
-      const where = project ? { project } : { place: checked.place!, firstCommit: checked.firstCommit, name: asked!.name, github: !!asked!.github && !!checked.login }
+      const where = project ? { project } : { place: checked.place!, firstCommit: checked.firstCommit, name: asked!.name, github: !!asked!.github }
       const sent = box.text
       const agent = await startLead(app, host, where, { text: box.text.trim(), files: box.files, kind: on.kind, pick, more, ...rules.picked })
       box.setText((cur) => (cur === sent ? '' : cur))
@@ -185,9 +185,9 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
             <h2 className="text-[15px] font-bold">{t('Where?')}</h2>
             <Where all={all} projects={projects} picked={picked} checked={checked} onPick={pickWhere} phone={phone} />
           </div>
-          {asNewProject && up.length > 1 && (
+          {asNewProject && startHosts.length > 1 && (
             <div role="radiogroup" aria-label={t('Computer')} className="flex flex-wrap gap-1.5">
-              {up.map((h) => <button key={h.host.info.id} type="button" role="radio" aria-checked={h === at} onClick={() => { setError(''); setOther({ at: h, ask: { ...asked, github: false } }) }} className={cn('h-9 cursor-pointer rounded-full border-[1.5px] px-3.5 text-sm font-semibold coarse:h-11', h === at ? 'border-tone bg-secondary' : 'border-transparent bg-soft')}>{h.host.info.name}</button>)}
+              {startHosts.map((h) => <button key={h.host.info.id} type="button" role="radio" aria-checked={h === at} onClick={() => { setError(''); setOther({ at: h, ask: { ...asked, github: false } }) }} className={cn('h-9 cursor-pointer rounded-full border-[1.5px] px-3.5 text-sm font-semibold coarse:h-11', h === at ? 'border-tone bg-secondary' : 'border-transparent bg-soft')}>{h.host.info.name}</button>)}
             </div>
           )}
           {asked && <PlaceNotes ask={asked} checked={checked} onAsk={(a) => setOther({ at, ask: a })} />}

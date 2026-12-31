@@ -165,7 +165,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 error = s.error
                 // Opened again from the list: its message and its place are taken up where they were.
                 if (text.text.isBlank()) text.edit { append(s.lead.task) }
-                if (!where.known && where.ask == null) where.pick(when (s.place.kind) {
+                if (!where.known && (where.ask == null || asked.newProject && where.ask == PlaceAsk())) where.pick(when (s.place.kind) {
                     PlaceKind.PLACE_KIND_REMOTE -> PlaceAsk(url = s.place.url, name = s.place.name)
                     PlaceKind.PLACE_KIND_NEW -> PlaceAsk(name = s.place.shownPath.ifEmpty { s.place.name }, github = s.github)
                     else -> PlaceAsk(path = s.place.path)
@@ -196,7 +196,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 if (start != null) runtime.endStart(start.id)
                 val place = where.found
                 if (asksProject && !where.known && place != null) {
-                    startId = runtime.startProject(msg, c, place, where.ask?.name.orEmpty(), github = where.ask?.github == true && place.githubLogin.isNotEmpty())
+                    startId = runtime.startProject(msg, c, place, where.ask?.name.orEmpty(), github = where.ask?.github == true)
                     return@launch
                 }
                 if (spec.repo.isNotEmpty()) prefs.unhide(projectKey(spec.hostId, spec.repo)) else if (spec.group.isNotEmpty()) prefs.unhide(projectKey(spec.hostId, "group:${spec.group}"))

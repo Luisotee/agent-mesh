@@ -240,10 +240,10 @@ export function PlaceNotes({ ask, checked, onAsk }: { ask: Asked; checked: Check
       {named && (
         <label className="flex items-center gap-3 text-sm font-semibold">
           {isNew ? t('Name or path') : t('Name')}
-          <Input value={ask.name ?? ''} onChange={(e) => onAsk({ ...ask, name: e.target.value || undefined })} placeholder={(!unwritten && place?.name) || t('From the task')} maxLength={80} autoCapitalize="none" spellCheck={false} className="h-10 flex-1 rounded-xl text-[15px] font-normal" />
+          <Input value={ask.name ?? ''} onChange={(e) => onAsk({ ...ask, name: e.target.value || undefined })} placeholder={(!unwritten && place?.name) || t('From the task')} maxLength={isNew ? 1024 : 80} autoCapitalize="none" spellCheck={false} className="h-10 flex-1 rounded-xl text-[15px] font-normal" />
         </label>
       )}
-      {isNew && !!login && <SwitchRow label={t('Private GitHub repo')} note={t('Goes to {login} on GitHub', { login })} on={!!ask.github} onChange={(on) => onAsk({ ...ask, github: on })} />}
+      {isNew && (!!login || !!ask.github) && <SwitchRow label={t('Private GitHub repo')} note={login ? t('Goes to {login} on GitHub', { login }) : t("GitHub's gh is not signed in on this computer")} on={!!ask.github} onChange={(on) => onAsk({ ...ask, github: on })} />}
       {firstCommit && <FirstCommitOf commit={firstCommit} />}
     </>
   )

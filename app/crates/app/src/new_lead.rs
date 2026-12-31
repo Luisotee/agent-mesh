@@ -222,7 +222,8 @@ impl Shell {
             pace: draft.pace.clone(),
             run: pick.run.clone(),
             github: kind == PlaceKind::New && pick.github,
-            expected_path: if kind == PlaceKind::New { pick.place.path.clone() } else { String::new() },
+            // An unnamed new project still being checked: the app re-checks the whole message at Start and sends that folder.
+            expected_path: if kind == PlaceKind::New && (named || !pick.checking) { pick.place.path.clone() } else { String::new() },
         };
         let more = self.more_of(PLACE).clone();
         let cli = self.draft_kind(&Target::New);
