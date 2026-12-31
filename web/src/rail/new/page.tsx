@@ -22,10 +22,11 @@ import { go, newRoute } from '../router'
 import { SetupCard } from '../setup'
 import type { HostLists, Place } from '../use'
 import { leadTitle } from '../words'
-import { MessageBox, useBox } from './box'
+import { MessageBox, useBox, type Box } from './box'
+import { shownName, splitImages } from '@/attachments'
 import { MoreButton } from './more'
 import { AUTOMATIC, NO_MORE, startLead, startWorker, type Pick } from './start'
-import { StartCard, starts } from './starts'
+import { StartCard, isWorker, starts } from './starts'
 import { PlaceNotes, Where, canStartProject, useChecked, type Picked } from './where'
 import { t, tr } from '@/lang'
 import { useAskOperator } from '../operator'
@@ -88,6 +89,13 @@ function useRules(host: HostRuntime, repo: string) {
   return { picked, chips: (['mode', 'pace'] as const).map((of) => <RuleChip key={of} of={of} value={now[of]} urgent={normalizePace(now.pace) === 'urgent'} onPick={(v) => setPicked((cur) => ({ ...cur, [of]: v }))} />) }
 }
 
+/** Puts a start's message back in the box, after what was written since; its files are on the host already. */
+function takeBack(box: Box, message: string) {
+  const { paths, text } = splitImages(message)
+  box.setText((cur) => (cur.trim() ? `${cur.trimEnd()}\n\n${text}` : text))
+  box.setFiles((cur) => [...paths.filter((path) => !cur.some((f) => f.path === path)).map((path) => ({ key: path, path, name: shownName(path), url: '' })), ...cur])
+}
+
 const TITLE = 'text-[28px] leading-tight font-[740] tracking-tight md:text-[32px]'
 
 /** "New lead": where it works, what it takes on, and what it runs on. */
@@ -109,6 +117,8 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
+  /** The run of a start taken back to be edited, where its files are. */
+  const [edited, setEdited] = useState<{ host: string; run: string }>()
   const key = project && choiceKey(project)
   useEffect(() => {
     setPick({ ...AUTOMATIC, ...(key ? loadChoice(key) : {}) })
@@ -136,7 +146,9 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
     try {
       const where = project ? { project } : { place: checked.place!, firstCommit: checked.firstCommit, name: asked!.name, github: !!asked!.github }
       const sent = box.text
-      const agent = await startLead(app, host, where, { text: box.text.trim(), files: box.files, kind: on.kind, pick, more, ...rules.picked })
+      const run = edited?.host === host.info.id ? edited.run : undefined
+      const agent = await startLead(app, host, where, { text: box.text.trim(), files: box.files, kind: on.kind, pick, more, ...rules.picked, run })
+      setEdited(undefined)
       box.setText((cur) => (cur === sent ? '' : cur))
       box.setFiles([])
       setOther(undefined)
@@ -172,9 +184,13 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
     const p = s.place
     if (!p) return
     setError('')
+    const known = projects.find((x) => x.hostId === h.host.info.id && (p.path ? x.repo === p.path : x.group === p.name))
+    if (known) return pickWhere({ at: h, project: known })
     setOther(p.kind === PlaceKind.REMOTE ? { at: h, ask: { url: p.url, name: p.name } } : p.kind === PlaceKind.NEW ? { at: h, ask: { name: p.shownPath || p.name, github: s.github } } : { at: h, ask: { path: p.path } })
   }
-  const cards = all.flatMap((h) => (list[h.host.info.id] ?? []).map((s) => <StartCard key={s.id} host={h.host} start={s} onBack={(t) => box.setText((cur) => (cur.trim() ? `${cur.trimEnd()}\n\n${t}` : t))} onEdit={() => restore(h, s)} />))
+  const cards = all.flatMap((h) => (list[h.host.info.id] ?? []).filter((s) => !isWorker(s)).map((s) => (
+    <StartCard key={s.id} host={h.host} start={s} onBack={(message) => { takeBack(box, message); setEdited({ host: h.host.info.id, run: s.runId }) }} onEdit={() => restore(h, s)} />
+  )))
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -221,6 +237,8 @@ function Add({ at, lead, project, phone }: { at: HostLists; lead: NonNullable<Pl
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => void (matchMedia('(pointer: fine)').matches && field.current?.focus()), []) // lang:ok: CSS media query
   const on = useStartOn(host, 'worker', repo, pick, setPick)
+  const list = starts((s) => s.by[host.info.id])
+  const cards = (list ?? []).filter((s) => isWorker(s) && s.runId === lead.run.id).map((s) => <StartCard key={s.id} host={host} start={s} onBack={(message) => takeBack(box, message)} />)
   const ready = (!!box.text.trim() || box.files.length > 0) && !busy && at.up && !on.problem
   async function start() {
     if (!ready) return
@@ -230,7 +248,11 @@ function Add({ at, lead, project, phone }: { at: HostLists; lead: NonNullable<Pl
       const sent = box.text
       const agent = await startWorker(host, lead.run.id, repo, { text: box.text.trim(), files: box.files, kind: on.kind, pick, more, mode: '', pace: '' })
       box.setText((cur) => (cur === sent ? '' : cur))
-      go({ at: 'agent', host: host.info.id, agent: agent.id })
+      if (agent) go({ at: 'agent', host: host.info.id, agent: agent.id })
+      else {
+        box.setFiles([])
+        setBusy(false)
+      }
     } catch (e) {
       setError(refusal(e))
       setBusy(false)
@@ -245,6 +267,7 @@ function Add({ at, lead, project, phone }: { at: HostLists; lead: NonNullable<Pl
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4.5 px-4 pt-5 pb-4 md:min-h-full md:justify-center md:px-7 md:py-10">
           <h1 className={cn(TITLE, 'text-balance')}>{t('Add an agent to {title}', { title: leadTitle(lead, at.lists) })}</h1>
+          {cards}
           {repos.length > 0 && (
             <div role="radiogroup" aria-label={t('Repo')} className="flex flex-wrap gap-2">
               {repos.map((r) => <button key={r.key} type="button" role="radio" aria-checked={r.repo === repo} onClick={() => setRepo(r.repo)} className={cn('h-9 cursor-pointer rounded-full border-[1.5px] px-3.5 text-sm font-semibold coarse:h-11', r.repo === repo ? 'border-tone bg-secondary' : 'border-transparent bg-soft')}>{r.name}</button>)}

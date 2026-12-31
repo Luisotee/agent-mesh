@@ -82,6 +82,10 @@ export type SpawnInput = Omit<Pick<SpawnAgentRequest, 'runId' | 'repo' | 'slug' 
   base?: string
   /** A plain agent: the user's own conversation with the CLI, a root with no task that the mesh never resets or briefs. */
   plain?: boolean
+  /** With no room for it yet, the host keeps the start and runs it once there is (the answer's `start`). */
+  wait?: boolean
+  /** A plain agent's first message, sent by the host when the start waited. */
+  prompt?: string
   /** Extra CLI arguments (`mesh spawn --launch`); unset takes the project's or the host's, empty means none. */
   launch?: string[]
   /** A super project's name: the agent runs at the group, not in `repo`. */
@@ -279,7 +283,8 @@ export const archiveAgent = (c: MeshClient, agent: string, force = false) => c.a
 
 /** Brings a stopped, retired or archived agent back as it was: an archived agent's worktree is made again from its branch. */
 /** Brings a stopped agent back as it was; `launch` replaces its extra CLI arguments (an empty list clears them), unset keeps them. */
-export const resumeAgent = (c: MeshClient, agent: string, launch?: string[]) => c.resumeAgent({ meta: meta(), agent, launch: launch ? { args: launch } : undefined })
+/** `wait`: with no room for it yet, the host resumes it once there is (`Agent.waits`). */
+export const resumeAgent = (c: MeshClient, agent: string, launch?: string[]) => c.resumeAgent({ meta: meta(), agent, wait: true, launch: launch ? { args: launch } : undefined })
 
 /** Opens a path of an agent's worktree (empty: the worktree) in the host's editor. Only the host's own device may: it runs a program on the host. */
 export const openInEditor = (c: MeshClient, agent: string, path = '') => c.openInEditor({ meta: meta(), agent, path })
@@ -493,7 +498,7 @@ export const startProject = (c: MeshClient, at: { path?: string; url?: string; n
 export const listProjectStarts = (c: MeshClient) => c.listProjectStarts({})
 
 /** Cancels a project start, or forgets one that is over. */
-export const endProjectStart = (c: MeshClient, id: string) => c.endProjectStart({ meta: meta(), id })
+export const endProjectStart = (c: MeshClient, id: string, keepRun = false) => c.endProjectStart({ meta: meta(), id, keepRun })
 
 /** What one file of an agent's change is, as a diff. */
 export const getAgentFileDiff = (c: MeshClient, agent: string, path: string) => c.getAgentFileDiff({ agent, path })
