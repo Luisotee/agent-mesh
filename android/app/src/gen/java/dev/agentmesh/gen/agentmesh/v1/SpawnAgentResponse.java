@@ -865,6 +865,73 @@ public  final class SpawnAgentResponse extends
 
   }
 
+  public static final int START_FIELD_NUMBER = 14;
+  private dev.agentmesh.gen.agentmesh.v1.ProjectStart start_;
+  /**
+   * <pre>
+   * Set instead of `agent` when the start waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+   */
+  @java.lang.Override
+  public boolean hasStart() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Set instead of `agent` when the start waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ProjectStart getStart() {
+    return start_ == null ? dev.agentmesh.gen.agentmesh.v1.ProjectStart.getDefaultInstance() : start_;
+  }
+  /**
+   * <pre>
+   * Set instead of `agent` when the start waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+   */
+  private void setStart(dev.agentmesh.gen.agentmesh.v1.ProjectStart value) {
+    java.util.Objects.requireNonNull(value);
+    start_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Set instead of `agent` when the start waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeStart(dev.agentmesh.gen.agentmesh.v1.ProjectStart value) {
+    java.util.Objects.requireNonNull(value);
+    if (start_ != null &&
+        start_ != dev.agentmesh.gen.agentmesh.v1.ProjectStart.getDefaultInstance()) {
+      start_ =
+        dev.agentmesh.gen.agentmesh.v1.ProjectStart.newBuilder(start_).mergeFrom(value).buildPartial();
+    } else {
+      start_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Set instead of `agent` when the start waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+   */
+  private void clearStart() {
+    start_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1822,6 +1889,77 @@ public  final class SpawnAgentResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Set instead of `agent` when the start waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+     */
+    @java.lang.Override
+    public boolean hasStart() {
+      return instance.hasStart();
+    }
+    /**
+     * <pre>
+     * Set instead of `agent` when the start waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ProjectStart getStart() {
+      return instance.getStart();
+    }
+    /**
+     * <pre>
+     * Set instead of `agent` when the start waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+     */
+    public Builder setStart(dev.agentmesh.gen.agentmesh.v1.ProjectStart value) {
+      copyOnWrite();
+      instance.setStart(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Set instead of `agent` when the start waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+     */
+    public Builder setStart(
+        dev.agentmesh.gen.agentmesh.v1.ProjectStart.Builder builderForValue) {
+      copyOnWrite();
+      instance.setStart(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Set instead of `agent` when the start waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+     */
+    public Builder mergeStart(dev.agentmesh.gen.agentmesh.v1.ProjectStart value) {
+      copyOnWrite();
+      instance.mergeStart(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set instead of `agent` when the start waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+     */
+    public Builder clearStart() {  copyOnWrite();
+      instance.clearStart();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentResponse)
   }
   @java.lang.Override
@@ -1852,11 +1990,12 @@ public  final class SpawnAgentResponse extends
             "pace_",
             "paceSource_",
             "heldTask_",
+            "start_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b" +
-              "\u0208\f\u0208\r\u0208";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
+              "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

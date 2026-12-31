@@ -264,6 +264,8 @@ data class SpawnSpec(
     val plain: Boolean = false, val base: String = "", val launch: List<String>? = null, val group: String = "", val host: String = "",
     /** The account to run on (an added account's id; "" for the CLI's default login). */
     val account: String = "",
+    /** A plain agent's first message, sent by the host when the start waited for room. */
+    val prompt: String = "",
 )
 
 /** The calls themselves, so a test can stand in for a host. [ConnectMeshApi] is the real one. */
@@ -675,7 +677,7 @@ interface MeshApi {
     suspend fun listProjectStarts(): List<ProjectStart> = error("not supported") // lang:ok: default interface stub
 
     /** Cancels a start at work or forgets a failed one, and stops its empty run. */
-    suspend fun endProjectStart(id: String) { error("not supported") } // lang:ok: default interface stub
+    suspend fun endProjectStart(id: String, keepRun: Boolean = false) { error("not supported") } // lang:ok: default interface stub
 
     /** Notes how far the user has read, for all their devices: a run's news, or (no run) the notices. */
     suspend fun markRead(runId: String, seq: Long) {}
@@ -1033,6 +1035,7 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     private fun spawnRequest(s: SpawnSpec): SpawnAgentRequest.Builder =
             SpawnAgentRequest.newBuilder().setRunId(s.runId).setRepo(s.repo).setSlug(s.slug).setRole(s.role).setKind(s.kind)
                 .setTier(s.tier).setModel(s.model).setEffort(s.effort).setTask(s.task).setProfile(s.profile).setPlain(s.plain).setBase(s.base).setGroup(s.group).setHost(s.host).setAccount(s.account)
+                .setWait(true).setPrompt(s.prompt)
                 .also { b -> s.launch?.let { b.setLaunch(LaunchArgs.newBuilder().addAllArgs(it).build()) } }
 
     override suspend fun listPlaces(query: String, github: Boolean): ListPlacesResponse =
@@ -1061,8 +1064,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.markRead(MarkReadRequest.newBuilder().setMeta(newMeta()).addAllSeen(seqs).build()).ok()
     }
 
-    override suspend fun endProjectStart(id: String) {
-        service.endProjectStart(EndProjectStartRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok()
+    override suspend fun endProjectStart(id: String, keepRun: Boolean) {
+        service.endProjectStart(EndProjectStartRequest.newBuilder().setMeta(newMeta()).setId(id).setKeepRun(keepRun).build()).ok()
     }
 
     override suspend fun restartWith(agent: String, launch: List<String>): SwitchAgentResponse =
@@ -1210,7 +1213,7 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.handOverRun(HandOverRunRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setTo(to).setBack(back).setDecision(decision).build()).ok().notesList
 
     override suspend fun resumeAgent(agent: String) {
-        service.resumeAgent(ResumeAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok()
+        service.resumeAgent(ResumeAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setWait(true).build()).ok()
     }
 
     override suspend fun retireAgent(agent: String): List<String> =

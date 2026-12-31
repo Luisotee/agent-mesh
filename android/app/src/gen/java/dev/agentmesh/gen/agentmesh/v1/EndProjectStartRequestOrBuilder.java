@@ -32,4 +32,14 @@ public interface EndProjectStartRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getIdBytes();
+
+  /**
+   * <pre>
+   * Keep the run although it has no agent: the message is edited and started again in it.
+   * </pre>
+   *
+   * <code>bool keep_run = 3 [json_name = "keepRun"];</code>
+   * @return The keepRun.
+   */
+  boolean getKeepRun();
 }

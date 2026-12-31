@@ -228,6 +228,8 @@ fun isReadOnlyDevice(s: HostState): Boolean = s.daemon?.actor?.class_ == ActorCl
 /** Why the composer is off, or empty when it is on. */
 fun promptRefusal(agent: Agent, readOnly: Boolean): String = when {
     readOnly -> t("This device is read-only: it can read the conversation, not type into the agent.")
+    // One that waits for room takes a message into its queue.
+    agent.hasWaits() -> ""
     agent.state == AgentState.AGENT_STATE_EXITED || agent.state == AgentState.AGENT_STATE_RETIRED || (agent.terminalId.isEmpty() && agent.adoptedPid == 0) ->
         t("The agent has stopped. Bring it back from its details (⋯) to go on where it was.")
     else -> ""
@@ -925,6 +927,10 @@ private fun PromptComposer(
             IconButton(onClick = { dismissed = suggestion }, Modifier.size(48.dp).testTag("dismiss-suggestion")) { Icon(Lucide.X, t("Drop the suggestion"), Modifier.size(16.dp), tint = quiet) }
         }
         if (popupOpen) CommandPopup(items, active, onPick = ::pick, loading = loadingCommands)
+        if (why.isEmpty() && agent.hasWaits()) {
+            val (reason, numbers) = dev.agentmesh.android.derive.waitWords(agent.waits)
+            Text(t("Waiting for room to start it again. {why} {numbers}", "why" to reason, "numbers" to numbers).trimEnd(), Modifier.padding(horizontal = 12.dp).testTag("prompt-waiting"), style = MaterialTheme.typography.bodyMedium, color = quiet)
+        }
         if (why.isNotEmpty()) Text(why, Modifier.padding(horizontal = 12.dp, vertical = 14.dp).testTag("prompt-why"), style = MaterialTheme.typography.bodyMedium, color = quiet)
         else ComposerBox {
             ContextLine(rememberProgress(runtime, agent), Modifier.padding(horizontal = 24.dp))

@@ -465,7 +465,7 @@ private fun StartRow(s: ProjectStart, host: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp).background(rail.agent, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(if (failed) Lucide.X else Lucide.FolderPlus, null, Modifier.size(20.dp), tint = if (failed) MaterialTheme.colorScheme.error else rail.drawn)
+            Icon(if (failed) Lucide.X else if (s.state == ProjectStartState.PROJECT_START_STATE_WAITING) Lucide.Hourglass else Lucide.FolderPlus, null, Modifier.size(20.dp), tint = if (failed) MaterialTheme.colorScheme.error else rail.drawn)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(if (host.isEmpty()) s.place.name else t("{project} on {host}", "project" to s.place.name, "host" to host), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

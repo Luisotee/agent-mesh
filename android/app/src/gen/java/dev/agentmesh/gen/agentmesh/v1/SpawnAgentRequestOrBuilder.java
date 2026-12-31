@@ -664,4 +664,35 @@ public interface SpawnAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAccountBytes();
+
+  /**
+   * <pre>
+   * Sent by an app for a person: when the host has no room yet, keep this start and run it once it has
+   * (`SpawnAgentResponse.start`) instead of refusing it.
+   * </pre>
+   *
+   * <code>bool wait = 32 [json_name = "wait"];</code>
+   * @return The wait.
+   */
+  boolean getWait();
+
+  /**
+   * <pre>
+   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * </pre>
+   *
+   * <code>string prompt = 33 [json_name = "prompt"];</code>
+   * @return The prompt.
+   */
+  java.lang.String getPrompt();
+  /**
+   * <pre>
+   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * </pre>
+   *
+   * <code>string prompt = 33 [json_name = "prompt"];</code>
+   * @return The bytes for prompt.
+   */
+  com.google.protobuf.ByteString
+      getPromptBytes();
 }

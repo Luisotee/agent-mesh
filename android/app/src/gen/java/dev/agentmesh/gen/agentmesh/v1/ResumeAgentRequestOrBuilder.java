@@ -258,4 +258,15 @@ public interface ResumeAgentRequestOrBuilder extends
    * @return The launch.
    */
   dev.agentmesh.gen.agentmesh.v1.LaunchArgs getLaunch();
+
+  /**
+   * <pre>
+   * Sent by an app for a person: when the host has no room yet, resume the agent once it has (`Agent.waits`)
+   * instead of refusing. Not with a task.
+   * </pre>
+   *
+   * <code>bool wait = 15 [json_name = "wait"];</code>
+   * @return The wait.
+   */
+  boolean getWait();
 }

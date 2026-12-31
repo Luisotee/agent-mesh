@@ -38,6 +38,7 @@ public  final class SpawnAgentRequest extends
     risk_ = "";
     job_ = "";
     account_ = "";
+    prompt_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -2179,6 +2180,114 @@ public  final class SpawnAgentRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     account_ = value.toStringUtf8();
+
+  }
+
+  public static final int WAIT_FIELD_NUMBER = 32;
+  private boolean wait_;
+  /**
+   * <pre>
+   * Sent by an app for a person: when the host has no room yet, keep this start and run it once it has
+   * (`SpawnAgentResponse.start`) instead of refusing it.
+   * </pre>
+   *
+   * <code>bool wait = 32 [json_name = "wait"];</code>
+   * @return The wait.
+   */
+  @java.lang.Override
+  public boolean getWait() {
+    return wait_;
+  }
+  /**
+   * <pre>
+   * Sent by an app for a person: when the host has no room yet, keep this start and run it once it has
+   * (`SpawnAgentResponse.start`) instead of refusing it.
+   * </pre>
+   *
+   * <code>bool wait = 32 [json_name = "wait"];</code>
+   * @param value The wait to set.
+   */
+  private void setWait(boolean value) {
+    
+    wait_ = value;
+  }
+  /**
+   * <pre>
+   * Sent by an app for a person: when the host has no room yet, keep this start and run it once it has
+   * (`SpawnAgentResponse.start`) instead of refusing it.
+   * </pre>
+   *
+   * <code>bool wait = 32 [json_name = "wait"];</code>
+   */
+  private void clearWait() {
+
+    wait_ = false;
+  }
+
+  public static final int PROMPT_FIELD_NUMBER = 33;
+  private java.lang.String prompt_;
+  /**
+   * <pre>
+   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * </pre>
+   *
+   * <code>string prompt = 33 [json_name = "prompt"];</code>
+   * @return The prompt.
+   */
+  @java.lang.Override
+  public java.lang.String getPrompt() {
+    return prompt_;
+  }
+  /**
+   * <pre>
+   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * </pre>
+   *
+   * <code>string prompt = 33 [json_name = "prompt"];</code>
+   * @return The bytes for prompt.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPromptBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(prompt_);
+  }
+  /**
+   * <pre>
+   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * </pre>
+   *
+   * <code>string prompt = 33 [json_name = "prompt"];</code>
+   * @param value The prompt to set.
+   */
+  private void setPrompt(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    prompt_ = value;
+  }
+  /**
+   * <pre>
+   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * </pre>
+   *
+   * <code>string prompt = 33 [json_name = "prompt"];</code>
+   */
+  private void clearPrompt() {
+
+    prompt_ = getDefaultInstance().getPrompt();
+  }
+  /**
+   * <pre>
+   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * </pre>
+   *
+   * <code>string prompt = 33 [json_name = "prompt"];</code>
+   * @param value The bytes for prompt to set.
+   */
+  private void setPromptBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    prompt_ = value.toStringUtf8();
 
   }
 
@@ -4485,6 +4594,118 @@ public  final class SpawnAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Sent by an app for a person: when the host has no room yet, keep this start and run it once it has
+     * (`SpawnAgentResponse.start`) instead of refusing it.
+     * </pre>
+     *
+     * <code>bool wait = 32 [json_name = "wait"];</code>
+     * @return The wait.
+     */
+    @java.lang.Override
+    public boolean getWait() {
+      return instance.getWait();
+    }
+    /**
+     * <pre>
+     * Sent by an app for a person: when the host has no room yet, keep this start and run it once it has
+     * (`SpawnAgentResponse.start`) instead of refusing it.
+     * </pre>
+     *
+     * <code>bool wait = 32 [json_name = "wait"];</code>
+     * @param value The wait to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWait(boolean value) {
+      copyOnWrite();
+      instance.setWait(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Sent by an app for a person: when the host has no room yet, keep this start and run it once it has
+     * (`SpawnAgentResponse.start`) instead of refusing it.
+     * </pre>
+     *
+     * <code>bool wait = 32 [json_name = "wait"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWait() {
+      copyOnWrite();
+      instance.clearWait();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * A plain agent's first message, typed into it once it runs: read only when the start waited.
+     * </pre>
+     *
+     * <code>string prompt = 33 [json_name = "prompt"];</code>
+     * @return The prompt.
+     */
+    @java.lang.Override
+    public java.lang.String getPrompt() {
+      return instance.getPrompt();
+    }
+    /**
+     * <pre>
+     * A plain agent's first message, typed into it once it runs: read only when the start waited.
+     * </pre>
+     *
+     * <code>string prompt = 33 [json_name = "prompt"];</code>
+     * @return The bytes for prompt.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPromptBytes() {
+      return instance.getPromptBytes();
+    }
+    /**
+     * <pre>
+     * A plain agent's first message, typed into it once it runs: read only when the start waited.
+     * </pre>
+     *
+     * <code>string prompt = 33 [json_name = "prompt"];</code>
+     * @param value The prompt to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPrompt(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPrompt(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A plain agent's first message, typed into it once it runs: read only when the start waited.
+     * </pre>
+     *
+     * <code>string prompt = 33 [json_name = "prompt"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPrompt() {
+      copyOnWrite();
+      instance.clearPrompt();
+      return this;
+    }
+    /**
+     * <pre>
+     * A plain agent's first message, typed into it once it runs: read only when the start waited.
+     * </pre>
+     *
+     * <code>string prompt = 33 [json_name = "prompt"];</code>
+     * @param value The bytes for prompt to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPromptBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPromptBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentRequest)
   }
   @java.lang.Override
@@ -4533,14 +4754,16 @@ public  final class SpawnAgentRequest extends
             "ui_",
             "job_",
             "account_",
+            "wait_",
+            "prompt_",
           };
           java.lang.String info =
-              "\u0000\u001f\u0000\u0001\u0001\u001f\u001f\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n" +
-              "\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208" +
-              "\u0012\u0208\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208\u0017\u0007\u0018" +
-              "\u0208\u0019\u0208\u001a\u0208\u001b\u0004\u001c\u0208\u001d\u1007\u0002\u001e\u0208" +
-              "\u001f\u0208";
+              "\u0000!\u0000\u0001\u0001!!\u0000\u0001\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0208\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b" +
+              "\u0208\f\u0007\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208\u0012\u0208" +
+              "\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208\u0017\u0007\u0018\u0208\u0019" +
+              "\u0208\u001a\u0208\u001b\u0004\u001c\u0208\u001d\u1007\u0002\u001e\u0208\u001f\u0208" +
+              " \u0007!\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
