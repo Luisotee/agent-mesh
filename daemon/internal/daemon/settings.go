@@ -666,6 +666,8 @@ var sensitiveLeadSettings = map[string]bool{
 	"offload.host":                 true, // where `mesh offload` sends agents' commands to run (a server of the user's)
 	"offload.user":                 true, // the account those commands run as there
 	"offload.local_repos":          true, // which repos never go there
+	"offload.max_runs":             true, // how many commands may run at once on the build host
+	"offload.wait_minutes":         true, // how long an offloaded command waits its turn
 	"secrets.agent_ssh_sock":       true, // whether an agent not told the user's secrets keeps the user's own ssh agent
 	"models.training":              true, // whether free models may be told of the store and use stored secrets (`accept_all`)
 	"knowledge.leases":             true, // whether a worker on a host the user does not own may use the store and secrets (leases.go)
