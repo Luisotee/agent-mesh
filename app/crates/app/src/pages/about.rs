@@ -1,5 +1,6 @@
 //! This app and each host: their versions, and bringing them up to date.
 
+use crate::parts::Tip as _;
 use crate::toast::Toast;
 use crate::toast::Toasting as _;
 use std::time::{Duration, Instant};
@@ -9,7 +10,7 @@ use agent_mesh_client::state::Connection;
 use agent_mesh_client::{Client, Host, release_url};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{Sizable as _, WindowExt as _};
+use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex};
 use gpui_kit::*;
 
 use super::kit::{self, Row};
@@ -52,8 +53,73 @@ pub fn follow_updates(client: &Client, cx: &mut Context<Shell>) {
     .detach();
 }
 
+impl Shell {
+    /// The title bar's update, of this app or of a host, that was not put off: Restart wins for a deb whose program
+    /// was replaced; an update that is ready restarts to it; any other opens About.
+    pub(crate) fn render_update(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let rail = Rail::of(cx);
+        if self.client.updates().borrow().replaced {
+            let client = self.client.clone();
+            return Some(
+                parts::plain("restart", 10., Some(rail.soft), cx)
+                    .flex_none()
+                    .accessibility_label(SharedString::from(t!("Restart")))
+                    .tip(SharedString::from(t!("Restart to use the new version")))
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        client.restart();
+                        cx.quit();
+                    }))
+                    .child(h_flex().h(px(34.)).px(px(11.)).gap(px(7.)).items_center().text_size(px(14.)).child(parts::icon(IconName::RotateCcw, 16.).text_color(rail.done)).child(t!("Restart")))
+                    .into_any_element(),
+            );
+        }
+        let updates = self.client.updates();
+        let (newer, ready) = {
+            let state = updates.borrow();
+            (state.newer.as_ref().map(|r| r.version.clone()), state.ready)
+        };
+        let (version, ready) = match newer {
+            Some(version) => (version, ready),
+            None => (self.hosts.iter().find_map(|s| newer(&s.host))?, false),
+        };
+        if self.client.store().get::<String>(LATER).is_some_and(|later| later == version) {
+            return None;
+        }
+        if ready {
+            let client = self.client.clone();
+            Some(
+                parts::plain("update", 10., Some(rail.soft), cx)
+                    .flex_none()
+                    .accessibility_label(SharedString::from(t!("Restart to update")))
+                    .tip(SharedString::from(t!("agent-mesh {version} is out", version = version)))
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        client.restart();
+                        cx.quit();
+                    }))
+                    .child(
+                        h_flex().h(px(34.)).px(px(11.)).gap(px(7.)).items_center().text_size(px(14.)).child(parts::icon(IconName::RotateCcw, 16.).text_color(rail.done)).child(t!("Restart to update")),
+                    )
+                    .into_any_element(),
+            )
+        } else {
+            Some(
+                parts::plain("update", 10., Some(rail.soft), cx)
+                    .flex_none()
+                    .accessibility_label(SharedString::from(t!("Update to {version}", version = version)))
+                    .tip(SharedString::from(t!("agent-mesh {version} is out", version = version)))
+                    .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::About, window, cx)))
+                    .child(h_flex().h(px(34.)).px(px(11.)).gap(px(7.)).items_center().text_size(px(14.)).child(parts::icon(IconName::Download, 16.).text_color(rail.done)).child(t!("Update")))
+                    .into_any_element(),
+            )
+        }
+    }
+}
+
 /// An update that is not there after this long failed on the host: it is offered again.
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
+
+/// The version whose update was put off in About.
+const LATER: &str = "update-later";
 
 impl View {
     pub fn new(ctx: Ctx, _: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -177,6 +243,18 @@ impl Render for View {
         if !hosts.is_empty() {
             let rows = hosts.iter().enumerate().map(|(i, h)| self.host(i, h, cx)).collect();
             parts.push(kit::section(t!("Hosts"), Some(hosts.len()), None, rows, cx));
+        }
+        let version = self.ctx.client.updates().borrow().newer.as_ref().map(|r| r.version.clone()).or_else(|| hosts.iter().find_map(newer));
+        if let Some(version) = version.filter(|v| self.ctx.client.store().get::<String>(LATER).as_ref() != Some(v)) {
+            let (client, shell) = (self.ctx.client.clone(), self.ctx.shell.clone());
+            parts.push(
+                h_flex()
+                    .child(kit::button("later", t!("Don't remind me of {version}", version = version), None, cx).on_click(move |_, _, cx| {
+                        client.store().set(LATER, &version);
+                        let _ = shell.update(cx, |_, cx| cx.notify());
+                    }))
+                    .into_any_element(),
+            );
         }
         let shell = self.ctx.shell.clone();
         let links = LINKS.map(|(name, url, icon)| {
