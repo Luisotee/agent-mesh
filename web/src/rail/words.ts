@@ -1,4 +1,5 @@
 import { exitKind, isLead, isStandbyPlanner } from '@/derive'
+import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { AgentWaitKind, type AgentWait } from '@/gen/agentmesh/v1/mesh_pb'
 import { PermissionKind } from '@/gen/agentmesh/v1/mesh_pb'
 import { AgentPhase, AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
@@ -97,6 +98,11 @@ export function leadLine(s: HostState, lists: Lists, l: Lead): string {
   if (asked?.kind === PermissionKind.QUESTION) return asked.questions[0] ? t('Asks: {question}', { question: asked.questions[0].question }) : t('Asks you')
   if (asked?.kind === PermissionKind.PLAN) return t('Plan to approve')
   if (asked) return t('Needs you')
+  // A declared wait with a deadline outranks the last chat line, as on the desktop.
+  const wait = s.agentWaits[a.id]
+  if (a.state === AgentState.IDLE && wait?.kind === AgentWaitKind.DECLARED && waitUntil(wait)) return t('Continues {time}', { time: shortTime(waitUntil(wait)!) })
+  const last = s.leadLastMessages[a.id]
+  if (last?.line && last.at && (!l.run.headlineAt || timestampMs(last.at) >= timestampMs(l.run.headlineAt))) return last.line
   if (lists.views[a.id]?.bucket === 'working' && l.run.headline) return l.run.headline
   return tr(doing(s, lists, a))
 }

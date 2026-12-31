@@ -376,7 +376,7 @@ const NO_PINS: string[] = []
 
 /** A host's lists, made again only when something they read changed. */
 export function listsOf(hostId: string, s: HostState, pinned: string[] = NO_PINS): Lists {
-  const of = [s.agents, s.runs, s.waiting, s.permissions, s.agentWaits, s.pullRequests, s.messages, s.messageLoad, s.settings, pinned]
+  const of = [s.agents, s.runs, s.waiting, s.permissions, s.agentWaits, s.leadLastMessages, s.pullRequests, s.messages, s.messageLoad, s.settings, pinned]
   const hit = cache.get(hostId)
   if (hit && Date.now() < hit.until && hit.of.every((x, i) => x === of[i])) return hit.lists
   const views = viewsOf(s)

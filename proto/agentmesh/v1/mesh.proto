@@ -3125,6 +3125,21 @@ service MeshService {
     };
   }
 
+  // Each lead's last completed chat entry (a user prompt or a finished assistant reply), read from the tail of its
+  // transcript only: the lead lists word a row by it, so it moves as the chat goes on. Still-streaming entries are
+  // never included; a lead with no completed entry yet has no row.
+  rpc ListLeadLastMessages(ListLeadLastMessagesRequest) returns (ListLeadLastMessagesResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "lead-last-messages"
+      summary: "List each lead's last completed chat message"
+    };
+  }
+
   // Archive an agent: retire it and remove its worktree, keeping its branch. Refused while the worktree has uncommitted
   // changes, and, without `force`, while the branch has commits no remote branch has. A message to the agent or
   // ResumeAgent brings it back: the worktree is made again from the branch.
@@ -4142,6 +4157,26 @@ message ListAgentWaitsResponse {
   repeated AgentWaitRow waits = 1;
   // The agents at a usage limit (`LIMITED`) and those whose last turn failed (`ERROR`): why, and what gets each going.
   repeated AgentStop stops = 2;
+}
+
+message ListLeadLastMessagesRequest {
+  // Only this run's; empty means every open run.
+  string run_id = 1;
+}
+
+message ListLeadLastMessagesResponse {
+  repeated LeadLastMessage messages = 1;
+}
+
+// One lead's last completed chat entry. Chat text: only a device that may read the chat gets it.
+message LeadLastMessage {
+  string agent_id = 1;
+  string run_id = 2;
+  // The entry was the user's prompt, not the lead's reply.
+  bool from_user = 3;
+  // The entry's first line, cut to fit a row.
+  string line = 4;
+  google.protobuf.Timestamp at = 5;
 }
 
 // Why an agent that is not idle can't answer, for a chat to say where the answer would be. Its state says which it is, a

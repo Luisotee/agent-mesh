@@ -226,7 +226,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "listHosts", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser", "updateDaemon",
-    "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "listAgents", "listRuns", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
+    "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "listAgents", "listRuns", "listWaiting", "listAgentWaits", "listLeadLastMessages", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "listPlaces", "checkPlace", "startProject", "listProjectStarts", "endProjectStart", "markRead", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
@@ -443,6 +443,9 @@ interface MeshApi {
 
     /** What each idle agent waits on (its background job, a wait it declared, an answer owed), as the host says. */
     suspend fun listAgentWaits(): ListAgentWaitsResponse
+
+    /** Each lead's last completed chat entry, as the host says (an older host doesn't know the action). */
+    suspend fun listLeadLastMessages(): List<dev.agentmesh.gen.agentmesh.v1.LeadLastMessage> = throw UnsupportedOperationException("listLeadLastMessages")
 
     /** An agent's progress: its context size and window, and where the host acts on the conversation ([GetAgentProgressResponse.marks]). */
     suspend fun getAgentProgress(agent: String): GetAgentProgressResponse
@@ -901,6 +904,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun listAgentWaits(): ListAgentWaitsResponse =
         service.listAgentWaits(ListAgentWaitsRequest.getDefaultInstance()).ok()
+
+    override suspend fun listLeadLastMessages(): List<dev.agentmesh.gen.agentmesh.v1.LeadLastMessage> =
+        service.listLeadLastMessages(dev.agentmesh.gen.agentmesh.v1.ListLeadLastMessagesRequest.getDefaultInstance()).ok().messagesList
 
     override suspend fun getAgentProgress(agent: String): GetAgentProgressResponse =
         service.getAgentProgress(GetAgentProgressRequest.newBuilder().setAgent(agent).build()).ok()

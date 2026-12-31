@@ -4,7 +4,7 @@ import { timestampFromMs, timestampMs, type Timestamp } from '@bufbuild/protobuf
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { AgentState, RunStatus } from './gen/agentmesh/v1/types_pb'
 import { create, equals } from '@bufbuild/protobuf'
-import { AgentStopSchema, AgentWaitKind, AgentWaitSchema, type AgentStop, type AgentWait, type AgentWaitRow, type HelloResponse, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
+import { AgentStopSchema, AgentWaitKind, AgentWaitSchema, LeadLastMessageSchema, type AgentStop, type AgentWait, type AgentWaitRow, type HelloResponse, type LeadLastMessage, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 import type { PendingPermission } from './gen/agentmesh/v1/mesh_pb'
 import type { PermissionAnswer } from './gen/agentmesh/v1/types_pb'
 import type { AgentPullRequests } from './gen/agentmesh/v1/pr_pb'
@@ -42,6 +42,8 @@ export interface HostState {
   waitingAll: WaitingRow[]
   /** What each idle agent waits on (ListAgentWaits), by agent id, kept up to date by `refresh.ts`; empty until the host first answers (an agent with no entry is worded as waiting for a message). One of no kind: its turn has just ended and the host was not asked yet. */
   agentWaits: Record<string, AgentWait>
+  /** Each lead's last completed chat entry (ListLeadLastMessages), by agent id: the lead row's line. Empty on an older host. */
+  leadLastMessages: Record<string, LeadLastMessage>
   /** Why each agent at a limit or after a failed turn can't answer, by agent id: said with the waits, and gone once its state changes. */
   stops: Record<string, AgentStop>
   /** The host answered the last time it was asked for them. */
@@ -160,6 +162,7 @@ export function dropRun(s: HostState, runId: string): HostState {
     messageLoad: without(s.messageLoad, (id) => id === runId),
     prompts: without(s.prompts, (id) => gone.has(id)),
     pullRequests: without(s.pullRequests, (id) => gone.has(id)),
+    leadLastMessages: without(s.leadLastMessages, (id) => gone.has(id)),
     unread: s.unread && only(s.unread, (i) => !gone.has(i.notice.agentId)),
     waiting: s.waiting.filter((w) => w.runId !== runId),
     waitingAll: s.waitingAll.filter((w) => w.runId !== runId),
@@ -178,6 +181,7 @@ export function dropAgents(s: HostState, gone: Set<string>): HostState {
     messages: without(s.messages, (_, m) => gone.has(m.from?.id ?? '') || gone.has(m.toId)),
     prompts: without(s.prompts, (id) => gone.has(id)),
     pullRequests: without(s.pullRequests, (id) => gone.has(id)),
+    leadLastMessages: without(s.leadLastMessages, (id) => gone.has(id)),
     unread: s.unread && only(s.unread, (i) => !gone.has(i.notice.agentId)),
     waiting: s.waiting.filter((w) => !gone.has(w.agentId)),
     waitingAll: s.waitingAll.filter((w) => !gone.has(w.agentId)),
@@ -189,7 +193,7 @@ export function dropAgents(s: HostState, gone: Set<string>): HostState {
 const without = <T,>(o: Record<string, T>, drop: (k: string, v: T) => boolean) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !drop(k, v)))
 
 export function emptyHost(): HostState {
-  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, stops: {}, waitsRead: false, pullRequests: {}, githubProblem: '', permissions: [], answers: {}, decisions: {}, runEpoch: {}, modeEpoch: 0, storeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], changes: [], log: [] }
+  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, leadLastMessages: {}, stops: {}, waitsRead: false, pullRequests: {}, githubProblem: '', permissions: [], answers: {}, decisions: {}, runEpoch: {}, modeEpoch: 0, storeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], changes: [], log: [] }
 }
 
 const MAX_LOG = 200
@@ -587,6 +591,18 @@ export function setAgentWaits(rows: AgentWaitRow[], s: HostState, asked: Record<
   const keys = Object.keys(next)
   if (keys.length === Object.keys(last).length && keys.every((k) => next[k] === last[k])) return s.waitsRead ? {} : { waitsRead: true }
   return { waitsRead: true, agentWaits: next }
+}
+
+/** Each lead's last completed chat entry; one that did not change keeps its object. */
+export function setLeadLastMessages(rows: LeadLastMessage[], s: HostState): Partial<HostState> {
+  const next: Record<string, LeadLastMessage> = {}
+  for (const m of rows) {
+    const had = s.leadLastMessages[m.agentId]
+    next[m.agentId] = had && equals(LeadLastMessageSchema, had, m) ? had : m
+  }
+  const keys = Object.keys(next)
+  if (keys.length === Object.keys(s.leadLastMessages).length && keys.every((k) => next[k] === s.leadLastMessages[k])) return {}
+  return { leadLastMessages: next }
 }
 
 /** The rows of the same answer that say why an agent can't answer; one that did not change keeps its object. */

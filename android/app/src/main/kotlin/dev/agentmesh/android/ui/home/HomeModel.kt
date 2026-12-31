@@ -71,7 +71,7 @@ fun homeHost(hostId: String, name: String, s: HostState): HomeHost {
     val waiting = waitingFor(s)
     return HomeHost(
         SidebarHost(
-            hostId, name, s.conn is ConnState.Ready, loadingOf(s), s.runs, s.agents.mapValues { it.value.forScreen() }, waiting.mapTo(HashSet()) { it.agent.id }, s.agentWaits,
+            hostId, name, s.conn is ConnState.Ready, loadingOf(s), s.runs, s.agents.mapValues { it.value.forScreen() }, waiting.mapTo(HashSet()) { it.agent.id }, s.agentWaits, s.leadLastMessages,
             s.shells.orEmpty().map { ShellRow(it.id, it.repo, if (it.hasStartedAt()) it.startedAt.seconds * 1000 else 0L, it.exited) }, s.pullRequests,
             groupsOf(s.settings["projects.groups"]?.takeIf { it.isSet }?.value?.toJson()),
         ),

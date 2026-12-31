@@ -1365,6 +1365,13 @@ public interface MeshServiceClientInterface {
   public suspend fun listAgentWaits(request: ListAgentWaitsRequest, headers: Headers = emptyMap()): ResponseMessage<ListAgentWaitsResponse>
 
   /**
+   *  Each lead's last completed chat entry (a user prompt or a finished assistant reply), read from the tail of its
+   *  transcript only: the lead lists word a row by it, so it moves as the chat goes on. Still-streaming entries are
+   *  never included; a lead with no completed entry yet has no row.
+   */
+  public suspend fun listLeadLastMessages(request: ListLeadLastMessagesRequest, headers: Headers = emptyMap()): ResponseMessage<ListLeadLastMessagesResponse>
+
+  /**
    *  Archive an agent: retire it and remove its worktree, keeping its branch. Refused while the worktree has uncommitted
    *  changes, and, without `force`, while the branch has commits no remote branch has. A message to the agent or
    *  ResumeAgent brings it back: the worktree is made again from the branch.

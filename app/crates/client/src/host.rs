@@ -22,9 +22,9 @@ use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
     ActorClass, Agent, AgentPhase, AgentPullRequests, AgentRole, ApproveAgentRequest, ClearModelHoldRequest, Cursor, GetUsageRequest, GetUsageResponse, HelloResponse, ListAccountsRequest,
-    ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest, ListMessagesRequest, ListModelChoicesRequest, ListPermissionsRequest, ListProfilesRequest, ListPromptsRequest,
-    ListPullRequestsRequest, ListRunsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MarkReadRequest, MessageType, QueuedPrompt, Run, RunStatus, SendMessageRequest,
-    SendPromptAnywayRequest, SubscribeEventsRequest, WithdrawPromptRequest,
+    ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest, ListLeadLastMessagesRequest, ListMessagesRequest, ListModelChoicesRequest, ListPermissionsRequest, ListProfilesRequest,
+    ListPromptsRequest, ListPullRequestsRequest, ListRunsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MarkReadRequest, MessageType, QueuedPrompt, Run, RunStatus,
+    SendMessageRequest, SendPromptAnywayRequest, SubscribeEventsRequest, WithdrawPromptRequest,
 };
 use crate::rpc::{Call, Mesh};
 use crate::state::{Closed, Connection, HostState, Load, MessageKey, millis};
@@ -483,6 +483,7 @@ impl Host {
 enum Reading {
     Waiting,
     Waits,
+    LeadLast,
     Agents,
     PullRequests,
     Permissions,
@@ -623,6 +624,7 @@ impl Keeper {
             Due::WaitsTick => {
                 self.timers.within(Due::WaitsTick, WAITS_EVERY);
                 self.read(Reading::Waits);
+                self.read(Reading::LeadLast);
             }
             Due::UsageTick => {
                 self.timers.within(Due::UsageTick, USAGE_EVERY);
@@ -779,12 +781,14 @@ impl Keeper {
                 self.agent_touches += 1;
                 soon(self, Reading::Waiting);
                 soon(self, Reading::Waits);
+                soon(self, Reading::LeadLast);
             }
             // The run's agents may have a new parent, which no event carries.
             Some(Payload::AgentRetired(_) | Payload::RunLeadChanged(_)) => {
                 self.agent_touches += 1;
                 soon(self, Reading::Waiting);
                 soon(self, Reading::Waits);
+                soon(self, Reading::LeadLast);
                 soon(self, Reading::Agents);
             }
             Some(
@@ -969,7 +973,7 @@ impl Keeper {
     }
 
     fn synced(&mut self) {
-        for r in [Reading::Waiting, Reading::Waits, Reading::PullRequests, Reading::Permissions, Reading::Usage] {
+        for r in [Reading::Waiting, Reading::Waits, Reading::LeadLast, Reading::PullRequests, Reading::Permissions, Reading::Usage] {
             self.timers.due.remove(&Due::Read(r));
             self.read(r);
         }
@@ -1018,6 +1022,11 @@ impl Keeper {
                     k.state.set_agent_waits(r.waits, &asked);
                     k.state.set_stops(r.stops);
                 });
+            }
+            Reading::LeadLast => {
+                read!(self.api.list_lead_last_messages(ListLeadLastMessagesRequest::default()), |k: &mut Self, r: crate::proto::ListLeadLastMessagesResponse| k
+                    .state
+                    .set_lead_last_messages(r.messages));
             }
             Reading::Permissions => {
                 read!(self.api.list_permissions(ListPermissionsRequest::default()), |k: &mut Self, r: crate::proto::ListPermissionsResponse| k.state.set_permissions(r.permissions));
