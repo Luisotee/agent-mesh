@@ -292,6 +292,10 @@ One lead can lead another's run too: its agents keep running and get you as pare
 - **Lead it:** `mesh brief --run-id <run>` and its `notes.md` first. Name that run (`--run-id`) or the agent's id in every command about it, a question to `user` too. `--back --why "…"` returns it. `mesh stop-run` on it is the user's.
 - **The user retired a lead by mistake:** `mesh resume --agent <lead> --run-id <its run>`, nothing else passed, in the turn they ask you. It comes back as it was.
 
+## Promised word
+
+When you stop or put off work until another agent's word, record it instead of remembering it: `mesh promise --from <agent> --body "<what ends it>" --then "<what you do then>" [--by 6h] [--on-pr <url> [--ends-on-merge]]`; the one who owes records with `--to`. The daemon rings the one who owes when word is due, tells the waiter of news, slips and a lost promiser, and lists open promises in `mesh brief` and the hand-over message. News: `mesh promise-update --id <id> --body … [--by …] [--what …] [--kept|--dropped]`; `mesh promises` lists both directions. A promise is talk, never a command.
+
 ## Follow-ups
 
 **A follow-up in an area with an open PR goes to that PR's worker and PR**, not a new worker: the first check before any spawn or hold ("Holding work" step 1).

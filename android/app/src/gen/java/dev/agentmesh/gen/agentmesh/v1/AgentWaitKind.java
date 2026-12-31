@@ -129,6 +129,14 @@ public enum AgentWaitKind
    * <code>AGENT_WAIT_KIND_SUBAGENT = 13;</code>
    */
   AGENT_WAIT_KIND_SUBAGENT(13),
+  /**
+   * <pre>
+   * It waits on a recorded promise (`mesh promise`): `from` is who owes, `detail` what ends it, `until` when word is due.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_PROMISE = 14;</code>
+   */
+  AGENT_WAIT_KIND_PROMISE(14),
   UNRECOGNIZED(-1),
   ;
 
@@ -243,6 +251,14 @@ public enum AgentWaitKind
    * <code>AGENT_WAIT_KIND_SUBAGENT = 13;</code>
    */
   public static final int AGENT_WAIT_KIND_SUBAGENT_VALUE = 13;
+  /**
+   * <pre>
+   * It waits on a recorded promise (`mesh promise`): `from` is who owes, `detail` what ends it, `until` when word is due.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_PROMISE = 14;</code>
+   */
+  public static final int AGENT_WAIT_KIND_PROMISE_VALUE = 14;
 
 
   @java.lang.Override
@@ -279,6 +295,7 @@ public enum AgentWaitKind
       case 11: return AGENT_WAIT_KIND_CONTINUING;
       case 12: return AGENT_WAIT_KIND_NO_REPORT;
       case 13: return AGENT_WAIT_KIND_SUBAGENT;
+      case 14: return AGENT_WAIT_KIND_PROMISE;
       default: return null;
     }
   }

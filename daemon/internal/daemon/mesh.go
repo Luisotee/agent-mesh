@@ -1306,6 +1306,24 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return err
 			}
 		}
+		if cross && IsAgent(actor.Class) {
+			// A cross-run send that asks for word: name the record, or how to make one, in the response.
+			if ps, err := t.OpenPromisesFor(actor.Id); err == nil {
+				for _, p := range ps {
+					if (p.WaiterId == actor.Id && p.PromiserId == to.Id) || (p.PromiserId == actor.Id && p.WaiterId == to.Id) {
+						if p.PromiserId == actor.Id {
+							out.Note = "you owe them word: promise " + p.Id
+						} else {
+							out.Note = "they owe you word: promise " + p.Id
+						}
+						break
+					}
+				}
+			}
+			if out.Note == "" {
+				out.Note = "if you wait on their word, record it: `mesh promise --from " + to.Name + " --body … --then …`"
+			}
+		}
 		return nil
 	})
 	if err != nil || out.ResumeError != "" {

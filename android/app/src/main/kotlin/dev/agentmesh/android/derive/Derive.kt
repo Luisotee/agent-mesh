@@ -172,6 +172,7 @@ fun waitSentence(w: AgentWait, who: String = w.from): String {
         AgentWaitKind.AGENT_WAIT_KIND_NEXT_TASK -> if (w.detail.isNotEmpty()) t("Next task queued: {task}", "task" to cut(w.detail)) else t("Next task queued")
         AgentWaitKind.AGENT_WAIT_KIND_CONTINUING -> t("Continuing")
         AgentWaitKind.AGENT_WAIT_KIND_NO_REPORT -> t("No report yet")
+        AgentWaitKind.AGENT_WAIT_KIND_PROMISE -> if (w.detail.isNotEmpty()) t("Waiting on {who}: {detail}", "who" to who.ifEmpty { t("another agent") }, "detail" to cut(w.detail)) else t("Waiting on {who}", "who" to who.ifEmpty { t("another agent") })
         // Its turn has just ended, and the host was not asked yet.
         AgentWaitKind.AGENT_WAIT_KIND_UNSPECIFIED -> t("Working")
         else -> if (w.from.isEmpty() || w.from == "user") t("Idle") else t("Idle, waiting for a task from {from}", "from" to who)
@@ -214,6 +215,7 @@ private val RUNNING = setOf(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND, AgentWaitK
 private val COMING = setOf(
     AgentWaitKind.AGENT_WAIT_KIND_DECLARED, AgentWaitKind.AGENT_WAIT_KIND_AGENTS, AgentWaitKind.AGENT_WAIT_KIND_ASK, AgentWaitKind.AGENT_WAIT_KIND_QUEUED,
     AgentWaitKind.AGENT_WAIT_KIND_NEXT_TASK, AgentWaitKind.AGENT_WAIT_KIND_CONTINUING, AgentWaitKind.AGENT_WAIT_KIND_NO_REPORT,
+    AgentWaitKind.AGENT_WAIT_KIND_PROMISE,
 )
 private val OWED = setOf(AgentWaitKind.AGENT_WAIT_KIND_DIALOG, AgentWaitKind.AGENT_WAIT_KIND_ANSWER)
 private val REPORTS = setOf(MessageType.MESSAGE_TYPE_DONE, MessageType.MESSAGE_TYPE_FAILED)

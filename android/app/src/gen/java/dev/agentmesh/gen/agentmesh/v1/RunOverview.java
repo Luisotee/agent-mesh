@@ -27,6 +27,7 @@ public  final class RunOverview extends
     openPrs_ = emptyProtobufList();
     held_ = emptyProtobufList();
     backlog_ = emptyProtobufList();
+    promises_ = emptyProtobufList();
     decisions_ = emptyProtobufList();
   }
   private int bitField0_;
@@ -1600,6 +1601,144 @@ public  final class RunOverview extends
   private void removeBacklog(int index) {
     ensureBacklogIsMutable();
     backlog_.remove(index);
+  }
+
+  public static final int PROMISES_FIELD_NUMBER = 19;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.Promise> promises_;
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.Promise> getPromisesList() {
+    return promises_;
+  }
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.PromiseOrBuilder> 
+      getPromisesOrBuilderList() {
+    return promises_;
+  }
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  @java.lang.Override
+  public int getPromisesCount() {
+    return promises_.size();
+  }
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.Promise getPromises(int index) {
+    return promises_.get(index);
+  }
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.PromiseOrBuilder getPromisesOrBuilder(
+      int index) {
+    return promises_.get(index);
+  }
+  private void ensurePromisesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.Promise> tmp = promises_;
+    if (!tmp.isModifiable()) {
+      promises_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  private void setPromises(
+      int index, dev.agentmesh.gen.agentmesh.v1.Promise value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePromisesIsMutable();
+    promises_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  private void addPromises(dev.agentmesh.gen.agentmesh.v1.Promise value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePromisesIsMutable();
+    promises_.add(value);
+  }
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  private void addPromises(
+      int index, dev.agentmesh.gen.agentmesh.v1.Promise value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePromisesIsMutable();
+    promises_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  private void addAllPromises(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.Promise> values) {
+    ensurePromisesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, promises_);
+  }
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  private void clearPromises() {
+    promises_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  private void removePromises(int index) {
+    ensurePromisesIsMutable();
+    promises_.remove(index);
   }
 
   public static final int DECISIONS_FIELD_NUMBER = 16;
@@ -3600,6 +3739,156 @@ public  final class RunOverview extends
 
     /**
      * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.Promise> getPromisesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getPromisesList());
+    }
+    /**
+     * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    @java.lang.Override
+    public int getPromisesCount() {
+      return instance.getPromisesCount();
+    }/**
+     * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.Promise getPromises(int index) {
+      return instance.getPromises(index);
+    }
+    /**
+     * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    public Builder setPromises(
+        int index, dev.agentmesh.gen.agentmesh.v1.Promise value) {
+      copyOnWrite();
+      instance.setPromises(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    public Builder setPromises(
+        int index, dev.agentmesh.gen.agentmesh.v1.Promise.Builder builderForValue) {
+      copyOnWrite();
+      instance.setPromises(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    public Builder addPromises(dev.agentmesh.gen.agentmesh.v1.Promise value) {
+      copyOnWrite();
+      instance.addPromises(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    public Builder addPromises(
+        int index, dev.agentmesh.gen.agentmesh.v1.Promise value) {
+      copyOnWrite();
+      instance.addPromises(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    public Builder addPromises(
+        dev.agentmesh.gen.agentmesh.v1.Promise.Builder builderForValue) {
+      copyOnWrite();
+      instance.addPromises(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    public Builder addPromises(
+        int index, dev.agentmesh.gen.agentmesh.v1.Promise.Builder builderForValue) {
+      copyOnWrite();
+      instance.addPromises(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    public Builder addAllPromises(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.Promise> values) {
+      copyOnWrite();
+      instance.addAllPromises(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    public Builder clearPromises() {
+      copyOnWrite();
+      instance.clearPromises();
+      return this;
+    }
+    /**
+     * <pre>
+     * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+     */
+    public Builder removePromises(int index) {
+      copyOnWrite();
+      instance.removePromises(index);
+      return this;
+    }
+
+    /**
+     * <pre>
      * The lead's decisions, newest first (the last 20).
      * </pre>
      *
@@ -3864,12 +4153,14 @@ public  final class RunOverview extends
             "since_",
             "backlog_",
             dev.agentmesh.gen.agentmesh.v1.BacklogItem.class,
+            "promises_",
+            dev.agentmesh.gen.agentmesh.v1.Promise.class,
           };
           java.lang.String info =
-              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\n\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\u000b\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\f\u0004\u0002\u0005\u0208\u0006\u1009\u0000\u0007\u0004\b\u001b\t\u001b\n" +
               "\u001b\u000b\u001b\f\u001b\r\u001b\u000e\u001b\u000f\u001b\u0010\u001b\u0011\u1009" +
-              "\u0001\u0012\u001b";
+              "\u0001\u0012\u001b\u0013\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

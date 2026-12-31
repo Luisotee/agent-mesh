@@ -2,9 +2,10 @@
 //! run's whichever agent the chat shows.
 
 use agent_mesh_client::pipeline::{self, STEPS, Task as Job};
-use agent_mesh_client::proto::{BacklogItem, OverviewPr, RunOverview};
+use agent_mesh_client::proto::{BacklogItem, OverviewPr, Promise, RunOverview};
+use agent_mesh_client::state::millis;
 use agent_mesh_client::usage::{PlanUse, tokens};
-use agent_mesh_client::words::{ended_words, repo_name};
+use agent_mesh_client::words::{ended_words, repo_name, short_time};
 use agent_mesh_client::{is_web_link, lang, t, tn};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -73,6 +74,8 @@ impl Shell {
             .child(self.render_pulls(o, cx))
             .children((!page.backlog.is_empty() || page.backlog_error.is_some()).then(line))
             .children(self.render_backlog(&page.backlog, page.backlog_error.as_deref(), cx))
+            .children(o.promises.iter().any(|p| p.outcome.is_empty()).then(line))
+            .children(self.render_promises(o, cx))
             .child(line())
             .child(self.render_used(page.plans.as_deref().map(Vec::as_slice), page.plans_error.as_deref(), cx))
             .into_any_element()
@@ -255,6 +258,51 @@ impl Shell {
             .children(open.iter().map(|p| pr_row(p, p.pull_request.as_ref().and_then(|pr| self.repo_named(&pr.agent_id)), cx)))
             .children(done)
             .into_any_element()
+    }
+
+    /// Promised word: who waits for whom, for what, due when, with the last news. Nothing shows while none is open.
+    fn render_promises(&self, o: &RunOverview, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let open: Vec<&Promise> = o.promises.iter().filter(|p| p.outcome.is_empty()).collect();
+        if open.is_empty() {
+            return None;
+        }
+        let rail = Rail::of(cx);
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        let rows: Vec<AnyElement> = open
+            .iter()
+            .map(|p| {
+                let head = t!("{waiter} waits on {promiser}: {body}", waiter = &p.waiter_name, promiser = &p.promiser_name, body = &p.body);
+                let by = millis(p.by);
+                let overdue = by > 0 && by < now;
+                let due = if by == 0 {
+                    t!("No due time").to_owned()
+                } else if overdue {
+                    t!("Overdue, due {time}", time = short_time(by))
+                } else {
+                    t!("Due {time}", time = short_time(by))
+                };
+                let mut bits = vec![due];
+                if !p.then.is_empty() {
+                    bits.push(t!("Then: {then}", then = &p.then));
+                }
+                if !p.last_news.is_empty() {
+                    bits.push(t!("Last news: {news}", news = &p.last_news));
+                }
+                v_flex()
+                    .flex_none()
+                    .gap(px(3.))
+                    .child(div().text_size(px(13.5)).line_clamp(3).child(head))
+                    .child(
+                        div()
+                            .text_size(px(12.5))
+                            .when(overdue, |el| el.font_weight(FontWeight::SEMIBOLD).text_color(rail.needtx))
+                            .when(!overdue, |el| el.text_color(rail.muted))
+                            .child(bits.join(" · ")),
+                    )
+                    .into_any_element()
+            })
+            .collect();
+        Some(v_flex().flex_none().gap(px(10.)).child(section(t!("Promises"), open.len().to_string(), cx)).children(rows).into_any_element())
     }
 
     /// What the lead keeps for later: each piece can be asked for now, which the lead is told, or dropped.

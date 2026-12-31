@@ -108,6 +108,8 @@ export function waitSentence(w: AgentWait, who = w.from): string {
       return t('Continuing')
     case AgentWaitKind.NO_REPORT:
       return t('No report yet')
+    case AgentWaitKind.PROMISE:
+      return w.detail ? t('Waiting on {who}: {detail}', { who: who || t('another agent'), detail: cut(w.detail) }) : t('Waiting on {who}', { who: who || t('another agent') })
     default:
       return !w.from || w.from === 'user' ? t('Idle, waiting for you') : t('Idle, waiting for a task from {from}', { from: who })
   }

@@ -644,6 +644,15 @@ func (d *Daemon) tellMoveTx(tx *store.Tx, run *v1.Run, from, to *v1.Agent, by, w
 		}
 	}
 	b.WriteString(leftLines(tx.Reader, from, left))
+	if ps, err := tx.OpenPromisesFor(from.Id); err == nil {
+		for _, p := range ps {
+			if p.WaiterId == from.Id {
+				fmt.Fprintf(&b, "- promise %s: you wait on %s: %s (due %s; `mesh promises`)\n", p.Id, p.PromiserName, firstLineOf(p.Body, 140), promiseDueText(p))
+			} else {
+				fmt.Fprintf(&b, "- promise %s: %s waits on your word: %s (due %s; `mesh promise-update --id %s --body …`)\n", p.Id, p.WaiterName, firstLineOf(p.Body, 140), promiseDueText(p), p.Id)
+			}
+		}
+	}
 	for _, l := range lost {
 		b.WriteString("- " + l + "\n")
 	}

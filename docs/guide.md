@@ -176,6 +176,7 @@ Beyond the run's pipeline (the [README](../README.md) shows it): a command palet
 - **Plans.** A plan's card picks the model and effort that build it (**Build with**), or leaves that to the host. **Send a message** in an agent's menu sends a task, an answer or a note, and a task can be planned first.
 - **Held messages.** A message the agent can't take yet says why it waits, with Open terminal where that settles it. If a draft in the terminal is in the way, Send anyway shows you the draft before it clears it.
 - **Held work.** What the lead put off is in the Overview under "Held for later", with Start now and Remove.
+- **Promised word.** When an agent waits on another's word, the record is in the Overview under "Promises" (who waits for whom, for what, due when, last news, overdue marked); the daemon rings the one who owes and tells the waiter of news and slips, so nobody has to remember.
 - **At a usage limit,** an agent's menu has Switch to next model.
 - **Archive,** in an agent's Details, removes its worktree and keeps its branch and chat; Restore makes the worktree again. It first says what is not pushed yet.
 - **Small windows.** The window goes down to 940 by 600. Split view shows the chat beside its terminal; when that and a side panel don't both fit, the one you opened last stays.

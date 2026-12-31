@@ -203,6 +203,32 @@ private fun PipelineSection(runtime: HostRuntime, runId: String, repo: String, o
         RunHeader(p, o, since?.let { sinceText(it, seen?.second) }.orEmpty(), background = state.agents.values.any { it.runId == runId && worksInBackground(it, state.agentWaits[it.id]) })
         NeedsYou(o.needsYouList, onOpen)
         PipelineRows(runtime, p, onOpen)
+        PromisesSection(o)
+    }
+}
+
+/** Promised word: who waits for whom, for what, due when, with the last news. Nothing shows while none is open. */
+@Composable
+private fun PromisesSection(o: RunOverview) {
+    val open = o.promisesList.filter { it.outcome.isEmpty() }
+    if (open.isEmpty()) return
+    BlockHeader(t("Promises ({count})", "count" to open.size))
+    val locale = languageLocale()
+    val timeFmt = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale)
+    Column(Modifier.padding(horizontal = 20.dp).testTag("run-promises"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        open.forEach { p ->
+            val overdue = p.hasBy() && p.by.seconds * 1000 < System.currentTimeMillis()
+            Text(t("{waiter} waits on {promiser}: {body}", "waiter" to p.waiterName, "promiser" to p.promiserName, "body" to p.body), style = MaterialTheme.typography.bodyMedium, maxLines = 3)
+            val due = when {
+                !p.hasBy() -> t("No due time")
+                overdue -> t("Overdue, due {time}", "time" to timeFmt.format(Date(p.by.seconds * 1000)))
+                else -> t("Due {time}", "time" to timeFmt.format(Date(p.by.seconds * 1000)))
+            }
+            val bits = mutableListOf(due)
+            if (p.then.isNotEmpty()) bits += t("Then: {then}", "then" to p.then)
+            if (p.lastNews.isNotEmpty()) bits += t("Last news: {news}", "news" to p.lastNews)
+            Text(bits.joinToString(" "), style = MaterialTheme.typography.bodySmall, color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (overdue) FontWeight.SemiBold else FontWeight.Normal)
+        }
     }
 }
 

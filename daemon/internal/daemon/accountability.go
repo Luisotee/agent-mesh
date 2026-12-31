@@ -336,6 +336,22 @@ func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAft
 	if r.WaitsForShared(a.Id) {
 		return owesNothing, task, nil
 	}
+	// Waiting on promised word: the promise pass rings the other side and the waiter when word is overdue,
+	// like a declared wait holds the nudge until its due time (or waitMax from when it was recorded).
+	if ps, err := r.OpenPromisesFor(a.Id); err == nil {
+		for _, p := range ps {
+			if p.WaiterId != a.Id {
+				continue
+			}
+			if p.By != nil {
+				if now.Before(p.By.AsTime()) {
+					return owesNothing, task, nil
+				}
+			} else if p.CreatedAt != nil && now.Before(p.CreatedAt.AsTime().Add(waitMax)) {
+				return owesNothing, task, nil
+			}
+		}
+	}
 	// A declared wait: the agent said it is waiting on purpose, until it is over: its deadline, or the agent woke
 	// (was active again after the turn end that declared it) and ended a turn with no report (bin/mesh's wait_over).
 	// It holds until its own deadline (`until`) when it gave one, and never past wait_max from its start.

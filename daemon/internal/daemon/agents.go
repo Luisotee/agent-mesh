@@ -737,6 +737,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.accountability(ctx)
 				d.adoptedPass(ctx)
 				d.backlogAgePass(ctx)
+				d.promiseDuePass(ctx)
 				if leading.CompareAndSwap(false, true) {
 					// Off this loop: it may retire an old lead, and stopping a process waits for it.
 					d.goBG(func() {
@@ -800,6 +801,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 						defer watchingPRs.Store(false)
 						d.prFeedbackPass(ctx)
 						d.eventWaitPass(ctx)
+						d.promisePRPass(ctx)
 					})
 				}
 			}
