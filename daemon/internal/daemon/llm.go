@@ -940,7 +940,7 @@ func (d *Daemon) noteLLMLimit(ctx context.Context, b oneShotBackend, err error) 
 	kind := b.kind
 	a := &v1.Agent{Kind: kind, Model: b.model}
 	// The text has no reset time: OpenCode's own short hold for an OpenCode model, else noteLimit's fallback for the
-	// CLI (`limits.hold`, or Grok Build's weekly pool reset).
+	// CLI (`limits.hold`, or Grok Build's pool reset).
 	rl := &adapterv1.RateLimited{Message: lastChars(err.Error(), 500)}
 	if kind == opencode.Kind && !goModel(kind, b.model) {
 		rl.ResetIn = opencode.DefaultRateHold.String()

@@ -18,10 +18,12 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// The windows a plan's limits come in: the short one and the weekly one.
+// The windows a plan's limits come in: the short one and the weekly one (a monthly pool reads as 30 days, as
+// OpenCode Go's monthly meter window does in goWindowLength).
 const (
-	shortWindow  = 5 * time.Hour
-	weeklyWindow = 7 * 24 * time.Hour
+	shortWindow   = 5 * time.Hour
+	weeklyWindow  = 7 * 24 * time.Hour
+	monthlyWindow = 30 * 24 * time.Hour
 )
 
 // The unit `mesh usage` compares pools in: a week of the Claude plan (its seven-day window).

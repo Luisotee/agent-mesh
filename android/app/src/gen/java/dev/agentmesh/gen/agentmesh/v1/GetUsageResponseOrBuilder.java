@@ -375,7 +375,7 @@ public interface GetUsageResponseOrBuilder extends
 
   /**
    * <pre>
-   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's pool), the default
    * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
    * </pre>
    *
@@ -385,7 +385,7 @@ public interface GetUsageResponseOrBuilder extends
       getCliWindowsList();
   /**
    * <pre>
-   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's pool), the default
    * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
    * </pre>
    *
@@ -394,7 +394,7 @@ public interface GetUsageResponseOrBuilder extends
   dev.agentmesh.gen.agentmesh.v1.CliUsageWindow getCliWindows(int index);
   /**
    * <pre>
-   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's pool), the default
    * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
    * </pre>
    *

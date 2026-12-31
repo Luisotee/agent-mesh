@@ -94,7 +94,7 @@ type usageState struct {
 	alerted       map[string]map[string]time.Time // runID -> alertKey -> expiresAt
 	codexRates    map[string]*codexRateReading    // account -> last app-server rate-limits reading
 	codexFailed   map[string]time.Time            // account -> last failed app-server probe (backoff, as Claude's usage failures)
-	grokRates     map[string]*grokRateReading     // account -> last `grok usage --json` reading (Grok Build's weekly pool)
+	grokRates     map[string]*grokRateReading     // account -> last `grok usage --json` reading (Grok Build's pool, weekly or monthly)
 	grokFailed    map[string]time.Time            // account -> last failed grok usage probe (backoff, as Codex's)
 	loginListings map[string]loginListing         // Codex and Grok Build: (kind, account) -> the models that login lists (login_models.go)
 	agyListFailed map[string]time.Time            // account -> last failed `agy models` probe (a pick's warm-up backs off)
@@ -193,14 +193,20 @@ func bareDefault(l settings.Leaf) float64 {
 // reserveLimits are the lines of one CLI's quota: the percent used at which a short window and a weekly window take
 // no new work (`quota_stop.<plan>`, `quota_stop_weekly.<plan>`, falling back to the bare keys), and the one at which
 // the CLI takes only PR reviews (`quota_reviews_only.<kind>`; 100 is off). Shipped: Claude and Codex 90/90; Grok
-// Build 90 on its one weekly pool (no five-hour window, so no `quota_stop.cursor` leaf: its short line falls back
-// to the bare `quota_stop`); agy and OpenCode Go 100 (they may run out).
+// Build 90 on its one pool — weekly on the paid plans, monthly on Free, so no five-hour window and no
+// `quota_stop.cursor` leaf (its short line falls back to the bare `quota_stop`), and its monthly pool reads
+// `quota_stop_monthly.cursor`, falling back to its weekly line until a host sets a monthly one; agy and OpenCode
+// Go 100 (they may run out).
 func (d *Daemon) reserveLimits(r store.Reader, kind string) reserveLimits {
 	plan := planOf(kind)
 	l := reserveLimits{
 		short:   d.percentSettingPlan(r, "quota_stop", plan, 90),
 		weekly:  d.percentSettingPlan(r, "quota_stop_weekly", plan, 90),
+		monthly: 100,
 		reviews: 100,
+	}
+	if kind == cursor.Kind {
+		l.monthly = d.grokMonthlyLine(r, l.weekly)
 	}
 	if kind == "claude" || kind == "agy" {
 		l.reviews = d.percentSetting(r, "quota_reviews_only."+kind, 100)
@@ -216,8 +222,22 @@ func (d *Daemon) reserveLimits(r store.Reader, kind string) reserveLimits {
 	return l
 }
 
+// grokMonthlyLine is Grok Build's monthly-pool reserve: `quota_stop_monthly.cursor` (the bare
+// `quota_stop_monthly` moves it, as they share a default) once a host sets either, and its weekly line until
+// then, so a host that reserved the pool under `quota_stop_weekly` keeps its line when the pool resolves monthly.
+func (d *Daemon) grokMonthlyLine(r store.Reader, weekly float64) float64 {
+	set := func(key string) bool {
+		_, err := r.Setting(key)
+		return err == nil
+	}
+	if !set("quota_stop_monthly.cursor") && !set("quota_stop_monthly") {
+		return weekly
+	}
+	return d.percentSettingPlan(r, "quota_stop_monthly", "cursor", 90)
+}
+
 type reserveLimits struct {
-	short, weekly, reviews float64
+	short, weekly, monthly, reviews float64
 	// reviewsKey names the setting `reviews` came from, for a message.
 	reviewsKey string
 	// models are the reviews-only lines of single models (`quota_reviews_only.models`), which forModel applies.
@@ -255,7 +275,7 @@ func (l reserveLimits) off() bool {
 			return false
 		}
 	}
-	return l.short >= 100 && l.weekly >= 100 && l.reviews >= 100
+	return l.short >= 100 && l.weekly >= 100 && l.monthly >= 100 && l.reviews >= 100
 }
 
 // stopLine is the percent used at which a window takes no new work of any sort: its reserve.
@@ -266,11 +286,33 @@ func (l reserveLimits) stopLine(weekly bool) float64 {
 	return l.short
 }
 
+// stopLineLabel is stopLine by a window's label (usageWindowWeek, usageWindowMonth; anything else is the short one).
+func (l reserveLimits) stopLineLabel(label string) float64 {
+	switch label {
+	case usageWindowWeek:
+		return l.weekly
+	case usageWindowMonth:
+		return l.monthly
+	}
+	return l.short
+}
+
 // held says how a window at `used` percent is held for this sort of work: at its reserve (nothing starts), past the
 // reviews-only line but under the reserve (a reviewer still starts; `reviewer` false), or not at all. `line` is the
 // percent it was held at.
 func (l reserveLimits) held(used float64, weekly, reviewer bool) (line float64, reviewsOnly, ok bool) {
 	if stop := l.stopLine(weekly); stop < 100 && used >= stop {
+		return stop, false, true
+	}
+	if !reviewer && l.reviews < 100 && used >= l.reviews {
+		return l.reviews, true, true
+	}
+	return 0, false, false
+}
+
+// heldLabel is held by a window's label (usageWindowWeek, usageWindowMonth; anything else is the short one).
+func (l reserveLimits) heldLabel(used float64, label string, reviewer bool) (line float64, reviewsOnly, ok bool) {
+	if stop := l.stopLineLabel(label); stop < 100 && used >= stop {
 		return stop, false, true
 	}
 	if !reviewer && l.reviews < 100 && used >= l.reviews {
@@ -1014,6 +1056,17 @@ func stopKey(weekly bool) string {
 	return "quota_stop"
 }
 
+// stopKeyLabel is stopKey by a window's label.
+func stopKeyLabel(label string) string {
+	switch label {
+	case usageWindowWeek:
+		return "quota_stop_weekly"
+	case usageWindowMonth:
+		return "quota_stop_monthly"
+	}
+	return "quota_stop"
+}
+
 func (d *Daemon) reserveCheck(r store.Reader, runID, kind, account, model, effort, what string, reviewer bool) error {
 	ctx := context.Background()
 	allowLive := false
@@ -1086,8 +1139,8 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, account, model, effor
 			if hit.resets != "" {
 				resetPart = ", resets " + hit.resets
 			}
-			return exhausted("%s: grok build %s weekly pool is at %.0f%% (%s %.0f%%%s); wait for reset or the run's lead runs `mesh reserve off`",
-				what, hit.plan, hit.used, stopKey(true), hit.line, resetPart)
+			return exhausted("%s: grok build %s %s pool is at %.0f%% (%s %.0f%%%s); wait for reset or the run's lead runs `mesh reserve off`",
+				what, hit.plan, hit.window, hit.used, hit.key, hit.line, resetPart)
 		}
 	}
 	return nil
@@ -1241,7 +1294,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	out.AgyRows = d.agyRowsProto(r, "", rows, agyAt, alimits)
 	d.recordUsage(ctx, "", snap, rows, agyAt)
 	// Codex and Grok Build quotas, named honestly: Codex's app-server reading (ChatGPT auth only; an API-key
-	// host reads nothing and hand holds cover it), and Grok Build's weekly pool from `grok usage --json`
+	// host reads nothing and hand holds cover it), and Grok Build's pool from `grok usage --json`
 	// (verified live; a host with no reading stays covered by hand-set holds).
 	if d.installed(codex.Kind) {
 		if cr := d.codexRateLimits(ctx, "", refresh); cr != nil {
@@ -1267,7 +1320,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	if d.installed(cursor.Kind) {
 		if gr := d.grokRateLimits(ctx, "", refresh); gr != nil && !codexWindowStale(gr.resets, d.now()) {
 			out.CliWindows = append(out.CliWindows, d.grokWindowProtos(r, "", gr)...)
-			line := fmt.Sprintf("grok build %s weekly pool: %.0f%% used", gr.plan, gr.used)
+			line := fmt.Sprintf("grok build %s %s pool: %.0f%% used", gr.plan, gr.window, gr.used)
 			if !gr.resets.IsZero() {
 				line += ", resets " + gr.resets.UTC().Format(time.RFC3339)
 			}
@@ -1422,7 +1475,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			case cursor.Kind:
 				if gr := d.grokRateLimits(ctx, ac.ID, refresh); gr != nil && !codexWindowStale(gr.resets, d.now()) {
 					entry.CliWindows = d.grokWindowProtos(r, ac.ID, gr)
-					out.Notes = append(out.Notes, fmt.Sprintf("grok build account %s %s weekly pool: %.0f%% used", accountLabel(r, cursor.Kind, ac.ID), gr.plan, gr.used))
+					out.Notes = append(out.Notes, fmt.Sprintf("grok build account %s %s %s pool: %.0f%% used", accountLabel(r, cursor.Kind, ac.ID), gr.plan, gr.window, gr.used))
 				}
 			case codex.Kind:
 				// No Codex field on AccountUsage: its windows ride as notes (named, with the account), and its
@@ -1603,7 +1656,7 @@ func (d *Daemon) SetReserve(ctx context.Context, req *connect.Request[v1.SetRese
 // reserveAlertPass notifies the lead of any open run (not over_reserve) when a vendor window or active agy
 // model reaches its reserve (`quota_stop`, `quota_stop_weekly`) or its reviews-only line, deduped per run + alert
 // key + reset window. Each account's agents are read on that account's own meter, and the alert names it. Codex
-// (its app-server rate limits) and Grok Build (its weekly pool) are read the same way. Copilot has no window meter
+// (its app-server rate limits) and Grok Build (its pool) are read the same way. Copilot has no window meter
 // to read (its usage is per-session tokens), so this pass tells nothing of a Copilot run's reserve.
 func (d *Daemon) reserveAlertPass(ctx context.Context) {
 	r := d.store.Read(ctx)
@@ -1882,7 +1935,7 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 						plan += " "
 					}
 					rt, hasReset := parseClaudeReset(hit.resets)
-					dedupeKey, expiresAt := formatAlertResetKey("grok:weekly", hit.resets, rt, hasReset, now)
+					dedupeKey, expiresAt := formatAlertResetKey("grok:"+hit.window, hit.resets, rt, hasReset, now)
 					if account != "" {
 						dedupeKey += ":acct:" + account
 					}
@@ -1893,9 +1946,9 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 					if hit.resets != "" {
 						resetPart = ", resets " + hit.resets
 					}
-					body := fmt.Sprintf("[mesh alert reserve grok-weekly] grok build %sweekly pool%s is at %.0f%% (%s %.0f%%%s). "+
+					body := fmt.Sprintf("[mesh alert reserve grok-%s] grok build %s%s pool%s is at %.0f%% (%s %.0f%%%s). "+
 						"New tasks on grok build%s are held until reset or the run's lead runs `mesh reserve off`.",
-						plan, who, hit.used, stopKey(true), hit.line, resetPart, who)
+						hit.window, plan, hit.window, who, hit.used, hit.key, hit.line, resetPart, who)
 					alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
 				}
 			}
@@ -2267,10 +2320,16 @@ func (d *Daemon) codexSpendStale(cr *codexRateReading) bool {
 	return cr.spend != nil && codexWindowStale(codexResetTime(cr.spend.ResetsAt), d.now())
 }
 
-// grokWindowProtos is a Grok Build reading's weekly pool as CliUsageWindow, with its reserve.
+// grokWindowProtos is a Grok Build reading's pool as CliUsageWindow, with its reserve: label and Weekly follow
+// the window the reading resolved to, so a monthly pool draws in the month column (Weekly is set only for a
+// weekly window, as Codex's monthly spend window goes out with it unset).
 func (d *Daemon) grokWindowProtos(r store.Reader, account string, gr *grokRateReading) []*v1.CliUsageWindow {
 	lim := d.reserveLimits(r, cursor.Kind)
-	return []*v1.CliUsageWindow{cliWindowProto(cursor.Kind, gr.plan, account, "week", gr.used, gr.resets, true, lim.stopLine(true))}
+	label := gr.window
+	if label == "" {
+		label = usageWindowWeek
+	}
+	return []*v1.CliUsageWindow{cliWindowProto(cursor.Kind, gr.plan, account, label, gr.used, gr.resets, label == usageWindowWeek, lim.stopLineLabel(label))}
 }
 
 func cliWindowProto(cli, plan, account, label string, used float64, resets time.Time, weekly bool, reserve float64) *v1.CliUsageWindow {

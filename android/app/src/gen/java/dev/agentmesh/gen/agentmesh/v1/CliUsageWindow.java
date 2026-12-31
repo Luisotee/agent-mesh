@@ -8,7 +8,7 @@ package dev.agentmesh.gen.agentmesh.v1;
 /**
  * <pre>
  * CliUsageWindow is one window of a CLI's meter that has no field of its own (Codex's five-hour and weekly windows,
- * Grok Build's weekly pool).
+ * Grok Build's weekly or monthly pool).
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.CliUsageWindow}
@@ -164,7 +164,7 @@ public  final class CliUsageWindow extends
   private java.lang.String label_;
   /**
    * <pre>
-   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -176,7 +176,7 @@ public  final class CliUsageWindow extends
   }
   /**
    * <pre>
-   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -189,7 +189,7 @@ public  final class CliUsageWindow extends
   }
   /**
    * <pre>
-   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -203,7 +203,7 @@ public  final class CliUsageWindow extends
   }
   /**
    * <pre>
-   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -214,7 +214,7 @@ public  final class CliUsageWindow extends
   }
   /**
    * <pre>
-   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -330,7 +330,7 @@ public  final class CliUsageWindow extends
   private double reserve_;
   /**
    * <pre>
-   * The window's reserve (quota_stop / quota_stop_weekly), and the account it belongs to ("" the default login).
+   * The window's reserve (quota_stop / quota_stop_weekly / quota_stop_monthly), and the account it belongs to ("" the default login).
    * </pre>
    *
    * <code>double reserve = 7 [json_name = "reserve"];</code>
@@ -342,7 +342,7 @@ public  final class CliUsageWindow extends
   }
   /**
    * <pre>
-   * The window's reserve (quota_stop / quota_stop_weekly), and the account it belongs to ("" the default login).
+   * The window's reserve (quota_stop / quota_stop_weekly / quota_stop_monthly), and the account it belongs to ("" the default login).
    * </pre>
    *
    * <code>double reserve = 7 [json_name = "reserve"];</code>
@@ -354,7 +354,7 @@ public  final class CliUsageWindow extends
   }
   /**
    * <pre>
-   * The window's reserve (quota_stop / quota_stop_weekly), and the account it belongs to ("" the default login).
+   * The window's reserve (quota_stop / quota_stop_weekly / quota_stop_monthly), and the account it belongs to ("" the default login).
    * </pre>
    *
    * <code>double reserve = 7 [json_name = "reserve"];</code>
@@ -497,7 +497,7 @@ public  final class CliUsageWindow extends
   /**
    * <pre>
    * CliUsageWindow is one window of a CLI's meter that has no field of its own (Codex's five-hour and weekly windows,
-   * Grok Build's weekly pool).
+   * Grok Build's weekly or monthly pool).
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.CliUsageWindow}
@@ -653,7 +653,7 @@ public  final class CliUsageWindow extends
 
     /**
      * <pre>
-     * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+     * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
      * </pre>
      *
      * <code>string label = 3 [json_name = "label"];</code>
@@ -665,7 +665,7 @@ public  final class CliUsageWindow extends
     }
     /**
      * <pre>
-     * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+     * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
      * </pre>
      *
      * <code>string label = 3 [json_name = "label"];</code>
@@ -678,7 +678,7 @@ public  final class CliUsageWindow extends
     }
     /**
      * <pre>
-     * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+     * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
      * </pre>
      *
      * <code>string label = 3 [json_name = "label"];</code>
@@ -693,7 +693,7 @@ public  final class CliUsageWindow extends
     }
     /**
      * <pre>
-     * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+     * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
      * </pre>
      *
      * <code>string label = 3 [json_name = "label"];</code>
@@ -706,7 +706,7 @@ public  final class CliUsageWindow extends
     }
     /**
      * <pre>
-     * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+     * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
      * </pre>
      *
      * <code>string label = 3 [json_name = "label"];</code>
@@ -825,7 +825,7 @@ public  final class CliUsageWindow extends
 
     /**
      * <pre>
-     * The window's reserve (quota_stop / quota_stop_weekly), and the account it belongs to ("" the default login).
+     * The window's reserve (quota_stop / quota_stop_weekly / quota_stop_monthly), and the account it belongs to ("" the default login).
      * </pre>
      *
      * <code>double reserve = 7 [json_name = "reserve"];</code>
@@ -837,7 +837,7 @@ public  final class CliUsageWindow extends
     }
     /**
      * <pre>
-     * The window's reserve (quota_stop / quota_stop_weekly), and the account it belongs to ("" the default login).
+     * The window's reserve (quota_stop / quota_stop_weekly / quota_stop_monthly), and the account it belongs to ("" the default login).
      * </pre>
      *
      * <code>double reserve = 7 [json_name = "reserve"];</code>
@@ -851,7 +851,7 @@ public  final class CliUsageWindow extends
     }
     /**
      * <pre>
-     * The window's reserve (quota_stop / quota_stop_weekly), and the account it belongs to ("" the default login).
+     * The window's reserve (quota_stop / quota_stop_weekly / quota_stop_monthly), and the account it belongs to ("" the default login).
      * </pre>
      *
      * <code>double reserve = 7 [json_name = "reserve"];</code>

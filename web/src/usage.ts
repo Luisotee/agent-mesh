@@ -103,7 +103,7 @@ export interface AccountUsageView {
   holds: HoldRow[]
 }
 
-/** One window of a CLI's meter the host sends as `CliUsageWindow` (Codex's windows, Grok Build's weekly pool). */
+/** One window of a CLI's meter the host sends as `CliUsageWindow` (Codex's windows, Grok Build's weekly or monthly pool). */
 export interface CliWindowView {
   cli: string
   plan: string

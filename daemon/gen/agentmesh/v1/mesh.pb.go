@@ -16485,7 +16485,7 @@ type GetUsageResponse struct {
 	// The default account's usage fields above, then each other account's own reading: one entry per account that has
 	// a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
 	Accounts []*AccountUsage `protobuf:"bytes,19,rep,name=accounts,proto3" json:"accounts,omitempty"`
-	// The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+	// The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's pool), the default
 	// login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
 	CliWindows []*CliUsageWindow `protobuf:"bytes,20,rep,name=cli_windows,json=cliWindows,proto3" json:"cli_windows,omitempty"`
 	// One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
@@ -16880,19 +16880,19 @@ func (x *OneShotUsage) GetFailedWeek() int32 {
 }
 
 // CliUsageWindow is one window of a CLI's meter that has no field of its own (Codex's five-hour and weekly windows,
-// Grok Build's weekly pool).
+// Grok Build's weekly or monthly pool).
 type CliUsageWindow struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The CLI kind: "codex" or "cursor".
 	Cli string `protobuf:"bytes,1,opt,name=cli,proto3" json:"cli,omitempty"`
 	// The account's plan as its meter names it ("Free" for Grok Build's Free plan); "" when the meter names none.
 	Plan string `protobuf:"bytes,2,opt,name=plan,proto3" json:"plan,omitempty"`
-	// "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+	// "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
 	Label    string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
 	Used     float64                `protobuf:"fixed64,4,opt,name=used,proto3" json:"used,omitempty"`
 	ResetsAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=resets_at,json=resetsAt,proto3" json:"resets_at,omitempty"`
 	Weekly   bool                   `protobuf:"varint,6,opt,name=weekly,proto3" json:"weekly,omitempty"`
-	// The window's reserve (quota_stop / quota_stop_weekly), and the account it belongs to ("" the default login).
+	// The window's reserve (quota_stop / quota_stop_weekly / quota_stop_monthly), and the account it belongs to ("" the default login).
 	Reserve       float64 `protobuf:"fixed64,7,opt,name=reserve,proto3" json:"reserve,omitempty"`
 	Account       string  `protobuf:"bytes,8,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields

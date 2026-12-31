@@ -11383,7 +11383,7 @@ pub struct GetUsageResponse {
     /// a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
     #[prost(message, repeated, tag = "19")]
     pub accounts: ::prost::alloc::vec::Vec<AccountUsage>,
-    /// The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+    /// The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's pool), the default
     /// login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
     #[prost(message, repeated, tag = "20")]
     pub cli_windows: ::prost::alloc::vec::Vec<CliUsageWindow>,
@@ -11438,7 +11438,7 @@ pub struct OneShotUsage {
     pub failed_week: i32,
 }
 /// CliUsageWindow is one window of a CLI's meter that has no field of its own (Codex's five-hour and weekly windows,
-/// Grok Build's weekly pool).
+/// Grok Build's weekly or monthly pool).
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CliUsageWindow {
     /// The CLI kind: "codex" or "cursor".
@@ -11447,7 +11447,7 @@ pub struct CliUsageWindow {
     /// The account's plan as its meter names it ("Free" for Grok Build's Free plan); "" when the meter names none.
     #[prost(string, tag = "2")]
     pub plan: ::prost::alloc::string::String,
-    /// "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+    /// "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
     #[prost(string, tag = "3")]
     pub label: ::prost::alloc::string::String,
     #[prost(double, tag = "4")]
@@ -11456,7 +11456,7 @@ pub struct CliUsageWindow {
     pub resets_at: ::core::option::Option<::prost_types::Timestamp>,
     #[prost(bool, tag = "6")]
     pub weekly: bool,
-    /// The window's reserve (quota_stop / quota_stop_weekly), and the account it belongs to ("" the default login).
+    /// The window's reserve (quota_stop / quota_stop_weekly / quota_stop_monthly), and the account it belongs to ("" the default login).
     #[prost(double, tag = "7")]
     pub reserve: f64,
     #[prost(string, tag = "8")]

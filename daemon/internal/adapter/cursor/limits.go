@@ -11,7 +11,7 @@ import (
 // StopFailure whose `error` is the class `rate_limit`, `lastAssistantMessage` the rendered error ("You've hit your
 // usage limit Premium gives you more Agent usage, …") and `errorDetails` the raw one (`Rate limited: {"message":
 // "You've hit your usage limit: …","failure":"rate_limited_changeable","limitHit":{…}}`). It names no reset time, and
-// `grok usage --json` read 51.5% of the weekly pool at that moment, so the hold is the daemon's `limits.hold` unless
+// `grok usage --json` read 51.5% of the pool at that moment, so the hold is the daemon's `limits.hold` unless
 // the pool reading shows it spent (noteLimit). Grok classifies a capacity error (503/529) as `rate_limit` too: one
 // that names no usage limit stays a plain failure, as Claude's capacity 429 does.
 
@@ -21,7 +21,7 @@ var usageLimitRE = regexp.MustCompile(`(?i)hit your usage limit|"failure"\s*:\s*
 // detailMessageRE is the `"message"` of the raw error detail's JSON, its readable line.
 var detailMessageRE = regexp.MustCompile(`"message"\s*:\s*"([^"\n]+)"`)
 
-// limitOf reads a StopFailure as a usage limit. The limit is the account's (one weekly pool behind every grok model),
+// limitOf reads a StopFailure as a usage limit. The limit is the account's (one pool behind every grok model),
 // so it holds every model of the kind.
 func limitOf(p payload) (*adapterv1.RateLimited, bool) {
 	if p.Error != "" && p.Error != "rate_limit" {

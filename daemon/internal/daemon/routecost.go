@@ -149,7 +149,7 @@ func (d *Daemon) poolOf(ctx context.Context, r store.Reader, cr costRules, kind,
 	}
 	var long []poolWindow
 	for _, w := range windows {
-		if w.weekly {
+		if w.long {
 			long = append(long, w)
 		}
 	}

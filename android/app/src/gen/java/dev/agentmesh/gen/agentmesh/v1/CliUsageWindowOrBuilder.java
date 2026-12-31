@@ -52,7 +52,7 @@ public interface CliUsageWindowOrBuilder extends
 
   /**
    * <pre>
-   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -61,7 +61,7 @@ public interface CliUsageWindowOrBuilder extends
   java.lang.String getLabel();
   /**
    * <pre>
-   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -95,7 +95,7 @@ public interface CliUsageWindowOrBuilder extends
 
   /**
    * <pre>
-   * The window's reserve (quota_stop / quota_stop_weekly), and the account it belongs to ("" the default login).
+   * The window's reserve (quota_stop / quota_stop_weekly / quota_stop_monthly), and the account it belongs to ("" the default login).
    * </pre>
    *
    * <code>double reserve = 7 [json_name = "reserve"];</code>
