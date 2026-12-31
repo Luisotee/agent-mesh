@@ -39,6 +39,9 @@ func (d *Daemon) effectiveDefault(r store.Reader, l settings.Leaf) (any, string)
 	if v, src, ok := d.variantDefault(r, l); ok {
 		return v, src
 	}
+	if d.followsTrust(r, l.Key) {
+		return true, "trust"
+	}
 	if !l.Feed {
 		return l.Default, ""
 	}

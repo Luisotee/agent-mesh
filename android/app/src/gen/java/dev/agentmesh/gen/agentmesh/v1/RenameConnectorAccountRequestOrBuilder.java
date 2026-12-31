@@ -72,4 +72,26 @@ public interface RenameConnectorAccountRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getForwardedDeviceBytes();
+
+  /**
+   * <pre>
+   * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+   * agents, which that host checked. The home checks its own `agents.trusted`.
+   * </pre>
+   *
+   * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+   * @return The forwardedLead.
+   */
+  java.lang.String getForwardedLead();
+  /**
+   * <pre>
+   * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+   * agents, which that host checked. The home checks its own `agents.trusted`.
+   * </pre>
+   *
+   * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+   * @return The bytes for forwardedLead.
+   */
+  com.google.protobuf.ByteString
+      getForwardedLeadBytes();
 }

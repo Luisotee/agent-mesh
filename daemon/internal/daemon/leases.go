@@ -378,16 +378,16 @@ func (d *Daemon) renewLease(ctx context.Context, mintedBy string, m *v1.RenewLea
 }
 
 // revokeLease ends a lease now. mintedBy "" with byDevice is a device of the home; a host may end only its own.
-func (d *Daemon) revokeLease(ctx context.Context, meta *v1.RequestMeta, mintedBy string, byDevice bool, id, why string) error {
+func (d *Daemon) revokeLease(ctx context.Context, meta *v1.RequestMeta, mintedBy, by, id, why string) error {
 	why = cutLine(strings.TrimSpace(why), 200)
 	_, err := d.write(ctx, meta, agentmeshv1connect.MeshServiceRevokeLeaseProcedure, &v1.RevokeLeaseResponse{}, func(tx *store.Tx) error {
 		l, err := tx.GetLease(id)
-		if err != nil || (!byDevice && l.MintedBy != mintedBy) {
+		if err != nil || (by == "" && l.MintedBy != mintedBy) {
 			return notFound("no lease %s", id)
 		}
 		who := "the host that minted it"
-		if byDevice {
-			who = "the user"
+		if by != "" {
+			who = by
 		}
 		if why != "" {
 			who += ": " + why
@@ -486,13 +486,26 @@ func (d *Daemon) RevokeLease(ctx context.Context, req *connect.Request[v1.Revoke
 	if a == nil {
 		return nil, denied("no actor")
 	}
-	byDevice := a.Class == v1.ActorClass_ACTOR_CLASS_DEVICE
-	if !byDevice && a.Class != v1.ActorClass_ACTOR_CLASS_HOST {
-		return nil, denied("only the user or the host that minted it ends a lease")
+	by := "" // who ends any lease; empty for a host, which ends its own
+	var lead *v1.Agent
+	switch a.Class {
+	case v1.ActorClass_ACTOR_CLASS_HOST:
+	case v1.ActorClass_ACTOR_CLASS_DEVICE:
+		by = "the user"
+	case v1.ActorClass_ACTOR_CLASS_ROOT:
+		var err error
+		if lead, err = d.requireTrust(ctx, byTrust); err != nil {
+			return nil, err
+		}
+		by = "lead " + a.Name
+	default:
+		return nil, denied("only the user, a lead they trust or the host that minted it ends a lease")
 	}
-	if err := d.revokeLease(ctx, req.Msg.Meta, a.Id, byDevice, strings.TrimSpace(req.Msg.Id), req.Msg.Why); err != nil {
+	id := strings.TrimSpace(req.Msg.Id)
+	if err := d.revokeLease(ctx, req.Msg.Meta, a.Id, by, id, req.Msg.Why); err != nil {
 		return nil, err
 	}
+	d.tellTrust(ctx, lead, say.Say("{agent} ended a worker's access to your servers and notes", a.Name), say.Say("Undo: start that worker again, and it asks for a new one."), false)
 	return connect.NewResponse(&v1.RevokeLeaseResponse{}), nil
 }
 
@@ -853,7 +866,7 @@ func (d *Daemon) renewAt(ctx context.Context, homeID string, m *v1.RenewLeaseReq
 func (d *Daemon) revokeAt(ctx context.Context, homeID, id, why string) error {
 	return d.withLeaseHome(ctx, homeID, func(c *remote.Client) error {
 		if c == nil {
-			return d.revokeLease(homeActorCtx(ctx), nil, "", false, id, why)
+			return d.revokeLease(homeActorCtx(ctx), nil, "", "", id, why)
 		}
 		_, err := c.Mesh.RevokeLease(ctx, connect.NewRequest(&v1.RevokeLeaseRequest{
 			Meta: &v1.RequestMeta{MutationId: ids.New("mu", 16)}, Id: id, Why: why}))

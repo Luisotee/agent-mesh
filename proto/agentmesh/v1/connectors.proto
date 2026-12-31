@@ -213,6 +213,9 @@ message ConnectConnectorRequest {
   bool send_mail = 13;
   // Set only by a linked host's meshd: the projects as folders of that host.
   repeated string project_paths = 14;
+  // Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+  // agents, which that host checked. The home checks its own `agents.trusted`.
+  string forwarded_lead = 15;
 }
 
 message ConnectConnectorResponse {
@@ -257,6 +260,9 @@ message DisconnectConnectorRequest {
   // Also forget the account and which projects may use it. Without it a signed-out account of several stays listed, and
   // its projects get an error instead of another account.
   bool forget = 4;
+  // Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+  // agents, which that host checked. The home checks its own `agents.trusted`.
+  string forwarded_lead = 5;
 }
 
 message RenameConnectorAccountRequest {
@@ -266,6 +272,9 @@ message RenameConnectorAccountRequest {
   string name = 3;
   // Set only by a linked host's meshd.
   string forwarded_device = 4;
+  // Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+  // agents, which that host checked. The home checks its own `agents.trusted`.
+  string forwarded_lead = 5;
 }
 
 message RenameConnectorAccountResponse {
@@ -294,6 +303,9 @@ message SetConnectorAccessRequest {
   // Set only by a linked host's meshd: its device, and the projects as folders of that host.
   string forwarded_device = 10;
   repeated string project_paths = 11;
+  // Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+  // agents, which that host checked. The home checks its own `agents.trusted`.
+  string forwarded_lead = 12;
 }
 
 message SetConnectorAccessResponse {

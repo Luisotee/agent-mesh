@@ -360,7 +360,8 @@ public class MeshServiceClient(
    *  that hold nothing go; one with changes or commits no remote has stays on disk, and is listed in the answer). Refused
    *  while an agent of the run has a process: stop the run first. There is no undo. The run's tokens stay in `mesh cost` as
    *  one total row (`deleted_runs`); the host also deletes runs on its own once they have been over for
-   *  `housekeeping.prune_ended_runs_days` (0: never). A device only.
+   *  `housekeeping.prune_ended_runs_days` (0: never). A device, or for a run
+   *  of its own project a run's lead when the user trusts their agents (`agents.trusted`) and asked in that turn.
    */
   override suspend fun deleteRun(request: DeleteRunRequest, headers: Headers): ResponseMessage<DeleteRunResponse> = client.unary(
     request,
@@ -379,7 +380,8 @@ public class MeshServiceClient(
    *  queued prompts, pull-request marks and asks, and their files on the host, after the same worktree removal as StopRun
    *  (a worktree with changes, or a branch with commits no remote has, stays on disk and is listed in the answer). Refused
    *  while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
-   *  the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
+   *  the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device, or
+   *  for its own run a lead, as DeleteRun.
    */
   override suspend fun deleteAgent(request: DeleteAgentRequest, headers: Headers): ResponseMessage<DeleteAgentResponse> = client.unary(
     request,
@@ -1293,7 +1295,8 @@ public class MeshServiceClient(
    *  reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
    *  the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
    *  moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
-   *  `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
+   *  `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back. A device, or a
+   *  run's lead for its workers when the user trusts their agents (`agents.trusted`).
    */
   override suspend fun rewindAgent(request: RewindAgentRequest, headers: Headers): ResponseMessage<RewindAgentResponse> = client.unary(
     request,
@@ -2094,7 +2097,8 @@ public class MeshServiceClient(
 
   /**
    *  Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
-   *  resolved commit. Declarative only: installing runs no plugin code.
+   *  resolved commit. Declarative only: installing runs no plugin code. A run's lead installs and removes one when the user
+   *  trusts their agents (`agents.trusted`) and asked in that turn, and never one that holds code a CLI would run.
    */
   override suspend fun installPlugin(request: InstallPluginRequest, headers: Headers): ResponseMessage<InstallPluginResponse> = client.unary(
     request,
@@ -2361,7 +2365,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  Forget a paired host and its token here. The other host keeps its own record of this one.
+   *  Forget a paired host and its token here. The other host keeps its own record of this one. A run's lead may when the
+   *  user trusts their agents (`agents.trusted`) and asked in that turn, but never for the knowledge home.
    */
   override suspend fun removeHost(request: RemoveHostRequest, headers: Headers): ResponseMessage<RemoveHostResponse> = client.unary(
     request,
@@ -2509,7 +2514,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
+   *  Put a host or note back as an earlier version had it, or back from a deletion: the undo of an agent's change. A device, or
+   *  a run's lead.
    */
   override suspend fun revertKnowledge(request: RevertKnowledgeRequest, headers: Headers): ResponseMessage<RevertKnowledgeResponse> = client.unary(
     request,
@@ -2876,7 +2882,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  Start signing in to an account whose services agents may then use. Only the user's device.
+   *  Start signing in to an account whose services agents may then use. The user's device, or a run's lead when the user
+   *  trusts their agents (`agents.trusted`) and asked in that turn; the sign-in page itself is always the user's.
    */
   override suspend fun connectConnector(request: ConnectConnectorRequest, headers: Headers): ResponseMessage<ConnectConnectorResponse> = client.unary(
     request,
@@ -2906,7 +2913,7 @@ public class MeshServiceClient(
 
 
   /**
-   *  Forget an account's sign-in and withdraw it at the service.
+   *  Forget an account's sign-in and withdraw it at the service. Who may: as ConnectConnector.
    */
   override suspend fun disconnectConnector(request: DisconnectConnectorRequest, headers: Headers): ResponseMessage<DisconnectConnectorResponse> = client.unary(
     request,
@@ -2921,7 +2928,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  Name an account of a connected service, so the user and agents can tell two apart.
+   *  Name an account of a connected service, so the user and agents can tell two apart. A run's lead may when the
+   *  user trusts their agents (`agents.trusted`).
    */
   override suspend fun renameConnectorAccount(request: RenameConnectorAccountRequest, headers: Headers): ResponseMessage<RenameConnectorAccountResponse> = client.unary(
     request,
@@ -2936,7 +2944,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  Say which projects' agents may use an account, and what they may do as it. Only the user's device.
+   *  Say which projects' agents may use an account, and what they may do as it. Who may: as ConnectConnector, but
+   *  letting a project send mail without asking (`send_mail`) is the user's alone.
    */
   override suspend fun setConnectorAccess(request: SetConnectorAccessRequest, headers: Headers): ResponseMessage<SetConnectorAccessResponse> = client.unary(
     request,
@@ -3201,7 +3210,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  On the home: end a lease at once. The host that minted it, or a device of the home.
+   *  On the home: end a lease at once. The host that minted it, a device of the home, or a run's lead there
+   *  when the user trusts their agents (`agents.trusted`).
    */
   override suspend fun revokeLease(request: RevokeLeaseRequest, headers: Headers): ResponseMessage<RevokeLeaseResponse> = client.unary(
     request,
@@ -3793,7 +3803,8 @@ public class MeshServiceClient(
    *  the daemon's, one per CLI and system (`CliInfo.install_command`, `login_command`), never text of the request. Watch and
    *  answer it with `OpenTerminal {login: terminal_id}`; it ends when the command does (a failed one waits for Enter, so its
    *  error can be read), and the next `Hello` then says what changed. The same setup already running is returned as it is.
-   *  A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
+   *  A device with the `terminal.input` right, or a run's lead when the user trusts their agents (`agents.trusted`) and asked
+   *  in that turn: it shows the user the page (`url`) or the terminal, and only they sign in. FAILED_PRECONDITION when there is no command for it here: the message
    *  says what to do instead.
    */
   override suspend fun openSetupTerminal(request: OpenSetupTerminalRequest, headers: Headers): ResponseMessage<OpenSetupTerminalResponse> = client.unary(
@@ -3826,7 +3837,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  Check for a newer signed release, or install one. A device only: it runs the release's own installer on the host,
+   *  Check for a newer signed release, or install one. A device; a run's lead checks, and installs on a host with nothing else
+   *  at work when the user trusts their agents (`agents.trusted`), never with `force`. It runs the release's own installer on the host,
    *  restarts meshd through the service manager and rolls back if the new daemon does not come up. `check` only
    *  reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
    *  unmanaged build never checks or installs, and says so.

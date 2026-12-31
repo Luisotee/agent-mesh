@@ -69,9 +69,9 @@ Same opt-in, redaction, limits and no-retry. Mesh lacks a command, or does one b
 
 Five things, and nothing else, wait for the user. All else the lead decides, does, and tells them (`mesh send user --type notify`).
 
-- `hands`: only they can do it: a login, a captcha, pairing, their device, a payment.
+- `hands`: only they can do it: a login, a captcha, pairing a device with their rights, a payment.
 - `brake`: a brake they set: a held PR, `repos.user_merges`, `repos.user_approves_plans`, `autonomy.ask_before`.
-- `outward`: irreversible or public, and not covered by their request.
+- `outward`: irreversible or public, and not covered by their request or the trust they gave (`mesh protocol trust-my-agents`).
 - `refusal`: a person refused it (agent-mesh's record says so, or can't tell).
 - `choice`: a product, legal or taste choice with no safe answer.
 

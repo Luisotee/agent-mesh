@@ -182,6 +182,7 @@ type Daemon struct {
 	kwrites         rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)
 	clocks          deviceClocks         // how far behind the clocks of older apps' devices are (clocks.go)
 	leaseHolds      leaseHolds           // the knowledge leases this host holds for guest workers, in memory only (leases.go)
+	homeTrust       homeTrust            // whether the user trusts their agents, as the knowledge home on another host last said (trust.go)
 	homeListMiss    homeListMiss         // the knowledge home's last failed answer for home-held settings, kept briefly (settings_home.go)
 	progress        claude.ProgressCache // the todo bars' session files (progress.go)
 	agyCreds        agyCredStore         // adopted agy sessions' live credentials, in memory only (adopt_agy.go)

@@ -159,6 +159,21 @@ func (d *Daemon) requireTrustedRoot(ctx context.Context) error {
 	return denied("only the run's lead may do this for you (a device may): a lead on a free model qualifies when `models.training` is `accept_all`, and askers, reviewers and researchers never; bring the user to the screen instead (`mesh open-view --view …`, with `--key …` for a setting), never ask them to run a command in their own terminal")
 }
 
+// requireSpokenRoot is requireTrustedRoot without a lead another agent started, until the user writes to it (spokenLeadR).
+func (d *Daemon) requireSpokenRoot(ctx context.Context) error {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return err
+	}
+	a := auth.ActorFrom(ctx)
+	if a == nil || !IsAgent(a.Class) {
+		return nil
+	}
+	if _, ok := d.spokenLeadR(d.store.Read(ctx), a); !ok {
+		return denied("another agent started your run: you may do this once the user writes to you")
+	}
+	return nil
+}
+
 func notFound(format string, args ...any) error {
 	return connect.NewError(connect.CodeNotFound, fmt.Errorf(format, args...))
 }

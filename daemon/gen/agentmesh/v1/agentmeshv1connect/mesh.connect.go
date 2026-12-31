@@ -722,13 +722,15 @@ type MeshServiceClient interface {
 	// that hold nothing go; one with changes or commits no remote has stays on disk, and is listed in the answer). Refused
 	// while an agent of the run has a process: stop the run first. There is no undo. The run's tokens stay in `mesh cost` as
 	// one total row (`deleted_runs`); the host also deletes runs on its own once they have been over for
-	// `housekeeping.prune_ended_runs_days` (0: never). A device only.
+	// `housekeeping.prune_ended_runs_days` (0: never). A device, or for a run
+	// of its own project a run's lead when the user trusts their agents (`agents.trusted`) and asked in that turn.
 	DeleteRun(context.Context, *connect.Request[v1.DeleteRunRequest]) (*connect.Response[v1.DeleteRunResponse], error)
 	// Delete an ended agent and the agents it started, all that have no process: their messages (sent and received), events,
 	// queued prompts, pull-request marks and asks, and their files on the host, after the same worktree removal as StopRun
 	// (a worktree with changes, or a branch with commits no remote has, stays on disk and is listed in the answer). Refused
 	// while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
-	// the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
+	// the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device, or
+	// for its own run a lead, as DeleteRun.
 	DeleteAgent(context.Context, *connect.Request[v1.DeleteAgentRequest]) (*connect.Response[v1.DeleteAgentResponse], error)
 	// Store a message for an agent and ring its doorbell. An agent sends to its parent, its children, its planner and its
 	// executor; a root also starts a conversation with any agent of another open run of this host (a question, an answer
@@ -915,7 +917,8 @@ type MeshServiceClient interface {
 	// reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
 	// the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
 	// moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
-	// `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
+	// `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back. A device, or a
+	// run's lead for its workers when the user trusts their agents (`agents.trusted`).
 	RewindAgent(context.Context, *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error)
 	// What going back to before a prompt would change and what would stay. Changes nothing.
 	PreviewRewind(context.Context, *connect.Request[v1.PreviewRewindRequest]) (*connect.Response[v1.PreviewRewindResponse], error)
@@ -1066,7 +1069,8 @@ type MeshServiceClient interface {
 	// device installed. Any actor may list them; only a device installs or removes one.
 	ListPlugins(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
 	// Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
-	// resolved commit. Declarative only: installing runs no plugin code.
+	// resolved commit. Declarative only: installing runs no plugin code. A run's lead installs and removes one when the user
+	// trusts their agents (`agents.trusted`) and asked in that turn, and never one that holds code a CLI would run.
 	InstallPlugin(context.Context, *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error)
 	// Remove an installed plugin and its content. Built-in plugins cannot be removed.
 	RemovePlugin(context.Context, *connect.Request[v1.RemovePluginRequest]) (*connect.Response[v1.RemovePluginResponse], error)
@@ -1112,7 +1116,8 @@ type MeshServiceClient interface {
 	// The hosts paired to this one, newest first, with the last ping's result. Any device may list them (the apps pick
 	// where a worker runs), and a root once it was told of the user's knowledge store.
 	ListHosts(context.Context, *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error)
-	// Forget a paired host and its token here. The other host keeps its own record of this one.
+	// Forget a paired host and its token here. The other host keeps its own record of this one. A run's lead may when the
+	// user trusts their agents (`agents.trusted`) and asked in that turn, but never for the knowledge home.
 	RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error)
 	// Hello on a paired host over its stored route: whether it answers, its version, and its clock next to this one's.
 	PingHost(context.Context, *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error)
@@ -1134,7 +1139,8 @@ type MeshServiceClient interface {
 	DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error)
 	// The versions of a host or note, newest first, each with its author and the lines it changed (a deleted entry's too).
 	KnowledgeLog(context.Context, *connect.Request[v1.KnowledgeLogRequest]) (*connect.Response[v1.KnowledgeLogResponse], error)
-	// Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
+	// Put a host or note back as an earlier version had it, or back from a deletion: the undo of an agent's change. A device, or
+	// a run's lead.
 	RevertKnowledge(context.Context, *connect.Request[v1.RevertKnowledgeRequest]) (*connect.Response[v1.RevertKnowledgeResponse], error)
 	// What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its
 	// groups' notes when the caller may be told them (a root, worker, plain agent or asker on a paid model; the user's
@@ -1203,15 +1209,18 @@ type MeshServiceClient interface {
 	// The user's connected services (Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Todoist) that agents of every
 	// CLI may use through the daemon, connected or not.
 	ListConnectors(context.Context, *connect.Request[v1.ListConnectorsRequest]) (*connect.Response[v1.ListConnectorsResponse], error)
-	// Start signing in to an account whose services agents may then use. Only the user's device.
+	// Start signing in to an account whose services agents may then use. The user's device, or a run's lead when the user
+	// trusts their agents (`agents.trusted`) and asked in that turn; the sign-in page itself is always the user's.
 	ConnectConnector(context.Context, *connect.Request[v1.ConnectConnectorRequest]) (*connect.Response[v1.ConnectConnectorResponse], error)
 	// Finish a sign-in whose browser runs on another machine, with the address it ended on.
 	FinishConnector(context.Context, *connect.Request[v1.FinishConnectorRequest]) (*connect.Response[v1.FinishConnectorResponse], error)
-	// Forget an account's sign-in and withdraw it at the service.
+	// Forget an account's sign-in and withdraw it at the service. Who may: as ConnectConnector.
 	DisconnectConnector(context.Context, *connect.Request[v1.DisconnectConnectorRequest]) (*connect.Response[v1.DisconnectConnectorResponse], error)
-	// Name an account of a connected service, so the user and agents can tell two apart.
+	// Name an account of a connected service, so the user and agents can tell two apart. A run's lead may when the
+	// user trusts their agents (`agents.trusted`).
 	RenameConnectorAccount(context.Context, *connect.Request[v1.RenameConnectorAccountRequest]) (*connect.Response[v1.RenameConnectorAccountResponse], error)
-	// Say which projects' agents may use an account, and what they may do as it. Only the user's device.
+	// Say which projects' agents may use an account, and what they may do as it. Who may: as ConnectConnector, but
+	// letting a project send mail without asking (`send_mail`) is the user's alone.
 	SetConnectorAccess(context.Context, *connect.Request[v1.SetConnectorAccessRequest]) (*connect.Response[v1.SetConnectorAccessResponse], error)
 	// Record that agents may do something in a connected service without asking. The user's device; or an agent the user
 	// said it to in its chat, quoting them (`--said`), when `connectors.agents_record` is on.
@@ -1256,7 +1265,8 @@ type MeshServiceClient interface {
 	MintLease(context.Context, *connect.Request[v1.MintLeaseRequest]) (*connect.Response[v1.MintLeaseResponse], error)
 	// On the home: renew a lease the calling host minted, to at most its cap.
 	RenewLease(context.Context, *connect.Request[v1.RenewLeaseRequest]) (*connect.Response[v1.RenewLeaseResponse], error)
-	// On the home: end a lease at once. The host that minted it, or a device of the home.
+	// On the home: end a lease at once. The host that minted it, a device of the home, or a run's lead there
+	// when the user trusts their agents (`agents.trusted`).
 	RevokeLease(context.Context, *connect.Request[v1.RevokeLeaseRequest]) (*connect.Response[v1.RevokeLeaseResponse], error)
 	// On the home: the knowledge leases, live ones first.
 	ListLeases(context.Context, *connect.Request[v1.ListLeasesRequest]) (*connect.Response[v1.ListLeasesResponse], error)
@@ -1368,14 +1378,16 @@ type MeshServiceClient interface {
 	// the daemon's, one per CLI and system (`CliInfo.install_command`, `login_command`), never text of the request. Watch and
 	// answer it with `OpenTerminal {login: terminal_id}`; it ends when the command does (a failed one waits for Enter, so its
 	// error can be read), and the next `Hello` then says what changed. The same setup already running is returned as it is.
-	// A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
+	// A device with the `terminal.input` right, or a run's lead when the user trusts their agents (`agents.trusted`) and asked
+	// in that turn: it shows the user the page (`url`) or the terminal, and only they sign in. FAILED_PRECONDITION when there is no command for it here: the message
 	// says what to do instead.
 	OpenSetupTerminal(context.Context, *connect.Request[v1.OpenSetupTerminalRequest]) (*connect.Response[v1.OpenSetupTerminalResponse], error)
 	// Attach to a running agent's terminal, or reopen a stopped agent's conversation in your terminal outside any run.
 	// Intentionally write: false (no RequestMeta): one-time terminal tickets must not be stored or replayed from
 	// mutations, and standalone worktree preparation before exec is idempotent.
 	OpenAgent(context.Context, *connect.Request[v1.OpenAgentRequest]) (*connect.Response[v1.OpenAgentResponse], error)
-	// Check for a newer signed release, or install one. A device only: it runs the release's own installer on the host,
+	// Check for a newer signed release, or install one. A device; a run's lead checks, and installs on a host with nothing else
+	// at work when the user trusts their agents (`agents.trusted`), never with `force`. It runs the release's own installer on the host,
 	// restarts meshd through the service manager and rolls back if the new daemon does not come up. `check` only
 	// reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
 	// unmanaged build never checks or installs, and says so.
@@ -4345,13 +4357,15 @@ type MeshServiceHandler interface {
 	// that hold nothing go; one with changes or commits no remote has stays on disk, and is listed in the answer). Refused
 	// while an agent of the run has a process: stop the run first. There is no undo. The run's tokens stay in `mesh cost` as
 	// one total row (`deleted_runs`); the host also deletes runs on its own once they have been over for
-	// `housekeeping.prune_ended_runs_days` (0: never). A device only.
+	// `housekeeping.prune_ended_runs_days` (0: never). A device, or for a run
+	// of its own project a run's lead when the user trusts their agents (`agents.trusted`) and asked in that turn.
 	DeleteRun(context.Context, *connect.Request[v1.DeleteRunRequest]) (*connect.Response[v1.DeleteRunResponse], error)
 	// Delete an ended agent and the agents it started, all that have no process: their messages (sent and received), events,
 	// queued prompts, pull-request marks and asks, and their files on the host, after the same worktree removal as StopRun
 	// (a worktree with changes, or a branch with commits no remote has, stays on disk and is listed in the answer). Refused
 	// while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
-	// the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
+	// the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device, or
+	// for its own run a lead, as DeleteRun.
 	DeleteAgent(context.Context, *connect.Request[v1.DeleteAgentRequest]) (*connect.Response[v1.DeleteAgentResponse], error)
 	// Store a message for an agent and ring its doorbell. An agent sends to its parent, its children, its planner and its
 	// executor; a root also starts a conversation with any agent of another open run of this host (a question, an answer
@@ -4538,7 +4552,8 @@ type MeshServiceHandler interface {
 	// reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
 	// the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
 	// moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
-	// `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
+	// `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back. A device, or a
+	// run's lead for its workers when the user trusts their agents (`agents.trusted`).
 	RewindAgent(context.Context, *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error)
 	// What going back to before a prompt would change and what would stay. Changes nothing.
 	PreviewRewind(context.Context, *connect.Request[v1.PreviewRewindRequest]) (*connect.Response[v1.PreviewRewindResponse], error)
@@ -4689,7 +4704,8 @@ type MeshServiceHandler interface {
 	// device installed. Any actor may list them; only a device installs or removes one.
 	ListPlugins(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
 	// Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
-	// resolved commit. Declarative only: installing runs no plugin code.
+	// resolved commit. Declarative only: installing runs no plugin code. A run's lead installs and removes one when the user
+	// trusts their agents (`agents.trusted`) and asked in that turn, and never one that holds code a CLI would run.
 	InstallPlugin(context.Context, *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error)
 	// Remove an installed plugin and its content. Built-in plugins cannot be removed.
 	RemovePlugin(context.Context, *connect.Request[v1.RemovePluginRequest]) (*connect.Response[v1.RemovePluginResponse], error)
@@ -4735,7 +4751,8 @@ type MeshServiceHandler interface {
 	// The hosts paired to this one, newest first, with the last ping's result. Any device may list them (the apps pick
 	// where a worker runs), and a root once it was told of the user's knowledge store.
 	ListHosts(context.Context, *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error)
-	// Forget a paired host and its token here. The other host keeps its own record of this one.
+	// Forget a paired host and its token here. The other host keeps its own record of this one. A run's lead may when the
+	// user trusts their agents (`agents.trusted`) and asked in that turn, but never for the knowledge home.
 	RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error)
 	// Hello on a paired host over its stored route: whether it answers, its version, and its clock next to this one's.
 	PingHost(context.Context, *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error)
@@ -4757,7 +4774,8 @@ type MeshServiceHandler interface {
 	DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error)
 	// The versions of a host or note, newest first, each with its author and the lines it changed (a deleted entry's too).
 	KnowledgeLog(context.Context, *connect.Request[v1.KnowledgeLogRequest]) (*connect.Response[v1.KnowledgeLogResponse], error)
-	// Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
+	// Put a host or note back as an earlier version had it, or back from a deletion: the undo of an agent's change. A device, or
+	// a run's lead.
 	RevertKnowledge(context.Context, *connect.Request[v1.RevertKnowledgeRequest]) (*connect.Response[v1.RevertKnowledgeResponse], error)
 	// What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its
 	// groups' notes when the caller may be told them (a root, worker, plain agent or asker on a paid model; the user's
@@ -4826,15 +4844,18 @@ type MeshServiceHandler interface {
 	// The user's connected services (Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Todoist) that agents of every
 	// CLI may use through the daemon, connected or not.
 	ListConnectors(context.Context, *connect.Request[v1.ListConnectorsRequest]) (*connect.Response[v1.ListConnectorsResponse], error)
-	// Start signing in to an account whose services agents may then use. Only the user's device.
+	// Start signing in to an account whose services agents may then use. The user's device, or a run's lead when the user
+	// trusts their agents (`agents.trusted`) and asked in that turn; the sign-in page itself is always the user's.
 	ConnectConnector(context.Context, *connect.Request[v1.ConnectConnectorRequest]) (*connect.Response[v1.ConnectConnectorResponse], error)
 	// Finish a sign-in whose browser runs on another machine, with the address it ended on.
 	FinishConnector(context.Context, *connect.Request[v1.FinishConnectorRequest]) (*connect.Response[v1.FinishConnectorResponse], error)
-	// Forget an account's sign-in and withdraw it at the service.
+	// Forget an account's sign-in and withdraw it at the service. Who may: as ConnectConnector.
 	DisconnectConnector(context.Context, *connect.Request[v1.DisconnectConnectorRequest]) (*connect.Response[v1.DisconnectConnectorResponse], error)
-	// Name an account of a connected service, so the user and agents can tell two apart.
+	// Name an account of a connected service, so the user and agents can tell two apart. A run's lead may when the
+	// user trusts their agents (`agents.trusted`).
 	RenameConnectorAccount(context.Context, *connect.Request[v1.RenameConnectorAccountRequest]) (*connect.Response[v1.RenameConnectorAccountResponse], error)
-	// Say which projects' agents may use an account, and what they may do as it. Only the user's device.
+	// Say which projects' agents may use an account, and what they may do as it. Who may: as ConnectConnector, but
+	// letting a project send mail without asking (`send_mail`) is the user's alone.
 	SetConnectorAccess(context.Context, *connect.Request[v1.SetConnectorAccessRequest]) (*connect.Response[v1.SetConnectorAccessResponse], error)
 	// Record that agents may do something in a connected service without asking. The user's device; or an agent the user
 	// said it to in its chat, quoting them (`--said`), when `connectors.agents_record` is on.
@@ -4879,7 +4900,8 @@ type MeshServiceHandler interface {
 	MintLease(context.Context, *connect.Request[v1.MintLeaseRequest]) (*connect.Response[v1.MintLeaseResponse], error)
 	// On the home: renew a lease the calling host minted, to at most its cap.
 	RenewLease(context.Context, *connect.Request[v1.RenewLeaseRequest]) (*connect.Response[v1.RenewLeaseResponse], error)
-	// On the home: end a lease at once. The host that minted it, or a device of the home.
+	// On the home: end a lease at once. The host that minted it, a device of the home, or a run's lead there
+	// when the user trusts their agents (`agents.trusted`).
 	RevokeLease(context.Context, *connect.Request[v1.RevokeLeaseRequest]) (*connect.Response[v1.RevokeLeaseResponse], error)
 	// On the home: the knowledge leases, live ones first.
 	ListLeases(context.Context, *connect.Request[v1.ListLeasesRequest]) (*connect.Response[v1.ListLeasesResponse], error)
@@ -4991,14 +5013,16 @@ type MeshServiceHandler interface {
 	// the daemon's, one per CLI and system (`CliInfo.install_command`, `login_command`), never text of the request. Watch and
 	// answer it with `OpenTerminal {login: terminal_id}`; it ends when the command does (a failed one waits for Enter, so its
 	// error can be read), and the next `Hello` then says what changed. The same setup already running is returned as it is.
-	// A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
+	// A device with the `terminal.input` right, or a run's lead when the user trusts their agents (`agents.trusted`) and asked
+	// in that turn: it shows the user the page (`url`) or the terminal, and only they sign in. FAILED_PRECONDITION when there is no command for it here: the message
 	// says what to do instead.
 	OpenSetupTerminal(context.Context, *connect.Request[v1.OpenSetupTerminalRequest]) (*connect.Response[v1.OpenSetupTerminalResponse], error)
 	// Attach to a running agent's terminal, or reopen a stopped agent's conversation in your terminal outside any run.
 	// Intentionally write: false (no RequestMeta): one-time terminal tickets must not be stored or replayed from
 	// mutations, and standalone worktree preparation before exec is idempotent.
 	OpenAgent(context.Context, *connect.Request[v1.OpenAgentRequest]) (*connect.Response[v1.OpenAgentResponse], error)
-	// Check for a newer signed release, or install one. A device only: it runs the release's own installer on the host,
+	// Check for a newer signed release, or install one. A device; a run's lead checks, and installs on a host with nothing else
+	// at work when the user trusts their agents (`agents.trusted`), never with `force`. It runs the release's own installer on the host,
 	// restarts meshd through the service manager and rolls back if the new daemon does not come up. `check` only
 	// reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
 	// unmanaged build never checks or installs, and says so.

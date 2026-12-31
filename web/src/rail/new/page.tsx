@@ -20,6 +20,7 @@ import { Action, Empty } from '../parts/bits'
 import { Chip, EffortChip, RuleChip, normalizePace } from '../parts/chips'
 import { go, newRoute } from '../router'
 import { SetupCard } from '../setup'
+import { TrustCard } from '../trust'
 import type { HostLists, Place } from '../use'
 import { leadTitle } from '../words'
 import { MessageBox, useBox, type Box } from './box'
@@ -212,6 +213,7 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
           {blocked && setup && <SetupCard host={host} setup={setup} hideSkip className="bg-card" />}
           {!phone && message}
           {!phone && said}
+          {!phone && !blocked && host && <TrustCard host={host} />}
         </div>
       </div>
       {phone && <div className="flex shrink-0 flex-col gap-2 px-3 pb-3">{said}{message}</div>}

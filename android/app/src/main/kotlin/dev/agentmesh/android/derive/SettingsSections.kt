@@ -35,6 +35,9 @@ fun naturalCompare(a: String, b: String): Int {
     return (a.length - i) - (b.length - j)
 }
 
+/** What heads its section: whether leads do what else waits for a press, and what follows that. */
+private val TRUST_FIRST = listOf("agents.trusted", "connectors.leads_approve", "secrets.leads_approve")
+
 /**
  * The screen's sections, the desktop's `sectionsOf`: by the host's group, each in the order of its label (the shortcuts by
  * key), the advanced ones folded. A group with nothing but advanced settings lists them, not an empty list over a fold.
@@ -47,7 +50,7 @@ fun settingsSections(all: Collection<Setting>): List<SettingsSection> {
             val byLabel = if (group == en("Shortcuts")) 0 else naturalCompare(a.schema.label.ifEmpty { a.key }, b.schema.label.ifEmpty { b.key })
             if (byLabel != 0) byLabel else naturalCompare(a.key, b.key)
         }
-        val (advanced, shown) = sorted.partition { it.schema.advanced }
+        val (advanced, shown) = sorted.sortedBy { TRUST_FIRST.indexOf(it.key).let { i -> if (i < 0) TRUST_FIRST.size else i } }.partition { it.schema.advanced }
         if (shown.isEmpty()) SettingsSection(group, advanced, emptyList()) else SettingsSection(group, shown, advanced)
     }
 }

@@ -46,6 +46,17 @@ func unattendedRun(r store.Reader, runID string) bool {
 	return err != nil || run.Unattended
 }
 
+// spokenLeadR is trustedAgentRowR for what the user's trust or name is behind: also not in a run another agent started,
+// even in a turn the user began, until the user writes to it. Its task is that agent's text, not theirs.
+func (d *Daemon) spokenLeadR(r store.Reader, actor *v1.Actor) (*v1.Agent, bool) {
+	a, ok := d.trustedAgentRowR(r, actor)
+	if !ok || actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT {
+		return nil, false
+	}
+	run, err := r.GetRun(a.RunId)
+	return a, err == nil && !run.ByAgent
+}
+
 // userWroteTx marks that a turn of a lead follows the user's own words (userSpoke), and stores it. From here on the user
 // knows the run: its lead has a lead's full rights.
 func userWroteTx(t *store.Tx, a *v1.Agent) error {

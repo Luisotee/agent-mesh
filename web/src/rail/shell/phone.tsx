@@ -12,6 +12,7 @@ import { useStarting } from '../new/starts'
 import { canStartProject } from '../new/where'
 import { href, projectRoute, type Route } from '../router'
 import { SetupCard, useSetupCard } from '../setup'
+import { TrustCard, TRUST } from '../trust'
 import type { HostRuntime } from '@/model'
 import type { HostLists } from '../use'
 import { doing, leadLine, leadTitle, shortTime } from '../words'
@@ -104,12 +105,15 @@ export function LeadsList({ all }: { all: HostLists[] }) {
     ...(at.lists.operator?.agent && !at.lists.operator.earlier ? [{ at, project: undefined, lead: at.lists.operator }] : []),
   ])
   rows.sort((a, b) => Number(b.lead.needs > 0) - Number(a.lead.needs > 0) || Number(b.lead.unread) - Number(a.lead.unread) || b.lead.last - a.lead.last)
+  // One answer counts for all the user's computers, so one card asks.
+  const asks = all.find((h) => h.up && h.host.store.getState().settings[TRUST]?.isSet === false)
   const setup = all.find((h) => h.up && !h.lists.operator?.agent)
   // The leads that are over, of every project: a project with nothing running has no tab of its own.
   const earlier = all.flatMap((at) => at.lists.projects.flatMap((project) => project.earlier.map((lead) => ({ at, project, lead })))).sort((a, b) => b.lead.last - a.lead.last)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 pb-28">
       {all.map((h) => h.up && <PhoneSetup key={h.host.info.id} host={h.host} />)}
+      {asks && <TrustCard host={asks.host} className="mx-3 mb-3 w-auto" />}
       <ul aria-label={t("Leads")}>
         {rows.map((r) => <Row key={r.lead.run.id} {...r} projects={projects} />)}
       </ul>

@@ -32,8 +32,9 @@ const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray', 'loca
 const PALETTE_TOO = 'app.keys.search'
 const LOCAL = en('Local models')
 const CLI_IDS = ['claude', 'agy', 'opencode', 'opencode-go', 'copilot', 'codex', 'cursor', 'grok']
-/** The small groups a long section is cut into, by the start of the key; what none of them takes comes first. */
+/** The small groups a long section is cut into, by the start of the key; what none of them takes comes first, after TRUST. */
 const TOPICS: [string, string[]][] = [
+  [en('Trust'), ['agents.trusted', 'connectors.leads_approve', 'secrets.leads_approve']],
   [en('Leads and runs'), ['leads.', 'mode.', 'pace.', 'titles.', 'idle_retire', 'restart.']],
   ['CLIs', ['agents.' /* lang:ok: a term */, 'launch.', 'canary.']],
   [en('CLIs by role'), ['roles.']],
@@ -44,6 +45,8 @@ const TOPICS: [string, string[]][] = [
   [en('At a limit'), ['limits.', 'accounts.']],
   [en('This computer'), ['min_free_mb', 'caps.', 'housekeeping.', 'memory_', 'worker_']],
 ]
+/** The place of the first in TOPICS, which heads its page. */
+const TRUST = 0
 const ICONS: Record<string, LucideIcon> = { Appearance: Palette, Notifications: Bell, Shortcuts: Keyboard, 'Agents and models': Bot, Reviews: GitPullRequest, 'Projects and autonomy': Folder, 'Voice and recordings': Mic, 'Limits and quota': Gauge, Delivery: Send, 'Remote access': Globe, Updates: RefreshCw, [LOCAL]: House }
 
 const slug = (group: string) => group.toLowerCase().replace(/[^a-z0-9]+/g, '-')
@@ -127,13 +130,15 @@ function Part({ host, group, shown, advanced, clis, searching }: { host: HostRun
   const items = itemsOf(shown.filter((s) => s.key !== 'app.theme' && s.key !== PALETTE_TOO && !PER_PROJECT.has(s.key)))
   const topic = (key: string) => TOPICS.findIndex(([, starts]) => starts.some((p) => key.startsWith(p) || p === `${key}.`))
   const by = new Map<number, Item[]>()
+  // The switch comes before what follows it.
+  items.sort((a, b) => Number(b.key === 'agents.trusted') - Number(a.key === 'agents.trusted'))
   for (const i of items) by.set(topic(i.key), [...(by.get(topic(i.key)) ?? []), i])
   if ((perProject || group === 'Notifications') && !by.has(-1)) by.set(-1, [])
   return (
     <>
       {theme && <Language />}
       {theme && <Themes host={host} setting={theme} />}
-      {[...by].sort(([a], [b]) => a - b).map(([cut, rows]) => (
+      {[...by].sort(([a], [b]) => (a === TRUST ? -2 : a) - (b === TRUST ? -2 : b)).map(([cut, rows]) => (
         <Section key={cut} name={cut < 0 ? tr(group) : tr(TOPICS[cut]![0])}>
           <Group>
             {cut < 0 && group === 'Notifications' && <PushRow host={host} />}

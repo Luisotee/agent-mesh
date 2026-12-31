@@ -175,6 +175,7 @@ func (d *Daemon) openSecret(r store.Reader, name string) (*v1.SecretInfo, secret
 	if keyID != box.id {
 		return nil, secretValue{}, failedPrecondition("secret %s was sealed under another key (%s) than this host's secrets.key (%s)", name, keyID, box.id)
 	}
+	info.Grants = d.liveGrants(info.Grants)
 	v, err := box.open(name, info.Kind, sealed)
 	return info, v, err
 }
@@ -289,6 +290,8 @@ func secretView(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
 // secretViewHome is secretView with the home's own grants named: a grant for the home's own daemon id runs on
 // the home itself, never through run_on, so it shows the home's name instead of "<id> (gone)".
 func (d *Daemon) secretViewHome(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
+	info = proto.Clone(info).(*v1.SecretInfo)
+	info.Grants = d.liveGrants(info.Grants)
 	out := secretView(r, info)
 	for _, g := range out.Grants {
 		if g.GetHostDaemonId() == d.daemonID {
@@ -529,10 +532,12 @@ func wipeBytes(b []byte) {
 	}
 }
 
-// secretFromSource reads the value from a file or a scan of this host. Only the user and the setup agent may.
+// secretFromSource reads the value from a file or a scan of this host. Only the user, the setup agent and a lead the user trusts may.
 func (d *Daemon) secretFromSource(ctx context.Context, a *v1.Actor, m *v1.SetSecretRequest) ([]byte, error) {
 	if IsAgent(a.Class) && !(a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId)) {
-		return nil, denied("only the user and the setup agent import a secret from a file or a scan: give the value directly, or bring the user to this host's app")
+		if _, err := d.requireTrust(ctx, byTrust); err != nil { // SetSecret announces it (tellSecretChange)
+			return nil, err
+		}
 	}
 	if m.FromScan != "" {
 		i := strings.LastIndex(m.FromScan, ":")

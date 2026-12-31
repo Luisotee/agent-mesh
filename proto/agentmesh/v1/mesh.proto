@@ -356,10 +356,11 @@ service MeshService {
   // that hold nothing go; one with changes or commits no remote has stays on disk, and is listed in the answer). Refused
   // while an agent of the run has a process: stop the run first. There is no undo. The run's tokens stay in `mesh cost` as
   // one total row (`deleted_runs`); the host also deletes runs on its own once they have been over for
-  // `housekeeping.prune_ended_runs_days` (0: never). A device only.
+  // `housekeeping.prune_ended_runs_days` (0: never). A device, or for a run
+  // of its own project a run's lead when the user trusts their agents (`agents.trusted`) and asked in that turn.
   rpc DeleteRun(DeleteRunRequest) returns (DeleteRunResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "delete-run"
       summary: "Delete an ended run and its agents, messages and files (work in git is never removed)"
@@ -370,10 +371,11 @@ service MeshService {
   // queued prompts, pull-request marks and asks, and their files on the host, after the same worktree removal as StopRun
   // (a worktree with changes, or a branch with commits no remote has, stays on disk and is listed in the answer). Refused
   // while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
-  // the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
+  // the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device, or
+  // for its own run a lead, as DeleteRun.
   rpc DeleteAgent(DeleteAgentRequest) returns (DeleteAgentResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "delete-agent"
       summary: "Delete an ended agent, the agents it started and their messages and files (work in git is never removed)"
@@ -1093,10 +1095,7 @@ service MeshService {
   // a draft in its box (`PromptAgent` queues them), typed one at a time at its next idle, oldest first.
   rpc ListPrompts(ListPromptsRequest) returns (ListPromptsResponse) {
     option (action) = {
-      actors: [
-        ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_READ_ONLY_DEVICE
-      ]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_READ_ONLY_DEVICE]
       cli: "prompts"
       summary: "List the prompts waiting to be typed into an agent"
     };
@@ -1146,10 +1145,11 @@ service MeshService {
   // reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
   // the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
   // moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
-  // `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
+  // `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back. A device, or a
+  // run's lead for its workers when the user trusts their agents (`agents.trusted`).
   rpc RewindAgent(RewindAgentRequest) returns (RewindAgentResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "rewind"
       summary: "Go back to before one of an agent's prompts: conversation, files or both"
@@ -1159,7 +1159,7 @@ service MeshService {
   // What going back to before a prompt would change and what would stay. Changes nothing.
   rpc PreviewRewind(PreviewRewindRequest) returns (PreviewRewindResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       cli: "preview-rewind"
       summary: "What going back to before a prompt would change"
     };
@@ -1168,7 +1168,7 @@ service MeshService {
   // The times an agent was taken back, oldest first.
   rpc ListRewinds(ListRewindsRequest) returns (ListRewindsResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       cli: "rewinds"
       summary: "The times an agent was taken back"
     };
@@ -1178,7 +1178,7 @@ service MeshService {
   // since, outside the agent's turns, is kept unless `include` names it.
   rpc UndoRewind(UndoRewindRequest) returns (UndoRewindResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "undo-rewind"
       summary: "Put back what going back took"
@@ -1774,27 +1774,24 @@ service MeshService {
   }
 
   // Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
-  // resolved commit. Declarative only: installing runs no plugin code.
+  // resolved commit. Declarative only: installing runs no plugin code. A run's lead installs and removes one when the user
+  // trusts their agents (`agents.trusted`) and asked in that turn, and never one that holds code a CLI would run.
   rpc InstallPlugin(InstallPluginRequest) returns (InstallPluginResponse) {
     option (action) = {
-      actors: [
-        ACTOR_CLASS_DEVICE
-      ]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "plugin-install"
-      summary: "Install a declarative plugin from a folder or a git URL pinned to a commit (device only)"
+      summary: "Install a declarative plugin from a folder or a git URL pinned to a commit"
     };
   }
 
   // Remove an installed plugin and its content. Built-in plugins cannot be removed.
   rpc RemovePlugin(RemovePluginRequest) returns (RemovePluginResponse) {
     option (action) = {
-      actors: [
-        ACTOR_CLASS_DEVICE
-      ]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "plugin-remove"
-      summary: "Remove an installed declarative plugin and its content (device only)"
+      summary: "Remove an installed declarative plugin and its content"
     };
   }
 
@@ -1969,10 +1966,11 @@ service MeshService {
     };
   }
 
-  // Forget a paired host and its token here. The other host keeps its own record of this one.
+  // Forget a paired host and its token here. The other host keeps its own record of this one. A run's lead may when the
+  // user trusts their agents (`agents.trusted`) and asked in that turn, but never for the knowledge home.
   rpc RemoveHost(RemoveHostRequest) returns (RemoveHostResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "host-remove"
       summary: "Forget a paired host"
@@ -2101,10 +2099,11 @@ service MeshService {
     };
   }
 
-  // Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
+  // Put a host or note back as an earlier version had it, or back from a deletion: the undo of an agent's change. A device, or
+  // a run's lead.
   rpc RevertKnowledge(RevertKnowledgeRequest) returns (RevertKnowledgeResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
       write: true
       cli: "knowledge-revert"
       summary: "Put a knowledge host or note back as an earlier version had it"
@@ -2423,13 +2422,11 @@ service MeshService {
     };
   }
 
-  // Start signing in to an account whose services agents may then use. Only the user's device.
+  // Start signing in to an account whose services agents may then use. The user's device, or a run's lead when the user
+  // trusts their agents (`agents.trusted`) and asked in that turn; the sign-in page itself is always the user's.
   rpc ConnectConnector(ConnectConnectorRequest) returns (ConnectConnectorResponse) {
     option (action) = {
-      actors: [
-        ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_HOST
-      ]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
       write: true
       cli: "connector-connect"
       summary: "Sign in to google or todoist so agents may use its services (the user's own terminal or app)"
@@ -2449,39 +2446,32 @@ service MeshService {
     };
   }
 
-  // Forget an account's sign-in and withdraw it at the service.
+  // Forget an account's sign-in and withdraw it at the service. Who may: as ConnectConnector.
   rpc DisconnectConnector(DisconnectConnectorRequest) returns (DisconnectConnectorResponse) {
     option (action) = {
-      actors: [
-        ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_HOST
-      ]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
       write: true
       cli: "connector-disconnect"
       summary: "Sign an account of google or todoist out"
     };
   }
 
-  // Name an account of a connected service, so the user and agents can tell two apart.
+  // Name an account of a connected service, so the user and agents can tell two apart. A run's lead may when the
+  // user trusts their agents (`agents.trusted`).
   rpc RenameConnectorAccount(RenameConnectorAccountRequest) returns (RenameConnectorAccountResponse) {
     option (action) = {
-      actors: [
-        ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_HOST
-      ]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
       write: true
       cli: "connector-rename"
       summary: "Give a connected account a short name (`work`) that agents and the user use"
     };
   }
 
-  // Say which projects' agents may use an account, and what they may do as it. Only the user's device.
+  // Say which projects' agents may use an account, and what they may do as it. Who may: as ConnectConnector, but
+  // letting a project send mail without asking (`send_mail`) is the user's alone.
   rpc SetConnectorAccess(SetConnectorAccessRequest) returns (SetConnectorAccessResponse) {
     option (action) = {
-      actors: [
-        ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_HOST
-      ]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
       write: true
       cli: "connector-access"
       summary: "Say which projects' agents may use a connected account, and whether they may send mail as it without asking. Said again, it replaces the whole rule"
@@ -2697,13 +2687,11 @@ service MeshService {
     };
   }
 
-  // On the home: end a lease at once. The host that minted it, or a device of the home.
+  // On the home: end a lease at once. The host that minted it, a device of the home, or a run's lead there
+  // when the user trusts their agents (`agents.trusted`).
   rpc RevokeLease(RevokeLeaseRequest) returns (RevokeLeaseResponse) {
     option (action) = {
-      actors: [
-        ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_HOST
-      ]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
       write: true
       cli: "lease-revoke"
       summary: "End a knowledge lease at once"
@@ -3241,11 +3229,12 @@ service MeshService {
   // the daemon's, one per CLI and system (`CliInfo.install_command`, `login_command`), never text of the request. Watch and
   // answer it with `OpenTerminal {login: terminal_id}`; it ends when the command does (a failed one waits for Enter, so its
   // error can be read), and the next `Hello` then says what changed. The same setup already running is returned as it is.
-  // A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
+  // A device with the `terminal.input` right, or a run's lead when the user trusts their agents (`agents.trusted`) and asked
+  // in that turn: it shows the user the page (`url`) or the terminal, and only they sign in. FAILED_PRECONDITION when there is no command for it here: the message
   // says what to do instead.
   rpc OpenSetupTerminal(OpenSetupTerminalRequest) returns (OpenSetupTerminalResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "setup-terminal"
       summary: "Install an agent CLI or git, or sign in to a CLI, in a terminal of the host"
@@ -3263,13 +3252,14 @@ service MeshService {
     };
   }
 
-  // Check for a newer signed release, or install one. A device only: it runs the release's own installer on the host,
+  // Check for a newer signed release, or install one. A device; a run's lead checks, and installs on a host with nothing else
+  // at work when the user trusts their agents (`agents.trusted`), never with `force`. It runs the release's own installer on the host,
   // restarts meshd through the service manager and rolls back if the new daemon does not come up. `check` only
   // reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
   // unmanaged build never checks or installs, and says so.
   rpc UpdateDaemon(UpdateDaemonRequest) returns (UpdateDaemonResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "update"
       summary: "Check for and install a newer release (the daemon updates itself)"
@@ -5074,6 +5064,9 @@ message SetHomeSettingRequest {
   bool to_default = 4;
   // The full device behind the forwarding host that made the change: its name. Set only by that host's meshd.
   string forwarded_device = 5;
+  // Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+  // agents, which that host checked. The home checks its own `agents.trusted`.
+  string forwarded_lead = 6;
 }
 
 message SetHomeSettingResponse {

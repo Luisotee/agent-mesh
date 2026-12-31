@@ -22,6 +22,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/plugin"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -63,6 +64,10 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 		return nil, err
 	} else if ok {
 		return connect.NewResponse(replayed), nil
+	}
+	lead, err := d.mayTrust(ctx, byWord)
+	if err != nil {
+		return nil, err
 	}
 	src := strings.TrimSpace(m.Source)
 	if src == "" || strings.HasPrefix(src, "-") {
@@ -144,6 +149,11 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 	if slices.Contains(p.Content, "skills") && !plugin.HasClaudeManifest(tree) {
 		return nil, invalid("plugin %s declares skills without %s, so Claude Code would not load them", p.Name, plugin.ClaudeManifest)
 	}
+	if lead != nil {
+		if runs := plugin.ClaudeExecutables(tree); len(runs) > 0 {
+			return nil, denied("plugin %s holds what a CLI may run by itself (%s): installing it stays for the user (Settings › Plugins)", p.Name, strings.Join(runs, ", "))
+		}
+	}
 	// One install at a time for the count and the rename: two concurrent installs at 19 plugins would both
 	// pass the cap and leave 21 folders (and an over-long agent argv). The clone and copy above are outside it.
 	pluginInstallMu.Lock()
@@ -164,6 +174,9 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 		return nil, connect.NewError(connect.CodeResourceExhausted,
 			fmt.Errorf("this host has %d installed plugins (the cap): remove one first", plugin.MaxCount))
 	}
+	if err := d.takeTrust(ctx, lead); err != nil {
+		return nil, err
+	}
 	if err := plugin.WriteLock(tree, plugin.Lock{Source: source, Commit: commit, InstalledAt: d.now(), Content: p.Content}); err != nil {
 		return nil, err
 	}
@@ -181,6 +194,9 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 		os.RemoveAll(final)
 		return nil, err
 	}
+	if lead != nil {
+		d.tellTrust(ctx, lead, say.Say("{agent} installed the plugin {plugin}", lead.Name, p.Name), say.Say("Undo: remove it in Settings, under Plugins."), false)
+	}
 	return connect.NewResponse(out), nil
 }
 
@@ -193,6 +209,10 @@ func (d *Daemon) RemovePlugin(ctx context.Context, req *connect.Request[v1.Remov
 		return nil, err
 	} else if ok {
 		return connect.NewResponse(replayed), nil
+	}
+	lead, err := d.mayTrust(ctx, byWord)
+	if err != nil {
+		return nil, err
 	}
 	name := strings.TrimSpace(m.Name)
 	if !plugin.NameRE.MatchString(name) {
@@ -212,6 +232,13 @@ func (d *Daemon) RemovePlugin(ctx context.Context, req *connect.Request[v1.Remov
 	} else if err != nil {
 		return nil, err
 	}
+	if err := d.takeTrust(ctx, lead); err != nil {
+		return nil, err
+	}
+	source := ""
+	if lock, err := plugin.ReadLock(dir); err == nil && lock != nil {
+		source = lock.Source
+	}
 	// Move the folder aside first: a refused request (expired, a store error) must not have destroyed it, and a
 	// retry that replays a recorded removal must not see it listed. A hidden tombstone is not a plugin.
 	tomb := filepath.Join(d.paths.Plugins(), fmt.Sprintf(".removing-%s-%d", name, d.now().UnixNano()))
@@ -222,6 +249,9 @@ func (d *Daemon) RemovePlugin(ctx context.Context, req *connect.Request[v1.Remov
 	if _, err := d.write(ctx, m.Meta, proc, out, func(*store.Tx) error { return nil }); err != nil {
 		_ = os.Rename(tomb, dir) // put it back: nothing was removed
 		return nil, err
+	}
+	if lead != nil {
+		d.tellTrust(ctx, lead, say.Say("{agent} removed the plugin {plugin}", lead.Name, name), say.Say("Undo: install it again from {source}.", orDefault(source, name)), false)
 	}
 	if err := os.RemoveAll(tomb); err != nil {
 		d.log.Warn("plugin removed but its folder could not be deleted", "plugin", name, "folder", tomb, "error", err)
