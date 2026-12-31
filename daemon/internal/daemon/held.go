@@ -641,6 +641,11 @@ func (d *Daemon) maybeHoldSpawn(ctx context.Context, actor *v1.Actor, m *v1.Spaw
 	if !d.spawnHoldOK(ctx, actor, m, role, runID, repo) {
 		return nil, nil
 	}
+	return d.holdSpawn(ctx, actor, m, role, runID, repo, why, local, false)
+}
+
+// holdSpawn stores a spawn as a held task: for a model a patient run waits for, or with room for room on the host.
+func (d *Daemon) holdSpawn(ctx context.Context, actor *v1.Actor, m *v1.SpawnAgentRequest, role v1.AgentRole, runID, repo, why, local string, room bool) (*connect.Response[v1.SpawnAgentResponse], error) {
 	r := d.store.Read(ctx)
 	if max, err := d.settingInt(r, "held.max"); err == nil && max > 0 {
 		held, err := r.HeldTasks(runID)
@@ -692,15 +697,21 @@ func (d *Daemon) maybeHoldSpawn(ctx context.Context, actor *v1.Actor, m *v1.Spaw
 		return nil, err
 	}
 	h := &v1.HeldTask{Id: hid, RunId: runID, SpawnRequest: raw, SpawnName: name, WaitWhy: why, WaitLocal: local,
-		Body: m.Task, About: capAbout(m.About), From: actor, CreatedAt: tsOf(d.now())}
+		Body: m.Task, About: capAbout(m.About), From: actor, CreatedAt: tsOf(d.now()), WaitRoom: room}
 	out := &v1.SpawnAgentResponse{}
 	note := fmt.Sprintf("held (task %s): %s. It starts by itself as soon as a fitting free or local model can take it, "+
 		"and you are told: do not spawn again or poll. `mesh cancel-held %s` drops it", hid, why, hid)
+	pace := string(routing.PacePatient)
+	if room {
+		pace = ""
+		note = fmt.Sprintf("held (task %s): %s. It starts by itself once there is room, and you are told: do not spawn "+
+			"again or poll. `mesh cancel-held %s` drops it", hid, why, hid)
+	}
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSpawnAgentProcedure, out, func(t *store.Tx) error {
 		if err := t.PutHeldTask(h); err != nil {
 			return err
 		}
-		out.HeldTask, out.Note, out.Pace = hid, note, string(routing.PacePatient)
+		out.HeldTask, out.Note, out.Pace = hid, note, pace
 		_, err := t.AppendEvent(&v1.Event{RunId: runID, Payload: &v1.Event_DecisionRecorded{DecisionRecorded: &v1.DecisionRecorded{
 			Decision: &v1.RunDecision{By: t.Actor, Text: fmt.Sprintf("spawn of %s held (task %s): %s", name, hid, why)}}}})
 		return err
@@ -737,7 +748,7 @@ func (d *Daemon) startHeldSpawns(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if len(h.SpawnRequest) > 0 {
+		if len(h.SpawnRequest) > 0 && (!h.WaitRoom || d.roomGapOpen()) {
 			d.settleHeld(ctx, r, h.Id)
 		}
 	}
@@ -790,6 +801,9 @@ func (d *Daemon) settleHeldSpawn(ctx context.Context, r store.Reader, h *v1.Held
 	}
 	res, err := d.SpawnAgent(sctx, connect.NewRequest(req))
 	if err == nil && res != nil && res.Msg.Agent != nil {
+		if h.WaitRoom {
+			d.roomStarted.Store(d.now().UnixNano())
+		}
 		d.endHeldSpawnStarted(ctx, h, res.Msg.Agent, over)
 		return
 	}

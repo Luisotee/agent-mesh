@@ -135,7 +135,7 @@ Several agents share one relay: each opens its own background tabs in collapsed 
 
 ## Memory use
 
-Idle agents don't hold your RAM. An agent that finished is closed after five minutes idle (a reviewer or asker after 15 seconds; a researcher stays on the five-minute line for follow-ups; one waiting on you after ten minutes; `idle_retire` in settings), and its conversation stays. The next answer, task or question reopens it in the same conversation in a few seconds, and approving a plan wakes a planner that was closed while it waited. An agent stopped at a quota limit is reopened by the daemon once the window resets, and a host short of memory or at its agent cap waits rather than thrashing. A closed worker's checkout is removed after 72 hours (its branch and conversation stay, and resuming makes the checkout again).
+Idle agents don't hold your RAM. An agent that finished is closed after five minutes idle (a reviewer or asker after 15 seconds; a researcher stays on the five-minute line for follow-ups; one waiting on you after ten minutes; `idle_retire` in settings), and its conversation stays. The next answer, task or question reopens it in the same conversation in a few seconds, and approving a plan wakes a planner that was closed while it waited. An agent stopped at a quota limit is reopened by the daemon once the window resets, and a host short of memory or at its agent cap waits rather than thrashing: an agent you start then shows as waiting, keeps your message, and starts by itself once there is room. A closed worker's checkout is removed after 72 hours (its branch and conversation stay, and resuming makes the checkout again).
 
 ## Voice and recordings
 

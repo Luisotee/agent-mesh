@@ -3991,6 +3991,11 @@ message SpawnAgentRequest {
   // never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
   // pick may still pass it at a limit.
   string account = 31;
+  // Sent by an app for a person: when the host has no room yet, keep this start and run it once it has
+  // (`SpawnAgentResponse.start`) instead of refusing it.
+  bool wait = 32;
+  // A plain agent's first message, typed into it once it runs: read only when the start waited.
+  string prompt = 33;
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -4030,6 +4035,8 @@ message SpawnAgentResponse {
   // A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
   // local model comes back, and its lead is told. `mesh cancel-held <id>` drops it. Empty when the agent started.
   string held_task = 13;
+  // Set instead of `agent` when the start waits for room.
+  ProjectStart start = 14;
 }
 
 message ListAgentsRequest {
@@ -4485,6 +4492,8 @@ message HeldTask {
   // The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
   // free reset.
   string wait_local = 16;
+  // A spawn held for room on the host, not for a model: one such start at a time.
+  bool wait_room = 17;
 }
 
 message ListHeldTasksRequest {
@@ -5191,6 +5200,9 @@ message ResumeAgentRequest {
   string about = 13;
   // Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
   LaunchArgs launch = 14;
+  // Sent by an app for a person: when the host has no room yet, resume the agent once it has (`Agent.waits`)
+  // instead of refusing. Not with a task.
+  bool wait = 15;
 }
 
 message ResumeAgentResponse {
@@ -6500,6 +6512,8 @@ enum ProjectStartState {
   // `error` says why. `lead` still holds the message, and `place` is a REPO once the folder is ready: start there with
   // SpawnAgent, or try again with StartProject.
   PROJECT_START_STATE_FAILED = 4;
+  // The host has no room for the agent yet (`wait` says why). It starts by itself; EndProjectStart cancels.
+  PROJECT_START_STATE_WAITING = 5;
 }
 
 message ProjectStart {
@@ -6518,6 +6532,8 @@ message ProjectStart {
   google.protobuf.Timestamp created_at = 10;
   // The project was also made as a private GitHub repo.
   bool github = 11;
+  // What a WAITING start waits for, with its live numbers.
+  StartWait wait = 12;
 }
 
 message ListProjectStartsRequest {}
@@ -6529,6 +6545,8 @@ message ListProjectStartsResponse {
 message EndProjectStartRequest {
   RequestMeta meta = 1;
   string id = 2;
+  // Keep the run although it has no agent: the message is edited and started again in it.
+  bool keep_run = 3;
 }
 
 message EndProjectStartResponse {}

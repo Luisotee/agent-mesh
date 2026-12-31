@@ -1556,6 +1556,20 @@ func spawnCLIJob(role v1.AgentRole, plan, ui bool) string {
 
 // SpawnAgent starts an agent in a new worktree of a repo, in a terminal of the host.
 func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAgentRequest]) (*connect.Response[v1.SpawnAgentResponse], error) {
+	// Only a call over the API can wait for room: the daemon's own callers need the agent or the refusal now.
+	if req.Spec().Procedure == "" {
+		return d.spawnAgent(ctx, req)
+	}
+	asked := proto.CloneOf(req.Msg) // as it was given: the spawn fills fields in as it goes
+	res, err := d.spawnAgent(context.WithValue(ctx, overAPIKey{}, true), req)
+	if err != nil {
+		return d.spawnNoRoom(ctx, asked, err)
+	}
+	return res, nil
+}
+
+// spawnAgent is SpawnAgent past what may wait for room.
+func (d *Daemon) spawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAgentRequest]) (*connect.Response[v1.SpawnAgentResponse], error) {
 	if ctx.Value(daemonPickCtxKey{}) == nil {
 		d.retryNamed(req.Msg.Model)
 	}
@@ -2045,10 +2059,15 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 			return nil, err
 		}
 	}
-	if err := d.capGuard(r, "an agent in "+m.Repo, "", capShared(ctx)...); err != nil {
+	if ctx.Value(overAPIKey{}) != nil && !d.spawnReplays(ctx, actor, m.Meta) {
+		if err := d.behindPerson(actor, m); err != nil {
+			return nil, err
+		}
+	}
+	if err := d.capGuard(r, "an agent", "", capShared(ctx)...); err != nil {
 		return nil, err
 	}
-	if err := d.checkMemoryGuard(r, "an agent in "+m.Repo); err != nil {
+	if err := d.checkMemoryGuard(r, "an agent"); err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(m.Repo) == "" {

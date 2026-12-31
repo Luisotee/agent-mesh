@@ -346,6 +346,14 @@ func (d *Daemon) RetireAgent(ctx context.Context, req *connect.Request[v1.Retire
 		if !stopped(a) {
 			out.LeftUndone = append(leftUndone(tx.Reader, msgsOf(tx.Reader, a), a, true), ledUndone(tx.Reader, a)...)
 		}
+		if a.Waits != nil { // retired, so it is not brought back when there is room
+			if err := setWaitsTx(tx, a, nil); err != nil {
+				return err
+			}
+			if err := tx.PutAgent(a); err != nil {
+				return err
+			}
+		}
 		if _, err := d.retireWithHelpersTx(tx, a, "requested"); err != nil {
 			return err
 		}
@@ -483,6 +491,10 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		since := report.CreatedAt.AsTime()
 		if a.LastActivity != nil && a.LastActivity.AsTime().After(since) {
 			since = a.LastActivity.AsTime()
+		}
+		// A person's start waits for room: a worker that is through makes it now.
+		if !waiting && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && d.personWaits.Load() {
+			after = 0
 		}
 		if d.now().Sub(since) < after {
 			continue

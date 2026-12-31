@@ -900,6 +900,11 @@ func (d *Daemon) fireSchedule(ctx context.Context, s *v1.Schedule, fireKey, trig
 			}
 		}
 	}
+	// With no room for an agent a cron slot waits unclaimed, as in a peak window, and fires late.
+	if m := s.GetTarget().GetMode(); event == nil && (m == v1.ScheduleMode_SCHEDULE_MODE_RUN || m == v1.ScheduleMode_SCHEDULE_MODE_WORKER) &&
+		!d.roomFor(d.store.Read(ctx), "a scheduled agent", nil) {
+		return
+	}
 	run, fresh, err := d.claimScheduleRun(ctx, s, fireKey, trigger, next)
 	if err != nil || run == nil {
 		if err != nil {

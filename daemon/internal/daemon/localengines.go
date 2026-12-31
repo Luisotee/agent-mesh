@@ -2609,6 +2609,10 @@ func (d *Daemon) localSlotError(r store.Reader, runID, repo, kind, model, except
 	if named && d.localLoadFail(model) != nil {
 		return failedPrecondition("%s can't run on %s: %s. %s", what, model, why, d.localElse(r, model))
 	}
+	if asPrecondition && waitable {
+		return noRoom(connect.CodeFailedPrecondition, &v1.StartWait{Kind: v1.StartWaitKind_START_WAIT_KIND_MODEL, Text: model + ": " + why},
+			"%s can't run on %s: %s (retire or switch the holder, pick another model, or raise `max_agents`)", what, model, why)
+	}
 	if asPrecondition {
 		return failedPrecondition("%s can't run on %s: %s (retire or switch the holder, pick another model, or raise `max_agents`)", what, model, why)
 	}
