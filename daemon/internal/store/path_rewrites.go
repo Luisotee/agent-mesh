@@ -17,8 +17,9 @@ type PathRewrite struct {
 	After  string `json:"after"`
 }
 
-// RewritePaths passes the repo and folder paths of the stored agents, worktrees, asks, peers, schedules, project starts and
-// held work through one, and returns what changed. Messages and events are history and stay as they were written.
+// RewritePaths passes the repo and folder paths of the stored agents, worktrees, asks, peers, schedules, project starts,
+// kept work, pull requests' classes and runs through one, and returns what changed. Messages and events are history and
+// stay as they were written; a held spawn's repo is read through git again when it starts.
 func (t *Tx) RewritePaths(one func(string) string) ([]PathRewrite, error) {
 	var out []PathRewrite
 	for _, table := range []struct {
@@ -64,6 +65,16 @@ func (t *Tx) RewritePaths(one func(string) string) ([]PathRewrite, error) {
 		{"backlog", "id", func() proto.Message { return &v1.BacklogItem{} }, func(m proto.Message) map[string]*string {
 			return map[string]*string{"repo": &m.(*v1.BacklogItem).Repo}
 		}},
+		{"pr_classes", "id", func() proto.Message { return &v1.PullRequestClass{} }, func(m proto.Message) map[string]*string {
+			return map[string]*string{"repo": &m.(*v1.PullRequestClass).Repo}
+		}},
+		{"runs", "id", func() proto.Message { return &v1.Run{} }, func(m proto.Message) map[string]*string {
+			run, out := m.(*v1.Run), map[string]*string{}
+			for i := range run.LeadProjects {
+				out[fmt.Sprintf("lead_projects.%d", i)] = &run.LeadProjects[i]
+			}
+			return out
+		}},
 	} {
 		ids, rows, err := t.blobs(table.name, table.key)
 		if err != nil {
@@ -91,8 +102,9 @@ func (t *Tx) RewritePaths(one func(string) string) ([]PathRewrite, error) {
 			if _, err := t.tx.ExecContext(t.ctx, `UPDATE `+table.name+` SET data = ? WHERE `+table.key+` = ?`, b, id); err != nil { //nolint:gosec // G202: names of the list above
 				return nil, err
 			}
-			if item, ok := m.(*v1.BacklogItem); ok { // its repo is a column too
-				if _, err := t.tx.ExecContext(t.ctx, `UPDATE backlog SET repo = ? WHERE id = ?`, item.Repo, id); err != nil {
+			if table.name == "backlog" || table.name == "pr_classes" { // their repo is a column too
+				repo := m.(interface{ GetRepo() string }).GetRepo()
+				if _, err := t.tx.ExecContext(t.ctx, `UPDATE `+table.name+` SET repo = ? WHERE id = ?`, repo, id); err != nil { //nolint:gosec // G202: as above
 					return nil, err
 				}
 			}
