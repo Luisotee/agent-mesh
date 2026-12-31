@@ -653,6 +653,10 @@ var keptDeviceOnlySettings = map[string]bool{
 	"relay.hosted":                  true, // where this host's apps connect from, and over which relay (below)
 	"relay.url":                     true,
 	"relay.tcp":                     true,
+	"schedules.leads":               true, // what leads may start by themselves, and how often: no agent moves its own bounds
+	"schedules.leads_min_minutes":   true,
+	"schedules.leads_daily":         true,
+	"projects.leads_daily":          true,
 }
 
 // sensitiveLeadSettings an agent may change only as the run's lead in the trusted tier (a paid model, or a free
@@ -825,7 +829,7 @@ func (d *Daemon) hostOnlyR(ctx context.Context, r store.Reader, key string) erro
 		// tier. A bridge root, an agent of a guest run this host does not own, and an agent of a recording run
 		// may not: they are not the user's own agent, and `accept_all` is the switch that widens the tier.
 		if ag, err := r.GetAgent(a.Id); err == nil && ag != nil {
-			if ag.Bridge || d.guestBarred(r, ag) || d.recordingRun(r, ag.RunId) {
+			if ag.Bridge || d.guestBarred(r, ag) || d.recordingRun(r, ag.RunId) || unattendedRun(r, ag.RunId) {
 				return denied("%s may be changed by an agent only by the lead of the user's own run: bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
 			}
 			return nil

@@ -41,6 +41,7 @@ sealed interface AgentAction {
     /** A run another run's lead leads goes back to its own ([name]). */
     data class GiveBack(val runId: String, val title: String, val name: String) : AgentAction
     data class RemovePlugin(val name: String) : AgentAction
+    data class DeleteSchedule(val id: String, val name: String) : AgentAction
     /** An entry of the knowledge store: a [kind] of `host`, `note` or `secret`. A secret's value is destroyed with it. */
     data class DeleteKnowledge(val kind: String, val name: String) : AgentAction
     /** A project shell: ending it hangs up its programs, as closing a terminal window does. */
@@ -72,6 +73,7 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
         is AgentAction.ResumeAgent -> Triple(t("Resume {name}?", "name" to action.name), t("It starts again on its branch, as it was. A worktree removed when it was archived is made again."), t("Resume"))
         is AgentAction.HandOver -> Triple("", "", "")
         is AgentAction.GiveBack -> Triple(t("Give back {title}?", "title" to action.title), t("{name} leads it again and is resumed; the run's agents keep running.", "name" to action.name), t("Give back"))
+        is AgentAction.DeleteSchedule -> Triple(t("Delete {name}?", "name" to action.name), t("It starts nothing any more, and its history goes. The runs it started stay."), t("Delete"))
         is AgentAction.RemovePlugin -> Triple(t("Remove {name}?", "name" to action.name), t("Agents launched from now on won't have its skills and profiles."), t("Remove"))
         is AgentAction.DeleteKnowledge -> Triple(
             t("Delete {name}?", "name" to action.name),
@@ -100,6 +102,7 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
                     is AgentAction.ResumeAgent -> api.resumeAgent(action.agentId)
                     is AgentAction.HandOver -> {}
                     is AgentAction.GiveBack -> api.handOverRun(action.runId, back = true).let { if (it.isNotEmpty()) Toast.makeText(context, it.joinToString(" "), Toast.LENGTH_LONG).show() }
+                    is AgentAction.DeleteSchedule -> api.deleteSchedule(action.id)
                     is AgentAction.RemovePlugin -> api.removePlugin(action.name)
                     is AgentAction.DeleteKnowledge -> when (action.kind) {
                         "host" -> api.deleteKnowledgeHost(action.name)

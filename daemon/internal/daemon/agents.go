@@ -812,6 +812,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.goBG(func() {
 					d.tmpSweepPass(ctx, "schedule")
 					d.closeIdleRunsPass(ctx)
+					d.pruneScheduledRunsPass(ctx)
 					d.pruneEndedRunsPass(ctx)
 					d.housekeepingPass(ctx) // the retired archive and the rest of the disk rules (housekeeping.go)
 					d.diskBudgetPass(ctx)
@@ -1189,7 +1190,9 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 			events = kept
 		}
 		if typed {
-			a.UserTurnAt = timestamppb.New(tx.Now()) // the user typed it in the terminal (userSpoke)
+			if err := userWroteTx(tx, a); err != nil { // the user typed it in the terminal (userSpoke)
+				return err
+			}
 		}
 		if err := d.applyEvents(tx, a, events); err != nil {
 			return err
@@ -1603,7 +1606,8 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	if role == v1.AgentRole_AGENT_ROLE_UNSPECIFIED {
 		role = v1.AgentRole_AGENT_ROLE_WORKER
 	}
-	if !mayStart(actor.Class, role) {
+	leads := startsLead(ctx, role, m.RunId) // the daemon starts it for a lead: a run of its own, with no parent
+	if !mayStart(actor.Class, role) && !leads {
 		return nil, denied("%s may not start a %s", actor.Class, role)
 	}
 	work := spawnWork(ctx, role, m) // may make a drawings-only task a direct one, so before its plan phase is settled
@@ -2207,7 +2211,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 
 	token := auth.NewToken()
 	parent := ""
-	if IsAgent(actor.Class) {
+	if IsAgent(actor.Class) && !leads {
 		parent = actor.Id
 	}
 	now := d.now()
@@ -2228,6 +2232,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, Connectors: services, LaunchArgs: launchArgs, ReviewBy: m.Reviews, ReviewRisk: strings.TrimSpace(m.Risk), Security: m.Security && securityForcedBy(actor),
 		// A named model or effort covers the whole task: no plan phase, now or later.
 		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain, LeadEntry: leadStamp}
+	agent.ScheduleId, _ = ctx.Value(scheduledCtxKey{}).(string)
 	if m.Plan {
 		agent.Phase, agent.ExecTier, agent.ExecProfile = v1.AgentPhase_AGENT_PHASE_PLANNING, execTier, execProfile
 	}

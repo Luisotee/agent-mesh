@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -758,6 +759,13 @@ func (d *Daemon) movePromisePartyTx(tx *store.Tx, from, to *v1.Agent, runID stri
 		tx.AfterCommit(func() { d.ringMsg(msg) })
 	}
 	return moved, nil
+}
+
+// promiseInRun reports whether an agent of a run owes word or waits on it: closing the run would end the promise as lost.
+// A read that fails counts as one.
+func promiseInRun(r store.Reader, runID string) bool {
+	ps, err := r.OpenPromises()
+	return err != nil || slices.ContainsFunc(ps, func(p *v1.Promise) bool { return p.WaiterRunId == runID || p.PromiserRunId == runID })
 }
 
 func promiseDue(p *v1.Promise, now time.Time) time.Time {

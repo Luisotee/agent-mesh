@@ -978,7 +978,7 @@ public class MeshServiceClient(
   /**
    *  Where a new lead could work, for one search box: the repos and folders of this host, or the user's repos on GitHub.
    *  The apps ask for each source by itself, so a slow one holds back nothing. It shows the host's folders by name:
-   *  devices with full rights alone.
+   *  devices with full rights and trusted leads alone.
    */
   override suspend fun listPlaces(request: ListPlacesRequest, headers: Headers): ResponseMessage<ListPlacesResponse> = client.unary(
     request,
@@ -1011,7 +1011,10 @@ public class MeshServiceClient(
   /**
    *  Make a place a project of this host (clone it, create it, or give a folder its first commit) and start a lead in it.
    *  The daemon owns the work from here: it goes on when the app closes, and a failed one keeps the lead's message until
-   *  EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does.
+   *  EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does for a device.
+   *  A run's lead in the trusted tier may start one too, a repo the host has included: its run is made here, the new lead
+   *  has no parent, and what it is told is that lead's word, not the user's. At most `projects.leads_daily` a day, and
+   *  somebody else's repo is cloned only in a turn the user started.
    */
   override suspend fun startProject(request: StartProjectRequest, headers: Headers): ResponseMessage<StartProjectResponse> = client.unary(
     request,
@@ -2183,8 +2186,9 @@ public class MeshServiceClient(
 
   /**
    *  Schedules: a daemon-level record, kept across the runs it starts, that starts a run or a worker on a cron spec
-   *  or on an event of this host, with its own run history. Only a device may manage one (a schedule is host policy,
-   *  not a run's work); a schedule records its creator and stops when that device is revoked.
+   *  or on an event of this host, with its own run history. A device manages every schedule. A run's lead in the trusted tier
+   *  makes them for its own project (`schedules.leads`): a run of the project, or a worker in its own run. Such a schedule
+   *  fires as that lead, never as a device, within `schedules.leads_min_minutes` and `schedules.leads_daily`.
    */
   override suspend fun createSchedule(request: CreateScheduleRequest, headers: Headers): ResponseMessage<CreateScheduleResponse> = client.unary(
     request,

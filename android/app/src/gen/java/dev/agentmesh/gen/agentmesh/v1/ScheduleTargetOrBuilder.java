@@ -348,4 +348,15 @@ public interface ScheduleTargetOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRiskBytes();
+
+  /**
+   * <pre>
+   * A WORKER's `done` waits for its lead's next turn instead of waking it. `failed`, a question and any other message to
+   * the lead still wake it.
+   * </pre>
+   *
+   * <code>bool quiet_done = 18 [json_name = "quietDone"];</code>
+   * @return The quietDone.
+   */
+  boolean getQuietDone();
 }

@@ -267,6 +267,7 @@ type Daemon struct {
 	roomStarted   atomic.Int64  // when the last start that had waited for room ran, in unix nanos (start_wait.go)
 	modelTried    sync.Map      // start or agent id -> time.Time: when one waiting for a local model was last tried (start_wait.go)
 	schedDeferred sync.Map      // schedule id|fire key -> "cli/model": a cron slot waiting out a peak window, remembered so each tick only rechecks that one peak (schedules.go)
+	schedClosed   time.Time     // when closeScheduledRunsPass last ran (scheduleLoop's own)
 	roomTold      sync.Map      // queued round's ask id -> its caller was told it still waits for room (review_queue.go)
 	heldSpawnTold sync.Map      // held spawn's task id -> its asker was told it waits past pace.patient.max_wait (held.go)
 	webTried      sync.Map      // queued round's ask id -> a web app could not take its slot: its next starts ask the CLIs only

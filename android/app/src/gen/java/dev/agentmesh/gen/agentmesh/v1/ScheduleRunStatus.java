@@ -29,7 +29,8 @@ public enum ScheduleRunStatus
   SCHEDULE_RUN_STATUS_STARTED(2),
   /**
    * <pre>
-   * The creator device was revoked, the schedule disabled or deleted between the claim and the spawn.
+   * The creator device was revoked, its lead may not start it any more, or the schedule was disabled or deleted between
+   * the claim and the spawn.
    * </pre>
    *
    * <code>SCHEDULE_RUN_STATUS_SKIPPED = 3;</code>
@@ -112,7 +113,8 @@ public enum ScheduleRunStatus
   public static final int SCHEDULE_RUN_STATUS_STARTED_VALUE = 2;
   /**
    * <pre>
-   * The creator device was revoked, the schedule disabled or deleted between the claim and the spawn.
+   * The creator device was revoked, its lead may not start it any more, or the schedule was disabled or deleted between
+   * the claim and the spawn.
    * </pre>
    *
    * <code>SCHEDULE_RUN_STATUS_SKIPPED = 3;</code>

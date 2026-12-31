@@ -103,7 +103,7 @@ func (d *Daemon) trustedAgentRowR(r store.Reader, actor *v1.Actor) (*v1.Agent, b
 	// The bars come before the paid shortcut: a guest bridge root has no model at all (so it is never a "free
 	// model"), and a paid model of a guest run led by a host this host does not own, or of a recording run, is
 	// no more the user's own agent than a free one. guestBarred already bars the bridge row itself.
-	if a.Bridge || d.guestBarred(r, a) || d.recordingRun(r, a.RunId) {
+	if a.Bridge || d.guestBarred(r, a) || d.recordingRun(r, a.RunId) || unattendedRun(r, a.RunId) {
 		return nil, false
 	}
 	if !d.freeAgent(a) {
@@ -350,6 +350,11 @@ func (d *Daemon) installedCLIs() []string {
 
 // StartRun starts a run.
 func (d *Daemon) StartRun(ctx context.Context, req *connect.Request[v1.StartRunRequest]) (*connect.Response[v1.StartRunResponse], error) {
+	return d.startRun(ctx, req, nil)
+}
+
+// startRun is StartRun; seed, when given, fills in what only the daemon may say of a run (leadstart.go).
+func (d *Daemon) startRun(ctx context.Context, req *connect.Request[v1.StartRunRequest], seed func(*v1.Run)) (*connect.Response[v1.StartRunResponse], error) {
 	notice := d.ModelNotice(ctx)
 	if gw := d.goWatchNotice(d.store.Read(ctx)); gw != "" {
 		if notice != "" {
@@ -374,6 +379,9 @@ func (d *Daemon) StartRun(ctx context.Context, req *connect.Request[v1.StartRunR
 				CreatedAt: tsOf(t.Now()), CreatedBy: t.Actor, Autonomy: cleanRunAutonomy(req.Msg.Autonomy)}
 			if req.Msg.AutoTitle {
 				run.TitleSource = "auto" // a small model renames it once the first message exists (titles.go)
+			}
+			if seed != nil {
+				seed(run)
 			}
 			err := t.PutRun(run)
 			if err == nil {
@@ -1276,6 +1284,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				msg.WaitUntil = tsOf(until)
 			}
 		}
+		if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE && asked == nil {
+			msg.Quiet = quietDone(t.Reader, actor, to)
+		}
 		if self, serr := t.GetAgent(actor.Id); record != "" && serr == nil && to.Id == self.ParentId {
 			msg.PersonRecord, msg.PersonRefused, out.PersonRecord = record, refused, record
 		}
@@ -1456,8 +1467,7 @@ func (d *Daemon) ReadInbox(ctx context.Context, req *connect.Request[v1.ReadInbo
 				return err
 			}
 			if a.State == v1.AgentState_AGENT_STATE_WORKING { // the turn it reads it in is the user's (userSpoke)
-				a.UserTurnAt = tsOf(t.Now())
-				if err := t.PutAgent(a); err != nil {
+				if err := userWroteTx(t, a); err != nil {
 					return err
 				}
 			}

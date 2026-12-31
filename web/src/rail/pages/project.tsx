@@ -1,9 +1,11 @@
-import { Boxes, Check, Compass, Cpu, FolderPen, Palette, Pencil, Pin, Plus, SlidersHorizontal, Tag as TagIcon, Ungroup } from 'lucide-react'
+import { Boxes, Check, Compass, Cpu, FolderPen, Palette, Pencil, Pin, Plus, Repeat, SlidersHorizontal, Tag as TagIcon, Trash2, Ungroup } from 'lucide-react'
 import type { JsonValue } from '@bufbuild/protobuf'
-import { setMode, setPace, setSetting } from '@/actions'
+import { timestampMs } from '@bufbuild/protobuf/wkt'
+import { deleteSchedule, listSchedules, setMode, setPace, setSetting, switchSchedule } from '@/actions'
 import { hasLevels, levelOf, listOf, nameEntries, withLevel, type Level } from '@/autonomy'
 import { useApp, useAppState, useHostState } from '@/context'
 import { repoName, sameRepo } from '@/derive'
+import { ScheduleEventKind, ScheduleRunStatus, type Schedule } from '@/gen/agentmesh/v1/schedule_pb'
 import type { HostRuntime } from '@/model'
 import { jsonOf } from '@/prefs'
 import { cn } from '@/lib/utils'
@@ -13,6 +15,7 @@ import { setLook, shelf, splitUp } from '../groups'
 import { GROUPS, LOOKS, pinsOf, SHOWN, type Project } from '../lists'
 import { go } from '../router'
 import { COLOURS } from '../theme'
+import { shortTime } from '../words'
 import { Toggle } from '../parts/form'
 import { normalizePace } from '../parts/chips'
 import { openForm } from './form'
@@ -43,6 +46,7 @@ function Body({ at, project: p }: Of) {
       {/* A host without the setting would refuse it. */}
       {settings[LOOKS] && <Look host={host} p={p} locked={locked} />}
       {p.repo && <NewRuns host={host} repo={p.repo} locked={locked} />}
+      <Repeated host={host} p={p} locked={locked} />
       {!read ? <RowsSkeleton /> : (
         <>
           {p.repo && hasLevels(settings) && <Autonomy host={host} repo={p.repo} locked={locked} />}
@@ -106,6 +110,60 @@ function NewRuns({ host, repo, locked }: { host: HostRuntime; repo: string; lock
       <Group>
         <Row icon={SlidersHorizontal} name={t('Mode')} actions={<Segments label={t("Mode")} disabled={off} value={v.projectMode || 'inherit'} options={[['inherit', t('Host’s')], ['economy', t('Economy')], ['balanced', t('Balanced')], ['quality', t('Quality')]]} onPick={(x) => act(() => setMode(host.client, { repo }, x).then(mode.again))} />} />
         <Row icon={SlidersHorizontal} name={t('Pace')} actions={<Segments label={t("Pace")} disabled={off} value={normalizePace(v.projectPace) || 'inherit'} options={[['inherit', t('Host’s')], ['patient', t('Patient')], ['normal', t('Normal')], ['urgent', t('Urgent')]]} onPick={(x) => act(() => setPace(host.client, { repo }, x).then(mode.again))} />} />
+      </Group>
+    </Section>
+  )
+}
+
+const EVENTS: Partial<Record<ScheduleEventKind, string>> = {
+  [ScheduleEventKind.PR_OPENED]: en('When a pull request opens'),
+  [ScheduleEventKind.CI_FAILED]: en('When checks fail'),
+  [ScheduleEventKind.RUN_FINISHED]: en('When a run finishes'),
+  [ScheduleEventKind.DEPLOYED]: en('After a deploy'),
+}
+
+function scheduleWhen(s: Schedule): string {
+  const at = s.trigger?.trigger
+  if (at?.case === 'cron') return at.value.timezone ? `${at.value.spec} (${at.value.timezone})` : at.value.spec
+  return tr((at?.case === 'event' && EVENTS[at.value.kind]) || '')
+}
+
+function scheduleTimes(s: Schedule): string {
+  const next = s.nextFireAt ? shortTime(timestampMs(s.nextFireAt)) : ''
+  const last = s.lastRun?.at ? shortTime(timestampMs(s.lastRun.at)) : ''
+  if (next && last) return t('Next {next}, last {last}', { next, last })
+  return next ? t('Next {next}', { next }) : last ? t('Last {last}', { last }) : ''
+}
+
+function scheduleOff(s: Schedule): string {
+  if (s.enabled) return ''
+  if (s.offBy?.name && !s.offReason) return t('Switched off by {name}', { name: s.offBy.name })
+  return s.offReason && t('Off: {why}', { why: s.offReason })
+}
+
+/** What starts by itself in the project, whoever set it up. Nothing shows while there is none. */
+function Repeated({ host, p, locked }: { host: HostRuntime; p: Project; locked: boolean }) {
+  const all = useRead(host, 'schedules', () => listSchedules(host.client))
+  const { busy, act } = useAct()
+  if (all.error) return <Problem why={all.error} onRetry={all.again} />
+  const list = (all.value?.schedules ?? []).filter((s) => { const at = s.target?.repo ?? ''; return p.repo ? sameRepo(at, p.repo) : at.endsWith(`/groups/${p.group}`) })
+  if (list.length === 0) return null
+  const remove = (s: Schedule) => ask({ title: t('Delete {name}?', { name: s.name }), text: t('It starts nothing any more, and its history goes. The runs it started stay.'), action: t('Delete'), danger: true, run: () => deleteSchedule(host.client, s.id).then(all.again) })
+  return (
+    <Section name={t('Repeated runs')}>
+      <Group>
+        {list.map((s) => {
+          const last = s.lastRun
+          const failed = last?.status === ScheduleRunStatus.FAILED
+          return (
+            <Row key={s.id} icon={Repeat} name={s.name} wrong={failed ? t('The last one failed: {why}', { why: last.detail }) : undefined}
+              lines={[scheduleWhen(s), scheduleTimes(s), !failed && last?.detail && t('The last one was skipped: {why}', { why: last.detail }), s.createdBy?.name && t('Set up by {name}', { name: s.createdBy.name }), scheduleOff(s)]}
+              actions={<>
+                <Toggle aria-label={s.name} on={s.enabled} disabled={locked || busy} onChange={(on) => act(() => switchSchedule(host.client, s.id, on).then(all.again))} />
+                {!locked && <Btn icon={Trash2} danger aria-label={t('Delete {name}', { name: s.name })} onClick={() => remove(s)}>{t('Delete')}</Btn>}
+              </>} />
+          )
+        })}
       </Group>
     </Section>
   )

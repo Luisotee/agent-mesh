@@ -17,8 +17,11 @@ message Schedule {
   bool enabled = 3;
   ScheduleTrigger trigger = 4;
   ScheduleTarget target = 5;
-  // Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-  // revoked stops firing.
+  // Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+  // stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+  // schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+  // see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+  // a device's rights.
   Actor created_by = 6;
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp updated_at = 8;
@@ -31,6 +34,11 @@ message Schedule {
   bool catch_up = 11;
   // The newest firing, for the list.
   ScheduleRun last_run = 12;
+  // Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+  // again by an agent only in a turn that person started.
+  Actor off_by = 13;
+  // Why it is off, when the daemon switched it off or it waits for the user's yes.
+  string off_reason = 14;
 }
 
 message ScheduleTrigger {
@@ -109,6 +117,9 @@ message ScheduleTarget {
   // The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
   // is "relay".
   string risk = 17;
+  // A WORKER's `done` waits for its lead's next turn instead of waking it. `failed`, a question and any other message to
+  // the lead still wake it.
+  bool quiet_done = 18;
   // A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
 }
 
@@ -142,7 +153,8 @@ enum ScheduleRunStatus {
   // The slot was claimed and the run/agent is being started (a crash here is reconciled on restart).
   SCHEDULE_RUN_STATUS_DISPATCHING = 1;
   SCHEDULE_RUN_STATUS_STARTED = 2;
-  // The creator device was revoked, the schedule disabled or deleted between the claim and the spawn.
+  // The creator device was revoked, its lead may not start it any more, or the schedule was disabled or deleted between
+  // the claim and the spawn.
   SCHEDULE_RUN_STATUS_SKIPPED = 3;
   // The quota reserve refused it.
   SCHEDULE_RUN_STATUS_SKIPPED_RESERVE = 4;
@@ -203,6 +215,8 @@ message CreateScheduleRequest {
   string event_host = 27;
   // The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
   string risk = 28;
+  // A fired worker's `done` waits for its lead's next turn instead of waking it (a WORKER schedule only).
+  bool quiet_done = 29;
 }
 
 message CreateScheduleResponse {
@@ -242,6 +256,8 @@ message UpdateScheduleRequest {
   string event_host = 28;
   // The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
   string risk = 29;
+  // A fired worker's `done` waits for its lead's next turn instead of waking it (a WORKER schedule only).
+  bool quiet_done = 30;
 }
 
 message UpdateScheduleResponse {

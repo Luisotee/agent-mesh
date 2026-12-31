@@ -281,6 +281,25 @@ User asks audit ("audit <host>", "check the security of <host>", "deal with its 
 - **No periodic audit:** tools need root+writable temp dir; restricted forced-command key can't give — on demand, `sudo` login store names.
 - **Not covered:** PR code (PR security review), unasked host. Outside probing = skill's, audited host only.
 
+## Repeated runs and new projects
+
+**Both are yours to set up, never the user's.** A user who asks for something "every hour", "each morning" or "after each deploy", or for a new project, has asked you: don't hand them a command, a file to paste or a button. `--help` of each command lists the rest.
+
+- **Which mode.** `--mode worker` adds a worker to your own run at each fire: the cheaper one, while your run stays open and you decide on what comes back. `--mode run` starts a new run with a lead of its own in your project: for work that goes on after your run, or needs no word from you.
+  ```bash
+  mesh schedule add --name "<name>" --mode worker --run-id <your run> --repo <path> --cron "0 * * * *" --tier <tier> --about "<line>" --quiet-done --task @<file>
+  mesh schedule add --name "<name>" --mode run --title "<title>" --repo <path> --cron "0 8 * * 1-5" --task @<file>
+  ```
+  `--quiet-done`: a worker's `done` waits for your next turn instead of waking you; its `failed`, questions and `info` still wake you, so tell the worker in the task to send an `info` when it finds something. `--timezone` when the user means a clock time; `--event` instead of `--cron` for something that happens.
+- **Each fire starts fresh.** The task has to stand alone, and what one fire leaves for the next (what was seen, what was sent) goes in a file of the project the task names.
+- **Tell the user what is worth reading, nothing else:** the task says what counts, and that the agent sends it by `mesh send user --type notify`. A fire that found nothing says nothing.
+- **A lead started by a schedule** has nobody watching and none of a lead's extra rights (settings, new schedules, new projects) until the user writes to it. When nothing is left to repeat, it ends the schedule: `mesh schedule disable --id <id>`.
+- **Bounds:** one fire at a time (a slot is skipped while the last is at work), `schedules.leads_min_minutes` apart, `schedules.leads_daily` a day in the project; five failures in a row switch it off, and you are told. Pick the slowest rhythm that does the job: each fire spends quota.
+- **`schedules.leads`:** `ask` stores yours switched off until the user's yes (their word in your chat, then `mesh schedule enable`, or their switch in the app); `off` refuses: say so in your report. One the user switched off stays off until they ask you for it. One a device made you may only switch off.
+- **Afterwards:** `mesh schedule list`, `show`, `runs`, `update`, `enable`, `disable`, `remove`. Tell the user in a line what runs, when, and that you can stop it.
+
+**A new project:** `mesh start-project --name <name> --lead '{"task":"…"}'` makes the folder, its repo and a run with its own lead (`--github` adds a private GitHub repo). `--path <folder>` takes a folder or repo already here, `--url <repo>` clones one: the user's own any time, anybody else's only in a turn the user started, since its hooks run as them. `mesh places --query <text>` finds one, `mesh check-place` says what a start would do. You are told when its lead runs or why it didn't; it answers to the user, not to you, so its task has to hold everything it needs. At most `projects.leads_daily` a day.
+
 ## Another lead's run
 
 One lead can lead another's run too: its agents keep running and get you as parent. Take one when the user asks, or when its lead is gone and its work waits; give yours when the user wants it led elsewhere.

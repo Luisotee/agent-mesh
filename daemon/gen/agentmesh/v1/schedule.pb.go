@@ -139,7 +139,8 @@ const (
 	// The slot was claimed and the run/agent is being started (a crash here is reconciled on restart).
 	ScheduleRunStatus_SCHEDULE_RUN_STATUS_DISPATCHING ScheduleRunStatus = 1
 	ScheduleRunStatus_SCHEDULE_RUN_STATUS_STARTED     ScheduleRunStatus = 2
-	// The creator device was revoked, the schedule disabled or deleted between the claim and the spawn.
+	// The creator device was revoked, its lead may not start it any more, or the schedule was disabled or deleted between
+	// the claim and the spawn.
 	ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED ScheduleRunStatus = 3
 	// The quota reserve refused it.
 	ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_RESERVE ScheduleRunStatus = 4
@@ -224,8 +225,11 @@ type Schedule struct {
 	Enabled bool             `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	Trigger *ScheduleTrigger `protobuf:"bytes,4,opt,name=trigger,proto3" json:"trigger,omitempty"`
 	Target  *ScheduleTarget  `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
-	// Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-	// revoked stops firing.
+	// Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+	// stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+	// schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+	// see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+	// a device's rights.
 	CreatedBy *Actor                 `protobuf:"bytes,6,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
@@ -237,7 +241,12 @@ type Schedule struct {
 	// Fire once at the daemon's next start for a cron slot missed while it was down, then carry on from now.
 	CatchUp bool `protobuf:"varint,11,opt,name=catch_up,json=catchUp,proto3" json:"catch_up,omitempty"`
 	// The newest firing, for the list.
-	LastRun       *ScheduleRun `protobuf:"bytes,12,opt,name=last_run,json=lastRun,proto3" json:"last_run,omitempty"`
+	LastRun *ScheduleRun `protobuf:"bytes,12,opt,name=last_run,json=lastRun,proto3" json:"last_run,omitempty"`
+	// Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+	// again by an agent only in a turn that person started.
+	OffBy *Actor `protobuf:"bytes,13,opt,name=off_by,json=offBy,proto3" json:"off_by,omitempty"`
+	// Why it is off, when the daemon switched it off or it waits for the user's yes.
+	OffReason     string `protobuf:"bytes,14,opt,name=off_reason,json=offReason,proto3" json:"off_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -354,6 +363,20 @@ func (x *Schedule) GetLastRun() *ScheduleRun {
 		return x.LastRun
 	}
 	return nil
+}
+
+func (x *Schedule) GetOffBy() *Actor {
+	if x != nil {
+		return x.OffBy
+	}
+	return nil
+}
+
+func (x *Schedule) GetOffReason() string {
+	if x != nil {
+		return x.OffReason
+	}
+	return ""
 }
 
 type ScheduleTrigger struct {
@@ -603,7 +626,10 @@ type ScheduleTarget struct {
 	Security bool `protobuf:"varint,16,opt,name=security,proto3" json:"security,omitempty"`
 	// The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
 	// is "relay".
-	Risk          string `protobuf:"bytes,17,opt,name=risk,proto3" json:"risk,omitempty"` // A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
+	Risk string `protobuf:"bytes,17,opt,name=risk,proto3" json:"risk,omitempty"`
+	// A WORKER's `done` waits for its lead's next turn instead of waking it. `failed`, a question and any other message to
+	// the lead still wake it.
+	QuietDone     bool `protobuf:"varint,18,opt,name=quiet_done,json=quietDone,proto3" json:"quiet_done,omitempty"` // A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -755,6 +781,13 @@ func (x *ScheduleTarget) GetRisk() string {
 		return x.Risk
 	}
 	return ""
+}
+
+func (x *ScheduleTarget) GetQuietDone() bool {
+	if x != nil {
+		return x.QuietDone
+	}
+	return false
 }
 
 // One firing of a schedule: the daemon's run history for it.
@@ -913,7 +946,9 @@ type CreateScheduleRequest struct {
 	// Only events for this host name (a DEPLOYED event).
 	EventHost string `protobuf:"bytes,27,opt,name=event_host,json=eventHost,proto3" json:"event_host,omitempty"`
 	// The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
-	Risk          string `protobuf:"bytes,28,opt,name=risk,proto3" json:"risk,omitempty"`
+	Risk string `protobuf:"bytes,28,opt,name=risk,proto3" json:"risk,omitempty"`
+	// A fired worker's `done` waits for its lead's next turn instead of waking it (a WORKER schedule only).
+	QuietDone     bool `protobuf:"varint,29,opt,name=quiet_done,json=quietDone,proto3" json:"quiet_done,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1144,6 +1179,13 @@ func (x *CreateScheduleRequest) GetRisk() string {
 	return ""
 }
 
+func (x *CreateScheduleRequest) GetQuietDone() bool {
+	if x != nil {
+		return x.QuietDone
+	}
+	return false
+}
+
 type CreateScheduleResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Schedule      *Schedule              `protobuf:"bytes,1,opt,name=schedule,proto3" json:"schedule,omitempty"`
@@ -1221,7 +1263,9 @@ type UpdateScheduleRequest struct {
 	Security   bool                   `protobuf:"varint,27,opt,name=security,proto3" json:"security,omitempty"`
 	EventHost  string                 `protobuf:"bytes,28,opt,name=event_host,json=eventHost,proto3" json:"event_host,omitempty"`
 	// The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
-	Risk          string `protobuf:"bytes,29,opt,name=risk,proto3" json:"risk,omitempty"`
+	Risk string `protobuf:"bytes,29,opt,name=risk,proto3" json:"risk,omitempty"`
+	// A fired worker's `done` waits for its lead's next turn instead of waking it (a WORKER schedule only).
+	QuietDone     bool `protobuf:"varint,30,opt,name=quiet_done,json=quietDone,proto3" json:"quiet_done,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1457,6 +1501,13 @@ func (x *UpdateScheduleRequest) GetRisk() string {
 		return x.Risk
 	}
 	return ""
+}
+
+func (x *UpdateScheduleRequest) GetQuietDone() bool {
+	if x != nil {
+		return x.QuietDone
+	}
+	return false
 }
 
 type UpdateScheduleResponse struct {
@@ -2152,7 +2203,7 @@ var File_agentmesh_v1_schedule_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\n" +
-	"\x1bagentmesh/v1/schedule.proto\x12\fagentmesh.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18agentmesh/v1/actor.proto\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\"\x91\x04\n" +
+	"\x1bagentmesh/v1/schedule.proto\x12\fagentmesh.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18agentmesh/v1/actor.proto\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\"\xdc\x04\n" +
 	"\bSchedule\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -2171,7 +2222,10 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	" \x01(\x05R\n" +
 	"dailyLimit\x12\x19\n" +
 	"\bcatch_up\x18\v \x01(\bR\acatchUp\x124\n" +
-	"\blast_run\x18\f \x01(\v2\x19.agentmesh.v1.ScheduleRunR\alastRun\"\x83\x01\n" +
+	"\blast_run\x18\f \x01(\v2\x19.agentmesh.v1.ScheduleRunR\alastRun\x12*\n" +
+	"\x06off_by\x18\r \x01(\v2\x13.agentmesh.v1.ActorR\x05offBy\x12\x1d\n" +
+	"\n" +
+	"off_reason\x18\x0e \x01(\tR\toffReason\"\x83\x01\n" +
 	"\x0fScheduleTrigger\x120\n" +
 	"\x04cron\x18\x01 \x01(\v2\x1a.agentmesh.v1.ScheduleCronH\x00R\x04cron\x123\n" +
 	"\x05event\x18\x02 \x01(\v2\x1b.agentmesh.v1.ScheduleEventH\x00R\x05eventB\t\n" +
@@ -2183,7 +2237,7 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1f.agentmesh.v1.ScheduleEventKindR\x04kind\x12\x1c\n" +
 	"\x04repo\x18\x02 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x15\n" +
 	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x12\n" +
-	"\x04host\x18\x04 \x01(\tR\x04host\"\xaa\x03\n" +
+	"\x04host\x18\x04 \x01(\tR\x04host\"\xc9\x03\n" +
 	"\x0eScheduleTarget\x12.\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\x1a.agentmesh.v1.ScheduleModeR\x04mode\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x15\n" +
@@ -2202,7 +2256,9 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\x03mcp\x18\x0e \x03(\tR\x03mcp\x12\x18\n" +
 	"\areviews\x18\x0f \x01(\tR\areviews\x12\x1a\n" +
 	"\bsecurity\x18\x10 \x01(\bR\bsecurity\x12\x12\n" +
-	"\x04risk\x18\x11 \x01(\tR\x04risk\"\xa2\x02\n" +
+	"\x04risk\x18\x11 \x01(\tR\x04risk\x12\x1d\n" +
+	"\n" +
+	"quiet_done\x18\x12 \x01(\bR\tquietDone\"\xa2\x02\n" +
 	"\vScheduleRun\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vschedule_id\x18\x02 \x01(\tR\n" +
@@ -2213,7 +2269,7 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\x06run_id\x18\x06 \x01(\tR\x05runId\x12\x19\n" +
 	"\bagent_id\x18\a \x01(\tR\aagentId\x12\x18\n" +
 	"\atrigger\x18\b \x01(\tR\atrigger\x12\x19\n" +
-	"\bfire_key\x18\t \x01(\tR\afireKey\"\x9d\x06\n" +
+	"\bfire_key\x18\t \x01(\tR\afireKey\"\xbc\x06\n" +
 	"\x15CreateScheduleRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2247,9 +2303,11 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\bsecurity\x18\x1a \x01(\bR\bsecurity\x12\x1d\n" +
 	"\n" +
 	"event_host\x18\x1b \x01(\tR\teventHost\x12\x12\n" +
-	"\x04risk\x18\x1c \x01(\tR\x04risk\"L\n" +
+	"\x04risk\x18\x1c \x01(\tR\x04risk\x12\x1d\n" +
+	"\n" +
+	"quiet_done\x18\x1d \x01(\bR\tquietDone\"L\n" +
 	"\x16CreateScheduleResponse\x122\n" +
-	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\xad\x06\n" +
+	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\xcc\x06\n" +
 	"\x15UpdateScheduleRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
@@ -2284,7 +2342,9 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\bsecurity\x18\x1b \x01(\bR\bsecurity\x12\x1d\n" +
 	"\n" +
 	"event_host\x18\x1c \x01(\tR\teventHost\x12\x12\n" +
-	"\x04risk\x18\x1d \x01(\tR\x04risk\"L\n" +
+	"\x04risk\x18\x1d \x01(\tR\x04risk\x12\x1d\n" +
+	"\n" +
+	"quiet_done\x18\x1e \x01(\bR\tquietDone\"L\n" +
 	"\x16UpdateScheduleResponse\x122\n" +
 	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\x16\n" +
 	"\x14ListSchedulesRequest\"M\n" +
@@ -2398,34 +2458,35 @@ var file_agentmesh_v1_schedule_proto_depIdxs = []int32{
 	28, // 4: agentmesh.v1.Schedule.updated_at:type_name -> google.protobuf.Timestamp
 	28, // 5: agentmesh.v1.Schedule.next_fire_at:type_name -> google.protobuf.Timestamp
 	8,  // 6: agentmesh.v1.Schedule.last_run:type_name -> agentmesh.v1.ScheduleRun
-	5,  // 7: agentmesh.v1.ScheduleTrigger.cron:type_name -> agentmesh.v1.ScheduleCron
-	6,  // 8: agentmesh.v1.ScheduleTrigger.event:type_name -> agentmesh.v1.ScheduleEvent
-	0,  // 9: agentmesh.v1.ScheduleEvent.kind:type_name -> agentmesh.v1.ScheduleEventKind
-	1,  // 10: agentmesh.v1.ScheduleTarget.mode:type_name -> agentmesh.v1.ScheduleMode
-	28, // 11: agentmesh.v1.ScheduleRun.at:type_name -> google.protobuf.Timestamp
-	2,  // 12: agentmesh.v1.ScheduleRun.status:type_name -> agentmesh.v1.ScheduleRunStatus
-	29, // 13: agentmesh.v1.CreateScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 14: agentmesh.v1.CreateScheduleRequest.event:type_name -> agentmesh.v1.ScheduleEventKind
-	1,  // 15: agentmesh.v1.CreateScheduleRequest.mode:type_name -> agentmesh.v1.ScheduleMode
-	3,  // 16: agentmesh.v1.CreateScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
-	29, // 17: agentmesh.v1.UpdateScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 18: agentmesh.v1.UpdateScheduleRequest.event:type_name -> agentmesh.v1.ScheduleEventKind
-	1,  // 19: agentmesh.v1.UpdateScheduleRequest.mode:type_name -> agentmesh.v1.ScheduleMode
-	3,  // 20: agentmesh.v1.UpdateScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
-	3,  // 21: agentmesh.v1.ListSchedulesResponse.schedules:type_name -> agentmesh.v1.Schedule
-	3,  // 22: agentmesh.v1.GetScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
-	29, // 23: agentmesh.v1.RecordDeployRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	29, // 24: agentmesh.v1.EnableScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	3,  // 25: agentmesh.v1.EnableScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
-	29, // 26: agentmesh.v1.DisableScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	3,  // 27: agentmesh.v1.DisableScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
-	29, // 28: agentmesh.v1.DeleteScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	8,  // 29: agentmesh.v1.ListScheduleRunsResponse.runs:type_name -> agentmesh.v1.ScheduleRun
-	30, // [30:30] is the sub-list for method output_type
-	30, // [30:30] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	27, // 7: agentmesh.v1.Schedule.off_by:type_name -> agentmesh.v1.Actor
+	5,  // 8: agentmesh.v1.ScheduleTrigger.cron:type_name -> agentmesh.v1.ScheduleCron
+	6,  // 9: agentmesh.v1.ScheduleTrigger.event:type_name -> agentmesh.v1.ScheduleEvent
+	0,  // 10: agentmesh.v1.ScheduleEvent.kind:type_name -> agentmesh.v1.ScheduleEventKind
+	1,  // 11: agentmesh.v1.ScheduleTarget.mode:type_name -> agentmesh.v1.ScheduleMode
+	28, // 12: agentmesh.v1.ScheduleRun.at:type_name -> google.protobuf.Timestamp
+	2,  // 13: agentmesh.v1.ScheduleRun.status:type_name -> agentmesh.v1.ScheduleRunStatus
+	29, // 14: agentmesh.v1.CreateScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 15: agentmesh.v1.CreateScheduleRequest.event:type_name -> agentmesh.v1.ScheduleEventKind
+	1,  // 16: agentmesh.v1.CreateScheduleRequest.mode:type_name -> agentmesh.v1.ScheduleMode
+	3,  // 17: agentmesh.v1.CreateScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
+	29, // 18: agentmesh.v1.UpdateScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 19: agentmesh.v1.UpdateScheduleRequest.event:type_name -> agentmesh.v1.ScheduleEventKind
+	1,  // 20: agentmesh.v1.UpdateScheduleRequest.mode:type_name -> agentmesh.v1.ScheduleMode
+	3,  // 21: agentmesh.v1.UpdateScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
+	3,  // 22: agentmesh.v1.ListSchedulesResponse.schedules:type_name -> agentmesh.v1.Schedule
+	3,  // 23: agentmesh.v1.GetScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
+	29, // 24: agentmesh.v1.RecordDeployRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	29, // 25: agentmesh.v1.EnableScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	3,  // 26: agentmesh.v1.EnableScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
+	29, // 27: agentmesh.v1.DisableScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	3,  // 28: agentmesh.v1.DisableScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
+	29, // 29: agentmesh.v1.DeleteScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	8,  // 30: agentmesh.v1.ListScheduleRunsResponse.runs:type_name -> agentmesh.v1.ScheduleRun
+	31, // [31:31] is the sub-list for method output_type
+	31, // [31:31] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_schedule_proto_init() }

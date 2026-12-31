@@ -119,6 +119,7 @@ import dev.agentmesh.android.ui.clock
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.copyToClipboard
 import dev.agentmesh.android.ui.motionItem
+import dev.agentmesh.android.ui.RepeatedRuns
 import dev.agentmesh.android.ui.projectIcon
 import dev.agentmesh.android.ui.rail
 import dev.agentmesh.android.ui.record.RecordControl
@@ -572,6 +573,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
                 if (k in opened) also.forEach { l -> leadBlock(l, "also:${p.key}:", p.repo, tone, canAct, a, waits, opened, ::flip) }
             }
         }
+        runtimes[tab.hostId]?.let { r -> item(key = "repeated", contentType = "repeated") { RepeatedRuns(r, tab, canAct) } }
         val earlier = sections.flatMap { it.earlier }.distinctBy { it.key }
         if (earlier.isNotEmpty()) {
             item(key = "earlier", contentType = "fold") { FoldRow(t("Earlier ({count})", "count" to earlier.size), "earlier" in opened, { flip("earlier") }, Modifier.padding(horizontal = 12.dp)) }

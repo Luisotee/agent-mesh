@@ -397,4 +397,46 @@ public interface RunOrBuilder extends
    */
   com.google.protobuf.ByteString
       getPastTitlesBytes(int index);
+
+  /**
+   * <pre>
+   * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+   * </pre>
+   *
+   * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+   * @return The scheduleId.
+   */
+  java.lang.String getScheduleId();
+  /**
+   * <pre>
+   * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+   * </pre>
+   *
+   * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+   * @return The bytes for scheduleId.
+   */
+  com.google.protobuf.ByteString
+      getScheduleIdBytes();
+
+  /**
+   * <pre>
+   * Nobody asked for this run in a turn of theirs: a schedule started it, or another lead did by itself. Until the user
+   * writes to its lead, that lead has only the rights of ordinary project work: it changes no sensitive setting, stores or
+   * approves no secret, takes over no run, and makes no schedule or project. It may switch off the schedule that started it.
+   * </pre>
+   *
+   * <code>bool unattended = 23 [json_name = "unattended"];</code>
+   * @return The unattended.
+   */
+  boolean getUnattended();
+
+  /**
+   * <pre>
+   * An agent started this run, and the user has not written to its lead yet: that lead starts no further project.
+   * </pre>
+   *
+   * <code>bool by_agent = 24 [json_name = "byAgent"];</code>
+   * @return The byAgent.
+   */
+  boolean getByAgent();
 }

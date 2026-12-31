@@ -847,14 +847,17 @@ type MeshServiceClient interface {
 	ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
 	// Where a new lead could work, for one search box: the repos and folders of this host, or the user's repos on GitHub.
 	// The apps ask for each source by itself, so a slow one holds back nothing. It shows the host's folders by name:
-	// devices with full rights alone.
+	// devices with full rights and trusted leads alone.
 	ListPlaces(context.Context, *connect.Request[v1.ListPlacesRequest]) (*connect.Response[v1.ListPlacesResponse], error)
 	// What starting in a place would do, before anything is done: where a clone or a new project goes, whose repo it is,
 	// whether this host can read it, and the files a folder without git would have in its first commit. Changes nothing.
 	CheckPlace(context.Context, *connect.Request[v1.CheckPlaceRequest]) (*connect.Response[v1.CheckPlaceResponse], error)
 	// Make a place a project of this host (clone it, create it, or give a folder its first commit) and start a lead in it.
 	// The daemon owns the work from here: it goes on when the app closes, and a failed one keeps the lead's message until
-	// EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does.
+	// EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does for a device.
+	// A run's lead in the trusted tier may start one too, a repo the host has included: its run is made here, the new lead
+	// has no parent, and what it is told is that lead's word, not the user's. At most `projects.leads_daily` a day, and
+	// somebody else's repo is cloned only in a turn the user started.
 	StartProject(context.Context, *connect.Request[v1.StartProjectRequest]) (*connect.Response[v1.StartProjectResponse], error)
 	// The project starts at work or failed, and those done in the last day, newest first.
 	ListProjectStarts(context.Context, *connect.Request[v1.ListProjectStartsRequest]) (*connect.Response[v1.ListProjectStartsResponse], error)
@@ -1077,8 +1080,9 @@ type MeshServiceClient interface {
 	// bin/mesh does not come across (a peer's asker is a fresh one each ask).
 	ImportPeers(context.Context, *connect.Request[v1.ImportPeersRequest]) (*connect.Response[v1.ImportPeersResponse], error)
 	// Schedules: a daemon-level record, kept across the runs it starts, that starts a run or a worker on a cron spec
-	// or on an event of this host, with its own run history. Only a device may manage one (a schedule is host policy,
-	// not a run's work); a schedule records its creator and stops when that device is revoked.
+	// or on an event of this host, with its own run history. A device manages every schedule. A run's lead in the trusted tier
+	// makes them for its own project (`schedules.leads`): a run of the project, or a worker in its own run. Such a schedule
+	// fires as that lead, never as a device, within `schedules.leads_min_minutes` and `schedules.leads_daily`.
 	CreateSchedule(context.Context, *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.CreateScheduleResponse], error)
 	// Replace a schedule's fields (the whole schedule, not a merge). A change of trigger or target on an enabled cron
 	// recomputes its next fire from now.
@@ -4466,14 +4470,17 @@ type MeshServiceHandler interface {
 	ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
 	// Where a new lead could work, for one search box: the repos and folders of this host, or the user's repos on GitHub.
 	// The apps ask for each source by itself, so a slow one holds back nothing. It shows the host's folders by name:
-	// devices with full rights alone.
+	// devices with full rights and trusted leads alone.
 	ListPlaces(context.Context, *connect.Request[v1.ListPlacesRequest]) (*connect.Response[v1.ListPlacesResponse], error)
 	// What starting in a place would do, before anything is done: where a clone or a new project goes, whose repo it is,
 	// whether this host can read it, and the files a folder without git would have in its first commit. Changes nothing.
 	CheckPlace(context.Context, *connect.Request[v1.CheckPlaceRequest]) (*connect.Response[v1.CheckPlaceResponse], error)
 	// Make a place a project of this host (clone it, create it, or give a folder its first commit) and start a lead in it.
 	// The daemon owns the work from here: it goes on when the app closes, and a failed one keeps the lead's message until
-	// EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does.
+	// EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does for a device.
+	// A run's lead in the trusted tier may start one too, a repo the host has included: its run is made here, the new lead
+	// has no parent, and what it is told is that lead's word, not the user's. At most `projects.leads_daily` a day, and
+	// somebody else's repo is cloned only in a turn the user started.
 	StartProject(context.Context, *connect.Request[v1.StartProjectRequest]) (*connect.Response[v1.StartProjectResponse], error)
 	// The project starts at work or failed, and those done in the last day, newest first.
 	ListProjectStarts(context.Context, *connect.Request[v1.ListProjectStartsRequest]) (*connect.Response[v1.ListProjectStartsResponse], error)
@@ -4696,8 +4703,9 @@ type MeshServiceHandler interface {
 	// bin/mesh does not come across (a peer's asker is a fresh one each ask).
 	ImportPeers(context.Context, *connect.Request[v1.ImportPeersRequest]) (*connect.Response[v1.ImportPeersResponse], error)
 	// Schedules: a daemon-level record, kept across the runs it starts, that starts a run or a worker on a cron spec
-	// or on an event of this host, with its own run history. Only a device may manage one (a schedule is host policy,
-	// not a run's work); a schedule records its creator and stops when that device is revoked.
+	// or on an event of this host, with its own run history. A device manages every schedule. A run's lead in the trusted tier
+	// makes them for its own project (`schedules.leads`): a run of the project, or a worker in its own run. Such a schedule
+	// fires as that lead, never as a device, within `schedules.leads_min_minutes` and `schedules.leads_daily`.
 	CreateSchedule(context.Context, *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.CreateScheduleResponse], error)
 	// Replace a schedule's fields (the whole schedule, not a merge). A change of trigger or target on an enabled cron
 	// recomputes its next fire from now.

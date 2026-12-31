@@ -168,4 +168,23 @@ public interface ProjectStartOrBuilder extends
    * @return The wait.
    */
   dev.agentmesh.gen.agentmesh.v1.StartWait getWait();
+
+  /**
+   * <pre>
+   * The lead that started it; unset for a start of a device.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+   * @return Whether the startedBy field is set.
+   */
+  boolean hasStartedBy();
+  /**
+   * <pre>
+   * The lead that started it; unset for a start of a device.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+   * @return The startedBy.
+   */
+  dev.agentmesh.gen.agentmesh.v1.Actor getStartedBy();
 }

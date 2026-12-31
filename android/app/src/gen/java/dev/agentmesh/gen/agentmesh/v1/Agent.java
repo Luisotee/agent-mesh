@@ -62,6 +62,7 @@ public  final class Agent extends
     connectors_ = emptyProtobufList();
     uiBy_ = "";
     localPassed_ = "";
+    scheduleId_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -5094,6 +5095,73 @@ public  final class Agent extends
   private void clearWaits() {
     waits_ = null;
     bitField0_ = (bitField0_ & ~0x00000200);
+  }
+
+  public static final int SCHEDULE_ID_FIELD_NUMBER = 81;
+  private java.lang.String scheduleId_;
+  /**
+   * <pre>
+   * The schedule that started this worker.
+   * </pre>
+   *
+   * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+   * @return The scheduleId.
+   */
+  @java.lang.Override
+  public java.lang.String getScheduleId() {
+    return scheduleId_;
+  }
+  /**
+   * <pre>
+   * The schedule that started this worker.
+   * </pre>
+   *
+   * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+   * @return The bytes for scheduleId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getScheduleIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(scheduleId_);
+  }
+  /**
+   * <pre>
+   * The schedule that started this worker.
+   * </pre>
+   *
+   * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+   * @param value The scheduleId to set.
+   */
+  private void setScheduleId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    scheduleId_ = value;
+  }
+  /**
+   * <pre>
+   * The schedule that started this worker.
+   * </pre>
+   *
+   * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+   */
+  private void clearScheduleId() {
+
+    scheduleId_ = getDefaultInstance().getScheduleId();
+  }
+  /**
+   * <pre>
+   * The schedule that started this worker.
+   * </pre>
+   *
+   * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+   * @param value The bytes for scheduleId to set.
+   */
+  private void setScheduleIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    scheduleId_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -10387,6 +10455,75 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The schedule that started this worker.
+     * </pre>
+     *
+     * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+     * @return The scheduleId.
+     */
+    @java.lang.Override
+    public java.lang.String getScheduleId() {
+      return instance.getScheduleId();
+    }
+    /**
+     * <pre>
+     * The schedule that started this worker.
+     * </pre>
+     *
+     * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+     * @return The bytes for scheduleId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getScheduleIdBytes() {
+      return instance.getScheduleIdBytes();
+    }
+    /**
+     * <pre>
+     * The schedule that started this worker.
+     * </pre>
+     *
+     * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+     * @param value The scheduleId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setScheduleId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setScheduleId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The schedule that started this worker.
+     * </pre>
+     *
+     * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearScheduleId() {
+      copyOnWrite();
+      instance.clearScheduleId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The schedule that started this worker.
+     * </pre>
+     *
+     * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+     * @param value The bytes for scheduleId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setScheduleIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setScheduleIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -10483,9 +10620,10 @@ public  final class Agent extends
             "localPassed_",
             "personAt_",
             "waits_",
+            "scheduleId_",
           };
           java.lang.String info =
-              "\u0000O\u0000\u0001\u0001PO\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000P\u0000\u0001\u0001QP\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -10494,7 +10632,7 @@ public  final class Agent extends
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a>\u0208?\u0004@\u0208A\u0208B\u0208C\u0208" +
               "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021aJ\u1009\u0006K\u1007\u0007L\u0208M\fN\u0208" +
-              "O\u1009\bP\u1009\t";
+              "O\u1009\bP\u1009\tQ\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

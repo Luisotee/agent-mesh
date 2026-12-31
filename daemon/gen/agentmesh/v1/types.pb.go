@@ -793,7 +793,15 @@ type Run struct {
 	// The newest event of the run the user has read, on any of their devices (`MarkRead`).
 	ReadSeq int64 `protobuf:"varint,20,opt,name=read_seq,json=readSeq,proto3" json:"read_seq,omitempty"`
 	// The titles the run had before (at most 5, oldest first), so a search still finds a run that was renamed.
-	PastTitles    []string `protobuf:"bytes,21,rep,name=past_titles,json=pastTitles,proto3" json:"past_titles,omitempty"`
+	PastTitles []string `protobuf:"bytes,21,rep,name=past_titles,json=pastTitles,proto3" json:"past_titles,omitempty"`
+	// The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+	ScheduleId string `protobuf:"bytes,22,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
+	// Nobody asked for this run in a turn of theirs: a schedule started it, or another lead did by itself. Until the user
+	// writes to its lead, that lead has only the rights of ordinary project work: it changes no sensitive setting, stores or
+	// approves no secret, takes over no run, and makes no schedule or project. It may switch off the schedule that started it.
+	Unattended bool `protobuf:"varint,23,opt,name=unattended,proto3" json:"unattended,omitempty"`
+	// An agent started this run, and the user has not written to its lead yet: that lead starts no further project.
+	ByAgent       bool `protobuf:"varint,24,opt,name=by_agent,json=byAgent,proto3" json:"by_agent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -973,6 +981,27 @@ func (x *Run) GetPastTitles() []string {
 		return x.PastTitles
 	}
 	return nil
+}
+
+func (x *Run) GetScheduleId() string {
+	if x != nil {
+		return x.ScheduleId
+	}
+	return ""
+}
+
+func (x *Run) GetUnattended() bool {
+	if x != nil {
+		return x.Unattended
+	}
+	return false
+}
+
+func (x *Run) GetByAgent() bool {
+	if x != nil {
+		return x.ByAgent
+	}
+	return false
 }
 
 // One lead asking to lead another run.
@@ -1514,7 +1543,9 @@ type Agent struct {
 	// agent sends or says; unset when it knows of none.
 	PersonAt *timestamppb.Timestamp `protobuf:"bytes,79,opt,name=person_at,json=personAt,proto3" json:"person_at,omitempty"`
 	// A stopped agent that was asked to start again and waits for room.
-	Waits         *StartWait `protobuf:"bytes,80,opt,name=waits,proto3" json:"waits,omitempty"`
+	Waits *StartWait `protobuf:"bytes,80,opt,name=waits,proto3" json:"waits,omitempty"`
+	// The schedule that started this worker.
+	ScheduleId    string `protobuf:"bytes,81,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2102,6 +2133,13 @@ func (x *Agent) GetWaits() *StartWait {
 	return nil
 }
 
+func (x *Agent) GetScheduleId() string {
+	if x != nil {
+		return x.ScheduleId
+	}
+	return ""
+}
+
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
 // tools, with a note on when to use it. Its fields are the resolved ones, inheritance from its base tier applied.
 type Profile struct {
@@ -2537,7 +2575,8 @@ type Message struct {
 	// pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
 	FromHostId   string `protobuf:"bytes,16,opt,name=from_host_id,json=fromHostId,proto3" json:"from_host_id,omitempty"`
 	FromHostName string `protobuf:"bytes,17,opt,name=from_host_name,json=fromHostName,proto3" json:"from_host_name,omitempty"`
-	// An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+	// An info from the daemon that needs no action, or the `done` of a scheduled worker whose lead asked not to be woken
+	// (`ScheduleTarget.quiet_done`): stored unread and rung only with a message that is not quiet.
 	Quiet bool `protobuf:"varint,18,opt,name=quiet,proto3" json:"quiet,omitempty"`
 	// From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
 	// by the rules that read a run's own instructions.
@@ -7602,7 +7641,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\vmutation_id\x18\x01 \x01(\tR\n" +
 	"mutationId\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xf1\x05\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xcd\x06\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12/\n" +
@@ -7629,7 +7668,13 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\bnews_seq\x18\x13 \x01(\x03R\anewsSeq\x12\x19\n" +
 	"\bread_seq\x18\x14 \x01(\x03R\areadSeq\x12\x1f\n" +
 	"\vpast_titles\x18\x15 \x03(\tR\n" +
-	"pastTitles\"\xb1\x02\n" +
+	"pastTitles\x12\x1f\n" +
+	"\vschedule_id\x18\x16 \x01(\tR\n" +
+	"scheduleId\x12\x1e\n" +
+	"\n" +
+	"unattended\x18\x17 \x01(\bR\n" +
+	"unattended\x12\x19\n" +
+	"\bby_agent\x18\x18 \x01(\bR\abyAgent\"\xb1\x02\n" +
 	"\vLeadRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x1d\n" +
 	"\n" +
@@ -7661,7 +7706,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\x98\x15\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xb9\x15\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -7761,7 +7806,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x04step\x18M \x01(\x0e2\x17.agentmesh.v1.AgentStepR\x04step\x12!\n" +
 	"\flocal_passed\x18N \x01(\tR\vlocalPassed\x127\n" +
 	"\tperson_at\x18O \x01(\v2\x1a.google.protobuf.TimestampR\bpersonAt\x12-\n" +
-	"\x05waits\x18P \x01(\v2\x17.agentmesh.v1.StartWaitR\x05waitsB\x05\n" +
+	"\x05waits\x18P \x01(\v2\x17.agentmesh.v1.StartWaitR\x05waits\x12\x1f\n" +
+	"\vschedule_id\x18Q \x01(\tR\n" +
+	"scheduleIdB\x05\n" +
 	"\x03_uiJ\x04\b=\x10>R\x06trials\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
