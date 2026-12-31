@@ -276,6 +276,19 @@ func (d *Daemon) roomGapOpen() bool {
 	return d.now().UnixNano()-d.roomStarted.Load() >= int64(roomGap)
 }
 
+// modelDue reports whether a wait is due another try. Room is read before trying; whether a local model is busy is
+// only learnt by trying, so that one is tried a gap apart, not at every look.
+func (d *Daemon) modelDue(id string, w *v1.StartWait) bool {
+	if w.GetKind() != v1.StartWaitKind_START_WAIT_KIND_MODEL {
+		return true
+	}
+	if at, ok := d.modelTried.Load(id); ok && d.now().Sub(at.(time.Time)) < roomGap {
+		return false
+	}
+	d.modelTried.Store(id, d.now())
+	return true
+}
+
 // startWaiting runs what people and stopped agents wait with, oldest first: one start a gap. It reports whether one
 // still waits for room or has just started, so what agents queued waits behind it.
 func (d *Daemon) startWaiting(ctx context.Context) (blocked bool) {
@@ -319,6 +332,9 @@ func (d *Daemon) startWaiting(ctx context.Context) (blocked bool) {
 			personWaits, blocked = true, true
 			continue
 		}
+		if !d.modelDue(s.Id, s.Wait) {
+			continue
+		}
 		d.runWaitingStart(ctx, s)
 		if s.State == v1.ProjectStartState_PROJECT_START_STATE_DONE {
 			d.roomStarted.Store(d.now().UnixNano())
@@ -340,6 +356,9 @@ func (d *Daemon) startWaiting(ctx context.Context) (blocked bool) {
 		}
 		if !d.roomGapOpen() {
 			personWaits, blocked = personWaits || isPerson, true
+			continue
+		}
+		if !d.modelDue(a.Id, a.Waits) {
 			continue
 		}
 		if d.resumeWaiting(ctx, a) {

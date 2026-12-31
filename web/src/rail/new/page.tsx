@@ -157,6 +157,8 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
       else if (project) go({ at: 'new' }, true)
     } catch (e) {
       setError(refusal(e))
+      // The run taken up again may be what was refused: the next try makes its own.
+      setEdited(undefined)
       // Its files may have changed since the list was shown: it is read again.
       if (asked) checked.again()
     } finally {

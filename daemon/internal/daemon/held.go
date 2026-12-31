@@ -818,7 +818,7 @@ func (d *Daemon) settleHeldSpawn(ctx context.Context, r store.Reader, h *v1.Held
 		return
 	}
 	if err != nil {
-		if connect.CodeOf(err) == connect.CodeResourceExhausted {
+		if connect.CodeOf(err) == connect.CodeResourceExhausted || roomWait(err) != nil {
 			if over {
 				d.tellHeldSpawnOverdue(ctx, h, err)
 			}

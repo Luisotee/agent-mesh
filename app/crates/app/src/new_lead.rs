@@ -205,6 +205,10 @@ impl Shell {
                 }
                 Err(e) => {
                     this.starting.remove(&draft_key);
+                    // The run taken up again may be what was refused: the next try makes its own.
+                    if worker.is_none() {
+                        this.edited = None;
+                    }
                     this.give_back(&draft_key, tiles);
                     this.failed.insert(
                         draft_key,
