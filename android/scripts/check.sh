@@ -35,6 +35,9 @@ step "compile (debug Kotlin, no test sources)"
 # checks running at once filled its heap until they hung. This way each check is bounded by gradle.properties' heap alone.
 ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process compileDebugKotlin
 
+step "release notes are current"
+"$repo/scripts/notes.py" --check
+
 step "texts are marked for translation"
 "$repo/scripts/lang.py" check android
 

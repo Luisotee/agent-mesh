@@ -1,0 +1,64 @@
+{
+ "releases": [
+  {
+   "version": "0.11.2",
+   "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.11.2",
+   "headline": "Your phone and your computer now work together when their clocks differ.",
+   "sections": [
+    {
+     "title": "Fixed",
+     "items": [
+      "**A phone, browser or desktop app whose clock was about a minute or more behind the computer's could pair and look, but nothing done on it went through** (\"request expired\"). Each app now allows for the difference by itself, whether it is a minute, an hour or a wrong time zone.",
+      "An older app works with an updated computer too: at most its first action is refused, with the reason in plain words. If both are older, update either one.",
+      "Phones no longer refuse a computer that was set up the same day because of the date in its certificate; the certificate itself is still checked.",
+      "\"… ago\", waits and similar times in the apps are right when the clocks differ."
+     ]
+    }
+   ]
+  },
+  {
+   "version": "0.11.1",
+   "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.11.1",
+   "headline": "Setting up is smoother on Windows, Linux and the phone, and you can now tell an agent in its chat what it may do without asking you.",
+   "sections": [
+    {
+     "title": "New",
+     "items": [
+      "**\"You can do this without asking me.\"** Say it to an agent in its chat, and it records that permission for a connected service (Gmail, Calendar, Drive, Todoist) by itself: for one file, calendar or project, one tool, or the whole service. It is off until you turn it on; the first time, the app asks you once. Every permission is listed under \"Allowed without asking\" in the Knowledge panel, with the words it came from, and you can take it back there.",
+      "**\"Always allow\"** on the card of a waiting call: for this agent, this project or every project.",
+      "**Report this reply** in the Android app: hold an agent's reply. Only the text you see in the dialog is sent, and it is deleted after 30 days. The privacy policy is in Settings."
+     ]
+    },
+    {
+     "title": "Better",
+     "items": [
+      "**Pairing a phone works on networks that block port 8443:** the apps go through port 443 instead.",
+      "**OpenCode gets an Install button on Windows**.",
+      "**A new worker starts building at once when no plan is needed.** In our test, a small first job had spent 11 of its 15 minutes on planning.",
+      "**A waiting lead's chat shows what its agents are doing**.",
+      "**A local model that can't load says why**, gives the graphics memory back, and is tried again when it fits. Work that didn't name that model goes on with another one.",
+      "New lead says when a folder you typed doesn't exist.",
+      "Sign-in and pairing codes have a \"Copy link\" button, the setup says why a folder was not added, and the first screens use plainer words.",
+      "When the daemon on your computer is stopped, the Phone button stays and helps you start it.",
+      "On Linux, the desktop app draws in software when the graphics don't work, and the daemon also starts without systemd.",
+      "Every text of the apps is translated, in all 23 languages."
+     ]
+    },
+    {
+     "title": "Fixed",
+     "items": [
+      "The first answer could appear twice after another model took over.",
+      "The phone app could go blank after pressing Back twice quickly.",
+      "Raw JSON could show in the chat after a refused question.",
+      "An agent replaced several times at usage limits could no longer be replaced, because its name had grown too long.",
+      "A review could start on a model that was at its limit instead of waiting.",
+      "The first question was never answered when several free models in a row were at their limit.",
+      "In a project that isn't on GitHub, finished work stayed in a worker's folder. The lead now puts it in yours and names the file to open.",
+      "With only free models, answering No to models that train on your code left nothing to run. agent-mesh now knows which of OpenCode's free models don't train, and uses those.",
+      "Writing to the Operator during the first questions made the rest of them disappear."
+     ]
+    }
+   ]
+  }
+ ]
+}

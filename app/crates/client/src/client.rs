@@ -129,11 +129,17 @@ impl Client {
         };
         let (events, heard) = mpsc::unbounded_channel();
         let (relays, moved) = mpsc::unbounded_channel();
-        let store = Store::load(config.data_dir.join("window.json"), runtime.handle().clone());
+        let window_file = config.data_dir.join("window.json");
+        // A store already there, or an Electron app's hosts to take over, is an install from before: it has a last
+        // version to talk about, a fresh one has none.
+        let old_hosts = config.old_data_dir.as_ref().is_some_and(|d| d.join("hosts.json").is_file());
+        let fresh = !window_file.exists() && !old_hosts;
+        let store = Store::load(window_file, runtime.handle().clone());
+        crate::notes::Cycle::start(&store, &config.version, fresh, crate::notes::now());
         if let Some(image) = own_appimage().filter(|_| config.installed) {
             menu::add(image);
         }
-        let updates = Updates::start(config.installed, config.version.clone(), config.data_dir.join("update"), runtime.handle());
+        let updates = Updates::start(config.installed, config.version.clone(), config.data_dir.join("update"), store.clone(), runtime.handle());
         runtime.spawn(listen(config.data_dir.clone(), events.clone()));
         let client = Self(Arc::new(Inner {
             store,
@@ -321,14 +327,37 @@ impl Client {
         self.0.updates.look();
     }
 
+    /// Asks that the app start again after this run quits: a ready update installs and opens in the new version, and a
+    /// deb whose program file was replaced opens the new one.
+    pub fn restart(&self) {
+        self.0.updates.restart();
+    }
+
+    /// The program `main` starts once the window closed, when this run asked to restart.
+    pub fn restart_program(&self) -> Option<PathBuf> {
+        self.0.updates.restart_program()
+    }
+
+    /// What changed since the version last used on this device.
+    pub fn notes(&self) -> Option<crate::notes::Cycle> {
+        self.0.store.get(crate::notes::KEY)
+    }
+
+    /// The "What's new" page was opened here: its button goes.
+    pub fn see_notes(&self) {
+        crate::notes::Cycle::see(&self.0.store);
+    }
+
     /// The app's last act, on a normal quit: finishes a recording that runs, keeps what this device remembers and installs
-    /// an update that is ready.
+    /// an update that is ready. An ordinary quit installs it silently and stays closed; to reopen it, ask to restart.
     pub fn quit(&self) {
         self.finish_recording(QUIT_WAIT);
         self.0.store.flush();
         if let Err(e) = self.0.updates.install() {
             eprintln!("agent-mesh: the update was not installed: {e}");
         }
+        // The version tried was stored there, and the app may exit or start the new image right away.
+        self.0.store.flush();
     }
 
     /// The saved hosts, as they are now.

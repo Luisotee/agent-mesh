@@ -43,6 +43,9 @@ pnpm typecheck
 step "build"
 pnpm build:web
 
+step "release notes are current"
+"$web_dir/../scripts/notes.py" --check
+
 step "texts are marked for translation"
 "$web_dir/../scripts/lang.py" check web
 

@@ -28,4 +28,5 @@ Read one with `mesh protocol setup-<topic>` when they ask for it, not before:
 - `phone`: a phone or another computer. `away`: reach this one from outside.
 - `how-you-work`: privacy of free models, who merges, limits to keep. `preferences`: how they want agents to work. `plans`, `routing`, `spend`: which model does what, and what it costs.
 - `knowledge`: servers, notes, passwords. `mail-and-calendar`, `browser`, `web-chat-apps`, `peers`, `local-models`, `extras`: more for agents to use.
+- `what-changed`: what a release changed, and what it means for this setup.
 - `bug-reports`, `ratings`: what is sent to us. `wsl`: Windows programs that fail now and then.

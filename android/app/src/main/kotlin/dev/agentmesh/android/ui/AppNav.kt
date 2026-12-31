@@ -95,6 +95,8 @@ object Routes {
     const val AGENT = "host/{id}/agent/{agent}?tab={tab}"
     const val SETTINGS = "settings"
     const val ACTIVITY = "activity"
+    /** What's new: the release notes the app carries (`NewsScreen`). */
+    const val NEWS = "news"
     const val SHELL = "host/{id}/shell/{shell}"
     /** A chat not started yet (`DraftScreen`): what it will start is in the route. */
     const val DRAFT = "host/{id}/draft/{role}?kind={kind}&repo={repo}&group={group}&run={run}&start={start}&newProject={newProject}"
@@ -284,6 +286,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             }
         },
         pair = { nav.navigate(Routes.PAIR) }, addHost = { nav.navigate(Routes.ADD) },
+        openNews = { nav.navigate(Routes.NEWS) { launchSingleTop = true } },
     )
     // A CLI that is missing or signed out is installed or signed in from any model sheet: by the host itself, else (an
     // older one) by asking its Operator.
@@ -390,12 +393,35 @@ private fun Routed(
         composable(Routes.ADD) { HostFormScreen(null) { nav.back() } }
         composable(Routes.EDIT) { HostFormScreen(it.arguments?.getString("id")) { nav.back() } }
         composable(Routes.ACTIVITY) { CompositionLocalProvider(LocalProjects provides model.tabs.byKey) { ActivityScreen(onBack = { nav.back() }, onOpen = { h, a, t -> openAgent(h, a, t) }) } }
+        composable(Routes.NEWS) {
+            val askScope = rememberCoroutineScope()
+            val ctx = LocalContext.current
+            dev.agentmesh.android.ui.settings.NewsScreen(
+                onBack = { nav.back() },
+                onAsk = ask@{ hostId, request ->
+                    val rt = runtimes[hostId] ?: return@ask
+                    askScope.launch {
+                        try {
+                            val started = rt.startSetup()
+                            openAgent(hostId, started.agent.id, Tab.Chat)
+                            if (started.note.isNotEmpty()) Toast.makeText(ctx, tr(started.note), Toast.LENGTH_LONG).show()
+                            rt.prompt(started.agent.id, request)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            onProblem(dev.agentmesh.android.chat.say(e))
+                        }
+                    }
+                },
+            )
+        }
         composable(Routes.SETTINGS) { DeviceSettingsScreen(
             onBack = { nav.back() },
-            HostActions(
+            hosts = HostActions(
                 add = { nav.navigate(Routes.ADD) }, pair = { nav.navigate(Routes.PAIR) }, edit = { nav.navigate(Routes.edit(it)) },
                 settings = { nav.navigate(Routes.hostSettings(it)) }, log = { nav.navigate(Routes.log(it)) }, browser = { nav.navigate(Routes.browser(it)) }, accounts = { nav.navigate(Routes.accounts(it)) },
             ),
+            onNews = { nav.navigate(Routes.NEWS) { launchSingleTop = true } },
         ) }
         composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.back() } } ?: Gone { nav.back() } }
         composable(Routes.SEARCH) { CompositionLocalProvider(LocalProjects provides model.tabs.byKey) { SearchScreen(model, actions) { nav.back() } } }

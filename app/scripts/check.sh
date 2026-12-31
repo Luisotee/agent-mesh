@@ -33,6 +33,9 @@ fi
 step "clippy (product code, no test files)"
 scripts/cargo.sh clippy --workspace --locked -- -D warnings
 
+step "release notes are current"
+"$app_dir/../scripts/notes.py" --check
+
 step "texts are marked for translation"
 "$app_dir/../scripts/lang.py" check app
 

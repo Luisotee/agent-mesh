@@ -138,11 +138,12 @@ def items_of(texts: list[lang.Text]) -> list[dict]:
     for t in texts:
         if t.path not in lines:
             lines[t.path] = (lang.ROOT / t.path).read_text(encoding="utf-8").splitlines()
+        note = t.path.startswith("daemon/share/notes/")
         item = items.get(key_of(t))
         if not item:
             item = items[key_of(t)] = {
                 "key": key_of(t), "english": t.english, "one": t.one, "context": t.context,
-                "direct": not t.drawn_later, "later": t.drawn_later,
+                "direct": not t.drawn_later, "later": t.drawn_later, "note_only": note,
                 "plain": not t.drawn_later and t.one is None,
             }
             item["near"] = [o.english[:60] for o in by_file[t.path] if o is not t and abs(o.line - t.line) <= 8][:5]
@@ -151,6 +152,7 @@ def items_of(texts: list[lang.Text]) -> list[dict]:
         else:
             item["direct"] |= not t.drawn_later
             item["later"] |= t.drawn_later
+            item["note_only"] &= note
             item["plain"] |= not t.drawn_later and t.one is None
             if t.one and not item["one"]:
                 item["one"] = t.one
@@ -288,8 +290,8 @@ class Run:
             return {}, []
         print(f"  {self.correct(items, values)} corrected", flush=True)
         self.shorten(items, values)
-        # A button or a question before one, not a paragraph that mentions such a thing.
-        risky = [i for i in items if i["key"] in values and len(i["english"]) <= 200 and RISKY.search(i["english"])]
+        # A button or a question before one, not a paragraph that mentions such a thing (nor release notes).
+        risky = [i for i in items if i["key"] in values and len(i["english"]) <= 200 and RISKY.search(i["english"]) and not i.get("note_only")]
         doubts = self.differing(risky, values)
         english: list[str] = []
         if doubts:

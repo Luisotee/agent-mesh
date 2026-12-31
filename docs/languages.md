@@ -23,11 +23,13 @@ The English text is the key, so there is no file of ids to keep and no translati
 - `t` is called where the text is drawn, never stored in a constant made at start-up.
 - Text on purpose in English (a command, a name, a key) takes a comment with `lang:ok` on its line or the line above; a file with no visible text at all, `lang:file-ok`.
 
+**Release notes** (`daemon/share/notes/<version>.md`, parts above `<!-- GitHub only -->`) are texts of this catalogs: `scripts/notes.py` builds the newest ten into `shared/notes/notes.json`, which every app carries, and `scripts/lang.py texts` and `translate`/`missing` read them from those files (`notes_texts()` in `scripts/notes.py`). The apps draw each headline, section title and bullet through `tr`, so an untranslated one shows in English. They skip the translate-back comparison, which is for buttons.
+
 **Stays in English:** a notice's body that lists things or is also what an agent is told; what agents read and write, refusals (the app's own sentence before them is translated), the CLI, the protocol, logs, and the daemon's docs. Model and CLI names, commands, settings keys and git's words are not translated in any language.
 
 ## What checks it
 
-Each part's `check.sh` runs `scripts/lang.py check <part>`: a visible text outside these calls, a call whose text is not written out, a `t` stored once, or a translation that lost a placeholder or gained markup, fails. Files listed in `shared/lang/todo.txt` are only checked for the second and third; the list may only shrink. The check reads text, not meaning: it misses a short lower-case text such as `'checks failing'`, so whoever converts a file reads all of it.
+Each part's `check.sh` runs `scripts/notes.py --check` (the release notes built into the apps are current) and `scripts/lang.py check <part>`: a visible text outside these calls, a call whose text is not written out, a `t` stored once, or a translation that lost a placeholder or gained markup, fails. Files listed in `shared/lang/todo.txt` are only checked for the second and third; the list may only shrink. The check reads text, not meaning: it misses a short lower-case text such as `'checks failing'`, so whoever converts a file reads all of it.
 
 `scripts/lang.py texts [<part>]` prints every marked text. `scripts/lang.py mark <file>…` wraps the plain cases of a web, app or Android file (JSX text and attributes, a `.child("…")`, a `Text("…")`), about one in five; run the part's check and read the rest of the file by hand.
 

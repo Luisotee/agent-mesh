@@ -1,6 +1,7 @@
 package dev.agentmesh.android
 
 import android.content.Context
+import dev.agentmesh.android.derive.NotesCycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -9,6 +10,47 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
     private val prefs = context.getSharedPreferences("prefs", Context.MODE_PRIVATE)
     /** The unsent text of each agent's chat, in a file of its own so a draft never rewrites the other preferences. */
     private val drafts = context.getSharedPreferences("drafts", Context.MODE_PRIVATE)
+
+    private val _notes = MutableStateFlow(startNotesCycle())
+
+    /** This phone's release notes cycle: the last version run, and whether "What's new" was opened. */
+    val notes: StateFlow<NotesCycle?> get() = _notes
+
+    /** The "What's new" row was opened: it goes. */
+    fun seeNotes() {
+        val now = _notes.value ?: return
+        if (now.seen) return
+        val next = now.copy(seen = true)
+        _notes.value = next
+        saveNotes(next)
+    }
+
+    private fun startNotesCycle(): NotesCycle? {
+        val running = BuildConfig.VERSION_NAME
+        if (running.isEmpty()) return null
+        val stored = readNotes()
+        if (stored != null && stored.version == running) return stored
+        // An install that already keeps preferences is one from before; a fresh one has nothing to tell yet.
+        val used = prefs.all.isNotEmpty()
+        val now = System.currentTimeMillis()
+        val cycle = when {
+            stored != null -> NotesCycle(running, stored.version, now, false)
+            used -> NotesCycle(running, null, now, false)
+            else -> NotesCycle(running, running, now, true)
+        }
+        saveNotes(cycle)
+        return cycle
+    }
+
+    private fun readNotes(): NotesCycle? = runCatching {
+        val o = org.json.JSONObject(prefs.getString(NOTES, null) ?: return null)
+        NotesCycle(o.getString("version"), if (o.isNull("last")) null else o.getString("last"), o.getLong("first"), o.getBoolean("seen"))
+    }.getOrNull()
+
+    private fun saveNotes(c: NotesCycle) {
+        val o = org.json.JSONObject().put("version", c.version).put("last", c.last ?: org.json.JSONObject.NULL).put("first", c.first).put("seen", c.seen)
+        prefs.edit().putString(NOTES, o.toString()).apply()
+    }
 
     private val _background = MutableStateFlow(prefs.getBoolean(BACKGROUND, true))
 
@@ -188,6 +230,7 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
         const val SEEN = "activity_seen"
         const val OVERVIEW_SEEN = "overview_seen"
         const val PHONE_SHELLS = "phone_shell_marks"
+        const val NOTES = "notes_cycle"
         const val MAX_PHONE_SHELLS = 60
         const val MAX_DRAFT = 50_000
     }
