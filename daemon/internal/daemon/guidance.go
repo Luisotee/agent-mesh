@@ -485,6 +485,12 @@ func (d *Daemon) guidanceFor(ctx context.Context, r store.Reader, who gcaller, d
 			secrets = d.secretIndex(cctx, r, who)
 		}
 		out.Text = renderGuidance(notes, part, index, secrets)
+		// The app reads a project's part to show it; a session's hook names its CLI, and `mesh guidance` no part.
+		if !list && part != guidanceAll && (who.agent != nil || who.kind != "" || part == "") {
+			if line := d.upkeepAtSessionStart(ctx, r, who, dir); line != "" {
+				out.Text = strings.TrimPrefix(out.Text+"\n\n"+line, "\n\n")
+			}
+		}
 		if !list { // a session's answer carries no topic's text: only the list in `text`
 			out.Notes = slices.DeleteFunc(slices.Clone(notes), func(n *v1.GuidanceNote) bool { return isTopic(n.Scope) })
 		}

@@ -16,7 +16,7 @@ import (
 
 // The settings that name projects by their folder, by where the paths are in the value.
 var (
-	pathLists = []string{"projects.shown", "repos.dir", "repos.user_merges", "repos.user_approves_plans", "repos.no_free_models",
+	pathLists = []string{"projects.shown", "repos.dir", "repos.user_merges", "repos.user_approves_plans", "repos.no_free_models", "repos.upkeep_skip",
 		"review.security.skip", "offload.local_repos", "local.order", "local.skip"}
 	pathKeys = []string{"projects.looks", "mode.projects", "pace.projects", "launch.projects", "claude.projects", writeDirsKey}
 )

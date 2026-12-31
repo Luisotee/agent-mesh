@@ -2393,6 +2393,9 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	// Its first hooks may have come before its terminal was recorded: ring for its task now.
 	d.deliverSoon(agent.Id)
 	resp := &v1.SpawnAgentResponse{Agent: d.view(launched), Capacity: d.capacityLine(ctx), Note: out.Note}
+	if role == v1.AgentRole_AGENT_ROLE_WORKER && actor.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT {
+		resp.Note = withNote(resp.Note, d.upkeepLine(ctx, d.store.Read(ctx), top, upkeepAtSpawn))
+	}
 	resp.Mode, resp.ModeSource = d.modeFor(d.store.Read(ctx), runID, top)
 	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
 		job, question := "worker", ""
