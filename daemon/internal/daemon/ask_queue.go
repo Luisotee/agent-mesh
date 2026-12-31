@@ -238,6 +238,54 @@ func (d *Daemon) startQueuedQuestion(ctx context.Context, a *v1.Ask, caller *v1.
 	})
 }
 
+// cancelQueuedRound drops a queued review round (or relay step) before it starts: its asker's, its run's root's
+// or the user's (#942). A root cancelling another agent's round tells that agent, which asked and waits on it.
+func (d *Daemon) cancelQueuedRound(ctx context.Context, actor *v1.Actor, m *v1.CancelHeldTaskRequest, a *v1.Ask) (*connect.Response[v1.CancelHeldTaskResponse], error) {
+	r := d.store.Read(ctx)
+	if own := runScope(actor); own != "" && own != a.RunId {
+		return nil, notFound("no queued ask %q of yours", m.Id)
+	}
+	if IsAgent(actor.Class) && actor.Id != a.CallerId {
+		root, err := d.runRoot(r, a.RunId)
+		if err != nil || root == nil || root.Id != actor.Id {
+			return nil, notFound("no queued ask %q of yours", m.Id)
+		}
+	}
+	mu := d.agentLock(queuedSlotKey(a.Id)) // not while the queue is starting it
+	mu.Lock()
+	defer mu.Unlock()
+	if cur, err := d.store.Read(ctx).GetAsk(a.Id); err != nil || len(cur.QueuedRequest) == 0 {
+		return nil, failedPrecondition("queued ask %s already started or was dropped", a.Id)
+	}
+	out := &v1.CancelHeldTaskResponse{}
+	var told *v1.Message
+	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceCancelHeldTaskProcedure, out, func(t *store.Tx) error {
+		cur, err := t.GetAsk(a.Id)
+		if err != nil || len(cur.QueuedRequest) == 0 {
+			return err
+		}
+		cur.QueuedRequest, cur.Status, cur.FinishedAt = nil, v1.AskStatus_ASK_STATUS_FINISHED, timestamppb.New(t.Now())
+		if err := t.PutAsk(cur); err != nil {
+			return err
+		}
+		if actor.Id != a.CallerId {
+			if caller, err := t.GetAgent(a.CallerId); err == nil && caller != nil {
+				told, err = tellTx(t, inRun(caller, a.RunId), fmt.Sprintf("[mesh asks %s] your queued %s was cancelled by %s.", a.Id, queuedWhat(a), actorName(actor)))
+				return err
+			}
+		}
+		return nil
+	})
+	d.ringMsg(told)
+	if err == nil {
+		d.forgetQueuedSlot(a.Id)
+		d.peakUntil.Delete(a.Id)
+		d.roomTold.Delete(a.Id)
+		d.webTried.Delete(a.Id)
+	}
+	return connect.NewResponse(out), err
+}
+
 // cancelQueuedQuestion drops a queued question before it starts: its caller's, its run's lead's or the user's.
 func (d *Daemon) cancelQueuedQuestion(ctx context.Context, actor *v1.Actor, m *v1.CancelHeldTaskRequest, a *v1.Ask) (*connect.Response[v1.CancelHeldTaskResponse], error) {
 	if own := runScope(actor); own != "" && own != a.RunId || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER && actor.Id != a.CallerId {

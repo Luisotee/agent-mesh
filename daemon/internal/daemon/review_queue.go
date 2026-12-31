@@ -137,6 +137,16 @@ func queuedRoundOf(r store.Reader, pr, except string) (*v1.Ask, error) {
 	return nil, nil
 }
 
+// queuedCantStart is whether a queued round can never start as stored: its tier no longer exists (#942: stored
+// before an unknown tier was refused when asked), or its PR is merged or closed. Room and windows come back by
+// themselves; these do not.
+func (d *Daemon) queuedCantStart(r store.Reader, a *v1.Ask) bool {
+	if a.Tier != "" && d.reviewTierOK(r, a.Tier) != nil {
+		return true
+	}
+	return prGone(r, a.Pr) != ""
+}
+
 func alreadyQueued(a *v1.Ask) error {
 	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 		"a review round of PR #%d is already queued (ask %s by %s): it starts by itself", a.PrNumber, a.Id, a.CallerName))
@@ -317,6 +327,12 @@ func (d *Daemon) startQueuedRounds(ctx context.Context) {
 		if a.Status == v1.AskStatus_ASK_STATUS_QUEUED {
 			if state := prGone(r, a.Pr); state != "" {
 				d.dropQueued(ctx, a, caller, "the PR is "+state)
+				continue
+			}
+			if a.Tier != "" && d.reviewTierOK(r, a.Tier) != nil {
+				// Stored before an unknown tier was refused when asked (#942): it would wait for good, so
+				// drop it now and tell its caller, whatever room there is.
+				d.dropQueued(ctx, a, caller, fmt.Sprintf("its tier %q does not exist (light, mid, strong or top)", a.Tier))
 				continue
 			}
 			if d.nowTime().Before(peakEnd) {
