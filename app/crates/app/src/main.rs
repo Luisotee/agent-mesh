@@ -185,7 +185,8 @@ fn main() {
     #[cfg(target_os = "linux")]
     if let Some(program) = after.restart_program() {
         use std::os::unix::process::CommandExt as _;
-        let error = std::process::Command::new(&program).args(std::env::args_os().skip(1)).exec();
+        // A new AppImage mounts itself: the old one's mount folder must not come along.
+        let error = std::process::Command::new(&program).args(std::env::args_os().skip(1)).env_remove("APPIMAGE").env_remove("APPDIR").exec();
         eprintln!("agent-mesh: couldn't start again after updating: {error}");
     }
 }

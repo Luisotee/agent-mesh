@@ -52,7 +52,9 @@ function runningVersion(): string {
 function compare(a: string, b: string): number {
   const parse = (raw: string) => {
     const text = raw.replace(/^v/, '').split('+')[0] ?? ''
-    const [core = '', pre] = text.split('-', 2) as [string, string | undefined]
+    const dash = text.indexOf('-')
+    const core = dash < 0 ? text : text.slice(0, dash)
+    const pre = dash < 0 ? undefined : text.slice(dash + 1)
     const nums = core.split('.').map((n) => (/^\d+$/.test(n) ? Number(n) : 0))
     return { nums, pre, parts: pre === undefined ? [] : pre.split('.') }
   }
@@ -90,7 +92,7 @@ function usedBefore(): boolean {
       if (key && key.startsWith('agent-mesh.') && key !== KEY) return true
     }
   } catch {
-    // Storage is blocked: treat it as used, as an existing install.
+    return true // storage is blocked: treat it as used, as an existing install
   }
   return false
 }

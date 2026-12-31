@@ -77,6 +77,8 @@ def parse(path: Path) -> dict:
             sections.append(current)
             i += 1
             continue
+        if text.startswith("#"):
+            raise ValueError(f"{path.name}:{number}: unexpected heading (### for New/Better/Fixed, one ## title): {text!r}")
         if text.startswith("- "):
             if current is None:
                 raise ValueError(f"{path.name}:{number}: a bullet before any section")

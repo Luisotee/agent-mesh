@@ -130,8 +130,10 @@ impl Client {
         let (events, heard) = mpsc::unbounded_channel();
         let (relays, moved) = mpsc::unbounded_channel();
         let window_file = config.data_dir.join("window.json");
-        // A store already there is an install from before: it has a last version to talk about, fresh one has none.
-        let fresh = !window_file.exists();
+        // A store already there, or an Electron app's hosts to take over, is an install from before: it has a last
+        // version to talk about, a fresh one has none.
+        let old_hosts = config.old_data_dir.as_ref().is_some_and(|d| d.join("hosts.json").is_file());
+        let fresh = !window_file.exists() && !old_hosts;
         let store = Store::load(window_file, runtime.handle().clone());
         crate::notes::Cycle::start(&store, &config.version, fresh, crate::notes::now());
         if let Some(image) = own_appimage().filter(|_| config.installed) {
@@ -354,6 +356,8 @@ impl Client {
         if let Err(e) = self.0.updates.install() {
             eprintln!("agent-mesh: the update was not installed: {e}");
         }
+        // The version tried was stored there, and the app may exit or start the new image right away.
+        self.0.store.flush();
     }
 
     /// The saved hosts, as they are now.

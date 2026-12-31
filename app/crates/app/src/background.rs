@@ -481,7 +481,7 @@ impl Background {
         if self.told == version {
             return;
         }
-        let body = t!("Version {version} is downloaded: quitting installs it, or press Restart to update to open it again in the new version.", version = version);
+        let body = t!("Version {version} is downloaded: quitting installs it, or press Restart to update in About to open it again in the new version.", version = version);
         self.told = version;
         cx.show_system_notification(SystemNotification { tag: UPDATE.into(), title: t!("agent-mesh update ready").into(), body: body.into(), actions: Vec::new() });
     }
