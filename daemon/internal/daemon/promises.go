@@ -55,8 +55,12 @@ func (d *Daemon) AddPromise(ctx context.Context, req *connect.Request[v1.AddProm
 		return nil, invalid("say what you will do then (--then)")
 	}
 	onPR := strings.TrimSpace(m.OnPr)
-	if onPR != "" && !prRepoRE.MatchString(onPR) {
-		return nil, invalid("--on-pr %q is not a GitHub pull request URL (https://github.com/<owner>/<repo>/pull/<number>)", onPR)
+	if onPR != "" {
+		// The whole value must be the URL: a prefix match would let trailing junk (or a flag) ride along
+		// into the daemon's own `gh pr view` call.
+		if whole := prRepoRE.FindString(onPR); whole != onPR {
+			return nil, invalid("--on-pr %q is not a GitHub pull request URL (https://github.com/<owner>/<repo>/pull/<number>)", onPR)
+		}
 	}
 	if m.EndsOnMerge && onPR == "" {
 		return nil, invalid("--ends-on-merge needs --on-pr")
@@ -216,15 +220,19 @@ func (d *Daemon) promiseParties(r store.Reader, actor *v1.Actor, from, to string
 // never wrote `then`, so it is not repeated to it at all.
 func promiseRecordedLine(p *v1.Promise, recorder *v1.Agent) string {
 	quoted := promiseQuoted(recorder.Name, p.Body, 200)
+	pr := ""
+	if p.OnPr != "" {
+		pr = " PR: " + p.OnPr + "."
+	}
 	if p.PromiserId == recorder.Id {
 		// The recorder owes; the recipient waits.
-		return fmt.Sprintf("[mesh promise] %s recorded promise %s, that you wait on their word: %s. Due %s. "+
-			"They tell you with `mesh promise-update --id %s --body …`.", recorder.Name, p.Id, quoted, promiseDueText(p), p.Id)
+		return fmt.Sprintf("[mesh promise] %s recorded promise %s, that you wait on their word: %s. Due %s.%s "+
+			"They tell you with `mesh promise-update --id %s --body …`.", recorder.Name, p.Id, quoted, promiseDueText(p), pr, p.Id)
 	}
 	// The recorder waits; the recipient owes.
-	return fmt.Sprintf("[mesh promise] %s recorded promise %s, that you owe them word: %s. Due %s. "+
+	return fmt.Sprintf("[mesh promise] %s recorded promise %s, that you owe them word: %s. Due %s.%s "+
 		"Tell them with `mesh promise-update --id %s --body …`, or drop it with `--dropped` if you did not promise it.",
-		recorder.Name, p.Id, quoted, promiseDueText(p), p.Id)
+		recorder.Name, p.Id, quoted, promiseDueText(p), pr, p.Id)
 }
 
 // promiseQuoted quotes one agent's text under its author's name: `X wrote: "…"`.
@@ -377,8 +385,9 @@ func (d *Daemon) UpdatePromise(ctx context.Context, req *connect.Request[v1.Upda
 		// behalf. A kept or dropped word from the one who owes goes to the waiter as an answer, which
 		// reaches it while busy. Every line names who really wrote it and quotes their text.
 		type recipient struct {
-			party *v1.Agent
-			typ   v1.MessageType
+			party   *v1.Agent
+			typ     v1.MessageType
+			lateral bool
 		}
 		var recipients []recipient
 		switch {
@@ -388,18 +397,26 @@ func (d *Daemon) UpdatePromise(ctx context.Context, req *connect.Request[v1.Upda
 				if cur.Outcome != "" {
 					typ = v1.MessageType_MESSAGE_TYPE_ANSWER
 				}
-				recipients = append(recipients, recipient{waiter, typ})
+				// Between sibling workers of one run the answer is peer talk, marked lateral like a
+				// sibling's own message, never a parent's answer.
+				lateral := false
+				if pa, perr := t.GetAgent(cur.PromiserId); perr == nil && pa != nil &&
+					cur.PromiserRunId == cur.WaiterRunId && cur.PromiserRunId != "" &&
+					pa.Role == v1.AgentRole_AGENT_ROLE_WORKER && waiter.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+					lateral = true
+				}
+				recipients = append(recipients, recipient{waiter, typ, lateral})
 			}
 		case actor != nil && actor.Id == cur.WaiterId:
 			if promiser := d.promiseParty(t.Reader, cur, true); promiser != nil {
-				recipients = append(recipients, recipient{promiser, v1.MessageType_MESSAGE_TYPE_INFO})
+				recipients = append(recipients, recipient{party: promiser, typ: v1.MessageType_MESSAGE_TYPE_INFO})
 			}
 		default:
 			if waiter := d.promiseParty(t.Reader, cur, false); waiter != nil {
-				recipients = append(recipients, recipient{waiter, v1.MessageType_MESSAGE_TYPE_INFO})
+				recipients = append(recipients, recipient{party: waiter, typ: v1.MessageType_MESSAGE_TYPE_INFO})
 			}
 			if promiser := d.promiseParty(t.Reader, cur, true); promiser != nil {
-				recipients = append(recipients, recipient{promiser, v1.MessageType_MESSAGE_TYPE_INFO})
+				recipients = append(recipients, recipient{party: promiser, typ: v1.MessageType_MESSAGE_TYPE_INFO})
 			}
 		}
 		for _, rc := range recipients {
@@ -429,7 +446,7 @@ func (d *Daemon) UpdatePromise(ctx context.Context, req *connect.Request[v1.Upda
 			b.WriteString(".")
 			line := b.String()
 			if rc.typ == v1.MessageType_MESSAGE_TYPE_ANSWER {
-				if _, err := storeMessage(t, rc.party, rc.typ, line); err != nil {
+				if _, err := storeMessageLateral(t, rc.party, rc.typ, line, rc.lateral); err != nil {
 					return err
 				}
 			} else if _, err := tellTx(t, rc.party, line); err != nil {
@@ -1027,8 +1044,8 @@ func (d *Daemon) promisePRTell(ctx context.Context, p *v1.Promise, state string)
 		}
 		quoted := promiseQuoted(cur.BodyBy, cur.Body, 200)
 		if waiter := d.promiseParty(tx.Reader, cur, false); waiter != nil {
-			line := fmt.Sprintf("[mesh promise] the pull request on promise %s %s; what is still to come: %s.",
-				cur.Id, state, quoted)
+			line := fmt.Sprintf("[mesh promise] the pull request %s on promise %s %s; what is still to come: %s.",
+				cur.OnPr, cur.Id, state, quoted)
 			if s := promiseThenForReader(cur, waiter.Id); s != "" {
 				line += " " + s + "."
 			}
