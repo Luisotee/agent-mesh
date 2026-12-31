@@ -126,24 +126,24 @@ public interface AddPromiseRequestOrBuilder extends
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
-   * @return The prUrl.
+   * <code>string on_pr = 7 [json_name = "onPr"];</code>
+   * @return The onPr.
    */
-  java.lang.String getPrUrl();
+  java.lang.String getOnPr();
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
-   * @return The bytes for prUrl.
+   * <code>string on_pr = 7 [json_name = "onPr"];</code>
+   * @return The bytes for onPr.
    */
   com.google.protobuf.ByteString
-      getPrUrlBytes();
+      getOnPrBytes();
 
   /**
    * <pre>
-   * The merge of `pr_url` is itself the word.
+   * The merge of `on_pr` is itself the word.
    * </pre>
    *
    * <code>bool ends_on_merge = 8 [json_name = "endsOnMerge"];</code>

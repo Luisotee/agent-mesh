@@ -4635,8 +4635,8 @@ message Promise {
   // When word is due; unset when only `promises.remind` applies.
   google.protobuf.Timestamp by = 10;
   // An optional pull request the word turns on.
-  string pr_url = 11;
-  // The merge of `pr_url` is itself the word.
+  string on_pr = 11;
+  // The merge of `on_pr` is itself the word.
   bool ends_on_merge = 12;
   // The last news given on it, and when.
   string last_news = 13;
@@ -4658,6 +4658,9 @@ message Promise {
   string last_news_by = 23;
   // Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
   string body_by = 24;
+  // When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+  google.protobuf.Timestamp promiser_last_ring_at = 25;
+  google.protobuf.Timestamp waiter_last_ring_at = 26;
 }
 
 message AddPromiseRequest {
@@ -4673,8 +4676,8 @@ message AddPromiseRequest {
   // When word is due, as a duration from now (6h) or an RFC 3339 time.
   string by = 6;
   // An optional pull request the word turns on.
-  string pr_url = 7;
-  // The merge of `pr_url` is itself the word.
+  string on_pr = 7;
+  // The merge of `on_pr` is itself the word.
   bool ends_on_merge = 8;
 }
 

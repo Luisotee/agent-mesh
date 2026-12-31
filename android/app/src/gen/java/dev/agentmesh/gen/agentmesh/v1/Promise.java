@@ -30,7 +30,7 @@ public  final class Promise extends
     waiterRunId_ = "";
     body_ = "";
     then_ = "";
-    prUrl_ = "";
+    onPr_ = "";
     lastNews_ = "";
     outcome_ = "";
     recordedBy_ = "";
@@ -614,70 +614,70 @@ public  final class Promise extends
     bitField0_ = (bitField0_ & ~0x00000001);
   }
 
-  public static final int PR_URL_FIELD_NUMBER = 11;
-  private java.lang.String prUrl_;
+  public static final int ON_PR_FIELD_NUMBER = 11;
+  private java.lang.String onPr_;
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 11 [json_name = "prUrl"];</code>
-   * @return The prUrl.
+   * <code>string on_pr = 11 [json_name = "onPr"];</code>
+   * @return The onPr.
    */
   @java.lang.Override
-  public java.lang.String getPrUrl() {
-    return prUrl_;
+  public java.lang.String getOnPr() {
+    return onPr_;
   }
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 11 [json_name = "prUrl"];</code>
-   * @return The bytes for prUrl.
+   * <code>string on_pr = 11 [json_name = "onPr"];</code>
+   * @return The bytes for onPr.
    */
   @java.lang.Override
   public com.google.protobuf.ByteString
-      getPrUrlBytes() {
-    return com.google.protobuf.ByteString.copyFromUtf8(prUrl_);
+      getOnPrBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(onPr_);
   }
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 11 [json_name = "prUrl"];</code>
-   * @param value The prUrl to set.
+   * <code>string on_pr = 11 [json_name = "onPr"];</code>
+   * @param value The onPr to set.
    */
-  private void setPrUrl(
+  private void setOnPr(
       java.lang.String value) {
     java.util.Objects.requireNonNull(value);
 
-    prUrl_ = value;
+    onPr_ = value;
   }
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 11 [json_name = "prUrl"];</code>
+   * <code>string on_pr = 11 [json_name = "onPr"];</code>
    */
-  private void clearPrUrl() {
+  private void clearOnPr() {
 
-    prUrl_ = getDefaultInstance().getPrUrl();
+    onPr_ = getDefaultInstance().getOnPr();
   }
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 11 [json_name = "prUrl"];</code>
-   * @param value The bytes for prUrl to set.
+   * <code>string on_pr = 11 [json_name = "onPr"];</code>
+   * @param value The bytes for onPr to set.
    */
-  private void setPrUrlBytes(
+  private void setOnPrBytes(
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
-    prUrl_ = value.toStringUtf8();
+    onPr_ = value.toStringUtf8();
 
   }
 
@@ -685,7 +685,7 @@ public  final class Promise extends
   private boolean endsOnMerge_;
   /**
    * <pre>
-   * The merge of `pr_url` is itself the word.
+   * The merge of `on_pr` is itself the word.
    * </pre>
    *
    * <code>bool ends_on_merge = 12 [json_name = "endsOnMerge"];</code>
@@ -697,7 +697,7 @@ public  final class Promise extends
   }
   /**
    * <pre>
-   * The merge of `pr_url` is itself the word.
+   * The merge of `on_pr` is itself the word.
    * </pre>
    *
    * <code>bool ends_on_merge = 12 [json_name = "endsOnMerge"];</code>
@@ -709,7 +709,7 @@ public  final class Promise extends
   }
   /**
    * <pre>
-   * The merge of `pr_url` is itself the word.
+   * The merge of `on_pr` is itself the word.
    * </pre>
    *
    * <code>bool ends_on_merge = 12 [json_name = "endsOnMerge"];</code>
@@ -1376,6 +1376,120 @@ public  final class Promise extends
     checkByteStringIsUtf8(value);
     bodyBy_ = value.toStringUtf8();
 
+  }
+
+  public static final int PROMISER_LAST_RING_AT_FIELD_NUMBER = 25;
+  private com.google.protobuf.Timestamp promiserLastRingAt_;
+  /**
+   * <pre>
+   * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+   */
+  @java.lang.Override
+  public boolean hasPromiserLastRingAt() {
+    return ((bitField0_ & 0x00000020) != 0);
+  }
+  /**
+   * <pre>
+   * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getPromiserLastRingAt() {
+    return promiserLastRingAt_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : promiserLastRingAt_;
+  }
+  /**
+   * <pre>
+   * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+   */
+  private void setPromiserLastRingAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    promiserLastRingAt_ = value;
+    bitField0_ |= 0x00000020;
+  }
+  /**
+   * <pre>
+   * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergePromiserLastRingAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (promiserLastRingAt_ != null &&
+        promiserLastRingAt_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      promiserLastRingAt_ =
+        com.google.protobuf.Timestamp.newBuilder(promiserLastRingAt_).mergeFrom(value).buildPartial();
+    } else {
+      promiserLastRingAt_ = value;
+    }
+    bitField0_ |= 0x00000020;
+  }
+  /**
+   * <pre>
+   * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+   */
+  private void clearPromiserLastRingAt() {
+    promiserLastRingAt_ = null;
+    bitField0_ = (bitField0_ & ~0x00000020);
+  }
+
+  public static final int WAITER_LAST_RING_AT_FIELD_NUMBER = 26;
+  private com.google.protobuf.Timestamp waiterLastRingAt_;
+  /**
+   * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+   */
+  @java.lang.Override
+  public boolean hasWaiterLastRingAt() {
+    return ((bitField0_ & 0x00000040) != 0);
+  }
+  /**
+   * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getWaiterLastRingAt() {
+    return waiterLastRingAt_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : waiterLastRingAt_;
+  }
+  /**
+   * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+   */
+  private void setWaiterLastRingAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    waiterLastRingAt_ = value;
+    bitField0_ |= 0x00000040;
+  }
+  /**
+   * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeWaiterLastRingAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (waiterLastRingAt_ != null &&
+        waiterLastRingAt_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      waiterLastRingAt_ =
+        com.google.protobuf.Timestamp.newBuilder(waiterLastRingAt_).mergeFrom(value).buildPartial();
+    } else {
+      waiterLastRingAt_ = value;
+    }
+    bitField0_ |= 0x00000040;
+  }
+  /**
+   * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+   */
+  private void clearWaiterLastRingAt() {
+    waiterLastRingAt_ = null;
+    bitField0_ = (bitField0_ & ~0x00000040);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Promise parseFrom(
@@ -2083,39 +2197,39 @@ public  final class Promise extends
      * An optional pull request the word turns on.
      * </pre>
      *
-     * <code>string pr_url = 11 [json_name = "prUrl"];</code>
-     * @return The prUrl.
+     * <code>string on_pr = 11 [json_name = "onPr"];</code>
+     * @return The onPr.
      */
     @java.lang.Override
-    public java.lang.String getPrUrl() {
-      return instance.getPrUrl();
+    public java.lang.String getOnPr() {
+      return instance.getOnPr();
     }
     /**
      * <pre>
      * An optional pull request the word turns on.
      * </pre>
      *
-     * <code>string pr_url = 11 [json_name = "prUrl"];</code>
-     * @return The bytes for prUrl.
+     * <code>string on_pr = 11 [json_name = "onPr"];</code>
+     * @return The bytes for onPr.
      */
     @java.lang.Override
     public com.google.protobuf.ByteString
-        getPrUrlBytes() {
-      return instance.getPrUrlBytes();
+        getOnPrBytes() {
+      return instance.getOnPrBytes();
     }
     /**
      * <pre>
      * An optional pull request the word turns on.
      * </pre>
      *
-     * <code>string pr_url = 11 [json_name = "prUrl"];</code>
-     * @param value The prUrl to set.
+     * <code>string on_pr = 11 [json_name = "onPr"];</code>
+     * @param value The onPr to set.
      * @return This builder for chaining.
      */
-    public Builder setPrUrl(
+    public Builder setOnPr(
         java.lang.String value) {
       copyOnWrite();
-      instance.setPrUrl(value);
+      instance.setOnPr(value);
       return this;
     }
     /**
@@ -2123,12 +2237,12 @@ public  final class Promise extends
      * An optional pull request the word turns on.
      * </pre>
      *
-     * <code>string pr_url = 11 [json_name = "prUrl"];</code>
+     * <code>string on_pr = 11 [json_name = "onPr"];</code>
      * @return This builder for chaining.
      */
-    public Builder clearPrUrl() {
+    public Builder clearOnPr() {
       copyOnWrite();
-      instance.clearPrUrl();
+      instance.clearOnPr();
       return this;
     }
     /**
@@ -2136,20 +2250,20 @@ public  final class Promise extends
      * An optional pull request the word turns on.
      * </pre>
      *
-     * <code>string pr_url = 11 [json_name = "prUrl"];</code>
-     * @param value The bytes for prUrl to set.
+     * <code>string on_pr = 11 [json_name = "onPr"];</code>
+     * @param value The bytes for onPr to set.
      * @return This builder for chaining.
      */
-    public Builder setPrUrlBytes(
+    public Builder setOnPrBytes(
         com.google.protobuf.ByteString value) {
       copyOnWrite();
-      instance.setPrUrlBytes(value);
+      instance.setOnPrBytes(value);
       return this;
     }
 
     /**
      * <pre>
-     * The merge of `pr_url` is itself the word.
+     * The merge of `on_pr` is itself the word.
      * </pre>
      *
      * <code>bool ends_on_merge = 12 [json_name = "endsOnMerge"];</code>
@@ -2161,7 +2275,7 @@ public  final class Promise extends
     }
     /**
      * <pre>
-     * The merge of `pr_url` is itself the word.
+     * The merge of `on_pr` is itself the word.
      * </pre>
      *
      * <code>bool ends_on_merge = 12 [json_name = "endsOnMerge"];</code>
@@ -2175,7 +2289,7 @@ public  final class Promise extends
     }
     /**
      * <pre>
-     * The merge of `pr_url` is itself the word.
+     * The merge of `on_pr` is itself the word.
      * </pre>
      *
      * <code>bool ends_on_merge = 12 [json_name = "endsOnMerge"];</code>
@@ -2862,6 +2976,124 @@ public  final class Promise extends
       return this;
     }
 
+    /**
+     * <pre>
+     * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+     */
+    @java.lang.Override
+    public boolean hasPromiserLastRingAt() {
+      return instance.hasPromiserLastRingAt();
+    }
+    /**
+     * <pre>
+     * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getPromiserLastRingAt() {
+      return instance.getPromiserLastRingAt();
+    }
+    /**
+     * <pre>
+     * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+     */
+    public Builder setPromiserLastRingAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setPromiserLastRingAt(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+     */
+    public Builder setPromiserLastRingAt(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setPromiserLastRingAt(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+     */
+    public Builder mergePromiserLastRingAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergePromiserLastRingAt(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+     */
+    public Builder clearPromiserLastRingAt() {  copyOnWrite();
+      instance.clearPromiserLastRingAt();
+      return this;
+    }
+
+    /**
+     * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+     */
+    @java.lang.Override
+    public boolean hasWaiterLastRingAt() {
+      return instance.hasWaiterLastRingAt();
+    }
+    /**
+     * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getWaiterLastRingAt() {
+      return instance.getWaiterLastRingAt();
+    }
+    /**
+     * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+     */
+    public Builder setWaiterLastRingAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setWaiterLastRingAt(value);
+      return this;
+      }
+    /**
+     * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+     */
+    public Builder setWaiterLastRingAt(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setWaiterLastRingAt(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+     */
+    public Builder mergeWaiterLastRingAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergeWaiterLastRingAt(value);
+      return this;
+    }
+    /**
+     * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+     */
+    public Builder clearWaiterLastRingAt() {  copyOnWrite();
+      instance.clearWaiterLastRingAt();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Promise)
   }
   @java.lang.Override
@@ -2889,7 +3121,7 @@ public  final class Promise extends
             "body_",
             "then_",
             "by_",
-            "prUrl_",
+            "onPr_",
             "endsOnMerge_",
             "lastNews_",
             "lastNewsAt_",
@@ -2903,13 +3135,15 @@ public  final class Promise extends
             "prTold_",
             "lastNewsBy_",
             "bodyBy_",
+            "promiserLastRingAt_",
+            "waiterLastRingAt_",
           };
           java.lang.String info =
-              "\u0000\u0018\u0000\u0001\u0001\u0018\u0018\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u001a\u0000\u0001\u0001\u001a\u001a\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u1009" +
               "\u0000\u000b\u0208\f\u0007\r\u0208\u000e\u1009\u0001\u000f\u0208\u0010\u1009\u0002" +
               "\u0011\u1009\u0003\u0012\u0208\u0013\u0004\u0014\u0004\u0015\u1009\u0004\u0016\u0208" +
-              "\u0017\u0208\u0018\u0208";
+              "\u0017\u0208\u0018\u0208\u0019\u1009\u0005\u001a\u1009\u0006";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

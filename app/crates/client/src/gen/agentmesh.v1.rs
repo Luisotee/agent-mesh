@@ -10018,8 +10018,8 @@ pub struct Promise {
     pub by: ::core::option::Option<::prost_types::Timestamp>,
     /// An optional pull request the word turns on.
     #[prost(string, tag = "11")]
-    pub pr_url: ::prost::alloc::string::String,
-    /// The merge of `pr_url` is itself the word.
+    pub on_pr: ::prost::alloc::string::String,
+    /// The merge of `on_pr` is itself the word.
     #[prost(bool, tag = "12")]
     pub ends_on_merge: bool,
     /// The last news given on it, and when.
@@ -10054,6 +10054,11 @@ pub struct Promise {
     /// Who wrote the condition (`body`) as it stands, by name: its recorder, or the last `--what` writer.
     #[prost(string, tag = "24")]
     pub body_by: ::prost::alloc::string::String,
+    /// When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+    #[prost(message, optional, tag = "25")]
+    pub promiser_last_ring_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag = "26")]
+    pub waiter_last_ring_at: ::core::option::Option<::prost_types::Timestamp>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct AddPromiseRequest {
@@ -10076,8 +10081,8 @@ pub struct AddPromiseRequest {
     pub by: ::prost::alloc::string::String,
     /// An optional pull request the word turns on.
     #[prost(string, tag = "7")]
-    pub pr_url: ::prost::alloc::string::String,
-    /// The merge of `pr_url` is itself the word.
+    pub on_pr: ::prost::alloc::string::String,
+    /// The merge of `on_pr` is itself the word.
     #[prost(bool, tag = "8")]
     pub ends_on_merge: bool,
 }

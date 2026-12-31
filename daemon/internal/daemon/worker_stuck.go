@@ -1223,6 +1223,10 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 			if err := tx.PutAgent(e); err != nil {
 				return err
 			}
+			// Promised word moves to the successor here too, as in linkSuccessorTx.
+			if _, err := d.movePromisePartyTx(tx, p, e, p.RunId); err != nil {
+				return err
+			}
 		} else if err := d.linkSuccessorTx(tx, p, e, parentID); err != nil {
 			return err
 		}

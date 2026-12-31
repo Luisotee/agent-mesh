@@ -176,24 +176,24 @@ public interface PromiseOrBuilder extends
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 11 [json_name = "prUrl"];</code>
-   * @return The prUrl.
+   * <code>string on_pr = 11 [json_name = "onPr"];</code>
+   * @return The onPr.
    */
-  java.lang.String getPrUrl();
+  java.lang.String getOnPr();
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 11 [json_name = "prUrl"];</code>
-   * @return The bytes for prUrl.
+   * <code>string on_pr = 11 [json_name = "onPr"];</code>
+   * @return The bytes for onPr.
    */
   com.google.protobuf.ByteString
-      getPrUrlBytes();
+      getOnPrBytes();
 
   /**
    * <pre>
-   * The merge of `pr_url` is itself the word.
+   * The merge of `on_pr` is itself the word.
    * </pre>
    *
    * <code>bool ends_on_merge = 12 [json_name = "endsOnMerge"];</code>
@@ -382,4 +382,34 @@ public interface PromiseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getBodyByBytes();
+
+  /**
+   * <pre>
+   * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+   * @return Whether the promiserLastRingAt field is set.
+   */
+  boolean hasPromiserLastRingAt();
+  /**
+   * <pre>
+   * When each side was last rung, so re-rings space from that side's last ring, not the original due time.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp promiser_last_ring_at = 25 [json_name = "promiserLastRingAt"];</code>
+   * @return The promiserLastRingAt.
+   */
+  com.google.protobuf.Timestamp getPromiserLastRingAt();
+
+  /**
+   * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+   * @return Whether the waiterLastRingAt field is set.
+   */
+  boolean hasWaiterLastRingAt();
+  /**
+   * <code>.google.protobuf.Timestamp waiter_last_ring_at = 26 [json_name = "waiterLastRingAt"];</code>
+   * @return The waiterLastRingAt.
+   */
+  com.google.protobuf.Timestamp getWaiterLastRingAt();
 }

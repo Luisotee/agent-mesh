@@ -20,7 +20,7 @@ public  final class AddPromiseRequest extends
     body_ = "";
     then_ = "";
     by_ = "";
-    prUrl_ = "";
+    onPr_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -405,70 +405,70 @@ public  final class AddPromiseRequest extends
 
   }
 
-  public static final int PR_URL_FIELD_NUMBER = 7;
-  private java.lang.String prUrl_;
+  public static final int ON_PR_FIELD_NUMBER = 7;
+  private java.lang.String onPr_;
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
-   * @return The prUrl.
+   * <code>string on_pr = 7 [json_name = "onPr"];</code>
+   * @return The onPr.
    */
   @java.lang.Override
-  public java.lang.String getPrUrl() {
-    return prUrl_;
+  public java.lang.String getOnPr() {
+    return onPr_;
   }
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
-   * @return The bytes for prUrl.
+   * <code>string on_pr = 7 [json_name = "onPr"];</code>
+   * @return The bytes for onPr.
    */
   @java.lang.Override
   public com.google.protobuf.ByteString
-      getPrUrlBytes() {
-    return com.google.protobuf.ByteString.copyFromUtf8(prUrl_);
+      getOnPrBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(onPr_);
   }
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
-   * @param value The prUrl to set.
+   * <code>string on_pr = 7 [json_name = "onPr"];</code>
+   * @param value The onPr to set.
    */
-  private void setPrUrl(
+  private void setOnPr(
       java.lang.String value) {
     java.util.Objects.requireNonNull(value);
 
-    prUrl_ = value;
+    onPr_ = value;
   }
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+   * <code>string on_pr = 7 [json_name = "onPr"];</code>
    */
-  private void clearPrUrl() {
+  private void clearOnPr() {
 
-    prUrl_ = getDefaultInstance().getPrUrl();
+    onPr_ = getDefaultInstance().getOnPr();
   }
   /**
    * <pre>
    * An optional pull request the word turns on.
    * </pre>
    *
-   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
-   * @param value The bytes for prUrl to set.
+   * <code>string on_pr = 7 [json_name = "onPr"];</code>
+   * @param value The bytes for onPr to set.
    */
-  private void setPrUrlBytes(
+  private void setOnPrBytes(
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
-    prUrl_ = value.toStringUtf8();
+    onPr_ = value.toStringUtf8();
 
   }
 
@@ -476,7 +476,7 @@ public  final class AddPromiseRequest extends
   private boolean endsOnMerge_;
   /**
    * <pre>
-   * The merge of `pr_url` is itself the word.
+   * The merge of `on_pr` is itself the word.
    * </pre>
    *
    * <code>bool ends_on_merge = 8 [json_name = "endsOnMerge"];</code>
@@ -488,7 +488,7 @@ public  final class AddPromiseRequest extends
   }
   /**
    * <pre>
-   * The merge of `pr_url` is itself the word.
+   * The merge of `on_pr` is itself the word.
    * </pre>
    *
    * <code>bool ends_on_merge = 8 [json_name = "endsOnMerge"];</code>
@@ -500,7 +500,7 @@ public  final class AddPromiseRequest extends
   }
   /**
    * <pre>
-   * The merge of `pr_url` is itself the word.
+   * The merge of `on_pr` is itself the word.
    * </pre>
    *
    * <code>bool ends_on_merge = 8 [json_name = "endsOnMerge"];</code>
@@ -1004,39 +1004,39 @@ public  final class AddPromiseRequest extends
      * An optional pull request the word turns on.
      * </pre>
      *
-     * <code>string pr_url = 7 [json_name = "prUrl"];</code>
-     * @return The prUrl.
+     * <code>string on_pr = 7 [json_name = "onPr"];</code>
+     * @return The onPr.
      */
     @java.lang.Override
-    public java.lang.String getPrUrl() {
-      return instance.getPrUrl();
+    public java.lang.String getOnPr() {
+      return instance.getOnPr();
     }
     /**
      * <pre>
      * An optional pull request the word turns on.
      * </pre>
      *
-     * <code>string pr_url = 7 [json_name = "prUrl"];</code>
-     * @return The bytes for prUrl.
+     * <code>string on_pr = 7 [json_name = "onPr"];</code>
+     * @return The bytes for onPr.
      */
     @java.lang.Override
     public com.google.protobuf.ByteString
-        getPrUrlBytes() {
-      return instance.getPrUrlBytes();
+        getOnPrBytes() {
+      return instance.getOnPrBytes();
     }
     /**
      * <pre>
      * An optional pull request the word turns on.
      * </pre>
      *
-     * <code>string pr_url = 7 [json_name = "prUrl"];</code>
-     * @param value The prUrl to set.
+     * <code>string on_pr = 7 [json_name = "onPr"];</code>
+     * @param value The onPr to set.
      * @return This builder for chaining.
      */
-    public Builder setPrUrl(
+    public Builder setOnPr(
         java.lang.String value) {
       copyOnWrite();
-      instance.setPrUrl(value);
+      instance.setOnPr(value);
       return this;
     }
     /**
@@ -1044,12 +1044,12 @@ public  final class AddPromiseRequest extends
      * An optional pull request the word turns on.
      * </pre>
      *
-     * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+     * <code>string on_pr = 7 [json_name = "onPr"];</code>
      * @return This builder for chaining.
      */
-    public Builder clearPrUrl() {
+    public Builder clearOnPr() {
       copyOnWrite();
-      instance.clearPrUrl();
+      instance.clearOnPr();
       return this;
     }
     /**
@@ -1057,20 +1057,20 @@ public  final class AddPromiseRequest extends
      * An optional pull request the word turns on.
      * </pre>
      *
-     * <code>string pr_url = 7 [json_name = "prUrl"];</code>
-     * @param value The bytes for prUrl to set.
+     * <code>string on_pr = 7 [json_name = "onPr"];</code>
+     * @param value The bytes for onPr to set.
      * @return This builder for chaining.
      */
-    public Builder setPrUrlBytes(
+    public Builder setOnPrBytes(
         com.google.protobuf.ByteString value) {
       copyOnWrite();
-      instance.setPrUrlBytes(value);
+      instance.setOnPrBytes(value);
       return this;
     }
 
     /**
      * <pre>
-     * The merge of `pr_url` is itself the word.
+     * The merge of `on_pr` is itself the word.
      * </pre>
      *
      * <code>bool ends_on_merge = 8 [json_name = "endsOnMerge"];</code>
@@ -1082,7 +1082,7 @@ public  final class AddPromiseRequest extends
     }
     /**
      * <pre>
-     * The merge of `pr_url` is itself the word.
+     * The merge of `on_pr` is itself the word.
      * </pre>
      *
      * <code>bool ends_on_merge = 8 [json_name = "endsOnMerge"];</code>
@@ -1096,7 +1096,7 @@ public  final class AddPromiseRequest extends
     }
     /**
      * <pre>
-     * The merge of `pr_url` is itself the word.
+     * The merge of `on_pr` is itself the word.
      * </pre>
      *
      * <code>bool ends_on_merge = 8 [json_name = "endsOnMerge"];</code>
@@ -1131,7 +1131,7 @@ public  final class AddPromiseRequest extends
             "body_",
             "then_",
             "by_",
-            "prUrl_",
+            "onPr_",
             "endsOnMerge_",
           };
           java.lang.String info =
