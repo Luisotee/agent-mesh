@@ -114,13 +114,6 @@ func (d *Daemon) AddPromise(ctx context.Context, req *connect.Request[v1.AddProm
 			return err
 		}
 		out.Promise = p
-		otherSide := p.PromiserId
-		if p.WaiterId == self.Id {
-			otherSide = p.PromiserId
-		} else {
-			otherSide = p.WaiterId
-		}
-		_ = otherSide
 		// The other side is rung once, so a promise nobody made does not stand.
 		msg, err := tellTx(t, other, promiseRecordedLine(p, self))
 		if err != nil {
