@@ -19,7 +19,7 @@
 // prints nothing (nobody answered in time, no daemon) leaves the prompt on the screen.
 //
 // A compaction (`session.compacted`) loses the session's context without re-telling it who it is: the daemon's answer to
-// `mesh hook opencode compacted` is kept per session and added once to that session's next system prompt
+// `mesh hook opencode compacted` is kept per session and added to that session's system prompt
 // (`experimental.chat.system.transform`).
 //
 // Everything is best-effort and asynchronous: the hook is a child process this plugin never waits on (a synchronous
@@ -102,20 +102,29 @@ const beat = () => {
 }
 
 // A compaction takes the session's context away; the daemon's reminder (who the agent is, its task, its inbox) is
-// asked for here and added once to that session's next system prompt. The request that follows the compaction is the
+// asked for here and added to that session's system prompt. The request that follows the compaction is the
 // one that needs it, so the answer is a promise the transform hook waits on (the wait is I/O only: the event loop is
 // not blocked). Unlike report, this one is not fire-and-forget.
-const reminders = new Map() // sessionID → Promise of the text to add to that session's next system prompt
+// The reminder is in no message, so every request has to carry it: the whole text until the turn that first used it
+// ends, then only its first line (who the agent is, where its card and task are), which stays true when the task changes.
+const reminders = new Map() // sessionID → { text: Promise of what to add to that session's system prompt, used }
 
-const remind = (sessionID) => {
+const turnOver = (sessionID) => {
+  const r = reminders.get(sessionID)
+  if (r?.used) r.text = r.text.then((text) => text.split("\n")[0])
+}
+
+// event is "compacted", or "opened" for a conversation this process did not see before: the daemon answers that one only
+// for a conversation that was compacted.
+const remind = (sessionID, event) => {
   const meshState = process.env.AGENT_MESH_STATE
   const agent = process.env.AGENT_MESH_AGENT
-  if (!meshState || !agent || !sessionID || reminders.has(sessionID)) return
-  reminders.set(
-    sessionID,
-    new Promise((done) => {
+  if (!meshState || !agent || !sessionID) return
+  reminders.set(sessionID, {
+    used: false,
+    text: new Promise((done) => {
       try {
-        const child = spawn("mesh", ["hook", "opencode", "--state", meshState, "--agent", agent, "compacted"], {
+        const child = spawn("mesh", ["hook", "opencode", "--state", meshState, "--agent", agent, event], {
           windowsHide: true,
           stdio: ["pipe", "pipe", "ignore"],
         })
@@ -123,7 +132,7 @@ const remind = (sessionID) => {
         child.stdout.on("data", (d) => (out += d))
         child.stdout.on("error", () => {})
         child.stdin.on("error", () => {})
-        child.stdin.end(JSON.stringify({ event: "compacted", sessionID }))
+        child.stdin.end(JSON.stringify({ event, sessionID }))
         const timer = setTimeout(() => {
           try {
             child.kill()
@@ -142,7 +151,7 @@ const remind = (sessionID) => {
         done("")
       }
     }),
-  )
+  })
 }
 
 // The hook of a prompt is held as long as the daemon holds the prompt (adapter/opencode `PermissionTimeout`, a little
@@ -353,7 +362,7 @@ export const MeshPlugin = async (input) => {
     if (type === "session.idle" || type === "session.error" || (type === "session.status" && (props.status?.type ?? props.status) === "idle")) settled(sessionID)
     if (state(sessionID).child) return // a subagent's turn is not the agent's
     if (type === "session.compacted") {
-      remind(sessionID)
+      remind(sessionID, "compacted")
       return
     }
     const status = props.status
@@ -367,6 +376,7 @@ export const MeshPlugin = async (input) => {
       } else if (statusType === "idle") {
         if (s.failed || s.idleReported) return
         s.idleReported = true
+        turnOver(sessionID)
         report("idle", sessionID)
       }
       return
@@ -375,11 +385,13 @@ export const MeshPlugin = async (input) => {
       // The legacy twin of `session.status` idle: the same turn, reported once.
       if (s.failed || s.idleReported) return
       s.idleReported = true
+      turnOver(sessionID)
       report("idle", sessionID)
       return
     }
     if (type === "session.error") {
       s.failed = true
+      turnOver(sessionID)
       const err = props.error ?? {}
       const data = err.data ?? {}
       report("error", sessionID, {
@@ -392,15 +404,16 @@ export const MeshPlugin = async (input) => {
       })
     }
   },
-  // A compaction's reminder goes in once, at the session's next request (its own session only: a subagent's prompt is
-  // not the agent's). The fetch started at the compaction event, so this waits on it rather than on one starting now.
+  // The reminder of a compacted conversation, in its own session's requests only (a subagent's prompt is not the
+  // agent's). After a compaction its fetch started at the event, so this waits on it rather than on one starting now.
   "experimental.chat.system.transform": async (input, output) => {
     const sessionID = input?.sessionID
     if (!sessionID || state(sessionID).child) return
-    const answer = reminders.get(sessionID)
-    if (!answer) return
-    reminders.delete(sessionID)
-    const text = await answer
+    if (!reminders.has(sessionID)) remind(sessionID, "opened")
+    const reminder = reminders.get(sessionID)
+    if (!reminder) return
+    reminder.used = true
+    const text = await reminder.text
     if (text && Array.isArray(output?.system)) output.system.push(text)
   },
   "tool.execute.before": async (input) => {

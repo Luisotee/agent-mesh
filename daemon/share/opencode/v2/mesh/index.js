@@ -4,8 +4,8 @@
 //
 //  - A turn's start, its end and a failed one are reported to the daemon at once through `mesh hook opencode` (start,
 //    idle, error), from `session.execution.started|succeeded|interrupted|failed`. A child session's turn (a subagent) is never the agent's.
-//  - A compaction (`session.compaction.ended`) loses the session's context: the daemon's reminder is added once to the
-//    session's next system prompt.
+//  - A compaction (`session.compaction.ended`) loses the session's context: the daemon's reminder is added to the
+//    session's system prompt.
 //  - A stream's sign of life: a part that streams writes nothing to the database until it ends, so the daemon's stall
 //    check reads the mtime of `<state>/agents/<agent>/stream-beat`, touched here at most every 2 s.
 //  - A permission prompt (`permission.asked`) is handed to `mesh hook opencode permission-request`, which the daemon holds
@@ -75,17 +75,26 @@ const beat = () => {
 }
 
 // A compaction takes the session's context away without re-telling it who it is: the daemon's answer to
-// `mesh hook opencode compacted` is kept per session and added once to that session's next system prompt. The request
+// `mesh hook opencode compacted` is kept per session and added to that session's system prompt. The request
 // that follows the compaction is the one that needs it, so the answer is a promise the hook waits on.
-const reminders = new Map() // sessionID → Promise of the text to add to that session's next system prompt
+// The reminder is in no message, so every request has to carry it: the whole text until the turn that first used it
+// ends, then only its first line (who the agent is, where its card and task are), which stays true when the task changes.
+const reminders = new Map() // sessionID → { text: Promise of what to add to that session's system prompt, used }
 
-const remind = (sessionID) => {
-  if (!mine || !sessionID || reminders.has(sessionID)) return
-  reminders.set(
-    sessionID,
-    new Promise((done) => {
+const turnOver = (sessionID) => {
+  const r = reminders.get(sessionID)
+  if (r?.used) r.text = r.text.then((text) => text.split("\n")[0])
+}
+
+// event is "compacted", or "opened" for a conversation this process did not see before: the daemon answers that one only
+// for a conversation that was compacted.
+const remind = (sessionID, event) => {
+  if (!mine || !sessionID) return
+  reminders.set(sessionID, {
+    used: false,
+    text: new Promise((done) => {
       try {
-        const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, "compacted"], {
+        const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, event], {
           windowsHide: true,
           stdio: ["pipe", "pipe", "ignore"],
         })
@@ -93,7 +102,7 @@ const remind = (sessionID) => {
         child.stdout.on("data", (d) => (out += d))
         child.stdout.on("error", () => {})
         child.stdin.on("error", () => {})
-        child.stdin.end(JSON.stringify({ event: "compacted", sessionID }))
+        child.stdin.end(JSON.stringify({ event, sessionID }))
         const timer = setTimeout(() => {
           try {
             child.kill()
@@ -112,7 +121,7 @@ const remind = (sessionID) => {
         done("")
       }
     }),
-  )
+  })
 }
 
 // Held for as long as the daemon holds a prompt (adapter/opencode `PermissionTimeout`, a little over its longest wait).
@@ -495,6 +504,7 @@ export default {
       }
       const s = sess(sessionID)
       if (s.child) return
+      turnOver(sessionID)
       if (failedWith) {
         s.failed = true
         const e = failedWith
@@ -571,7 +581,7 @@ export default {
             if (!(await childOf(data.sessionID))) void ensureSessionAgent(data.sessionID)
             ended(data.sessionID, data.error ?? {})
           } else if (type === "session.compaction.ended") {
-            if (!(await childOf(data.sessionID))) remind(data.sessionID)
+            if (!(await childOf(data.sessionID))) remind(data.sessionID, "compacted")
           } else if (type === "permission.asked") {
             asked(data)
           } else if (type === "permission.replied") {
@@ -588,12 +598,14 @@ export default {
       }
     })().catch(() => {})
 
-    // A compaction's reminder goes in once, at the session's next request.
+    // The reminder of a compacted conversation, in its own session's requests only (a subagent's is not the agent's).
     await ctx.session.hook("context", async (e) => {
-      const answer = reminders.get(e?.sessionID)
-      if (!answer) return
-      reminders.delete(e.sessionID)
-      const text = await answer
+      if (!e?.sessionID || (await childOf(e.sessionID))) return
+      if (!reminders.has(e.sessionID)) remind(e.sessionID, "opened")
+      const reminder = reminders.get(e.sessionID)
+      if (!reminder) return
+      reminder.used = true
+      const text = await reminder.text
       if (text && Array.isArray(e?.system)) e.system.push({ type: "text", text })
     })
 

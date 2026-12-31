@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -17,8 +18,13 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
 	"github.com/Luisotee/agent-mesh/daemon/internal/say"
@@ -1099,30 +1105,67 @@ func splitLines(s string) []string {
 
 // ── agy ──
 
-// agyGuidanceFile is where an agy agent's guidance goes. agy adds no hook's output to its context (checked live on
-// 1.5.22: neither SessionStart's nor PreInvocation's, plain or JSON), but it reads every rules file of `.agent/rules/`
-// that says `trigger: always_on`, git-ignored too. So the text is written there, rewritten at each launch, and kept
-// out of git (WorktreeFile.GitExclude).
-const agyGuidanceFile = ".agent/rules/agent-mesh-guidance.md"
+// ruleGuidanceFiles is where the guidance of an agent goes whose CLI adds no session-start hook's output to its context
+// but reads every rules file of a folder of its worktree, a git-ignored one too: agy's `.agent/rules/` (with
+// `trigger: always_on`; checked live on 1.5.22) and Grok Build's `.grok/rules/` (`grok inspect` on 2.0.31 lists it). The
+// text is rewritten at each launch, kept out of git (WorktreeFile.GitExclude), and outlives a compaction.
+var ruleGuidanceFiles = map[string]string{
+	agy.Kind:    ".agent/rules/agent-mesh-guidance.md",
+	cursor.Kind: ".grok/rules/agent-mesh-guidance.md",
+}
 
-// agyGuidanceFiles is the rules file an agy agent's launch writes: only in a mesh worktree, never in the user's main
-// checkout (an agy agent there is pointed at `mesh guidance` instead, guidancePointer).
-func (d *Daemon) agyGuidanceFiles(ctx context.Context, a *v1.Agent) []*adapterv1.WorktreeFile {
-	if a.Kind != "agy" || !inMeshWorktree(a) {
+// ruleGuidance is the rules file such an agent's launch writes: only in a mesh worktree, never in the user's main
+// checkout (an agent there is pointed at `mesh guidance` instead, guidancePointer).
+func (d *Daemon) ruleGuidance(ctx context.Context, a *v1.Agent) []*adapterv1.WorktreeFile {
+	file := ruleGuidanceFiles[a.Kind]
+	if file == "" || !inMeshWorktree(a) {
 		return nil
 	}
-	text := ""
+	text := d.guidanceText(ctx, a)
+	if a.Kind == agy.Kind {
+		text = "---\ntrigger: always_on\n---\n\n" + text
+	}
+	return []*adapterv1.WorktreeFile{{Path: file, Mode: 0o600, GitExclude: true, Content: []byte(text + "\n")}}
+}
+
+// guidanceText is the guidance an agent may be told, for a file its CLI reads.
+func (d *Daemon) guidanceText(ctx context.Context, a *v1.Agent) string {
 	r := d.store.Read(ctx)
 	if who, err := d.agentGuidanceCaller(r, a, false); err == nil {
-		if out, err := d.guidanceFor(ctx, r, who, a.Worktree, "", false, nil); err == nil {
-			text = out.Text
+		if out, err := d.guidanceFor(ctx, r, who, a.Worktree, "", false, nil); err == nil && out.Text != "" {
+			return out.Text
 		}
 	}
-	if text == "" {
-		text = "(No guidance from the user for this session.)"
+	return "(No guidance from the user for this session.)"
+}
+
+// copilotInstructionsEnv names the folders Copilot reads instructions from besides the repo's.
+const copilotInstructionsEnv = "COPILOT_CUSTOM_INSTRUCTIONS_DIRS"
+
+// copilotInstructions writes a Copilot agent's own instructions file, in its state folder, and names that folder in the
+// launch's environment: the user's guidance and, for a mesh agent, who it is and where its task is. Copilot runs no hook of
+// ours, so this is all it has after a compaction. A fenced launch reads no instructions (`--no-custom-instructions`).
+func (d *Daemon) copilotInstructions(ctx context.Context, a *v1.Agent, env map[string]string) error {
+	if a.Kind != copilot.Kind || adapter.Fenced(a.Role) {
+		return nil
 	}
-	return []*adapterv1.WorktreeFile{{Path: agyGuidanceFile, Mode: 0o600, GitExclude: true,
-		Content: []byte("---\ntrigger: always_on\n---\n\n" + text + "\n")}}
+	text := d.guidanceText(ctx, a)
+	if !a.Plain {
+		who, _, _ := strings.Cut(d.reminderText(ctx, a, "standing"), "\n")
+		text = who + "\n\n" + text
+	}
+	dir := filepath.Join(d.paths.Agent(a.Id), "instructions")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := fsutil.WriteAtomic(filepath.Join(dir, "AGENTS.md"), []byte(text+"\n"), 0o600); err != nil {
+		return err
+	}
+	if own := env[copilotInstructionsEnv]; own != "" {
+		dir = own + "," + dir
+	}
+	env[copilotInstructionsEnv] = dir
+	return nil
 }
 
 // inMeshWorktree reports whether an agent works in a linked worktree (a mesh worker's own), not a main checkout.
@@ -1134,10 +1177,12 @@ func inMeshWorktree(a *v1.Agent) bool {
 	return main != "" && filepath.Clean(main) != filepath.Clean(a.Worktree)
 }
 
-// guidancePointer is the first doorbell's line for an agent whose CLI got no guidance in its context: an agy agent in
-// a main checkout, where no rules file is written.
+// guidancePointer is the first doorbell's line for an agent whose CLI got no guidance in its context: an agy or Grok Build
+// agent in a main checkout, where no rules file is written, and a fenced Copilot one, which reads no instructions.
 func guidancePointer(a *v1.Agent) string {
-	if a.Kind != "agy" || inMeshWorktree(a) {
+	noRulesFile := ruleGuidanceFiles[a.Kind] != "" && !inMeshWorktree(a)
+	noInstructions := a.Kind == copilot.Kind && adapter.Fenced(a.Role)
+	if !noRulesFile && !noInstructions {
 		return ""
 	}
 	return " The user's guidance (their preferences, and this project's notes if you may be told them) is not in your context here: read it once with `mesh guidance`."

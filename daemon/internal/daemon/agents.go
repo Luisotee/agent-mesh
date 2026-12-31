@@ -1207,18 +1207,8 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	if out.Deny = deny; deny != "" {
 		return out, nil
 	}
-	if src := reminderSource(a, dec.Msg.Events); src != "" {
-		// What the session that started again needs to know (compact, clear, resume): the hook prints it.
-		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
-			out.Context = hookText(d.reminderText(ctx, cur, src))
-		}
-	} else if a.Kind == opencode.Kind && req.EventName == "compacted" {
-		// OpenCode's own compaction does not re-tell the agent who it is (Claude's SessionStart does): the plugin adds
-		// what the hook prints to the session's next system prompt.
-		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
-			out.Context = hookText(d.reminderText(ctx, cur, "compact"))
-		}
-	}
+	// What a session that was compacted or started again needs to know (reminder.go): the hook prints it.
+	out.Context = hookText(d.reminderInHook(ctx, a, req, dec.Msg.Events, fired.AsTime()))
 	if out.Context == "" && turnStarted && rewindNoteInHook(a.Kind) && d.now().Sub(fired.AsTime()) < 10*time.Second { // a spooled hook's reply is read by no one
 		out.Context = d.takeRewindNote(ctx, a.Id)
 	}
@@ -2586,13 +2576,16 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 	if err := fsutil.WriteAtomic(d.paths.AgentToken(a.Id), []byte(token+"\n"), 0o600); err != nil {
 		return "", err
 	}
+	if err := d.copilotInstructions(ctx, a, plan.Env); err != nil {
+		return "", err
+	}
 	// A fenced agent's worktree has the PR head's config that runs code set aside before the files are written, a
 	// worker's has it back (it was a reviewer's before): never in the main checkout, which is the user's own. A peer's
 	// checkout is fenced the same way with a record of the checkout's, as its askers share it (peer_fences.go).
-	// An agy agent's guidance and daemon-plugin skills are written in its mesh worktree (agyGuidanceFiles,
+	// An agy or Grok Build agent's guidance and an agy one's daemon-plugin skills are written in its mesh worktree (ruleGuidance,
 	// agySkillFiles), after applyReadOnlyFences so fencing quarantines PR-head rules/skills first and never serializes
 	// daemon files into ro-fences.json.
-	files := append(append([]*adapterv1.WorktreeFile{}, plan.WorktreeFiles...), d.agyGuidanceFiles(ctx, a)...)
+	files := append(append([]*adapterv1.WorktreeFile{}, plan.WorktreeFiles...), d.ruleGuidance(ctx, a)...)
 	if peerFenced(a) {
 		if err := d.fencePeerLaunch(ctx, a, plan.WorktreeFiles, files); err != nil {
 			return "", err // a fenced agent never starts unfenced

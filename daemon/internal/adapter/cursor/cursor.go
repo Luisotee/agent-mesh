@@ -40,7 +40,7 @@ var VerifiedVersions = []string{"2.0.21"}
 const HookTimeout = 10
 
 // hookEvents are the Grok hook names the mesh registers, with the mesh event each reports (its DecodeHook).
-var hookEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "Stop", "StopFailure", "PreCompact", "SessionEnd"}
+var hookEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "Stop", "StopFailure", "PreCompact", "PostCompact", "SessionEnd"}
 
 // permissionEvent reports whether a hook event answers a permission prompt: PreToolUse is held for the parent
 // or user and failClosed, so a hook that crashes or times out blocks the action instead of letting it through
@@ -48,22 +48,6 @@ var hookEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "Pos
 // failClosed is the backstop for a hook that never runs.
 func permissionEvent(ev string) bool {
 	return ev == "PreToolUse"
-}
-
-// GuidanceTimeout bounds a guidance hook, as Claude's.
-const GuidanceTimeout = 15
-
-func guidanceCmd(hookArgv []string) string {
-	if len(hookArgv) == 0 {
-		return ""
-	}
-	argv := []string{hookArgv[0], "guidance-hook", Kind}
-	for i, a := range hookArgv {
-		if a == "--state" && i+1 < len(hookArgv) {
-			argv = append(argv, "--state", hookArgv[i+1])
-		}
-	}
-	return adapter.CommandLine(argv...)
 }
 
 type hookCommand struct {
@@ -79,8 +63,8 @@ type hookGroup struct {
 }
 
 // HooksJSON is the `.grok/hooks/agent-mesh.json` a launch writes, in grok's Claude-shaped schema: every event
-// runs the mesh hook, and SessionStart also runs the guidance hook, putting the user's guidance into the
-// session's context. The old `.cursor/hooks.json` is not written any more, so grok's compatibility reader
+// runs the mesh hook. The user's guidance is no hook's: grok gives a SessionStart hook's output to no one, so the daemon
+// writes it as a rules file (`.grok/rules/`). The old `.cursor/hooks.json` is not written any more, so grok's compatibility reader
 // cannot fire the same hooks twice. A deny-edits launch's PreToolUse also carries --deny-publish, so the
 // hook itself refuses publishing shell commands (shellmatch unwraps env/sh -c, which grok's prefix deny
 // rules alone would miss), as Claude's and agy's PreToolUse hooks do.
@@ -98,11 +82,6 @@ func HooksJSON(hookArgv []string, denyPublish bool) ([]byte, error) {
 			hc.FailClosed = true
 		}
 		group := hookGroup{Hooks: []hookCommand{hc}}
-		if ev == "SessionStart" {
-			if g := guidanceCmd(hookArgv); g != "" {
-				group.Hooks = append(group.Hooks, hookCommand{Type: "command", Command: g, Timeout: GuidanceTimeout})
-			}
-		}
 		hooks[ev] = []any{group}
 	}
 	b, err := json.MarshalIndent(map[string]any{"hooks": hooks}, "", "  ")
@@ -544,6 +523,9 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 		}
 	case "PreCompact", "pre_compact":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Compacting{Compacting: &adapterv1.Compacting{}}})
+	case "PostCompact", "post_compact": // grok fires no SessionStart after a compaction
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_SessionStarted{SessionStarted: &adapterv1.SessionStarted{
+			SessionId: p.id(), Source: "compact"}}})
 	case "SessionEnd", "session_end":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_SessionEnded{SessionEnded: &adapterv1.SessionEnded{Reason: p.Reason}}})
 	}

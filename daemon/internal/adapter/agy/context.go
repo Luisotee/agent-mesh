@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -116,11 +115,7 @@ func conversationFile(env map[string]string, session string) string {
 // conversationTokens is a conversation's context size: the prompt of its last model call since its last
 // compaction. False when the file is missing or reads otherwise.
 func conversationTokens(path string) (int64, bool) {
-	if _, err := os.Stat(path); err != nil {
-		return 0, false
-	}
-	uri := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.Clean(path))
-	db, err := sql.Open("sqlite", "file:"+uri+"?mode=ro&_pragma=busy_timeout(2000)")
+	db, err := openConversation(path)
 	if err != nil {
 		return 0, false
 	}
@@ -173,6 +168,23 @@ func conversationTokens(path string) (int64, bool) {
 		}
 	}
 	return 0, false
+}
+
+// LastCompaction is the step index of a conversation's newest finished compaction (a `/compact`, or agy's own), 0 when it
+// has none. False when the file can't be read.
+func LastCompaction(env map[string]string, session string) (int64, bool) {
+	path := conversationFile(env, session)
+	if path == "" {
+		return 0, false
+	}
+	db, err := openConversation(path)
+	if err != nil {
+		return 0, false
+	}
+	defer db.Close()
+	var idx int64
+	err = db.QueryRow(`SELECT COALESCE(MAX(idx), 0) FROM steps WHERE step_type = ? AND status = ?`, compactionStep, stepDone).Scan(&idx)
+	return idx, err == nil
 }
 
 // MeasureContext reads a conversation's size. Cold is whether the file (or its WAL) was last written more than
