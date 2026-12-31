@@ -72,7 +72,7 @@ func (d *Daemon) upkeepLine(ctx context.Context, r store.Reader, dir, place stri
 		if now.Sub(said.Missing) < upkeepEvery {
 			return ""
 		}
-		what = "This repo has no AGENTS.md, so some agents find no rules here"
+		what = filepath.Base(top) + " has no AGENTS.md, so some agents find no rules there"
 		said.Missing = now
 	} else {
 		n := rulesBehind(ctx, top, base, said, now)
@@ -83,7 +83,7 @@ func (d *Daemon) upkeepLine(ctx context.Context, r store.Reader, dir, place stri
 		if err != nil {
 			return ""
 		}
-		what = fmt.Sprintf("%d commits have landed since this repo's rules files were last looked at", n)
+		what = fmt.Sprintf("%d commits have landed in %s since its rules files were last looked at", n, filepath.Base(top))
 		said.Looked, said.Head = now, head
 	}
 	works, shared := d.whoseRepo(ctx, top, base)
