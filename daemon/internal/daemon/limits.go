@@ -303,7 +303,7 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	if err := tx.PutAssumedModelLimit(a.Kind, a.Account, model, until, assumed); err != nil {
 		return err
 	}
-	// Grok Build's limit names no reset: when its weekly pool reads spent, the hold runs to the pool's reset. A fresh
+	// Grok Build's limit names no reset: when its pool reads spent, the hold runs to the pool's reset. A fresh
 	// reading is taken once the write has committed (a subprocess, never under the writer lock).
 	if a.Kind == cursor.Kind && rl.ResetAt == nil && rl.ResetIn == "" {
 		account := a.Account

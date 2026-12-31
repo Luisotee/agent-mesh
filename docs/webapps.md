@@ -116,7 +116,7 @@ researcher, a round gives the app no slot, and a single reviewer's first look ge
 |---|---|---|---|
 | Gemini (AI Pro/Ultra) | Yes: its own compute-based limit ("refreshes every 5 hours until you reach your weekly limit"); Antigravity is a separate row of the plan | Shipped (`daemon/share/webapps/gemini.md`) | Bars bypassing protective measures and scraping others' content; no clause on a user-driven browser |
 | ChatGPT (Plus/Pro) | No: chat and Codex share one allowance | Later, for Deep Research only | Bars automatically extracting output |
-| Grok | No: chat and Grok Build share one weekly pool | No | Terms unreadable (403) |
+| Grok | No: chat and Grok Build share one pool (weekly or monthly by plan) | No | Terms unreadable (403) |
 | Perplexity Pro | Yes (no CLI), no published numbers | No | Bans bots and scripts outright |
 
 Gemini features the courier knows: Deep Research (a plan to confirm, about 25 to 40 minutes, a cited report in Canvas with its charts saved as PNG files; export

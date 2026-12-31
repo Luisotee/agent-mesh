@@ -91,7 +91,7 @@ class AccountUsageView(
     val holds: List<HoldRow>,
 )
 
-/** One window of a CLI's meter the host sends as `CliUsageWindow` (Codex's windows, Grok Build's weekly pool). */
+/** One window of a CLI's meter the host sends as `CliUsageWindow` (Codex's windows, Grok Build's weekly or monthly pool). */
 class CliWindowView(
     val cli: String,
     val plan: String,
@@ -382,7 +382,7 @@ private fun sectionsOf(
     if (agy.isNotEmpty()) sections.add(QuotaSection("agy", if (suffix.isEmpty()) "agy" /* lang:ok: a CLI name */ else t("Antigravity ({account})", "account" to suffix), agy, account, gaps("agy", account, agy)))
     val go = goReadings.map { w -> QuotaLine(w.label, t("Go {label}", "label" to w.label), w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace, short = w.label) }
     if (go.isNotEmpty()) sections.add(QuotaSection("go", if (suffix.isEmpty()) "OpenCode Go" /* lang:ok: a product name */ else t("OpenCode Go ({account})", "account" to suffix), go, account, gaps("opencode", account, go)))
-    // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column of the bar).
+    // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column, a monthly one the month column, of the bar).
     for (cli in cliReadings.map { it.cli }.distinct()) {
         val name = when (cli) { "codex" -> "Codex" /* lang:ok: a CLI name */; "cursor" -> "Grok Build" /* lang:ok: a CLI name */; else -> cli }
         val lines = cliReadings.filter { it.cli == cli }.map {

@@ -8428,7 +8428,7 @@ export type GetUsageResponse = Message<"agentmesh.v1.GetUsageResponse"> & {
   accounts: AccountUsage[];
 
   /**
-   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's pool), the default
    * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
    *
    * @generated from field: repeated agentmesh.v1.CliUsageWindow cli_windows = 20;
@@ -8571,7 +8571,7 @@ export const OneShotUsageSchema: GenMessage<OneShotUsage> = /*@__PURE__*/
 
 /**
  * CliUsageWindow is one window of a CLI's meter that has no field of its own (Codex's five-hour and weekly windows,
- * Grok Build's weekly pool).
+ * Grok Build's weekly or monthly pool).
  *
  * @generated from message agentmesh.v1.CliUsageWindow
  */
@@ -8591,7 +8591,7 @@ export type CliUsageWindow = Message<"agentmesh.v1.CliUsageWindow"> & {
   plan: string;
 
   /**
-   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex's month is a person's spend limit; Grok Build's pool is "week" or "month" by plan).
    *
    * @generated from field: string label = 3;
    */
@@ -8613,7 +8613,7 @@ export type CliUsageWindow = Message<"agentmesh.v1.CliUsageWindow"> & {
   weekly: boolean;
 
   /**
-   * The window's reserve (quota_stop / quota_stop_weekly), and the account it belongs to ("" the default login).
+   * The window's reserve (quota_stop / quota_stop_weekly / quota_stop_monthly), and the account it belongs to ("" the default login).
    *
    * @generated from field: double reserve = 7;
    */

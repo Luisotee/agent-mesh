@@ -103,7 +103,7 @@ export interface AccountUsageView {
   holds: HoldRow[]
 }
 
-/** One window of a CLI's meter the host sends as `CliUsageWindow` (Codex's windows, Grok Build's weekly pool). */
+/** One window of a CLI's meter the host sends as `CliUsageWindow` (Codex's windows, Grok Build's weekly or monthly pool). */
 export interface CliWindowView {
   cli: string
   plan: string
@@ -402,7 +402,7 @@ function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliW
   if (agy.length > 0) sections.push({ vendor: 'gemini', name: accountName ? t('Antigravity ({account})', { account: accountName }) : en('agy'), account, lines: agy, gaps: gaps('agy', account) })
   const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: t('OpenCode Go {label}', { label: w.label }), used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: '' }))
   if (go.length > 0) sections.push({ vendor: 'opencode', name: accountName ? t('OpenCode Go ({account})', { account: accountName }) : en('OpenCode Go'), account, lines: go, gaps: gaps('opencode', account) })
-  // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column of the bar).
+  // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column, a monthly one the month column, of the bar).
   for (const cli of [...new Set(v.cliWindows.map((w) => w.cli))]) {
     // lang:ok: CLI names
     const name = cli === 'codex' ? 'Codex' : cli === 'cursor' ? 'Grok Build' : cli

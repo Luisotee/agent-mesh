@@ -13,18 +13,55 @@ import (
 )
 
 // Grok Build quota (verified live on 2.0.21, 2026-12-18): `grok usage --json` prints
-// {"status":"ok","plan":"Free","usedPercent":0.0,"resetsAt":"2026-12-29T23:37:02Z",...} — one weekly pool
-// shared across the Grok apps and Grok Build, sized by the X Subscription tier. Every failure (no binary, signed
-// out, unparseable output) is a nil reading, never a guessed number: hand-set holds cover those hosts.
+// {"status":"ok","plan":"Free","period":null,"usedPercent":74.0,"resetsAt":"2027-01-29T23:37:02Z",...} — one pool
+// shared across the Grok apps and Grok Build, sized by the X Subscription tier. The pool runs weekly or monthly
+// by plan (grok's docs: `period` is "weekly" or "monthly", null when grok doesn't know it; the Free plan's resets
+// land a month apart — 2026-12-29, then 2027-01-29 — so Free is monthly, and the docs' Pro example is weekly).
+// Every failure (no binary, signed out, unparseable output) is a nil reading, never a guessed number: hand-set
+// holds cover those hosts.
 
 type grokRateReading struct {
 	plan         string
 	used         float64
 	resets       time.Time
 	at           time.Time
+	period       string // the usage JSON's period as sent ("weekly"/"monthly", "" when null or absent)
+	window       string // the pool's window: usageWindowWeek or usageWindowMonth, resolved by grokWindowOf
 	payAsYouGo   string // the usage JSON's payAsYouGo.mode ("disabled" on the Free plan, checked live)
 	prepaidKnown bool   // a reading was taken at all (payAsYouGo present in it, even when disabled)
 }
+
+// grokWindowOf resolves a reading's pool window (usageWindowWeek or usageWindowMonth). The meter's own `period`
+// wins. Without it: a reset more than a week (and a day's slack for a skewed clock) ahead cannot be a weekly
+// window (one resets within seven days of any reading in it), so the pool is monthly; a reading of the same
+// reset that was itself taken more than that before it (or was already resolved monthly) is the same monthly
+// window near its end, never a weekly one; the Free plan is monthly (live evidence above). What remains reads
+// weekly, the docs' paid-plan shape.
+func grokWindowOf(r, prev *grokRateReading) string {
+	switch strings.ToLower(strings.TrimSpace(r.period)) {
+	case usageWindowMonth, "monthly":
+		return usageWindowMonth
+	case usageWindowWeek, "weekly":
+		return usageWindowWeek
+	}
+	farOff := func(from, resets time.Time) bool {
+		return !resets.IsZero() && resets.Sub(from) > weeklyWindow+24*time.Hour
+	}
+	if farOff(r.at, r.resets) {
+		return usageWindowMonth
+	}
+	if prev != nil && !prev.resets.IsZero() && prev.resets.Equal(r.resets) &&
+		(prev.window == usageWindowMonth || farOff(prev.at, prev.resets)) {
+		return usageWindowMonth
+	}
+	if strings.EqualFold(strings.TrimSpace(r.plan), "Free") {
+		return usageWindowMonth
+	}
+	return usageWindowWeek
+}
+
+// monthlyPool reports whether the reading's pool is the monthly one.
+func (r *grokRateReading) monthlyPool() bool { return r.window == usageWindowMonth }
 
 // fetchGrokRateLimits runs `grok usage --json` once and parses it.
 func (d *Daemon) fetchGrokRateLimits(ctx context.Context, env map[string]string) *grokRateReading {
@@ -54,6 +91,7 @@ func (d *Daemon) fetchGrokRateLimits(ctx context.Context, env map[string]string)
 	var res struct {
 		Status      string  `json:"status"`
 		Plan        string  `json:"plan"`
+		Period      *string `json:"period"`
 		UsedPercent float64 `json:"usedPercent"`
 		ResetsAt    string  `json:"resetsAt"`
 		PayAsYouGo  *struct {
@@ -64,6 +102,9 @@ func (d *Daemon) fetchGrokRateLimits(ctx context.Context, env map[string]string)
 		return nil
 	}
 	r := &grokRateReading{plan: res.Plan, used: res.UsedPercent, at: d.now()}
+	if res.Period != nil {
+		r.period = *res.Period
+	}
 	if res.PayAsYouGo != nil {
 		r.payAsYouGo, r.prepaidKnown = res.PayAsYouGo.Mode, true
 	}
@@ -102,6 +143,9 @@ func (d *Daemon) grokRateLimits(ctx context.Context, account string, force bool)
 		env[k] = v // an added account's own GROK_HOME, as its launches use
 	}
 	r := d.fetchGrokRateLimits(ctx, env)
+	if r != nil {
+		r.window = grokWindowOf(r, cached)
+	}
 	d.rt.usage.mu.Lock()
 	if r != nil {
 		d.rt.usage.grokRates[account] = r
@@ -150,9 +194,12 @@ type grokReserveHit struct {
 	line   float64
 	plan   string
 	resets string
+	window string // usageWindowWeek or usageWindowMonth: the pool this reading resolved to
+	key    string // the setting the line came from, for a message (quota_stop_weekly / quota_stop_monthly)
 }
 
-// grokAtReserve reports the weekly pool at or past its reserve line.
+// grokAtReserve reports the pool at or past its reserve line: the weekly line for a weekly pool, the monthly
+// one for a monthly pool.
 func (d *Daemon) grokAtReserve(ctx context.Context, account string, lim reserveLimits, reviewer bool, allowLive bool) *grokReserveHit {
 	if lim.off() {
 		return nil
@@ -166,18 +213,22 @@ func (d *Daemon) grokAtReserve(ctx context.Context, account string, lim reserveL
 	if r == nil || codexWindowStale(r.resets, d.now()) {
 		return nil // no reading, or a past-reset one: its usedPercent is history, not a hold
 	}
-	line, _, held := lim.held(r.used, true, reviewer)
+	window := r.window
+	if window == "" {
+		window = usageWindowWeek // a reading from before window resolution existed (same process): read weekly, as before
+	}
+	line, _, held := lim.heldLabel(r.used, window, reviewer)
 	if !held {
 		return nil
 	}
-	hit := &grokReserveHit{used: r.used, line: line, plan: r.plan}
+	hit := &grokReserveHit{used: r.used, line: line, plan: r.plan, window: window, key: stopKeyLabel(window)}
 	if !r.resets.IsZero() {
 		hit.resets = r.resets.UTC().Format(time.RFC3339)
 	}
 	return hit
 }
 
-// holdGrokToPoolReset extends a Grok Build limit's hold to the weekly pool's reset when a fresh reading shows the pool
+// holdGrokToPoolReset extends a Grok Build limit's hold to the pool's reset when a fresh reading shows the pool
 // spent. Grok's limit error names no reset, and the Free plan also stops below a full pool (2.0.25 refused at 51.5%),
 // so a pool with room left keeps the `limits.hold` hold noteLimit wrote. Runs in the background: it shells out.
 func (d *Daemon) holdGrokToPoolReset(account, model string) {

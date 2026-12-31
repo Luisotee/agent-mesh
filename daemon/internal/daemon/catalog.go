@@ -224,7 +224,7 @@ type poolWindow struct {
 	used   float64
 	resets time.Time
 	window time.Duration
-	weekly bool
+	long   bool // the long window (a week, or a month where the meter has one), never the short one
 	at     time.Time
 }
 
@@ -249,7 +249,7 @@ func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model, a
 				continue
 			}
 			weekly := w.Key != "rolling"
-			out = append(out, poolWindow{used: w.Percent, resets: w.ResetsAt, window: goPoolLength(w.Key, weekly), weekly: weekly, at: meter.FetchedAt})
+			out = append(out, poolWindow{used: w.Percent, resets: w.ResetsAt, window: goPoolLength(w.Key, weekly), long: weekly, at: meter.FetchedAt})
 		}
 	case kind == "claude":
 		snap := d.claudeUsage(ctx, account, false, false)
@@ -266,7 +266,7 @@ func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model, a
 				continue
 			}
 			weekly := key != "five_hour"
-			out = append(out, poolWindow{used: w.Used, resets: rt, window: windowOf(weekly), weekly: weekly, at: at})
+			out = append(out, poolWindow{used: w.Used, resets: rt, window: windowOf(weekly), long: weekly, at: at})
 		}
 	case kind == codex.Kind:
 		if rd := d.codexRateLimitsCached(account); rd != nil {
@@ -274,13 +274,18 @@ func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model, a
 				if codexWindowStale(w.resets, now) {
 					continue
 				}
-				out = append(out, poolWindow{used: w.used, resets: w.resets, window: windowOf(w.weekly), weekly: w.weekly, at: rd.at})
+				out = append(out, poolWindow{used: w.used, resets: w.resets, window: windowOf(w.weekly), long: w.weekly, at: rd.at})
 			}
 		}
 	case kind == cursor.Kind:
-		// Grok Build's one weekly pool for its own models.
+		// Grok Build's one pool for its own models, weekly or monthly by plan (its resolved window):
+		// the length the discount reads is the pool's own, a month on a monthly pool.
 		if rd := d.grokRateLimitsCached(account); rd != nil && !rd.resets.IsZero() && rd.resets.After(now) {
-			out = append(out, poolWindow{used: rd.used, resets: rd.resets, window: windowOf(true), weekly: true, at: rd.at})
+			length := weeklyWindow
+			if rd.monthlyPool() {
+				length = monthlyWindow
+			}
+			out = append(out, poolWindow{used: rd.used, resets: rd.resets, window: length, long: true, at: rd.at})
 		}
 	case kind == "agy":
 		rows, at := d.cachedAgyUsageRows(account, now)
@@ -293,7 +298,7 @@ func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model, a
 			if !ok {
 				continue
 			}
-			out = append(out, poolWindow{used: float64(100 - row.Left), resets: rt, window: windowOf(row.Weekly()), weekly: row.Weekly(), at: at})
+			out = append(out, poolWindow{used: float64(100 - row.Left), resets: rt, window: windowOf(row.Weekly()), long: row.Weekly(), at: at})
 		}
 	}
 	return out
