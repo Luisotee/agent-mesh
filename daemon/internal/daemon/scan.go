@@ -16,6 +16,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 )
 
 // The scan is how the setup agent reads one of the user's own notes without the notes' secrets entering its
@@ -230,12 +231,14 @@ func scanText(id, text string) (string, []string, []*v1.ScanCandidate) {
 // ScanKnowledgeFile reads one of the user's files for the knowledge store, without its secrets.
 func (d *Daemon) ScanKnowledgeFile(ctx context.Context, req *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error) {
 	actor := auth.ActorFrom(ctx)
+	var lead *v1.Agent
 	if actor != nil && IsAgent(actor.Class) {
 		// The text is the user's own notes: only the setup agent or a lead they trust, and only on a model that may be told of them; it then
 		// holds what the file said, so it stays off free models.
 		if !d.setupMaySeePrivate(ctx, actor) {
 			// So may a lead the user trusts: it reads the file itself anyway, and here without its secrets.
-			if _, err := d.requireTrust(ctx, byTrust); err != nil {
+			var err error
+			if lead, err = d.requireTrust(ctx, byTrust); err != nil {
 				return nil, err
 			}
 		}
@@ -272,6 +275,9 @@ func (d *Daemon) ScanKnowledgeFile(ctx context.Context, req *connect.Request[v1.
 	id := ids.New("scan", 6)
 	text, values, cands := scanText(id, strings.ToValidUTF8(string(buf[:n]), "�"))
 	d.scans.put(id, values, d.now())
+	if lead != nil {
+		d.tellTrust(ctx, lead, say.Say("{agent} read {file} for your knowledge store, with likely secrets hidden", lead.Name, p), say.Say("Reading changed nothing. What it stores from it is listed on its own."), false)
+	}
 	return connect.NewResponse(&v1.ScanKnowledgeFileResponse{ScanId: id, Text: text, Candidates: cands, Truncated: truncated}), nil
 }
 

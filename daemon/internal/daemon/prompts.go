@@ -204,7 +204,7 @@ func (d *Daemon) promptHold(a *v1.Agent) string {
 
 // ListPrompts lists an agent's queued prompts, oldest first, each with what it waits for.
 func (d *Daemon) ListPrompts(ctx context.Context, req *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error) {
-	if err := d.requireTrustedRoot(ctx); err != nil {
+	if err := d.requireSpokenRoot(ctx); err != nil {
 		return nil, err
 	}
 	r := d.store.Read(ctx)

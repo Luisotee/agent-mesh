@@ -495,7 +495,7 @@ func (d *Daemon) conversationUnavailable(ctx context.Context, a *v1.Agent) strin
 
 // PreviewRewind says what going back to before a prompt would change, writing nothing to the agent's folder.
 func (d *Daemon) PreviewRewind(ctx context.Context, req *connect.Request[v1.PreviewRewindRequest]) (*connect.Response[v1.PreviewRewindResponse], error) {
-	if err := d.requireTrustedRoot(ctx); err != nil {
+	if err := d.requireSpokenRoot(ctx); err != nil {
 		return nil, err
 	}
 	r := d.store.Read(ctx)
@@ -547,7 +547,7 @@ func (d *Daemon) PreviewRewind(ctx context.Context, req *connect.Request[v1.Prev
 
 // ListRewinds is the times an agent was taken back, oldest first.
 func (d *Daemon) ListRewinds(ctx context.Context, req *connect.Request[v1.ListRewindsRequest]) (*connect.Response[v1.ListRewindsResponse], error) {
-	if err := d.requireTrustedRoot(ctx); err != nil {
+	if err := d.requireSpokenRoot(ctx); err != nil {
 		return nil, err
 	}
 	r := d.store.Read(ctx)

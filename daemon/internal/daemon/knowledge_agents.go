@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
 	"github.com/Luisotee/agent-mesh/daemon/internal/say"
@@ -399,7 +399,7 @@ func versionByAgent(entry string, data []byte) bool {
 func (d *Daemon) RevertKnowledge(ctx context.Context, req *connect.Request[v1.RevertKnowledgeRequest]) (*connect.Response[v1.RevertKnowledgeResponse], error) {
 	m := req.Msg
 	r := d.store.Read(ctx)
-	if !d.isTrustedRootR(r, ctx) {
+	if _, ok := d.spokenLeadR(r, auth.ActorFrom(ctx)); !ok {
 		if _, err := d.knowledgeCaller(ctx, r, true); err != nil { // the user's or a lead's, never another agent's
 			return nil, err
 		}
@@ -447,9 +447,11 @@ func (d *Daemon) RevertKnowledge(ctx context.Context, req *connect.Request[v1.Re
 		if row == nil {
 			return notFound("no version %d of %s %q (the log keeps the newest %d and the user's last)", m.Version, entry, name, knowledgeLogMax-1)
 		}
-		newest := slices.MaxFunc(rows, func(a, b store.KnowledgeVersionRow) int { return cmp.Compare(a.Version, b.Version) })
-		if by.Agent && !versionByAgent(entry, newest.Data) {
-			return denied("the user made the latest change of %s %q: a lead undoes only an agent's change", entry, name)
+		// A lead undoes only agents' changes: one of the user's among those it would take back stops it.
+		if by.Agent && slices.ContainsFunc(rows, func(v store.KnowledgeVersionRow) bool {
+			return v.Version > m.Version && !versionByAgent(entry, v.Data)
+		}) {
+			return denied("the user changed %s %q after version %d: a lead undoes only agents' changes", entry, name, m.Version)
 		}
 		by.By += fmt.Sprintf(", revert to #%d", m.Version)
 		switch entry {

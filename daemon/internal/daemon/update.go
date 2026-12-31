@@ -45,7 +45,7 @@ func (d *Daemon) UpdateDaemon(ctx context.Context, req *connect.Request[v1.Updat
 	if actor == nil {
 		return nil, denied("only a device, or a run's lead, may update the daemon")
 	}
-	if err := d.requireTrustedRoot(ctx); err != nil {
+	if err := d.requireSpokenRoot(ctx); err != nil {
 		return nil, err
 	}
 	var lead *v1.Agent
