@@ -23,7 +23,7 @@ import (
 // copilot take the folders and read the rules the generated file names; OpenCode has no such flag and gets the file only.
 
 // ruleFiles are the files of a repo an agent reads as its rules, in the order the generated file lists them.
-var ruleFiles = []string{"CLAUDE.md", "AGENTS.md", "GEMINI.md", ".claude/rules", ".claude/agents", ".claude/skills"}
+var ruleFiles = []string{"CLAUDE.md", "AGENTS.md", "GEMINI.md", ".claude/rules", ".claude/agents", ".claude/skills", ".agents/skills"}
 
 // groupMembers are the repos of a super project, as folders that exist.
 func (d *Daemon) groupMembers(r store.Reader, name string) ([]string, error) {
@@ -115,7 +115,9 @@ func groupRules(name string, members []string) string {
 			fmt.Fprintf(&b, "Rules: %s\n\n", strings.Join(found, ", "))
 		}
 	}
-	b.WriteString("Work in a member through its own path (run its commands from there), and make each repo's change on the branch the mesh registered for you (or a `-N` branch of it) or in a worktree of the member's own: a new branch checked out in a member's main checkout counts as the user's.\n")
+	b.WriteString("These are the user's own checkouts, and may be behind their origin: `git fetch` in a repo and read `git show origin/<branch>:<file>` before you rely on what a file says, its rules included. Never switch or update a checkout.\n\n" +
+		"A lead starts a worker in the repo a change belongs to (`mesh spawn --repo <path>`); a worker of the super project itself (`--group`) is for work that is in no single repo. " +
+		"One that has to change a repo all the same makes a worktree of it (`git -C <path> worktree add`), on a branch with the name this folder is on (`git branch --show-current` here), runs the repo's commands there, and links its pull request in its report.\n")
 	return b.String()
 }
 
@@ -167,6 +169,65 @@ func (d *Daemon) keepGroupDirs(old *v1.Agent, args []string) []string {
 			out = append(out, "--add-dir", dir)
 		}
 		i++
+	}
+	return out
+}
+
+// membersBehind says which members' checkouts lack commits of the default branch their origin had when last fetched, or
+// "". A group's agent reads the user's checkouts, however old, where a repo's own agent starts from that branch.
+func (d *Daemon) membersBehind(ctx context.Context, r store.Reader, dir string) string {
+	top := repoOfWorktree(ctx, dir)
+	if top == "" || !d.isGroupFolder(top) {
+		return ""
+	}
+	members, err := d.groupMembers(r, filepath.Base(top))
+	if err != nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, upkeepWait)
+	defer cancel()
+	var behind []string
+	for _, m := range members {
+		base := defaultBaseRO(ctx, m)
+		if n, ok := commitsPast(ctx, m, "HEAD", base); ok && n > 0 {
+			behind = append(behind, fmt.Sprintf("%s %d behind %s", filepath.Base(m), n, base))
+		}
+	}
+	if len(behind) == 0 {
+		return ""
+	}
+	return "The user's checkouts are old, as last fetched: " + strings.Join(behind, ", ") +
+		". What you were given of their rules is as old: fetch, and read `git show <branch>:<file>`, not the checkout."
+}
+
+// membersBehindFor is membersBehind for a session that begins in a super project: its lead's, or a plain agent's.
+func (d *Daemon) membersBehindFor(ctx context.Context, r store.Reader, who gcaller, dir string) string {
+	if who.agent == nil || who.agent.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+		return ""
+	}
+	return d.membersBehind(ctx, r, dir)
+}
+
+// groupWork is what `mesh check` says of a worker of a super project's own folder: its commits are in the members, on the
+// branch of its name there.
+func (d *Daemon) groupWork(ctx context.Context, r store.Reader, a *v1.Agent) []string {
+	out := []string{"it works in the super project " + filepath.Base(a.Repo) + ", so its commits are in the repos of it:"}
+	members, err := d.groupMembers(r, filepath.Base(a.Repo))
+	if err != nil {
+		return append(out, "  they can't be read: "+err.Error())
+	}
+	for _, m := range members {
+		tip, err := gitRO(ctx, m, "rev-parse", "--verify", "-q", "refs/heads/"+a.Branch)
+		if err != nil {
+			continue
+		}
+		base := defaultBaseRO(ctx, m)
+		if n, ok := commitsPast(ctx, m, base, tip); ok {
+			out = append(out, fmt.Sprintf("  %s: branch %s, %d commits past %s", m, a.Branch, n, base))
+		}
+	}
+	if len(out) == 1 {
+		out = append(out, "  none has a branch "+a.Branch+": look in its report for the branch or pull request it used")
 	}
 	return out
 }

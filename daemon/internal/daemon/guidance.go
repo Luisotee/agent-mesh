@@ -332,7 +332,14 @@ func (d *Daemon) resolveScope(ctx context.Context, r store.Reader, who gcaller, 
 	if err := checkScope(scope); err != nil {
 		return "", err
 	}
-	if who.agent != nil && scope != guidanceAll && !isTopic(scope) && !slices.Contains(d.guidanceScopes(ctx, r, agentDir(who.agent)), scope) {
+	if who.agent != nil && scope != guidanceAll && !isTopic(scope) {
+		may := d.guidanceScopes(ctx, r, agentDir(who.agent))
+		if slices.Contains(may, scope) {
+			return scope, nil
+		}
+		if d.isGroupFolder(repoOfWorktree(ctx, agentDir(who.agent))) {
+			return "", denied("you work in a super project, so name which of its notes to change: --scope %s (or --scope repo --dir <the repo's folder>); %s is none of them", strings.Join(may, ", "), scope)
+		}
 		return "", denied("an agent may change only the `all` and `topic:` scopes, its own repo's (`--scope repo`) and its repo's super projects': %s is none of them", scope)
 	}
 	return scope, nil
@@ -487,8 +494,10 @@ func (d *Daemon) guidanceFor(ctx context.Context, r store.Reader, who gcaller, d
 		out.Text = renderGuidance(notes, part, index, secrets)
 		// The app reads a project's part to show it; a session's hook names its CLI, and `mesh guidance` no part.
 		if !list && part != guidanceAll && (who.agent != nil || who.kind != "" || part == "") {
-			if line := d.upkeepAtSessionStart(ctx, r, who, dir); line != "" {
-				out.Text = strings.TrimPrefix(out.Text+"\n\n"+line, "\n\n")
+			for _, line := range []string{d.upkeepAtSessionStart(ctx, r, who, dir), d.membersBehindFor(ctx, r, who, dir)} {
+				if line != "" {
+					out.Text = strings.TrimPrefix(out.Text+"\n\n"+line, "\n\n")
+				}
 			}
 		}
 		if !list { // a session's answer carries no topic's text: only the list in `text`
