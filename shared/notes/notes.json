@@ -1,6 +1,35 @@
 {
  "releases": [
   {
+   "version": "0.13.0",
+   "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.13.0",
+   "headline": "Trust your agents once and stop approving things one by one, and let a lead repeat work or start a project by itself.",
+   "sections": [
+    {
+     "title": "New",
+     "items": [
+      "**Trust my agents:** one switch, off until you turn it on. Leads you talk to then do what else waits for a press of yours, such as letting a program use a stored secret. Sending, sharing, inviting and deleting in your connected accounts has its own switch, so you can turn that off alone. A day has a limit, and Activity lists what they did. A lead that nobody asked for anything gets none of it.",
+      "**Repeated runs:** ask a lead for something every hour or each morning, and it sets that up itself. You see each one in its project, with a switch and Delete. One you switch off stays off until you ask for it.",
+      "**Leads start projects:** ask for a new project in any chat, and the lead makes the folder and starts another lead there.",
+      "**Promised word:** when an agent waits for another one's answer, agent-mesh writes it down, reminds the one who owes it, and tells the one who waits if it is late or will not come. You see it on the run's page."
+     ]
+    },
+    {
+     "title": "Better",
+     "items": [
+      "A finished scheduled run closes by itself, and a scheduled job no longer starts again while its last one is still at work.",
+      "With your trust, a lead can install an agent-mesh update when no other agent is working."
+     ]
+    },
+    {
+     "title": "Fixed",
+     "items": [
+      "A review whose reviewer hit its limit was lost when new commits had been pushed meanwhile. Another reviewer now takes over on the new commits."
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.12.0",
    "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.12.0",
    "headline": "Start a new project from any of the apps, let a lead wait for memory instead of failing, and see what changed after each update.",
