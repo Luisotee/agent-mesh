@@ -105,4 +105,36 @@ public interface StartProjectRequestOrBuilder extends
    * @return The lead.
    */
   dev.agentmesh.gen.agentmesh.v1.SpawnAgentRequest getLead();
+
+  /**
+   * <pre>
+   * For a NEW project: make a private GitHub repo for it and push the first commit; refused for any other place.
+   * </pre>
+   *
+   * <code>bool github = 7 [json_name = "github"];</code>
+   * @return The github.
+   */
+  boolean getGithub();
+
+  /**
+   * <pre>
+   * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+   * another one; empty skips the check.
+   * </pre>
+   *
+   * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+   * @return The expectedPath.
+   */
+  java.lang.String getExpectedPath();
+  /**
+   * <pre>
+   * For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+   * another one; empty skips the check.
+   * </pre>
+   *
+   * <code>string expected_path = 8 [json_name = "expectedPath", (.agentmesh.v1.path) = true];</code>
+   * @return The bytes for expectedPath.
+   */
+  com.google.protobuf.ByteString
+      getExpectedPathBytes();
 }

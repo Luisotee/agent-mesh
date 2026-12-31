@@ -72,6 +72,10 @@ pub struct NewPlace {
     pub pace: String,
     /// The run of a start that failed, to try it again.
     pub run: Option<String>,
+    /// A new project also gets a private GitHub repo, pushed with its first commit.
+    pub github: bool,
+    /// The folder the user saw for a new project: the host refuses to make another at Start.
+    pub expected_path: String,
 }
 
 /// An agent that was started, and what of it did not go as asked.
@@ -178,11 +182,24 @@ impl Host {
                 if !named.problem.is_empty() {
                     return Err(Error::invalid(named.problem));
                 }
-                place.name = named.place.map(|p| p.name).unwrap_or_default();
+                let found = named.place.unwrap_or_default();
+                place.name = found.name;
+                if place.expected_path.is_empty() {
+                    place.expected_path = found.path;
+                }
             }
             let mut lead = root_request(&new, &with_attachments(&paths, typed), run.clone());
             lead.slug = "lead".into();
-            let request = StartProjectRequest { path: place.path, url: place.url, name: place.name, first_commit_seen: place.first_commit_seen, lead: Some(lead), ..Default::default() };
+            let request = StartProjectRequest {
+                path: place.path,
+                url: place.url,
+                name: place.name,
+                expected_path: place.expected_path,
+                github: place.github,
+                first_commit_seen: place.first_commit_seen,
+                lead: Some(lead),
+                ..Default::default()
+            };
             api.start_project(request).await?.start.ok_or_else(|| Error::internal(t!("the host started nothing")))
         }
         .await;

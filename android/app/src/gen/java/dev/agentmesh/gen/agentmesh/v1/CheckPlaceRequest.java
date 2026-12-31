@@ -163,7 +163,8 @@ public  final class CheckPlaceRequest extends
   private java.lang.String name_;
   /**
    * <pre>
-   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+   * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
    * </pre>
    *
    * <code>string name = 3 [json_name = "name"];</code>
@@ -175,7 +176,8 @@ public  final class CheckPlaceRequest extends
   }
   /**
    * <pre>
-   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+   * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
    * </pre>
    *
    * <code>string name = 3 [json_name = "name"];</code>
@@ -188,7 +190,8 @@ public  final class CheckPlaceRequest extends
   }
   /**
    * <pre>
-   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+   * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
    * </pre>
    *
    * <code>string name = 3 [json_name = "name"];</code>
@@ -202,7 +205,8 @@ public  final class CheckPlaceRequest extends
   }
   /**
    * <pre>
-   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+   * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
    * </pre>
    *
    * <code>string name = 3 [json_name = "name"];</code>
@@ -213,7 +217,8 @@ public  final class CheckPlaceRequest extends
   }
   /**
    * <pre>
-   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+   * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
    * </pre>
    *
    * <code>string name = 3 [json_name = "name"];</code>
@@ -291,6 +296,44 @@ public  final class CheckPlaceRequest extends
     checkByteStringIsUtf8(value);
     task_ = value.toStringUtf8();
 
+  }
+
+  public static final int GITHUB_FIELD_NUMBER = 5;
+  private boolean github_;
+  /**
+   * <pre>
+   * For a NEW project: also check that the name is free on GitHub, for the account `CheckPlaceResponse.github_login` names.
+   * </pre>
+   *
+   * <code>bool github = 5 [json_name = "github"];</code>
+   * @return The github.
+   */
+  @java.lang.Override
+  public boolean getGithub() {
+    return github_;
+  }
+  /**
+   * <pre>
+   * For a NEW project: also check that the name is free on GitHub, for the account `CheckPlaceResponse.github_login` names.
+   * </pre>
+   *
+   * <code>bool github = 5 [json_name = "github"];</code>
+   * @param value The github to set.
+   */
+  private void setGithub(boolean value) {
+    
+    github_ = value;
+  }
+  /**
+   * <pre>
+   * For a NEW project: also check that the name is free on GitHub, for the account `CheckPlaceResponse.github_login` names.
+   * </pre>
+   *
+   * <code>bool github = 5 [json_name = "github"];</code>
+   */
+  private void clearGithub() {
+
+    github_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.CheckPlaceRequest parseFrom(
@@ -535,7 +578,8 @@ public  final class CheckPlaceRequest extends
 
     /**
      * <pre>
-     * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+     * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+     * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
      * </pre>
      *
      * <code>string name = 3 [json_name = "name"];</code>
@@ -547,7 +591,8 @@ public  final class CheckPlaceRequest extends
     }
     /**
      * <pre>
-     * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+     * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+     * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
      * </pre>
      *
      * <code>string name = 3 [json_name = "name"];</code>
@@ -560,7 +605,8 @@ public  final class CheckPlaceRequest extends
     }
     /**
      * <pre>
-     * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+     * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+     * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
      * </pre>
      *
      * <code>string name = 3 [json_name = "name"];</code>
@@ -575,7 +621,8 @@ public  final class CheckPlaceRequest extends
     }
     /**
      * <pre>
-     * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+     * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+     * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
      * </pre>
      *
      * <code>string name = 3 [json_name = "name"];</code>
@@ -588,7 +635,8 @@ public  final class CheckPlaceRequest extends
     }
     /**
      * <pre>
-     * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+     * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+     * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
      * </pre>
      *
      * <code>string name = 3 [json_name = "name"];</code>
@@ -671,6 +719,46 @@ public  final class CheckPlaceRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For a NEW project: also check that the name is free on GitHub, for the account `CheckPlaceResponse.github_login` names.
+     * </pre>
+     *
+     * <code>bool github = 5 [json_name = "github"];</code>
+     * @return The github.
+     */
+    @java.lang.Override
+    public boolean getGithub() {
+      return instance.getGithub();
+    }
+    /**
+     * <pre>
+     * For a NEW project: also check that the name is free on GitHub, for the account `CheckPlaceResponse.github_login` names.
+     * </pre>
+     *
+     * <code>bool github = 5 [json_name = "github"];</code>
+     * @param value The github to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithub(boolean value) {
+      copyOnWrite();
+      instance.setGithub(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a NEW project: also check that the name is free on GitHub, for the account `CheckPlaceResponse.github_login` names.
+     * </pre>
+     *
+     * <code>bool github = 5 [json_name = "github"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGithub() {
+      copyOnWrite();
+      instance.clearGithub();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CheckPlaceRequest)
   }
   @java.lang.Override
@@ -691,10 +779,11 @@ public  final class CheckPlaceRequest extends
             "url_",
             "name_",
             "task_",
+            "github_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -71,7 +71,7 @@ export function Starts({ host }: { host: HostRuntime }) {
 /** Its lead is there: it opens when the user still looks at where they started it, else a line says so. */
 function opened(app: AppModel, host: HostRuntime, s: ProjectStart) {
   if (s.place?.path) app.toggleHidden(host.info.id, s.place.path, false)
-  if (routeNow().at === 'new') go({ at: 'agent', host: host.info.id, agent: s.agentId })
+  if (routeNow().at === 'new' || routeNow().at === 'new-project') go({ at: 'agent', host: host.info.id, agent: s.agentId })
   else app.notify(t('The lead in {project} has started', { project: s.place?.name ?? t('the new project') }))
 }
 
@@ -82,8 +82,8 @@ const doing = (s: ProjectStart) => {
   return s.place?.kind === PlaceKind.REMOTE ? t('Cloning {name}', { name }) : s.place?.kind === PlaceKind.NEW ? t('Making {name}', { name }) : t('Making the first commit of {name}', { name })
 }
 
-/** A project on its way, on the New lead page. `onBack` takes the message back into the box. */
-export function StartCard({ host, start: s, onBack }: { host: HostRuntime; start: ProjectStart; onBack: (text: string) => void }) {
+/** A project on its way, on the New lead page. `onBack` takes the message back into the box; `onEdit` puts its place back. */
+export function StartCard({ host, start: s, onBack, onEdit }: { host: HostRuntime; start: ProjectStart; onBack: (text: string) => void; onEdit?: () => void }) {
   const app = useApp()
   const [busy, setBusy] = useState(false)
   const failed = s.state === ProjectStartState.FAILED
@@ -96,10 +96,11 @@ export function StartCard({ host, start: s, onBack }: { host: HostRuntime; start
     forget(host, s.id)
     // The files went with the run; the words are the user's to send again.
     if (s.lead?.task) onBack(splitImages(s.lead.task).text)
+    onEdit?.()
   })
   const again = () => act(async () => {
     const p = s.place!
-    const at = p.kind === PlaceKind.REMOTE ? { url: p.url, name: p.name } : p.kind === PlaceKind.NEW ? { name: p.name } : { path: p.path }
+    const at = p.kind === PlaceKind.REMOTE ? { url: p.url, name: p.name } : p.kind === PlaceKind.NEW ? { name: p.shownPath || p.name, github: s.github, expectedPath: p.path } : { path: p.path }
     const { start } = await startProject(host.client, { ...at, lead: s.lead! })
     if (start) followStarts(host, start, mine.get(s.id))
   })

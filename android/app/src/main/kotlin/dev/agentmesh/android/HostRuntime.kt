@@ -380,7 +380,7 @@ class HostRuntime(
      * Starts a lead in a place that is no project yet ([place], as `CheckPlace` answered; [name] when the user gave the folder
      * one). The host does the work and keeps the message, so it goes on when the app closes. A refusal stops the run made for it.
      */
-    suspend fun startProject(text: String, c: dev.agentmesh.android.derive.DraftChoice, place: dev.agentmesh.gen.agentmesh.v1.CheckPlaceResponse, name: String): String {
+    suspend fun startProject(text: String, c: dev.agentmesh.android.derive.DraftChoice, place: dev.agentmesh.gen.agentmesh.v1.CheckPlaceResponse, name: String, github: Boolean = false): String {
         val api = connectedApi()
         val msg = text.trim()
         require(msg.isNotEmpty()) { t("Write the first message.") }
@@ -391,8 +391,9 @@ class HostRuntime(
             val new = p.kind == dev.agentmesh.gen.agentmesh.v1.PlaceKind.PLACE_KIND_NEW
             val remote = p.kind == dev.agentmesh.gen.agentmesh.v1.PlaceKind.PLACE_KIND_REMOTE
             val start = api.startProject(
-                if (new || remote) "" else p.path, if (remote) p.url else "", if (new) p.name else if (remote) name else "", place.firstCommit.seen,
+                if (new || remote) "" else p.path, if (remote) p.url else "", if (new) name.ifEmpty { p.name } else if (remote) name else "", place.firstCommit.seen,
                 dev.agentmesh.android.net.SpawnSpec(run.id, "", "lead", dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT, c.kind, c.tier, c.model, c.effort, msg, launch = c.launch, account = c.account),
+                github = new && github, expectedPath = if (new) p.path else "",
             )
             _state.update { s -> s.copy(starts = listOf(start) + s.starts.filter { it.id != start.id }) }
             followStarts()

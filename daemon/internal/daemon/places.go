@@ -37,13 +37,15 @@ const (
 
 // placeCache keeps the two slow lists between the keys typed in the search box.
 type placeCache struct {
-	mu       sync.Mutex
-	found    map[string]time.Time
-	foundAt  time.Time
-	github   []*v1.Place
-	githubAt time.Time
-	loginAt  time.Time
-	login    string
+	mu        sync.Mutex
+	found     map[string]time.Time
+	foundAt   time.Time
+	github    []*v1.Place
+	githubAt  time.Time
+	loginAt   time.Time
+	login     string
+	loginMiss time.Time
+	loginBusy bool
 }
 
 func homeDir() string {
@@ -220,7 +222,7 @@ func (d *Daemon) ListPlaces(ctx context.Context, req *connect.Request[v1.ListPla
 	}
 	if q != "" {
 		// A folder without git beside the user's repos is found by its name too; elsewhere, by its path.
-		root := d.projectsRoot(d.store.Read(ctx))
+		root := d.projectsRoot(ctx, d.store.Read(ctx))
 		if ents, err := os.ReadDir(root); err == nil {
 			for _, e := range ents {
 				if p := filepath.Join(root, e.Name()); e.IsDir() && !strings.HasPrefix(e.Name(), ".") && !hasGit(p) {
@@ -232,8 +234,9 @@ func (d *Daemon) ListPlaces(ctx context.Context, req *connect.Request[v1.ListPla
 	return connect.NewResponse(&v1.ListPlacesResponse{Places: firstPlaces(matchPlaces(repos, q))}), nil
 }
 
-// projectsRoot is where clones and new projects go: the first `repos.dir` folder, else ~/projects.
-func (d *Daemon) projectsRoot(r store.Reader) string {
+// projectsRoot is where clones and new projects go: the first `repos.dir` folder; else the folder that directly
+// holds the most of the host's projects (at least two, outside the mesh's and the peers' folders); else ~/projects.
+func (d *Daemon) projectsRoot(ctx context.Context, r store.Reader) string {
 	if v, err := d.Setting(r, "repos.dir"); err == nil {
 		dirs, _ := v.([]any)
 		for _, e := range dirs {
@@ -241,6 +244,36 @@ func (d *Daemon) projectsRoot(r store.Reader) string {
 				return filepath.Clean(expandHome(dir))
 			}
 		}
+	}
+	count := map[string]int{}
+	latest := map[string]time.Time{}
+	places, err := d.hostRepos(ctx)
+	if err == nil {
+		for _, p := range places {
+			dir := filepath.Dir(filepath.Clean(p.Path))
+			if dir == filepath.Clean(homeDir()) || dir == string(filepath.Separator) {
+				continue
+			}
+			if _, err := d.writeDirsPath(dir); err != nil {
+				continue
+			}
+			count[dir]++
+			if t := p.LastUsed.AsTime(); t.After(latest[dir]) {
+				latest[dir] = t
+			}
+		}
+	}
+	best, bestN := "", 0
+	for dir, n := range count {
+		if n < 2 {
+			continue
+		}
+		if n > bestN || n == bestN && (latest[dir].After(latest[best]) || latest[dir].Equal(latest[best]) && dir < best) {
+			best, bestN = dir, n
+		}
+	}
+	if best != "" {
+		return best
 	}
 	return filepath.Join(homeDir(), "projects")
 }
@@ -330,8 +363,9 @@ func problem(format string, args ...any) error { return placeProblem(fmt.Sprintf
 func (d *Daemon) CheckPlace(ctx context.Context, req *connect.Request[v1.CheckPlaceRequest]) (*connect.Response[v1.CheckPlaceResponse], error) {
 	m := req.Msg
 	name := m.Name
-	if name == "" && m.Path == "" && m.Url == "" {
-		name = filepath.Base(d.freeFolder(d.projectsRoot(d.store.Read(ctx)), nameOfTask(m.Task)))
+	isNew := m.Path == "" && m.Url == ""
+	if isNew && name == "" {
+		name = filepath.Base(d.freeFolder(d.projectsRoot(ctx, d.store.Read(ctx)), nameOfTask(m.Task)))
 	}
 	out := &v1.CheckPlaceResponse{}
 	var err error
@@ -342,6 +376,12 @@ func (d *Daemon) CheckPlace(ctx context.Context, req *connect.Request[v1.CheckPl
 			err = d.checkRemote(ctx, out.Place)
 		case v1.PlaceKind_PLACE_KIND_FOLDER:
 			out.FirstCommit, _, err = firstCommitOf(ctx, out.Place.Path)
+		}
+	}
+	if isNew {
+		out.GithubLogin = d.githubLoginWithin(ctx, githubLoginWait)
+		if err == nil && m.Github && out.GithubLogin != "" {
+			err = d.githubNameProblem(ctx, out.GithubLogin, out.Place.Name)
 		}
 	}
 	var why placeProblem
@@ -363,13 +403,48 @@ func (d *Daemon) resolvePlace(ctx context.Context, path, source, name string) (*
 	case source != "":
 		return d.resolveRemote(ctx, source, name)
 	}
-	root := d.projectsRoot(d.store.Read(ctx))
+	if isPathQuery(strings.TrimSpace(name)) {
+		return d.resolveNewPath(ctx, name)
+	}
+	root := d.projectsRoot(ctx, d.store.Read(ctx))
 	p := &v1.Place{Kind: v1.PlaceKind_PLACE_KIND_NEW, Name: folderName(name)}
 	if p.Name == "" {
 		return p, problem("A name needs a letter or a digit")
 	}
 	p.Path = filepath.Join(root, p.Name)
 	p.ShownPath = shownPath(p.Path)
+	if d.folderTaken(p.Path) {
+		return p, problem("%s exists already", p.ShownPath)
+	}
+	return p, nil
+}
+
+// resolveNewPath is a new project whose folder was typed as a path: its parent must be a folder outside any repo,
+// the last part a name, and the whole a folder a project may be made in.
+func (d *Daemon) resolveNewPath(ctx context.Context, typed string) (*v1.Place, error) {
+	full := filepath.Clean(expandHome(strings.TrimSpace(typed)))
+	p := &v1.Place{Kind: v1.PlaceKind_PLACE_KIND_NEW}
+	if strings.ContainsRune(full, 0) || !filepath.IsAbs(full) {
+		return p, problem("A name needs a letter or a digit")
+	}
+	parent, base := filepath.Dir(full), folderName(filepath.Base(full))
+	if base == "" {
+		p.Path, p.ShownPath = full, shownPath(full)
+		return p, problem("A name needs a letter or a digit")
+	}
+	p.Name, p.Path, p.ShownPath = base, filepath.Join(parent, base), shownPath(filepath.Join(parent, base))
+	if !isDir(parent) {
+		return p, problem("There is no folder %s", shownPath(parent))
+	}
+	if top, err := gitRO(ctx, parent, "rev-parse", "--show-toplevel"); err == nil {
+		top = filepath.FromSlash(top)
+		if home := homeDir(); home == "" || !within(home, top) {
+			return p, problem("%s is inside a repo (%s): make the project in its own folder outside it", shownPath(parent), shownPath(top))
+		}
+	}
+	if _, err := d.writeDirsPath(p.Path); err != nil {
+		return p, problem("Can't make a project there: %v", err)
+	}
 	if d.folderTaken(p.Path) {
 		return p, problem("%s exists already", p.ShownPath)
 	}
@@ -497,7 +572,7 @@ func (d *Daemon) resolveRemote(ctx context.Context, typed, name string) (*v1.Pla
 			return here, nil
 		}
 	}
-	root := d.projectsRoot(d.store.Read(ctx))
+	root := d.projectsRoot(ctx, d.store.Read(ctx))
 	place.Name = folderName(cmp.Or(name, filepath.Base(path)))
 	if place.Name == "" {
 		return place, problem("Give the folder a name")
@@ -586,7 +661,13 @@ func (d *Daemon) githubPlaces(ctx context.Context) ([]*v1.Place, string) {
 	return list, ""
 }
 
-// githubLogin is the account `gh` is signed in to, "" when it can't be told.
+// How long a new-project check waits for `gh`'s login, and how long a miss is remembered so typing doesn't ask again.
+const (
+	githubLoginWait = 2 * time.Second
+	githubMissFor   = 10 * time.Second
+)
+
+// githubLogin is the account `gh` is signed in to, "" when it can't be told. It does not cache a miss.
 func (d *Daemon) githubLogin(ctx context.Context) string {
 	d.places.mu.Lock()
 	login, at := d.places.login, d.places.loginAt
@@ -594,10 +675,65 @@ func (d *Daemon) githubLogin(ctx context.Context) string {
 	if login != "" && d.now().Sub(at) < githubListFor {
 		return login
 	}
+	return d.lookupGithubLogin(ctx)
+}
+
+// githubLoginWithin is githubLogin waiting at most wait; still unanswered, the lookup finishes in the background.
+func (d *Daemon) githubLoginWithin(ctx context.Context, wait time.Duration) string {
+	d.places.mu.Lock()
+	login, at, miss, busy := d.places.login, d.places.loginAt, d.places.loginMiss, d.places.loginBusy
+	d.places.mu.Unlock()
+	if login != "" && d.now().Sub(at) < githubListFor {
+		return login
+	}
+	if login == "" && !miss.IsZero() && d.now().Sub(miss) < githubMissFor || busy {
+		return ""
+	}
+	lctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	if login = d.lookupGithubLogin(lctx); login != "" {
+		return login
+	}
+	if lctx.Err() == nil && ctx.Err() == nil {
+		// gh answered no (no gh, not signed in): remembered briefly, not for githubListFor.
+		d.places.mu.Lock()
+		d.places.loginMiss = d.now()
+		d.places.mu.Unlock()
+		return ""
+	}
+	d.places.mu.Lock()
+	d.places.loginBusy = true
+	d.places.mu.Unlock()
+	stop := func() {
+		d.places.mu.Lock()
+		d.places.loginBusy = false
+		d.places.mu.Unlock()
+	}
+	if !d.goBG(func() {
+		defer stop()
+		base, end := d.stopCtx()
+		defer end()
+		bctx, bcancel := context.WithTimeout(base, 15*time.Second)
+		defer bcancel()
+		login := d.lookupGithubLogin(bctx)
+		d.places.mu.Lock()
+		if login != "" {
+			d.places.login, d.places.loginAt, d.places.loginMiss = login, d.now(), time.Time{}
+		} else {
+			d.places.loginMiss = d.now()
+		}
+		d.places.mu.Unlock()
+	}) {
+		stop()
+	}
+	return ""
+}
+
+func (d *Daemon) lookupGithubLogin(ctx context.Context) string {
 	var me struct {
 		Login string `json:"login"`
 	}
-	if err := d.ghAPIDecode(ctx, "", "user", &me); err != nil {
+	if err := d.ghAPIDecode(ctx, "", "user", &me); err != nil || me.Login == "" {
 		return ""
 	}
 	d.places.mu.Lock()

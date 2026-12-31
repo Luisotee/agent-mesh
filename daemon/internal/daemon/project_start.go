@@ -136,6 +136,22 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 	case lead.Role != v1.AgentRole_AGENT_ROLE_ROOT:
 		return nil, invalid("a new project starts with a lead (role root)")
 	}
+	if !d.hasGit() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errNoGit)
+	}
+	if lead.Kind != "" {
+		if reason := d.cliUnavailableReason(lead.Kind); reason != "" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(reason))
+		}
+	} else if !slices.ContainsFunc(setupKinds, d.usableCLI) {
+		return nil, d.setupNoCLI()
+	}
+	if m.Github && (m.Path != "" || m.Url != "") {
+		return nil, failedPrecondition("GitHub publishing is only for a new project")
+	}
+	if m.Github && d.githubLogin(ctx) == "" {
+		return nil, failedPrecondition("GitHub's `gh` is not signed in on this computer: sign in, or turn GitHub off and try again")
+	}
 	all, err := d.store.Read(ctx).ListProjectStarts()
 	if err != nil {
 		return nil, err
@@ -148,6 +164,11 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 				place, err = s.Place, nil
 				break
 			}
+		}
+	}
+	if err == nil && place.Kind == v1.PlaceKind_PLACE_KIND_NEW && m.ExpectedPath != "" {
+		if want := filepath.Clean(expandHome(m.ExpectedPath)); want != filepath.Clean(place.Path) {
+			err = problem("The project folder changed since it was checked: %s was shown, not %s", shownPath(want), place.ShownPath)
 		}
 	}
 	if err == nil && place.Kind == v1.PlaceKind_PLACE_KIND_FOLDER {
@@ -206,7 +227,7 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 			}
 		}
 		out.Start = &v1.ProjectStart{Id: id, Place: place, State: v1.ProjectStartState_PROJECT_START_STATE_PREPARING, RunId: lead.RunId, Lead: lead,
-			CreatedAt: timestamppb.New(t.Now())}
+			Github: m.Github, CreatedAt: timestamppb.New(t.Now())}
 		return t.PutProjectStart(out.Start)
 	})
 	if err != nil || replayed {
@@ -262,7 +283,7 @@ func (d *Daemon) runProjectStart(ctx context.Context, job *projectJob, s *v1.Pro
 			d.log.Error("storing a failed project start", "start", s.Id, "err", err)
 		}
 	}
-	err := d.makeProject(ctx, job, s.Id, s.Place, seen)
+	err := d.makeProject(ctx, job, s.Id, s.Place, seen, s.Github)
 	if err == nil && !d.projectJobs.toLead(job) {
 		return // ended just as it was ready: the folder stays
 	}
@@ -318,13 +339,22 @@ func (d *Daemon) showProject(t *store.Tx, path string) error {
 	return err
 }
 
-// makeProject makes the folder of a place a repo with a commit in it.
-func (d *Daemon) makeProject(ctx context.Context, job *projectJob, id string, place *v1.Place, seen string) error {
+// makeProject makes the folder of a place a repo with a commit in it; for a new project with github, also a private
+// GitHub repo with that commit pushed to it.
+func (d *Daemon) makeProject(ctx context.Context, job *projectJob, id string, place *v1.Place, seen string, github bool) error {
 	switch place.Kind {
 	case v1.PlaceKind_PLACE_KIND_FOLDER:
 		return makeFirstCommit(ctx, place.Path, seen)
 	case v1.PlaceKind_PLACE_KIND_NEW:
-		return d.fillFolder(place.Path, id, func(tmp string) error { return commitAll(ctx, tmp, nil) })
+		return d.fillFolder(place.Path, id, func(tmp string) error {
+			if err := commitAll(ctx, tmp, nil); err != nil {
+				return err
+			}
+			if github {
+				return d.publishProject(ctx, tmp, place.Name)
+			}
+			return nil
+		})
 	case v1.PlaceKind_PLACE_KIND_REMOTE:
 		return d.fillFolder(place.Path, id, func(tmp string) error {
 			if err := d.clonePlace(ctx, job, place.Url, tmp); err != nil {

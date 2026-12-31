@@ -12412,12 +12412,16 @@ pub struct CheckPlaceRequest {
     /// A git URL (https, http, ssh or `user@host:path`), or `owner/repo` of GitHub.
     #[prost(string, tag = "2")]
     pub url: ::prost::alloc::string::String,
-    /// The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+    /// The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+    /// project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
     #[prost(string, tag = "3")]
     pub name: ::prost::alloc::string::String,
     /// The first message as typed so far: names a new project when `name` is empty.
     #[prost(string, tag = "4")]
     pub task: ::prost::alloc::string::String,
+    /// For a NEW project: also check that the name is free on GitHub, for the account `CheckPlaceResponse.github_login` names.
+    #[prost(bool, tag = "5")]
+    pub github: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CheckPlaceResponse {
@@ -12430,6 +12434,9 @@ pub struct CheckPlaceResponse {
     /// For a FOLDER: what its first commit would hold. The user must see it before StartProject.
     #[prost(message, optional, tag = "3")]
     pub first_commit: ::core::option::Option<FirstCommit>,
+    /// The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+    #[prost(string, tag = "4")]
+    pub github_login: ::prost::alloc::string::String,
 }
 /// The first commit of a folder without git. A lead works in a worktree, which has only what is committed.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -12479,6 +12486,13 @@ pub struct StartProjectRequest {
     /// making (StartRun; files of the message are sent to that run first).
     #[prost(message, optional, tag = "6")]
     pub lead: ::core::option::Option<SpawnAgentRequest>,
+    /// For a NEW project: make a private GitHub repo for it and push the first commit; refused for any other place.
+    #[prost(bool, tag = "7")]
+    pub github: bool,
+    /// For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+    /// another one; empty skips the check.
+    #[prost(string, tag = "8")]
+    pub expected_path: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct StartProjectResponse {
@@ -12510,6 +12524,9 @@ pub struct ProjectStart {
     pub lead: ::core::option::Option<SpawnAgentRequest>,
     #[prost(message, optional, tag = "10")]
     pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// The project was also made as a private GitHub repo.
+    #[prost(bool, tag = "11")]
+    pub github: bool,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListProjectStartsRequest {
