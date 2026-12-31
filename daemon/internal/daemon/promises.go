@@ -66,13 +66,12 @@ func (d *Daemon) AddPromise(ctx context.Context, req *connect.Request[v1.AddProm
 	if err != nil {
 		return nil, err
 	}
-	if _, _, err := d.checkSendScope(r, self, other, &v1.SendMessageRequest{To: other.Name}); err != nil {
-		return nil, err
-	}
 	if other.RemoteId != "" || self.RemoteId != "" {
 		return nil, denied("a promise to an agent on another paired host is refused: the record would have to live on both hosts")
 	}
-	if cross, _, _ := d.checkSendScope(r, self, other, &v1.SendMessageRequest{To: other.Name}); cross {
+	if cross, _, err := d.checkSendScope(r, self, other, &v1.SendMessageRequest{To: other.Name}); err != nil {
+		return nil, err
+	} else if cross {
 		if err := d.takeCrossRunSlot(self.Id, now); err != nil {
 			return nil, err
 		}
@@ -272,19 +271,50 @@ func (d *Daemon) UpdatePromise(ctx context.Context, req *connect.Request[v1.Upda
 			return err
 		}
 		out.Promise = cur
-		// The waiter's holder hears news, kept or dropped, from the promiser; news repeats the waiter's own `then`.
-		if actor != nil && actor.Id == cur.PromiserId {
+		// The other side hears news, kept or dropped; news from the promiser repeats the waiter's own `then`.
+		// A kept or dropped word from the promiser goes as an answer, which reaches a busy waiter.
+		type recipient struct {
+			party *v1.Agent
+			typ   v1.MessageType
+		}
+		var recipients []recipient
+		switch {
+		case actor != nil && actor.Id == cur.PromiserId:
 			if waiter := d.promiseParty(t.Reader, cur, false); waiter != nil {
-				line := fmt.Sprintf("[mesh promise] news on promise %s from %s: %s. Do: %s", cur.Id, cur.PromiserName, firstLineOf(cur.LastNews, 200), firstLineOf(cur.Then, 140))
-				if cur.Outcome == "kept" {
-					line = fmt.Sprintf("[mesh promise] promise %s kept by %s: %s. Do: %s", cur.Id, cur.PromiserName, firstLineOf(cur.LastNews, 200), firstLineOf(cur.Then, 140))
-				} else if cur.Outcome == "dropped" {
-					line = fmt.Sprintf("[mesh promise] promise %s dropped by %s: %s", cur.Id, cur.PromiserName, firstLineOf(cur.LastNews, 200))
+				typ := v1.MessageType_MESSAGE_TYPE_INFO
+				if cur.Outcome == "kept" || cur.Outcome == "dropped" {
+					typ = v1.MessageType_MESSAGE_TYPE_ANSWER
 				}
-				if _, err := tellTx(t, waiter, line); err != nil {
+				recipients = append(recipients, recipient{waiter, typ})
+			}
+		case actor != nil && actor.Id == cur.WaiterId:
+			if promiser := d.promiseParty(t.Reader, cur, true); promiser != nil {
+				recipients = append(recipients, recipient{promiser, v1.MessageType_MESSAGE_TYPE_INFO})
+			}
+		default: // a lead or a device, on behalf of a side: both hear it
+			if waiter := d.promiseParty(t.Reader, cur, false); waiter != nil {
+				recipients = append(recipients, recipient{waiter, v1.MessageType_MESSAGE_TYPE_INFO})
+			}
+			if promiser := d.promiseParty(t.Reader, cur, true); promiser != nil && promiser.Id != ringID {
+				recipients = append(recipients, recipient{promiser, v1.MessageType_MESSAGE_TYPE_INFO})
+			}
+		}
+		for _, rc := range recipients {
+			line := fmt.Sprintf("[mesh promise] news on promise %s from %s: %s. Do: %s", cur.Id, cur.PromiserName, firstLineOf(cur.LastNews, 200), firstLineOf(cur.Then, 140))
+			if cur.Outcome == "kept" {
+				line = fmt.Sprintf("[mesh promise] promise %s kept by %s: %s. Do: %s", cur.Id, cur.PromiserName, firstLineOf(cur.LastNews, 200), firstLineOf(cur.Then, 140))
+			} else if cur.Outcome == "dropped" {
+				line = fmt.Sprintf("[mesh promise] promise %s dropped by %s: %s", cur.Id, cur.PromiserName, firstLineOf(cur.LastNews, 200))
+			}
+			if rc.typ == v1.MessageType_MESSAGE_TYPE_ANSWER {
+				if _, err := storeMessage(t, rc.party, rc.typ, line); err != nil {
 					return err
 				}
-				ringID = waiter.Id
+			} else if _, err := tellTx(t, rc.party, line); err != nil {
+				return err
+			}
+			if ringID == "" {
+				ringID = rc.party.Id
 			}
 		}
 		return nil
@@ -427,24 +457,68 @@ func (d *Daemon) promiseDuePass(ctx context.Context) {
 	}
 }
 
+// promiseRingAt is when the next ring to a side is due: the promiser's first ring is at `due`, the waiter's
+// first after `grace`; each later gap doubles from `grace`, capped at promiseMaxGap.
+func promiseRingAt(due time.Time, grace time.Duration, rings int32, waiter bool) time.Time {
+	if rings == 0 {
+		if waiter {
+			return due.Add(grace)
+		}
+		return due
+	}
+	at := due
+	if waiter {
+		at = due.Add(grace)
+	}
+	interval := grace
+	if waiter {
+		interval *= 2 // the waiter's first gap (due to first ring) was grace; later gaps double from there
+	}
+	for i := int32(0); i < rings; i++ {
+		if interval > promiseMaxGap {
+			interval = promiseMaxGap
+		}
+		at = at.Add(interval)
+		interval *= 2
+	}
+	return at
+}
+
+// hasUnreadPromiseRing reports whether the agent still has an unread daemon ring about a promise.
+func hasUnreadPromiseRing(r store.Reader, agentID string) bool {
+	msgs, err := r.Inbox(agentID, false)
+	if err != nil {
+		return false
+	}
+	for _, m := range msgs {
+		if strings.HasPrefix(m.Body, "[mesh promise]") {
+			return true
+		}
+	}
+	return false
+}
+
 func (d *Daemon) promiseDueOne(ctx context.Context, p *v1.Promise, now time.Time, remindSecs, graceSecs float64) {
-	due := promiseDue(p, now)
-	if p.By == nil && remindSecs <= 0 {
-		return // no due time and no default: nothing rings by time
+	// Lapse after 7 days without news, whatever the due time says.
+	last := now
+	if p.CreatedAt != nil {
+		last = p.CreatedAt.AsTime()
 	}
-	if p.By == nil {
-		due = p.CreatedAt.AsTime().Add(time.Duration(remindSecs * float64(time.Second)))
-	}
-	if now.Before(due) {
-		return
-	}
-	// Lapse after 7 days without news.
-	last := p.CreatedAt.AsTime()
 	if p.LastNewsAt != nil {
 		last = p.LastNewsAt.AsTime()
 	}
 	if last.Add(promiseLapse).Before(now) {
 		d.promiseEnd(ctx, p, "lapsed", "no news for 7 days")
+		return
+	}
+	due := promiseDue(p, now)
+	if p.By == nil {
+		if remindSecs <= 0 || p.CreatedAt == nil {
+			return // no due time and no default: nothing rings by time
+		}
+		due = p.CreatedAt.AsTime().Add(time.Duration(remindSecs * float64(time.Second)))
+	}
+	if now.Before(due) {
 		return
 	}
 	var ringID string
@@ -453,12 +527,10 @@ func (d *Daemon) promiseDueOne(ctx context.Context, p *v1.Promise, now time.Time
 		if err != nil || cur.Outcome != "" {
 			return nil
 		}
-		if cur.LastRingAt != nil && !cur.LastRingAt.AsTime().Before(now.Add(-10*time.Minute)) {
-			return nil // no second ring while the last one is still fresh
-		}
-		// Ring the promiser once when due (first ring only).
-		if cur.PromiserRings == 0 {
-			if party := d.promiseParty(tx.Reader, cur, true); party != nil {
+		grace := time.Duration(graceSecs * float64(time.Second))
+		// Ring the one who owes when due, then with the gap doubling; no second ring while the last is unread.
+		if cur.PromiserRings == 0 || (grace > 0 && !now.Before(promiseRingAt(due, grace, cur.PromiserRings, false))) {
+			if party := d.promiseParty(tx.Reader, cur, true); party != nil && !hasUnreadPromiseRing(tx.Reader, party.Id) {
 				if _, err := tellTx(tx, party, fmt.Sprintf("[mesh promise] word due on promise %s: %s. "+
 					"Tell %s with `mesh promise-update --id %s --body …`, or drop it with `--dropped`.",
 					cur.Id, firstLineOf(cur.Body, 140), cur.WaiterName, cur.Id)); err != nil {
@@ -470,33 +542,24 @@ func (d *Daemon) promiseDueOne(ctx context.Context, p *v1.Promise, now time.Time
 			}
 		}
 		// After grace, tell the waiter, with the gap doubling.
-		if graceSecs > 0 && now.After(due.Add(time.Duration(graceSecs*float64(time.Second)))) {
-			gap := time.Duration(graceSecs * float64(time.Second))
-			for i := int32(0); i < cur.WaiterRings; i++ {
-				gap *= 2
-				if gap > promiseMaxGap {
-					gap = promiseMaxGap
+		if grace > 0 && !now.Before(promiseRingAt(due, grace, cur.WaiterRings, true)) {
+			if party := d.promiseParty(tx.Reader, cur, false); party != nil && !hasUnreadPromiseRing(tx.Reader, party.Id) {
+				state := ""
+				if a, err := tx.GetAgent(cur.PromiserId); err == nil && a != nil {
+					state = " (" + a.State.String() + ")"
 				}
-			}
-			if cur.WaiterRings == 0 || now.After(due.Add(gap).Add(time.Duration(graceSecs*float64(time.Second)))) {
-				if party := d.promiseParty(tx.Reader, cur, false); party != nil {
-					state := ""
-					if a, err := tx.GetAgent(cur.PromiserId); err == nil && a != nil {
-						state = " (" + a.State.String() + ")"
-					}
-					news := "no news yet"
-					if cur.LastNews != "" {
-						news = cur.LastNews
-					}
-					if _, err := tellTx(tx, party, fmt.Sprintf("[mesh promise] no word yet on promise %s from %s%s. Last news: %s. Due %s.",
-						cur.Id, cur.PromiserName, state, news, promiseDueText(cur))); err != nil {
-						return err
-					}
-					cur.WaiterRings++
-					cur.LastRingAt = tsOf(now)
-					if ringID == "" {
-						ringID = party.Id
-					}
+				news := "no news yet"
+				if cur.LastNews != "" {
+					news = cur.LastNews
+				}
+				if _, err := tellTx(tx, party, fmt.Sprintf("[mesh promise] no word yet on promise %s from %s%s. Last news: %s. Due %s.",
+					cur.Id, cur.PromiserName, state, news, promiseDueText(cur))); err != nil {
+					return err
+				}
+				cur.WaiterRings++
+				cur.LastRingAt = tsOf(now)
+				if ringID == "" {
+					ringID = party.Id
 				}
 			}
 		}
@@ -519,12 +582,16 @@ func (d *Daemon) promiseEnd(ctx context.Context, p *v1.Promise, outcome, why str
 		if err := tx.PutPromise(cur); err != nil {
 			return err
 		}
-		if waiter := d.promiseParty(tx.Reader, cur, false); waiter != nil {
-			if _, err := tellTx(tx, waiter, fmt.Sprintf("[mesh promise] promise %s ended as %s: %s. %s.",
-				cur.Id, outcome, why, firstLineOf(cur.Then, 140))); err != nil {
-				return err
+		for _, promiser := range []bool{false, true} {
+			if party := d.promiseParty(tx.Reader, cur, promiser); party != nil {
+				if _, err := tellTx(tx, party, fmt.Sprintf("[mesh promise] promise %s ended as %s: %s. %s.",
+					cur.Id, outcome, why, firstLineOf(cur.Then, 140))); err != nil {
+					return err
+				}
+				if ringID == "" {
+					ringID = party.Id
+				}
 			}
-			ringID = waiter.Id
 		}
 		return nil
 	})
