@@ -301,13 +301,11 @@ func (l reserveLimits) stopLineLabel(label string) float64 {
 // reviews-only line but under the reserve (a reviewer still starts; `reviewer` false), or not at all. `line` is the
 // percent it was held at.
 func (l reserveLimits) held(used float64, weekly, reviewer bool) (line float64, reviewsOnly, ok bool) {
-	if stop := l.stopLine(weekly); stop < 100 && used >= stop {
-		return stop, false, true
+	label := usageWindowShort
+	if weekly {
+		label = usageWindowWeek
 	}
-	if !reviewer && l.reviews < 100 && used >= l.reviews {
-		return l.reviews, true, true
-	}
-	return 0, false, false
+	return l.heldLabel(used, label, reviewer)
 }
 
 // heldLabel is held by a window's label (usageWindowWeek, usageWindowMonth; anything else is the short one).
