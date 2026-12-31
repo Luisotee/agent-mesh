@@ -41,8 +41,11 @@ const PALETTE_TOO: &str = "app.keys.search";
 
 /// The settings that are one CLI's copy of another end in its id.
 const CLI_IDS: [&str; 8] = ["claude", "agy", "opencode", "opencode-go", "copilot", "codex", "cursor", "grok"];
-/// The small groups a long section is cut into, by the start of the key; what none of them takes comes first.
-const TOPICS: [(&str, &[&str]); 9] = [
+/// Whether leads do what else waits for a press.
+pub(crate) const TRUST: &str = "agents.trusted";
+/// The small groups a long section is cut into, by the start of the key; what none of them takes comes first, after Trust.
+const TOPICS: [(&str, &[&str]); 10] = [
+    (en!("Trust"), &["agents.trusted", "connectors.leads_approve", "secrets.leads_approve"]),
     (en!("Leads and runs"), &["leads.", "mode.", "pace.", "titles.", "idle_retire", "restart."]),
     ("CLIs" /* lang:ok a name */, &["agents.", "launch.", "canary."]),
     (en!("CLIs by role"), &["roles."]),
@@ -356,14 +359,16 @@ impl View {
         let topic = |key: &str| TOPICS.iter().position(|(_, starts)| starts.iter().any(|p| key.starts_with(p) || p.strip_suffix('.') == Some(key)));
         let listed = shown.iter().filter(|s| s.key != "app.theme" && s.key != PALETTE_TOO && !PER_PROJECT.contains(&s.key.as_str()));
         let mut groups: Vec<(Option<usize>, Vec<Item>)> = Vec::new();
-        for item in items(listed) {
+        let mut listed = items(listed);
+        listed.sort_by_key(|i| i.key != TRUST); // the switch comes before what follows it
+        for item in listed {
             let at = topic(&item.key);
             match groups.iter_mut().find(|g| g.0 == at) {
                 Some(group) => group.1.push(item),
                 None => groups.push((at, vec![item])),
             }
         }
-        groups.sort_by_key(|g| g.0);
+        groups.sort_by_key(|g| (g.0 != Some(0), g.0)); // Trust heads its page
         if extra.is_some() && !groups.iter().any(|g| g.0.is_none()) {
             groups.insert(0, (None, Vec::new()));
         }

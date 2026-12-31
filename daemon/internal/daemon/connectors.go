@@ -312,21 +312,33 @@ func (d *Daemon) ListConnectors(ctx context.Context, _ *connect.Request[v1.ListC
 // ── signing in ──
 
 // connectorUser admits the user's own device, here or behind an owned host that checked it, for what stays theirs.
-func (d *Daemon) connectorUser(ctx context.Context, r store.Reader, forwarded string) (by string, local bool, err error) {
+//
+// A lead may too at its level (trust.go): it is returned on its own host, which counts and records the act. The home, told
+// of one by its host (forwardedLead), checks that the user trusts their agents there.
+func (d *Daemon) connectorUser(ctx context.Context, r store.Reader, level trustLevel, forwarded, forwardedLead string) (by string, local bool, lead *v1.Agent, err error) {
 	a := auth.ActorFrom(ctx)
 	local, _, err = d.knowledgeHome(r)
 	if err != nil {
-		return "", false, err
+		return "", false, nil, err
 	}
 	switch {
+	case a != nil && IsAgent(a.Class) && level != byUser && forwarded == "" && forwardedLead == "":
+		if lead, err = d.mayTrust(ctx, level); err != nil {
+			return "", false, nil, err
+		}
+		return "lead " + a.Name, local, lead, nil
+	case a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_HOST && forwarded == "" && forwardedLead != "" && local && level != byUser:
+		if owned, _ := r.HostOwned(a.Id); owned && d.settingBool(r, trustKey) {
+			return forwardedLead + " (through host " + a.Name + ")", true, nil, nil
+		}
 	case a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_DEVICE && forwarded == "":
-		return a.Name, local, nil
+		return a.Name, local, nil, nil
 	case a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_HOST && forwarded != "" && local:
 		if owned, _ := r.HostOwned(a.Id); owned {
-			return forwarded + " (through host " + a.Name + ")", true, nil
+			return forwarded + " (through host " + a.Name + ")", true, nil, nil
 		}
 	}
-	return "", false, denied("only the user connects or disconnects an account, in the app or with `mesh connector connect` in their own terminal")
+	return "", false, nil, denied("only the user, or a lead they trust and asked, connects or disconnects an account")
 }
 
 // ConnectConnector begins a sign-in. This host listens on a loopback address for the browser's return, so a browser on
@@ -334,11 +346,14 @@ func (d *Daemon) connectorUser(ctx context.Context, r store.Reader, forwarded st
 func (d *Daemon) ConnectConnector(ctx context.Context, req *connect.Request[v1.ConnectConnectorRequest]) (*connect.Response[v1.ConnectConnectorResponse], error) {
 	m := req.Msg
 	r := d.store.Read(ctx)
-	by, local, hostID, host, err := d.accessCaller(ctx, r, m.ForwardedDevice)
+	by, local, lead, hostID, host, err := d.accessCaller(ctx, r, m.ForwardedDevice, m.ForwardedLead)
 	if err != nil {
 		return nil, err
 	}
-	if m.ForwardedDevice != "" {
+	if m.SendMail && (lead != nil || m.ForwardedLead != "") {
+		return nil, denied(sendMailUsers)
+	}
+	if m.ForwardedDevice != "" || m.ForwardedLead != "" {
 		return d.beginSignIn(ctx, r, m, by, hostID, host, m.RedirectUri)
 	}
 	if m.RedirectUri != "" || len(m.ProjectPaths) > 0 {
@@ -354,6 +369,9 @@ func (d *Daemon) ConnectConnector(ctx context.Context, req *connect.Request[v1.C
 			return nil, err
 		}
 	}
+	if err := d.takeTrust(ctx, lead); err != nil {
+		return nil, err
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -366,7 +384,7 @@ func (d *Daemon) ConnectConnector(ctx context.Context, req *connect.Request[v1.C
 		_, err = d.atHome(ctx, func(ctx context.Context, c *remote.Client) error {
 			var err error
 			out, err = c.Mesh.ConnectConnector(ctx, connect.NewRequest(&v1.ConnectConnectorRequest{Meta: m.Meta, Provider: m.Provider,
-				ClientId: m.ClientId, ClientSecret: m.ClientSecret, ClientSecretName: m.ClientSecretName, ForwardedDevice: by, RedirectUri: redirect,
+				ClientId: m.ClientId, ClientSecret: m.ClientSecret, ClientSecretName: m.ClientSecretName, ForwardedDevice: ifUser(lead, by), ForwardedLead: ifLead(lead, by), RedirectUri: redirect,
 				Name: m.Name, ProjectPaths: paths, OtherProjects: m.OtherProjects, Service: m.Service, ReadOnly: m.ReadOnly, SendMail: m.SendMail}))
 			return err
 		})
@@ -380,8 +398,30 @@ func (d *Daemon) ConnectConnector(ctx context.Context, req *connect.Request[v1.C
 		ln.Close()
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("meshd is stopping"))
 	}
+	if lead != nil {
+		d.tellTrust(ctx, lead, say.Say("{agent} started connecting a {provider} account", lead.Name, plain(m.Provider)), say.Say("Undo: disconnect it in the Knowledge panel."), false)
+	}
 	return out, nil
 }
+
+// ifUser and ifLead name who a call to the home is for: the user's device, or the lead that acts on their trust.
+func ifUser(lead *v1.Agent, by string) string {
+	if lead != nil {
+		return ""
+	}
+	return by
+}
+
+func ifLead(lead *v1.Agent, by string) string {
+	if lead == nil {
+		return ""
+	}
+	return by
+}
+
+// sendMailUsers refuses a lead the rule that lets a project's agents send mail unasked: it has no daily limit and covers
+// leads nobody asked for anything.
+const sendMailUsers = "letting a project send mail without asking (--send-mail) stays for the user, in the app's Knowledge panel: a lead sends by itself while the user lets it (`" + sendKey + "`)"
 
 // beginSignIn starts the flow on the home.
 func (d *Daemon) beginSignIn(ctx context.Context, r store.Reader, m *v1.ConnectConnectorRequest, by, hostID, host, redirect string) (*connect.Response[v1.ConnectConnectorResponse], error) {
@@ -565,7 +605,7 @@ func connectWords(err error) string {
 // FinishConnector finishes a sign-in from the address its browser ended on.
 func (d *Daemon) FinishConnector(ctx context.Context, req *connect.Request[v1.FinishConnectorRequest]) (*connect.Response[v1.FinishConnectorResponse], error) {
 	m := req.Msg
-	by, _, err := d.connectorUser(ctx, d.store.Read(ctx), m.ForwardedDevice)
+	by, _, _, err := d.connectorUser(ctx, d.store.Read(ctx), byUser, m.ForwardedDevice, "")
 	if err != nil {
 		return nil, err
 	}
@@ -757,9 +797,17 @@ func (d *Daemon) fillAddresses(ctx context.Context, provider string) {
 func (d *Daemon) DisconnectConnector(ctx context.Context, req *connect.Request[v1.DisconnectConnectorRequest]) (*connect.Response[v1.DisconnectConnectorResponse], error) {
 	m := req.Msg
 	r := d.store.Read(ctx)
-	by, local, err := d.connectorUser(ctx, r, m.ForwardedDevice)
+	by, local, lead, err := d.connectorUser(ctx, r, byWord, m.ForwardedDevice, m.ForwardedLead)
 	if err != nil {
 		return nil, err
+	}
+	if err := d.takeTrust(ctx, lead); err != nil {
+		return nil, err
+	}
+	tell := func() {
+		if lead != nil {
+			d.tellTrust(ctx, lead, say.Say("{agent} disconnected the account {account}", lead.Name, plain(m.Provider)), say.Say("To have it back, sign in again in the Knowledge panel."), true)
+		}
 	}
 	if !local {
 		provider := m.Provider
@@ -779,9 +827,12 @@ func (d *Daemon) DisconnectConnector(ctx context.Context, req *connect.Request[v
 		var out *connect.Response[v1.DisconnectConnectorResponse]
 		_, err = d.atHome(ctx, func(ctx context.Context, c *remote.Client) error {
 			var err error
-			out, err = c.Mesh.DisconnectConnector(ctx, connect.NewRequest(&v1.DisconnectConnectorRequest{Meta: m.Meta, Provider: provider, Forget: m.Forget, ForwardedDevice: by}))
+			out, err = c.Mesh.DisconnectConnector(ctx, connect.NewRequest(&v1.DisconnectConnectorRequest{Meta: m.Meta, Provider: provider, Forget: m.Forget, ForwardedDevice: ifUser(lead, by), ForwardedLead: ifLead(lead, by)}))
 			return err
 		})
+		if err == nil {
+			tell()
+		}
 		d.servicesChanged()
 		return out, err
 	}
@@ -827,6 +878,7 @@ func (d *Daemon) DisconnectConnector(ctx context.Context, req *connect.Request[v
 	if keep {
 		out.Note = strings.TrimSpace(out.Note + "\n" + row.Name + " stays listed as signed out, so the projects that use it get an error and not another account. `mesh connector disconnect " + row.Name + " --forget` drops it and its rules.")
 	}
+	tell()
 	d.log.Info("disconnected an account", "provider", row.Provider, "name", row.Name, "forgotten", !keep, "by", by)
 	return connect.NewResponse(out), nil
 }
@@ -868,7 +920,7 @@ func (d *Daemon) connectorGrant(r store.Reader, id string) (*connectors.Grant, s
 }
 
 func notConnected(provider string) error {
-	return failedPrecondition("no %s account is connected: the user connects it in the app's Knowledge panel, or with `mesh connector connect %s` in their own terminal", provider, provider)
+	return failedPrecondition("no %s account is connected: a lead the user trusts and asked starts it (`mesh connector connect %s`), else the user connects it in the app's Knowledge panel", provider, provider)
 }
 
 // putGrant seals a sign-in into its account's row, with the rules that come with it. The caller holds tokenMu.
@@ -1174,7 +1226,15 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 	}
 	leads := d.settingBool(r, "connectors.leads_approve")
 	if m.Lead && m.ApprovedBy != "" && !leads {
-		return nil, denied("only the user approves this: they do it in the app's Knowledge panel, or let leads approve with the `connectors.leads_approve` setting")
+		return nil, denied("only the user approves this, in the app's Knowledge panel, unless they let leads send and share in their name (`connectors.leads_approve`)")
+	}
+	const spent = "the leads of this project already sent and shared as often as `" + sendDailyKey + "` allows in 24 hours"
+	if m.Lead && m.ApprovedBy != "" {
+		if ok, err := d.takeSend(ctx, r, hostID, m.Project); err != nil {
+			return nil, err
+		} else if !ok {
+			return nil, denied("%s: this one waits for the user, who was told", spent)
+		}
 	}
 	if len(m.Args) > connectorArgsMax {
 		return nil, invalid("the arguments are over %d MB", connectorArgsMax>>20)
@@ -1273,10 +1333,18 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 		case hold.Allowed:
 			approved = "the user's permission for this thing"
 		case hold.Why == "":
-		case m.Lead && leads:
-			approved, out.LeadRan = "lead "+who, true
-		case connectors.SendsMail(s.Name, t.Name) && maySendUnasked(snap, m, acc):
+		case connectors.SendsMail(s.Name, t.Name) && maySendUnasked(snap, m, acc): // the user's own rule, so it has no daily limit
 			approved, out.RuleRan = "the user's rule for "+m.Project, true
+		case m.Lead && leads:
+			ok, err := d.takeSend(ctx, r, hostID, m.Project)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				hold.Why += "; " + spent
+				return held(hold, "")
+			}
+			approved, out.LeadRan = "lead "+who, true
 		default:
 			return held(hold, "")
 		}

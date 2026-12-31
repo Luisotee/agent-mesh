@@ -12311,8 +12311,11 @@ type SetHomeSettingRequest struct {
 	ToDefault bool `protobuf:"varint,4,opt,name=to_default,json=toDefault,proto3" json:"to_default,omitempty"`
 	// The full device behind the forwarding host that made the change: its name. Set only by that host's meshd.
 	ForwardedDevice string `protobuf:"bytes,5,opt,name=forwarded_device,json=forwardedDevice,proto3" json:"forwarded_device,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+	// agents, which that host checked. The home checks its own `agents.trusted`.
+	ForwardedLead string `protobuf:"bytes,6,opt,name=forwarded_lead,json=forwardedLead,proto3" json:"forwarded_lead,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SetHomeSettingRequest) Reset() {
@@ -12376,6 +12379,13 @@ func (x *SetHomeSettingRequest) GetToDefault() bool {
 func (x *SetHomeSettingRequest) GetForwardedDevice() string {
 	if x != nil {
 		return x.ForwardedDevice
+	}
+	return ""
+}
+
+func (x *SetHomeSettingRequest) GetForwardedLead() string {
+	if x != nil {
+		return x.ForwardedLead
 	}
 	return ""
 }
@@ -25959,14 +25969,15 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\"G\n" +
 	"\x14ResetSettingResponse\x12/\n" +
-	"\asetting\x18\x01 \x01(\v2\x15.agentmesh.v1.SettingR\asetting\"\xd0\x01\n" +
+	"\asetting\x18\x01 \x01(\v2\x15.agentmesh.v1.SettingR\asetting\"\xf7\x01\n" +
 	"\x15SetHomeSettingRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12,\n" +
 	"\x05value\x18\x03 \x01(\v2\x16.google.protobuf.ValueR\x05value\x12\x1d\n" +
 	"\n" +
 	"to_default\x18\x04 \x01(\bR\ttoDefault\x12)\n" +
-	"\x10forwarded_device\x18\x05 \x01(\tR\x0fforwardedDevice\"I\n" +
+	"\x10forwarded_device\x18\x05 \x01(\tR\x0fforwardedDevice\x12%\n" +
+	"\x0eforwarded_lead\x18\x06 \x01(\tR\rforwardedLead\"I\n" +
 	"\x16SetHomeSettingResponse\x12/\n" +
 	"\asetting\x18\x01 \x01(\v2\x15.agentmesh.v1.SettingR\asetting\"\x19\n" +
 	"\x17ListHomeSettingsRequest\"M\n" +
@@ -27066,7 +27077,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fMODEL_MOVE_SAME\x10\x01\x12\x17\n" +
 	"\x13MODEL_MOVE_HANDOVER\x10\x02\x12\x13\n" +
 	"\x0fMODEL_MOVE_LEAD\x10\x03\x12\x16\n" +
-	"\x12MODEL_MOVE_REFUSED\x10\x042\x9f\xc5\x02\n" +
+	"\x12MODEL_MOVE_REFUSED\x10\x042\x95\xc5\x02\n" +
 	"\vMeshService\x12\x98\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
 	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -27115,12 +27126,12 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\vHandOverRun\x12 .agentmesh.v1.HandOverRunRequest\x1a!.agentmesh.v1.HandOverRunResponse\"Z\x8a\xb5\x18V\n" +
 	"\x02\x01\x05\x10\x01\x1a\thand-over\"CTake over another run, give yours to another lead, or give one back\x12\x88\x01\n" +
 	"\aStopRun\x12\x1c.agentmesh.v1.StopRunRequest\x1a\x1d.agentmesh.v1.StopRunResponse\"@\x8a\xb5\x18<\n" +
-	"\x02\x01\x05\x10\x01\x1a\bstop-run\"*Stop a run: retire its agents and close it\x12\xba\x01\n" +
-	"\tDeleteRun\x12\x1e.agentmesh.v1.DeleteRunRequest\x1a\x1f.agentmesh.v1.DeleteRunResponse\"l\x8a\xb5\x18h\n" +
-	"\x01\x05\x10\x01\x1a\n" +
-	"delete-run\"UDelete an ended run and its agents, messages and files (work in git is never removed)\x12\xd6\x01\n" +
-	"\vDeleteAgent\x12 .agentmesh.v1.DeleteAgentRequest\x1a!.agentmesh.v1.DeleteAgentResponse\"\x81\x01\x8a\xb5\x18}\n" +
-	"\x01\x05\x10\x01\x1a\fdelete-agent\"hDelete an ended agent, the agents it started and their messages and files (work in git is never removed)\x12\x84\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\bstop-run\"*Stop a run: retire its agents and close it\x12\xbb\x01\n" +
+	"\tDeleteRun\x12\x1e.agentmesh.v1.DeleteRunRequest\x1a\x1f.agentmesh.v1.DeleteRunResponse\"m\x8a\xb5\x18i\n" +
+	"\x02\x01\x05\x10\x01\x1a\n" +
+	"delete-run\"UDelete an ended run and its agents, messages and files (work in git is never removed)\x12\xd7\x01\n" +
+	"\vDeleteAgent\x12 .agentmesh.v1.DeleteAgentRequest\x1a!.agentmesh.v1.DeleteAgentResponse\"\x82\x01\x8a\xb5\x18~\n" +
+	"\x02\x01\x05\x10\x01\x1a\fdelete-agent\"hDelete an ended agent, the agents it started and their messages and files (work in git is never removed)\x12\x84\x01\n" +
 	"\vSendMessage\x12 .agentmesh.v1.SendMessageRequest\x1a!.agentmesh.v1.SendMessageResponse\"0\x8a\xb5\x18,\n" +
 	"\x06\x01\x02\x03\x04\t\x05\x10\x01\x1a\x04send\"\x1aSend a message to an agent\x12\xb6\x01\n" +
 	"\fSendCrossRun\x12!.agentmesh.v1.SendCrossRunRequest\x1a\".agentmesh.v1.SendCrossRunResponse\"_\x8a\xb5\x18[\n" +
@@ -27237,24 +27248,24 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x03\x01\x05\x06\x1a\n" +
 	"suggestion\",Show the prompt an agent's CLI suggests next\x12\xbb\x01\n" +
 	"\vPromptAgent\x12 .agentmesh.v1.PromptAgentRequest\x1a!.agentmesh.v1.PromptAgentResponse\"g\x8a\xb5\x18c\n" +
-	"\x02\x01\x05\x10\x01\x1a\x06prompt\"SType a prompt into an agent's terminal as the user (queued while it can't take one)\x12\x99\x01\n" +
-	"\vListPrompts\x12 .agentmesh.v1.ListPromptsRequest\x1a!.agentmesh.v1.ListPromptsResponse\"E\x8a\xb5\x18A\n" +
-	"\x02\x05\x06\x1a\aprompts\"2List the prompts waiting to be typed into an agent\x12\xb1\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\x06prompt\"SType a prompt into an agent's terminal as the user (queued while it can't take one)\x12\x9a\x01\n" +
+	"\vListPrompts\x12 .agentmesh.v1.ListPromptsRequest\x1a!.agentmesh.v1.ListPromptsResponse\"F\x8a\xb5\x18B\n" +
+	"\x03\x01\x05\x06\x1a\aprompts\"2List the prompts waiting to be typed into an agent\x12\xb1\x01\n" +
 	"\x0eWithdrawPrompt\x12#.agentmesh.v1.WithdrawPromptRequest\x1a$.agentmesh.v1.WithdrawPromptResponse\"T\x8a\xb5\x18P\n" +
 	"\x02\x01\x05\x10\x01\x1a\x0fwithdraw-prompt\"7Take back a prompt that waits to be typed into an agent\x12\xc6\x01\n" +
 	"\x10SendPromptAnyway\x12%.agentmesh.v1.SendPromptAnywayRequest\x1a&.agentmesh.v1.SendPromptAnywayResponse\"c\x8a\xb5\x18_\n" +
 	"\x02\x01\x05\x10\x01\x1a\x12send-prompt-anyway\"CType a held prompt now, clearing the draft in the agent's input box\x12\x8d\x01\n" +
 	"\x0eInterruptAgent\x12#.agentmesh.v1.InterruptAgentRequest\x1a$.agentmesh.v1.InterruptAgentResponse\"0\x8a\xb5\x18,\n" +
-	"\x02\x01\x05\x10\x01\x1a\tinterrupt\"\x19Interrupt an agent's turn\x12\xaf\x01\n" +
-	"\vRewindAgent\x12 .agentmesh.v1.RewindAgentRequest\x1a!.agentmesh.v1.RewindAgentResponse\"[\x8a\xb5\x18W\n" +
-	"\x01\x05\x10\x01\x1a\x06rewind\"HGo back to before one of an agent's prompts: conversation, files or both\x12\xa2\x01\n" +
-	"\rPreviewRewind\x12\".agentmesh.v1.PreviewRewindRequest\x1a#.agentmesh.v1.PreviewRewindResponse\"H\x8a\xb5\x18D\n" +
-	"\x01\x05\x1a\x0epreview-rewind\"/What going back to before a prompt would change\x12\x87\x01\n" +
-	"\vListRewinds\x12 .agentmesh.v1.ListRewindsRequest\x1a!.agentmesh.v1.ListRewindsResponse\"3\x8a\xb5\x18/\n" +
-	"\x01\x05\x1a\arewinds\"!The times an agent was taken back\x12\x86\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\tinterrupt\"\x19Interrupt an agent's turn\x12\xb0\x01\n" +
+	"\vRewindAgent\x12 .agentmesh.v1.RewindAgentRequest\x1a!.agentmesh.v1.RewindAgentResponse\"\\\x8a\xb5\x18X\n" +
+	"\x02\x01\x05\x10\x01\x1a\x06rewind\"HGo back to before one of an agent's prompts: conversation, files or both\x12\xa3\x01\n" +
+	"\rPreviewRewind\x12\".agentmesh.v1.PreviewRewindRequest\x1a#.agentmesh.v1.PreviewRewindResponse\"I\x8a\xb5\x18E\n" +
+	"\x02\x01\x05\x1a\x0epreview-rewind\"/What going back to before a prompt would change\x12\x88\x01\n" +
+	"\vListRewinds\x12 .agentmesh.v1.ListRewindsRequest\x1a!.agentmesh.v1.ListRewindsResponse\"4\x8a\xb5\x180\n" +
+	"\x02\x01\x05\x1a\arewinds\"!The times an agent was taken back\x12\x87\x01\n" +
 	"\n" +
-	"UndoRewind\x12\x1f.agentmesh.v1.UndoRewindRequest\x1a .agentmesh.v1.UndoRewindResponse\"5\x8a\xb5\x181\n" +
-	"\x01\x05\x10\x01\x1a\vundo-rewind\"\x1dPut back what going back took\x12\xb7\x01\n" +
+	"UndoRewind\x12\x1f.agentmesh.v1.UndoRewindRequest\x1a .agentmesh.v1.UndoRewindResponse\"6\x8a\xb5\x182\n" +
+	"\x02\x01\x05\x10\x01\x1a\vundo-rewind\"\x1dPut back what going back took\x12\xb7\x01\n" +
 	"\rAddAttachment\x12\".agentmesh.v1.AddAttachmentRequest\x1a#.agentmesh.v1.AddAttachmentResponse\"]\x8a\xb5\x18Y\n" +
 	"\x02\x01\x05\x10\x01\x1a\x06attach\"IStore a file (an image or any other) on the host for a prompt to an agent\x12\xa6\x01\n" +
 	"\rGetAttachment\x12\".agentmesh.v1.GetAttachmentRequest\x1a#.agentmesh.v1.GetAttachmentResponse\"L\x8a\xb5\x18H\n" +
@@ -27354,11 +27365,11 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\tListPeers\x12\x1e.agentmesh.v1.ListPeersRequest\x1a\x1f.agentmesh.v1.ListPeersResponse\"u\x8a\xb5\x18q\n" +
 	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x05peers\"_List the peers (registered projects) by group, with what each is for and when it was last asked\x12\xc2\x01\n" +
 	"\vListPlugins\x12 .agentmesh.v1.ListPluginsRequest\x1a!.agentmesh.v1.ListPluginsResponse\"n\x8a\xb5\x18j\n" +
-	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x06plugin\"WList the declarative plugins this host carries, with what each provides and any warning\x12\xcd\x01\n" +
-	"\rInstallPlugin\x12\".agentmesh.v1.InstallPluginRequest\x1a#.agentmesh.v1.InstallPluginResponse\"s\x8a\xb5\x18o\n" +
-	"\x01\x05\x10\x01\x1a\x0eplugin-install\"XInstall a declarative plugin from a folder or a git URL pinned to a commit (device only)\x12\xb5\x01\n" +
-	"\fRemovePlugin\x12!.agentmesh.v1.RemovePluginRequest\x1a\".agentmesh.v1.RemovePluginResponse\"^\x8a\xb5\x18Z\n" +
-	"\x01\x05\x10\x01\x1a\rplugin-remove\"DRemove an installed declarative plugin and its content (device only)\x12\x99\x01\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x06plugin\"WList the declarative plugins this host carries, with what each provides and any warning\x12\xc0\x01\n" +
+	"\rInstallPlugin\x12\".agentmesh.v1.InstallPluginRequest\x1a#.agentmesh.v1.InstallPluginResponse\"f\x8a\xb5\x18b\n" +
+	"\x02\x01\x05\x10\x01\x1a\x0eplugin-install\"JInstall a declarative plugin from a folder or a git URL pinned to a commit\x12\xa8\x01\n" +
+	"\fRemovePlugin\x12!.agentmesh.v1.RemovePluginRequest\x1a\".agentmesh.v1.RemovePluginResponse\"Q\x8a\xb5\x18M\n" +
+	"\x02\x01\x05\x10\x01\x1a\rplugin-remove\"6Remove an installed declarative plugin and its content\x12\x99\x01\n" +
 	"\aAddPeer\x12\x1c.agentmesh.v1.AddPeerRequest\x1a\x1d.agentmesh.v1.AddPeerResponse\"Q\x8a\xb5\x18M\n" +
 	"\x02\x01\x05\x10\x01\x1a\badd-peer\";Register a project as a peer (clones a URL under peers.dir)\x12\x8f\x01\n" +
 	"\bEditPeer\x12\x1d.agentmesh.v1.EditPeerRequest\x1a\x1e.agentmesh.v1.EditPeerResponse\"D\x8a\xb5\x18@\n" +
@@ -27389,10 +27400,10 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\aAddHost\x12\x1c.agentmesh.v1.AddHostRequest\x1a\x1d.agentmesh.v1.AddHostResponse\":\x8a\xb5\x186\n" +
 	"\x02\x01\x05\x10\x01\x1a\bhost-add\"$Pair another host from its host link\x12\x84\x01\n" +
 	"\tListHosts\x12\x1e.agentmesh.v1.ListHostsRequest\x1a\x1f.agentmesh.v1.ListHostsResponse\"6\x8a\xb5\x182\n" +
-	"\x02\x01\x05\x1a\thost-list\"!List the hosts paired to this one\x12}\n" +
+	"\x02\x01\x05\x1a\thost-list\"!List the hosts paired to this one\x12~\n" +
 	"\n" +
-	"RemoveHost\x12\x1f.agentmesh.v1.RemoveHostRequest\x1a .agentmesh.v1.RemoveHostResponse\",\x8a\xb5\x18(\n" +
-	"\x01\x05\x10\x01\x1a\vhost-remove\"\x14Forget a paired host\x12\x98\x01\n" +
+	"RemoveHost\x12\x1f.agentmesh.v1.RemoveHostRequest\x1a .agentmesh.v1.RemoveHostResponse\"-\x8a\xb5\x18)\n" +
+	"\x02\x01\x05\x10\x01\x1a\vhost-remove\"\x14Forget a paired host\x12\x98\x01\n" +
 	"\bPingHost\x12\x1d.agentmesh.v1.PingHostRequest\x1a\x1e.agentmesh.v1.PingHostResponse\"M\x8a\xb5\x18I\n" +
 	"\x02\x01\x05\x10\x01\x1a\thost-ping\"6Check that a paired host answers over its stored route\x12\xa9\x01\n" +
 	"\rListKnowledge\x12\".agentmesh.v1.ListKnowledgeRequest\x1a#.agentmesh.v1.ListKnowledgeResponse\"O\x8a\xb5\x18K\n" +
@@ -27410,9 +27421,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x13DeleteKnowledgeNote\x12(.agentmesh.v1.DeleteKnowledgeNoteRequest\x1a).agentmesh.v1.DeleteKnowledgeNoteResponse\"H\x8a\xb5\x18D\n" +
 	"\x05\x01\x02\x05\a\b\x10\x01\x1a\x11knowledge-note-rm\"&Remove a note from the knowledge store\x12\xa7\x01\n" +
 	"\fKnowledgeLog\x12!.agentmesh.v1.KnowledgeLogRequest\x1a\".agentmesh.v1.KnowledgeLogResponse\"P\x8a\xb5\x18L\n" +
-	"\x06\x01\x02\x05\x06\a\b\x1a\rknowledge-log\"3Show who changed a knowledge host or note, and what\x12\xbc\x01\n" +
-	"\x0fRevertKnowledge\x12$.agentmesh.v1.RevertKnowledgeRequest\x1a%.agentmesh.v1.RevertKnowledgeResponse\"\\\x8a\xb5\x18X\n" +
-	"\x02\x05\a\x10\x01\x1a\x10knowledge-revert\">Put a knowledge host or note back as an earlier version had it\x12\xc1\x01\n" +
+	"\x06\x01\x02\x05\x06\a\b\x1a\rknowledge-log\"3Show who changed a knowledge host or note, and what\x12\xbd\x01\n" +
+	"\x0fRevertKnowledge\x12$.agentmesh.v1.RevertKnowledgeRequest\x1a%.agentmesh.v1.RevertKnowledgeResponse\"]\x8a\xb5\x18Y\n" +
+	"\x03\x01\x05\a\x10\x01\x1a\x10knowledge-revert\">Put a knowledge host or note back as an earlier version had it\x12\xc1\x01\n" +
 	"\vGetGuidance\x12 .agentmesh.v1.GetGuidanceRequest\x1a!.agentmesh.v1.GetGuidanceResponse\"m\x8a\xb5\x18i\n" +
 	"\b\x01\x02\x03\x04\t\x05\x06\a\x1a\bguidance\"SRead the user's guidance for this folder: their preferences and the project's notes\x12\xb9\x01\n" +
 	"\vSetGuidance\x12 .agentmesh.v1.SetGuidanceRequest\x1a!.agentmesh.v1.SetGuidanceResponse\"e\x8a\xb5\x18a\n" +
@@ -27461,17 +27472,17 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x11RevokeSecretGrant\x12&.agentmesh.v1.RevokeSecretGrantRequest\x1a'.agentmesh.v1.RevokeSecretGrantResponse\"i\x8a\xb5\x18e\n" +
 	"\x02\x01\x05\x10\x01\x1a\rsecret-revoke\"NRevoke an approved program/host/directory pair for a secret (on the home host)\x12\xd7\x01\n" +
 	"\x0eListConnectors\x12#.agentmesh.v1.ListConnectorsRequest\x1a$.agentmesh.v1.ListConnectorsResponse\"z\x8a\xb5\x18v\n" +
-	"\x06\x01\x02\t\x05\x06\a\x1a\tconnector\"aList the user's connected services (Gmail, Calendar, Drive, Todoist...) agents of any CLI may use\x12\xde\x01\n" +
-	"\x10ConnectConnector\x12%.agentmesh.v1.ConnectConnectorRequest\x1a&.agentmesh.v1.ConnectConnectorResponse\"{\x8a\xb5\x18w\n" +
-	"\x02\x05\a\x10\x01\x1a\x11connector-connect\"\\Sign in to google or todoist so agents may use its services (the user's own terminal or app)\x12\xb4\x01\n" +
+	"\x06\x01\x02\t\x05\x06\a\x1a\tconnector\"aList the user's connected services (Gmail, Calendar, Drive, Todoist...) agents of any CLI may use\x12\xdf\x01\n" +
+	"\x10ConnectConnector\x12%.agentmesh.v1.ConnectConnectorRequest\x1a&.agentmesh.v1.ConnectConnectorResponse\"|\x8a\xb5\x18x\n" +
+	"\x03\x01\x05\a\x10\x01\x1a\x11connector-connect\"\\Sign in to google or todoist so agents may use its services (the user's own terminal or app)\x12\xb4\x01\n" +
 	"\x0fFinishConnector\x12$.agentmesh.v1.FinishConnectorRequest\x1a%.agentmesh.v1.FinishConnectorResponse\"T\x8a\xb5\x18P\n" +
-	"\x02\x05\a\x10\x01\x1a\x10connector-finish\"6Finish a sign-in with the address the browser ended on\x12\xb6\x01\n" +
-	"\x13DisconnectConnector\x12(.agentmesh.v1.DisconnectConnectorRequest\x1a).agentmesh.v1.DisconnectConnectorResponse\"J\x8a\xb5\x18F\n" +
-	"\x02\x05\a\x10\x01\x1a\x14connector-disconnect\"(Sign an account of google or todoist out\x12\xde\x01\n" +
-	"\x16RenameConnectorAccount\x12+.agentmesh.v1.RenameConnectorAccountRequest\x1a,.agentmesh.v1.RenameConnectorAccountResponse\"i\x8a\xb5\x18e\n" +
-	"\x02\x05\a\x10\x01\x1a\x10connector-rename\"KGive a connected account a short name (`work`) that agents and the user use\x12\x9d\x02\n" +
-	"\x12SetConnectorAccess\x12'.agentmesh.v1.SetConnectorAccessRequest\x1a(.agentmesh.v1.SetConnectorAccessResponse\"\xb3\x01\x8a\xb5\x18\xae\x01\n" +
-	"\x02\x05\a\x10\x01\x1a\x10connector-access\"\x93\x01Say which projects' agents may use a connected account, and whether they may send mail as it without asking. Said again, it replaces the whole rule\x12\x90\x02\n" +
+	"\x02\x05\a\x10\x01\x1a\x10connector-finish\"6Finish a sign-in with the address the browser ended on\x12\xb7\x01\n" +
+	"\x13DisconnectConnector\x12(.agentmesh.v1.DisconnectConnectorRequest\x1a).agentmesh.v1.DisconnectConnectorResponse\"K\x8a\xb5\x18G\n" +
+	"\x03\x01\x05\a\x10\x01\x1a\x14connector-disconnect\"(Sign an account of google or todoist out\x12\xdf\x01\n" +
+	"\x16RenameConnectorAccount\x12+.agentmesh.v1.RenameConnectorAccountRequest\x1a,.agentmesh.v1.RenameConnectorAccountResponse\"j\x8a\xb5\x18f\n" +
+	"\x03\x01\x05\a\x10\x01\x1a\x10connector-rename\"KGive a connected account a short name (`work`) that agents and the user use\x12\x9e\x02\n" +
+	"\x12SetConnectorAccess\x12'.agentmesh.v1.SetConnectorAccessRequest\x1a(.agentmesh.v1.SetConnectorAccessResponse\"\xb4\x01\x8a\xb5\x18\xaf\x01\n" +
+	"\x03\x01\x05\a\x10\x01\x1a\x10connector-access\"\x93\x01Say which projects' agents may use a connected account, and whether they may send mail as it without asking. Said again, it replaces the whole rule\x12\x90\x02\n" +
 	"\x0eAllowConnector\x12#.agentmesh.v1.AllowConnectorRequest\x1a$.agentmesh.v1.AllowConnectorResponse\"\xb2\x01\x8a\xb5\x18\xad\x01\n" +
 	"\x04\x01\x02\x05\a\x10\x01\x1a\x0fconnector-allow\"\x91\x01Record that the user lets agents do something without asking (a file, an action or a whole service); an agent quotes the user's words with --said\x12\xd2\x01\n" +
 	"\x11DisallowConnector\x12&.agentmesh.v1.DisallowConnectorRequest\x1a'.agentmesh.v1.DisallowConnectorResponse\"l\x8a\xb5\x18h\n" +
@@ -27504,9 +27515,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x01\a\x10\x01\"<Mint a knowledge lease for a worker on a host you do not own\x12s\n" +
 	"\n" +
 	"RenewLease\x12\x1f.agentmesh.v1.RenewLeaseRequest\x1a .agentmesh.v1.RenewLeaseResponse\"\"\x8a\xb5\x18\x1e\n" +
-	"\x01\a\x10\x01\"\x17Renew a knowledge lease\x12\x8b\x01\n" +
-	"\vRevokeLease\x12 .agentmesh.v1.RevokeLeaseRequest\x1a!.agentmesh.v1.RevokeLeaseResponse\"7\x8a\xb5\x183\n" +
-	"\x02\x05\a\x10\x01\x1a\flease-revoke\"\x1dEnd a knowledge lease at once\x12\xa3\x01\n" +
+	"\x01\a\x10\x01\"\x17Renew a knowledge lease\x12\x8c\x01\n" +
+	"\vRevokeLease\x12 .agentmesh.v1.RevokeLeaseRequest\x1a!.agentmesh.v1.RevokeLeaseResponse\"8\x8a\xb5\x184\n" +
+	"\x03\x01\x05\a\x10\x01\x1a\flease-revoke\"\x1dEnd a knowledge lease at once\x12\xa3\x01\n" +
 	"\n" +
 	"ListLeases\x12\x1f.agentmesh.v1.ListLeasesRequest\x1a .agentmesh.v1.ListLeasesResponse\"R\x8a\xb5\x18N\n" +
 	"\x02\x01\x05\x1a\n" +
@@ -27587,13 +27598,13 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"SetTailnet\x12\x1f.agentmesh.v1.SetTailnetRequest\x1a .agentmesh.v1.SetTailnetResponse\"Q\x8a\xb5\x18M\n" +
 	"\x01\x05\x10\x01\x1a\vset-tailnet\"9Turn the host's Tailscale node on or off (meshd restarts)\x12\x8a\x01\n" +
 	"\tRingAgent\x12\x1e.agentmesh.v1.RingAgentRequest\x1a\x1f.agentmesh.v1.RingAgentResponse\"<\x8a\xb5\x188\n" +
-	"\x03\x01\x02\x05\x10\x01\x1a\x04ring\")Re-ring an agent that has unread messages\x12\xcc\x01\n" +
-	"\x11OpenSetupTerminal\x12&.agentmesh.v1.OpenSetupTerminalRequest\x1a'.agentmesh.v1.OpenSetupTerminalResponse\"f\x8a\xb5\x18b\n" +
-	"\x01\x05\x10\x01\x1a\x0esetup-terminal\"KInstall an agent CLI or git, or sign in to a CLI, in a terminal of the host\x12\xae\x01\n" +
+	"\x03\x01\x02\x05\x10\x01\x1a\x04ring\")Re-ring an agent that has unread messages\x12\xcd\x01\n" +
+	"\x11OpenSetupTerminal\x12&.agentmesh.v1.OpenSetupTerminalRequest\x1a'.agentmesh.v1.OpenSetupTerminalResponse\"g\x8a\xb5\x18c\n" +
+	"\x02\x01\x05\x10\x01\x1a\x0esetup-terminal\"KInstall an agent CLI or git, or sign in to a CLI, in a terminal of the host\x12\xae\x01\n" +
 	"\tOpenAgent\x12\x1e.agentmesh.v1.OpenAgentRequest\x1a\x1f.agentmesh.v1.OpenAgentResponse\"`\x8a\xb5\x18\\\n" +
-	"\x01\x05\x1a\x04open\"QAttach to a running agent, or reopen a past agent's conversation in this terminal\x12\xab\x01\n" +
-	"\fUpdateDaemon\x12!.agentmesh.v1.UpdateDaemonRequest\x1a\".agentmesh.v1.UpdateDaemonResponse\"T\x8a\xb5\x18P\n" +
-	"\x01\x05\x10\x01\x1a\x06update\"ACheck for and install a newer release (the daemon updates itself)\x1a\x17\x92\xb5\x18\x13\n" +
+	"\x01\x05\x1a\x04open\"QAttach to a running agent, or reopen a past agent's conversation in this terminal\x12\xac\x01\n" +
+	"\fUpdateDaemon\x12!.agentmesh.v1.UpdateDaemonRequest\x1a\".agentmesh.v1.UpdateDaemonResponse\"U\x8a\xb5\x18Q\n" +
+	"\x02\x01\x05\x10\x01\x1a\x06update\"ACheck for and install a newer release (the daemon updates itself)\x1a\x17\x92\xb5\x18\x13\n" +
 	"\x0eterminal.input\x12\x01\x05B\xb2\x01\n" +
 	"\x10com.agentmesh.v1B\tMeshProtoP\x01ZBgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1;agentmeshv1\xa2\x02\x03AXX\xaa\x02\fAgentmesh.V1\xca\x02\fAgentmesh\\V1\xe2\x02\x18Agentmesh\\V1\\GPBMetadata\xea\x02\rAgentmesh::V1b\x06proto3"
 

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"syscall"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hook"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -47,8 +49,26 @@ func (d *Daemon) DeleteRun(ctx context.Context, req *connect.Request[v1.DeleteRu
 	if err := d.expired(ctx, req.Msg.Meta, d.now()); err != nil {
 		return nil, err
 	}
-	if err := d.runEnded(ctx, d.store.Read(ctx), runID); err != nil {
+	lead, err := d.mayTrust(ctx, byWord)
+	if err != nil {
 		return nil, err
+	}
+	r := d.store.Read(ctx)
+	if err := d.runEnded(ctx, r, runID); err != nil {
+		return nil, err
+	}
+	title := ""
+	if lead != nil {
+		root, err := d.runRoot(r, runID)
+		if err != nil || projectOf(root) == "" || projectOf(root) != projectOf(lead) {
+			return nil, denied("a lead deletes only ended runs of its own project")
+		}
+		if run, err := r.GetRun(runID); err == nil {
+			title = orDefault(plain(run.Title), runID)
+		}
+		if err := d.takeTrust(ctx, lead); err != nil {
+			return nil, err
+		}
 	}
 	// StopRun's removal on an ended run: the ended check is made again inside its locked write, so an agent resumed since
 	// the first check refuses the delete before anything is retired or stopped.
@@ -110,6 +130,9 @@ func (d *Daemon) DeleteRun(ctx context.Context, req *connect.Request[v1.DeleteRu
 	}
 	// The files go after the rows: the rows are the truth, and a folder that could not be removed is only disk to clean.
 	d.removeDeletedRunFiles(runID, agents)
+	if lead != nil {
+		d.tellTrust(ctx, lead, say.Say("{agent} deleted the run {run}", lead.Name, title), say.Say("This can't be undone. Work in git was not touched."), true)
+	}
 	return connect.NewResponse(out), nil
 }
 
@@ -200,6 +223,10 @@ func (d *Daemon) DeleteAgent(ctx context.Context, req *connect.Request[v1.Delete
 	if err := d.expired(ctx, req.Msg.Meta, d.now()); err != nil {
 		return nil, err
 	}
+	lead, err := d.mayTrust(ctx, byWord)
+	if err != nil {
+		return nil, err
+	}
 	r := d.store.Read(ctx)
 	a, err := d.FindAgent(r, actor, req.Msg.Agent)
 	if err != nil {
@@ -235,6 +262,9 @@ func (d *Daemon) DeleteAgent(ctx context.Context, req *connect.Request[v1.Delete
 	if err := d.treeEnded(tree, ids); err != nil {
 		return nil, err
 	}
+	if err := d.takeTrust(ctx, lead); err != nil {
+		return nil, err
+	}
 	for _, t := range tree {
 		out.Deleted = append(out.Deleted, t.Name)
 		if t.Worktree != "" {
@@ -262,6 +292,9 @@ func (d *Daemon) DeleteAgent(ctx context.Context, req *connect.Request[v1.Delete
 		return nil, err
 	}
 	d.removeDeletedAgentFiles(ids)
+	if lead != nil {
+		d.tellTrust(ctx, lead, say.Say("{agent} deleted the agent {deleted}", lead.Name, strings.Join(out.Deleted, ", ")), say.Say("This can't be undone. Work in git was not touched."), true)
+	}
 	return connect.NewResponse(out), nil
 }
 

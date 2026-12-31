@@ -4365,6 +4365,10 @@ pub struct ConnectConnectorRequest {
     /// Set only by a linked host's meshd: the projects as folders of that host.
     #[prost(string, repeated, tag = "14")]
     pub project_paths: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+    /// agents, which that host checked. The home checks its own `agents.trusted`.
+    #[prost(string, tag = "15")]
+    pub forwarded_lead: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ConnectConnectorResponse {
@@ -4426,6 +4430,10 @@ pub struct DisconnectConnectorRequest {
     /// its projects get an error instead of another account.
     #[prost(bool, tag = "4")]
     pub forget: bool,
+    /// Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+    /// agents, which that host checked. The home checks its own `agents.trusted`.
+    #[prost(string, tag = "5")]
+    pub forwarded_lead: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RenameConnectorAccountRequest {
@@ -4439,6 +4447,10 @@ pub struct RenameConnectorAccountRequest {
     /// Set only by a linked host's meshd.
     #[prost(string, tag = "4")]
     pub forwarded_device: ::prost::alloc::string::String,
+    /// Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+    /// agents, which that host checked. The home checks its own `agents.trusted`.
+    #[prost(string, tag = "5")]
+    pub forwarded_lead: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RenameConnectorAccountResponse {
@@ -4479,6 +4491,10 @@ pub struct SetConnectorAccessRequest {
     pub forwarded_device: ::prost::alloc::string::String,
     #[prost(string, repeated, tag = "11")]
     pub project_paths: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+    /// agents, which that host checked. The home checks its own `agents.trusted`.
+    #[prost(string, tag = "12")]
+    pub forwarded_lead: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SetConnectorAccessResponse {
@@ -5265,6 +5281,9 @@ pub struct RevertKnowledgeRequest {
     pub name: ::prost::alloc::string::String,
     #[prost(int32, tag = "4")]
     pub version: i32,
+    /// As on SetKnowledgeHostRequest.
+    #[prost(message, optional, tag = "5")]
+    pub by: ::core::option::Option<KnowledgeAuthor>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RevertKnowledgeResponse {
@@ -7178,6 +7197,13 @@ pub struct SecretGrant {
     pub decided_by: ::prost::alloc::string::String,
     #[prost(message, optional, tag = "8")]
     pub decided_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// An exact path a run's lead approved because the user trusts their agents (`agents.trusted`): dropped once 30 days pass
+    /// without a use.
+    #[prost(bool, tag = "9")]
+    pub on_trust: bool,
+    /// When a program last ran by this pair; kept for `on_trust` ones only.
+    #[prost(message, optional, tag = "10")]
+    pub last_used_at: ::core::option::Option<::prost_types::Timestamp>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListSecretsRequest {
@@ -7567,6 +7593,10 @@ pub struct RequestSecretUseRequest {
     pub branch: ::prost::alloc::string::String,
     #[prost(string, tag = "13")]
     pub repo_program: ::prost::alloc::string::String,
+    /// Set by a forwarding host: the run's lead may decide it by the user's trust in their agents and is told of it, so the
+    /// home does not call the user when its own settings agree.
+    #[prost(bool, tag = "14")]
+    pub lead_decides: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RequestSecretUseResponse {
@@ -10636,6 +10666,10 @@ pub struct SetHomeSettingRequest {
     /// The full device behind the forwarding host that made the change: its name. Set only by that host's meshd.
     #[prost(string, tag = "5")]
     pub forwarded_device: ::prost::alloc::string::String,
+    /// Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+    /// agents, which that host checked. The home checks its own `agents.trusted`.
+    #[prost(string, tag = "6")]
+    pub forwarded_lead: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SetHomeSettingResponse {
@@ -14043,7 +14077,8 @@ impl crate::rpc::Mesh {
     /// that hold nothing go; one with changes or commits no remote has stays on disk, and is listed in the answer). Refused
     /// while an agent of the run has a process: stop the run first. There is no undo. The run's tokens stay in `mesh cost` as
     /// one total row (`deleted_runs`); the host also deletes runs on its own once they have been over for
-    /// `housekeeping.prune_ended_runs_days` (0: never). A device only.
+    /// `housekeeping.prune_ended_runs_days` (0: never). A device, or for a run
+    /// of its own project a run's lead when the user trusts their agents (`agents.trusted`) and asked in that turn.
     pub fn delete_run(&self, mut request: DeleteRunRequest) -> crate::rpc::Call<DeleteRunResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("DeleteRun", &request)
@@ -14052,7 +14087,8 @@ impl crate::rpc::Mesh {
     /// queued prompts, pull-request marks and asks, and their files on the host, after the same worktree removal as StopRun
     /// (a worktree with changes, or a branch with commits no remote has, stays on disk and is listed in the answer). Refused
     /// while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
-    /// the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
+    /// the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device, or
+    /// for its own run a lead, as DeleteRun.
     pub fn delete_agent(&self, mut request: DeleteAgentRequest) -> crate::rpc::Call<DeleteAgentResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("DeleteAgent", &request)
@@ -14355,7 +14391,8 @@ impl crate::rpc::Mesh {
     /// reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
     /// the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
     /// moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
-    /// `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
+    /// `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back. A device, or a
+    /// run's lead for its workers when the user trusts their agents (`agents.trusted`).
     pub fn rewind_agent(&self, mut request: RewindAgentRequest) -> crate::rpc::Call<RewindAgentResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("RewindAgent", &request)
@@ -14639,7 +14676,8 @@ impl crate::rpc::Mesh {
         self.unary("ListPlugins", &request)
     }
     /// Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
-    /// resolved commit. Declarative only: installing runs no plugin code.
+    /// resolved commit. Declarative only: installing runs no plugin code. A run's lead installs and removes one when the user
+    /// trusts their agents (`agents.trusted`) and asked in that turn, and never one that holds code a CLI would run.
     pub fn install_plugin(&self, mut request: InstallPluginRequest) -> crate::rpc::Call<InstallPluginResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("InstallPlugin", &request)
@@ -14732,7 +14770,8 @@ impl crate::rpc::Mesh {
     pub fn list_hosts(&self, request: ListHostsRequest) -> crate::rpc::Call<ListHostsResponse> {
         self.unary("ListHosts", &request)
     }
-    /// Forget a paired host and its token here. The other host keeps its own record of this one.
+    /// Forget a paired host and its token here. The other host keeps its own record of this one. A run's lead may when the
+    /// user trusts their agents (`agents.trusted`) and asked in that turn, but never for the knowledge home.
     pub fn remove_host(&self, mut request: RemoveHostRequest) -> crate::rpc::Call<RemoveHostResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("RemoveHost", &request)
@@ -14781,7 +14820,8 @@ impl crate::rpc::Mesh {
     pub fn knowledge_log(&self, request: KnowledgeLogRequest) -> crate::rpc::Call<KnowledgeLogResponse> {
         self.unary("KnowledgeLog", &request)
     }
-    /// Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
+    /// Put a host or note back as an earlier version had it, or back from a deletion: the undo of an agent's change. A device, or
+    /// a run's lead.
     pub fn revert_knowledge(&self, mut request: RevertKnowledgeRequest) -> crate::rpc::Call<RevertKnowledgeResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("RevertKnowledge", &request)
@@ -14904,7 +14944,8 @@ impl crate::rpc::Mesh {
     pub fn list_connectors(&self, request: ListConnectorsRequest) -> crate::rpc::Call<ListConnectorsResponse> {
         self.unary("ListConnectors", &request)
     }
-    /// Start signing in to an account whose services agents may then use. Only the user's device.
+    /// Start signing in to an account whose services agents may then use. The user's device, or a run's lead when the user
+    /// trusts their agents (`agents.trusted`) and asked in that turn; the sign-in page itself is always the user's.
     pub fn connect_connector(&self, mut request: ConnectConnectorRequest) -> crate::rpc::Call<ConnectConnectorResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("ConnectConnector", &request)
@@ -14914,17 +14955,19 @@ impl crate::rpc::Mesh {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("FinishConnector", &request)
     }
-    /// Forget an account's sign-in and withdraw it at the service.
+    /// Forget an account's sign-in and withdraw it at the service. Who may: as ConnectConnector.
     pub fn disconnect_connector(&self, mut request: DisconnectConnectorRequest) -> crate::rpc::Call<DisconnectConnectorResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("DisconnectConnector", &request)
     }
-    /// Name an account of a connected service, so the user and agents can tell two apart.
+    /// Name an account of a connected service, so the user and agents can tell two apart. A run's lead may when the
+    /// user trusts their agents (`agents.trusted`).
     pub fn rename_connector_account(&self, mut request: RenameConnectorAccountRequest) -> crate::rpc::Call<RenameConnectorAccountResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("RenameConnectorAccount", &request)
     }
-    /// Say which projects' agents may use an account, and what they may do as it. Only the user's device.
+    /// Say which projects' agents may use an account, and what they may do as it. Who may: as ConnectConnector, but
+    /// letting a project send mail without asking (`send_mail`) is the user's alone.
     pub fn set_connector_access(&self, mut request: SetConnectorAccessRequest) -> crate::rpc::Call<SetConnectorAccessResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetConnectorAccess", &request)
@@ -14983,7 +15026,8 @@ impl crate::rpc::Mesh {
     pub fn ssh_sudo(&self, request: SshSudoRequest) -> crate::rpc::Stream<SshSudoResponse> {
         self.stream("SSHSudo", &request)
     }
-    /// On the home: end a lease at once. The host that minted it, or a device of the home.
+    /// On the home: end a lease at once. The host that minted it, a device of the home, or a run's lead there
+    /// when the user trusts their agents (`agents.trusted`).
     pub fn revoke_lease(&self, mut request: RevokeLeaseRequest) -> crate::rpc::Call<RevokeLeaseResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("RevokeLease", &request)
@@ -15167,7 +15211,8 @@ impl crate::rpc::Mesh {
     /// the daemon's, one per CLI and system (`CliInfo.install_command`, `login_command`), never text of the request. Watch and
     /// answer it with `OpenTerminal {login: terminal_id}`; it ends when the command does (a failed one waits for Enter, so its
     /// error can be read), and the next `Hello` then says what changed. The same setup already running is returned as it is.
-    /// A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
+    /// A device with the `terminal.input` right, or a run's lead when the user trusts their agents (`agents.trusted`) and asked
+    /// in that turn: it shows the user the page (`url`) or the terminal, and only they sign in. FAILED_PRECONDITION when there is no command for it here: the message
     /// says what to do instead.
     pub fn open_setup_terminal(&self, mut request: OpenSetupTerminalRequest) -> crate::rpc::Call<OpenSetupTerminalResponse> {
         request.meta.get_or_insert_with(|| self.meta());
@@ -15179,7 +15224,8 @@ impl crate::rpc::Mesh {
     pub fn open_agent(&self, request: OpenAgentRequest) -> crate::rpc::Call<OpenAgentResponse> {
         self.unary("OpenAgent", &request)
     }
-    /// Check for a newer signed release, or install one. A device only: it runs the release's own installer on the host,
+    /// Check for a newer signed release, or install one. A device; a run's lead checks, and installs on a host with nothing else
+    /// at work when the user trusts their agents (`agents.trusted`), never with `force`. It runs the release's own installer on the host,
     /// restarts meshd through the service manager and rolls back if the new daemon does not come up. `check` only
     /// reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
     /// unmanaged build never checks or installs, and says so.

@@ -134,6 +134,9 @@ import kotlinx.coroutines.launch
 import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tn
 import dev.agentmesh.android.lang.tr
+import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.net.toValue
+import kotlinx.serialization.json.JsonPrimitive
 
 private val stringSet = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
 
@@ -425,6 +428,35 @@ private fun NotificationAsk() {
     }
 }
 
+/** Asked once, until the user answers either way: whether leads may do what else waits for a press (`agents.trusted`). */
+@Composable
+private fun TrustAsk(runtime: HostRuntime) {
+    val state by runtime.state.collectAsStateWithLifecycleCompat()
+    val setting = state.settings["agents.trusted"]
+    if (setting == null || setting.isSet) return
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    fun answer(yes: Boolean) {
+        busy = true
+        error = ""
+        scope.launch {
+            try { runtime.setSetting("agents.trusted", JsonPrimitive(yes).toValue()) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = say(e) } finally { busy = false }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 4.dp).testTag("ask-trust"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(t("Trust my agents?"), style = MaterialTheme.typography.titleMedium)
+        Text(t("Leads you talk to then do by themselves what else waits for a press of yours, such as letting a program use a stored secret."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("They also send, share, invite and delete in your connected accounts. You can turn that off alone in Settings."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("A day has a limit, and Activity lists what they did."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (error.isNotEmpty()) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { answer(false) }, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text(t("Not now")) }
+            TextButton(onClick = { answer(true) }, Modifier.heightIn(min = 48.dp).testTag("trust-agents"), enabled = !busy) { Text(t("Trust my agents")) }
+        }
+    }
+}
+
 @Composable
 private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRecord: (String) -> Unit) {
     val now = rememberNowMs(false)
@@ -466,6 +498,8 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         items(setups, key = { "setup:${it.first.hostId}" }, contentType = { "setup" }) { (h, rt, setup) ->
             SetupCard(rt, h.name, setup, { kind, step -> a.setup(h.hostId, kind, step) }, Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp))
         }
+        // One answer counts for all the user's computers, so one card asks.
+        model.writable.firstOrNull { it.up && it.hostId !in unready }?.let { h -> runtimes[h.hostId] }?.let { rt -> item(key = "trust", contentType = "trust") { TrustAsk(rt) } }
         if (model.loading) item(key = "loading") { SkeletonRows(t("Loading the leads"), Modifier.padding(horizontal = 18.dp, vertical = 12.dp), rows = 6) }
         // With every host away the line above says so, and what runs there is not known.
         else if (leads.isEmpty() && starts.isEmpty() && setups.isEmpty() && model.hosts.any { it.up }) item(key = "empty") { Text(noLead, Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }

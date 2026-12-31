@@ -227,8 +227,12 @@ const setupLabel = "setup"
 func (d *Daemon) OpenSetupTerminal(ctx context.Context, req *connect.Request[v1.OpenSetupTerminalRequest]) (*connect.Response[v1.OpenSetupTerminalResponse], error) {
 	m := req.Msg
 	actor := auth.ActorFrom(ctx)
-	if actor == nil || IsAgent(actor.Class) || !d.reg.Has("terminal.input", actor.Class) {
+	if actor == nil || !IsAgent(actor.Class) && !d.reg.Has("terminal.input", actor.Class) {
 		return nil, denied("only a device with the terminal.input right installs or signs in a CLI")
+	}
+	lead, err := d.mayTrust(ctx, byWord)
+	if err != nil {
+		return nil, err
 	}
 	if d.rt == nil || d.rt.term == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("this daemon runs without a terminal host"))
@@ -269,9 +273,12 @@ func (d *Daemon) OpenSetupTerminal(ctx context.Context, req *connect.Request[v1.
 	default:
 		return nil, invalid("step: install or login")
 	}
+	if err := d.takeTrust(ctx, lead); err != nil {
+		return nil, err
+	}
 	label := step + ":" + target
 	out := &v1.OpenSetupTerminalResponse{}
-	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceOpenSetupTerminalProcedure, out, func(*store.Tx) error {
+	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceOpenSetupTerminalProcedure, out, func(*store.Tx) error {
 		out.Command = command
 		live, err := d.rt.term.API.ListTerminals(ctx, connect.NewRequest(&termv1.ListTerminalsRequest{}))
 		if err != nil {
@@ -298,6 +305,13 @@ func (d *Daemon) OpenSetupTerminal(ctx context.Context, req *connect.Request[v1.
 	})
 	if err != nil {
 		return nil, err
+	}
+	if lead != nil {
+		title := say.Say("{agent} started the install of {program}", lead.Name, cliName(target))
+		if step == "login" {
+			title = say.Say("{agent} opened the sign-in of {program}", lead.Name, cliName(target))
+		}
+		d.tellTrust(ctx, lead, title, say.Say("Undo: remove the program, or sign out of it, with its own command."), false)
 	}
 	if step == "login" {
 		out.Url = d.loginURL(ctx, out.TerminalId)

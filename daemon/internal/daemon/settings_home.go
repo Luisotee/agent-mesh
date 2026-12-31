@@ -61,7 +61,8 @@ func (d *Daemon) dropLocalHomeOverrides(ctx context.Context) {
 
 // forwardHomeSetting sends a home-held leaf's set or reset to the knowledge home when this host is not it, and reports
 // forwarded=false when the change is this host's own to make. Only a full device's change is forwarded: an agent
-// here may not change what the home decides by (the home's own lead may, where the leaf allows one).
+// here may not change what the home decides by (the home's own lead may, where the leaf allows one), but for the
+// wordSettings a lead sets at the user's request.
 func (d *Daemon) forwardHomeSetting(ctx context.Context, meta *v1.RequestMeta, l settings.Leaf, value any, reset bool) (*v1.Setting, bool, error) {
 	if !l.Home {
 		return nil, false, nil
@@ -75,10 +76,14 @@ func (d *Daemon) forwardHomeSetting(ctx context.Context, meta *v1.RequestMeta, l
 		return nil, false, nil
 	}
 	a := auth.ActorFrom(ctx)
-	if a == nil || a.Class != v1.ActorClass_ACTOR_CLASS_DEVICE {
+	byLead := a.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT && wordSettings[l.Key] // maySet let it
+	if a == nil || a.Class != v1.ActorClass_ACTOR_CLASS_DEVICE && !byLead {
 		return nil, true, denied("%s is kept on the knowledge home: from this host only the user (an app or the CLI as a device) changes it", l.Key)
 	}
 	fwd := &v1.SetHomeSettingRequest{Meta: meta, Key: l.Key, ToDefault: reset, ForwardedDevice: a.Name}
+	if byLead {
+		fwd.ForwardedDevice, fwd.ForwardedLead = "", a.Name
+	}
 	if !reset {
 		if fwd.Value, err = structpb.NewValue(value); err != nil {
 			return nil, true, err
@@ -96,6 +101,16 @@ func (d *Daemon) forwardHomeSetting(ctx context.Context, meta *v1.RequestMeta, l
 		return nil, true, err
 	}
 	d.forgetHomeListMiss() // the home answered
+	d.forgetHomeTrust()
+	var follow []*v1.SettingChanged
+	if l.Key == trustKey || l.Key == sendKey {
+		home, _ := d.homeSettings(ctx, r)
+		for _, key := range trustFollowers {
+			if s := home[key]; s != nil && !s.IsSet && key != l.Key {
+				follow = append(follow, &v1.SettingChanged{Key: key, Value: s.Value, ToDefault: true})
+			}
+		}
+	}
 	if strings.HasPrefix(l.Key, "connectors.") {
 		d.servicesChanged()
 		d.goBG(func() { // the next Claude launch here goes by it
@@ -108,6 +123,11 @@ func (d *Daemon) forwardHomeSetting(ctx context.Context, meta *v1.RequestMeta, l
 	if err := d.store.Write(ctx, auth.ActorFrom(ctx), "", func(tx *store.Tx) error {
 		_, err := tx.AppendEvent(&v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{
 			Key: l.Key, Value: out.GetValue(), ToDefault: reset}}})
+		for _, s := range follow {
+			if err == nil {
+				_, err = tx.AppendEvent(&v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: s}})
+			}
+		}
 		return err
 	}); err != nil {
 		d.log.Warn("recording a home setting's change", "key", l.Key, "err", err)
@@ -135,19 +155,8 @@ func (d *Daemon) overlayHomeSettings(ctx context.Context, list []*v1.Setting) {
 	home := map[string]*v1.Setting{}
 	why := d.recentHomeListMiss()
 	if why == "" {
-		cctx, cancel := context.WithTimeout(ctx, homeListWait)
-		_, err := d.withHome(cctx, r, func(ctx context.Context, c *remote.Client) error {
-			resp, err := c.Mesh.ListHomeSettings(ctx, connect.NewRequest(&v1.ListHomeSettingsRequest{}))
-			if err != nil {
-				return err
-			}
-			for _, s := range resp.Msg.Settings {
-				home[s.Key] = s
-			}
-			return nil
-		})
-		cancel()
-		if err != nil {
+		var err error
+		if home, err = d.homeSettings(ctx, r); err != nil {
 			why = err.Error()
 			if connect.CodeOf(err) == connect.CodeUnimplemented {
 				why = "the home runs an older agent-mesh, without home-held settings: update it"
@@ -220,14 +229,22 @@ func (d *Daemon) SetHomeSetting(ctx context.Context, req *connect.Request[v1.Set
 	if err != nil {
 		return nil, err
 	}
-	dev := strings.TrimSpace(m.ForwardedDevice)
+	dev, lead := strings.TrimSpace(m.ForwardedDevice), strings.TrimSpace(m.ForwardedLead)
+	if lead != "" && dev == "" {
+		if !wordSettings[strings.TrimSpace(m.Key)] || !d.settingBool(d.store.Read(ctx), trustKey) {
+			return nil, denied("%s is the user's to change here: the knowledge home's `%s` is off, or it is one no agent sets", m.Key, trustKey)
+		}
+		dev = "lead " + lead
+	} else if dev != "" {
+		dev = "device " + dev
+	}
 	if r := []rune(dev); len(r) > 64 {
 		dev = string(r[:64]) // a device's name, for a notice: never a forwarder's essay
 	}
 	if dev == "" {
 		return nil, denied("a home-held setting is changed for a device: the forwarding host names it")
 	}
-	l, err := d.leaf(m.Key)
+	l, err := d.leaf(strings.TrimSpace(m.Key))
 	if err != nil {
 		return nil, err
 	}
@@ -253,9 +270,9 @@ func (d *Daemon) SetHomeSetting(ctx context.Context, req *connect.Request[v1.Set
 		return nil, err
 	}
 	if changed {
-		body := say.Say("{key} was set to {value} by device {device} through host {host}. Open Settings to review it.", l.Key, settingText(out.Setting), dev, a.Name)
+		body := say.Say("{key} was set to {value} by {who} through host {host}. Open Settings to review it.", l.Key, settingText(out.Setting), dev, a.Name)
 		if m.ToDefault {
-			body = say.Say("{key} was reset to its default by device {device} through host {host}. Open Settings to review it.", l.Key, dev, a.Name)
+			body = say.Say("{key} was reset to its default by {who} through host {host}. Open Settings to review it.", l.Key, dev, a.Name)
 		}
 		if _, rerr := d.record(ctx, "", &notice.Notice{Kind: notice.Notify, Title: say.Say("A home setting was changed from another host: {key}", l.Key),
 			Body: body,

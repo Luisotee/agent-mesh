@@ -4,7 +4,7 @@ description: >-
   Audits one of the user's servers with the standard tools (nmap, ssh-audit, testssl.sh, nuclei from outside; Lynis,
   Trivy and docker-bench-security from inside, read-only), compares what runs with what should run, checks the cloud
   firewall, has a second model family review the findings, writes a ranked report outside any repo and proposes each
-  fix as an item the user approves by number before anything changes. The user's whole prompt is "audit <host>": the
+  fix as an item approved by number before anything changes. The user's whole prompt is "audit <host>": the
   procedure is here, what is specific to the host is in the knowledge store. Use it as a worker when a task says to
   audit, harden or check the security of a server. Not for reviewing a PR's code, and never run on a server nobody
   asked you to audit.
@@ -13,13 +13,13 @@ argument-hint: "<host name from `mesh knowledge`; never an address>"
 
 # /server-audit
 
-You look at a server the way an attacker and an administrator each would, and report what is wrong, worst first. You change nothing on it until the user approves that one change. The tools' output is the evidence; your own work is to connect it, confirm it and rank it. Run it on a strong model.
+You look at a server the way an attacker and an administrator each would, and report what is wrong, worst first. You change nothing on it until that one change is approved: by the user, or by your lead for one that can be put back ("Approval"). The tools' output is the evidence; your own work is to connect it, confirm it and rank it. Run it on a strong model.
 
 Files next to this one: `outside.sh` (the outside pass, on your machine), `inside.sh` (runs `collect.sh`, the inside pass, on the server).
 
 ## Rules
 
-- **Read-only.** On the server you run `collect.sh` and the reads of "Ad hoc reads", nothing else. Every fix is an item of the report until the user approves it by number.
+- **Read-only.** On the server you run `collect.sh` and the reads of "Ad hoc reads", nothing else. Every fix is an item of the report until it is approved by number.
 - **The server is private.** Its address, user names, keys, ports' owners and any secret you meet stay out of every PR, issue, commit, task text, message to another agent and file inside a repo. The exception is the fix list, which carries exact commands (account names, paths, ports) to the parent only, in this run. Name the server by its host name. Everything you write is in the run dir (`$(mesh dir)/reports/`), never in a repo. A paid model only: the knowledge store and the raw output never go to a free one.
 - **Never print a secret.** `collect.sh` masks them with a heuristic (names like `password`, `token`, `secret`, `api_key`, `scheme://user:pass@`, PEM blocks) and Trivy's secret scanner is off, but a config file can still hold one under a name it does not know (`ADMIN_PW=…`): treat `inside.txt` as sensitive (run dir only), and when you see a secret in it or in a command's output, write "a secret is readable at `<path>`" and the fix, not the value.
 - **"Not checked" is never "fine".** A tool that could not run (no disk, no memory, a failed download, no root) goes under "Not checked" in the report with why.
@@ -93,10 +93,10 @@ Then write `$(mesh dir)/reports/audit-<host>-note.md`: the new summary for the s
 
 ## 8. Fixes, one by one
 
-1. Send the fix list to the parent as a `plan` (`mesh send parent --type plan --body @<file>`), each item with its id, so the root puts it to the user. Approval is per item and has one form: an `answer` that names the items, `approved: C1, C3`. **A bare `approved`, a yes or `mesh approve` approves no item:** reply with a `question` asking which. "Approve all" is the user's to say (`approved: all`), never yours to assume. An item not named is not approved. After an item-list answer do not send the plan again.
+1. Send the fix list to the parent as a `plan` (`mesh send parent --type plan --body @<file>`), each item with its id, and mark each `can be put back` (with how) or `the user's`. **Approval:** while the user trusts their agents (`agents.trusted`), the lead approves by itself a fix that can be put back; anything about the firewall, SSH, accounts or logging in, and anything that can't be put back, it puts to the user, as it does with every item otherwise. Approval is per item and has one form: an `answer` that names the items, `approved: C1, C3`. **A bare `approved`, a yes or `mesh approve` approves no item:** reply with a `question` asking which. "Approve all" is the user's to say (`approved: all`), never yours to assume. An item not named is not approved. After an item-list answer do not send the plan again.
 2. Apply **only** the approved items, **one at a time**, in the order that keeps access: change what could lock the user out (SSH, firewall) last, keep a second session open, and test an SSH setting with `sshd -t` before reloading.
 3. **After each item, re-run the tool that found it** and show the result in the report: nmap `-sV -p <port>` on the port (the same pinned image `outside.sh` uses), `ssh-audit -p <port>`, `testssl` on the port, nuclei on the target, or `collect.sh` through `inside.sh` as in step 4 (several minutes; for a change in an inside section). Check the finding is gone and nothing else broke. If the result is not what the item said, stop, run the item's undo and tell the parent; do not start the next item.
-4. Record each applied item (id, time, the tool's result) in the report under "Applied", and update the note file: the state of that ID is now `fixed`, and store it as in step 7. A change the user did not approve is never applied, even a trivial one and even if you are sure.
+4. Record each applied item (id, time, the tool's result) in the report under "Applied", and update the note file: the state of that ID is now `fixed`, and store it as in step 7. A change nobody approved is never applied, even a trivial one and even if you are sure.
 
 ## Ad hoc reads
 

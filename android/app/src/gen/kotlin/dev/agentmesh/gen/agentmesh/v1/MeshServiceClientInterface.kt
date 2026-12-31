@@ -135,7 +135,8 @@ public interface MeshServiceClientInterface {
    *  that hold nothing go; one with changes or commits no remote has stays on disk, and is listed in the answer). Refused
    *  while an agent of the run has a process: stop the run first. There is no undo. The run's tokens stay in `mesh cost` as
    *  one total row (`deleted_runs`); the host also deletes runs on its own once they have been over for
-   *  `housekeeping.prune_ended_runs_days` (0: never). A device only.
+   *  `housekeeping.prune_ended_runs_days` (0: never). A device, or for a run
+   *  of its own project a run's lead when the user trusts their agents (`agents.trusted`) and asked in that turn.
    */
   public suspend fun deleteRun(request: DeleteRunRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteRunResponse>
 
@@ -144,7 +145,8 @@ public interface MeshServiceClientInterface {
    *  queued prompts, pull-request marks and asks, and their files on the host, after the same worktree removal as StopRun
    *  (a worktree with changes, or a branch with commits no remote has, stays on disk and is listed in the answer). Refused
    *  while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
-   *  the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
+   *  the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device, or
+   *  for its own run a lead, as DeleteRun.
    */
   public suspend fun deleteAgent(request: DeleteAgentRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteAgentResponse>
 
@@ -499,7 +501,8 @@ public interface MeshServiceClientInterface {
    *  reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
    *  the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
    *  moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
-   *  `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
+   *  `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back. A device, or a
+   *  run's lead for its workers when the user trusts their agents (`agents.trusted`).
    */
   public suspend fun rewindAgent(request: RewindAgentRequest, headers: Headers = emptyMap()): ResponseMessage<RewindAgentResponse>
 
@@ -800,7 +803,8 @@ public interface MeshServiceClientInterface {
 
   /**
    *  Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
-   *  resolved commit. Declarative only: installing runs no plugin code.
+   *  resolved commit. Declarative only: installing runs no plugin code. A run's lead installs and removes one when the user
+   *  trusts their agents (`agents.trusted`) and asked in that turn, and never one that holds code a CLI would run.
    */
   public suspend fun installPlugin(request: InstallPluginRequest, headers: Headers = emptyMap()): ResponseMessage<InstallPluginResponse>
 
@@ -897,7 +901,8 @@ public interface MeshServiceClientInterface {
   public suspend fun listHosts(request: ListHostsRequest, headers: Headers = emptyMap()): ResponseMessage<ListHostsResponse>
 
   /**
-   *  Forget a paired host and its token here. The other host keeps its own record of this one.
+   *  Forget a paired host and its token here. The other host keeps its own record of this one. A run's lead may when the
+   *  user trusts their agents (`agents.trusted`) and asked in that turn, but never for the knowledge home.
    */
   public suspend fun removeHost(request: RemoveHostRequest, headers: Headers = emptyMap()): ResponseMessage<RemoveHostResponse>
 
@@ -945,7 +950,8 @@ public interface MeshServiceClientInterface {
   public suspend fun knowledgeLog(request: KnowledgeLogRequest, headers: Headers = emptyMap()): ResponseMessage<KnowledgeLogResponse>
 
   /**
-   *  Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
+   *  Put a host or note back as an earlier version had it, or back from a deletion: the undo of an agent's change. A device, or
+   *  a run's lead.
    */
   public suspend fun revertKnowledge(request: RevertKnowledgeRequest, headers: Headers = emptyMap()): ResponseMessage<RevertKnowledgeResponse>
 
@@ -1083,7 +1089,8 @@ public interface MeshServiceClientInterface {
   public suspend fun listConnectors(request: ListConnectorsRequest, headers: Headers = emptyMap()): ResponseMessage<ListConnectorsResponse>
 
   /**
-   *  Start signing in to an account whose services agents may then use. Only the user's device.
+   *  Start signing in to an account whose services agents may then use. The user's device, or a run's lead when the user
+   *  trusts their agents (`agents.trusted`) and asked in that turn; the sign-in page itself is always the user's.
    */
   public suspend fun connectConnector(request: ConnectConnectorRequest, headers: Headers = emptyMap()): ResponseMessage<ConnectConnectorResponse>
 
@@ -1093,17 +1100,19 @@ public interface MeshServiceClientInterface {
   public suspend fun finishConnector(request: FinishConnectorRequest, headers: Headers = emptyMap()): ResponseMessage<FinishConnectorResponse>
 
   /**
-   *  Forget an account's sign-in and withdraw it at the service.
+   *  Forget an account's sign-in and withdraw it at the service. Who may: as ConnectConnector.
    */
   public suspend fun disconnectConnector(request: DisconnectConnectorRequest, headers: Headers = emptyMap()): ResponseMessage<DisconnectConnectorResponse>
 
   /**
-   *  Name an account of a connected service, so the user and agents can tell two apart.
+   *  Name an account of a connected service, so the user and agents can tell two apart. A run's lead may when the
+   *  user trusts their agents (`agents.trusted`).
    */
   public suspend fun renameConnectorAccount(request: RenameConnectorAccountRequest, headers: Headers = emptyMap()): ResponseMessage<RenameConnectorAccountResponse>
 
   /**
-   *  Say which projects' agents may use an account, and what they may do as it. Only the user's device.
+   *  Say which projects' agents may use an account, and what they may do as it. Who may: as ConnectConnector, but
+   *  letting a project send mail without asking (`send_mail`) is the user's alone.
    */
   public suspend fun setConnectorAccess(request: SetConnectorAccessRequest, headers: Headers = emptyMap()): ResponseMessage<SetConnectorAccessResponse>
 
@@ -1199,7 +1208,8 @@ public interface MeshServiceClientInterface {
   public suspend fun renewLease(request: RenewLeaseRequest, headers: Headers = emptyMap()): ResponseMessage<RenewLeaseResponse>
 
   /**
-   *  On the home: end a lease at once. The host that minted it, or a device of the home.
+   *  On the home: end a lease at once. The host that minted it, a device of the home, or a run's lead there
+   *  when the user trusts their agents (`agents.trusted`).
    */
   public suspend fun revokeLease(request: RevokeLeaseRequest, headers: Headers = emptyMap()): ResponseMessage<RevokeLeaseResponse>
 
@@ -1422,7 +1432,8 @@ public interface MeshServiceClientInterface {
    *  the daemon's, one per CLI and system (`CliInfo.install_command`, `login_command`), never text of the request. Watch and
    *  answer it with `OpenTerminal {login: terminal_id}`; it ends when the command does (a failed one waits for Enter, so its
    *  error can be read), and the next `Hello` then says what changed. The same setup already running is returned as it is.
-   *  A device with the `terminal.input` right only. FAILED_PRECONDITION when there is no command for it here: the message
+   *  A device with the `terminal.input` right, or a run's lead when the user trusts their agents (`agents.trusted`) and asked
+   *  in that turn: it shows the user the page (`url`) or the terminal, and only they sign in. FAILED_PRECONDITION when there is no command for it here: the message
    *  says what to do instead.
    */
   public suspend fun openSetupTerminal(request: OpenSetupTerminalRequest, headers: Headers = emptyMap()): ResponseMessage<OpenSetupTerminalResponse>
@@ -1435,7 +1446,8 @@ public interface MeshServiceClientInterface {
   public suspend fun openAgent(request: OpenAgentRequest, headers: Headers = emptyMap()): ResponseMessage<OpenAgentResponse>
 
   /**
-   *  Check for a newer signed release, or install one. A device only: it runs the release's own installer on the host,
+   *  Check for a newer signed release, or install one. A device; a run's lead checks, and installs on a host with nothing else
+   *  at work when the user trusts their agents (`agents.trusted`), never with `force`. It runs the release's own installer on the host,
    *  restarts meshd through the service manager and rolls back if the new daemon does not come up. `check` only
    *  reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
    *  unmanaged build never checks or installs, and says so.

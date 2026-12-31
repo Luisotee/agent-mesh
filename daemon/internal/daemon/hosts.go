@@ -221,12 +221,24 @@ func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostReq
 	if err != nil {
 		return nil, err
 	}
+	var lead *v1.Agent
 	if actor.Id != localDeviceID {
-		return d.holdAddHost(ctx, actor, req.Msg, p)
+		// A lead the user asked, in a turn of theirs, pairs a new host by itself. One that is paired already waits: a link
+		// may name a host and lead to another. So does a new knowledge home, which gets every secret.
+		_, known := d.store.Read(ctx).GetHostByHostID(p.HostID)
+		if lead, err = d.mayTrust(ctx, byWord); err != nil || req.Msg.KnowledgeHome || !errors.Is(known, store.ErrNotFound) {
+			return d.holdAddHost(ctx, actor, req.Msg, p)
+		}
+		if err := d.takeTrust(ctx, lead); err != nil {
+			return nil, err
+		}
 	}
 	h, err := d.addHost(ctx, req.Msg.Meta, p, req.Msg.Name, req.Msg.KnowledgeHome)
 	if err != nil {
 		return nil, err
+	}
+	if lead != nil {
+		d.tellTrust(ctx, lead, say.Say("{agent} paired this computer with {host}", lead.Name, h.Name), say.Say("Undo: remove the host in Settings."), false)
 	}
 	return connect.NewResponse(&v1.AddHostResponse{Host: h}), nil
 }
@@ -654,7 +666,24 @@ func (d *Daemon) ListHosts(ctx context.Context, req *connect.Request[v1.ListHost
 
 // RemoveHost forgets a paired host and its link. The other host keeps this one's device until it is revoked there.
 func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error) {
-	if err := requireHostDevice(ctx, "remove a paired host"); err != nil {
+	var lead *v1.Agent
+	if a := auth.ActorFrom(ctx); a != nil && IsAgent(a.Class) {
+		var err error
+		if lead, err = d.mayTrust(ctx, byWord); err != nil {
+			return nil, err
+		}
+		r := d.store.Read(ctx)
+		h, err := hostByRef(r, req.Msg.Host)
+		if err != nil {
+			return nil, err
+		}
+		if _, home, err := d.knowledgeHome(r); err != nil || home.GetId() == h.Id {
+			return nil, denied("%s keeps the user's secrets and notes: removing it stays for the user", h.Name)
+		}
+		if err := d.takeTrust(ctx, lead); err != nil {
+			return nil, err
+		}
+	} else if err := requireHostDevice(ctx, "remove a paired host"); err != nil {
 		return nil, err
 	}
 	// Looked up inside the write only: a replay after the removal must get its stored answer, not NotFound.
@@ -688,6 +717,9 @@ func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveH
 	if replayed {
 		// A replay's side effects ran with the first call: the link and guest runs may already be a new pairing.
 		return connect.NewResponse(out), nil
+	}
+	if lead != nil {
+		d.tellTrust(ctx, lead, say.Say("{agent} removed the host {host}", lead.Name, found.Name), say.Say("Undo: pair the two computers again."), false)
 	}
 	// Close the guest runs this daemon led there and drop their bridge tokens: a ROOT token left on disk is a
 	// live credential even after the host row is gone. Best effort: the link may already be unreachable.

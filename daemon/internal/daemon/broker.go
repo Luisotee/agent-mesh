@@ -239,6 +239,9 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 		return denied("%q may not be run with %s: the allowed programs are %s (write the absolute path)", prog, name, strings.Join(info.Allow, ", "))
 	}
 	d.leaseUsedBy(ctx, who, "secret run "+name+": "+prog)
+	if granted {
+		d.touchGrant(ctx, name, prog, d.daemonID, "")
+	}
 	for _, a := range m.Argv {
 		if strings.ContainsRune(a, 0) {
 			return invalid("an argument holds a NUL byte")

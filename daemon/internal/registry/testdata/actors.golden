@@ -25,20 +25,24 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ClearModelHold
   /agentmesh.v1.MeshService/CloseShell
   /agentmesh.v1.MeshService/Complete
+  /agentmesh.v1.MeshService/ConnectConnector
   /agentmesh.v1.MeshService/CreatePairing
   /agentmesh.v1.MeshService/CreateSchedule
   /agentmesh.v1.MeshService/CreateWorktree
   /agentmesh.v1.MeshService/DecideConnectorRequest
   /agentmesh.v1.MeshService/DecidePermission
   /agentmesh.v1.MeshService/DecideSecretUse
+  /agentmesh.v1.MeshService/DeleteAgent
   /agentmesh.v1.MeshService/DeleteKnowledgeHost
   /agentmesh.v1.MeshService/DeleteKnowledgeNote
   /agentmesh.v1.MeshService/DeleteProfile
+  /agentmesh.v1.MeshService/DeleteRun
   /agentmesh.v1.MeshService/DeleteSchedule
   /agentmesh.v1.MeshService/DeleteSecret
   /agentmesh.v1.MeshService/DisableSchedule
   /agentmesh.v1.MeshService/DisallowConnector
   /agentmesh.v1.MeshService/DiscardRecording
+  /agentmesh.v1.MeshService/DisconnectConnector
   /agentmesh.v1.MeshService/Disk
   /agentmesh.v1.MeshService/DropLease
   /agentmesh.v1.MeshService/EditPeer
@@ -68,6 +72,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/HoldWebapp
   /agentmesh.v1.MeshService/ImportPeers
   /agentmesh.v1.MeshService/ImportSettings
+  /agentmesh.v1.MeshService/InstallPlugin
   /agentmesh.v1.MeshService/InterruptAgent
   /agentmesh.v1.MeshService/KnowledgeLog
   /agentmesh.v1.MeshService/KnowledgeStatus
@@ -100,9 +105,11 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListProjectStarts
   /agentmesh.v1.MeshService/ListProjects
   /agentmesh.v1.MeshService/ListPromises
+  /agentmesh.v1.MeshService/ListPrompts
   /agentmesh.v1.MeshService/ListPullRequestClasses
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRecordings
+  /agentmesh.v1.MeshService/ListRewinds
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListScheduleRuns
   /agentmesh.v1.MeshService/ListSchedules
@@ -117,10 +124,12 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/NameRecordingSpeakers
   /agentmesh.v1.MeshService/NoteWorker
   /agentmesh.v1.MeshService/OpenInEditor
+  /agentmesh.v1.MeshService/OpenSetupTerminal
   /agentmesh.v1.MeshService/OpenShell
   /agentmesh.v1.MeshService/OpenTerminal
   /agentmesh.v1.MeshService/OpenView
   /agentmesh.v1.MeshService/PingHost
+  /agentmesh.v1.MeshService/PreviewRewind
   /agentmesh.v1.MeshService/PromptAgent
   /agentmesh.v1.MeshService/ProposeDefaults
   /agentmesh.v1.MeshService/ReadInbox
@@ -132,7 +141,10 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/RemoveAccount
   /agentmesh.v1.MeshService/RemoveBacklogItem
   /agentmesh.v1.MeshService/RemoveBreakGlass
+  /agentmesh.v1.MeshService/RemoveHost
   /agentmesh.v1.MeshService/RemovePeer
+  /agentmesh.v1.MeshService/RemovePlugin
+  /agentmesh.v1.MeshService/RenameConnectorAccount
   /agentmesh.v1.MeshService/RenameRun
   /agentmesh.v1.MeshService/ReopenRecording
   /agentmesh.v1.MeshService/ReportBug
@@ -147,7 +159,10 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ResumeAgent
   /agentmesh.v1.MeshService/RetireAgent
   /agentmesh.v1.MeshService/RevertGuidance
+  /agentmesh.v1.MeshService/RevertKnowledge
+  /agentmesh.v1.MeshService/RevokeLease
   /agentmesh.v1.MeshService/RevokeSecretGrant
+  /agentmesh.v1.MeshService/RewindAgent
   /agentmesh.v1.MeshService/RingAgent
   /agentmesh.v1.MeshService/RouteModel
   /agentmesh.v1.MeshService/RunHousekeeping
@@ -163,6 +178,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/SendPromptAnyway
   /agentmesh.v1.MeshService/SetAccountKey
   /agentmesh.v1.MeshService/SetAgentAbout
+  /agentmesh.v1.MeshService/SetConnectorAccess
   /agentmesh.v1.MeshService/SetGuidance
   /agentmesh.v1.MeshService/SetKnowledgeHost
   /agentmesh.v1.MeshService/SetKnowledgeHostOwner
@@ -188,7 +204,9 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/TailnetStatus
   /agentmesh.v1.MeshService/TakeShared
   /agentmesh.v1.MeshService/TranscribeAudio
+  /agentmesh.v1.MeshService/UndoRewind
   /agentmesh.v1.MeshService/UpdateAccount
+  /agentmesh.v1.MeshService/UpdateDaemon
   /agentmesh.v1.MeshService/UpdatePromise
   /agentmesh.v1.MeshService/UpdateSchedule
   /agentmesh.v1.MeshService/WhoKnows

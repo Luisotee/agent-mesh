@@ -270,8 +270,13 @@ type SecretGrant struct {
 	Repo   string `protobuf:"bytes,5,opt,name=repo,proto3" json:"repo,omitempty"`
 	Branch string `protobuf:"bytes,6,opt,name=branch,proto3" json:"branch,omitempty"`
 	// Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
-	DecidedBy     string                 `protobuf:"bytes,7,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
-	DecidedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
+	DecidedBy string                 `protobuf:"bytes,7,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	DecidedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
+	// An exact path a run's lead approved because the user trusts their agents (`agents.trusted`): dropped once 30 days pass
+	// without a use.
+	OnTrust bool `protobuf:"varint,9,opt,name=on_trust,json=onTrust,proto3" json:"on_trust,omitempty"`
+	// When a program last ran by this pair; kept for `on_trust` ones only.
+	LastUsedAt    *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -358,6 +363,20 @@ func (x *SecretGrant) GetDecidedBy() string {
 func (x *SecretGrant) GetDecidedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.DecidedAt
+	}
+	return nil
+}
+
+func (x *SecretGrant) GetOnTrust() bool {
+	if x != nil {
+		return x.OnTrust
+	}
+	return false
+}
+
+func (x *SecretGrant) GetLastUsedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastUsedAt
 	}
 	return nil
 }
@@ -1988,9 +2007,12 @@ type RequestSecretUseRequest struct {
 	Released bool `protobuf:"varint,10,opt,name=released,proto3" json:"released,omitempty"`
 	// Filled by a forwarding host for a released request, after it checked the checkout: the repo's https URL, its
 	// default branch and the program's path inside it.
-	Repo          string `protobuf:"bytes,11,opt,name=repo,proto3" json:"repo,omitempty"`
-	Branch        string `protobuf:"bytes,12,opt,name=branch,proto3" json:"branch,omitempty"`
-	RepoProgram   string `protobuf:"bytes,13,opt,name=repo_program,json=repoProgram,proto3" json:"repo_program,omitempty"`
+	Repo        string `protobuf:"bytes,11,opt,name=repo,proto3" json:"repo,omitempty"`
+	Branch      string `protobuf:"bytes,12,opt,name=branch,proto3" json:"branch,omitempty"`
+	RepoProgram string `protobuf:"bytes,13,opt,name=repo_program,json=repoProgram,proto3" json:"repo_program,omitempty"`
+	// Set by a forwarding host: the run's lead may decide it by the user's trust in their agents and is told of it, so the
+	// home does not call the user when its own settings agree.
+	LeadDecides   bool `protobuf:"varint,14,opt,name=lead_decides,json=leadDecides,proto3" json:"lead_decides,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2107,6 +2129,13 @@ func (x *RequestSecretUseRequest) GetRepoProgram() string {
 		return x.RepoProgram
 	}
 	return ""
+}
+
+func (x *RequestSecretUseRequest) GetLeadDecides() bool {
+	if x != nil {
+		return x.LeadDecides
+	}
+	return false
 }
 
 type RequestSecretUseResponse struct {
@@ -3098,7 +3127,7 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\frun_on_names\x18\x13 \x03(\tR\n" +
 	"runOnNames\x121\n" +
 	"\x06grants\x18\x14 \x03(\v2\x19.agentmesh.v1.SecretGrantR\x06grants\x12#\n" +
-	"\rleads_approve\x18\x15 \x01(\bR\fleadsApprove\"\x88\x02\n" +
+	"\rleads_approve\x18\x15 \x01(\bR\fleadsApprove\"\xe1\x02\n" +
 	"\vSecretGrant\x12\x18\n" +
 	"\aprogram\x18\x01 \x01(\tR\aprogram\x12$\n" +
 	"\x0ehost_daemon_id\x18\x02 \x01(\tR\fhostDaemonId\x12\x16\n" +
@@ -3109,7 +3138,11 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\n" +
 	"decided_by\x18\a \x01(\tR\tdecidedBy\x129\n" +
 	"\n" +
-	"decided_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\"g\n" +
+	"decided_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x12\x19\n" +
+	"\bon_trust\x18\t \x01(\bR\aonTrust\x12<\n" +
+	"\flast_used_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastUsedAt\"g\n" +
 	"\x12ListSecretsRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12)\n" +
@@ -3242,7 +3275,7 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1b\n" +
 	"\tinject_as\x18\x02 \x01(\tR\binjectAs\x12\x10\n" +
 	"\x03env\x18\x03 \x03(\tR\x03env\x12!\n" +
-	"\fsealed_value\x18\x04 \x01(\fR\vsealedValue\"\xe6\x02\n" +
+	"\fsealed_value\x18\x04 \x01(\fR\vsealedValue\"\x89\x03\n" +
 	"\x17RequestSecretUseRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1e\n" +
 	"\aprogram\x18\x02 \x01(\tB\x04\x98\xb5\x18\x01R\aprogram\x12\x1b\n" +
@@ -3257,7 +3290,8 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	" \x01(\bR\breleased\x12\x12\n" +
 	"\x04repo\x18\v \x01(\tR\x04repo\x12\x16\n" +
 	"\x06branch\x18\f \x01(\tR\x06branch\x12!\n" +
-	"\frepo_program\x18\r \x01(\tR\vrepoProgramJ\x04\b\x04\x10\x05R\x03env\">\n" +
+	"\frepo_program\x18\r \x01(\tR\vrepoProgram\x12!\n" +
+	"\flead_decides\x18\x0e \x01(\bR\vleadDecidesJ\x04\b\x04\x10\x05R\x03env\">\n" +
 	"\x18RequestSecretUseResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\"\xc3\x01\n" +
@@ -3384,31 +3418,32 @@ var file_agentmesh_v1_secrets_proto_depIdxs = []int32{
 	39, // 1: agentmesh.v1.SecretInfo.last_used_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: agentmesh.v1.SecretInfo.grants:type_name -> agentmesh.v1.SecretGrant
 	39, // 3: agentmesh.v1.SecretGrant.decided_at:type_name -> google.protobuf.Timestamp
-	0,  // 4: agentmesh.v1.ListSecretsResponse.secrets:type_name -> agentmesh.v1.SecretInfo
-	4,  // 5: agentmesh.v1.ListSecretsResponse.requests:type_name -> agentmesh.v1.SecretUseRequest
-	39, // 6: agentmesh.v1.SecretUseRequest.at:type_name -> google.protobuf.Timestamp
-	40, // 7: agentmesh.v1.SetSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 8: agentmesh.v1.SetSecretResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	40, // 9: agentmesh.v1.DeleteSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	40, // 10: agentmesh.v1.SetSecretPolicyRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 11: agentmesh.v1.SetSecretPolicyResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	15, // 12: agentmesh.v1.RunWithSecretRequest.inputs:type_name -> agentmesh.v1.SecretInput
-	40, // 13: agentmesh.v1.DecideSecretUseRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 14: agentmesh.v1.DecideSecretUseResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	40, // 15: agentmesh.v1.RevokeSecretGrantRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 16: agentmesh.v1.RevokeSecretGrantResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	39, // 17: agentmesh.v1.BreakGlassInfo.added_at:type_name -> google.protobuf.Timestamp
-	39, // 18: agentmesh.v1.BreakGlassInfo.checked_at:type_name -> google.protobuf.Timestamp
-	40, // 19: agentmesh.v1.AddBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	28, // 20: agentmesh.v1.AddBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
-	28, // 21: agentmesh.v1.ListBreakGlassResponse.keys:type_name -> agentmesh.v1.BreakGlassInfo
-	28, // 22: agentmesh.v1.CheckBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
-	40, // 23: agentmesh.v1.RemoveBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	24, // [24:24] is the sub-list for method output_type
-	24, // [24:24] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	39, // 4: agentmesh.v1.SecretGrant.last_used_at:type_name -> google.protobuf.Timestamp
+	0,  // 5: agentmesh.v1.ListSecretsResponse.secrets:type_name -> agentmesh.v1.SecretInfo
+	4,  // 6: agentmesh.v1.ListSecretsResponse.requests:type_name -> agentmesh.v1.SecretUseRequest
+	39, // 7: agentmesh.v1.SecretUseRequest.at:type_name -> google.protobuf.Timestamp
+	40, // 8: agentmesh.v1.SetSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 9: agentmesh.v1.SetSecretResponse.secret:type_name -> agentmesh.v1.SecretInfo
+	40, // 10: agentmesh.v1.DeleteSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	40, // 11: agentmesh.v1.SetSecretPolicyRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 12: agentmesh.v1.SetSecretPolicyResponse.secret:type_name -> agentmesh.v1.SecretInfo
+	15, // 13: agentmesh.v1.RunWithSecretRequest.inputs:type_name -> agentmesh.v1.SecretInput
+	40, // 14: agentmesh.v1.DecideSecretUseRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 15: agentmesh.v1.DecideSecretUseResponse.secret:type_name -> agentmesh.v1.SecretInfo
+	40, // 16: agentmesh.v1.RevokeSecretGrantRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 17: agentmesh.v1.RevokeSecretGrantResponse.secret:type_name -> agentmesh.v1.SecretInfo
+	39, // 18: agentmesh.v1.BreakGlassInfo.added_at:type_name -> google.protobuf.Timestamp
+	39, // 19: agentmesh.v1.BreakGlassInfo.checked_at:type_name -> google.protobuf.Timestamp
+	40, // 20: agentmesh.v1.AddBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	28, // 21: agentmesh.v1.AddBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
+	28, // 22: agentmesh.v1.ListBreakGlassResponse.keys:type_name -> agentmesh.v1.BreakGlassInfo
+	28, // 23: agentmesh.v1.CheckBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
+	40, // 24: agentmesh.v1.RemoveBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_secrets_proto_init() }

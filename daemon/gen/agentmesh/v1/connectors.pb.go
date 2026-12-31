@@ -1078,7 +1078,10 @@ type ConnectConnectorRequest struct {
 	// strangers write, which can tell an agent to send something.
 	SendMail bool `protobuf:"varint,13,opt,name=send_mail,json=sendMail,proto3" json:"send_mail,omitempty"`
 	// Set only by a linked host's meshd: the projects as folders of that host.
-	ProjectPaths  []string `protobuf:"bytes,14,rep,name=project_paths,json=projectPaths,proto3" json:"project_paths,omitempty"`
+	ProjectPaths []string `protobuf:"bytes,14,rep,name=project_paths,json=projectPaths,proto3" json:"project_paths,omitempty"`
+	// Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+	// agents, which that host checked. The home checks its own `agents.trusted`.
+	ForwardedLead string `protobuf:"bytes,15,opt,name=forwarded_lead,json=forwardedLead,proto3" json:"forwarded_lead,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1209,6 +1212,13 @@ func (x *ConnectConnectorRequest) GetProjectPaths() []string {
 		return x.ProjectPaths
 	}
 	return nil
+}
+
+func (x *ConnectConnectorRequest) GetForwardedLead() string {
+	if x != nil {
+		return x.ForwardedLead
+	}
+	return ""
 }
 
 type ConnectConnectorResponse struct {
@@ -1436,7 +1446,10 @@ type DisconnectConnectorRequest struct {
 	ForwardedDevice string `protobuf:"bytes,3,opt,name=forwarded_device,json=forwardedDevice,proto3" json:"forwarded_device,omitempty"`
 	// Also forget the account and which projects may use it. Without it a signed-out account of several stays listed, and
 	// its projects get an error instead of another account.
-	Forget        bool `protobuf:"varint,4,opt,name=forget,proto3" json:"forget,omitempty"`
+	Forget bool `protobuf:"varint,4,opt,name=forget,proto3" json:"forget,omitempty"`
+	// Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+	// agents, which that host checked. The home checks its own `agents.trusted`.
+	ForwardedLead string `protobuf:"bytes,5,opt,name=forwarded_lead,json=forwardedLead,proto3" json:"forwarded_lead,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1499,6 +1512,13 @@ func (x *DisconnectConnectorRequest) GetForget() bool {
 	return false
 }
 
+func (x *DisconnectConnectorRequest) GetForwardedLead() string {
+	if x != nil {
+		return x.ForwardedLead
+	}
+	return ""
+}
+
 type RenameConnectorAccountRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
@@ -1507,8 +1527,11 @@ type RenameConnectorAccountRequest struct {
 	Name    string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// Set only by a linked host's meshd.
 	ForwardedDevice string `protobuf:"bytes,4,opt,name=forwarded_device,json=forwardedDevice,proto3" json:"forwarded_device,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+	// agents, which that host checked. The home checks its own `agents.trusted`.
+	ForwardedLead string `protobuf:"bytes,5,opt,name=forwarded_lead,json=forwardedLead,proto3" json:"forwarded_lead,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RenameConnectorAccountRequest) Reset() {
@@ -1565,6 +1588,13 @@ func (x *RenameConnectorAccountRequest) GetName() string {
 func (x *RenameConnectorAccountRequest) GetForwardedDevice() string {
 	if x != nil {
 		return x.ForwardedDevice
+	}
+	return ""
+}
+
+func (x *RenameConnectorAccountRequest) GetForwardedLead() string {
+	if x != nil {
+		return x.ForwardedLead
 	}
 	return ""
 }
@@ -1636,8 +1666,11 @@ type SetConnectorAccessRequest struct {
 	// Set only by a linked host's meshd: its device, and the projects as folders of that host.
 	ForwardedDevice string   `protobuf:"bytes,10,opt,name=forwarded_device,json=forwardedDevice,proto3" json:"forwarded_device,omitempty"`
 	ProjectPaths    []string `protobuf:"bytes,11,rep,name=project_paths,json=projectPaths,proto3" json:"project_paths,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+	// agents, which that host checked. The home checks its own `agents.trusted`.
+	ForwardedLead string `protobuf:"bytes,12,opt,name=forwarded_lead,json=forwardedLead,proto3" json:"forwarded_lead,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SetConnectorAccessRequest) Reset() {
@@ -1745,6 +1778,13 @@ func (x *SetConnectorAccessRequest) GetProjectPaths() []string {
 		return x.ProjectPaths
 	}
 	return nil
+}
+
+func (x *SetConnectorAccessRequest) GetForwardedLead() string {
+	if x != nil {
+		return x.ForwardedLead
+	}
+	return ""
 }
 
 type SetConnectorAccessResponse struct {
@@ -2905,7 +2945,7 @@ const file_agentmesh_v1_connectors_proto_rawDesc = "" +
 	"\x10forwarded_device\x18\x03 \x01(\tR\x0fforwardedDevice\x12\x19\n" +
 	"\bagent_id\x18\x04 \x01(\tR\aagentId\"/\n" +
 	"\x19DisallowConnectorResponse\x12\x12\n" +
-	"\x04note\x18\x01 \x01(\tR\x04note\"\xfa\x03\n" +
+	"\x04note\x18\x01 \x01(\tR\x04note\"\xa1\x04\n" +
 	"\x17ConnectConnectorRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x1b\n" +
@@ -2921,7 +2961,8 @@ const file_agentmesh_v1_connectors_proto_rawDesc = "" +
 	"\aservice\x18\v \x03(\tR\aservice\x12\x1b\n" +
 	"\tread_only\x18\f \x01(\bR\breadOnly\x12\x1b\n" +
 	"\tsend_mail\x18\r \x01(\bR\bsendMail\x12#\n" +
-	"\rproject_paths\x18\x0e \x03(\tR\fprojectPaths\"f\n" +
+	"\rproject_paths\x18\x0e \x03(\tR\fprojectPaths\x12%\n" +
+	"\x0eforwarded_lead\x18\x0f \x01(\tR\rforwardedLead\"f\n" +
 	"\x18ConnectConnectorResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x14\n" +
@@ -2938,19 +2979,21 @@ const file_agentmesh_v1_connectors_proto_rawDesc = "" +
 	"connectors\x12\x18\n" +
 	"\apending\x18\x02 \x01(\bR\apending\x128\n" +
 	"\aaccount\x18\x03 \x01(\v2\x1e.agentmesh.v1.ConnectorAccountR\aaccount\x12\x12\n" +
-	"\x04note\x18\x04 \x01(\tR\x04note\"\xaa\x01\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\"\xd1\x01\n" +
 	"\x1aDisconnectConnectorRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12)\n" +
 	"\x10forwarded_device\x18\x03 \x01(\tR\x0fforwardedDevice\x12\x16\n" +
-	"\x06forget\x18\x04 \x01(\bR\x06forget\"\xa7\x01\n" +
+	"\x06forget\x18\x04 \x01(\bR\x06forget\x12%\n" +
+	"\x0eforwarded_lead\x18\x05 \x01(\tR\rforwardedLead\"\xce\x01\n" +
 	"\x1dRenameConnectorAccountRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x18\n" +
 	"\aaccount\x18\x02 \x01(\tR\aaccount\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12)\n" +
-	"\x10forwarded_device\x18\x04 \x01(\tR\x0fforwardedDevice\"Z\n" +
+	"\x10forwarded_device\x18\x04 \x01(\tR\x0fforwardedDevice\x12%\n" +
+	"\x0eforwarded_lead\x18\x05 \x01(\tR\rforwardedLead\"Z\n" +
 	"\x1eRenameConnectorAccountResponse\x128\n" +
-	"\aaccount\x18\x01 \x01(\v2\x1e.agentmesh.v1.ConnectorAccountR\aaccount\"\x8c\x03\n" +
+	"\aaccount\x18\x01 \x01(\v2\x1e.agentmesh.v1.ConnectorAccountR\aaccount\"\xb3\x03\n" +
 	"\x19SetConnectorAccessRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x18\n" +
 	"\aaccount\x18\x02 \x01(\tR\aaccount\x12\"\n" +
@@ -2964,7 +3007,8 @@ const file_agentmesh_v1_connectors_proto_rawDesc = "" +
 	"projectIds\x12)\n" +
 	"\x10forwarded_device\x18\n" +
 	" \x01(\tR\x0fforwardedDevice\x12#\n" +
-	"\rproject_paths\x18\v \x03(\tR\fprojectPaths\"g\n" +
+	"\rproject_paths\x18\v \x03(\tR\fprojectPaths\x12%\n" +
+	"\x0eforwarded_lead\x18\f \x01(\tR\rforwardedLead\"g\n" +
 	"\x1aSetConnectorAccessResponse\x125\n" +
 	"\x06access\x18\x01 \x03(\v2\x1d.agentmesh.v1.ConnectorAccessR\x06access\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\"1\n" +

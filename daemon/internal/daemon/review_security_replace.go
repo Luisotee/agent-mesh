@@ -9,11 +9,13 @@ package daemon
 // usable the reviewer waits for its reset and is continued then (its limit notice says so, and it is the one message:
 // issue #833, where the member was settled as "not run" five seconds before that notice and nothing ran for hours),
 // while each pass looks again for a free or local model that can take the review sooner. Only a review nobody reads
-// any more (its asker gone, its PR moved on) is settled as not run.
+// any more (its asker gone, a newer review on the PR's new head) is settled as not run; a PR that only got new commits
+// is reviewed on its new head.
 
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -81,7 +83,7 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 			d.tellBlocked(ctx, r, old, why)
 		}
 	}
-	// giveUp settles a review nobody will read (its asker is gone, its PR moved on) as not run.
+	// giveUp settles a review nobody will read (its asker is gone, a newer one covers the PR) as not run.
 	giveUp := func(why string) {
 		var ring *v1.Message
 		err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
@@ -123,8 +125,14 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 	}
 	actor := askerActor(caller, a)
 	pr, err := d.resolvePR(ctx, a.Repo, a.Pr)
-	if err != nil || pr.Head != a.Head {
-		giveUp("the PR moved on")
+	if err != nil {
+		d.log.Debug("a limited reviewer's PR can't be read: the next pass tries again", "ask", askID, "err", err)
+		return
+	}
+	// A PR that got commits since still needs its review: the one that takes over reads the new head. Only a newer review
+	// of that head makes this one needless.
+	if pr.Head != a.Head && d.reviewedSince(r, a, pr.Head) {
+		giveUp("a newer review covers the PR's new commits")
 		return
 	}
 	author := d.reviewAuthor(ctx, r, actor, a.Repo, pr.HeadRef)
@@ -157,6 +165,10 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 		wait("the next reviewer could not start: " + firstLine(member.Line))
 		return
 	}
+	onHead := ""
+	if pr.Head != a.Head {
+		onHead = " and reviews the PR's new head " + short(pr.Head)
+	}
 	member.Line = "asked alone: its `done` comes to you directly"
 	var told *v1.Message
 	kept := false
@@ -179,11 +191,12 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 				m.Status, m.Type = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "limited"
 				m.Line = fmt.Sprintf("%s and was "+replacedMark+"%s (%s)", reason, member.Name, pick.Kind)
 				if sa, gerr := tx.GetAgent(old.Id); gerr == nil {
-					if told, err = d.noteParentTx(tx, sa, "replaced", fmt.Sprintf("%s's %s %s; %s (%s) takes its place.", sa.Name, what, reason, member.Name, pick.Kind), true); err != nil {
+					if told, err = d.noteParentTx(tx, sa, "replaced", fmt.Sprintf("%s's %s %s; %s (%s) takes its place%s.", sa.Name, what, reason, member.Name, pick.Kind, onHead), true); err != nil {
 						return err
 					}
 				}
 				cur.Members = append(cur.Members, member)
+				cur.Head = pr.Head
 				kept = true
 				return tx.PutAsk(cur)
 			}
@@ -202,4 +215,12 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 	if _, err := d.RetireAgent(auth.WithActor(ctx, actor), connect.NewRequest(&v1.RetireAgentRequest{Meta: &v1.RequestMeta{MutationId: "security-limited-retire:" + a.Id + ":" + retire}, Agent: retire})); err != nil {
 		d.log.Warn("retiring a limited reviewer", "agent", retire, "err", err)
 	}
+}
+
+// reviewedSince reports whether a later ask of the same kind already has a PR's head reviewed.
+func (d *Daemon) reviewedSince(r store.Reader, a *v1.Ask, head string) bool {
+	asks, err := r.PRAsks(a.Pr)
+	return err == nil && slices.ContainsFunc(asks, func(o *v1.Ask) bool {
+		return o.Id != a.Id && o.Kind == a.Kind && o.Security == a.Security && o.Head == head && o.CreatedAt.AsTime().After(a.CreatedAt.AsTime())
+	})
 }

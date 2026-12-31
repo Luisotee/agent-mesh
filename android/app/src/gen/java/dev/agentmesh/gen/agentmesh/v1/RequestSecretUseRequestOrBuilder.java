@@ -192,4 +192,15 @@ public interface RequestSecretUseRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRepoProgramBytes();
+
+  /**
+   * <pre>
+   * Set by a forwarding host: the run's lead may decide it by the user's trust in their agents and is told of it, so the
+   * home does not call the user when its own settings agree.
+   * </pre>
+   *
+   * <code>bool lead_decides = 14 [json_name = "leadDecides"];</code>
+   * @return The leadDecides.
+   */
+  boolean getLeadDecides();
 }

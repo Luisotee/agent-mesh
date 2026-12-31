@@ -162,6 +162,9 @@ func connectAndWait(ctx context.Context, conn *client.Conn, env Env, req proto.M
 		switch {
 		case err != nil && (code == connect.CodeUnavailable || code == connect.CodeDeadlineExceeded) && missed < 30:
 			missed++ // the home did not answer just now
+		case code == connect.CodePermissionDenied: // a lead began it, and only the user ends one
+			fmt.Fprintln(out, "Not waiting: `mesh connector` lists the account once the user has signed in.")
+			return nil
 		case err != nil:
 			return err
 		case !res.Msg.Pending:
@@ -178,7 +181,7 @@ func renderConnectors(m proto.Message, w io.Writer) {
 	tw := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
 	any, all := false, true
 	for _, c := range r.Connectors {
-		state := "not connected (`mesh connector connect " + c.Provider + "`, the user)"
+		state := "not connected (`mesh connector connect " + c.Provider + "`: the user, or a lead they asked)"
 		if c.Connected {
 			state = "ready"
 			if !c.Granted {
@@ -213,7 +216,7 @@ func renderConnectors(m proto.Message, w io.Writer) {
 			if !a.Connected && a.Provider == "google" { // signing out dropped the client too
 				how += " --client-file <Google's JSON>"
 			}
-			fmt.Fprintf(w, "    NOT WORKING: %s (`mesh connector connect %s`, the user)\n", a.Broken, how)
+			fmt.Fprintf(w, "    NOT WORKING: %s (`mesh connector connect %s`: the user, or a lead they asked)\n", a.Broken, how)
 		}
 		var mine []*v1.ConnectorAccess
 		for _, x := range r.Access {

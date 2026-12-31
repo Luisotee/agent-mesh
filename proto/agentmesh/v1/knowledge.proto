@@ -292,6 +292,8 @@ message RevertKnowledgeRequest {
   string entry = 2;
   string name = 3;
   int32 version = 4;
+  // As on SetKnowledgeHostRequest.
+  KnowledgeAuthor by = 5;
 }
 
 message RevertKnowledgeResponse {

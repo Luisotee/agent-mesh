@@ -587,12 +587,12 @@ func sendWarning(name string) string {
 }
 
 // accessCaller admits the user for a change of the accounts, and says whose folders the request's projects are.
-func (d *Daemon) accessCaller(ctx context.Context, r store.Reader, forwarded string) (by string, local bool, hostID, host string, err error) {
-	if by, local, err = d.connectorUser(ctx, r, forwarded); err != nil {
+func (d *Daemon) accessCaller(ctx context.Context, r store.Reader, forwarded, forwardedLead string) (by string, local bool, lead *v1.Agent, hostID, host string, err error) {
+	if by, local, lead, err = d.connectorUser(ctx, r, byWord, forwarded, forwardedLead); err != nil {
 		return
 	}
 	hostID, host = d.daemonID, d.hostName
-	if forwarded != "" {
+	if forwarded != "" || forwardedLead != "" {
 		hostID, host = d.callerHost(ctx, r)
 	}
 	return
@@ -631,17 +631,28 @@ func (d *Daemon) oldHome(ctx context.Context, r store.Reader) error {
 func (d *Daemon) RenameConnectorAccount(ctx context.Context, req *connect.Request[v1.RenameConnectorAccountRequest]) (*connect.Response[v1.RenameConnectorAccountResponse], error) {
 	m := req.Msg
 	r := d.store.Read(ctx)
-	by, local, err := d.connectorUser(ctx, r, m.ForwardedDevice)
+	by, local, lead, err := d.connectorUser(ctx, r, byTrust, m.ForwardedDevice, m.ForwardedLead)
 	if err != nil {
 		return nil, err
+	}
+	if err := d.takeTrust(ctx, lead); err != nil {
+		return nil, err
+	}
+	tell := func() {
+		if lead != nil {
+			d.tellTrust(ctx, lead, say.Say("{agent} named the account {account} {name}", lead.Name, plain(m.Account), plain(m.Name)), say.Say("Undo: rename it in the Knowledge panel."), false)
+		}
 	}
 	if !local {
 		var out *connect.Response[v1.RenameConnectorAccountResponse]
 		_, err := d.atHome(ctx, func(ctx context.Context, c *remote.Client) error {
 			var err error
-			out, err = c.Mesh.RenameConnectorAccount(ctx, connect.NewRequest(&v1.RenameConnectorAccountRequest{Meta: m.Meta, Account: m.Account, Name: m.Name, ForwardedDevice: by}))
+			out, err = c.Mesh.RenameConnectorAccount(ctx, connect.NewRequest(&v1.RenameConnectorAccountRequest{Meta: m.Meta, Account: m.Account, Name: m.Name, ForwardedDevice: ifUser(lead, by), ForwardedLead: ifLead(lead, by)}))
 			return err
 		})
+		if err == nil {
+			tell()
+		}
 		d.servicesChanged()
 		return out, tooOld(err)
 	}
@@ -674,6 +685,7 @@ func (d *Daemon) RenameConnectorAccount(ctx context.Context, req *connect.Reques
 	if err := d.store.Write(ctx, auth.ActorFrom(ctx), "", func(t *store.Tx) error { return t.PutConnector(row) }); err != nil {
 		return nil, err
 	}
+	tell()
 	d.log.Info("renamed a connected account", "provider", row.Provider, "name", name, "by", by)
 	return connect.NewResponse(&v1.RenameConnectorAccountResponse{Account: accountOf(row)}), nil
 }
@@ -690,12 +702,15 @@ func tooOld(err error) error {
 func (d *Daemon) SetConnectorAccess(ctx context.Context, req *connect.Request[v1.SetConnectorAccessRequest]) (*connect.Response[v1.SetConnectorAccessResponse], error) {
 	m := req.Msg
 	r := d.store.Read(ctx)
-	by, local, hostID, host, err := d.accessCaller(ctx, r, m.ForwardedDevice)
+	by, local, lead, hostID, host, err := d.accessCaller(ctx, r, m.ForwardedDevice, m.ForwardedLead)
 	if err != nil {
 		return nil, err
 	}
+	if m.SendMail && !m.Remove && (lead != nil || m.ForwardedLead != "") {
+		return nil, denied(sendMailUsers)
+	}
 	paths := m.ProjectPaths
-	if m.ForwardedDevice == "" {
+	if m.ForwardedDevice == "" && m.ForwardedLead == "" {
 		if len(paths) > 0 {
 			return nil, invalid("give the projects as --project")
 		}
@@ -706,14 +721,25 @@ func (d *Daemon) SetConnectorAccess(ctx context.Context, req *connect.Request[v1
 	if len(paths)+len(m.ProjectIds) == 0 && !m.OtherProjects {
 		return nil, invalid("say which projects: --project <repo or super project>, or --other-projects for every project with no rule of its own")
 	}
+	if err := d.takeTrust(ctx, lead); err != nil {
+		return nil, err
+	}
+	tell := func() {
+		if lead != nil {
+			d.tellTrust(ctx, lead, say.Say("{agent} changed which projects may use the account {account}", lead.Name, plain(m.Account)), say.Say("Undo: change it back in the Knowledge panel."), false)
+		}
+	}
 	if !local {
 		var out *connect.Response[v1.SetConnectorAccessResponse]
 		_, err := d.atHome(ctx, func(ctx context.Context, c *remote.Client) error {
 			var err error
 			out, err = c.Mesh.SetConnectorAccess(ctx, connect.NewRequest(&v1.SetConnectorAccessRequest{Meta: m.Meta, Account: m.Account, ProjectPaths: paths,
-				ProjectIds: m.ProjectIds, OtherProjects: m.OtherProjects, Service: m.Service, ReadOnly: m.ReadOnly, SendMail: m.SendMail, Remove: m.Remove, ForwardedDevice: by}))
+				ProjectIds: m.ProjectIds, OtherProjects: m.OtherProjects, Service: m.Service, ReadOnly: m.ReadOnly, SendMail: m.SendMail, Remove: m.Remove, ForwardedDevice: ifUser(lead, by), ForwardedLead: ifLead(lead, by)}))
 			return err
 		})
+		if err == nil {
+			tell()
+		}
 		d.servicesChanged()
 		return out, tooOld(err)
 	}
@@ -775,6 +801,7 @@ func (d *Daemon) SetConnectorAccess(ctx context.Context, req *connect.Request[v1
 		}
 	}
 	out.Note = strings.Join(notes, "\n")
+	tell()
 	d.log.Info("changed who may use a connected account", "account", row.Name, "rules", len(ask.rules), "removed", m.Remove, "send_mail", ask.send, "by", by)
 	return connect.NewResponse(out), nil
 }

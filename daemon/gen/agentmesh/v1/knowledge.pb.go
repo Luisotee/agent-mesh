@@ -2024,11 +2024,13 @@ func (x *KnowledgeLogResponse) GetVersions() []*KnowledgeVersion {
 
 // Put an entry back as it was in an earlier version (a new version, by the user), or back from a deletion.
 type RevertKnowledgeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	Entry         string                 `protobuf:"bytes,2,opt,name=entry,proto3" json:"entry,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Version       int32                  `protobuf:"varint,4,opt,name=version,proto3" json:"version,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Entry   string                 `protobuf:"bytes,2,opt,name=entry,proto3" json:"entry,omitempty"`
+	Name    string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Version int32                  `protobuf:"varint,4,opt,name=version,proto3" json:"version,omitempty"`
+	// As on SetKnowledgeHostRequest.
+	By            *KnowledgeAuthor `protobuf:"bytes,5,opt,name=by,proto3" json:"by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2089,6 +2091,13 @@ func (x *RevertKnowledgeRequest) GetVersion() int32 {
 		return x.Version
 	}
 	return 0
+}
+
+func (x *RevertKnowledgeRequest) GetBy() *KnowledgeAuthor {
+	if x != nil {
+		return x.By
+	}
+	return nil
 }
 
 type RevertKnowledgeResponse struct {
@@ -2295,12 +2304,13 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x12\n" +
 	"\x04kind\x18\x04 \x01(\tR\x04kind\"R\n" +
 	"\x14KnowledgeLogResponse\x12:\n" +
-	"\bversions\x18\x01 \x03(\v2\x1e.agentmesh.v1.KnowledgeVersionR\bversions\"\x8b\x01\n" +
+	"\bversions\x18\x01 \x03(\v2\x1e.agentmesh.v1.KnowledgeVersionR\bversions\"\xba\x01\n" +
 	"\x16RevertKnowledgeRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05entry\x18\x02 \x01(\tR\x05entry\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x18\n" +
-	"\aversion\x18\x04 \x01(\x05R\aversion\"{\n" +
+	"\aversion\x18\x04 \x01(\x05R\aversion\x12-\n" +
+	"\x02by\x18\x05 \x01(\v2\x1d.agentmesh.v1.KnowledgeAuthorR\x02by\"{\n" +
 	"\x17RevertKnowledgeResponse\x12/\n" +
 	"\x04host\x18\x01 \x01(\v2\x1b.agentmesh.v1.KnowledgeHostR\x04host\x12/\n" +
 	"\x04note\x18\x02 \x01(\v2\x1b.agentmesh.v1.KnowledgeNoteR\x04note*i\n" +
@@ -2396,13 +2406,14 @@ var file_agentmesh_v1_knowledge_proto_depIdxs = []int32{
 	3,  // 32: agentmesh.v1.KnowledgeVersion.author:type_name -> agentmesh.v1.KnowledgeAuthor
 	26, // 33: agentmesh.v1.KnowledgeLogResponse.versions:type_name -> agentmesh.v1.KnowledgeVersion
 	32, // 34: agentmesh.v1.RevertKnowledgeRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	4,  // 35: agentmesh.v1.RevertKnowledgeResponse.host:type_name -> agentmesh.v1.KnowledgeHost
-	5,  // 36: agentmesh.v1.RevertKnowledgeResponse.note:type_name -> agentmesh.v1.KnowledgeNote
-	37, // [37:37] is the sub-list for method output_type
-	37, // [37:37] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	3,  // 35: agentmesh.v1.RevertKnowledgeRequest.by:type_name -> agentmesh.v1.KnowledgeAuthor
+	4,  // 36: agentmesh.v1.RevertKnowledgeResponse.host:type_name -> agentmesh.v1.KnowledgeHost
+	5,  // 37: agentmesh.v1.RevertKnowledgeResponse.note:type_name -> agentmesh.v1.KnowledgeNote
+	38, // [38:38] is the sub-list for method output_type
+	38, // [38:38] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_knowledge_proto_init() }

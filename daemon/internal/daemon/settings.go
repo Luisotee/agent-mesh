@@ -242,7 +242,7 @@ func (d *Daemon) changeSetting(t *store.Tx, l settings.Leaf, value any, reset bo
 		Key: l.Key, Value: after.Value, Previous: before.Value, ToDefault: reset}}}); err != nil {
 		return nil, false, err
 	}
-	return after, true, nil
+	return after, true, d.tellFollowers(t, l.Key)
 }
 
 // restartForSetting restarts meshd after a setting marked Restart changed, so a relay or tailnet change takes
@@ -268,7 +268,8 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err != nil {
 		return nil, err
 	}
-	if err := d.hostOnly(ctx, l.Key); err != nil {
+	me, err := d.maySet(ctx, l.Key)
+	if err != nil {
 		return nil, err
 	}
 	if req.Msg.Value == nil {
@@ -292,10 +293,14 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err := d.checkPlanID(l.Key, v); err != nil {
 		return nil, err
 	}
+	if err := d.takeTrust(ctx, me); err != nil {
+		return nil, err
+	}
 	if home, forwarded, err := d.forwardHomeSetting(ctx, req.Msg.Meta, l, v, false); forwarded {
 		if err != nil {
 			return nil, err
 		}
+		d.tellTrustedSetting(ctx, me, l)
 		return connect.NewResponse(&v1.SetSettingResponse{Setting: home}), nil
 	}
 	out := &v1.SetSettingResponse{}
@@ -331,8 +336,11 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		return nil
 	})
 	if err == nil {
-		if changed && (sensitiveLeadSettings[l.Key] || plainTrustedSettings[l.Key] || l.Key == "models.training") {
+		if changed && (sensitiveLeadSettings[l.Key] || plainTrustedSettings[l.Key] || l.Key == "models.training" || l.Key == trustKey) {
 			d.tellSettingChange(ctx, l.Key, false)
+		}
+		if changed {
+			d.tellTrustedSetting(ctx, me, l)
 		}
 		// Only a committed change restarts the daemon; a failed write leaves the stored value as it was.
 		d.restartForSetting(l, changed, replayed)
@@ -355,6 +363,7 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err == nil && l.Key == "knowledge.home" {
 		// The store moved: the saved copy is the old home's, and keeping it would leave another home's notes on disk.
 		d.removeKnowledgeCache()
+		d.forgetHomeTrust()
 		d.forgetHomeListMiss() // another home: its answer is asked afresh
 		d.refreshKnowledgeSoon()
 	}
@@ -577,13 +586,18 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 	if err != nil {
 		return nil, err
 	}
-	if err := d.hostOnly(ctx, l.Key); err != nil {
+	me, err := d.maySet(ctx, l.Key)
+	if err != nil {
+		return nil, err
+	}
+	if err := d.takeTrust(ctx, me); err != nil {
 		return nil, err
 	}
 	if home, forwarded, err := d.forwardHomeSetting(ctx, req.Msg.Meta, l, nil, true); forwarded {
 		if err != nil {
 			return nil, err
 		}
+		d.tellTrustedSetting(ctx, me, l)
 		return connect.NewResponse(&v1.ResetSettingResponse{Setting: home}), nil
 	}
 	out := &v1.ResetSettingResponse{}
@@ -608,8 +622,11 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		return nil
 	})
 	if err == nil {
-		if changed && (sensitiveLeadSettings[l.Key] || plainTrustedSettings[l.Key] || l.Key == "models.training") {
+		if changed && (sensitiveLeadSettings[l.Key] || plainTrustedSettings[l.Key] || l.Key == "models.training" || l.Key == trustKey) {
 			d.tellSettingChange(ctx, l.Key, true)
+		}
+		if changed {
+			d.tellTrustedSetting(ctx, me, l)
 		}
 		d.restartForSetting(l, changed, replayed)
 		if l.Key == "defaults.follow" {
@@ -627,6 +644,7 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 	}
 	if err == nil && l.Key == "knowledge.home" {
 		d.removeKnowledgeCache()
+		d.forgetHomeTrust()
 		d.forgetHomeListMiss() // another home: its answer is asked afresh
 		d.refreshKnowledgeSoon()
 	}
@@ -636,7 +654,7 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 // keptDeviceOnlySettings stay device-only for every agent: each steers the user's audio, secrets or traffic to
 // another place, so an agent that could set one could send what the user trusts to a server of its own. An agent
 // that needs one changed brings the user to the exact setting (`mesh open-view --view settings --key <key>`) instead.
-// `knowledge.home` keeps its setup-agent exception (the setup root records the user's yes in the chat).
+// `knowledge.home` and `agents.trusted` have a setup-agent exception (the setup root records the user's yes in the chat).
 var keptDeviceOnlySettings = map[string]bool{
 	"transcribe.provider":           true, // where the user's audio and the transcription key go (transcribe.go)
 	"transcribe.url":                true,
@@ -657,6 +675,37 @@ var keptDeviceOnlySettings = map[string]bool{
 	"schedules.leads_min_minutes":   true,
 	"schedules.leads_daily":         true,
 	"projects.leads_daily":          true,
+	trustKey:                        true, // what agents do without the user: no agent gives itself that (trust.go)
+	trustDailyKey:                   true,
+	sendDailyKey:                    true,
+}
+
+// wordSettings are the ones of keptDeviceOnlySettings a lead sets when the user trusts their agents and asked for it in
+// that turn (byWord): they send audio elsewhere or change which connectors run, and are put back as easily.
+var wordSettings = map[string]bool{
+	"transcribe.provider":           true,
+	"transcribe.url":                true,
+	"transcribe.key_secret":         true,
+	"transcribe.cloudflare_account": true,
+	"transcribe.fallbacks":          true,
+	"transcribe.local.command":      true,
+	"transcribe.local.model":        true,
+	"connectors.replace_claude":     true,
+}
+
+// maySet is hostOnly for a set or a reset, where the user's trust also counts: it returns the lead that acts on it.
+func (d *Daemon) maySet(ctx context.Context, key string) (*v1.Agent, error) {
+	if a := auth.ActorFrom(ctx); a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && wordSettings[key] {
+		return d.mayTrust(ctx, byWord)
+	}
+	return nil, d.hostOnly(ctx, key)
+}
+
+// tellTrustedSetting records a setting a lead changed on the user's trust.
+func (d *Daemon) tellTrustedSetting(ctx context.Context, me *v1.Agent, l settings.Leaf) {
+	if me != nil {
+		d.tellTrust(ctx, me, say.Say("{agent} changed the setting {setting}", me.Name, l.Label), say.Say("Undo: change it back in Settings."), false)
+	}
 }
 
 // sensitiveLeadSettings an agent may change only as the run's lead in the trusted tier (a paid model, or a free
@@ -718,6 +767,7 @@ var setupExceptionSettings = map[string]bool{
 	"models.training":  true,
 	"knowledge.leases": true,
 	"knowledge.home":   true,
+	trustKey:           true, // the setup agent asks it as one plain question
 	"preferences.file": true,
 	"webapps.sites":    true, // the setup agent records the user's yes to the opt-in and its Chrome profile (SETUP.md)
 	"webapps.browser":  true,
@@ -818,7 +868,7 @@ func (d *Daemon) hostOnlyR(ctx context.Context, r store.Reader, key string) erro
 		return denied("%s may be changed only by the user (an app or the CLI as a device) or by a run's lead, never by a worker", key)
 	}
 	if keptDeviceOnlySettings[key] {
-		if key == "knowledge.home" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId) {
+		if (key == "knowledge.home" || key == trustKey) && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId) {
 			return nil // the setup agent records the user's yes (setupExceptionSettings)
 		}
 		return denied("%s stays for the user: bring them to the exact setting in the app (`mesh open-view --view settings --key %s`), never ask them to run a command in their own terminal", key, key)

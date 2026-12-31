@@ -14,6 +14,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/update"
 )
@@ -37,11 +38,29 @@ func (d *Daemon) updateKind() string {
 
 func (d *Daemon) stateDir() string { return d.paths.Dir }
 
-// UpdateDaemon checks for a release and (unless check is set) installs it when the host is idle. Only the host's own
-// device may call it: an agent must not decide when the daemon restarts.
+// UpdateDaemon checks for a release and (unless check is set) installs it when the host is idle. A device may, and
+// a run's lead: to check always, to install when the user trusts their agents, never while another agent works.
 func (d *Daemon) UpdateDaemon(ctx context.Context, req *connect.Request[v1.UpdateDaemonRequest]) (*connect.Response[v1.UpdateDaemonResponse], error) {
-	if actor := auth.ActorFrom(ctx); actor == nil || actor.Class != v1.ActorClass_ACTOR_CLASS_DEVICE {
-		return nil, denied("only a device may update the daemon")
+	actor := auth.ActorFrom(ctx)
+	if actor == nil {
+		return nil, denied("only a device, or a run's lead, may update the daemon")
+	}
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
+	var lead *v1.Agent
+	except := ""
+	if IsAgent(actor.Class) {
+		except = actor.Id // it works while it asks, and goes on after the restart
+		if req.Msg.Force {
+			return nil, denied("a lead never installs over agents at work (--force): that stays for the user")
+		}
+		if !req.Msg.Check {
+			var err error
+			if lead, err = d.mayTrust(ctx, byTrust); err != nil {
+				return nil, err
+			}
+		}
 	}
 	out := d.updateStatus(ctx)
 	if d.updateKind() != "release" {
@@ -51,7 +70,7 @@ func (d *Daemon) UpdateDaemon(ctx context.Context, req *connect.Request[v1.Updat
 	if req.Msg.Check || !out.Available {
 		d.updateCheck(ctx, out)
 	}
-	out.AgentsWorking = d.agentsWorking(ctx)
+	out.AgentsWorking = d.agentsWorking(ctx, except)
 	install := out.Available && !req.Msg.Check && (!out.AgentsWorking || req.Msg.Force)
 	if out.Available && out.AgentsWorking && !req.Msg.Force {
 		out.Message = fmt.Sprintf("%s is available; it installs when no agent is working, or at %s", out.Latest, out.At)
@@ -66,12 +85,18 @@ func (d *Daemon) UpdateDaemon(ctx context.Context, req *connect.Request[v1.Updat
 		}
 	}
 	if install && rel != nil {
+		if err := d.takeTrust(ctx, lead); err != nil {
+			return nil, err
+		}
 		if rerr := d.startUpdate(rel); rerr != nil {
 			out.LastError, out.Message = rerr.Error(), rerr.Error()
 			out.Installing = false
 		} else {
 			out.Installing = true
 			out.Message = "installing " + out.Latest
+			if lead != nil {
+				d.tellTrust(ctx, lead, say.Say("{agent} started the update to {version}", lead.Name, out.Latest), say.Say("If the new version does not start, the old one comes back by itself."), false)
+			}
 		}
 	}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceUpdateDaemonProcedure, out, func(t *store.Tx) error {
@@ -90,7 +115,7 @@ func (d *Daemon) updateStatus(ctx context.Context) *v1.UpdateDaemonResponse {
 		Current:       Version,
 		InstallKind:   kind,
 		At:            d.updateAt(ctx),
-		AgentsWorking: d.agentsWorking(ctx),
+		AgentsWorking: d.agentsWorking(ctx, ""),
 	}
 	st := update.LoadStatus(d.stateDir())
 	out.Latest, out.LastError = st.Latest, st.LastError
@@ -206,12 +231,16 @@ func (d *Daemon) updateAt(ctx context.Context) string {
 }
 
 // agentsWorking says whether any agent is starting or working: an update waits for the host to be quiet.
-func (d *Daemon) agentsWorking(ctx context.Context) bool {
+// except is an agent that does not count: the lead that asks for an install.
+func (d *Daemon) agentsWorking(ctx context.Context, except string) bool {
 	all, err := d.store.Read(ctx).AllAgents()
 	if err != nil {
 		return true
 	}
 	for _, a := range all {
+		if a.Id == except {
+			continue
+		}
 		switch a.State {
 		case v1.AgentState_AGENT_STATE_STARTING, v1.AgentState_AGENT_STATE_WORKING:
 			return true
@@ -400,7 +429,7 @@ func (d *Daemon) automaticUpdate(ctx context.Context, st update.Status, now time
 	if !inUpdateWindow(now, d.updateAt(ctx)) {
 		return
 	}
-	if d.agentsWorking(ctx) {
+	if d.agentsWorking(ctx, "") {
 		return
 	}
 	rel, err := d.releaseFor(ctx, st.Latest)

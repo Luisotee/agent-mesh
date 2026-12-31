@@ -691,6 +691,47 @@ public  final class RequestSecretUseRequest extends
 
   }
 
+  public static final int LEAD_DECIDES_FIELD_NUMBER = 14;
+  private boolean leadDecides_;
+  /**
+   * <pre>
+   * Set by a forwarding host: the run's lead may decide it by the user's trust in their agents and is told of it, so the
+   * home does not call the user when its own settings agree.
+   * </pre>
+   *
+   * <code>bool lead_decides = 14 [json_name = "leadDecides"];</code>
+   * @return The leadDecides.
+   */
+  @java.lang.Override
+  public boolean getLeadDecides() {
+    return leadDecides_;
+  }
+  /**
+   * <pre>
+   * Set by a forwarding host: the run's lead may decide it by the user's trust in their agents and is told of it, so the
+   * home does not call the user when its own settings agree.
+   * </pre>
+   *
+   * <code>bool lead_decides = 14 [json_name = "leadDecides"];</code>
+   * @param value The leadDecides to set.
+   */
+  private void setLeadDecides(boolean value) {
+    
+    leadDecides_ = value;
+  }
+  /**
+   * <pre>
+   * Set by a forwarding host: the run's lead may decide it by the user's trust in their agents and is told of it, so the
+   * home does not call the user when its own settings agree.
+   * </pre>
+   *
+   * <code>bool lead_decides = 14 [json_name = "leadDecides"];</code>
+   */
+  private void clearLeadDecides() {
+
+    leadDecides_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.RequestSecretUseRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1476,6 +1517,49 @@ public  final class RequestSecretUseRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Set by a forwarding host: the run's lead may decide it by the user's trust in their agents and is told of it, so the
+     * home does not call the user when its own settings agree.
+     * </pre>
+     *
+     * <code>bool lead_decides = 14 [json_name = "leadDecides"];</code>
+     * @return The leadDecides.
+     */
+    @java.lang.Override
+    public boolean getLeadDecides() {
+      return instance.getLeadDecides();
+    }
+    /**
+     * <pre>
+     * Set by a forwarding host: the run's lead may decide it by the user's trust in their agents and is told of it, so the
+     * home does not call the user when its own settings agree.
+     * </pre>
+     *
+     * <code>bool lead_decides = 14 [json_name = "leadDecides"];</code>
+     * @param value The leadDecides to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLeadDecides(boolean value) {
+      copyOnWrite();
+      instance.setLeadDecides(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set by a forwarding host: the run's lead may decide it by the user's trust in their agents and is told of it, so the
+     * home does not call the user when its own settings agree.
+     * </pre>
+     *
+     * <code>bool lead_decides = 14 [json_name = "leadDecides"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLeadDecides() {
+      copyOnWrite();
+      instance.clearLeadDecides();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RequestSecretUseRequest)
   }
   @java.lang.Override
@@ -1504,11 +1588,12 @@ public  final class RequestSecretUseRequest extends
             "repo_",
             "branch_",
             "repoProgram_",
+            "leadDecides_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0000\u0001\r\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0007\u000b\u0208\f\u0208" +
-              "\r\u0208";
+              "\u0000\r\u0000\u0000\u0001\u000e\r\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003" +
+              "\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0007\u000b\u0208\f" +
+              "\u0208\r\u0208\u000e\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

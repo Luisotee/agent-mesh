@@ -232,6 +232,10 @@ func knowledgeChangeTitle(agent, what string) string {
 		return say.Say("{agent} changed a host in your knowledge store", agent)
 	case "deleted a host":
 		return say.Say("{agent} deleted a host in your knowledge store", agent)
+	case "put back a host":
+		return say.Say("{agent} put back an earlier version of a host in your knowledge store", agent)
+	case "put back a note":
+		return say.Say("{agent} put back an earlier version of a note in your knowledge store", agent)
 	case "replaced a note of yours":
 		return say.Say("{agent} replaced a note of yours in your knowledge store", agent)
 	}
@@ -379,11 +383,16 @@ func logVisible(entry string, data []byte, kind string) bool {
 }
 
 // RevertKnowledge puts a host or note back as an earlier version had it (or back from a deletion), as a new version by
-// the caller: the user's undo of an agent's change.
+// the caller: the user's undo of an agent's change, or a lead's.
 func (d *Daemon) RevertKnowledge(ctx context.Context, req *connect.Request[v1.RevertKnowledgeRequest]) (*connect.Response[v1.RevertKnowledgeResponse], error) {
 	m := req.Msg
 	r := d.store.Read(ctx)
-	who, err := d.knowledgeCaller(ctx, r, true) // the user's, never an agent's
+	if !d.isTrustedRootR(r, ctx) {
+		if _, err := d.knowledgeCaller(ctx, r, true); err != nil { // the user's or a lead's, never another agent's
+			return nil, err
+		}
+	}
+	who, author, err := d.knowledgeEditor(ctx, r, m.By)
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +405,7 @@ func (d *Daemon) RevertKnowledge(ctx context.Context, req *connect.Request[v1.Re
 	}
 	var out *v1.RevertKnowledgeResponse
 	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
-		resp, err := c.Mesh.RevertKnowledge(ctx, connect.NewRequest(m))
+		resp, err := c.Mesh.RevertKnowledge(ctx, connect.NewRequest(&v1.RevertKnowledgeRequest{Meta: m.Meta, Entry: entry, Name: name, Version: m.Version, By: who.author}))
 		if err != nil {
 			return err
 		}
@@ -410,7 +419,7 @@ func (d *Daemon) RevertKnowledge(ctx context.Context, req *connect.Request[v1.Re
 		d.refreshKnowledgeSoon()
 		return connect.NewResponse(out), nil
 	}
-	by := proto.Clone(who.author).(*v1.KnowledgeAuthor)
+	by := proto.Clone(author).(*v1.KnowledgeAuthor)
 	out = &v1.RevertKnowledgeResponse{}
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceRevertKnowledgeProcedure, out, func(t *store.Tx) error {
 		rows, err := t.Reader.KnowledgeVersions(entry, name, 0)
@@ -433,13 +442,31 @@ func (d *Daemon) RevertKnowledge(ctx context.Context, req *connect.Request[v1.Re
 			if err := proto.Unmarshal(row.Data, h); err != nil {
 				return err
 			}
+			if !agentSees(by, h.Kinds) {
+				return denied(notShownToYou, "host "+name)
+			}
 			if cur, err := t.Reader.GetKnowledgeHost(name); err == nil {
+				if !agentSees(by, cur.Kinds) {
+					return denied(notShownToYou, "host "+name)
+				}
+				// An old version may name another machine: an agent never points a linked key or password at it, as in an edit.
+				if by.Agent && linksSecret(cur) && (cur.Address != h.Address || cur.User != h.User || sshPort(cur.Port) != sshPort(h.Port)) {
+					return denied("%s: %s", name, knowledgeKeepsLinksNote)
+				}
 				h.SshSecret, h.SudoSecret, h.Owner, h.Org = cur.SshSecret, cur.SudoSecret, cur.Owner, cur.Org // the secrets and the owner are not versioned content
 			} else {
 				h.SshSecret, h.SudoSecret = "", "" // a deleted host comes back without its key: the user links it again
 				if all, _ := t.Reader.ListKnowledgeHosts(); len(all) >= knowledgeMaxHosts {
 					return failedPrecondition("the knowledge store holds %d hosts already", knowledgeMaxHosts)
 				}
+				if by.Agent {
+					if err := agentEntryRoom(t.Reader, knowledgeEntryHost); err != nil {
+						return err
+					}
+				}
+			}
+			if err := d.takeKnowledgeWrite(by); err != nil {
+				return err
 			}
 			h.UpdatedAt = tsOf(t.Now())
 			if err := recordHost(t, h, by, false); err != nil {
@@ -454,10 +481,23 @@ func (d *Daemon) RevertKnowledge(ctx context.Context, req *connect.Request[v1.Re
 			if err := proto.Unmarshal(row.Data, n); err != nil {
 				return err
 			}
-			if _, err := t.Reader.GetKnowledgeNote(name); err != nil {
+			if !agentSees(by, n.Kinds) {
+				return denied(notShownToYou, "note "+name)
+			}
+			if cur, err := t.Reader.GetKnowledgeNote(name); err != nil {
 				if all, _ := t.Reader.ListKnowledgeNotes(); len(all) >= knowledgeMaxNotes {
 					return failedPrecondition("the knowledge store holds %d notes already", knowledgeMaxNotes)
 				}
+				if by.Agent {
+					if err := agentEntryRoom(t.Reader, knowledgeEntryNote); err != nil {
+						return err
+					}
+				}
+			} else if !agentSees(by, cur.Kinds) {
+				return denied(notShownToYou, "note "+name)
+			}
+			if err := d.takeKnowledgeWrite(by); err != nil {
+				return err
 			}
 			n.UpdatedAt = tsOf(t.Now())
 			if err := recordNote(t, n, by, false); err != nil {
@@ -474,6 +514,7 @@ func (d *Daemon) RevertKnowledge(ctx context.Context, req *connect.Request[v1.Re
 	if err != nil {
 		return nil, err
 	}
+	d.tellKnowledgeChange(ctx, author, entry, name, "put back a "+entry)
 	d.breakGlassReconcileSoon()
 	d.syncRulesBlocks(ctx)
 	return connect.NewResponse(out), nil

@@ -152,4 +152,34 @@ public interface SecretGrantOrBuilder extends
    * @return The decidedAt.
    */
   com.google.protobuf.Timestamp getDecidedAt();
+
+  /**
+   * <pre>
+   * An exact path a run's lead approved because the user trusts their agents (`agents.trusted`): dropped once 30 days pass
+   * without a use.
+   * </pre>
+   *
+   * <code>bool on_trust = 9 [json_name = "onTrust"];</code>
+   * @return The onTrust.
+   */
+  boolean getOnTrust();
+
+  /**
+   * <pre>
+   * When a program last ran by this pair; kept for `on_trust` ones only.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+   * @return Whether the lastUsedAt field is set.
+   */
+  boolean hasLastUsedAt();
+  /**
+   * <pre>
+   * When a program last ran by this pair; kept for `on_trust` ones only.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+   * @return The lastUsedAt.
+   */
+  com.google.protobuf.Timestamp getLastUsedAt();
 }

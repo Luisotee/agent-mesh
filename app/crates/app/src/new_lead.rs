@@ -3,8 +3,9 @@
 use crate::parts::Tip as _;
 use crate::toast::Toast;
 use crate::toast::Toasting as _;
+use agent_mesh_client::json::to_value;
 use agent_mesh_client::launch::{NewAgent, NewPlace, NewRole, Spawned};
-use agent_mesh_client::proto::{HelloResponse, PlaceKind, SetModeRequest};
+use agent_mesh_client::proto::{HelloResponse, PlaceKind, SetModeRequest, SetSettingRequest};
 use agent_mesh_client::state::Connection;
 use agent_mesh_client::{Host, setup as machine};
 use gpui_kit::assets::IconName;
@@ -16,6 +17,7 @@ use gpui_kit::*;
 use crate::composer::{NEW_LEAD, frame};
 use crate::files::{FileBox, with_files};
 use crate::pages::kit;
+use crate::pages::settings::TRUST;
 use crate::parts;
 use crate::picker::{Draft, Target};
 use crate::projects::folder;
@@ -51,6 +53,40 @@ fn add_agent_key(run: &str) -> String {
 const PLACE: &str = "new:";
 
 impl Shell {
+    /// Asked once, until the user answers either way: whether leads may do what else waits for a press (`agents.trusted`).
+    fn render_trust_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let rail = Rail::of(cx);
+        let slot = self.slot().filter(|s| s.state.connection == Connection::Ready)?;
+        let host = slot.host.clone();
+        if slot.state.settings.get(TRUST).is_none_or(|s| s.is_set) {
+            return None;
+        }
+        let answer = |yes: bool, cx: &mut Context<Self>| {
+            let host = host.clone();
+            cx.listener(move |_, _: &ClickEvent, window, cx| {
+                let call = host.api().set_setting(SetSettingRequest { key: TRUST.to_owned(), value: Some(to_value(&yes.into())), ..Default::default() });
+                kit::act(call, window, cx, |_, _, _, _| {});
+            })
+        };
+        let line = |text: &'static str| div().text_size(px(14.5)).line_height(px(21.)).text_color(rail.muted).child(text);
+        let no = kit::button("trust-no", t!("Not now"), None, cx).on_click(answer(false, cx));
+        let yes = kit::main_button("trust-yes", t!("Trust my agents"), None, cx).on_click(answer(true, cx));
+        Some(
+            v_flex()
+                .w_full()
+                .gap(px(6.))
+                .p(px(18.))
+                .rounded(px(14.))
+                .bg(rail.field)
+                .child(div().text_size(px(17.)).font_weight(FontWeight::BOLD).child(t!("Trust my agents?")))
+                .child(line(t!("Leads you talk to then do by themselves what else waits for a press of yours, such as letting a program use a stored secret.")))
+                .child(line(t!("They also send, share, invite and delete in your connected accounts. You can turn that off alone in Settings.")))
+                .child(line(t!("A day has a limit, and Activity lists what they did.")))
+                .child(h_flex().pt(px(8.)).justify_end().gap(px(8.)).child(no).child(yes))
+                .into_any_element(),
+        )
+    }
+
     /// Opens the box for one more agent of `run`.
     pub(crate) fn add_agent(&mut self, run: &str, cx: &mut Context<Self>) {
         self.picker.worker = Draft::default();
@@ -353,6 +389,7 @@ impl Shell {
         let setup = if worker.is_none() { self.setup_needed() } else { None };
         let blocked = setup.is_some();
         let setup_card = setup.map(|(host, daemon)| self.render_setup_card(&host, &daemon, div().into_any_element(), cx));
+        let trust = if worker.is_none() && !blocked { self.render_trust_card(cx) } else { None };
         let input = self.composer(
             &draft_key,
             if worker.is_some() {
@@ -432,7 +469,8 @@ impl Shell {
                     }))
                     .children(setup_card)
                     .child(self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx))
-                    .children(self.render_failed(&draft_key, cx)),
+                    .children(self.render_failed(&draft_key, cx))
+                    .children(trust),
             )
             .into_any_element()
     }

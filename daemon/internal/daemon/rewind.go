@@ -31,6 +31,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/snapshot"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -42,13 +43,17 @@ import (
 // per prompt, whose own file changes are written back. Before the first prompt the agent starts a new conversation. The
 // old one stays on disk, so `UndoRewind` can go back to it.
 func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error) {
-	if err := d.requireTrustedRoot(ctx); err != nil {
+	lead, err := d.mayTrust(ctx, byTrust)
+	if err != nil {
 		return nil, err
 	}
 	actor := auth.ActorFrom(ctx)
 	found, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
 	if err != nil {
 		return nil, err
+	}
+	if lead != nil && found.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+		return nil, denied("a lead takes back its workers, never itself or another lead: that stays for the user")
 	}
 	what := cmp.Or(req.Msg.What, v1.RewindWhat_REWIND_WHAT_CONVERSATION)
 	talk := what != v1.RewindWhat_REWIND_WHAT_FILES
@@ -102,6 +107,9 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	}
 	a, err := d.store.Read(ctx).GetAgent(found.Id)
 	if err != nil {
+		return nil, err
+	}
+	if err := d.takeTrust(ctx, lead); err != nil {
 		return nil, err
 	}
 	if err := rewindable(a); err != nil {
@@ -176,6 +184,9 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	}
 	d.noteRewind(ctx, record, agentmeshv1connect.MeshServiceRewindAgentProcedure, out, a, rw, note)
 	d.deliverSoon(a.Id)
+	if lead != nil {
+		d.tellTrust(ctx, lead, say.Say("{agent} took {worker} back to an earlier prompt", lead.Name, a.Name), say.Say("Undo: put it back from the agent's chat."), false)
+	}
 	if partway != nil {
 		return nil, fmt.Errorf("%s: putting its files back stopped partway (put it back to have them as they were): %w", a.Name, partway)
 	}
@@ -558,12 +569,16 @@ func (d *Daemon) ListRewinds(ctx context.Context, req *connect.Request[v1.ListRe
 // UndoRewind puts back what a rewind took: the old conversation, and the files as they were just before. A file changed
 // since outside the agent's turns stays as it is unless included.
 func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRewindRequest]) (*connect.Response[v1.UndoRewindResponse], error) {
-	if err := d.requireTrustedRoot(ctx); err != nil {
+	lead, err := d.mayTrust(ctx, byTrust)
+	if err != nil {
 		return nil, err
 	}
 	found, err := d.FindAgent(d.store.Read(ctx), auth.ActorFrom(ctx), req.Msg.Agent)
 	if err != nil {
 		return nil, err
+	}
+	if lead != nil && found.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+		return nil, denied("a lead takes back its workers, never itself or another lead: that stays for the user")
 	}
 	if err := d.expired(ctx, req.Msg.Meta, d.now()); err != nil {
 		return nil, err
@@ -589,6 +604,9 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 	if rw.Undone {
 		// The answer of a retry, and of a second press: it is done.
 		return connect.NewResponse(out), nil
+	}
+	if err := d.takeTrust(ctx, lead); err != nil {
+		return nil, err
 	}
 	if err := rewindable(a); err != nil {
 		return nil, err
@@ -668,6 +686,9 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 	rw.Undone = true // only now: one that stopped partway can be asked again
 	d.noteRewind(ctx, meta, agentmeshv1connect.MeshServiceUndoRewindProcedure, out, a, rw, note)
 	d.deliverSoon(a.Id)
+	if lead != nil {
+		d.tellTrust(ctx, lead, say.Say("{agent} put {worker} back as it was before it was taken back", lead.Name, a.Name), say.Say("Undo: take the agent back to that prompt again."), false)
+	}
 	return connect.NewResponse(out), nil
 }
 

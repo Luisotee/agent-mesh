@@ -527,6 +527,114 @@ public  final class SecretGrant extends
     bitField0_ = (bitField0_ & ~0x00000001);
   }
 
+  public static final int ON_TRUST_FIELD_NUMBER = 9;
+  private boolean onTrust_;
+  /**
+   * <pre>
+   * An exact path a run's lead approved because the user trusts their agents (`agents.trusted`): dropped once 30 days pass
+   * without a use.
+   * </pre>
+   *
+   * <code>bool on_trust = 9 [json_name = "onTrust"];</code>
+   * @return The onTrust.
+   */
+  @java.lang.Override
+  public boolean getOnTrust() {
+    return onTrust_;
+  }
+  /**
+   * <pre>
+   * An exact path a run's lead approved because the user trusts their agents (`agents.trusted`): dropped once 30 days pass
+   * without a use.
+   * </pre>
+   *
+   * <code>bool on_trust = 9 [json_name = "onTrust"];</code>
+   * @param value The onTrust to set.
+   */
+  private void setOnTrust(boolean value) {
+    
+    onTrust_ = value;
+  }
+  /**
+   * <pre>
+   * An exact path a run's lead approved because the user trusts their agents (`agents.trusted`): dropped once 30 days pass
+   * without a use.
+   * </pre>
+   *
+   * <code>bool on_trust = 9 [json_name = "onTrust"];</code>
+   */
+  private void clearOnTrust() {
+
+    onTrust_ = false;
+  }
+
+  public static final int LAST_USED_AT_FIELD_NUMBER = 10;
+  private com.google.protobuf.Timestamp lastUsedAt_;
+  /**
+   * <pre>
+   * When a program last ran by this pair; kept for `on_trust` ones only.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+   */
+  @java.lang.Override
+  public boolean hasLastUsedAt() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * When a program last ran by this pair; kept for `on_trust` ones only.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getLastUsedAt() {
+    return lastUsedAt_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : lastUsedAt_;
+  }
+  /**
+   * <pre>
+   * When a program last ran by this pair; kept for `on_trust` ones only.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+   */
+  private void setLastUsedAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    lastUsedAt_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * When a program last ran by this pair; kept for `on_trust` ones only.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeLastUsedAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (lastUsedAt_ != null &&
+        lastUsedAt_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      lastUsedAt_ =
+        com.google.protobuf.Timestamp.newBuilder(lastUsedAt_).mergeFrom(value).buildPartial();
+    } else {
+      lastUsedAt_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * When a program last ran by this pair; kept for `on_trust` ones only.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+   */
+  private void clearLastUsedAt() {
+    lastUsedAt_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SecretGrant parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1141,6 +1249,120 @@ public  final class SecretGrant extends
       return this;
     }
 
+    /**
+     * <pre>
+     * An exact path a run's lead approved because the user trusts their agents (`agents.trusted`): dropped once 30 days pass
+     * without a use.
+     * </pre>
+     *
+     * <code>bool on_trust = 9 [json_name = "onTrust"];</code>
+     * @return The onTrust.
+     */
+    @java.lang.Override
+    public boolean getOnTrust() {
+      return instance.getOnTrust();
+    }
+    /**
+     * <pre>
+     * An exact path a run's lead approved because the user trusts their agents (`agents.trusted`): dropped once 30 days pass
+     * without a use.
+     * </pre>
+     *
+     * <code>bool on_trust = 9 [json_name = "onTrust"];</code>
+     * @param value The onTrust to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOnTrust(boolean value) {
+      copyOnWrite();
+      instance.setOnTrust(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * An exact path a run's lead approved because the user trusts their agents (`agents.trusted`): dropped once 30 days pass
+     * without a use.
+     * </pre>
+     *
+     * <code>bool on_trust = 9 [json_name = "onTrust"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOnTrust() {
+      copyOnWrite();
+      instance.clearOnTrust();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * When a program last ran by this pair; kept for `on_trust` ones only.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+     */
+    @java.lang.Override
+    public boolean hasLastUsedAt() {
+      return instance.hasLastUsedAt();
+    }
+    /**
+     * <pre>
+     * When a program last ran by this pair; kept for `on_trust` ones only.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getLastUsedAt() {
+      return instance.getLastUsedAt();
+    }
+    /**
+     * <pre>
+     * When a program last ran by this pair; kept for `on_trust` ones only.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+     */
+    public Builder setLastUsedAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setLastUsedAt(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * When a program last ran by this pair; kept for `on_trust` ones only.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+     */
+    public Builder setLastUsedAt(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setLastUsedAt(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * When a program last ran by this pair; kept for `on_trust` ones only.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+     */
+    public Builder mergeLastUsedAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergeLastUsedAt(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * When a program last ran by this pair; kept for `on_trust` ones only.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_used_at = 10 [json_name = "lastUsedAt"];</code>
+     */
+    public Builder clearLastUsedAt() {  copyOnWrite();
+      instance.clearLastUsedAt();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SecretGrant)
   }
   @java.lang.Override
@@ -1166,10 +1388,13 @@ public  final class SecretGrant extends
             "branch_",
             "decidedBy_",
             "decidedAt_",
+            "onTrust_",
+            "lastUsedAt_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u1009\u0000";
+              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u1009\u0000\t\u0007\n\u1009\u0001" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

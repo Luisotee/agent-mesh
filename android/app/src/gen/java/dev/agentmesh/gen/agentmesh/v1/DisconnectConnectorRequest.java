@@ -17,6 +17,7 @@ public  final class DisconnectConnectorRequest extends
   private DisconnectConnectorRequest() {
     provider_ = "";
     forwardedDevice_ = "";
+    forwardedLead_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -239,6 +240,78 @@ public  final class DisconnectConnectorRequest extends
   private void clearForget() {
 
     forget_ = false;
+  }
+
+  public static final int FORWARDED_LEAD_FIELD_NUMBER = 5;
+  private java.lang.String forwardedLead_;
+  /**
+   * <pre>
+   * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+   * agents, which that host checked. The home checks its own `agents.trusted`.
+   * </pre>
+   *
+   * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+   * @return The forwardedLead.
+   */
+  @java.lang.Override
+  public java.lang.String getForwardedLead() {
+    return forwardedLead_;
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+   * agents, which that host checked. The home checks its own `agents.trusted`.
+   * </pre>
+   *
+   * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+   * @return The bytes for forwardedLead.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getForwardedLeadBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(forwardedLead_);
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+   * agents, which that host checked. The home checks its own `agents.trusted`.
+   * </pre>
+   *
+   * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+   * @param value The forwardedLead to set.
+   */
+  private void setForwardedLead(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    forwardedLead_ = value;
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+   * agents, which that host checked. The home checks its own `agents.trusted`.
+   * </pre>
+   *
+   * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+   */
+  private void clearForwardedLead() {
+
+    forwardedLead_ = getDefaultInstance().getForwardedLead();
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+   * agents, which that host checked. The home checks its own `agents.trusted`.
+   * </pre>
+   *
+   * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+   * @param value The bytes for forwardedLead to set.
+   */
+  private void setForwardedLeadBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    forwardedLead_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.DisconnectConnectorRequest parseFrom(
@@ -566,6 +639,80 @@ public  final class DisconnectConnectorRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+     * agents, which that host checked. The home checks its own `agents.trusted`.
+     * </pre>
+     *
+     * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+     * @return The forwardedLead.
+     */
+    @java.lang.Override
+    public java.lang.String getForwardedLead() {
+      return instance.getForwardedLead();
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+     * agents, which that host checked. The home checks its own `agents.trusted`.
+     * </pre>
+     *
+     * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+     * @return The bytes for forwardedLead.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getForwardedLeadBytes() {
+      return instance.getForwardedLeadBytes();
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+     * agents, which that host checked. The home checks its own `agents.trusted`.
+     * </pre>
+     *
+     * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+     * @param value The forwardedLead to set.
+     * @return This builder for chaining.
+     */
+    public Builder setForwardedLead(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setForwardedLead(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+     * agents, which that host checked. The home checks its own `agents.trusted`.
+     * </pre>
+     *
+     * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearForwardedLead() {
+      copyOnWrite();
+      instance.clearForwardedLead();
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd, instead of forwarded_device: the run's lead that acts on the user's trust in their
+     * agents, which that host checked. The home checks its own `agents.trusted`.
+     * </pre>
+     *
+     * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+     * @param value The bytes for forwardedLead to set.
+     * @return This builder for chaining.
+     */
+    public Builder setForwardedLeadBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setForwardedLeadBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.DisconnectConnectorRequest)
   }
   @java.lang.Override
@@ -587,10 +734,11 @@ public  final class DisconnectConnectorRequest extends
             "provider_",
             "forwardedDevice_",
             "forget_",
+            "forwardedLead_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0007";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0007\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
