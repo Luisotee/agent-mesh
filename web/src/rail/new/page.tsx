@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { kindsOff } from '@/setup'
+import { kindsOff, setupOf } from '@/setup'
 import { setMode, setPace } from '@/actions'
 import { cliChoices, cliName, cliUnavailable, firstUsableCli } from '@/cli'
 import { accountName } from '@/accounts'
@@ -7,6 +7,7 @@ import { ActionMenu } from '@/components/ui/menu'
 import { choiceLabel, effortsOf, keptEffort, modelMenuEntries, useModelChoices } from '@/components/model-menu'
 import { VendorIcon } from '@/components/vendor-icon'
 import { useApp, useHostState } from '@/context'
+import { PlaceKind, type ProjectStart } from '@/gen/agentmesh/v1/mesh_pb'
 import { choiceKey, loadChoice } from '@/drafts'
 import type { HostRuntime } from '@/model'
 import { effortLabel, refusal } from '@/models'
@@ -18,6 +19,7 @@ import type { Project } from '../lists'
 import { Action, Empty } from '../parts/bits'
 import { Chip, EffortChip, RuleChip, normalizePace } from '../parts/chips'
 import { go, newRoute } from '../router'
+import { SetupCard } from '../setup'
 import type { HostLists, Place } from '../use'
 import { leadTitle } from '../words'
 import { MessageBox, useBox } from './box'
@@ -89,15 +91,16 @@ function useRules(host: HostRuntime, repo: string) {
 const TITLE = 'text-[28px] leading-tight font-[740] tracking-tight md:text-[32px]'
 
 /** "New lead": where it works, what it takes on, and what it runs on. */
-export function NewLead({ all, projects, place, phone }: { all: HostLists[]; projects: Project[]; place: Place; phone: boolean }) {
+export function NewLead({ all, projects, place, phone, newProject = false }: { all: HostLists[]; projects: Project[]; place: Place; phone: boolean; /** The New project page: a new folder is picked already. */ newProject?: boolean }) {
   const app = useApp()
   // A project is in the address; a place that is no project yet is only here.
-  const [other, setOther] = useState<Picked>()
+  const [other, setOther] = useState<Picked | undefined>(() => (newProject ? { at: all.find((h) => h.up) ?? all[0]!, ask: {} } : undefined))
   const picked: Picked | undefined = place.at && place.project ? { at: place.at, project: place.project } : other
   const at = picked?.at ?? all.find((h) => h.up) ?? all[0]!
   const { host } = at
   const project = picked && 'project' in picked ? picked.project : undefined
   const asked = picked && 'ask' in picked ? picked.ask : undefined
+  const up = all.filter((h) => h.up)
   // Another project keeps what was written: only its place changes.
   const box = useBox('lead')
   const checked = useChecked(host, asked, box.text)
@@ -117,17 +120,21 @@ export function NewLead({ all, projects, place, phone }: { all: HostLists[]; pro
   const on = useStartOn(host, 'lead', repo, pick, setPick)
   const rules = useRules(host, repo)
   const list = starts((s) => s.by)
+  const daemon = useHostState(host, (s) => s.daemon)
+  const off = useHostState(host, (s) => JSON.stringify(kindsOff(s.settings)))
+  const setup = useMemo(() => setupOf(daemon, JSON.parse(off) as string[]), [daemon, off])
+  const blocked = !!setup?.blocked
 
   const written = !!box.text.trim() || box.files.length > 0
-  const ready = written && !busy && at.up && !on.problem && (project || (asked && checked.place && !checked.problem && !checked.loading))
+  const ready = written && !busy && at.up && !on.problem && !blocked && (project || (asked && checked.place && !checked.problem && !checked.loading))
   async function start() {
-    if (!written || busy) return
+    if (!written || busy || blocked) return
     if (!picked) return setError(t('Pick where it works first.'))
     if (!ready) return
     setBusy(true)
     setError('')
     try {
-      const where = project ? { project } : { place: checked.place!, firstCommit: checked.firstCommit, name: asked!.name }
+      const where = project ? { project } : { place: checked.place!, firstCommit: checked.firstCommit, name: asked!.name, github: !!asked!.github && !!checked.login }
       const sent = box.text
       const agent = await startLead(app, host, where, { text: box.text.trim(), files: box.files, kind: on.kind, pick, more, ...rules.picked })
       box.setText((cur) => (cur === sent ? '' : cur))
@@ -147,30 +154,44 @@ export function NewLead({ all, projects, place, phone }: { all: HostLists[]; pro
   const pickWhere = (p: Picked) => {
     setError('')
     setOther('ask' in p ? p : undefined)
-    go(newRoute('project' in p ? p.project : undefined), true)
+    if ('project' in p) go(newRoute(p.project), true)
+    else if (!newProject) go(newRoute(undefined), true)
   }
+  const asNewProject = checked.place?.kind === PlaceKind.NEW || (!!asked && !asked.path && !asked.url)
   const message = (
     <MessageBox
       box={box} host={host} kind={on.kind} field={field} language={more.language || undefined}
-      label={t('Task')} placeholder={t('Describe the task')}
+      label={t('Task')} placeholder={asNewProject ? t('Describe the project') : t('Describe the task')}
       onSend={() => void start()}
       chips={<>{on.chips}{!more.plain && rules.chips}<MoreButton host={host} more={more} onMore={setMore} kind={on.kind} repo={repo} /></>}
       send={<Action type="button" fill={project ? 'tone' : 'accent'} disabled={!ready} onClick={() => void start()} title={t('Enter starts it')} className="ml-1 h-[38px] rounded-[11px] px-[18px] text-[15px] max-md:rounded-full">{busy ? t('Starting…') : t('Start')}</Action>}
     />
   )
   const said = [error || (written ? on.problem : '')].filter(Boolean).map((e) => <p key={e} role="alert" className="text-sm text-destructive">{e}</p>)
-  const cards = all.flatMap((h) => (list[h.host.info.id] ?? []).map((s) => <StartCard key={s.id} host={h.host} start={s} onBack={(t) => box.setText((cur) => (cur.trim() ? `${cur.trimEnd()}\n\n${t}` : t))} />))
+  const restore = (h: HostLists, s: ProjectStart) => {
+    const p = s.place
+    if (!p) return
+    setError('')
+    setOther(p.kind === PlaceKind.REMOTE ? { at: h, ask: { url: p.url, name: p.name } } : p.kind === PlaceKind.NEW ? { at: h, ask: { name: p.name, github: s.github } } : { at: h, ask: { path: p.path } })
+  }
+  const cards = all.flatMap((h) => (list[h.host.info.id] ?? []).map((s) => <StartCard key={s.id} host={h.host} start={s} onBack={(t) => box.setText((cur) => (cur.trim() ? `${cur.trimEnd()}\n\n${t}` : t))} onEdit={() => restore(h, s)} />))
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4.5 px-4 pt-5 pb-4 md:min-h-full md:justify-center md:px-7 md:py-10">
-          <h1 className={cn(TITLE, phone && 'sr-only')}>{t('New lead')}</h1>
+          <h1 className={cn(TITLE, phone && 'sr-only')}>{asNewProject ? t('New project') : t('New lead')}</h1>
           {cards}
           <div className="flex flex-col gap-2.5">
             <h2 className="text-[15px] font-bold">{t('Where?')}</h2>
             <Where all={all} projects={projects} picked={picked} checked={checked} onPick={pickWhere} phone={phone} />
           </div>
+          {asNewProject && up.length > 1 && (
+            <div role="radiogroup" aria-label={t('Computer')} className="flex flex-wrap gap-1.5">
+              {up.map((h) => <button key={h.host.info.id} type="button" role="radio" aria-checked={h === at} onClick={() => { setError(''); setOther({ at: h, ask: { ...asked, github: false } }) }} className={cn('h-9 cursor-pointer rounded-full border-[1.5px] px-3.5 text-sm font-semibold coarse:h-11', h === at ? 'border-tone bg-secondary' : 'border-transparent bg-soft')}>{h.host.info.name}</button>)}
+            </div>
+          )}
           {asked && <PlaceNotes ask={asked} checked={checked} onAsk={(a) => setOther({ at, ask: a })} />}
+          {blocked && setup && <SetupCard host={host} setup={setup} hideSkip className="bg-card" />}
           {!phone && message}
           {!phone && said}
         </div>

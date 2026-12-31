@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, LayoutGrid, Plus, Waypoints } from 'lucide-react'
+import { ChevronDown, ChevronUp, FolderPlus, LayoutGrid, Plus, Waypoints } from 'lucide-react'
 import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useApp, useAppState } from '@/context'
 import { RowContextMenu } from '@/components/ui/menu'
@@ -12,6 +12,7 @@ import { cards, signOf } from '../cards'
 import { Count, GroupTile, Says, Tile, Working } from '../parts/disc'
 import { MORE } from '../parts/lead-lights'
 import { useStarting } from '../new/starts'
+import { canStartProject } from '../new/where'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
 import { t } from '@/lang'
@@ -44,7 +45,7 @@ export const everyProject = (all: HostLists[]) => all.flatMap((h) => h.lists.pro
 /** What is dragged over the rail, and what it is over. */
 interface Drag { from: OnRail; over?: string }
 
-export function Rail({ all, open, page }: { all: HostLists[]; /** The open project's key. */ open?: string; page?: 'operator' | 'all' | 'new' }) {
+export function Rail({ all, open, page }: { all: HostLists[]; /** The open project's key. */ open?: string; page?: 'operator' | 'all' | 'new' | 'new-project' }) {
   const app = useApp()
   const { tiles, others } = useRail(all, open)
   const projects = everyProject(all)
@@ -104,6 +105,11 @@ export function Rail({ all, open, page }: { all: HostLists[]; /** The open proje
       <Fixed to={href({ at: 'all' })} label={others.length > 0 ? t('{n} more', { n: others.length }) : t('All')} on={page === 'all'} quiet mark={MORE}>
         <span className="grid size-11 place-items-center rounded-[13px] bg-soft"><LayoutGrid aria-hidden className="size-5" /></span>
       </Fixed>
+      {all.some((h) => h.up && canStartProject(h.host)) && (
+        <Fixed to={href({ at: 'new-project' })} label={t('New project')} on={page === 'new-project'} quiet>
+          <span className="grid size-11 place-items-center rounded-[13px] bg-soft"><FolderPlus aria-hidden className="size-5" /></span>
+        </Fixed>
+      )}
     </nav>
   )
 }
