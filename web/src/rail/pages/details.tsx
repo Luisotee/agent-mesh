@@ -113,9 +113,10 @@ function Run({ host, runId }: { host: HostRuntime; runId: string }) {
 
 function Held({ host, h, locked, onDone }: { host: HostRuntime; h: HeldTask; locked: boolean; onDone: () => void }) {
   const { busy, act } = useAct()
+  const spawn = h.spawnRequest.length > 0
   return (
     <Row
-      icon={Hourglass} name={h.about || h.body.split('\n')[0]!.slice(0, 120)} lines={[t('For {to}, after {after}', { to: h.to, after: h.after })]} chips={h.paused && <Tag tone="need">{t('paused')}</Tag>}
+      icon={Hourglass} name={spawn ? h.spawnName : h.about || h.body.split('\n')[0]!.slice(0, 120)} lines={[spawn ? h.waitWhy : t('For {to}, after {after}', { to: h.to, after: h.after })]} chips={h.paused && <Tag tone="need">{t('paused')}</Tag>}
       actions={!locked && <>
         <Btn disabled={busy} onClick={() => act(() => cancelHeldTask(host.client, h.id).then(onDone))}>{t('Drop')}</Btn>
         <Btn disabled={busy} onClick={() => act(() => sendHeldTask(host.client, h.id).then(onDone))}>{t('Send now')}</Btn>

@@ -171,7 +171,7 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 // patientHeldFreeWithinCap reports whether a held entry is a free model patient pace waits for: its hold ends
 // within `pace.patient.max_wait` (the same test as `freeWithin` in `patientChain`).
 func patientHeldFreeWithinCap(d *Daemon, r store.Reader, ln lean, kind, model string, until, now time.Time) bool {
-	if ln.pace != routing.PacePatient || !d.planFree(kind, model) {
+	if ln.pace != routing.PacePatient || !d.costFreeRoute(r, kind, model) {
 		return false
 	}
 	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
@@ -306,7 +306,7 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 			hold = d.goEntryHold
 		}
 		if until, _, err := hold(r, c.CLI, account, model, d.now()); err == nil && !until.IsZero() {
-			if ln.pace == routing.PacePatient && d.planFree(c.CLI, model) && waitKind == "" && waitErr == nil {
+			if ln.pace == routing.PacePatient && d.costFreeRoute(r, c.CLI, model) && waitKind == "" && waitErr == nil {
 				maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
 				if maxWait > 0 && until.Sub(d.now()) <= maxWait {
 					// A patient free pick held within the cap is waited for, as a patient spawn does, instead of a

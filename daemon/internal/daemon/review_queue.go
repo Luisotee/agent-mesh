@@ -137,6 +137,16 @@ func queuedRoundOf(r store.Reader, pr, except string) (*v1.Ask, error) {
 	return nil, nil
 }
 
+// queuedCantStart is whether a queued round can never start as stored: its tier no longer exists (#942: stored
+// before an unknown tier was refused when asked), or its PR is merged or closed. Room and windows come back by
+// themselves; these do not.
+func (d *Daemon) queuedCantStart(r store.Reader, a *v1.Ask) bool {
+	if a.Tier != "" && d.reviewTierOK(r, a.Tier) != nil {
+		return true
+	}
+	return prGone(r, a.Pr) != ""
+}
+
 func alreadyQueued(a *v1.Ask) error {
 	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 		"a review round of PR #%d is already queued (ask %s by %s): it starts by itself", a.PrNumber, a.Id, a.CallerName))
@@ -229,6 +239,7 @@ func (d *Daemon) reviewQueueLoop(ctx context.Context) {
 // startQueuedRounds takes the queued asks oldest first and starts those it can: the first round that must still wait
 // for room holds the rounds behind it, and a question that waits for a local engine holds that engine (ask_queue.go).
 func (d *Daemon) startQueuedRounds(ctx context.Context) {
+	d.startHeldSpawns(ctx) // held patient spawns, oldest first, before the queued asks (held.go)
 	r := d.store.Read(ctx)
 	queued, err := r.QueuedAsks()
 	if err != nil {
@@ -318,6 +329,12 @@ func (d *Daemon) startQueuedRounds(ctx context.Context) {
 				d.dropQueued(ctx, a, caller, "the PR is "+state)
 				continue
 			}
+			if a.Tier != "" && d.reviewTierOK(r, a.Tier) != nil {
+				// Stored before an unknown tier was refused when asked (#942): it would wait for good, so
+				// drop it now and tell its caller, whatever room there is.
+				d.dropQueued(ctx, a, caller, fmt.Sprintf("its tier %q does not exist (light, mid, strong or top)", a.Tier))
+				continue
+			}
 			if d.nowTime().Before(peakEnd) {
 				continue // it holds no round behind it
 			}
@@ -351,8 +368,13 @@ func prGone(r store.Reader, url string) string {
 	return ""
 }
 
-// startQueued runs a queued round's request as its caller and tells the caller how it went.
+// startQueued runs a queued round's request as its caller and tells the caller how it went. It holds the ask's
+// slot lock (as startQueuedQuestion does), so `mesh cancel-held` cannot land mid-start and mark the ask finished
+// while its reviewers still spawn (#941 fix review).
 func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
+	mu := d.agentLock(queuedSlotKey(a.Id))
+	mu.Lock()
+	defer mu.Unlock()
 	req := &v1.AskRequest{}
 	if err := proto.Unmarshal(a.QueuedRequest, req); err != nil {
 		d.dropQueued(ctx, a, caller, "its request could not be read")

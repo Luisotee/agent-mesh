@@ -100,12 +100,61 @@ type paceWait struct {
 // waiting is whether the pick is held back at all: a local slot is waited for.
 func (w paceWait) waiting() bool { return w.local != "" }
 
+// atReserveCached is whether a model's pool is at its reserve on one account, from the readings already taken (no
+// meter is read here): the same test a pick's reserve check makes (the caller accounts for a run's
+// `mesh reserve off` itself). A model free on its plan is outside its plan's shared allowance, so its reserve never
+// stops it. The effort is "" (the model's own): only whether some account could take it now matters here, not the
+// effort it would run at.
+func (d *Daemon) atReserveCached(r store.Reader, kind, account, model string) bool {
+	if d.planFree(kind, model) {
+		return false
+	}
+	if goModel(kind, model) {
+		lim := d.reserveLimits(r, opencode.Kind)
+		return !lim.off() && d.goModelAtReserveCached(goHoldAccount(kind, account), model, lim, false) != nil
+	}
+	lim := d.reserveLimits(r, kind)
+	if lim.off() {
+		return false
+	}
+	ctx := context.Background()
+	switch kind {
+	case "agy":
+		return d.agyModelAtReserveCached(account, model, "", lim, false) != nil
+	case "claude":
+		_, hit := d.claudeAtReserve(ctx, account, model, lim, false, false)
+		return hit
+	case "codex":
+		return d.codexAtReserve(ctx, account, lim, false, false) != nil
+	case "cursor":
+		return d.grokAtReserve(ctx, account, lim, false, false) != nil
+	}
+	return false
+}
+
+// freeRouteOf is costFreeRoute over a catalog already fetched (patientChain copies it whole once): a model free on
+// its plan, or free on a fee-less plan whose pool is still metered.
+func (d *Daemon) freeRouteOf(cat map[string]settings.CatalogModel, r store.Reader, kind, model string) bool {
+	if d.planFree(kind, model) {
+		return true
+	}
+	for key, m := range cat {
+		if rt, ok := m.Routes[kind]; ok && rt.ID == model {
+			_, free := d.planPoolFree(r, kind, key, model)
+			return free
+		}
+	}
+	return false
+}
+
 // patientChain applies a cost-first pace to a computed chain: the entries that fit the job come local first, then
 // free, then the rest in their order. With wait (patient pace) a fitting local model that is busy (its engine at
 // `max_agents`), loading or not answering yet is waited for, never given up for paid: its slot has no known end, so
 // that wait is not capped. While such a wait is live, every fitting free entry stays in the kept chain whatever its
 // reset time, so the job takes whichever comes back first. With no local wait, the free entries are kept only while
-// one is back within `pace.patient.max_wait`. A wait for a local slot alone returns an empty chain with the wait
+// one is back within `pace.patient.max_wait`. While a fitting local or free entry is usable or waited for, the paid
+// and below-level entries are left out entirely, so no walk falls through to a paid model when the entry above it
+// is taken meanwhile. A wait for a local slot alone returns an empty chain with the wait
 // (nothing launchable is left to walk), and the spawn is refused with the engine's reason. Past the cap, or with no
 // fitting local or free entry at all, the chain is returned whole: nothing is ever locked out, and a job's level is
 // never lowered. Without wait (normal pace) nothing is ever waited for: a busy or loading local model is dropped, a
@@ -119,10 +168,22 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 	if pj != nil {
 		cat = d.catalog(r) // fetched once: it is copied whole each time
 	}
+	freeOf := func(m string) bool {
+		if cat == nil {
+			cat = d.catalog(r)
+		}
+		return d.freeRouteOf(cat, r, kind, m)
+	}
+	overReserve := false
+	if runID != "" {
+		if run, err := r.GetRun(runID); err == nil && run.OverReserve {
+			overReserve = true // `mesh reserve off` for this run: a reserve stops nothing
+		}
+	}
 	var w paceWait
 	usable, freeWithin := false, false
 	for _, m := range chain {
-		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !(d.isLocal(kind, m) || d.planFree(kind, m)) {
+		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !(d.isLocal(kind, m) || freeOf(m)) {
 			others = append(others, m)
 			continue
 		}
@@ -170,23 +231,33 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 			continue
 		}
 		var held time.Time // the earliest the model's own holds end on any account (zero: free on one)
+		freeNow := false
 		for _, account := range d.accountTryOrder(r, kind, m, pin) {
 			until, _, err := d.modelHoldFor(r, kind, account, m, now)
 			if err != nil {
 				continue
 			}
 			if until.IsZero() {
-				held = time.Time{}
+				if !overReserve && d.atReserveCached(r, kind, account, m) {
+					continue // at its reserve on this account: neither usable nor waited for here
+				}
+				freeNow = true
 				break
 			}
 			if held.IsZero() || until.Before(held) {
 				held = until
 			}
 		}
-		fitFree = append(fitFree, m) // a limit's hold may be waited for
-		if held.IsZero() {
+		// A limit's hold may be waited for; a model at its reserve on every tried account is neither usable nor
+		// waited for under patient, so it leaves the kept chain (a walk that does not check reserves would
+		// otherwise take it over a usable entry below it, and paid comes back only through the whole-chain
+		// fall-through when nothing else fits).
+		if !(wait && !freeNow && held.IsZero()) {
+			fitFree = append(fitFree, m)
+		}
+		if freeNow {
 			usable = true
-		} else if wait && maxWait > 0 && held.Sub(now) <= maxWait {
+		} else if !held.IsZero() && wait && maxWait > 0 && held.Sub(now) <= maxWait {
 			freeOK = append(freeOK, m)
 			freeWithin = true
 		}
@@ -201,7 +272,10 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		return d.orderYieldChain(r, kind, chain, runID), paceWait{} // everything fitting was busy: the whole chain, never empty
 	}
 	if usable {
-		return append(append(fitLocal, fitFree...), others...), paceWait{}
+		// A fitting local or free entry can start now (or, with the walk's own skips, first): no paid or
+		// below-level entry stays in the chain to be fallen through to when that entry is taken between
+		// this check and the walk. They come back only past the cap with no local wait, or when nothing fits.
+		return append(fitLocal, fitFree...), paceWait{}
 	}
 	if len(waitLocal) > 0 || w.local != "" {
 		// A local slot is waited for uncapped; beside it a free model is taken only if it comes back within the cap
@@ -538,17 +612,26 @@ func (d *Daemon) patientReminderPass(ctx context.Context) {
 
 // patientAgentChain applies a cost-first pace to a running agent's next move: an agent of a cost-first run never goes
 // paid inside a patient wait, and a normal agent skips a busy local engine or a spent free pool instead of waiting.
-// patient is true when the pace changed the chain (a local slot or a free entry moved ahead, or one was dropped): the
-// walk then starts from the top, so a freed local slot ahead of the agent's own model is taken. An unchanged chain
-// keeps the walk from the agent's own model. A patient agent that finds only a local slot to wait for keeps that slot
-// reserved (patientWait). Urgent gets the chain back, only `local.order` holding it back.
+// patient is true for every patient agent: the walk then starts from the top, so a freed local slot ahead of the
+// agent's own model is taken (and a slot taken between the chain check and the walk cannot send it paid below).
+// For a normal agent patient is true only when the pace changed the chain, and an unchanged chain keeps the walk
+// from the agent's own model. The chain is judged on the accounts the walk itself can use: a moving agent that
+// stays on its login (`stayPin`) is not shown a free model on an account it cannot rotate to. A patient agent
+// that finds only a local slot to wait for keeps that slot reserved (patientWait). Urgent gets the chain back,
+// only `local.order` holding it back.
 func (d *Daemon) patientAgentChain(r store.Reader, a *v1.Agent, chain []string, pin string) (kept []string, patient bool) {
 	p, _ := d.paceFor(r, a.RunId, a.Repo)
 	if routing.CostFirst(p) {
+		if pin == "" {
+			pin = d.stayPin(r, a, a.Kind)
+		}
 		var w paceWait
 		kept, w = d.patientChain(r, a.Kind, chain, pin, d.patientJobOf(r, a), p == routing.PacePatient, a.RunId)
 		if w.waiting() {
 			d.patientWait.Store(agentWaitKey(a), patientReminder{local: w.local, run: a.RunId, repo: a.Repo, at: d.now(), notified: true})
+		}
+		if p == routing.PacePatient {
+			return kept, true
 		}
 		return kept, !sameChain(kept, chain)
 	}
@@ -567,6 +650,216 @@ func sameChain(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// paidRouteOf is whether a pick costs money: not local and not free on its plan (costFreeRoute, which covers a
+// model free on a fee-less plan too).
+func (d *Daemon) paidRouteOf(r store.Reader, kind, model string) bool {
+	return !d.isLocal(kind, model) && !d.costFreeRoute(r, kind, model)
+}
+
+// patientPaidReason is why a patient agent was moved onto a paid model, for the alert that rings its lead: the
+// first reset of the free models that fit its job when every such reset is past `pace.patient.max_wait`, else that
+// nothing free or local that fits could take it now. It scans the catalog's routes for the agent's CLI, on the
+// accounts its stay pin allows.
+func (d *Daemon) patientPaidReason(r store.Reader, a *v1.Agent) string {
+	now := d.now()
+	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
+	cat := d.catalog(r)
+	pj := d.patientJobOf(r, a)
+	pin := d.stayPin(r, a, a.Kind)
+	seen := map[string]bool{}
+	var earliest time.Time
+	for _, cm := range cat {
+		rt, ok := cm.Routes[a.Kind]
+		if !ok || seen[rt.ID] || d.isLocal(a.Kind, rt.ID) || !d.costFreeRoute(r, a.Kind, rt.ID) || !fits(cat, a.Kind, rt.ID, pj) {
+			continue
+		}
+		seen[rt.ID] = true
+		for _, account := range d.accountTryOrder(r, a.Kind, rt.ID, pin) {
+			until, _, err := d.modelHoldFor(r, a.Kind, account, rt.ID, now)
+			if err != nil || until.IsZero() {
+				continue
+			}
+			if earliest.IsZero() || until.Before(earliest) {
+				earliest = until
+			}
+		}
+	}
+	if !earliest.IsZero() && maxWait > 0 && earliest.Sub(now) > maxWait {
+		return fmt.Sprintf("the first free reset is at %s, past `pace.patient.max_wait`", holdWhen(earliest, now))
+	}
+	return "nothing free or local that fits the job could take it now"
+}
+
+// patientPaidMoveNote is the alert text for a move from a free or local model to a paid one in a patient run, and
+// "" for any other move: such a move rings the lead at once, never quietly. a is the agent before the move.
+func (d *Daemon) patientPaidMoveNote(r store.Reader, a *v1.Agent, fromKind, fromModel, toKind, toModel, toAccount string) string {
+	if a == nil || !d.agentPatient(r, a) || fromModel == "" || toModel == fromModel && toKind == fromKind {
+		return ""
+	}
+	if d.paidRouteOf(r, fromKind, fromModel) || !d.paidRouteOf(r, toKind, toModel) {
+		return ""
+	}
+	dest := routePickName(toKind, toModel)
+	if toAccount != "" {
+		dest += " (account " + accountName(r, toKind, toAccount) + ")"
+	}
+	return fmt.Sprintf("%s moved from a free model to a PAID one, %s, though its run is patient: %s. "+
+		"It goes back by itself when a free or local model that fits can take it. `mesh switch %s --model <model>` moves it now.",
+		a.Name, dest, d.patientPaidReason(r, a), a.Name)
+}
+
+// patientReturnPass is the way back from a paid model: an idle worker of a patient run on a paid model (one meshd
+// or a pick put there, never one a person or lead named: PinBy) moves to a fitting local or free model of its own
+// CLI that can start now, in the same conversation, under `limits.auto` `switch`. Never mid-turn, never with a
+// background command running (a reopen would kill it), and never onto a local model whose window is smaller than
+// the conversation already sends (when both are known). It cannot bounce: a free limit now waits instead of going
+// paid. A worker with nowhere free to go is looked at again after a minute (peakSkip), not at every pass.
+func (d *Daemon) patientReturnPass(ctx context.Context, auto string) {
+	if auto != "switch" {
+		return
+	}
+	r := d.store.Read(ctx)
+	agents, err := r.ListAgents("")
+	if err != nil {
+		return
+	}
+	for _, a := range agents {
+		if ctx.Err() != nil {
+			return
+		}
+		if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil ||
+			a.SessionId == "" || a.PinBy != "" || !d.agentPatient(r, a) || !d.paidRouteOf(r, a.Kind, a.Model) {
+			continue
+		}
+		if until, ok := d.peakSkip.Load(a.Id); ok && d.nowTime().Before(until.(time.Time)) {
+			continue
+		}
+		if d.courierCollecting(r, a) {
+			continue
+		}
+		if d.backgroundWork(ctx, a) {
+			d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute))
+			continue
+		}
+		// Entries a loop already moved this agent (or a predecessor) off stay left: the way back must not undo
+		// a stuck move and reopen the loop, and looks past them to the next free or local entry below.
+		tried, _ := stuckTried(r, a)
+		// Is there anywhere free or local to go at all, before measuring anything?
+		{
+			curModel, curEffort, _ := target(a)
+			next, _, nerr := d.nextOnChainSkip(r, a, curModel, curEffort, tried)
+			if nerr != nil || next.Model == "" || d.paidRouteOf(r, a.Kind, next.Model) {
+				d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute))
+				continue
+			}
+		}
+		// The conversation's size, once: a local model whose window is smaller than what the agent already sends
+		// cannot take it back (where the size is not measured the move goes ahead, as a limit move does).
+		var tokens int64
+		if u := d.measureContext(ctx, a); u != nil && u.Measured {
+			tokens = u.Tokens
+		}
+		targetFree := func(rr store.Reader, ag *v1.Agent, model string) bool {
+			if ag.PinBy != "" || !d.paidRouteOf(rr, ag.Kind, model) {
+				return false
+			}
+			curModel, curEffort, _ := target(ag)
+			next, _, nerr := d.nextOnChainSkip(rr, ag, curModel, curEffort, tried)
+			if nerr != nil || next.Model == "" || d.paidRouteOf(rr, ag.Kind, next.Model) {
+				return false
+			}
+			// A local slot another waiter (a held spawn, a queued ask, a patient agent) is live-waiting for is
+			// theirs first: this worker stays paid until they have had it.
+			if d.isLocal(ag.Kind, next.Model) && d.localWaitedForOther(rr, next.Model, ag.Id) {
+				return false
+			}
+			if tokens > 0 && d.isLocal(ag.Kind, next.Model) {
+				if spec, _, ok := d.localSpec(next.Model); ok && spec.Context > 0 && tokens > int64(spec.Context) {
+					return false
+				}
+			}
+			return true
+		}
+		if !targetFree(r, a, a.Model) {
+			d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute))
+			continue
+		}
+		reason := "its run is patient and " + orDefaultModel(a.Model) + " is a paid model, while a free or local model that fits can take it now"
+		moved, stuck, err := d.moveIdleSkip(ctx, a.Id, reason, "patient pace", tried, targetFree)
+		if !moved {
+			d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute))
+		}
+		_ = stuck
+		if err != nil && ctx.Err() == nil {
+			d.log.Warn("patient return move", "agent", a.Name, "err", err)
+		}
+	}
+}
+
+// freeModelWait is when a free model is back on the accounts a pick with pin tries (the earliest hold end among
+// them) and whether one of those accounts could take it now (not held, not at its reserve; a run `mesh reserve off`
+// counts its reserve as nothing). until is zero when usable, or when no tried account is held (every one is at its
+// reserve, or no account could be read): neither usable nor waited for.
+func (d *Daemon) freeModelWait(r store.Reader, runID, kind, model, pin string) (until time.Time, usable bool) {
+	now := d.now()
+	overReserve := false
+	if runID != "" {
+		if run, err := r.GetRun(runID); err == nil && run.OverReserve {
+			overReserve = true
+		}
+	}
+	for _, account := range d.accountTryOrder(r, kind, model, pin) {
+		u, _ := d.entryHold(r, kind, account, model, now)
+		if u.IsZero() {
+			if !overReserve && d.atReserveCached(r, kind, account, model) {
+				continue
+			}
+			return time.Time{}, true
+		}
+		if until.IsZero() || u.Before(until) {
+			until = u
+		}
+	}
+	return until, false
+}
+
+// localWaitedForOther is whether live patient waits of others fill every slot of the engines serving model: a
+// held spawn, a queued ask or a patient agent finding no slot for its next move. An idle paid worker's own peek
+// wait (`agent:<id>` from the return pass looking) never counts: two such workers must not block each other for
+// the 30-minute window while the slot sits idle. One waiter on an engine with spare slots blocks nobody.
+func (d *Daemon) localWaitedForOther(r store.Reader, model, exceptID string) bool {
+	now := d.now()
+	serving := false
+	for _, v := range d.localEnginesOf(model) {
+		if v.off {
+			continue
+		}
+		serving = true
+		waiters := 0
+		d.patientWait.Range(func(key, val any) bool {
+			k := key.(string)
+			if k == "agent:"+exceptID {
+				return true
+			}
+			rem := val.(patientReminder)
+			if _, _, ok := d.engineServes(v, rem.local); !ok || !d.patientLive(r, k, rem, now) {
+				return true
+			}
+			if id, isAgent := strings.CutPrefix(k, "agent:"); isAgent {
+				if w, err := r.GetAgent(id); err == nil && w.State == v1.AgentState_AGENT_STATE_IDLE && d.paidRouteOf(r, w.Kind, w.Model) {
+					return true // another idle paid worker peeking, like this one: not a waiter for the slot
+				}
+			}
+			waiters++
+			return true
+		})
+		if len(d.localUsers(r, v, exceptID, true, true))+waiters < engineSlots(v) {
+			return false // this engine still has a slot for the move
+		}
+	}
+	return serving
 }
 
 // slotPass takes the local slot a patient run got from an idle agent of another pace: an engine with a patient
