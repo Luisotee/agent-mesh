@@ -61,16 +61,17 @@ impl Shell {
         if slot.state.settings.get(TRUST).is_none_or(|s| s.is_set) {
             return None;
         }
-        let answer = |yes: bool, cx: &mut Context<Self>| {
-            let host = host.clone();
-            cx.listener(move |_, _: &ClickEvent, window, cx| {
+        let view = cx.entity();
+        let answer = |yes: bool| {
+            let (host, view) = (host.clone(), view.clone());
+            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                 let call = host.api().set_setting(SetSettingRequest { key: TRUST.to_owned(), value: Some(to_value(&yes.into())), ..Default::default() });
-                kit::act(call, window, cx, |_, _, _, _| {});
-            })
+                view.update(cx, |_, cx| kit::act(call, window, cx, |_, _, _, _| {}));
+            }
         };
         let line = |text: &'static str| div().text_size(px(14.5)).line_height(px(21.)).text_color(rail.muted).child(text);
-        let no = kit::button("trust-no", t!("Not now"), None, cx).on_click(answer(false, cx));
-        let yes = kit::main_button("trust-yes", t!("Trust my agents"), None, cx).on_click(answer(true, cx));
+        let no = kit::button("trust-no", t!("Not now"), None, cx).on_click(answer(false));
+        let yes = kit::main_button("trust-yes", t!("Trust my agents"), None, cx).on_click(answer(true));
         Some(
             v_flex()
                 .w_full()
