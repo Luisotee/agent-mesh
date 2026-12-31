@@ -232,6 +232,7 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 		if err != nil {
 			return err
 		}
+		var words *v1.Actor // the lead whose task is tried again
 		for _, s := range all {
 			if s.RunId != lead.RunId {
 				if startIsOld(s, t.Now()) {
@@ -247,9 +248,12 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 			if err := t.DeleteProjectStart(s.Id); err != nil { // tried again
 				return err
 			}
+			if s.StartedBy != nil && s.Lead.GetTask() == lead.GetTask() {
+				words = s.StartedBy // a press of "Try again" makes no lead's text the user's word
+			}
 		}
 		out.Start = &v1.ProjectStart{Id: id, Place: place, State: v1.ProjectStartState_PROJECT_START_STATE_PREPARING, RunId: lead.RunId, Lead: lead,
-			Github: m.Github, CreatedAt: timestamppb.New(t.Now())}
+			Github: m.Github, StartedBy: words, CreatedAt: timestamppb.New(t.Now())}
 		if me != nil {
 			if err := d.countProjectStart(t); err != nil {
 				return err

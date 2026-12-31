@@ -316,6 +316,9 @@ func (d *Daemon) CreateSchedule(ctx context.Context, req *connect.Request[v1.Cre
 		if err := d.scheduleMayRun(t.Reader, me, s); err != nil {
 			return err
 		}
+		if err := d.scheduleAgain(t.Reader, me, s); err != nil {
+			return err
+		}
 		d.waitForYes(t.Reader, me, s)
 		s.Id, s.CreatedBy, s.CreatedAt, s.UpdatedAt = ids.New("s", 10), actor, timestamppb.New(t.Now()), timestamppb.New(t.Now())
 		if err := t.PutSchedule(s); err != nil {

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -68,6 +69,26 @@ func (d *Daemon) scheduleWrite(r store.Reader, me *v1.Agent, s *v1.Schedule) err
 		return denied("this schedule is another project's: its own lead changes it")
 	case !s.Enabled && s.OffBy.GetClass() == v1.ActorClass_ACTOR_CLASS_DEVICE && !d.spokeSince(me, s): // a device since removed was the user's too
 		return denied("the user switched this schedule off: it stays off until they ask you for it in your chat")
+	}
+	return nil
+}
+
+// scheduleAgain refuses a lead that sets up anew what the user switched off: the same task, or the same name, in the
+// same project.
+func (d *Daemon) scheduleAgain(r store.Reader, me *v1.Agent, s *v1.Schedule) error {
+	if me == nil {
+		return nil
+	}
+	all, err := r.ListSchedules()
+	if err != nil {
+		return err
+	}
+	for _, o := range all {
+		if o.Enabled || o.OffBy.GetClass() != v1.ActorClass_ACTOR_CLASS_DEVICE || projectPath(o.GetTarget().GetRepo()) != s.Target.Repo ||
+			o.Name != s.Name && strings.TrimSpace(o.GetTarget().GetTask()) != strings.TrimSpace(s.Target.Task) || d.spokeSince(me, o) {
+			continue
+		}
+		return denied("the user switched this off as %q (%s): it stays off until they ask you for it in your chat", o.Name, o.Id)
 	}
 	return nil
 }
@@ -268,7 +289,7 @@ func (d *Daemon) closeScheduledRunsPass(ctx context.Context) {
 			continue
 		}
 		after := scheduleRunQuiet
-		if len(sentOf(r, lead.Id)) > 0 || lead.UserTurnAt != nil || run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT && !run.Unattended {
+		if userWroteIn(r, run, lead) {
 			after = scheduleRunTalked
 		}
 		if last, err := r.RunLastEventAt(run.Id); err != nil || last.IsZero() || d.now().Sub(last) < after {
@@ -284,6 +305,16 @@ func (d *Daemon) closeScheduledRunsPass(ctx context.Context) {
 			d.log.Info("a finished scheduled run was not closed", "run", run.Id, "err", firstLine(err.Error()))
 		}
 	}
+}
+
+// userWroteIn reports whether the user wrote in a scheduled run. The task of a device's schedule comes from that device,
+// so there UserTurnAt says nothing: only what was sent or typed since does.
+func userWroteIn(r store.Reader, run *v1.Run, lead *v1.Agent) bool {
+	if IsAgent(run.CreatedBy.GetClass()) {
+		return !run.Unattended
+	}
+	typed, _ := r.Meta(keySubmits + lead.Id)
+	return typed != "" || len(sentOf(r, lead.Id)) > 0
 }
 
 func openPR(r store.Reader, agents []*v1.Agent) bool {
@@ -307,7 +338,10 @@ func (d *Daemon) pruneScheduledRunsPass(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if run.ScheduleId == "" || !run.Unattended || run.Status != v1.RunStatus_RUN_STATUS_CLOSED {
+		if run.ScheduleId == "" || run.Status != v1.RunStatus_RUN_STATUS_CLOSED {
+			continue
+		}
+		if lead, err := runRoot(r, run.Id); err == nil && userWroteIn(r, run, lead) || err != nil && !errors.Is(err, store.ErrNotFound) {
 			continue
 		}
 		if kept[run.ScheduleId]++; kept[run.ScheduleId] <= scheduleRunsKeep {

@@ -363,12 +363,12 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 	}
 	if widened && IsAgent(actor.Class) {
 		// The two widenings are for an ordinary local lead, never a bridge root, a guest run's
-		// agent, a recording interpreter or a plain/adopted chat acting across runs (or on
+		// agent, a recording interpreter, an unattended run's lead or a plain/adopted chat acting across runs (or on
 		// itself): those callers never mutate another run's lead, and fail closed unread.
 		caller, cerr := r.GetAgent(actor.Id)
 		if cerr != nil || caller == nil || caller.Plain || caller.Bridge || isAdopted(caller) ||
-			d.guestBarred(r, caller) || d.crossHostBarred(r, caller) || d.recordingRun(r, caller.RunId) {
-			return nil, denied("only an ordinary local run's lead may put a lead on `leads.chain` this way: a bridge, guest-run, recording, plain or adopted agent may not")
+			d.guestBarred(r, caller) || d.crossHostBarred(r, caller) || d.recordingRun(r, caller.RunId) || unattendedRun(r, caller.RunId) {
+			return nil, denied("only an ordinary local run's lead may put a lead on `leads.chain` this way: a bridge, guest-run, recording, plain or adopted agent may not, nor the lead of a run nobody asked for")
 		}
 	}
 	if widened && d.isSetupRun(r, pred.RunId) {

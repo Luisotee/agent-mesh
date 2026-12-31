@@ -188,7 +188,9 @@ func (d *Daemon) launchStart(ctx context.Context, s *v1.ProjectStart) {
 
 // startedAs settles a start whose agent runs.
 func (d *Daemon) startedAs(ctx context.Context, s *v1.ProjectStart, agent *v1.Agent) {
-	d.keepSent(ctx, auth.ActorFrom(ctx), agent.GetId(), s.Lead.GetTask())
+	if s.StartedBy == nil { // else a lead wrote it, whoever tried it again
+		d.keepSent(ctx, auth.ActorFrom(ctx), agent.GetId(), s.Lead.GetTask())
+	}
 	if prompt := s.Lead.GetPrompt(); prompt != "" {
 		req := &v1.PromptAgentRequest{Meta: &v1.RequestMeta{MutationId: "project-start-prompt-" + s.Id}, Agent: agent.GetId(), Text: prompt}
 		if _, err := d.PromptAgent(ctx, connect.NewRequest(req)); err != nil {
@@ -234,7 +236,11 @@ func (d *Daemon) runWaitingStart(ctx context.Context, s *v1.ProjectStart) {
 		return
 	}
 	// The daemon may have stopped between the agent's start and the row's: then it is there already.
-	if _, resp, err := r.Mutation(by.GetId(), "project-start-"+s.Id); err == nil {
+	as := by.GetId()
+	if s.StartedBy != nil {
+		as = s.StartedBy.Id // it spawns in that lead's name (launchStart)
+	}
+	if _, resp, err := r.Mutation(as, "project-start-"+s.Id); err == nil {
 		out := &v1.SpawnAgentResponse{}
 		if proto.Unmarshal(resp, out) == nil && out.Agent != nil {
 			d.startedAs(actx, s, out.Agent)
