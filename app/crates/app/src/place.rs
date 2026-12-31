@@ -542,7 +542,11 @@ impl Shell {
 
     /// Puts a failed start back in the page, to be changed and tried again.
     fn edit_start(&mut self, host: &str, start: &ProjectStart, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(lead), Some(place)) = (start.lead.clone(), start.place.clone()) else { return };
+        let (Some(lead), Some(mut place)) = (start.lead.clone(), start.place.clone()) else { return };
+        // A new project goes back as the folder shown: a typed path keeps its folder.
+        if place.kind() == PlaceKind::New && !place.shown_path.is_empty() {
+            place.name = place.shown_path.clone();
+        }
         let input = self.composer(NEW_LEAD, crate::new_lead::ask(), window, cx);
         // What was typed since stays, under it; a message put back before is not put back twice.
         let typed = input.read(cx).value().trim().to_owned();

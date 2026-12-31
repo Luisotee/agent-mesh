@@ -21,9 +21,6 @@ type githubRepo struct {
 	Owner    struct {
 		Login string `json:"login"`
 	} `json:"owner"`
-	Permissions struct {
-		Push bool `json:"push"`
-	} `json:"permissions"`
 }
 
 // githubNameProblem says why a new project cannot use name in login's GitHub account: nil when it is free, or when

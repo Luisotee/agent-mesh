@@ -100,7 +100,7 @@ export function StartCard({ host, start: s, onBack, onEdit }: { host: HostRuntim
   })
   const again = () => act(async () => {
     const p = s.place!
-    const at = p.kind === PlaceKind.REMOTE ? { url: p.url, name: p.name } : p.kind === PlaceKind.NEW ? { name: p.name, github: s.github, expectedPath: p.path } : { path: p.path }
+    const at = p.kind === PlaceKind.REMOTE ? { url: p.url, name: p.name } : p.kind === PlaceKind.NEW ? { name: p.shownPath || p.name, github: s.github, expectedPath: p.path } : { path: p.path }
     const { start } = await startProject(host.client, { ...at, lead: s.lead! })
     if (start) followStarts(host, start, mine.get(s.id))
   })

@@ -269,7 +269,7 @@ private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, lights:
                 }
             }
             if (model.canNewProject) {
-                val startable = model.writable.filter { it.startsProjects }
+                val startable = model.writable.filter { it.up && it.startsProjects }
                 key("new-project") {
                     WithMenu({ d -> startable.forEach { h -> MenuItem(t("On {host}", "host" to h.name), tag = "new-project-${h.name}") { d(); a.newProject(h.hostId) } } }) { open ->
                         TabTile(

@@ -247,19 +247,10 @@ func (d *Daemon) projectsRoot(ctx context.Context, r store.Reader) string {
 	}
 	count := map[string]int{}
 	latest := map[string]time.Time{}
-	paths, used, _, err := d.projectPaths(ctx)
+	places, err := d.hostRepos(ctx)
 	if err == nil {
-		peers, _ := d.store.Read(ctx).ListPeers("")
-		skip := map[string]bool{}
-		for _, p := range peers {
-			skip[filepath.Clean(p.Repo)] = true
-		}
-		for _, p := range paths {
-			p = filepath.Clean(p)
-			if skip[p] || within(p, d.paths.Dir) || !hasGit(p) {
-				continue
-			}
-			dir := filepath.Dir(p)
+		for _, p := range places {
+			dir := filepath.Dir(filepath.Clean(p.Path))
 			if dir == filepath.Clean(homeDir()) || dir == string(filepath.Separator) {
 				continue
 			}
@@ -267,7 +258,7 @@ func (d *Daemon) projectsRoot(ctx context.Context, r store.Reader) string {
 				continue
 			}
 			count[dir]++
-			if t := used[p]; t.After(latest[dir]) {
+			if t := p.LastUsed.AsTime(); t.After(latest[dir]) {
 				latest[dir] = t
 			}
 		}
@@ -676,9 +667,15 @@ const (
 	githubMissFor   = 10 * time.Second
 )
 
-// githubLogin is the account `gh` is signed in to, "" when it can't be told.
+// githubLogin is the account `gh` is signed in to, "" when it can't be told. It does not cache a miss.
 func (d *Daemon) githubLogin(ctx context.Context) string {
-	return d.githubLoginWithin(ctx, 15*time.Second)
+	d.places.mu.Lock()
+	login, at := d.places.login, d.places.loginAt
+	d.places.mu.Unlock()
+	if login != "" && d.now().Sub(at) < githubListFor {
+		return login
+	}
+	return d.lookupGithubLogin(ctx)
 }
 
 // githubLoginWithin is githubLogin waiting at most wait; still unanswered, the lookup finishes in the background.

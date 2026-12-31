@@ -172,7 +172,7 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
     const p = s.place
     if (!p) return
     setError('')
-    setOther(p.kind === PlaceKind.REMOTE ? { at: h, ask: { url: p.url, name: p.name } } : p.kind === PlaceKind.NEW ? { at: h, ask: { name: p.name, github: s.github } } : { at: h, ask: { path: p.path } })
+    setOther(p.kind === PlaceKind.REMOTE ? { at: h, ask: { url: p.url, name: p.name } } : p.kind === PlaceKind.NEW ? { at: h, ask: { name: p.shownPath || p.name, github: s.github } } : { at: h, ask: { path: p.path } })
   }
   const cards = all.flatMap((h) => (list[h.host.info.id] ?? []).map((s) => <StartCard key={s.id} host={h.host} start={s} onBack={(t) => box.setText((cur) => (cur.trim() ? `${cur.trimEnd()}\n\n${t}` : t))} onEdit={() => restore(h, s)} />))
   return (

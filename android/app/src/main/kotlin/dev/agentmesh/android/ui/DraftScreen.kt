@@ -167,7 +167,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 if (text.text.isBlank()) text.edit { append(s.lead.task) }
                 if (!where.known && where.ask == null) where.pick(when (s.place.kind) {
                     PlaceKind.PLACE_KIND_REMOTE -> PlaceAsk(url = s.place.url, name = s.place.name)
-                    PlaceKind.PLACE_KIND_NEW -> PlaceAsk(name = s.place.name, github = s.github)
+                    PlaceKind.PLACE_KIND_NEW -> PlaceAsk(name = s.place.shownPath.ifEmpty { s.place.name }, github = s.github)
                     else -> PlaceAsk(path = s.place.path)
                 })
             }
