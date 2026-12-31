@@ -195,4 +195,78 @@ public interface HeldTaskOrBuilder extends
    * @return The paused.
    */
   boolean getPaused();
+
+  /**
+   * <pre>
+   * A spawn held for a patient wait (a worker spawn with no model or CLI named while nothing free or local could
+   * start): the `SpawnAgentRequest`, marshalled, started by itself when a fitting model comes back. Empty for a
+   * task held for a done.
+   * </pre>
+   *
+   * <code>bytes spawn_request = 13 [json_name = "spawnRequest"];</code>
+   * @return The spawnRequest.
+   */
+  com.google.protobuf.ByteString getSpawnRequest();
+
+  /**
+   * <pre>
+   * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+   * </pre>
+   *
+   * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+   * @return The spawnName.
+   */
+  java.lang.String getSpawnName();
+  /**
+   * <pre>
+   * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+   * </pre>
+   *
+   * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+   * @return The bytes for spawnName.
+   */
+  com.google.protobuf.ByteString
+      getSpawnNameBytes();
+
+  /**
+   * <pre>
+   * What the held spawn waits for, in a line.
+   * </pre>
+   *
+   * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+   * @return The waitWhy.
+   */
+  java.lang.String getWaitWhy();
+  /**
+   * <pre>
+   * What the held spawn waits for, in a line.
+   * </pre>
+   *
+   * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+   * @return The bytes for waitWhy.
+   */
+  com.google.protobuf.ByteString
+      getWaitWhyBytes();
+
+  /**
+   * <pre>
+   * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+   * free reset.
+   * </pre>
+   *
+   * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+   * @return The waitLocal.
+   */
+  java.lang.String getWaitLocal();
+  /**
+   * <pre>
+   * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+   * free reset.
+   * </pre>
+   *
+   * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+   * @return The bytes for waitLocal.
+   */
+  com.google.protobuf.ByteString
+      getWaitLocalBytes();
 }

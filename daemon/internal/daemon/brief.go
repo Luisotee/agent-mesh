@@ -398,8 +398,16 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 				to = a.Name
 			}
 			if h.Paused {
-				out = append(out, fmt.Sprintf("held by the run's earlier lead, not sent until you say so: %s for %s: %s (`mesh send-held --id %s`, or `mesh cancel-held --id %s`)",
-					h.Id, to, firstLineOf(h.Body, 120), h.Id, h.Id))
+				what := fmt.Sprintf("%s for %s: %s", h.Id, to, firstLineOf(h.Body, 120))
+				if len(h.SpawnRequest) > 0 {
+					what = fmt.Sprintf("the spawn of %s", h.SpawnName)
+				}
+				out = append(out, fmt.Sprintf("held by the run's earlier lead, not sent until you say so: %s (`mesh send-held --id %s`, or `mesh cancel-held --id %s`)",
+					what, h.Id, h.Id))
+				continue
+			}
+			if len(h.SpawnRequest) > 0 {
+				out = append(out, fmt.Sprintf("held spawn: %s (%s) starts by itself when a free or local model that fits can take it (`mesh cancel-held --id %s`)", h.SpawnName, h.WaitWhy, h.Id))
 				continue
 			}
 			out = append(out, fmt.Sprintf("held: %s for %s, until %s done (`mesh cancel-held --id %s`)", h.Id, to, heldUntil(h.After), h.Id))

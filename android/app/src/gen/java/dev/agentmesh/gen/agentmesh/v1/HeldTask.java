@@ -7,7 +7,8 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * A task held until another task is reported done (`SendMessageRequest.after`).
+ * A task held until another task is reported done (`SendMessageRequest.after`), or a spawn held for a patient
+ * wait (`spawn_request` set).
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.HeldTask}
@@ -27,6 +28,10 @@ public  final class HeldTask extends
     about_ = "";
     tier_ = "";
     effort_ = "";
+    spawnRequest_ = com.google.protobuf.ByteString.EMPTY;
+    spawnName_ = "";
+    waitWhy_ = "";
+    waitLocal_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -695,6 +700,257 @@ public  final class HeldTask extends
     paused_ = false;
   }
 
+  public static final int SPAWN_REQUEST_FIELD_NUMBER = 13;
+  private com.google.protobuf.ByteString spawnRequest_;
+  /**
+   * <pre>
+   * A spawn held for a patient wait (a worker spawn with no model or CLI named while nothing free or local could
+   * start): the `SpawnAgentRequest`, marshalled, started by itself when a fitting model comes back. Empty for a
+   * task held for a done.
+   * </pre>
+   *
+   * <code>bytes spawn_request = 13 [json_name = "spawnRequest"];</code>
+   * @return The spawnRequest.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString getSpawnRequest() {
+    return spawnRequest_;
+  }
+  /**
+   * <pre>
+   * A spawn held for a patient wait (a worker spawn with no model or CLI named while nothing free or local could
+   * start): the `SpawnAgentRequest`, marshalled, started by itself when a fitting model comes back. Empty for a
+   * task held for a done.
+   * </pre>
+   *
+   * <code>bytes spawn_request = 13 [json_name = "spawnRequest"];</code>
+   * @param value The spawnRequest to set.
+   */
+  private void setSpawnRequest(com.google.protobuf.ByteString value) {
+    java.util.Objects.requireNonNull(value);
+  
+    spawnRequest_ = value;
+  }
+  /**
+   * <pre>
+   * A spawn held for a patient wait (a worker spawn with no model or CLI named while nothing free or local could
+   * start): the `SpawnAgentRequest`, marshalled, started by itself when a fitting model comes back. Empty for a
+   * task held for a done.
+   * </pre>
+   *
+   * <code>bytes spawn_request = 13 [json_name = "spawnRequest"];</code>
+   */
+  private void clearSpawnRequest() {
+
+    spawnRequest_ = getDefaultInstance().getSpawnRequest();
+  }
+
+  public static final int SPAWN_NAME_FIELD_NUMBER = 14;
+  private java.lang.String spawnName_;
+  /**
+   * <pre>
+   * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+   * </pre>
+   *
+   * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+   * @return The spawnName.
+   */
+  @java.lang.Override
+  public java.lang.String getSpawnName() {
+    return spawnName_;
+  }
+  /**
+   * <pre>
+   * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+   * </pre>
+   *
+   * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+   * @return The bytes for spawnName.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getSpawnNameBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(spawnName_);
+  }
+  /**
+   * <pre>
+   * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+   * </pre>
+   *
+   * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+   * @param value The spawnName to set.
+   */
+  private void setSpawnName(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    spawnName_ = value;
+  }
+  /**
+   * <pre>
+   * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+   * </pre>
+   *
+   * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+   */
+  private void clearSpawnName() {
+
+    spawnName_ = getDefaultInstance().getSpawnName();
+  }
+  /**
+   * <pre>
+   * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+   * </pre>
+   *
+   * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+   * @param value The bytes for spawnName to set.
+   */
+  private void setSpawnNameBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    spawnName_ = value.toStringUtf8();
+
+  }
+
+  public static final int WAIT_WHY_FIELD_NUMBER = 15;
+  private java.lang.String waitWhy_;
+  /**
+   * <pre>
+   * What the held spawn waits for, in a line.
+   * </pre>
+   *
+   * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+   * @return The waitWhy.
+   */
+  @java.lang.Override
+  public java.lang.String getWaitWhy() {
+    return waitWhy_;
+  }
+  /**
+   * <pre>
+   * What the held spawn waits for, in a line.
+   * </pre>
+   *
+   * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+   * @return The bytes for waitWhy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWaitWhyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(waitWhy_);
+  }
+  /**
+   * <pre>
+   * What the held spawn waits for, in a line.
+   * </pre>
+   *
+   * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+   * @param value The waitWhy to set.
+   */
+  private void setWaitWhy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    waitWhy_ = value;
+  }
+  /**
+   * <pre>
+   * What the held spawn waits for, in a line.
+   * </pre>
+   *
+   * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+   */
+  private void clearWaitWhy() {
+
+    waitWhy_ = getDefaultInstance().getWaitWhy();
+  }
+  /**
+   * <pre>
+   * What the held spawn waits for, in a line.
+   * </pre>
+   *
+   * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+   * @param value The bytes for waitWhy to set.
+   */
+  private void setWaitWhyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    waitWhy_ = value.toStringUtf8();
+
+  }
+
+  public static final int WAIT_LOCAL_FIELD_NUMBER = 16;
+  private java.lang.String waitLocal_;
+  /**
+   * <pre>
+   * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+   * free reset.
+   * </pre>
+   *
+   * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+   * @return The waitLocal.
+   */
+  @java.lang.Override
+  public java.lang.String getWaitLocal() {
+    return waitLocal_;
+  }
+  /**
+   * <pre>
+   * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+   * free reset.
+   * </pre>
+   *
+   * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+   * @return The bytes for waitLocal.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWaitLocalBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(waitLocal_);
+  }
+  /**
+   * <pre>
+   * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+   * free reset.
+   * </pre>
+   *
+   * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+   * @param value The waitLocal to set.
+   */
+  private void setWaitLocal(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    waitLocal_ = value;
+  }
+  /**
+   * <pre>
+   * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+   * free reset.
+   * </pre>
+   *
+   * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+   */
+  private void clearWaitLocal() {
+
+    waitLocal_ = getDefaultInstance().getWaitLocal();
+  }
+  /**
+   * <pre>
+   * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+   * free reset.
+   * </pre>
+   *
+   * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+   * @param value The bytes for waitLocal to set.
+   */
+  private void setWaitLocalBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    waitLocal_ = value.toStringUtf8();
+
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.HeldTask parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -780,7 +1036,8 @@ public  final class HeldTask extends
 
   /**
    * <pre>
-   * A task held until another task is reported done (`SendMessageRequest.after`).
+   * A task held until another task is reported done (`SendMessageRequest.after`), or a spawn held for a patient
+   * wait (`spawn_request` set).
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.HeldTask}
@@ -1486,6 +1743,264 @@ public  final class HeldTask extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A spawn held for a patient wait (a worker spawn with no model or CLI named while nothing free or local could
+     * start): the `SpawnAgentRequest`, marshalled, started by itself when a fitting model comes back. Empty for a
+     * task held for a done.
+     * </pre>
+     *
+     * <code>bytes spawn_request = 13 [json_name = "spawnRequest"];</code>
+     * @return The spawnRequest.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getSpawnRequest() {
+      return instance.getSpawnRequest();
+    }
+    /**
+     * <pre>
+     * A spawn held for a patient wait (a worker spawn with no model or CLI named while nothing free or local could
+     * start): the `SpawnAgentRequest`, marshalled, started by itself when a fitting model comes back. Empty for a
+     * task held for a done.
+     * </pre>
+     *
+     * <code>bytes spawn_request = 13 [json_name = "spawnRequest"];</code>
+     * @param value The spawnRequest to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSpawnRequest(com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setSpawnRequest(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A spawn held for a patient wait (a worker spawn with no model or CLI named while nothing free or local could
+     * start): the `SpawnAgentRequest`, marshalled, started by itself when a fitting model comes back. Empty for a
+     * task held for a done.
+     * </pre>
+     *
+     * <code>bytes spawn_request = 13 [json_name = "spawnRequest"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSpawnRequest() {
+      copyOnWrite();
+      instance.clearSpawnRequest();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+     * </pre>
+     *
+     * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+     * @return The spawnName.
+     */
+    @java.lang.Override
+    public java.lang.String getSpawnName() {
+      return instance.getSpawnName();
+    }
+    /**
+     * <pre>
+     * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+     * </pre>
+     *
+     * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+     * @return The bytes for spawnName.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getSpawnNameBytes() {
+      return instance.getSpawnNameBytes();
+    }
+    /**
+     * <pre>
+     * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+     * </pre>
+     *
+     * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+     * @param value The spawnName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSpawnName(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setSpawnName(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+     * </pre>
+     *
+     * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSpawnName() {
+      copyOnWrite();
+      instance.clearSpawnName();
+      return this;
+    }
+    /**
+     * <pre>
+     * The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+     * </pre>
+     *
+     * <code>string spawn_name = 14 [json_name = "spawnName"];</code>
+     * @param value The bytes for spawnName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSpawnNameBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setSpawnNameBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * What the held spawn waits for, in a line.
+     * </pre>
+     *
+     * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+     * @return The waitWhy.
+     */
+    @java.lang.Override
+    public java.lang.String getWaitWhy() {
+      return instance.getWaitWhy();
+    }
+    /**
+     * <pre>
+     * What the held spawn waits for, in a line.
+     * </pre>
+     *
+     * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+     * @return The bytes for waitWhy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWaitWhyBytes() {
+      return instance.getWaitWhyBytes();
+    }
+    /**
+     * <pre>
+     * What the held spawn waits for, in a line.
+     * </pre>
+     *
+     * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+     * @param value The waitWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitWhy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWaitWhy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the held spawn waits for, in a line.
+     * </pre>
+     *
+     * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWaitWhy() {
+      copyOnWrite();
+      instance.clearWaitWhy();
+      return this;
+    }
+    /**
+     * <pre>
+     * What the held spawn waits for, in a line.
+     * </pre>
+     *
+     * <code>string wait_why = 15 [json_name = "waitWhy"];</code>
+     * @param value The bytes for waitWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitWhyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWaitWhyBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+     * free reset.
+     * </pre>
+     *
+     * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+     * @return The waitLocal.
+     */
+    @java.lang.Override
+    public java.lang.String getWaitLocal() {
+      return instance.getWaitLocal();
+    }
+    /**
+     * <pre>
+     * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+     * free reset.
+     * </pre>
+     *
+     * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+     * @return The bytes for waitLocal.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWaitLocalBytes() {
+      return instance.getWaitLocalBytes();
+    }
+    /**
+     * <pre>
+     * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+     * free reset.
+     * </pre>
+     *
+     * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+     * @param value The waitLocal to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitLocal(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWaitLocal(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+     * free reset.
+     * </pre>
+     *
+     * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWaitLocal() {
+      copyOnWrite();
+      instance.clearWaitLocal();
+      return this;
+    }
+    /**
+     * <pre>
+     * The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+     * free reset.
+     * </pre>
+     *
+     * <code>string wait_local = 16 [json_name = "waitLocal"];</code>
+     * @param value The bytes for waitLocal to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitLocalBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWaitLocalBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HeldTask)
   }
   @java.lang.Override
@@ -1515,11 +2030,15 @@ public  final class HeldTask extends
             "tier_",
             "effort_",
             "paused_",
+            "spawnRequest_",
+            "spawnName_",
+            "waitWhy_",
+            "waitLocal_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u0208\u0005\u0208\u0006\u1009\u0000\u0007\u1009\u0001\b\u0208\t\u0007\n\u0208" +
-              "\u000b\u0208\f\u0007";
+              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u1009\u0000\u0007\u1009\u0001\b\u0208" +
+              "\t\u0007\n\u0208\u000b\u0208\f\u0007\r\n\u000e\u0208\u000f\u0208\u0010\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

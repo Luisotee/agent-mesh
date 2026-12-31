@@ -425,8 +425,9 @@ service MeshService {
       summary: "List the tasks held for another task"
     };
   }
-  // Drop a held task (it is never sent) or a queued question (`id` its ask's, before it starts). A worker drops only
-  // a question it asked itself.
+  // Drop a held task (it is never sent) or a queued ask (`id` its ask's, before it starts: a question, a review
+  // round or a relay step, or a held spawn). A worker drops only an ask it asked itself; a run's root drops any
+  // queued ask of its run.
   rpc CancelHeldTask(CancelHeldTaskRequest) returns (CancelHeldTaskResponse) {
     option (action) = {
       actors: [
@@ -436,7 +437,7 @@ service MeshService {
       ]
       write: true
       cli: "cancel-held"
-      summary: "Drop a task held for another task, or a queued question"
+      summary: "Drop a task held for another task, a queued ask or a held spawn"
     };
   }
 
@@ -4026,6 +4027,9 @@ message SpawnAgentResponse {
   string pace = 11;
   // Where the pace comes from: `run`, `project <repo>` or `host`. Empty with `pace`.
   string pace_source = 12;
+  // A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+  // local model comes back, and its lead is told. `mesh cancel-held <id>` drops it. Empty when the agent started.
+  string held_task = 13;
 }
 
 message ListAgentsRequest {
@@ -4447,7 +4451,8 @@ message SendMessageResponse {
   string note = 7;
 }
 
-// A task held until another task is reported done (`SendMessageRequest.after`).
+// A task held until another task is reported done (`SendMessageRequest.after`), or a spawn held for a patient
+// wait (`spawn_request` set).
 message HeldTask {
   string id = 1;
   string run_id = 2;
@@ -4469,6 +4474,17 @@ message HeldTask {
   string effort = 11;
   // It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
   bool paused = 12;
+  // A spawn held for a patient wait (a worker spawn with no model or CLI named while nothing free or local could
+  // start): the `SpawnAgentRequest`, marshalled, started by itself when a fitting model comes back. Empty for a
+  // task held for a done.
+  bytes spawn_request = 13;
+  // The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+  string spawn_name = 14;
+  // What the held spawn waits for, in a line.
+  string wait_why = 15;
+  // The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+  // free reset.
+  string wait_local = 16;
 }
 
 message ListHeldTasksRequest {

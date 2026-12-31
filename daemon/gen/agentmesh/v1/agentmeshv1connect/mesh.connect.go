@@ -734,8 +734,9 @@ type MeshServiceClient interface {
 	// The tasks held for a task that is not reported done yet (`SendMessage` with `after`), oldest first. A lead reads its
 	// own run's.
 	ListHeldTasks(context.Context, *connect.Request[v1.ListHeldTasksRequest]) (*connect.Response[v1.ListHeldTasksResponse], error)
-	// Drop a held task (it is never sent) or a queued question (`id` its ask's, before it starts). A worker drops only
-	// a question it asked itself.
+	// Drop a held task (it is never sent) or a queued ask (`id` its ask's, before it starts: a question, a review
+	// round or a relay step, or a held spawn). A worker drops only an ask it asked itself; a run's root drops any
+	// queued ask of its run.
 	CancelHeldTask(context.Context, *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error)
 	// Let a held task go that an earlier lead of the run left behind (`HeldTask.paused`): it is the caller's from now on, and is
 	// sent once what it waits for is done, at once when it is.
@@ -4309,8 +4310,9 @@ type MeshServiceHandler interface {
 	// The tasks held for a task that is not reported done yet (`SendMessage` with `after`), oldest first. A lead reads its
 	// own run's.
 	ListHeldTasks(context.Context, *connect.Request[v1.ListHeldTasksRequest]) (*connect.Response[v1.ListHeldTasksResponse], error)
-	// Drop a held task (it is never sent) or a queued question (`id` its ask's, before it starts). A worker drops only
-	// a question it asked itself.
+	// Drop a held task (it is never sent) or a queued ask (`id` its ask's, before it starts: a question, a review
+	// round or a relay step, or a held spawn). A worker drops only an ask it asked itself; a run's root drops any
+	// queued ask of its run.
 	CancelHeldTask(context.Context, *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error)
 	// Let a held task go that an earlier lead of the run left behind (`HeldTask.paused`): it is the caller's from now on, and is
 	// sent once what it waits for is done, at once when it is.

@@ -696,7 +696,32 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 		on := func(names ...string) bool {
 			return c.CLI == a.Kind && (sameModel(a.Model, names...) || sameModel(a.ObservedModel, names...))
 		}
-		if (sameKind && c.CLI != a.Kind) || leftEntry(tried, c.CLI, c.ID, c.Model) || on(c.ID, c.Model) ||
+		if on(c.ID, c.Model) {
+			// Its own model is never a move (the same-CLI walk handles it), but under patient pace it is a wait
+			// when it would come back by itself: a free one held within the cap on the accounts the move could
+			// use, or a local one that cannot answer now but whose engine can come back. A healthy local model
+			// it loops on is no wait: waiting there gains nothing, and the move goes on (its alert rings).
+			if ln.pace == routing.PacePatient {
+				switch {
+				case d.isLocal(c.CLI, c.ID) && d.localUnavailableAs(r, c.ID, a.Id, true) != "" && d.localWaitable(c.ID):
+					patientWait = true
+					notes = append(notes, label+" skipped: patient pace: waiting for its local slot")
+				case d.costFreeRoute(r, c.CLI, c.ID):
+					pin := d.stayPin(r, a, c.CLI)
+					if a.AccountPinned {
+						pin = a.Account
+					}
+					if until, usable := d.freeModelWait(r, a.RunId, c.CLI, c.ID, pin); !usable && !until.IsZero() {
+						if maxWait := d.secondsLeaf(r, "pace.patient.max_wait"); maxWait > 0 && until.Sub(d.nowTime()) <= maxWait {
+							patientWait = true
+							notes = append(notes, label+" skipped: patient pace: waiting for "+c.ID+" held until "+holdWhen(until, d.nowTime()))
+						}
+					}
+				}
+			}
+			continue
+		}
+		if (sameKind && c.CLI != a.Kind) || leftEntry(tried, c.CLI, c.ID, c.Model) ||
 			(paidOnly && c.CLI == opencode.Kind && c.Free) {
 			continue
 		}
@@ -724,6 +749,17 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 		}
 		d.warmUsage(ctx, r, c.CLI, warmAccount, agyResolveKey{model: c.ID, effort: c.Effort})
 		r = d.store.Read(ctx)
+		// A local model this run is kept off (`local.order`, a reservation) is never picked under patient pace:
+		// its spawn would refuse it. Worth waiting for, it counts as the wait instead.
+		if ln.pace == routing.PacePatient && d.isLocal(c.CLI, c.ID) {
+			if kept := d.localKeptOff(r, a.RunId, a.Repo); kept != "" {
+				if d.localWaitable(c.ID) {
+					patientWait = true
+				}
+				skip(kept)
+				continue
+			}
+		}
 		chain, _ := d.filterChain(r, c.CLI, d.expandChain(c.CLI, []string{c.ID}))
 		chosen := d.firstFreeJobAs(ln.pace == routing.PacePatient, r, c.CLI, c.Effort, chain, false, job, pickPin)
 		if chosen.Model == "" {
@@ -746,7 +782,7 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 			}
 		}
 		if until, cause := d.entryHold(r, c.CLI, chosen.Account, chosen.Model, d.nowTime()); !until.IsZero() {
-			if ln.pace == routing.PacePatient && d.planFree(c.CLI, chosen.Model) {
+			if ln.pace == routing.PacePatient && d.costFreeRoute(r, c.CLI, chosen.Model) {
 				maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
 				if maxWait > 0 && until.Sub(d.nowTime()) <= maxWait {
 					// A held free pick within the cap: do not move a looping worker onto it (it would park LIMITED
@@ -869,6 +905,7 @@ func (d *Daemon) moveStuckSame(ctx context.Context, a *v1.Agent, pick stuckPick,
 	mu := d.agentLock(a.Id)
 	mu.Lock()
 	var told *v1.Message
+	var paidNote string
 	moved := false
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(a.Id)
@@ -883,8 +920,13 @@ func (d *Daemon) moveStuckSame(ctx context.Context, a *v1.Agent, pick stuckPick,
 			"automatic: "+loopWhat(loop)+" on "+orDefaultModel(cur.Model)); err != nil {
 			return err
 		}
-		if told, err = d.noteParentTx(tx, cur, "moved", fmt.Sprintf("%s was %s on %s (%s): it is reopened on %s, in the same conversation.",
-			cur.Name, loopWhat(loop), orDefaultModel(cur.Model), loop, pick.model), true); err != nil {
+		note := fmt.Sprintf("%s was %s on %s (%s): it is reopened on %s, in the same conversation.",
+			cur.Name, loopWhat(loop), orDefaultModel(cur.Model), loop, pick.model)
+		quiet := true
+		if paidNote = d.patientPaidMoveNote(tx.Reader, cur, cur.Kind, cur.Model, pick.kind, pick.model, pick.account); paidNote != "" {
+			note, quiet = paidNote, false // a patient run moved from free or local to paid rings its lead at once
+		}
+		if told, err = d.noteParentTx(tx, cur, "moved", note, quiet); err != nil {
 			return err
 		}
 		moved = true
@@ -893,6 +935,9 @@ func (d *Daemon) moveStuckSame(ctx context.Context, a *v1.Agent, pick stuckPick,
 	mu.Unlock()
 	if err != nil || !moved {
 		return err
+	}
+	if paidNote != "" {
+		d.log.Info("patient run moved from a free model to a paid one", "agent", a.Name, "note", paidNote)
 	}
 	if told != nil {
 		d.deliverSoon(told.ToId)
@@ -1161,6 +1206,7 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	planning := a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING
 	paidOnly := d.holdsPrivate(r, a)
 	var told *v1.Message
+	var paidNote string
 	err = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		p, err := tx.GetAgent(a.Id)
 		if err != nil {
@@ -1194,8 +1240,13 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 				return err
 			}
 		}
-		told, err = d.noteParentTx(tx, p, "moved", fmt.Sprintf("%s was %s on %s/%s%s: it is retired, and %s (%s/%s) takes its work over from %s.%s",
-			p.Name, mv.what, p.Kind, orDefaultModel(p.Model), detailParen(mv.detail), e.Name, pick.kind, pick.model, head, untrackedNote(p.Worktree, untracked)+movedBackNote(p, e, mv)), true)
+		note := fmt.Sprintf("%s was %s on %s/%s%s: it is retired, and %s (%s/%s) takes its work over from %s.%s",
+			p.Name, mv.what, p.Kind, orDefaultModel(p.Model), detailParen(mv.detail), e.Name, pick.kind, pick.model, head, untrackedNote(p.Worktree, untracked)+movedBackNote(p, e, mv))
+		quiet := true
+		if paidNote = d.patientPaidMoveNote(tx.Reader, p, p.Kind, p.Model, pick.kind, pick.model, pick.account); paidNote != "" {
+			note, quiet = paidNote, false // a patient run moved from free or local to paid rings its lead at once
+		}
+		told, err = d.noteParentTx(tx, p, "moved", note, quiet)
 		return err
 	})
 	if err != nil {
@@ -1210,6 +1261,9 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 		})
 		_ = d.finishRetire(ctx, succ.Id)
 		return nil, stoppedWith(err)
+	}
+	if paidNote != "" {
+		d.log.Info("patient run moved from a free model to a paid one", "agent", succ.Name, "note", paidNote)
 	}
 	if told != nil {
 		d.deliverSoon(told.ToId)

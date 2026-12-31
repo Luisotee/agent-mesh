@@ -9218,6 +9218,10 @@ pub struct SpawnAgentResponse {
     /// Where the pace comes from: `run`, `project <repo>` or `host`. Empty with `pace`.
     #[prost(string, tag = "12")]
     pub pace_source: ::prost::alloc::string::String,
+    /// A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+    /// local model comes back, and its lead is told. `mesh cancel-held <id>` drops it. Empty when the agent started.
+    #[prost(string, tag = "13")]
+    pub held_task: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListAgentsRequest {
@@ -9741,7 +9745,8 @@ pub struct SendMessageResponse {
     #[prost(string, tag = "7")]
     pub note: ::prost::alloc::string::String,
 }
-/// A task held until another task is reported done (`SendMessageRequest.after`).
+/// A task held until another task is reported done (`SendMessageRequest.after`), or a spawn held for a patient
+/// wait (`spawn_request` set).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct HeldTask {
     #[prost(string, tag = "1")]
@@ -9776,6 +9781,21 @@ pub struct HeldTask {
     /// It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
     #[prost(bool, tag = "12")]
     pub paused: bool,
+    /// A spawn held for a patient wait (a worker spawn with no model or CLI named while nothing free or local could
+    /// start): the `SpawnAgentRequest`, marshalled, started by itself when a fitting model comes back. Empty for a
+    /// task held for a done.
+    #[prost(bytes = "bytes", tag = "13")]
+    pub spawn_request: ::prost::bytes::Bytes,
+    /// The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+    #[prost(string, tag = "14")]
+    pub spawn_name: ::prost::alloc::string::String,
+    /// What the held spawn waits for, in a line.
+    #[prost(string, tag = "15")]
+    pub wait_why: ::prost::alloc::string::String,
+    /// The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+    /// free reset.
+    #[prost(string, tag = "16")]
+    pub wait_local: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListHeldTasksRequest {
@@ -13754,8 +13774,9 @@ impl crate::rpc::Mesh {
     pub fn list_held_tasks(&self, request: ListHeldTasksRequest) -> crate::rpc::Call<ListHeldTasksResponse> {
         self.unary("ListHeldTasks", &request)
     }
-    /// Drop a held task (it is never sent) or a queued question (`id` its ask's, before it starts). A worker drops only
-    /// a question it asked itself.
+    /// Drop a held task (it is never sent) or a queued ask (`id` its ask's, before it starts: a question, a review
+    /// round or a relay step, or a held spawn). A worker drops only an ask it asked itself; a run's root drops any
+    /// queued ask of its run.
     pub fn cancel_held_task(&self, mut request: CancelHeldTaskRequest) -> crate::rpc::Call<CancelHeldTaskResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("CancelHeldTask", &request)
