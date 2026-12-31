@@ -225,7 +225,7 @@ private fun PromisesSection(o: RunOverview) {
                 else -> t("Due {time}", "time" to timeFmt.format(Date(p.by.seconds * 1000)))
             }
             val bits = mutableListOf(due)
-            if (p.then.isNotEmpty()) bits += t("Then: {then}", "then" to p.then)
+            if (p.then.isNotEmpty() && p.recordedBy == p.waiterId) bits += t("Then: {then}", "then" to p.then)
             if (p.lastNews.isNotEmpty()) bits += if (p.hasLastNewsAt()) t("Last news {time}: {news}", "time" to timeFmt.format(Date(p.lastNewsAt.seconds * 1000)), "news" to p.lastNews) else t("Last news: {news}", "news" to p.lastNews)
             Text(bits.joinToString(" "), style = MaterialTheme.typography.bodySmall, color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (overdue) FontWeight.SemiBold else FontWeight.Normal)
         }

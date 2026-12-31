@@ -631,9 +631,10 @@ func (d *Daemon) promiseLostCheck(ctx context.Context, p *v1.Promise) bool {
 }
 
 // movePromisePartyTx moves a promise side from one agent to the one taking its duties over, in the same
-// write: ids, names and runs, open or ended. While open, the other side is told who holds it now. It
-// returns the promises moved, still open ones included.
-func (d *Daemon) movePromisePartyTx(tx *store.Tx, from, to *v1.Agent) ([]*v1.Promise, error) {
+// write: ids, names and runs, open or ended. Scoped to one run when runID is given (a lead handing over
+// one run keeps its promises in the runs it still leads). While open, the other side is told who holds
+// it now. It returns the promises moved, still open ones included.
+func (d *Daemon) movePromisePartyTx(tx *store.Tx, from, to *v1.Agent, runID string) ([]*v1.Promise, error) {
 	if from == nil || to == nil || from.Id == to.Id {
 		return nil, nil
 	}
@@ -643,6 +644,9 @@ func (d *Daemon) movePromisePartyTx(tx *store.Tx, from, to *v1.Agent) ([]*v1.Pro
 	}
 	var moved []*v1.Promise
 	for _, p := range ps {
+		if runID != "" && p.PromiserRunId != runID && p.WaiterRunId != runID {
+			continue
+		}
 		promiserSide := p.PromiserId == from.Id
 		if !promiserSide && p.WaiterId != from.Id {
 			continue

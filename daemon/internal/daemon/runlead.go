@@ -510,7 +510,7 @@ func (d *Daemon) moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, ha
 		}
 		left.asked = append(left.asked, m)
 	}
-	if _, err := d.movePromisePartyTx(tx, from, to); err != nil {
+	if _, err := d.movePromisePartyTx(tx, from, to, runID); err != nil {
 		return left, err
 	}
 	tx.AfterCommit(func() { d.perms.moveParent(runID, from.Id, to.Id) })
@@ -649,6 +649,9 @@ func (d *Daemon) tellMoveTx(tx *store.Tx, run *v1.Run, from, to *v1.Agent, by, w
 	b.WriteString(leftLines(tx.Reader, from, left))
 	if ps, err := tx.OpenPromisesFor(to.Id); err == nil {
 		for _, p := range ps {
+			if p.PromiserRunId != run.Id && p.WaiterRunId != run.Id {
+				continue
+			}
 			if p.WaiterId == to.Id {
 				fmt.Fprintf(&b, "- promise %s: you wait on %s: %s (due %s; `mesh promises`)\n", p.Id, p.PromiserName, promiseQuoted(p.BodyBy, p.Body, 200), promiseDueText(p))
 			} else {

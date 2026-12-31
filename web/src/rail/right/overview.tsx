@@ -233,7 +233,7 @@ function Promises({ o }: { o: RunOverview }) {
           return (
             <div key={p.id}>
               <p className="line-clamp-3 text-sm whitespace-pre-line">{t('{waiter} waits on {promiser}: {body}', { waiter: p.waiterName, promiser: p.promiserName, body: p.body })}</p>
-              <p className={cn('text-[12.5px]', overdue ? 'font-semibold text-state-needs' : 'text-muted-foreground')}>{[p.by ? (overdue ? t('Overdue, due {time}', { time: when(p.by) }) : t('Due {time}', { time: when(p.by) })) : t('No due time'), p.then ? t('Then: {then}', { then: p.then }) : '', p.lastNews ? (p.lastNewsAt?.seconds ? t('Last news {time}: {news}', { time: when(p.lastNewsAt), news: p.lastNews }) : t('Last news: {news}', { news: p.lastNews })) : ''].filter(Boolean).join(' · ')}</p>
+              <p className={cn('text-[12.5px]', overdue ? 'font-semibold text-state-needs' : 'text-muted-foreground')}>{[p.by ? (overdue ? t('Overdue, due {time}', { time: when(p.by) }) : t('Due {time}', { time: when(p.by) })) : t('No due time'), p.then && p.recordedBy === p.waiterId ? t('Then: {then}', { then: p.then }) : '', p.lastNews ? (p.lastNewsAt?.seconds ? t('Last news {time}: {news}', { time: when(p.lastNewsAt), news: p.lastNews }) : t('Last news: {news}', { news: p.lastNews })) : ''].filter(Boolean).join(' · ')}</p>
             </div>
           )
         })}

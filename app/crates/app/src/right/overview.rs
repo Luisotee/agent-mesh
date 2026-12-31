@@ -282,7 +282,7 @@ impl Shell {
                     t!("Due {time}", time = short_time(by))
                 };
                 let mut bits = vec![due];
-                if !p.then.is_empty() {
+                if !p.then.is_empty() && p.recorded_by == p.waiter_id {
                     bits.push(t!("Then: {then}", then = &p.then));
                 }
                 if !p.last_news.is_empty() {

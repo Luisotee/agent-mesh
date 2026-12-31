@@ -149,7 +149,7 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 		}
 		// Promised word the planner held comes with the plan: the record moves to the executor in this
 		// write, the other side is told who holds it now, and the executor is told what it holds.
-		moved, merr := d.movePromisePartyTx(tx, p, e)
+		moved, merr := d.movePromisePartyTx(tx, p, e, p.RunId)
 		if merr != nil {
 			return merr
 		}
@@ -689,7 +689,7 @@ func (d *Daemon) linkSuccessorTx(tx *store.Tx, p, e *v1.Agent, parentID string) 
 		}
 	}
 	// Promised word the predecessor held moves to its successor in this write, and the other side is told.
-	if _, err := d.movePromisePartyTx(tx, p, e); err != nil {
+	if _, err := d.movePromisePartyTx(tx, p, e, p.RunId); err != nil {
 		return err
 	}
 	return nil
