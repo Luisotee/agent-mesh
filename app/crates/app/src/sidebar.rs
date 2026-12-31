@@ -441,26 +441,39 @@ impl Shell {
         let big = size >= WORKER_ICON;
         let repo = self.repo_of(agent);
         let title = if big { 14.5 } else { 13.5 };
+        // In another repo than its lead's, the row says the repo beside what it does, and its model on a line below.
+        let says = h_flex()
+            .w_full()
+            .items_center()
+            .gap(px(8.))
+            .children(repo.as_ref().map(|r| line(r.name.clone(), if big { 13. } else { 12.5 }, 650., r.tone.color).w_auto().max_w(relative(0.6))))
+            .child(line(word.clone(), if big { 13. } else { 12.5 }, 450., rail.muted).w_auto().flex_none().max_w(relative(0.7)))
+            .when(repo.is_none(), |el| el.child(self.model_line(agent, cx).flex_1().min_w_0()));
         let row = parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then(|| picked(&rail)), cx)
             .accessibility_label(SharedString::from(format!("{} {name}, {word}", look::role_name(agent))))
             .w_full()
             .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
             .child(
-                h_flex().w_full().items_start().gap(px(9.)).py(px(ROW_TOP)).px(px(PAD)).child(avatar).child(
-                    v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), title, rail.fg)).child(
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .gap(px(8.))
-                            // In another repo than its lead's, the repo says more than the model.
-                            .children(repo.as_ref().map(|r| line(r.name.clone(), if big { 13. } else { 12.5 }, 650., r.tone.color).w_auto().max_w(relative(0.6))))
-                            .child(line(word.clone(), if big { 13. } else { 12.5 }, 450., rail.muted).w_auto().flex_none().max_w(relative(0.7)))
-                            .child(if repo.is_some() { div() } else { self.model_line(agent, cx) }.flex_1().min_w_0()),
-                    ),
-                ),
+                h_flex()
+                    .w_full()
+                    .items_start()
+                    .gap(px(9.))
+                    .py(px(ROW_TOP))
+                    .px(px(PAD))
+                    .child(avatar)
+                    .child(v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), title, rail.fg)).child(says).when(repo.is_some(), |el| el.child(self.model_line(agent, cx)))),
             );
         let width = WORKER_TEXT - STEP * depth.saturating_sub(1) as f32;
-        let row = with_menu(target, prs, parts::tip_if_cut(row, rooms(name, title, &word, 450., width)), cx);
+        let rooms = match repo.as_ref() {
+            Some(_) => {
+                let (_, model) = look::runs_on(self.state(), agent);
+                let mut rooms = rooms(name, title, &word, 450., width);
+                rooms.push(Room { text: model.into(), size: 12., weight: 450., width: width - 16., lines: 1 });
+                rooms
+            }
+            None => rooms(name, title, &word, 450., width),
+        };
+        let row = with_menu(target, prs, parts::tip_if_cut(row, rooms), cx);
         Node { id: Some(agent.id.clone()), row, centre: PAD + size / 2., at: ROW_TOP + size / 2., below: ROW_TOP + size, bright, kids }
     }
 

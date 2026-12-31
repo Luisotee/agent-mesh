@@ -6426,10 +6426,13 @@ message CheckPlaceRequest {
   string path = 1 [(agentmesh.v1.path) = true];
   // A git URL (https, http, ssh or `user@host:path`), or `owner/repo` of GitHub.
   string url = 2;
-  // The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+  // The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+  // project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
   string name = 3;
   // The first message as typed so far: names a new project when `name` is empty.
   string task = 4;
+  // For a NEW project: also check that the name is free on GitHub, for the account `CheckPlaceResponse.github_login` names.
+  bool github = 5;
 }
 
 message CheckPlaceResponse {
@@ -6439,6 +6442,8 @@ message CheckPlaceResponse {
   string problem = 2;
   // For a FOLDER: what its first commit would hold. The user must see it before StartProject.
   FirstCommit first_commit = 3;
+  // The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+  string github_login = 4;
 }
 
 // The first commit of a folder without git. A lead works in a worktree, which has only what is committed.
@@ -6474,6 +6479,11 @@ message StartProjectRequest {
   // The lead to start: a SpawnAgentRequest without `repo`, `group`, `host` and `meta`, in an open run of the caller's
   // making (StartRun; files of the message are sent to that run first).
   SpawnAgentRequest lead = 6;
+  // For a NEW project: make a private GitHub repo for it and push the first commit; refused for any other place.
+  bool github = 7;
+  // For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+  // another one; empty skips the check.
+  string expected_path = 8 [(agentmesh.v1.path) = true];
 }
 
 message StartProjectResponse {
@@ -6506,6 +6516,8 @@ message ProjectStart {
   // As it was given, until DONE.
   SpawnAgentRequest lead = 9;
   google.protobuf.Timestamp created_at = 10;
+  // The project was also made as a private GitHub repo.
+  bool github = 11;
 }
 
 message ListProjectStartsRequest {}

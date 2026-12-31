@@ -239,6 +239,7 @@ enum Go {
     /// An agent of a run: the project's key, the run and the agent.
     Agent(String, String, String),
     NewLead,
+    NewProject,
     Operator,
     /// The panel of the bell.
     Bell,
@@ -266,6 +267,7 @@ impl Shell {
                 self.nav.page = Page::NewLead;
                 cx.notify();
             }
+            Go::NewProject => self.open_new_project(window, cx),
             Go::Operator => self.open_operator(window, cx),
             Go::Bell => self.open_bell(window, cx),
             Go::Screen(screen) => self.open_screen(screen, window, cx),
@@ -354,9 +356,14 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
         }
     }
     let action = |name: &'static str, icon: IconName| CommandItem::new().label(name).icon(icon);
-    let mut actions =
-        CommandGroup::new().label(t!("Actions")).item(action(t!("New lead"), IconName::Plus)).item(action(t!("Operator"), IconName::Waypoints)).item(action(t!("Terminal"), IconName::SquareTerminal));
-    let mut action_goes = vec![Go::NewLead, Go::Operator, Go::Terminal];
+    let mut actions = CommandGroup::new().label(t!("Actions")).item(action(t!("New lead"), IconName::Plus));
+    let mut action_goes = vec![Go::NewLead];
+    if this.can_start_project() {
+        actions = actions.item(action(t!("New project"), IconName::FolderPlus));
+        action_goes.push(Go::NewProject);
+    }
+    actions = actions.item(action(t!("Operator"), IconName::Waypoints)).item(action(t!("Terminal"), IconName::SquareTerminal));
+    action_goes.extend([Go::Operator, Go::Terminal]);
     actions = actions.item(action(t!("Notifications"), IconName::Bell));
     action_goes.push(Go::Bell);
     // The open chat's, last and in red.
