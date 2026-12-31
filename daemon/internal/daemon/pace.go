@@ -101,10 +101,10 @@ type paceWait struct {
 func (w paceWait) waiting() bool { return w.local != "" }
 
 // atReserveCached is whether a model's pool is at its reserve on one account, from the readings already taken (no
-// meter is read here): the same test a pick's reserve check makes, without its run's `mesh reserve off` (the caller
-// passes a run already allowed over its reserve as runID "" with overReserve set by the caller). A model free on its
-// plan is outside its plan's shared allowance, so its reserve never stops it. The effort is "" (the model's own):
-// only whether some account could take it now matters here, not the effort it would run at.
+// meter is read here): the same test a pick's reserve check makes (the caller accounts for a run's
+// `mesh reserve off` itself). A model free on its plan is outside its plan's shared allowance, so its reserve never
+// stops it. The effort is "" (the model's own): only whether some account could take it now matters here, not the
+// effort it would run at.
 func (d *Daemon) atReserveCached(r store.Reader, kind, account, model string) bool {
 	if d.planFree(kind, model) {
 		return false
