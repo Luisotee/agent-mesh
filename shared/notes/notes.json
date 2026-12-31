@@ -1,6 +1,44 @@
 {
  "releases": [
   {
+   "version": "0.12.0",
+   "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.12.0",
+   "headline": "Start a new project from any of the apps, let a lead wait for memory instead of failing, and see what changed after each update.",
+   "sections": [
+    {
+     "title": "New",
+     "items": [
+      "**New project:** give it a name, say what you want, and a lead starts in a fresh folder. It can also make a private GitHub repository for you (off until you switch it on). In the desktop app, the browser and on Android.",
+      "**A start with no room waits.** When the computer is short of memory or at its limit of agents, a new lead is no longer refused: a card says what it waits for, keeps your message, and the lead starts by itself. You can edit or cancel it meanwhile.",
+      "**Room for local models.** When a local model doesn't fit on the graphics card, agent-mesh asks to close what is in its way, and opens it again afterwards. When you start a game, the model gives way, with a minute's warning. The list is in Settings › Local engines. Windows and Linux only.",
+      "**What's new:** this page. It opens from a button in the title bar after an update, and each version can be explained by the Operator for your own setup."
+     ]
+    },
+    {
+     "title": "Better",
+     "items": [
+      "**Restart to update** closes the desktop app, installs the new version and opens it again.",
+      "**Home shows each lead's last message**, not an old line.",
+      "**A patient run stays on free and local models:** it waits for one instead of moving to a paid one. If it still has to pay after the longest wait you allow, its lead is told at once, and it goes back when a free model is available.",
+      "In a super project, the list says which model each agent runs on, and in which repository.",
+      "OpenCode's new models: SubQ Savant 1.5 and Kimi K3.2 Flash.",
+      "Codex, Grok Build and Copilot agents with a command still running in the background show as working, and Codex and Grok Build warn you before their limit.",
+      "Agents can look up who worked on something before, and ask an agent of another run.",
+      "If you share model ratings, the counts are now sent once a day instead of once a week, and also carry the model's version and the rough size of the change. Never your code or names.",
+      "**Builds take turns on your build server:** when it is busy, a build waits its turn and says who is ahead, instead of slowing down everyone's. `mesh offload --status` shows the queue."
+     ]
+    },
+    {
+     "title": "Fixed",
+     "items": [
+      "A review asked for with a level that doesn't exist waited forever and blocked the next ones.",
+      "An agent that takes over another's pull request can have it reviewed.",
+      "Grok Build's limit on the Free plan is shown as monthly, not weekly."
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.11.2",
    "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.11.2",
    "headline": "Your phone and your computer now work together when their clocks differ.",
