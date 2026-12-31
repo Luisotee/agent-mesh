@@ -9248,7 +9248,8 @@ pub struct SpawnAgentRequest {
     /// (`SpawnAgentResponse.start`) instead of refusing it.
     #[prost(bool, tag = "32")]
     pub wait: bool,
-    /// A plain agent's first message, typed into it once it runs: read only when the start waited.
+    /// A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+    /// the lead of a `StartProject`).
     #[prost(string, tag = "33")]
     pub prompt: ::prost::alloc::string::String,
 }

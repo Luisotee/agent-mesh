@@ -2505,7 +2505,8 @@ export type SpawnAgentRequest = Message<"agentmesh.v1.SpawnAgentRequest"> & {
   wait: boolean;
 
   /**
-   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+   * the lead of a `StartProject`).
    *
    * @generated from field: string prompt = 33;
    */

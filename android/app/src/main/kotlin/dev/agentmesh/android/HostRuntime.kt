@@ -673,8 +673,9 @@ class HostRuntime(
         val plain = d.role == dev.agentmesh.android.derive.DraftRole.Agent
         val worker = d.role == dev.agentmesh.android.derive.DraftRole.Worker
         val kind = c.kind.ifEmpty { d.kind }
-        val run = if (worker) null else api.startRun(dev.agentmesh.android.derive.titleOf(msg), autoTitle = true)
-        val runId = if (worker) d.runId else run?.id.orEmpty()
+        // A start taken back to be edited keeps its run, where its files are.
+        val run = if (worker || c.run.isNotEmpty()) null else api.startRun(dev.agentmesh.android.derive.titleOf(msg), autoTitle = true)
+        val runId = if (worker) d.runId else run?.id ?: c.run
         var started = false
         try {
             if (run != null) prepareRun(api, run.id, c.copy(language = ""))

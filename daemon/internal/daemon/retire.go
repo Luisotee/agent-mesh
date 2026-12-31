@@ -37,6 +37,14 @@ func (d *Daemon) retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error
 // retireAgentTx is retireTx; forWake keeps a non-collected ask pending when the agent is only parked at a usage limit
 // to be resumed at its reset (`retireLimited`).
 func (d *Daemon) retireAgentTx(tx *store.Tx, a *v1.Agent, reason string, forWake bool) (bool, error) {
+	if a.Waits != nil && !forWake { // retired or archived, so it is not brought back when there is room
+		if err := setWaitsTx(tx, a, nil); err != nil {
+			return false, err
+		}
+		if err := tx.PutAgent(a); err != nil {
+			return false, err
+		}
+	}
 	if stopped(a) {
 		// Already stopped, but a resume may be on its way (stored, not launched yet): retiring ends that too, or
 		// it would launch into a retired agent, or a closed run. One the daemon retired at a usage limit is marked to
@@ -345,14 +353,6 @@ func (d *Daemon) RetireAgent(ctx context.Context, req *connect.Request[v1.Retire
 		}
 		if !stopped(a) {
 			out.LeftUndone = append(leftUndone(tx.Reader, msgsOf(tx.Reader, a), a, true), ledUndone(tx.Reader, a)...)
-		}
-		if a.Waits != nil { // retired, so it is not brought back when there is room
-			if err := setWaitsTx(tx, a, nil); err != nil {
-				return err
-			}
-			if err := tx.PutAgent(a); err != nil {
-				return err
-			}
 		}
 		if _, err := d.retireWithHelpersTx(tx, a, "requested"); err != nil {
 			return err

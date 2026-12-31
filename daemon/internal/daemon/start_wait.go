@@ -183,7 +183,7 @@ func (d *Daemon) launchStart(ctx context.Context, s *v1.ProjectStart) {
 // startedAs settles a start whose agent runs.
 func (d *Daemon) startedAs(ctx context.Context, s *v1.ProjectStart, agent *v1.Agent) {
 	d.keepSent(ctx, auth.ActorFrom(ctx), agent.GetId(), s.Lead.GetTask())
-	if prompt := s.Lead.GetPrompt(); s.Wait != nil && prompt != "" {
+	if prompt := s.Lead.GetPrompt(); prompt != "" {
 		req := &v1.PromptAgentRequest{Meta: &v1.RequestMeta{MutationId: "project-start-prompt-" + s.Id}, Agent: agent.GetId(), Text: prompt}
 		if _, err := d.PromptAgent(ctx, connect.NewRequest(req)); err != nil {
 			d.failStart(ctx, s, err) // the message stays on the card

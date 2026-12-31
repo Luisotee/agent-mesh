@@ -114,6 +114,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     // The host makes the project and starts the lead by itself (`StartProject`); this follows it, also when opened again later.
     var startId by rememberSaveable { mutableStateOf(asked.start) }
     val start = state.starts.firstOrNull { it.id == startId }
+    var editedRun by rememberSaveable { mutableStateOf("") }
     val making = start != null && startAtWork(start)
     val choices = remember(state.settings.keys, state.daemon) { cliChoices(state.settings.keys, state.daemon) }
     val kinds = choices.map { it.kind }
@@ -192,7 +193,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 // With no model named, a worker starts on the tier the host's automatic pick uses (it has no default model);
                 // a lead or a plain agent takes its chain's or the CLI's own.
                 val tier = if (spec.role == DraftRole.Worker && model.isBlank()) (clis ?: runtime.awaitApi().listModelChoices(role = "worker", repo = spec.repo).clisList).firstOrNull { it.kind == kind }?.default?.tier.orEmpty() else ""
-                val c = DraftChoice(kind, tier, model.trim(), effort, base.trim(), launch, language, host, account, mode, pace)
+                val c = DraftChoice(kind, tier, model.trim(), effort, base.trim(), launch, language, host, account, mode, pace, editedRun)
                 // One that failed is forgotten when it is tried again: its empty run goes with it.
                 if (start != null) runtime.endStart(start.id)
                 val place = where.found
@@ -202,6 +203,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 }
                 if (spec.repo.isNotEmpty()) prefs.unhide(projectKey(spec.hostId, spec.repo)) else if (spec.group.isNotEmpty()) prefs.unhide(projectKey(spec.hostId, "group:${spec.group}"))
                 val started = runtime.startDraft(spec, msg, c)
+                editedRun = ""
                 val agent = started.agent
                 if (agent == null) { text.edit { replace(0, length, "") }; startId = started.waiting; return@launch }
                 onStarted(agent.id, started.promptError?.let { t("The agent started, but its first message was not sent: {error}", "error" to it) })
@@ -209,6 +211,8 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 throw e
             } catch (e: Exception) {
                 error = say(e)
+                // The run taken up again may be what was refused: the next try makes its own.
+                editedRun = ""
             } finally {
                 sending = false
             }
@@ -242,7 +246,9 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                             try {
                                 val said = s.lead.task.ifEmpty { s.lead.prompt }
                                 // Its run stays only for the files the message names.
-                                runtime.endStart(s.id, keepRun = edit && ("[file: " in said || "[image: " in said))
+                                val keep = edit && ("[file: " in said || "[image: " in said)
+                                runtime.endStart(s.id, keepRun = keep)
+                                if (keep) editedRun = s.runId
                                 startId = ""
                                 if (edit) text.edit { if (length > 0) append("\n\n"); append(said) }
                             } catch (e: CancellationException) { throw e } catch (e: Exception) { error = say(e) }

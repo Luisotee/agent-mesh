@@ -5138,7 +5138,8 @@ type SpawnAgentRequest struct {
 	// Sent by an app for a person: when the host has no room yet, keep this start and run it once it has
 	// (`SpawnAgentResponse.start`) instead of refusing it.
 	Wait bool `protobuf:"varint,32,opt,name=wait,proto3" json:"wait,omitempty"`
-	// A plain agent's first message, typed into it once it runs: read only when the start waited.
+	// A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+	// the lead of a `StartProject`).
 	Prompt        string `protobuf:"bytes,33,opt,name=prompt,proto3" json:"prompt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

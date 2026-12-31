@@ -2228,7 +2228,8 @@ public  final class SpawnAgentRequest extends
   private java.lang.String prompt_;
   /**
    * <pre>
-   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+   * the lead of a `StartProject`).
    * </pre>
    *
    * <code>string prompt = 33 [json_name = "prompt"];</code>
@@ -2240,7 +2241,8 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+   * the lead of a `StartProject`).
    * </pre>
    *
    * <code>string prompt = 33 [json_name = "prompt"];</code>
@@ -2253,7 +2255,8 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+   * the lead of a `StartProject`).
    * </pre>
    *
    * <code>string prompt = 33 [json_name = "prompt"];</code>
@@ -2267,7 +2270,8 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+   * the lead of a `StartProject`).
    * </pre>
    *
    * <code>string prompt = 33 [json_name = "prompt"];</code>
@@ -2278,7 +2282,8 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * A plain agent's first message, typed into it once it runs: read only when the start waited.
+   * A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+   * the lead of a `StartProject`).
    * </pre>
    *
    * <code>string prompt = 33 [json_name = "prompt"];</code>
@@ -4639,7 +4644,8 @@ public  final class SpawnAgentRequest extends
 
     /**
      * <pre>
-     * A plain agent's first message, typed into it once it runs: read only when the start waited.
+     * A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+     * the lead of a `StartProject`).
      * </pre>
      *
      * <code>string prompt = 33 [json_name = "prompt"];</code>
@@ -4651,7 +4657,8 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * A plain agent's first message, typed into it once it runs: read only when the start waited.
+     * A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+     * the lead of a `StartProject`).
      * </pre>
      *
      * <code>string prompt = 33 [json_name = "prompt"];</code>
@@ -4664,7 +4671,8 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * A plain agent's first message, typed into it once it runs: read only when the start waited.
+     * A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+     * the lead of a `StartProject`).
      * </pre>
      *
      * <code>string prompt = 33 [json_name = "prompt"];</code>
@@ -4679,7 +4687,8 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * A plain agent's first message, typed into it once it runs: read only when the start waited.
+     * A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+     * the lead of a `StartProject`).
      * </pre>
      *
      * <code>string prompt = 33 [json_name = "prompt"];</code>
@@ -4692,7 +4701,8 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * A plain agent's first message, typed into it once it runs: read only when the start waited.
+     * A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
+     * the lead of a `StartProject`).
      * </pre>
      *
      * <code>string prompt = 33 [json_name = "prompt"];</code>

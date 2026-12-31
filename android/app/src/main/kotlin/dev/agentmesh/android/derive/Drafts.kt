@@ -45,6 +45,8 @@ data class DraftChoice(
     /** The run's own mode and pace; empty follows the project's, then the host's. */
     val mode: String = "",
     val pace: String = "",
+    /** The run of a waiting start taken back to be edited: a new lead or plain agent takes it up again. */
+    val run: String = "",
 )
 
 /** The agent a draft started, and why its first message did not go (a plain agent starts first and is then prompted: a refusal is told, not undone). */
