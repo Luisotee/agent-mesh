@@ -229,6 +229,7 @@ func (d *Daemon) reviewQueueLoop(ctx context.Context) {
 // startQueuedRounds takes the queued asks oldest first and starts those it can: the first round that must still wait
 // for room holds the rounds behind it, and a question that waits for a local engine holds that engine (ask_queue.go).
 func (d *Daemon) startQueuedRounds(ctx context.Context) {
+	d.startHeldSpawns(ctx) // held patient spawns, oldest first, before the queued asks (held.go)
 	r := d.store.Read(ctx)
 	queued, err := r.QueuedAsks()
 	if err != nil {

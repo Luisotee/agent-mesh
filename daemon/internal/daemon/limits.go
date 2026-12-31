@@ -1225,6 +1225,7 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	}
 	d.leadReservePass(ctx, auto)
 	d.peakPass(ctx, auto)
+	d.patientReturnPass(ctx, auto)
 	d.slotPass(ctx, auto)
 	d.orderPass(ctx, auto)
 	d.patientReminderPass(ctx)
@@ -1310,6 +1311,7 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 	mu.Lock()
 	defer mu.Unlock()
 	var told *v1.Message
+	var paidNote string
 	err = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		a, err := tx.GetAgent(agentID)
 		if err != nil || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
@@ -1334,6 +1336,10 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 			return err
 		}
 		note := fmt.Sprintf("%s is moved to %s, in the same conversation: %s.", a.Name, next.Model, reason)
+		quiet := true
+		if paidNote = d.patientPaidMoveNote(tx.Reader, a, a.Kind, a.Model, a.Kind, next.Model, next.Account); paidNote != "" {
+			note, quiet = paidNote, false // a patient run moved from free or local to paid rings its lead at once
+		}
 		if isCourier(a) {
 			// A courier's move is not silent for the courier itself: its new model needs its resume state before it
 			// touches the page again (other agents keep the silent move above).
@@ -1341,7 +1347,7 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 				return err
 			}
 		}
-		if told, err = d.noteParentTx(tx, a, "moved", note, true); err != nil {
+		if told, err = d.noteParentTx(tx, a, "moved", note, quiet); err != nil {
 			return err
 		}
 		moved = true
@@ -1349,6 +1355,9 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 	})
 	if err != nil || !moved {
 		return false, stuck, err
+	}
+	if paidNote != "" {
+		d.log.Info("patient run moved from a free model to a paid one", "agent", agentID, "note", paidNote)
 	}
 	d.ringMsg(told)
 	d.deliverSoon(agentID)
@@ -1521,6 +1530,7 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 	defer mu.Unlock()
 	moved := false
 	var told, settled *v1.Message
+	var paidNote string
 	err = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		a, err := tx.GetAgent(agentID)
 		if err != nil {
@@ -1686,7 +1696,11 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 		if isLocalModel(a.Model) {
 			note = fmt.Sprintf("%s, which was waiting for its local model %s, is reopened on %s, in the same conversation, and carries on.", a.Name, a.Model, model)
 		}
-		if told, err = d.noteParentTx(tx, a, "moved", note, true); err != nil {
+		quiet := true
+		if paidNote = d.patientPaidMoveNote(tx.Reader, a, a.Kind, a.Model, a.Kind, model, account); paidNote != "" {
+			note, quiet = paidNote, false // a patient run moved from free or local to paid rings its lead at once
+		}
+		if told, err = d.noteParentTx(tx, a, "moved", note, quiet); err != nil {
 			return err
 		}
 		moved = true
@@ -1701,6 +1715,9 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 	d.ringMsg(told)
 	if !moved {
 		return cross, nil
+	}
+	if paidNote != "" {
+		d.log.Info("patient run moved from a free model to a paid one", "agent", agentID, "note", paidNote)
 	}
 	d.deliverSoon(agentID)
 	return cross, nil

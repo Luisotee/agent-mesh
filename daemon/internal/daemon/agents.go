@@ -1946,11 +1946,20 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 				var pw *patientWaitErr
 				if errors.As(err, &pw) {
 					d.patientRemind(runID, pw.rem)
+					// A patient spawn with nothing free or local to start on is held, not refused (held.go).
+					if resp, herr := d.maybeHoldSpawn(ctx, actor, m, role, runID, modeRepo, pw.why, pw.rem.local); resp != nil || herr != nil {
+						return resp, herr
+					}
 				}
 				return nil, err
 			}
 			if !accountPinned {
 				account = pickedAcct
+			}
+			// The pick landed on a model that cannot start now but is waited for (a held free one, a busy local
+			// slot): held, not launched onto it (held.go).
+			if resp, herr := d.maybeHoldSpawnWaiting(ctx, actor, m, role, runID, modeRepo, kind, model, account); resp != nil || herr != nil {
+				return resp, herr
 			}
 		}
 	}

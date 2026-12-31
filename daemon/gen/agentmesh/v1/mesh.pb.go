@@ -5456,7 +5456,10 @@ type SpawnAgentResponse struct {
 	// The effective pace (`patient`, `normal` or `urgent`; `frugal` reads as `normal`) of the run and repo the spawn ran in, at pick time.
 	Pace string `protobuf:"bytes,11,opt,name=pace,proto3" json:"pace,omitempty"`
 	// Where the pace comes from: `run`, `project <repo>` or `host`. Empty with `pace`.
-	PaceSource    string `protobuf:"bytes,12,opt,name=pace_source,json=paceSource,proto3" json:"pace_source,omitempty"`
+	PaceSource string `protobuf:"bytes,12,opt,name=pace_source,json=paceSource,proto3" json:"pace_source,omitempty"`
+	// A patient spawn that could not start now, held instead of refused: it starts by itself when a fitting free or
+	// local model comes back, and its lead is told. `mesh cancel-held <id>` drops it. Empty when the agent started.
+	HeldTask      string `protobuf:"bytes,13,opt,name=held_task,json=heldTask,proto3" json:"held_task,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5571,6 +5574,13 @@ func (x *SpawnAgentResponse) GetPace() string {
 func (x *SpawnAgentResponse) GetPaceSource() string {
 	if x != nil {
 		return x.PaceSource
+	}
+	return ""
+}
+
+func (x *SpawnAgentResponse) GetHeldTask() string {
+	if x != nil {
+		return x.HeldTask
 	}
 	return ""
 }
@@ -8125,7 +8135,8 @@ func (x *SendMessageResponse) GetNote() string {
 	return ""
 }
 
-// A task held until another task is reported done (`SendMessageRequest.after`).
+// A task held until another task is reported done (`SendMessageRequest.after`), or a spawn held for a patient
+// wait (`spawn_request` set).
 type HeldTask struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -8147,7 +8158,18 @@ type HeldTask struct {
 	Tier   string `protobuf:"bytes,10,opt,name=tier,proto3" json:"tier,omitempty"`
 	Effort string `protobuf:"bytes,11,opt,name=effort,proto3" json:"effort,omitempty"`
 	// It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
-	Paused        bool `protobuf:"varint,12,opt,name=paused,proto3" json:"paused,omitempty"`
+	Paused bool `protobuf:"varint,12,opt,name=paused,proto3" json:"paused,omitempty"`
+	// A spawn held for a patient wait (a worker spawn with no model or CLI named while nothing free or local could
+	// start): the `SpawnAgentRequest`, marshalled, started by itself when a fitting model comes back. Empty for a
+	// task held for a done.
+	SpawnRequest []byte `protobuf:"bytes,13,opt,name=spawn_request,json=spawnRequest,proto3" json:"spawn_request,omitempty"`
+	// The agent the held spawn will be, for the held-task lists: its slug with its repo's folder.
+	SpawnName string `protobuf:"bytes,14,opt,name=spawn_name,json=spawnName,proto3" json:"spawn_name,omitempty"`
+	// What the held spawn waits for, in a line.
+	WaitWhy string `protobuf:"bytes,15,opt,name=wait_why,json=waitWhy,proto3" json:"wait_why,omitempty"`
+	// The local model whose slot the held spawn waits for, kept for its run meanwhile. Empty when it waits for a
+	// free reset.
+	WaitLocal     string `protobuf:"bytes,16,opt,name=wait_local,json=waitLocal,proto3" json:"wait_local,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8264,6 +8286,34 @@ func (x *HeldTask) GetPaused() bool {
 		return x.Paused
 	}
 	return false
+}
+
+func (x *HeldTask) GetSpawnRequest() []byte {
+	if x != nil {
+		return x.SpawnRequest
+	}
+	return nil
+}
+
+func (x *HeldTask) GetSpawnName() string {
+	if x != nil {
+		return x.SpawnName
+	}
+	return ""
+}
+
+func (x *HeldTask) GetWaitWhy() string {
+	if x != nil {
+		return x.WaitWhy
+	}
+	return ""
+}
+
+func (x *HeldTask) GetWaitLocal() string {
+	if x != nil {
+		return x.WaitLocal
+	}
+	return ""
 }
 
 type ListHeldTasksRequest struct {
@@ -24626,7 +24676,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x03_ui\" \n" +
 	"\n" +
 	"LaunchArgs\x12\x12\n" +
-	"\x04args\x18\x01 \x03(\tR\x04args\"\x85\x03\n" +
+	"\x04args\x18\x01 \x03(\tR\x04args\"\xa2\x03\n" +
 	"\x12SpawnAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12\x1a\n" +
 	"\bcapacity\x18\x02 \x01(\tR\bcapacity\x12!\n" +
@@ -24642,7 +24692,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	" \x01(\tR\x04note\x12\x12\n" +
 	"\x04pace\x18\v \x01(\tR\x04pace\x12\x1f\n" +
 	"\vpace_source\x18\f \x01(\tR\n" +
-	"paceSource\"*\n" +
+	"paceSource\x12\x1b\n" +
+	"\theld_task\x18\r \x01(\tR\bheldTask\"*\n" +
 	"\x11ListAgentsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"A\n" +
 	"\x12ListAgentsResponse\x12+\n" +
@@ -24828,7 +24879,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\n" +
 	"about_note\x18\x05 \x01(\tR\taboutNote\x12#\n" +
 	"\rperson_record\x18\x06 \x01(\tR\fpersonRecord\x12\x12\n" +
-	"\x04note\x18\a \x01(\tR\x04note\"\xbd\x02\n" +
+	"\x04note\x18\a \x01(\tR\x04note\"\xbb\x03\n" +
 	"\bHeldTask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x14\n" +
@@ -24843,7 +24894,13 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04tier\x18\n" +
 	" \x01(\tR\x04tier\x12\x16\n" +
 	"\x06effort\x18\v \x01(\tR\x06effort\x12\x16\n" +
-	"\x06paused\x18\f \x01(\bR\x06paused\"-\n" +
+	"\x06paused\x18\f \x01(\bR\x06paused\x12#\n" +
+	"\rspawn_request\x18\r \x01(\fR\fspawnRequest\x12\x1d\n" +
+	"\n" +
+	"spawn_name\x18\x0e \x01(\tR\tspawnName\x12\x19\n" +
+	"\bwait_why\x18\x0f \x01(\tR\awaitWhy\x12\x1d\n" +
+	"\n" +
+	"wait_local\x18\x10 \x01(\tR\twaitLocal\"-\n" +
 	"\x14ListHeldTasksRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"C\n" +
 	"\x15ListHeldTasksResponse\x12*\n" +
