@@ -485,10 +485,10 @@ export const revertGuidance = (c: MeshClient, scope: string, version: bigint, di
 export const listPlaces = (c: MeshClient, query: string, source: PlaceSource) => c.listPlaces({ query, source })
 
 /** What starting in a folder, a git URL or a new project would do there, and why it can't. */
-export const checkPlace = (c: MeshClient, at: { path?: string; url?: string; name?: string; task?: string }) => c.checkPlace(at)
+export const checkPlace = (c: MeshClient, at: { path?: string; url?: string; name?: string; task?: string; github?: boolean }) => c.checkPlace(at)
 
 /** Clones, makes or readies the project, then starts the lead in it (`listProjectStarts` follows it). */
-export const startProject = (c: MeshClient, at: { path?: string; url?: string; name?: string; firstCommitSeen?: string; lead: MessageInitShape<typeof SpawnAgentRequestSchema> }) => c.startProject({ meta: meta(), ...at })
+export const startProject = (c: MeshClient, at: { path?: string; url?: string; name?: string; expectedPath?: string; github?: boolean; firstCommitSeen?: string; lead: MessageInitShape<typeof SpawnAgentRequestSchema> }) => c.startProject({ meta: meta(), ...at })
 
 export const listProjectStarts = (c: MeshClient) => c.listProjectStarts({})
 

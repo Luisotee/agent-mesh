@@ -38,7 +38,7 @@ export const NO_MORE: More = { base: '', remember: false, level: 'inherit', ask:
 export const moreCount = (m: More, kind: string) => [m.base, m.launch?.kind === kind, m.level !== 'inherit', askLines(m.ask).length > 0, m.host, m.language, m.plain].filter(Boolean).length
 
 /** Where a lead starts: a project the host has, or a place that becomes one. */
-export type Where = { project: Project } | { place: Place; firstCommit?: FirstCommit; /** The name the user gave it, if they did. */ name?: string }
+export type Where = { project: Project } | { place: Place; firstCommit?: FirstCommit; /** The name the user gave it, if they did. */ name?: string; /** A new project also gets a private GitHub repo. */ github?: boolean }
 
 export interface Start {
   text: string
@@ -87,9 +87,9 @@ export async function startLead(app: AppModel, host: HostRuntime, where: Where, 
     const choice = { kind: s.pick.kind, model: s.pick.model, effort: s.pick.effort }
     const lead = { runId: run.id, slug: s.more.plain ? s.kind : 'lead', role: AgentRole.ROOT, kind: kindOf(s), tier: '', model: s.pick.model, effort: s.pick.effort, account: s.pick.account, task: s.more.plain ? '' : task, plain: s.more.plain, base: s.more.base || undefined }
     if (!project) {
-      const { place, firstCommit, name } = where as Exclude<Where, { project: Project }>
+      const { place, firstCommit, name, github } = where as Exclude<Where, { project: Project }>
       const launch = launchOf(s)
-      const at = place.kind === PlaceKind.REMOTE ? { url: place.url, name } : place.kind === PlaceKind.NEW ? { name: name || place.name } : { path: place.path }
+      const at = place.kind === PlaceKind.REMOTE ? { url: place.url, name } : place.kind === PlaceKind.NEW ? { name: name || place.name, github: !!github, expectedPath: place.path } : { path: place.path }
       const { start } = await startProject(client, { ...at, firstCommitSeen: firstCommit?.seen, lead: { ...lead, launch: launch && { args: launch } } })
       if (start) followStarts(host, start, { language: s.more.language, choice })
       return undefined

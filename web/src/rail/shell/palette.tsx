@@ -1,11 +1,12 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Command, useCommandState } from 'cmdk'
-import { ArrowRight, Bell, Download, Plus, Search, SquareTerminal, Trash2, Waypoints } from 'lucide-react'
+import { ArrowRight, Bell, Download, FolderPlus, Plus, Search, SquareTerminal, Trash2, Waypoints } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { create } from 'zustand'
 import { useApp } from '@/context'
 import { isLead, repoName } from '@/derive'
 import { install, installOffer } from '@/web/install'
+import { canStartProject } from '../new/where'
 import { deleteOne } from '../entries'
 import { shortName } from '../lists'
 import { leadIcon, projectIcon, roleIcon, toneStyle } from '../look'
@@ -79,6 +80,7 @@ function List({ route, place }: { route: Route; place: Place }) {
         </Command.Group>
         <Command.Group heading={t("Actions")} className={GROUP}>
           <Item value="act new lead" /* lang:ok: command id */ words={[t('New lead')]} mark={<Plus />} name={t('New lead')} onSelect={to(newRoute(project))} />
+          {all.some((h) => h.up && canStartProject(h.host)) && <Item value="act new project" /* lang:ok: command id */ words={[t('New project')]} mark={<FolderPlus />} name={t('New project')} onSelect={to({ at: 'new-project' })} />}
           <Item value="act operator" /* lang:ok: command id */ words={[t('Operator')]} mark={<Waypoints />} name={t('Operator')} onSelect={to(operatorRoute(all))} />
           {agent?.terminalId && route.at === 'agent' && <Item value="act terminal" /* lang:ok: command id */ words={[t('Terminal'), t('Chat')]} mark={<SquareTerminal />} name={route.view === 'terminal' ? t('Chat') : t('Terminal')} onSelect={to({ ...route, view: route.view === 'terminal' ? undefined : 'terminal' })} />}
           <Item value="act notifications" /* lang:ok: command id */ words={[t('Notifications')]} mark={<Bell />} name={t('Notifications')} onSelect={run(() => bellOpen.setState({ open: true }))} />

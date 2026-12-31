@@ -68,7 +68,7 @@ fun rememberSetup(runtime: HostRuntime): Setup? {
 
 /** "Get this computer ready": Git, then the coding agents, each with its one next step. */
 @Composable
-fun SetupCard(runtime: HostRuntime, hostName: String, setup: Setup, onRun: (kind: String, step: SetupStepName) -> Unit, modifier: Modifier = Modifier) {
+fun SetupCard(runtime: HostRuntime, hostName: String, setup: Setup, onRun: (kind: String, step: SetupStepName) -> Unit, modifier: Modifier = Modifier, /** The page waits for this computer: no way past the card. */ hideSkip: Boolean = false) {
     val id = runtime.hostId
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val readOnly = isReadOnlyDevice(state)
@@ -128,12 +128,14 @@ fun SetupCard(runtime: HostRuntime, hostName: String, setup: Setup, onRun: (kind
             }
             if (installed.isEmpty() || others) missing.forEachIndexed { i, c -> if (i > 0 || installed.isNotEmpty()) HorizontalDivider(); Cli(c) }
             else if (missing.isNotEmpty()) TextButton(onClick = { others = true }, Modifier.heightIn(min = 48.dp).testTag("setup-others")) { Text(t("Other coding agents")) }
-            HorizontalDivider(Modifier.padding(top = 4.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                if (setup.needed) TextButton(onClick = { SetupMemory.skipped[id] = true }, Modifier.heightIn(min = 48.dp).testTag("setup-skip")) { Text(t("Skip for now")) }
-                else {
-                    Text(t("This computer is ready"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Button(onClick = { SetupMemory.seen.remove(id) }, Modifier.heightIn(min = 48.dp).testTag("setup-continue")) { Text(t("Continue")) }
+            if (!(hideSkip && setup.needed)) {
+                HorizontalDivider(Modifier.padding(top = 4.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    if (setup.needed) TextButton(onClick = { SetupMemory.skipped[id] = true }, Modifier.heightIn(min = 48.dp).testTag("setup-skip")) { Text(t("Skip for now")) }
+                    else {
+                        Text(t("This computer is ready"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Button(onClick = { SetupMemory.seen.remove(id) }, Modifier.heightIn(min = 48.dp).testTag("setup-continue")) { Text(t("Continue")) }
+                    }
                 }
             }
         }

@@ -54,7 +54,8 @@ public interface CheckPlaceRequestOrBuilder extends
 
   /**
    * <pre>
-   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+   * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
    * </pre>
    *
    * <code>string name = 3 [json_name = "name"];</code>
@@ -63,7 +64,8 @@ public interface CheckPlaceRequestOrBuilder extends
   java.lang.String getName();
   /**
    * <pre>
-   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+   * The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+   * project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
    * </pre>
    *
    * <code>string name = 3 [json_name = "name"];</code>
@@ -91,4 +93,14 @@ public interface CheckPlaceRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTaskBytes();
+
+  /**
+   * <pre>
+   * For a NEW project: also check that the name is free on GitHub, for the account `CheckPlaceResponse.github_login` names.
+   * </pre>
+   *
+   * <code>bool github = 5 [json_name = "github"];</code>
+   * @return The github.
+   */
+  boolean getGithub();
 }
