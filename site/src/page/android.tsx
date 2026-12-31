@@ -26,6 +26,10 @@ function Step({ number, title, children }: { number: number; title: string; chil
 }
 
 export function Android() {
+  // Temporary, until the app is public on Google Play (docs/play.md, "Closed testing").
+  const group = <Link href="https://groups.google.com/g/agent-mesh-testers">{t("join the testers' group")}</Link>
+  const test = <Link href="https://play.google.com/apps/testing/dev.agentmesh.android">{t("become a tester")}</Link>
+  const install = <Link href="https://play.google.com/store/apps/details?id=dev.agentmesh.android">{t("install it")}</Link>
   return (
     <main className="mx-auto max-w-[64rem] px-5 pt-6 pb-20 sm:px-10">
       <Header
@@ -64,6 +68,7 @@ export function Android() {
       </div>
       <div className="mt-16 flex max-w-[60ch] flex-col gap-4 border-t pt-8 text-lg leading-relaxed">
         <p>{tx("The app shows what runs on your computer. Not set up yet? {link}.", { link: <Link href={`${home()}?home#install`}>{t("Install agent-mesh there first")}</Link> })}</p>
+        <p>{tx("Google asks for 12 testers for 14 days in a row before the app can be on Google Play for everyone. To help, {group}, then {test} with the same Google account, {install} and stay in for 14 days.", { group, test, install })}</p>
         <p>{tx("No iPhone app yet: on an iPhone, {link}.", { link: <Link href={WEB_APP}>{t("use agent-mesh in the browser")}</Link> })}</p>
         <p>{t("The app doesn't update itself: to update it, download it here again and install it over the old one.")}</p>
       </div>
