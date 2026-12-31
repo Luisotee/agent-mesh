@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"regexp"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -10,6 +11,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
@@ -113,14 +115,18 @@ func (d *Daemon) leadLastMessage(ctx context.Context, a *v1.Agent) *v1.LeadLastM
 	return nil
 }
 
-// leadLine is an entry's first non-empty line, cut at 140 characters: what a lead row can hold.
+// leadLine is an entry's first non-empty line, cut at 140 characters: what a lead row can hold. Rows show plain
+// text, so a line is run through the push-text plainer (`notice.Brief`: headings, bullets, emphasis, code ticks),
+// with links unwrapped to their text; a line left empty by that falls to the next one.
+var leadLink = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
+
 func leadLine(text string) string {
 	for _, l := range strings.Split(text, "\n") {
-		if l = strings.TrimSpace(l); l != "" {
-			if r := []rune(l); len(r) > 140 {
+		if plain := notice.Brief(leadLink.ReplaceAllString(l, "$1")); plain != "" {
+			if r := []rune(plain); len(r) > 140 {
 				return string(r[:139]) + "…"
 			}
-			return l
+			return plain
 		}
 	}
 	return ""
