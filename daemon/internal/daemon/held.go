@@ -560,6 +560,11 @@ func (d *Daemon) spawnHoldOK(ctx context.Context, actor *v1.Actor, m *v1.SpawnAg
 		return false
 	}
 	r := d.store.Read(ctx)
+	// A guest run (led from a paired host) is never held: its lead host mirrors a started agent, and a held
+	// answer has none to mirror.
+	if run, err := r.GetRun(runID); err != nil || run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST {
+		return false
+	}
 	return d.resolvePace(r, d.leanFor(r, runID, repo).pace) == routing.PacePatient
 }
 
@@ -583,7 +588,11 @@ func (d *Daemon) spawnWaitingNow(r store.Reader, runID, repo, kind, model, accou
 		if until, _ := d.entryHold(r, kind, account, model, d.now()); !until.IsZero() {
 			return fmt.Sprintf("patient pace: %s is held until %s", model, holdWhen(until, d.now())), "", true
 		}
-		if d.atReserveCached(r, kind, account, model) {
+		overReserve := false
+		if run, err := r.GetRun(runID); err == nil && run.OverReserve {
+			overReserve = true // `mesh reserve off` for this run: its reserve stops nothing
+		}
+		if !overReserve && d.atReserveCached(r, kind, account, model) {
 			return fmt.Sprintf("patient pace: %s is at its reserve", model), "", true
 		}
 	}
@@ -595,7 +604,11 @@ func (d *Daemon) spawnWaitingNow(r store.Reader, runID, repo, kind, model, accou
 func (d *Daemon) maybeHoldSpawnWaiting(ctx context.Context, actor *v1.Actor, m *v1.SpawnAgentRequest, role v1.AgentRole, runID, repo, kind, model, account string) (*connect.Response[v1.SpawnAgentResponse], error) {
 	if ctx.Value(spawnHoldCheckCtxKey{}) != nil {
 		// A retry: it can start only when nothing is waited for any more. The eligibility already held, so no
-		// pace or naming check is repeated here.
+		// pace or naming check is repeated here. Past the longest wait (`withWaitOver`) nothing is waited for:
+		// the pick stands, held or at its reserve included, as a queued ask's does.
+		if ctx.Value(waitOverCtxKey{}) != nil {
+			return nil, nil
+		}
 		if why, local, waiting := d.spawnWaitingNow(d.store.Read(ctx), runID, repo, kind, model, account); waiting {
 			return nil, connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{
 				rem:  patientReminder{local: local, run: runID, repo: repo},
@@ -634,6 +647,27 @@ func (d *Daemon) maybeHoldSpawn(ctx context.Context, actor *v1.Actor, m *v1.Spaw
 			return nil, nil // full: refuse as before rather than hold past the cap
 		}
 	}
+	name := m.Slug
+	if repo != "" {
+		name = filepath.Base(repo) + "-" + m.Slug
+	}
+	// One held spawn per name: a second spawn of the same slug while the first waits is refused here, where the
+	// lead still hears it, not hours later when its start finds the name taken (or it finds a second held spawn
+	// to drop).
+	if same, err := r.AgentsNamed(runID, name); err != nil {
+		return nil, err
+	} else if len(same) > 0 {
+		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("an agent named %s already runs in this run: this spawn was not held", name))
+	}
+	if held, err := r.HeldTasks(runID); err != nil {
+		return nil, err
+	} else {
+		for _, h := range held {
+			if len(h.SpawnRequest) > 0 && h.SpawnName == name {
+				return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("the spawn of %s is already held (task %s) and starts by itself: do not spawn it again", name, h.Id))
+			}
+		}
+	}
 	hid := ids.New("h", 10)
 	req := proto.Clone(m).(*v1.SpawnAgentRequest)
 	if req.Meta == nil {
@@ -645,10 +679,6 @@ func (d *Daemon) maybeHoldSpawn(ctx context.Context, actor *v1.Actor, m *v1.Spaw
 	raw, err := proto.Marshal(req)
 	if err != nil {
 		return nil, err
-	}
-	name := m.Slug
-	if repo != "" {
-		name = filepath.Base(repo) + "-" + m.Slug
 	}
 	h := &v1.HeldTask{Id: hid, RunId: runID, SpawnRequest: raw, SpawnName: name, WaitWhy: why, WaitLocal: local,
 		Body: m.Task, About: capAbout(m.About), From: actor, CreatedAt: tsOf(d.now())}
@@ -668,6 +698,10 @@ func (d *Daemon) maybeHoldSpawn(ctx context.Context, actor *v1.Actor, m *v1.Spaw
 		return nil, err
 	}
 	d.keepSpawnSlot(h)
+	// The run's own reminder of this wait would tell its root to spawn again: the hold does that itself.
+	if v, ok := d.patientWait.Load(runID); ok && local != "" && v.(patientReminder).local == local {
+		d.patientWait.CompareAndDelete(runID, v)
+	}
 	return connect.NewResponse(out), nil
 }
 
@@ -758,8 +792,11 @@ func (d *Daemon) settleHeldSpawn(ctx context.Context, r store.Reader, h *v1.Held
 		return
 	}
 	if err != nil {
-		if connect.CodeOf(err) == connect.CodeResourceExhausted && !over {
-			return // the cap, the memory floor: it waits on, as a queued ask does
+		if connect.CodeOf(err) == connect.CodeResourceExhausted {
+			return // the cap, the memory floor: transient whatever the wait's age, it waits on
+		}
+		if strings.Contains(err.Error(), "ask again then") {
+			return // a peak window (`peakError`): it ends by itself, so the hold stands
 		}
 		var ce *connect.Error
 		msg := err.Error()

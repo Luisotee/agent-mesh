@@ -319,6 +319,12 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 		d.dropLeaseFor(ctx, c, link.RunID, m.Slug, leaseHomeID, lease)
 		return nil, err
 	}
+	if res.Msg.Agent == nil {
+		// No agent came back (a held spawn on the far host, which this host cannot mirror): refuse here,
+		// where the caller can spawn it on this host or name a model, instead of mirroring nothing.
+		d.dropLeaseFor(ctx, c, link.RunID, m.Slug, leaseHomeID, lease)
+		return nil, failedPrecondition("the spawn on %s did not start an agent (it is held there for a patient wait, which a paired host cannot mirror): spawn it here, or name a model", h.Name)
+	}
 	out := &v1.SpawnAgentResponse{}
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSpawnAgentProcedure, out, func(tx *store.Tx) error {
 		mirror := mirrorOf(run.Id, h, actor, res.Msg.Agent, tx.Now())

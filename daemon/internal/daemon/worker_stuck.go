@@ -699,10 +699,11 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 		if on(c.ID, c.Model) {
 			// Its own model is never a move (the same-CLI walk handles it), but under patient pace it is a wait
 			// when it would come back by itself: a free one held within the cap on the accounts the move could
-			// use, or a local one whose engine can come back. Without a wait it stays as before.
+			// use, or a local one that cannot answer now but whose engine can come back. A healthy local model
+			// it loops on is no wait: waiting there gains nothing, and the move goes on (its alert rings).
 			if ln.pace == routing.PacePatient {
 				switch {
-				case d.isLocal(c.CLI, c.ID) && d.localWaitable(c.ID):
+				case d.isLocal(c.CLI, c.ID) && d.localUnavailableAs(r, c.ID, "", true) != "" && d.localWaitable(c.ID):
 					patientWait = true
 					notes = append(notes, label+" skipped: patient pace: waiting for its local slot")
 				case d.costFreeRoute(r, c.CLI, c.ID):
