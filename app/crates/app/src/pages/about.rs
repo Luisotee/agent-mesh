@@ -74,11 +74,11 @@ impl Shell {
             );
         }
         let updates = self.client.updates();
-        let (newer, ready) = {
+        let (app_newer, ready) = {
             let state = updates.borrow();
             (state.newer.as_ref().map(|r| r.version.clone()), state.ready)
         };
-        let (version, ready) = match newer {
+        let (version, ready) = match app_newer {
             Some(version) => (version, ready),
             None => (self.hosts.iter().find_map(|s| newer(&s.host))?, false),
         };
