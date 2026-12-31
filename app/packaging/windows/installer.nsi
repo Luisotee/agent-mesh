@@ -43,6 +43,7 @@ Var OldFolder  ; where the Electron app is, or empty
 Var NextFolder ; where a preview is, or empty
 Var New        ; the new files, beside the folder they go to
 Var Before     ; where this app was, or empty
+Var Replaced   ; 1 once the old files are being deleted: a failure after that leaves no whole app to open
 
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -187,6 +188,7 @@ Section
     ${EndIf}
   ${EndIf}
 
+  StrCpy $Replaced "1"
   CreateDirectory "$INSTDIR"
   RMDir /r "$INSTDIR\daemon"
   Delete "$INSTDIR\agent-mesh.exe"
@@ -253,7 +255,7 @@ Section
     ${EndIf}
   ${EndIf}
 
-  ; "Restart to update" in the Electron app asks for the new one to be opened.
+  ; "Restart to update" in the app (and Electron's updater) asks for the new one to be opened.
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "--force-run" $1
@@ -261,6 +263,20 @@ Section
     Exec '"$INSTDIR\agent-mesh.exe"'
   ${EndIf}
 SectionEnd
+
+; A silent install that fails before it touched the old files (a file held, an older app still running): "Restart to
+; update" opens the app that is still there, so the person is not left without it. One that fails after deleting files
+; opens nothing: there may be no whole app left (the message says to run the setup again). An ordinary quit stays closed.
+Function .onInstFailed
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "--force-run" $1
+  ${IfNot} ${Errors}
+  ${AndIf} $Replaced != "1"
+  ${AndIf} ${FileExists} "$INSTDIR\agent-mesh.exe"
+    Exec '"$INSTDIR\agent-mesh.exe"'
+  ${EndIf}
+FunctionEnd
 
 Section Uninstall
   !insertmacro WaitFor "$INSTDIR\agent-mesh.exe"

@@ -897,6 +897,47 @@ public  final class ResumeAgentRequest extends
     bitField0_ = (bitField0_ & ~0x00000002);
   }
 
+  public static final int WAIT_FIELD_NUMBER = 15;
+  private boolean wait_;
+  /**
+   * <pre>
+   * Sent by an app for a person: when the host has no room yet, resume the agent once it has (`Agent.waits`)
+   * instead of refusing. Not with a task.
+   * </pre>
+   *
+   * <code>bool wait = 15 [json_name = "wait"];</code>
+   * @return The wait.
+   */
+  @java.lang.Override
+  public boolean getWait() {
+    return wait_;
+  }
+  /**
+   * <pre>
+   * Sent by an app for a person: when the host has no room yet, resume the agent once it has (`Agent.waits`)
+   * instead of refusing. Not with a task.
+   * </pre>
+   *
+   * <code>bool wait = 15 [json_name = "wait"];</code>
+   * @param value The wait to set.
+   */
+  private void setWait(boolean value) {
+    
+    wait_ = value;
+  }
+  /**
+   * <pre>
+   * Sent by an app for a person: when the host has no room yet, resume the agent once it has (`Agent.waits`)
+   * instead of refusing. Not with a task.
+   * </pre>
+   *
+   * <code>bool wait = 15 [json_name = "wait"];</code>
+   */
+  private void clearWait() {
+
+    wait_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ResumeAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1888,6 +1929,49 @@ public  final class ResumeAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Sent by an app for a person: when the host has no room yet, resume the agent once it has (`Agent.waits`)
+     * instead of refusing. Not with a task.
+     * </pre>
+     *
+     * <code>bool wait = 15 [json_name = "wait"];</code>
+     * @return The wait.
+     */
+    @java.lang.Override
+    public boolean getWait() {
+      return instance.getWait();
+    }
+    /**
+     * <pre>
+     * Sent by an app for a person: when the host has no room yet, resume the agent once it has (`Agent.waits`)
+     * instead of refusing. Not with a task.
+     * </pre>
+     *
+     * <code>bool wait = 15 [json_name = "wait"];</code>
+     * @param value The wait to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWait(boolean value) {
+      copyOnWrite();
+      instance.setWait(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Sent by an app for a person: when the host has no room yet, resume the agent once it has (`Agent.waits`)
+     * instead of refusing. Not with a task.
+     * </pre>
+     *
+     * <code>bool wait = 15 [json_name = "wait"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWait() {
+      copyOnWrite();
+      instance.clearWait();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ResumeAgentRequest)
   }
   @java.lang.Override
@@ -1919,11 +2003,12 @@ public  final class ResumeAgentRequest extends
             "mcp_",
             "about_",
             "launch_",
+            "wait_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0007\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
-              "\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u1009\u0001";
+              "\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u1009\u0001\u000f\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

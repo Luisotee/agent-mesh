@@ -274,21 +274,12 @@ func errWords(err error) string {
 
 func (d *Daemon) runProjectStart(ctx context.Context, job *projectJob, s *v1.ProjectStart, seen string) {
 	actor := auth.ActorFrom(ctx)
-	fail := func(err error) {
-		s.State, s.Error = v1.ProjectStartState_PROJECT_START_STATE_FAILED, errWords(err)
-		if ctx.Err() != nil {
-			s.Error = "agent-mesh was stopped meanwhile: start it again"
-		}
-		if err := d.putStart(ctx, s, nil); err != nil && !errors.Is(err, store.ErrNotFound) {
-			d.log.Error("storing a failed project start", "start", s.Id, "err", err)
-		}
-	}
 	err := d.makeProject(ctx, job, s.Id, s.Place, seen, s.Github)
 	if err == nil && !d.projectJobs.toLead(job) {
 		return // ended just as it was ready: the folder stays
 	}
 	if err != nil {
-		fail(err) // of one the user ended, the row is deleted by EndProjectStart after this
+		d.failStart(ctx, s, err) // of one the user ended, the row is deleted by EndProjectStart after this
 		return
 	}
 	s.Place.Kind, s.Place.Project = v1.PlaceKind_PLACE_KIND_REPO, true
@@ -302,23 +293,11 @@ func (d *Daemon) runProjectStart(ctx context.Context, job *projectJob, s *v1.Pro
 		return d.showProject(t, s.Place.Path)
 	})
 	if err != nil {
-		fail(err)
+		d.failStart(ctx, s, err)
 		return
 	}
-	spawn := proto.CloneOf(s.Lead)
-	spawn.Meta, spawn.Repo = &v1.RequestMeta{MutationId: "project-start-" + s.Id}, s.Place.Path
-	res, err := d.SpawnAgent(ctx, connect.NewRequest(spawn))
-	if err == nil {
-		d.keepSent(ctx, actor, res.Msg.Agent.GetId(), s.Lead.Task)
-	}
-	if err != nil {
-		fail(err)
-		return
-	}
-	s.State, s.AgentId, s.Lead = v1.ProjectStartState_PROJECT_START_STATE_DONE, res.Msg.Agent.Id, nil
-	if err := d.putStart(ctx, s, nil); err != nil {
-		d.log.Error("storing a project start", "start", s.Id, "err", err)
-	}
+	s.Lead.Repo = s.Place.Path
+	d.launchStart(ctx, s)
 }
 
 // showProject keeps a repo in the apps' project lists.
@@ -494,6 +473,11 @@ func (d *Daemon) ListProjectStarts(ctx context.Context, _ *connect.Request[v1.Li
 			s.Percent, s.Detail = job.percent, job.detail
 			d.projectJobs.mu.Unlock()
 		}
+		if s.State == v1.ProjectStartState_PROJECT_START_STATE_WAITING {
+			if w := d.roomNow(d.store.Read(ctx), ""); w != nil {
+				s.Wait = waitsAs(w, s.Wait)
+			}
+		}
 		out.Starts = append(out.Starts, s)
 	}
 	return connect.NewResponse(out), nil
@@ -520,12 +504,22 @@ func (d *Daemon) EndProjectStart(ctx context.Context, req *connect.Request[v1.En
 		} else if err != nil {
 			return err
 		}
+		if s.State == v1.ProjectStartState_PROJECT_START_STATE_STARTING && d.projectJobs.get(s.Id) != nil {
+			return failedPrecondition("its lead is starting already: stop the lead instead")
+		}
+		if err := t.DeleteProjectStart(s.Id); err != nil {
+			return err
+		}
+		all, err := t.ListProjectStarts()
+		if err != nil {
+			return err
+		}
 		if agents, err := t.ListAgents(s.RunId); err != nil {
 			return err
-		} else if len(agents) == 0 {
+		} else if len(agents) == 0 && !req.Msg.KeepRun && !slices.ContainsFunc(all, func(o *v1.ProjectStart) bool { return o.RunId == s.RunId }) {
 			run = s.RunId
 		}
-		return t.DeleteProjectStart(s.Id)
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -554,6 +548,11 @@ func (d *Daemon) settleStarts(ctx context.Context) {
 			default:
 				if d.projectJobs.get(s.Id) != nil {
 					continue // one of this process
+				}
+				if s.Wait != nil { // it goes on waiting; one that was starting is looked up before it is started again
+					s.State = v1.ProjectStartState_PROJECT_START_STATE_WAITING
+					err = t.PutProjectStart(s)
+					break
 				}
 				if s.Place.GetPath() != "" {
 					_ = os.RemoveAll(startFolder(s.Place.Path, s.Id))

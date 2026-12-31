@@ -112,6 +112,44 @@ public  final class EndProjectStartRequest extends
 
   }
 
+  public static final int KEEP_RUN_FIELD_NUMBER = 3;
+  private boolean keepRun_;
+  /**
+   * <pre>
+   * Keep the run although it has no agent: the message is edited and started again in it.
+   * </pre>
+   *
+   * <code>bool keep_run = 3 [json_name = "keepRun"];</code>
+   * @return The keepRun.
+   */
+  @java.lang.Override
+  public boolean getKeepRun() {
+    return keepRun_;
+  }
+  /**
+   * <pre>
+   * Keep the run although it has no agent: the message is edited and started again in it.
+   * </pre>
+   *
+   * <code>bool keep_run = 3 [json_name = "keepRun"];</code>
+   * @param value The keepRun to set.
+   */
+  private void setKeepRun(boolean value) {
+    
+    keepRun_ = value;
+  }
+  /**
+   * <pre>
+   * Keep the run although it has no agent: the message is edited and started again in it.
+   * </pre>
+   *
+   * <code>bool keep_run = 3 [json_name = "keepRun"];</code>
+   */
+  private void clearKeepRun() {
+
+    keepRun_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.EndProjectStartRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -305,6 +343,46 @@ public  final class EndProjectStartRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Keep the run although it has no agent: the message is edited and started again in it.
+     * </pre>
+     *
+     * <code>bool keep_run = 3 [json_name = "keepRun"];</code>
+     * @return The keepRun.
+     */
+    @java.lang.Override
+    public boolean getKeepRun() {
+      return instance.getKeepRun();
+    }
+    /**
+     * <pre>
+     * Keep the run although it has no agent: the message is edited and started again in it.
+     * </pre>
+     *
+     * <code>bool keep_run = 3 [json_name = "keepRun"];</code>
+     * @param value The keepRun to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKeepRun(boolean value) {
+      copyOnWrite();
+      instance.setKeepRun(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Keep the run although it has no agent: the message is edited and started again in it.
+     * </pre>
+     *
+     * <code>bool keep_run = 3 [json_name = "keepRun"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKeepRun() {
+      copyOnWrite();
+      instance.clearKeepRun();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.EndProjectStartRequest)
   }
   @java.lang.Override
@@ -324,10 +402,11 @@ public  final class EndProjectStartRequest extends
             "bitField0_",
             "meta_",
             "id_",
+            "keepRun_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208";
+              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

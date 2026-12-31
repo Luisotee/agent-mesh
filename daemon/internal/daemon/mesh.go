@@ -1149,6 +1149,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 					if errors.As(err, &ce) {
 						out.ResumeError = ce.Message()
 					}
+					waits := roomWait(err)
 					// The agent stays stopped with the task stored. A planner keeps its phase (a refusal leaves it as
 					// it was), but an asker or reviewer this direct task just made a worker has no plan phase and no
 					// deny list to come back under: the next resume brings it back to do the task.
@@ -1158,6 +1159,12 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 						if err := d.directTask(t, to); err != nil {
 							return err
 						}
+					}
+					if waits != nil { // only room is short: it is resumed once there is some (start_wait.go)
+						if err := d.waitForRoomTx(t, to, waits, t.Actor); err != nil {
+							return err
+						}
+						out.ResumeError += " It is resumed by itself once there is room: do not send it again."
 					}
 				case err != nil:
 					return err

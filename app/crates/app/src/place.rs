@@ -6,11 +6,13 @@ use std::time::Duration;
 
 use agent_mesh_client::launch::split_attachments;
 use agent_mesh_client::proto::{
-    ActorClass, CheckPlaceRequest, CheckPlaceResponse, EndProjectStartRequest, FirstCommit, ListPlacesRequest, ListProjectStartsRequest, Place, PlaceKind, PlaceSource, ProjectStart, ProjectStartState,
+    ActorClass, AgentRole, CheckPlaceRequest, CheckPlaceResponse, EndProjectStartRequest, FirstCommit, ListPlacesRequest, ListProjectStartsRequest, Place, PlaceKind, PlaceSource, ProjectStart,
+    ProjectStartState, SpawnAgentRequest,
 };
 use agent_mesh_client::state::Connection;
 use agent_mesh_client::{Host, HostState};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::input::TextareaState;
 use gpui_kit::component::input::{Enter, Escape, Input, InputEvent, InputState, MoveDown, MoveUp};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{h_flex, v_flex};
@@ -25,6 +27,7 @@ use crate::parts::{self, Tip as _};
 use crate::shell::{HostSlot, Nav, Page, Shell};
 use crate::theme::Rail;
 use crate::toast::{Toast, Toasting as _};
+use agent_mesh_client::words::wait_words;
 use agent_mesh_client::{t, tn};
 
 /// How long typing rests before the host is asked.
@@ -133,8 +136,19 @@ fn is_url(typed: &str) -> bool {
     !typed.contains(char::is_whitespace) && (typed.contains("://") || typed.starts_with("git@") || typed.starts_with("github.com/") || pair)
 }
 
+/// The host is at it: making the place ready, starting the agent, or waiting for room for it.
 fn is_busy(start: &ProjectStart) -> bool {
-    matches!(start.state(), ProjectStartState::Preparing | ProjectStartState::Starting)
+    matches!(start.state(), ProjectStartState::Preparing | ProjectStartState::Starting | ProjectStartState::Waiting)
+}
+
+/// One more worker for a run, rather than a lead or a chat.
+fn is_worker(start: &ProjectStart) -> bool {
+    start.lead.as_ref().is_some_and(|l| l.role() == AgentRole::Worker)
+}
+
+/// The message a start holds: a chat's waits apart from the task.
+fn message_of(lead: &SpawnAgentRequest) -> &str {
+    if lead.task.is_empty() { &lead.prompt } else { &lead.task }
 }
 
 /// `owner/name` of a repo elsewhere, the shown path of one here.
@@ -481,50 +495,59 @@ impl Shell {
             loop {
                 let answer = host.api().list_project_starts(ListProjectStartsRequest::default()).await;
                 let failed = answer.is_err();
-                let Ok(busy) = this.update_in(cx, |this, window, cx| answer.map_or(true, |a| this.take_starts(&host, a.starts, window, cx))) else { return };
-                if !busy {
-                    return;
-                }
-                cx.background_executor().timer(if failed { LOOK_LATER } else { LOOK_AGAIN }).await;
+                let Ok(again) = this.update_in(cx, |this, window, cx| answer.map_or(Some(LOOK_LATER), |a| this.take_starts(&host, a.starts, window, cx))) else { return };
+                let Some(again) = again else { return };
+                cx.background_executor().timer(if failed { LOOK_LATER } else { again }).await;
             }
         });
         self.starts.entry(id).or_default()._looks = Some(looks);
     }
 
-    /// Takes a host's starts; whether one is under way.
-    fn take_starts(&mut self, host: &Host, list: Vec<ProjectStart>, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(starts) = self.starts.get_mut(host.id()) else { return false };
+    /// Takes a host's starts; when to look again while one is under way.
+    fn take_starts(&mut self, host: &Host, list: Vec<ProjectStart>, window: &mut Window, cx: &mut Context<Self>) -> Option<Duration> {
+        let starts = self.starts.get_mut(host.id())?;
         let was = std::mem::replace(&mut starts.list, list.clone());
         if was != list {
             cx.notify();
         }
-        for start in list.iter().filter(|s| was.iter().any(|w| w.id == s.id && is_busy(w))) {
+        for (start, before) in list.iter().filter_map(|s| Some((s, was.iter().find(|w| w.id == s.id && is_busy(w))?))) {
             let place = start.place.clone().unwrap_or_default();
             let failed = match start.state() {
                 ProjectStartState::Done => false,
                 ProjectStartState::Failed => true,
                 _ => continue,
             };
-            let key = format!("{}:{}", host.id(), place.path);
+            // A super project's place has no folder: its name is its key.
+            let key = if place.path.is_empty() { format!("{}:group:{}", host.id(), place.name) } else { format!("{}:{}", host.id(), place.path) };
             let (id, run) = (host.id().to_owned(), start.run_id.clone());
+            let worker = is_worker(before);
             if !failed {
                 self.set_hidden(&key, false, cx);
             }
             // The page it was started from is still as it was left.
-            let waits = self.nav.page == Page::NewLead && self.whereto.pick.is_none() && self.nav.project.is_none() && self.new_box_is_empty(cx);
+            let waits = if worker {
+                self.nav.page == Page::AddAgent && self.nav.run.as_deref() == Some(run.as_str())
+            } else {
+                self.nav.page == Page::NewLead && self.whereto.pick.is_none() && self.new_box_is_empty(cx)
+            };
             if waits && !failed {
+                let agent = worker.then(|| start.agent_id.clone());
                 self.show_lead(id, key, run, cx);
+                self.nav.agent = agent;
             } else if !waits {
                 let me = cx.weak_entity();
-                let toast =
-                    if failed { Toast::failed(kit::said(&start.error)).title(t!("No lead in {name}", name = place.name)) } else { Toast::said(t!("Its lead has started")).title(place.name.clone()) };
+                let toast = if failed {
+                    Toast::failed(kit::said(&start.error)).title(if worker { t!("No agent in {name}", name = place.name) } else { t!("No lead in {name}", name = place.name) })
+                } else {
+                    Toast::said(if worker { t!("The agent has started") } else { t!("Its lead has started") }).title(place.name.clone())
+                };
                 let toast = toast.action(if failed { t!("Show") } else { t!("Open") }, move |window, cx| {
                     let _ = me.update(cx, |this, cx| if failed { this.open_new_lead(window, cx) } else { this.show_lead(id.clone(), key.clone(), run.clone(), cx) });
                 });
                 window.toast(toast, cx);
             }
         }
-        list.iter().any(is_busy)
+        if list.iter().any(|s| is_busy(s) && s.state() != ProjectStartState::Waiting) { Some(LOOK_AGAIN) } else { list.iter().any(is_busy).then_some(LOOK_LATER) }
     }
 
     fn new_box_is_empty(&self, cx: &App) -> bool {
@@ -541,6 +564,40 @@ impl Shell {
         self.starts.values().flat_map(|s| &s.list).any(is_busy)
     }
 
+    /// Cancels a waiting start and puts its message back in the box it came from. Its run stays, with the files.
+    fn edit_waiting(&mut self, host: &str, start: &ProjectStart, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = self.hosts.iter().find(|s| s.host.id() == host).map(|s| s.host.clone()) else { return };
+        let call = host.api().end_project_start(EndProjectStartRequest { id: start.id.clone(), keep_run: true, ..Default::default() });
+        let start = start.clone();
+        kit::act(call, window, cx, move |this, _, window, cx| {
+            let (Some(lead), Some(place)) = (start.lead.clone(), start.place.clone()) else { return };
+            let worker = lead.role() == AgentRole::Worker;
+            let key = if worker { format!("add:{}", start.run_id) } else { NEW_LEAD.to_owned() };
+            let input = this.composer(&key, crate::new_lead::ask(), window, cx);
+            this.put_message(&key, &input, message_of(&lead), window, cx);
+            let draft = if worker { &mut this.picker.worker } else { &mut this.picker.draft };
+            (draft.kind, draft.model, draft.effort, draft.account) = (lead.kind, lead.model, lead.effort, lead.account);
+            if !worker {
+                this.edited = Some((host.id().to_owned(), start.run_id.clone()));
+                this.nav.host = Some(host.id().to_owned());
+                this.nav.project = Some(if lead.group.is_empty() { format!("{}:{}", host.id(), place.path) } else { format!("{}:group:{}", host.id(), lead.group) });
+                this.whereto.pick = None;
+                this.whereto.open = false;
+            }
+            this.follow_starts(host, window, cx);
+        });
+    }
+
+    /// Puts a start's message into a box, over what was typed since; one put back before is not put back twice.
+    fn put_message(&mut self, key: &str, input: &Entity<TextareaState>, message: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let typed = input.read(cx).value().trim().to_owned();
+        if typed.is_empty() {
+            self.fill_box(key, input, message, window, cx);
+        } else if !typed.contains(split_attachments(message).1.trim()) {
+            self.fill_box(key, input, &format!("{message}\n\n{typed}"), window, cx);
+        }
+    }
+
     /// Puts a failed start back in the page, to be changed and tried again.
     fn edit_start(&mut self, host: &str, start: &ProjectStart, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(lead), Some(mut place)) = (start.lead.clone(), start.place.clone()) else { return };
@@ -549,13 +606,7 @@ impl Shell {
             place.name = place.shown_path.clone();
         }
         let input = self.composer(NEW_LEAD, crate::new_lead::ask(), window, cx);
-        // What was typed since stays, under it; a message put back before is not put back twice.
-        let typed = input.read(cx).value().trim().to_owned();
-        if typed.is_empty() {
-            self.fill_box(NEW_LEAD, &input, &lead.task, window, cx);
-        } else if !typed.contains(split_attachments(&lead.task).1.trim()) {
-            self.fill_box(NEW_LEAD, &input, &format!("{}\n\n{typed}", lead.task), window, cx);
-        }
+        self.put_message(NEW_LEAD, &input, message_of(&lead), window, cx);
         let draft = &mut self.picker.draft;
         (draft.kind, draft.model, draft.effort, draft.account) = (lead.kind, lead.model, lead.effort, lead.account);
         self.nav.host = Some(host.to_owned());
@@ -570,23 +621,39 @@ impl Shell {
         kit::act(call, window, cx, move |this, _, window, cx| this.follow_starts(host, window, cx));
     }
 
-    /// The starts under way and those that failed, over the page of a new lead.
-    pub(crate) fn render_starts(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// The starts under way and those that failed, over the page of a new lead, or of one more agent of `run`.
+    pub(crate) fn render_starts(&self, run: Option<&str>, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let rail = Rail::of(cx);
         let again = self.whereto.pick.as_ref().and_then(|p| p.run.as_deref());
         let mut out = Vec::new();
         for (host, starts) in &self.starts {
-            for start in starts.list.iter().filter(|s| s.state() != ProjectStartState::Done && Some(s.run_id.as_str()) != again) {
+            let here = |s: &&ProjectStart| match run {
+                Some(run) => is_worker(s) && s.run_id == run,
+                None => !is_worker(s) && Some(s.run_id.as_str()) != again,
+            };
+            for start in starts.list.iter().filter(|s| s.state() != ProjectStartState::Done).filter(here) {
                 let place = start.place.clone().unwrap_or_default();
                 let busy = is_busy(start);
+                let waiting = start.state() == ProjectStartState::Waiting;
+                let lead = start.lead.as_ref().is_some_and(|l| l.role() == AgentRole::Root && !l.plain);
                 let what = match (start.state(), place.kind()) {
+                    (ProjectStartState::Waiting, _) if lead => t!("Waiting to start the lead in {name}", name = place.name),
+                    (ProjectStartState::Waiting, _) => t!("Waiting to start an agent in {name}", name = place.name),
+                    (ProjectStartState::Failed, _) if !lead => t!("No agent in {name}", name = place.name),
                     (ProjectStartState::Failed, _) => t!("No lead in {name}", name = place.name),
                     (ProjectStartState::Preparing, PlaceKind::Remote) => t!("Cloning {name}", name = title_of(&place)),
                     _ => t!("Starting a lead in {name}", name = place.name),
                 };
-                let message = start.lead.as_ref().map(|l| split_attachments(&l.task).1).unwrap_or_default();
+                let message = start.lead.as_ref().map(|l| split_attachments(message_of(l)).1).unwrap_or_default();
                 let message = message.lines().next().unwrap_or_default().to_owned();
-                let said = if busy { start.detail.clone() } else { kit::said(&start.error) };
+                let (said, numbers) = match &start.wait {
+                    Some(wait) if waiting => {
+                        let (why, numbers) = wait_words(wait);
+                        let then = if lead { t!("The lead starts by itself once there is room.") } else { t!("The agent starts by itself once there is room.") };
+                        (format!("{why} {then}"), numbers)
+                    }
+                    _ => (if busy { start.detail.clone() } else { kit::said(&start.error) }, String::new()),
+                };
                 let share = (start.percent.clamp(0, 100) as f32) / 100.;
                 let cloning = busy && place.kind() == PlaceKind::Remote;
                 let (of, id, whole) = (host.clone(), start.id.clone(), start.clone());
@@ -595,9 +662,10 @@ impl Shell {
                     let of = of.clone();
                     end.on_click(cx.listener(move |this, _, window, cx| this.end_start(&of, &id, window, cx)))
                 };
-                let edit = (!busy).then(|| {
-                    kit::button(SharedString::from(format!("edit-{}", start.id)), t!("Edit and try again"), None, cx)
-                        .on_click(cx.listener(move |this, _, window, cx| this.edit_start(&of, &whole, window, cx)))
+                let edit = (!busy || waiting).then(|| {
+                    let label = if waiting { t!("Edit") } else { t!("Edit and try again") };
+                    kit::button(SharedString::from(format!("edit-{}", start.id)), label, None, cx)
+                        .on_click(cx.listener(move |this, _, window, cx| if waiting { this.edit_waiting(&of, &whole, window, cx) } else { this.edit_start(&of, &whole, window, cx) }))
                 });
                 out.push(
                     v_flex()
@@ -619,6 +687,7 @@ impl Shell {
                                         .min_w_0()
                                         .child(one_line(what, 15., 650.))
                                         .when(!said.is_empty(), |el| el.child(div().text_size(px(13.5)).text_color(if busy { rail.muted } else { rail.needtx }).child(said)))
+                                        .when(!numbers.is_empty(), |el| el.child(div().text_size(px(13.5)).text_color(rail.muted).child(numbers)))
                                         .when(!message.is_empty(), |el| el.child(one_line(message, 13.5, 450.).text_color(rail.muted))),
                                 )
                                 .when(cloning, |el| el.child(div().flex_none().text_size(px(14.)).font_weight(FontWeight(650.)).child(format!("{}%", start.percent))))

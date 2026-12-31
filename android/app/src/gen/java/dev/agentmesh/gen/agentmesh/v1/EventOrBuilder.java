@@ -652,5 +652,16 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.AgentStepChanged getAgentStepChanged();
 
+  /**
+   * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+   * @return Whether the agentWaitsChanged field is set.
+   */
+  boolean hasAgentWaitsChanged();
+  /**
+   * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+   * @return The agentWaitsChanged.
+   */
+  dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged getAgentWaitsChanged();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }

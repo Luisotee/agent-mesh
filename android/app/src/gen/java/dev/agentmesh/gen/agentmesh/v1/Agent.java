@@ -5029,6 +5029,73 @@ public  final class Agent extends
     bitField0_ = (bitField0_ & ~0x00000100);
   }
 
+  public static final int WAITS_FIELD_NUMBER = 80;
+  private dev.agentmesh.gen.agentmesh.v1.StartWait waits_;
+  /**
+   * <pre>
+   * A stopped agent that was asked to start again and waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+   */
+  @java.lang.Override
+  public boolean hasWaits() {
+    return ((bitField0_ & 0x00000200) != 0);
+  }
+  /**
+   * <pre>
+   * A stopped agent that was asked to start again and waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.StartWait getWaits() {
+    return waits_ == null ? dev.agentmesh.gen.agentmesh.v1.StartWait.getDefaultInstance() : waits_;
+  }
+  /**
+   * <pre>
+   * A stopped agent that was asked to start again and waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+   */
+  private void setWaits(dev.agentmesh.gen.agentmesh.v1.StartWait value) {
+    java.util.Objects.requireNonNull(value);
+    waits_ = value;
+    bitField0_ |= 0x00000200;
+  }
+  /**
+   * <pre>
+   * A stopped agent that was asked to start again and waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeWaits(dev.agentmesh.gen.agentmesh.v1.StartWait value) {
+    java.util.Objects.requireNonNull(value);
+    if (waits_ != null &&
+        waits_ != dev.agentmesh.gen.agentmesh.v1.StartWait.getDefaultInstance()) {
+      waits_ =
+        dev.agentmesh.gen.agentmesh.v1.StartWait.newBuilder(waits_).mergeFrom(value).buildPartial();
+    } else {
+      waits_ = value;
+    }
+    bitField0_ |= 0x00000200;
+  }
+  /**
+   * <pre>
+   * A stopped agent that was asked to start again and waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+   */
+  private void clearWaits() {
+    waits_ = null;
+    bitField0_ = (bitField0_ & ~0x00000200);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -10249,6 +10316,77 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A stopped agent that was asked to start again and waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+     */
+    @java.lang.Override
+    public boolean hasWaits() {
+      return instance.hasWaits();
+    }
+    /**
+     * <pre>
+     * A stopped agent that was asked to start again and waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.StartWait getWaits() {
+      return instance.getWaits();
+    }
+    /**
+     * <pre>
+     * A stopped agent that was asked to start again and waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+     */
+    public Builder setWaits(dev.agentmesh.gen.agentmesh.v1.StartWait value) {
+      copyOnWrite();
+      instance.setWaits(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * A stopped agent that was asked to start again and waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+     */
+    public Builder setWaits(
+        dev.agentmesh.gen.agentmesh.v1.StartWait.Builder builderForValue) {
+      copyOnWrite();
+      instance.setWaits(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * A stopped agent that was asked to start again and waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+     */
+    public Builder mergeWaits(dev.agentmesh.gen.agentmesh.v1.StartWait value) {
+      copyOnWrite();
+      instance.mergeWaits(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A stopped agent that was asked to start again and waits for room.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait waits = 80 [json_name = "waits"];</code>
+     */
+    public Builder clearWaits() {  copyOnWrite();
+      instance.clearWaits();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -10344,9 +10482,10 @@ public  final class Agent extends
             "step_",
             "localPassed_",
             "personAt_",
+            "waits_",
           };
           java.lang.String info =
-              "\u0000N\u0000\u0001\u0001ON\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000O\u0000\u0001\u0001PO\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -10355,7 +10494,7 @@ public  final class Agent extends
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a>\u0208?\u0004@\u0208A\u0208B\u0208C\u0208" +
               "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021aJ\u1009\u0006K\u1007\u0007L\u0208M\fN\u0208" +
-              "O\u1009\b";
+              "O\u1009\bP\u1009\t";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

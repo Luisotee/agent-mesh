@@ -254,4 +254,23 @@ public interface SpawnAgentResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getHeldTaskBytes();
+
+  /**
+   * <pre>
+   * Set instead of `agent` when the start waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+   * @return Whether the start field is set.
+   */
+  boolean hasStart();
+  /**
+   * <pre>
+   * Set instead of `agent` when the start waits for room.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProjectStart start = 14 [json_name = "start"];</code>
+   * @return The start.
+   */
+  dev.agentmesh.gen.agentmesh.v1.ProjectStart getStart();
 }

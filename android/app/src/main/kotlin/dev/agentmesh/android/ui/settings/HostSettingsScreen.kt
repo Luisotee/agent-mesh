@@ -334,6 +334,7 @@ private fun UpdateRow(runtime: HostRuntime) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val daemon = state.daemon ?: return
     val scope = rememberCoroutineScope()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     var busy by remember { mutableStateOf(false) }
     var started by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
@@ -345,6 +346,12 @@ private fun UpdateRow(runtime: HostRuntime) {
                 note.ifEmpty { t("This host runs {version}.", "version" to daemon.version) },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                t("Release notes"),
+                Modifier.padding(top = 4.dp).clickable { uri.openUri(releaseUrl(daemon.latestVersion)) },
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
         OutlinedButton(enabled = !busy && !started, onClick = {

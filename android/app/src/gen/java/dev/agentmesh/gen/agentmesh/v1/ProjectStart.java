@@ -557,6 +557,73 @@ public  final class ProjectStart extends
     github_ = false;
   }
 
+  public static final int WAIT_FIELD_NUMBER = 12;
+  private dev.agentmesh.gen.agentmesh.v1.StartWait wait_;
+  /**
+   * <pre>
+   * What a WAITING start waits for, with its live numbers.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+   */
+  @java.lang.Override
+  public boolean hasWait() {
+    return ((bitField0_ & 0x00000008) != 0);
+  }
+  /**
+   * <pre>
+   * What a WAITING start waits for, with its live numbers.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.StartWait getWait() {
+    return wait_ == null ? dev.agentmesh.gen.agentmesh.v1.StartWait.getDefaultInstance() : wait_;
+  }
+  /**
+   * <pre>
+   * What a WAITING start waits for, with its live numbers.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+   */
+  private void setWait(dev.agentmesh.gen.agentmesh.v1.StartWait value) {
+    java.util.Objects.requireNonNull(value);
+    wait_ = value;
+    bitField0_ |= 0x00000008;
+  }
+  /**
+   * <pre>
+   * What a WAITING start waits for, with its live numbers.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeWait(dev.agentmesh.gen.agentmesh.v1.StartWait value) {
+    java.util.Objects.requireNonNull(value);
+    if (wait_ != null &&
+        wait_ != dev.agentmesh.gen.agentmesh.v1.StartWait.getDefaultInstance()) {
+      wait_ =
+        dev.agentmesh.gen.agentmesh.v1.StartWait.newBuilder(wait_).mergeFrom(value).buildPartial();
+    } else {
+      wait_ = value;
+    }
+    bitField0_ |= 0x00000008;
+  }
+  /**
+   * <pre>
+   * What a WAITING start waits for, with its live numbers.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+   */
+  private void clearWait() {
+    wait_ = null;
+    bitField0_ = (bitField0_ & ~0x00000008);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ProjectStart parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1211,6 +1278,77 @@ public  final class ProjectStart extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What a WAITING start waits for, with its live numbers.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+     */
+    @java.lang.Override
+    public boolean hasWait() {
+      return instance.hasWait();
+    }
+    /**
+     * <pre>
+     * What a WAITING start waits for, with its live numbers.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.StartWait getWait() {
+      return instance.getWait();
+    }
+    /**
+     * <pre>
+     * What a WAITING start waits for, with its live numbers.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+     */
+    public Builder setWait(dev.agentmesh.gen.agentmesh.v1.StartWait value) {
+      copyOnWrite();
+      instance.setWait(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * What a WAITING start waits for, with its live numbers.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+     */
+    public Builder setWait(
+        dev.agentmesh.gen.agentmesh.v1.StartWait.Builder builderForValue) {
+      copyOnWrite();
+      instance.setWait(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What a WAITING start waits for, with its live numbers.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+     */
+    public Builder mergeWait(dev.agentmesh.gen.agentmesh.v1.StartWait value) {
+      copyOnWrite();
+      instance.mergeWait(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What a WAITING start waits for, with its live numbers.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.StartWait wait = 12 [json_name = "wait"];</code>
+     */
+    public Builder clearWait() {  copyOnWrite();
+      instance.clearWait();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ProjectStart)
   }
   @java.lang.Override
@@ -1239,11 +1377,12 @@ public  final class ProjectStart extends
             "lead_",
             "createdAt_",
             "github_",
+            "wait_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u0208\u0002\u1009" +
-              "\u0000\u0003\f\u0004\u0004\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u1009\u0001" +
-              "\n\u1009\u0002\u000b\u0007";
+              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u1009\u0000\u0003" +
+              "\f\u0004\u0004\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u1009\u0001\n\u1009" +
+              "\u0002\u000b\u0007\f\u1009\u0003";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -1907,7 +1907,30 @@ const capFreedFor = time.Hour
 // the planning deny list when `plan`, else direct); a tier, model or effort moves it without changing phase.
 // A root may resume a stopped non-root worker from an earlier run into its own open run.
 func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.ResumeAgentRequest]) (*connect.Response[v1.ResumeAgentResponse], error) {
-	return d.resumeAgent(ctx, req, false)
+	res, err := d.resumeAgent(ctx, req, false)
+	actor, m := auth.ActorFrom(ctx), req.Msg
+	w := roomWait(err)
+	if w == nil || !m.Wait || m.Task != "" || actor.Class != v1.ActorClass_ACTOR_CLASS_DEVICE {
+		return res, err
+	}
+	// A person asked: the agent is resumed once there is room (start_wait.go).
+	found, ferr := d.findAgentCrossRun(d.store.Read(ctx), actor, m.Agent)
+	if ferr != nil {
+		return nil, err
+	}
+	out := &v1.ResumeAgentResponse{}
+	if _, werr := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceResumeAgentProcedure, out, func(tx *store.Tx) error {
+		a, gerr := tx.GetAgent(found.Id)
+		if gerr != nil {
+			return gerr
+		}
+		out.Agent = a
+		return d.waitForRoomTx(tx, a, w, actor)
+	}); werr != nil {
+		return nil, werr
+	}
+	d.personWaits.Store(true)
+	return connect.NewResponse(out), nil
 }
 
 func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.ResumeAgentRequest], followUp bool) (*connect.Response[v1.ResumeAgentResponse], error) {
@@ -2342,10 +2365,17 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			if err := d.mayLaunch(tx.Reader, "resuming "+created.Name, created.Id, capShared(ctx)...); err != nil {
 				return err
 			}
+			waited := created.Waits != nil
+			created.Waits = nil
 			rv, err := d.reviveAs(tx, created, spec)
 			if err != nil {
 				d.rt.guard.release(created.Id)
 				return err
+			}
+			if waited {
+				if err := setWaitsTx(tx, created, nil); err != nil {
+					return err
+				}
 			}
 			out.Reopen = rv
 			if was := a.Model; m.Model == "" && m.Tier == "" && rv.GetModel() != was {
@@ -2486,10 +2516,21 @@ func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen,
 	if err := d.mayLaunch(tx.Reader, "resuming "+a.Name, a.Id, spec.capShared...); err != nil {
 		return nil, err
 	}
+	waits := a.Waits
+	a.Waits = nil
 	rv, err := d.reviveAs(tx, a, spec)
 	if err != nil {
+		a.Waits = waits
 		d.rt.guard.release(a.Id) // the guard passed but nothing was requested
 		return rv, err
+	}
+	if waits != nil {
+		if err := setWaitsTx(tx, a, nil); err != nil {
+			return rv, err
+		}
+		if err := tx.PutAgent(a); err != nil {
+			return rv, err
+		}
 	}
 	d.bootRelease(a.Id) // a resume, by hand or by a message, ends the hold a machine restart put on its exit alert (restart.go)
 	return rv, d.takeBackTx(tx, a)

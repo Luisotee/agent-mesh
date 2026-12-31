@@ -368,6 +368,8 @@ message Agent {
   // paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
   // agent sends or says; unset when it knows of none.
   google.protobuf.Timestamp person_at = 79;
+  // A stopped agent that was asked to start again and waits for room.
+  StartWait waits = 80;
 }
 
 // The parts of a worker's task, in order.
@@ -624,6 +626,7 @@ message Event {
     RunNews run_news = 57;
     ReadMarked read_marked = 58;
     AgentStepChanged agent_step_changed = 59;
+    AgentWaitsChanged agent_waits_changed = 60;
   }
 }
 
@@ -639,6 +642,38 @@ message ReadMarked {
   repeated int64 notices = 2;
   // These were seen on a device, not read: they stay unread; a system notification of them is taken back.
   repeated int64 seen = 3;
+}
+
+// Why an agent is not started yet: the host has no room for it. It starts by itself once it has.
+message StartWait {
+  StartWaitKind kind = 1;
+  google.protobuf.Timestamp since = 2;
+  // PRESSURE: the share of the last minute stalled on memory, and the limit, in percent.
+  double pressure = 3;
+  double pressure_max = 4;
+  // MEMORY: memory plus swap left, and the floor, in MB.
+  int64 free_mb = 5;
+  int64 need_mb = 6;
+  // AGENTS: the agents running, and the cap.
+  int32 agents = 7;
+  int32 cap = 8;
+  // The host's own words for it (MODEL: what keeps the local model busy).
+  string text = 9;
+  // Who asked for the start: it runs as them.
+  Actor by = 10;
+}
+
+enum StartWaitKind {
+  START_WAIT_KIND_UNSPECIFIED = 0;
+  START_WAIT_KIND_PRESSURE = 1;
+  START_WAIT_KIND_MEMORY = 2;
+  START_WAIT_KIND_AGENTS = 3;
+  START_WAIT_KIND_MODEL = 4;
+}
+
+// An agent began to wait for room, what it waits for changed, or (unset) it waits no more.
+message AgentWaitsChanged {
+  StartWait waits = 1;
 }
 
 message AgentStepChanged {

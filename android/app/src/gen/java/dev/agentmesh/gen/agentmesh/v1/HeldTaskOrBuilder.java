@@ -269,4 +269,14 @@ public interface HeldTaskOrBuilder extends
    */
   com.google.protobuf.ByteString
       getWaitLocalBytes();
+
+  /**
+   * <pre>
+   * A spawn held for room on the host, not for a model: one such start at a time.
+   * </pre>
+   *
+   * <code>bool wait_room = 17 [json_name = "waitRoom"];</code>
+   * @return The waitRoom.
+   */
+  boolean getWaitRoom();
 }

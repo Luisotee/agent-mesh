@@ -44,6 +44,14 @@ public enum ProjectStartState
    * <code>PROJECT_START_STATE_FAILED = 4;</code>
    */
   PROJECT_START_STATE_FAILED(4),
+  /**
+   * <pre>
+   * The host has no room for the agent yet (`wait` says why). It starts by itself; EndProjectStart cancels.
+   * </pre>
+   *
+   * <code>PROJECT_START_STATE_WAITING = 5;</code>
+   */
+  PROJECT_START_STATE_WAITING(5),
   UNRECOGNIZED(-1),
   ;
 
@@ -80,6 +88,14 @@ public enum ProjectStartState
    * <code>PROJECT_START_STATE_FAILED = 4;</code>
    */
   public static final int PROJECT_START_STATE_FAILED_VALUE = 4;
+  /**
+   * <pre>
+   * The host has no room for the agent yet (`wait` says why). It starts by itself; EndProjectStart cancels.
+   * </pre>
+   *
+   * <code>PROJECT_START_STATE_WAITING = 5;</code>
+   */
+  public static final int PROJECT_START_STATE_WAITING_VALUE = 5;
 
 
   @java.lang.Override
@@ -107,6 +123,7 @@ public enum ProjectStartState
       case 2: return PROJECT_START_STATE_STARTING;
       case 3: return PROJECT_START_STATE_DONE;
       case 4: return PROJECT_START_STATE_FAILED;
+      case 5: return PROJECT_START_STATE_WAITING;
       default: return null;
     }
   }

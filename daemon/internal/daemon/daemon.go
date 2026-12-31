@@ -263,6 +263,9 @@ type Daemon struct {
 	archiveRetry  sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
 	places        placeCache    // what the search for a place to work found lately (places.go)
 	projectJobs   projectJobs   // the project starts at work in this process (project_start.go)
+	personWaits   atomic.Bool   // a start a person asked for waits for room (start_wait.go)
+	roomStarted   atomic.Int64  // when the last start that had waited for room ran, in unix nanos (start_wait.go)
+	modelTried    sync.Map      // start or agent id -> time.Time: when one waiting for a local model was last tried (start_wait.go)
 	schedDeferred sync.Map      // schedule id|fire key -> "cli/model": a cron slot waiting out a peak window, remembered so each tick only rechecks that one peak (schedules.go)
 	roomTold      sync.Map      // queued round's ask id -> its caller was told it still waits for room (review_queue.go)
 	heldSpawnTold sync.Map      // held spawn's task id -> its asker was told it waits past pace.patient.max_wait (held.go)

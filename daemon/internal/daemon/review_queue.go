@@ -155,6 +155,9 @@ func alreadyQueued(a *v1.Ask) error {
 // roomFor reports whether the host has room for a round's first reviewer, `shared` being the agents of it already
 // running. A failure that isn't room counts as room: the start reports it.
 func (d *Daemon) roomFor(r store.Reader, what string, shared []string) bool {
+	if d.personWaits.Load() {
+		return false // people go first (start_wait.go)
+	}
 	err := d.capGuard(r, what, "", shared...)
 	if err == nil {
 		err = d.checkMemoryGuard(r, what)
@@ -239,7 +242,10 @@ func (d *Daemon) reviewQueueLoop(ctx context.Context) {
 // startQueuedRounds takes the queued asks oldest first and starts those it can: the first round that must still wait
 // for room holds the rounds behind it, and a question that waits for a local engine holds that engine (ask_queue.go).
 func (d *Daemon) startQueuedRounds(ctx context.Context) {
-	d.startHeldSpawns(ctx) // held patient spawns, oldest first, before the queued asks (held.go)
+	if d.startWaiting(ctx) { // people's starts and stopped agents first (start_wait.go)
+		return
+	}
+	d.startHeldSpawns(ctx) // held spawns, oldest first, before the queued asks (held.go)
 	r := d.store.Read(ctx)
 	queued, err := r.QueuedAsks()
 	if err != nil {

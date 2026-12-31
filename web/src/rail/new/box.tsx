@@ -10,8 +10,8 @@ import { Attached } from '../parts/attached'
 import { IconButton } from '../parts/bits'
 import { t } from '@/lang'
 
-/** A file for a message whose agent is not there yet: it goes up when the agent starts. */
-export interface Tile { key: string; file: File; name: string; url: string }
+/** A file for a message whose agent is not there yet: it goes up when the agent starts, or is on the host already (`path`). */
+export interface Tile { key: string; file?: File; path?: string; name: string; url: string }
 
 export interface Box {
   text: string
@@ -68,7 +68,7 @@ export function MessageBox({ box, host, kind, label, placeholder, chips, send, o
         box.attach([...e.dataTransfer.files])
       }}
     >
-      <Attached files={box.files.map((f) => ({ ...f, size: f.file.size }))} onRemove={(key) => box.setFiles((cur) => cur.filter((x) => x.key !== key))} />
+      <Attached files={box.files.map((f) => ({ ...f, size: f.file?.size }))} onRemove={(key) => box.setFiles((cur) => cur.filter((x) => x.key !== key))} />
       <MarkdownField
         ref={field}
         aria-label={label}

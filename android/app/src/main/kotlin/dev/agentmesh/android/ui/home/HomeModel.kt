@@ -147,4 +147,6 @@ class HomeActions(
     val setup: (hostId: String, kind: String, step: SetupStepName) -> Unit = { _, _, _ -> },
     val pair: () -> Unit = {},
     val addHost: () -> Unit = {},
+    /** What's new: the release notes the app carries. */
+    val openNews: () -> Unit = {},
 )

@@ -951,6 +951,44 @@ public  final class HeldTask extends
 
   }
 
+  public static final int WAIT_ROOM_FIELD_NUMBER = 17;
+  private boolean waitRoom_;
+  /**
+   * <pre>
+   * A spawn held for room on the host, not for a model: one such start at a time.
+   * </pre>
+   *
+   * <code>bool wait_room = 17 [json_name = "waitRoom"];</code>
+   * @return The waitRoom.
+   */
+  @java.lang.Override
+  public boolean getWaitRoom() {
+    return waitRoom_;
+  }
+  /**
+   * <pre>
+   * A spawn held for room on the host, not for a model: one such start at a time.
+   * </pre>
+   *
+   * <code>bool wait_room = 17 [json_name = "waitRoom"];</code>
+   * @param value The waitRoom to set.
+   */
+  private void setWaitRoom(boolean value) {
+    
+    waitRoom_ = value;
+  }
+  /**
+   * <pre>
+   * A spawn held for room on the host, not for a model: one such start at a time.
+   * </pre>
+   *
+   * <code>bool wait_room = 17 [json_name = "waitRoom"];</code>
+   */
+  private void clearWaitRoom() {
+
+    waitRoom_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.HeldTask parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2001,6 +2039,46 @@ public  final class HeldTask extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A spawn held for room on the host, not for a model: one such start at a time.
+     * </pre>
+     *
+     * <code>bool wait_room = 17 [json_name = "waitRoom"];</code>
+     * @return The waitRoom.
+     */
+    @java.lang.Override
+    public boolean getWaitRoom() {
+      return instance.getWaitRoom();
+    }
+    /**
+     * <pre>
+     * A spawn held for room on the host, not for a model: one such start at a time.
+     * </pre>
+     *
+     * <code>bool wait_room = 17 [json_name = "waitRoom"];</code>
+     * @param value The waitRoom to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitRoom(boolean value) {
+      copyOnWrite();
+      instance.setWaitRoom(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A spawn held for room on the host, not for a model: one such start at a time.
+     * </pre>
+     *
+     * <code>bool wait_room = 17 [json_name = "waitRoom"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWaitRoom() {
+      copyOnWrite();
+      instance.clearWaitRoom();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HeldTask)
   }
   @java.lang.Override
@@ -2034,11 +2112,13 @@ public  final class HeldTask extends
             "spawnName_",
             "waitWhy_",
             "waitLocal_",
+            "waitRoom_",
           };
           java.lang.String info =
-              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u1009\u0000\u0007\u1009\u0001\b\u0208" +
-              "\t\u0007\n\u0208\u000b\u0208\f\u0007\r\n\u000e\u0208\u000f\u0208\u0010\u0208";
+              "\t\u0007\n\u0208\u000b\u0208\f\u0007\r\n\u000e\u0208\u000f\u0208\u0010\u0208\u0011" +
+              "\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -12,6 +12,7 @@ pub mod kit;
 mod knowledge;
 mod lead;
 mod memory;
+mod news;
 pub(crate) use lead::hand_over;
 mod plugins;
 mod project_settings;
@@ -52,6 +53,7 @@ pub enum Screen {
     Plugins,
     Recording,
     About,
+    News,
     ProjectSettings,
     PullRequests,
     Earlier,
@@ -63,7 +65,7 @@ pub enum Screen {
 impl Screen {
     /// The screens of the app, in the order the side pane lists them.
     pub const APP: [Self; 10] = [Self::Settings, Self::Accounts, Self::Hosts, Self::Services, Self::Knowledge, Self::Secrets, Self::Guidance, Self::Plugins, Self::Recording, Self::About];
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Settings,
         Self::Accounts,
         Self::Hosts,
@@ -74,6 +76,7 @@ impl Screen {
         Self::Plugins,
         Self::Recording,
         Self::About,
+        Self::News,
         Self::ProjectSettings,
         Self::PullRequests,
         Self::Earlier,
@@ -94,6 +97,7 @@ impl Screen {
             Self::Plugins => t!("Plugins"),
             Self::Recording => t!("Recording"),
             Self::About => t!("About"),
+            Self::News => t!("What's new"),
             Self::ProjectSettings => t!("Project settings"),
             Self::PullRequests => t!("Pull requests"),
             Self::Earlier => t!("Earlier runs"),
@@ -115,6 +119,7 @@ impl Screen {
             Self::Plugins => IconName::Puzzle,
             Self::Recording => IconName::AudioLines,
             Self::About => IconName::Info,
+            Self::News => IconName::Sparkles,
             Self::ProjectSettings => IconName::SlidersHorizontal,
             Self::PullRequests => IconName::GitPullRequest,
             Self::Earlier => IconName::Clock,
@@ -136,6 +141,7 @@ impl Screen {
             Self::Plugins => "screen-plugins",
             Self::Recording => "screen-recording",
             Self::About => "screen-about",
+            Self::News => "screen-news",
             Self::ProjectSettings => "screen-project-settings",
             Self::PullRequests => "screen-pull-requests",
             Self::Earlier => "screen-earlier",
@@ -162,6 +168,7 @@ impl Screen {
             Self::Plugins => cx.new(|cx| plugins::View::new(ctx, window, cx)).into(),
             Self::Recording => cx.new(|cx| recording::View::new(ctx, window, cx)).into(),
             Self::About => cx.new(|cx| about::View::new(ctx, window, cx)).into(),
+            Self::News => cx.new(|cx| news::View::new(ctx, window, cx)).into(),
             Self::ProjectSettings => cx.new(|cx| project_settings::View::new(ctx, window, cx)).into(),
             Self::PullRequests => cx.new(|cx| pull_requests::View::new(ctx, window, cx)).into(),
             Self::Earlier => cx.new(|cx| earlier::View::new(ctx, window, cx)).into(),

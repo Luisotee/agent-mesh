@@ -264,6 +264,10 @@ pub struct Shell {
     pub(crate) pictures: HashMap<String, Picture>,
     /// Why the last send from a box failed, by its draft's key.
     pub(crate) failed: HashMap<String, String>,
+    /// The boxes whose first message the host has not answered for yet, by their draft's key.
+    pub(crate) starting: HashSet<String>,
+    /// The host and run of a waiting start taken back into the New lead box: its files are in that run.
+    pub(crate) edited: Option<(String, String)>,
     /// The command palette while it was last open.
     pub(crate) palette: Option<Entity<CommandState>>,
     /// Narrows the list of all projects.
@@ -366,6 +370,8 @@ impl Shell {
             drop_to: None,
             pictures: HashMap::new(),
             failed: HashMap::new(),
+            starting: HashSet::new(),
+            edited: None,
             palette: None,
             filter,
             _filtered: filtered,

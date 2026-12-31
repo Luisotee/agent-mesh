@@ -186,8 +186,12 @@ if [[ "$apps" == 1 && "$stage_only" == 0 && -n "$android_secret" ]]; then
   command -v mesh >/dev/null || { echo "release.sh: --android-secret needs mesh on PATH" >&2; exit 1; }
 fi
 
-# A release has every text in every language it offers (docs/languages.md); a test build does not wait for them.
+# A release has its notes for the apps and every text in every language it offers (docs/languages.md, docs/releases.md);
+# a test build does not wait for them.
 if [[ "$no_sign" == 0 ]]; then
+  notes_file="$repo/daemon/share/notes/${version#v}.md"
+  [[ -f "$notes_file" ]] || { echo "release.sh: $notes_file is missing: write this release's notes, run scripts/notes.py, commit, then release" >&2; exit 1; }
+  python3 "$repo/scripts/notes.py" --check >&2 || { echo "release.sh: shared/notes/notes.json is out of date: run scripts/notes.py and commit, then release" >&2; exit 1; }
   python3 "$repo/scripts/lang.py" missing >&2 || { echo "release.sh: translations are missing: scripts/lang.py translate all, commit, then release" >&2; exit 1; }
 fi
 

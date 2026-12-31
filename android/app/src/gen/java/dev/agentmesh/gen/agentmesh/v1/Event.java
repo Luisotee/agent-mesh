@@ -80,6 +80,7 @@ public  final class Event extends
     RUN_NEWS(57),
     READ_MARKED(58),
     AGENT_STEP_CHANGED(59),
+    AGENT_WAITS_CHANGED(60),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -145,6 +146,7 @@ public  final class Event extends
         case 57: return RUN_NEWS;
         case 58: return READ_MARKED;
         case 59: return AGENT_STEP_CHANGED;
+        case 60: return AGENT_WAITS_CHANGED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -3009,6 +3011,56 @@ public  final class Event extends
    */
   private void clearAgentStepChanged() {
     if (payloadCase_ == 59) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int AGENT_WAITS_CHANGED_FIELD_NUMBER = 60;
+  /**
+   * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+   */
+  @java.lang.Override
+  public boolean hasAgentWaitsChanged() {
+    return payloadCase_ == 60;
+  }
+  /**
+   * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged getAgentWaitsChanged() {
+    if (payloadCase_ == 60) {
+       return (dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+   */
+  private void setAgentWaitsChanged(dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 60;
+  }
+  /**
+   * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+   */
+  private void mergeAgentWaitsChanged(dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 60 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged.newBuilder((dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 60;
+  }
+  /**
+   * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+   */
+  private void clearAgentWaitsChanged() {
+    if (payloadCase_ == 60) {
       payloadCase_ = 0;
       payload_ = null;
     }
@@ -5890,6 +5942,54 @@ public  final class Event extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+     */
+    @java.lang.Override
+    public boolean hasAgentWaitsChanged() {
+      return instance.hasAgentWaitsChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged getAgentWaitsChanged() {
+      return instance.getAgentWaitsChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+     */
+    public Builder setAgentWaitsChanged(dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged value) {
+      copyOnWrite();
+      instance.setAgentWaitsChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+     */
+    public Builder setAgentWaitsChanged(
+        dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAgentWaitsChanged(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+     */
+    public Builder mergeAgentWaitsChanged(dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged value) {
+      copyOnWrite();
+      instance.mergeAgentWaitsChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.AgentWaitsChanged agent_waits_changed = 60 [json_name = "agentWaitsChanged"];</code>
+     */
+    public Builder clearAgentWaitsChanged() {
+      copyOnWrite();
+      instance.clearAgentWaitsChanged();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Event)
   }
   @java.lang.Override
@@ -5966,16 +6066,17 @@ public  final class Event extends
             dev.agentmesh.gen.agentmesh.v1.RunNews.class,
             dev.agentmesh.gen.agentmesh.v1.ReadMarked.class,
             dev.agentmesh.gen.agentmesh.v1.AgentStepChanged.class,
+            dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged.class,
           };
           java.lang.String info =
-              "\u00009\u0001\u0001\u0001;9\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
+              "\u0000:\u0001\u0001\u0001<:\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0208\u0005\u0208\u0006\u1009\u0001\u0007\u0208\n<\u0000\u000b<\u0000" +
               "\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011<\u0000\u0012<\u0000" +
               "\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000\u0018<\u0000\u0019" +
               "<\u0000\u001a<\u0000\u001b<\u0000\u001c<\u0000\u001d<\u0000\u001e<\u0000\u001f<\u0000" +
               " <\u0000!<\u0000\"<\u0000#<\u0000$<\u0000%<\u0000&<\u0000\'<\u0000(<\u0000)<\u0000" +
               "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u00002<\u00003<\u0000" +
-              "4<\u00005<\u00006<\u00007<\u00008<\u00009<\u0000:<\u0000;<\u0000";
+              "4<\u00005<\u00006<\u00007<\u00008<\u00009<\u0000:<\u0000;<\u0000<<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

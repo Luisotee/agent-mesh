@@ -49,7 +49,7 @@ import dev.agentmesh.android.lang.t
  * here overrides the host's `app.theme` on this phone only.
  */
 @Composable
-fun DeviceSettingsScreen(onBack: () -> Unit, hosts: HostActions) {
+fun DeviceSettingsScreen(onBack: () -> Unit, hosts: HostActions, onNews: () -> Unit = {}) {
     val themes = LocalContainer.current.themes
     val choice by themes.choice.collectAsStateWithLifecycleCompat()
     Scaffold(topBar = {
@@ -66,7 +66,7 @@ fun DeviceSettingsScreen(onBack: () -> Unit, hosts: HostActions) {
             }
             SettingsGroup(t("Language")) { LanguageSettings() }
             HiddenProjects()
-            SettingsGroup(t("About")) { AboutRow(); PrivacyRow() }
+            SettingsGroup(t("About")) { AboutRow(); PageRow(Lucide.Sparkles, t("Release notes"), Modifier.testTag("release-notes"), onClick = onNews); PrivacyRow() }
         }
     }
 }

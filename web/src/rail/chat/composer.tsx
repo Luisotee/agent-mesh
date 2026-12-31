@@ -26,6 +26,7 @@ import { AgentChips, RunRules, useFit } from '../parts/chips'
 import { Action, IconButton } from '../parts/bits'
 import { Ring } from '../shell/limits'
 import { say, type Dropper } from './state'
+import { waitWords } from '../words'
 import { RewindWhat } from '@/gen/agentmesh/v1/chat_pb'
 import { t, tr } from '@/lang'
 
@@ -163,9 +164,11 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
   const mod = isMac ? 'Cmd' : 'Ctrl'
   const noImages = imagesUnsupported(agent.kind)
   const uploading = images.some((i) => !i.path)
+  // One that waits for room takes a message into its queue.
+  const waits = agent.waits && waitWords(agent.waits)
   const why = readOnly
     ? t('This device is read-only: it can read the conversation, not type into the agent.')
-    : gone
+    : gone && !waits
       ? replacedBy ? t('{name} leads its run now.', { name: replacedBy.name }) : t('The agent has stopped: resume it to go on where it was.')
       : ''
   /** Stores each file on the host (so an agent on another machine can read it), with a thumbnail of an image kept here. */
@@ -426,6 +429,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
           {!readOnly && !replacedBy && stopped(agent) && <Action disabled={busy} onClick={() => { setBusy(true); void resume(app, host.info.id, agent).finally(() => setBusy(false)) }}>{t('Resume')}</Action>}
         </div>
       )}
+      {!why && waits && <p role="status" className="text-sm text-muted-foreground">{t('Waiting for room to start it again. {why} {numbers}', { why: waits[0], numbers: waits[1] }).trimEnd()}</p>}
       {unstopped && <p role="alert" className="text-sm text-needtx">{unstopped}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{t('Not sent: {error}', { error })}</p>}
     </form>

@@ -93,6 +93,7 @@ import dev.agentmesh.android.derive.cliChoices
 import dev.agentmesh.android.derive.LeadItem
 import dev.agentmesh.android.derive.endedWords
 import dev.agentmesh.android.derive.Mode
+import dev.agentmesh.android.derive.Notes
 import dev.agentmesh.android.derive.Pace
 import dev.agentmesh.android.derive.LeadMark
 import dev.agentmesh.android.derive.ProjectTab
@@ -159,6 +160,9 @@ fun HomeScreen(model: HomeModel, a: HomeActions, modifier: Modifier = Modifier, 
     val lights = remember { LeadLightsState(tabScroll) }
     val folds by container.prefs.folds.collectAsStateWithLifecycleCompat()
     val hosts by container.hosts.hosts.collectAsStateWithLifecycleCompat()
+    val context = LocalContext.current
+    val notesCycle by container.prefs.notes.collectAsStateWithLifecycleCompat()
+    val releaseNotes = remember { Notes.releases(context) }
     val daemons = remember(hosts) { hosts.associate { it.id to it.daemonId } }
     fun go(i: Int) { lights.clear(); scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i) } }
     BackHandler(enabled = pager.currentPage > 0) { go(0) }
@@ -178,6 +182,7 @@ fun HomeScreen(model: HomeModel, a: HomeActions, modifier: Modifier = Modifier, 
                 EmptyHosts(Modifier.weight(1f), container.hosts.recoveredFrom != null, a.addHost, a.pair)
                 return@Column
             }
+            if (notesCycle?.let { Notes.button(releaseNotes, it) } == true) WhatsNewRow(a.openNews)
             CompositionLocalProvider(LocalLeadLights provides lights) {
                 Box(Modifier.weight(1f)) {
                     Column {
@@ -195,6 +200,22 @@ fun HomeScreen(model: HomeModel, a: HomeActions, modifier: Modifier = Modifier, 
     }
     if (showLimits) LimitsSheet(model, limits) { showLimits = false }
     asking?.let { (host, action) -> runtimes[host]?.let { AgentActionDialog(it, action) { asking = null } } ?: run { asking = null } }
+}
+
+/** "What's new": what changed since the version last used on this phone, for a look before it goes (opened, or after three days). */
+@Composable
+private fun WhatsNewRow(onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp).testTag("whats-new"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Lucide.Sparkles, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) {
+            Text(t("What's new"), style = MaterialTheme.typography.titleMedium)
+            Text(t("What changed since the version you used last."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Lucide.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
@@ -465,7 +486,7 @@ private fun StartRow(s: ProjectStart, host: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp).background(rail.agent, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(if (failed) Lucide.X else Lucide.FolderPlus, null, Modifier.size(20.dp), tint = if (failed) MaterialTheme.colorScheme.error else rail.drawn)
+            Icon(if (failed) Lucide.X else if (s.state == ProjectStartState.PROJECT_START_STATE_WAITING) Lucide.Hourglass else Lucide.FolderPlus, null, Modifier.size(20.dp), tint = if (failed) MaterialTheme.colorScheme.error else rail.drawn)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(if (host.isEmpty()) s.place.name else t("{project} on {host}", "project" to s.place.name, "host" to host), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

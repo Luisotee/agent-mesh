@@ -1,11 +1,13 @@
 package daemon
 
-// The host's limits on what it launches (design §17): a cap on live agent processes, and a memory floor. Both
-// refuse with ResourceExhausted, never queue: the caller (the root, a person) decides what to retire or wait for.
+// The host's limits on what it launches (design §17): a cap on live agent processes, a memory floor and a limit on
+// memory pressure. Each refuses with ResourceExhausted and a `roomErr`, which says the refusal passes by itself: a
+// start that may wait for room is kept and run later (start_wait.go).
 
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"slices"
 	"strconv"
@@ -73,6 +75,18 @@ func (g *guard) seed(agentID string, startedAt, now time.Time) {
 
 func exhausted(format string, args ...any) error {
 	return connect.NewError(connect.CodeResourceExhausted, fmt.Errorf(format, args...))
+}
+
+// roomErr is a refusal that passes by itself: the host has no room for the agent yet. wait says what is short.
+type roomErr struct {
+	wait *v1.StartWait
+	text string
+}
+
+func (e *roomErr) Error() string { return e.text }
+
+func noRoom(code connect.Code, wait *v1.StartWait, format string, args ...any) error {
+	return connect.NewError(code, &roomErr{wait: wait, text: fmt.Sprintf(format, args...)})
 }
 
 // hasProcess reports whether an agent counts against the host's cap: its process runs, is starting, or a reopen
@@ -148,8 +162,10 @@ func (d *Daemon) capGuard(r store.Reader, what, except string, shared ...string)
 		return err
 	}
 	if n >= c.Agents {
-		return exhausted("not starting %s: %d agents run on this host, at the limit (caps.agents %d%s). Retire agents "+
-			"that have reported, or set the cap (`mesh set --key caps.agents --value <n>`; 0 is no cap)",
+		return noRoom(connect.CodeResourceExhausted, &v1.StartWait{Kind: v1.StartWaitKind_START_WAIT_KIND_AGENTS,
+			Agents: int32(n), Cap: int32(c.Agents)}, //nolint:gosec // G115: counts of agents
+			"not starting %s: %d agents run on this host, at the limit (caps.agents %d%s). Retire agents "+
+				"that have reported, or set the cap (`mesh set --key caps.agents --value <n>`; 0 is no cap)",
 			what, n, c.Agents, c.autoNote(c.AgentsAuto))
 	}
 	return nil
@@ -251,9 +267,10 @@ func (d *Daemon) checkMemory(r store.Reader, what, agentID string, reserve bool)
 	}
 	if limit := pmax.(float64); limit > 0 {
 		if p, ok := d.memoryPressure(); ok && p > limit {
-			return exhausted("not starting %s: memory pressure is high (/proc/pressure/memory full avg60 %.1f%%, over "+
-				"memory_pressure_max %.0f): the machine is thrashing. It clears by itself as the pressure drops (avg60 "+
-				"decays over a minute or two), so try again later; retiring agents that have reported helps", what, p, limit)
+			return noRoom(connect.CodeResourceExhausted, &v1.StartWait{Kind: v1.StartWaitKind_START_WAIT_KIND_PRESSURE,
+				Pressure: math.Ceil(p), PressureMax: limit},
+				"not starting %s: this computer is short of memory (memory pressure %.0f%%, limit %.0f%%, "+
+					"memory_pressure_max). Try again once it eases; retiring agents that have reported helps", what, math.Ceil(p), limit)
 		}
 	}
 	floorV, err := d.Setting(r, "min_free_mb")
@@ -290,9 +307,11 @@ func (d *Daemon) checkMemory(r store.Reader, what, agentID string, reserve bool)
 		if held > 0 {
 			starting = fmt.Sprintf(", %d agent(s) still starting", held)
 		}
-		return exhausted("not starting %s: %d MB of memory and swap left%s, under the %d MB floor (min_free_mb). Retire "+
-			"agents that have reported and stop leftover dev servers, then try again, or lower `min_free_mb` (0 turns the "+
-			"guard off)", what, max(free, 0), starting, floor)
+		return noRoom(connect.CodeResourceExhausted, &v1.StartWait{Kind: v1.StartWaitKind_START_WAIT_KIND_MEMORY,
+			FreeMb: max(free, 0) / 100 * 100, NeedMb: floor},
+			"not starting %s: %d MB of memory and swap left%s, under the %d MB floor (min_free_mb). Retire "+
+				"agents that have reported and stop leftover dev servers, then try again, or lower `min_free_mb` (0 turns the "+
+				"guard off)", what, max(free, 0), starting, floor)
 	}
 	if reserve {
 		g.reserved[agentID] = now
