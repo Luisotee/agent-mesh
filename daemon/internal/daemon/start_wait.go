@@ -228,6 +228,7 @@ func (d *Daemon) failStart(ctx context.Context, s *v1.ProjectStart, why error) {
 		again += " with `--path " + s.Place.Path + "`: its folder is there already"
 	}
 	d.tellStarter(ctx, s, "it failed: "+s.Error+". `mesh end-project-start --id "+s.Id+"` clears it; "+again)
+	d.tellProjectLeft(ctx, s)
 }
 
 // runWaitingStart runs a waiting start there is room for, holding its job so a cancel can't cross it.

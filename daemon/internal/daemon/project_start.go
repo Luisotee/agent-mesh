@@ -580,7 +580,7 @@ func (d *Daemon) EndProjectStart(ctx context.Context, req *connect.Request[v1.En
 
 // settleStarts settles the starts the last daemon died in, and forgets old ones.
 func (d *Daemon) settleStarts(ctx context.Context) {
-	var ran []*v1.ProjectStart // their leads ran before anyone was told
+	var ran, failed []*v1.ProjectStart // of ran, the leads ran before anyone was told
 	err := d.store.Write(ctx, meshdActor, "", func(t *store.Tx) error {
 		all, err := t.ListProjectStarts()
 		if err != nil {
@@ -613,6 +613,7 @@ func (d *Daemon) settleStarts(ctx context.Context) {
 					ran = append(ran, s)
 				} else {
 					s.State, s.Error = v1.ProjectStartState_PROJECT_START_STATE_FAILED, "agent-mesh was stopped meanwhile: start it again"
+					failed = append(failed, s)
 				}
 				err = t.PutProjectStart(s)
 			}
@@ -628,5 +629,8 @@ func (d *Daemon) settleStarts(ctx context.Context) {
 	}
 	for _, s := range ran {
 		d.tellProjectStart(auth.WithActor(ctx, meshdActor), s)
+	}
+	for _, s := range failed {
+		d.tellProjectLeft(ctx, s)
 	}
 }
