@@ -429,6 +429,9 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			out = append(out, line)
 		}
 	}
+	if me != nil {
+		out = append(out, promiseBriefLines(r, me, d.now())...)
+	}
 	if c, err := d.capacity(r); err == nil {
 		out = append(out, "host: "+c.Line())
 	}
@@ -487,6 +490,49 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		}
 	}
 	return strings.Join(out, "\n"), nil
+}
+
+// promiseBriefLines lists the caller's open promises in both directions: what it waits on, and what it owes.
+// A waiter on an overdue promise gets NOW, with when word is due and when the last news came. Times are the
+// host's local time, texts are quoted under their authors, and a `then` is repeated only to the waiter that
+// wrote it itself.
+func promiseBriefLines(r store.Reader, me *v1.Agent, now time.Time) []string {
+	ps, err := r.OpenPromisesFor(me.Id)
+	if err != nil || len(ps) == 0 {
+		return nil
+	}
+	var out []string
+	for _, p := range ps {
+		if p.WaiterId == me.Id {
+			due := "no due time"
+			overdue := false
+			if p.By != nil {
+				due = "due " + p.By.AsTime().Local().Format(time.RFC3339)
+				overdue = now.After(p.By.AsTime())
+			}
+			line := fmt.Sprintf("waiting on %s: %s (%s, promise %s)", p.PromiserName, promiseQuoted(p.BodyBy, p.Body, 200), due, p.Id)
+			if p.LastNewsAt != nil {
+				line += fmt.Sprintf("; last news %s ago", ago(now.Sub(p.LastNewsAt.AsTime())))
+				if p.LastNews != "" {
+					line += ": " + promiseQuoted(p.LastNewsBy, p.LastNews, 200)
+				}
+			}
+			if s := promiseThenForReader(p, me.Id); s != "" {
+				line += "; " + s
+			}
+			if overdue {
+				line = "NOW: " + line
+			}
+			out = append(out, line)
+		} else {
+			due := "no due time"
+			if p.By != nil {
+				due = "due " + p.By.AsTime().Local().Format(time.RFC3339)
+			}
+			out = append(out, fmt.Sprintf("you owe %s word: %s (%s, promise %s; `mesh promise-update --id %s --body …`)", p.WaiterName, promiseQuoted(p.BodyBy, p.Body, 200), due, p.Id, p.Id))
+		}
+	}
+	return out
 }
 
 func orDash(s string) string {

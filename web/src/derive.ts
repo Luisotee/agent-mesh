@@ -108,6 +108,15 @@ export function waitSentence(w: AgentWait, who = w.from): string {
       return t('Continuing')
     case AgentWaitKind.NO_REPORT:
       return t('No report yet')
+    case AgentWaitKind.PROMISE: {
+      const end = w.until ? new Date(Number(w.until.seconds) * 1000) : undefined
+      const time = end?.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })
+      const due = !end || !time ? '' : end.getTime() > Date.now() ? t('due {time}', { time }) : t('overdue, due {time}', { time })
+      const whoName = who || t('another agent')
+      return w.detail
+        ? due ? t('Waiting on {who}: {detail}, {due}', { who: whoName, detail: cut(w.detail), due }) : t('Waiting on {who}: {detail}', { who: whoName, detail: cut(w.detail) })
+        : due ? t('Waiting on {who}, {due}', { who: whoName, due }) : t('Waiting on {who}', { who: whoName })
+    }
     default:
       return !w.from || w.from === 'user' ? t('Idle, waiting for you') : t('Idle, waiting for a task from {from}', { from: who })
   }

@@ -60,6 +60,9 @@ func (t *Tx) DeleteRun(runID string) ([]string, error) {
 			return nil, err
 		}
 	}
+	if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM promises WHERE promiser_run_id = ? OR waiter_run_id = ?`, runID, runID); err != nil {
+		return nil, err
+	}
 	if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM meta WHERE key IN ('title.' || ?1, 'retitle.' || ?1)`, runID); err != nil {
 		return nil, err
 	}

@@ -50,6 +50,7 @@ type waitReader struct {
 	done     map[string]*v1.AgentWait // by agent; nil while it is being worked out
 	asks     map[string]*v1.AgentWait // by caller: a collected ask still open, or one in the queue
 	auto     string                   // `limits.auto`, once read
+	promises []*v1.Promise            // open promises, read once; nil until loaded
 }
 
 func (d *Daemon) newWaitReader(ctx context.Context, r store.Reader) *waitReader {
@@ -114,6 +115,9 @@ func (w *waitReader) work(a *v1.Agent) *v1.AgentWait {
 	}
 	if asked := w.asked(a); asked != nil {
 		return asked
+	}
+	if p := w.promise(a); p != nil {
+		return p
 	}
 	if held, err := w.r.HeldTasks(a.RunId); err == nil {
 		for _, h := range held {
@@ -363,6 +367,22 @@ func (w *waitReader) asked(a *v1.Agent) *v1.AgentWait {
 			out.From, out.FromId = to.Name, to.Id
 		}
 		return out
+	}
+	return nil
+}
+
+// promise is the wait on promised word: an open promise where this agent waits. The detail is the
+// condition alone; when word is due goes as `until`, a time, and each app writes it in its own local
+// time and language. Last news likewise travels as a time on the promise itself (the overview).
+func (w *waitReader) promise(a *v1.Agent) *v1.AgentWait {
+	if w.promises == nil {
+		w.promises, _ = w.r.OpenPromises()
+	}
+	for _, p := range w.promises {
+		if p.WaiterId != a.Id {
+			continue
+		}
+		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_PROMISE, Detail: firstLineOf(p.Body, 140), From: p.PromiserName, FromId: p.PromiserId, Until: p.By}
 	}
 	return nil
 }

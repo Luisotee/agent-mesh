@@ -151,6 +151,15 @@ func (d *Daemon) runPending(r store.Reader, run *v1.Run) (busy, waiting bool) {
 			return true, false
 		}
 	}
+	if ps, err := r.OpenPromises(); err != nil {
+		return true, false
+	} else {
+		for _, p := range ps {
+			if p.WaiterRunId == run.Id || p.PromiserRunId == run.Id {
+				return true, false // word is owed or waited on in this run: not forgotten
+			}
+		}
+	}
 	asked, err := r.Waiting(userRecipient)
 	if err != nil {
 		return true, false

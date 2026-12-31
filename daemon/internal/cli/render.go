@@ -74,6 +74,9 @@ var renderers = map[string]struct {
 	"asks":                 {func() proto.Message { return &v1.ListAsksResponse{} }, renderAsks},
 	"overview":             {func() proto.Message { return &v1.GetRunOverviewResponse{} }, renderOverview},
 	"backlog":              {func() proto.Message { return &v1.ListBacklogResponse{} }, renderBacklog},
+	"promises":             {func() proto.Message { return &v1.ListPromisesResponse{} }, renderPromises},
+	"promise":              {func() proto.Message { return &v1.AddPromiseResponse{} }, renderPromiseOne},
+	"promise-update":       {func() proto.Message { return &v1.UpdatePromiseResponse{} }, renderPromiseOne},
 	"retire":               {func() proto.Message { return &v1.RetireAgentResponse{} }, renderRetire},
 	"stop-run":             {func() proto.Message { return &v1.StopRunResponse{} }, renderStopRun},
 	"schedule-add":         {func() proto.Message { return &v1.CreateScheduleResponse{} }, renderScheduleOne},
@@ -1375,6 +1378,81 @@ func renderBacklog(m proto.Message, w io.Writer) {
 			fmt.Fprintln(w, "    the user asked to start it")
 		}
 	}
+}
+
+// renderPromises prints promised word in both directions, one block per promise: who waits on whom, when
+// word is due (the host's local time), the condition quoted under its author's name, and the last news.
+func renderPromises(m proto.Message, w io.Writer) {
+	ps := m.(*v1.ListPromisesResponse).Promises
+	if len(ps) == 0 {
+		fmt.Fprintln(w, "no promises")
+		return
+	}
+	for _, p := range ps {
+		renderPromise(w, p)
+	}
+}
+
+func renderPromiseOne(m proto.Message, w io.Writer) {
+	var p *v1.Promise
+	switch r := m.(type) {
+	case *v1.AddPromiseResponse:
+		p = r.Promise
+		if r.ExistingId != "" {
+			fmt.Fprintf(w, "already open: promise %s (the same wait, recorded by the other side)\n", r.ExistingId)
+			return
+		}
+	case *v1.UpdatePromiseResponse:
+		p = r.Promise
+	}
+	if p != nil {
+		renderPromise(w, p)
+	}
+}
+
+func renderPromise(w io.Writer, p *v1.Promise) {
+	state := "open"
+	if p.Outcome != "" {
+		state = p.Outcome
+	}
+	due := "no due time"
+	if p.By != nil {
+		due = "due " + p.By.AsTime().Local().Format(time.RFC3339)
+	}
+	fmt.Fprintf(w, "%s  %s waits on %s  %s  %s\n", p.Id, p.WaiterName, p.PromiserName, due, state)
+	body := promiseFirstLine(p.Body)
+	if body != "" {
+		fmt.Fprintf(w, "    %s wrote: %q\n", orDash(p.BodyBy), body)
+	}
+	// A `then` only the waiter wrote is the waiter's own plan; anyone else's is not printed as one.
+	if p.Then != "" && p.RecordedBy == p.WaiterId {
+		fmt.Fprintf(w, "    then (the waiter's): %q\n", promiseFirstLine(p.Then))
+	}
+	if p.LastNews != "" {
+		when := ""
+		if p.LastNewsAt != nil {
+			when = " " + p.LastNewsAt.AsTime().Local().Format(time.RFC3339)
+		}
+		fmt.Fprintf(w, "    last news%s: %s wrote: %q\n", when, orDash(p.LastNewsBy), promiseFirstLine(p.LastNews))
+	}
+	if p.OnPr != "" {
+		ends := ""
+		if p.EndsOnMerge {
+			ends = " (the merge is the word)"
+		}
+		fmt.Fprintf(w, "    pr: %s%s\n", p.OnPr, ends)
+	}
+}
+
+func promiseFirstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	if r := []rune(s); len(r) > 200 {
+		s = string(r[:199]) + "…"
+	}
+	return s
 }
 
 // renderAsks prints one line per ask (how many members answered, the verdicts given) and its answers file.

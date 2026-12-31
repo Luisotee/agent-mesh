@@ -213,6 +213,7 @@ pub fn doing(s: &HostState, a: &Agent) -> String {
                 Some((AgentWaitKind::NextTask, _)) => en!("Next task queued").to_owned(),
                 Some((AgentWaitKind::Continuing, _)) => en!("Continuing").to_owned(),
                 Some((AgentWaitKind::NoReport, _)) => en!("No report yet").to_owned(),
+                Some((AgentWaitKind::Promise, w)) => on(w),
                 Some((AgentWaitKind::Reported, _)) => en!("Finished").to_owned(),
                 _ => en!("Idle").to_owned(),
             };
@@ -281,6 +282,14 @@ pub fn wait_sentence(w: &AgentWait) -> String {
         AgentWaitKind::NextTask => en!("Next task queued: {task}", task = detail),
         AgentWaitKind::Continuing => en!("Continuing").to_owned(),
         AgentWaitKind::NoReport => en!("No report yet").to_owned(),
+        AgentWaitKind::Promise if detail.is_empty() => match from {
+            Some(from) => en!("Waiting on {who}", who = from),
+            None => en!("Waiting on another agent").to_owned(),
+        },
+        AgentWaitKind::Promise => match from {
+            Some(from) => en!("Waiting on {who}: {detail}", who = from, detail = detail),
+            None => en!("Waiting on another agent: {detail}", detail = detail),
+        },
         // Nothing is owed: it is there for the next message.
         _ => en!("Idle").to_owned(),
     }
@@ -344,10 +353,10 @@ pub fn ended_words(ended: usize, failed: usize) -> String {
     }
 }
 
-/// When a declared wait ends, if that is still ahead.
+/// When a declared wait, or promised word, ends, if that is still ahead.
 pub fn wait_until(w: &AgentWait) -> Option<SystemTime> {
     let until = UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(w.until?.seconds).ok()?);
-    (w.kind() == AgentWaitKind::Declared && until > SystemTime::now()).then_some(until)
+    ((w.kind() == AgentWaitKind::Declared || w.kind() == AgentWaitKind::Promise) && until > SystemTime::now()).then_some(until)
 }
 
 pub(crate) fn cut(text: &str, most: usize) -> String {

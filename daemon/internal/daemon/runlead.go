@@ -510,6 +510,9 @@ func (d *Daemon) moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, ha
 		}
 		left.asked = append(left.asked, m)
 	}
+	if _, err := d.movePromisePartyTx(tx, from, to, runID); err != nil {
+		return left, err
+	}
 	tx.AfterCommit(func() { d.perms.moveParent(runID, from.Id, to.Id) })
 	return left, nil
 }
@@ -644,6 +647,22 @@ func (d *Daemon) tellMoveTx(tx *store.Tx, run *v1.Run, from, to *v1.Agent, by, w
 		}
 	}
 	b.WriteString(leftLines(tx.Reader, from, left))
+	if ps, err := tx.OpenPromisesFor(to.Id); err == nil {
+		for _, p := range ps {
+			if p.PromiserRunId != run.Id && p.WaiterRunId != run.Id {
+				continue
+			}
+			if p.WaiterId == to.Id {
+				then := ""
+				if s := promiseThenForReader(p, to.Id); s != "" {
+					then = "; " + s
+				}
+				fmt.Fprintf(&b, "- promise %s: you wait on %s: %s (due %s; `mesh promises`)%s\n", p.Id, p.PromiserName, promiseQuoted(p.BodyBy, p.Body, 200), promiseDueText(p), then)
+			} else {
+				fmt.Fprintf(&b, "- promise %s: %s waits on your word: %s (due %s; `mesh promise-update --id %s --body …`)\n", p.Id, p.WaiterName, promiseQuoted(p.BodyBy, p.Body, 200), promiseDueText(p), p.Id)
+			}
+		}
+	}
 	for _, l := range lost {
 		b.WriteString("- " + l + "\n")
 	}

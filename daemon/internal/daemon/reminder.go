@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
@@ -126,8 +127,12 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 		return line
 	}
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-		return fmt.Sprintf("agent-mesh reminder (%s): you are %s, the root of run %s (no parent to report to). Your earlier context may be gone: "+
+		line := fmt.Sprintf("agent-mesh reminder (%s): you are %s, the root of run %s (no parent to report to). Your earlier context may be gone: "+
 			"run `mesh brief` now and act by the root card it prints, not from memory. Run dir: %s.", source, a.Name, a.RunId, dir)
+		if p := promiseReminderLine(r, a); p != "" {
+			line += "\n" + p
+		}
+		return line
 	}
 	parent := a.ParentId
 	if p, err := d.getAgent(r, a.ParentId); err == nil {
@@ -166,8 +171,32 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 			lines = append(lines, done)
 		}
 	}
+	if p := promiseReminderLine(r, a); p != "" {
+		lines = append(lines, p)
+	}
 	lines = append(lines, "Report with `mesh send parent …`. Run `mesh inbox` now.")
 	return strings.Join(lines, "\n")
+}
+
+// promiseReminderLine is one line on an open promise, for roots and workers: what it waits on (with due time and
+// last news) or what it owes. "" when it has none.
+func promiseReminderLine(r store.Reader, a *v1.Agent) string {
+	ps, err := r.OpenPromisesFor(a.Id)
+	if err != nil || len(ps) == 0 {
+		return ""
+	}
+	p := ps[0]
+	if p.WaiterId == a.Id {
+		line := fmt.Sprintf("Promised word: waiting on %s: %s (promise %s", p.PromiserName, promiseQuoted(p.BodyBy, p.Body, 200), p.Id)
+		if p.By != nil {
+			line += ", due " + p.By.AsTime().Local().Format("15:04 Mon")
+		}
+		if p.LastNewsAt != nil {
+			line += ", last news " + ago(time.Since(p.LastNewsAt.AsTime())) + " ago"
+		}
+		return line + ")."
+	}
+	return fmt.Sprintf("Promised word: you owe %s: %s (promise %s; `mesh promise-update --id %s --body …`).", p.WaiterName, promiseQuoted(p.BodyBy, p.Body, 200), p.Id, p.Id)
 }
 
 // doneSoFar is what a worker's worktree shows it has done, for the reminder after a compaction: its commits since its

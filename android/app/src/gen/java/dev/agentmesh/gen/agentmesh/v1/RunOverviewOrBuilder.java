@@ -333,6 +333,32 @@ public interface RunOverviewOrBuilder extends
 
   /**
    * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.Promise> 
+      getPromisesList();
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.Promise getPromises(int index);
+  /**
+   * <pre>
+   * Promised word this run's agents wait on or owe (`mesh promises`), open ones first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.Promise promises = 19 [json_name = "promises"];</code>
+   */
+  int getPromisesCount();
+
+  /**
+   * <pre>
    * The lead's decisions, newest first (the last 20).
    * </pre>
    *
