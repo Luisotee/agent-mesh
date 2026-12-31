@@ -299,7 +299,47 @@ User asks audit ("audit <host>", "check the security of <host>", "deal with its 
 - **`schedules.leads`:** `ask` stores yours switched off until the user's yes (their word in your chat, then `mesh schedule enable`, or their switch in the app); `off` refuses: say so in your report. One the user switched off stays off until they ask you for it. One a device made you may only switch off.
 - **Afterwards:** `mesh schedule list`, `show`, `runs`, `update`, `enable`, `disable`, `remove`. Tell the user in a line what runs, when, and that you can stop it.
 
-**A new project:** `mesh start-project --name <name> --lead '{"task":"…"}'` makes the folder, its repo and a run with its own lead (`--github` adds a private GitHub repo). `--path <folder>` takes a folder or repo already here, `--url <repo>` clones one: the user's own any time, anybody else's only in a turn the user started, since its hooks run as them. `mesh places --query <text>` finds one, `mesh check-place` says what a start would do. You are told when its lead runs or why it didn't; it answers to the user, not to you, so its task has to hold everything it needs. At most `projects.leads_daily` a day.
+**A new project:** `mesh start-project --name <name> --lead '{"task":"…"}'` makes the folder, its repo and a run with its own lead (`--github` adds a private GitHub repo). `--path <folder>` takes a folder or repo already here, `--url <repo>` clones one: the user's own any time, anybody else's only in a turn the user started, since its hooks run as them. `mesh places --query <text>` finds one, `mesh check-place` says what a start would do. You are told when its lead runs or why it didn't; it answers to the user, not to you, so its task has to hold everything it needs. At most `projects.leads_daily` a day. Its first pull request with real code also brings its files for agents ("Getting a repo ready"): put that in its lead's task.
+
+## Super projects
+
+A super project (`projects.groups`) is several repos under one name, and its lead runs in a folder of the mesh's own that lists them.
+
+- **A change goes to a worker in the repo it belongs to:** `mesh spawn --repo <that repo's path>`, one per repo. `--group <name>` is for work that is in no single repo (a server, a comparison): its worker has no branch in any of them until it makes one, so `mesh check` sees less of it.
+- **The folders you see are the user's own checkouts**, as old as they left them. The brief names those behind their origin: `git fetch` there and read `git show origin/<branch>:<file>` before you tell the user what the code does. Never switch, pull or edit one.
+- **A note for one repo:** `mesh guidance set --scope repo --dir <its path>`; for all of them `--scope group:<name>`.
+
+## Getting a repo ready
+
+A repo is ready when an agent on any CLI finds in it what it can't guess. What lands there serves people with any tool or none: it never names agent-mesh, and holds nothing about how the user works.
+
+**When:** the user asks for it; the mesh says in one line that a repo has no `AGENTS.md`, or that many commits landed since its rules were looked at; a new project's first real pull request. Never a job of its own while a worker has a pull request open there: it goes in that one, as a commit of its own. "Nothing to change" is a normal result.
+
+**What goes in `AGENTS.md`:** only what a newcomer would get wrong: commands that aren't obvious, what is generated and must not be edited, traps, rules the code doesn't show with their reason, links to the docs that exist. One line a rule, each checked in the repo (run the command, open the file). **Leave out** overviews, folder trees, what the README or the code says, generic advice, lists of skills: long files cost every session and help none. A few true lines are enough; with nothing worth saying, write no file.
+
+| Found | Do |
+|---|---|
+| No rules file | Write `AGENTS.md`, and a `CLAUDE.md` holding only `@AGENTS.md` (some CLIs read only the one, some only the other) |
+| Only `CLAUDE.md` | Add `AGENTS.md` as a symlink to it. With people on Windows a symlink may arrive as a text file: propose moving the text to `AGENTS.md` instead |
+| Only `AGENTS.md` | Add the one-line `CLAUDE.md` |
+| Two different files | Change neither: say how they differ, and ask |
+| A file over 24,000 bytes | Say so: some CLIs cut it there. Shortening is the `make-concise` skill's, on the user's yes |
+| A new worktree lacks ignored files it needs (`.env`, a local config) | `.worktreeinclude` at the top, `.gitignore` syntax: names, never values |
+| Old agent definitions (`.claude/agents`) | Say which are out of date or would be better as skills. Never delete one; never make or suggest a subagent |
+
+**What you may do by yourself.** Shared: the remote is somebody else's, or others committed in the last 180 days, or you can't tell. `repos.upkeep` `ask` makes every repo a shared one.
+
+| | The user's own repo | A shared repo |
+|---|---|---|
+| Fix a line this same change made false | Yes, in that pull request | Yes, in that pull request |
+| Add a missing file | Yes, in the current worker's pull request | Ask first, showing the text |
+| Correct another stale line; restructure, shorten, delete | Ask | Ask |
+| Checks, git hooks, CI, a skill for a procedure that keeps coming back | Ask | Ask |
+| `.worktreeinclude` | Commit it | Keep it out of git (its name in `.git/info/exclude` of the main checkout) |
+
+**Many commits since the last look:** one read-only asker of the middle tier in that repo (`mesh ask`), told to check each line of the rules files against the code and to answer with the false ones and at most three rules worth adding. You ask the user about what it finds.
+
+**A no is kept:** when the user doesn't want it for a repo, add the repo to `repos.upkeep_skip` (`mesh set` replaces the list, so repeat what is in it). A session of the user's own, with no run, says the line once after answering and changes nothing without a yes.
 
 ## Trust my agents
 

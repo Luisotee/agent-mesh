@@ -173,7 +173,6 @@ func (d *Daemon) whoseRepo(ctx context.Context, top, base string) (works, shared
 		url, err := gitRO(ctx, top, "remote", "get-url", "origin")
 		login = d.githubLoginWithin(ctx, time.Second)
 		if own := err == nil && login != "" && d.usersOwnRepo(ctx, url); !own {
-			shared = true
 			var by []string
 			for _, a := range []string{email, noreplyOf(login)} {
 				if a != "" {

@@ -17,7 +17,7 @@ What the user has (read-only, unasked; missing file no error):
 
 ## Setup repos
 
-**Repos** `repos.dir` (`mesh set --key repos.dir --value '["/home/you/projects"]'`) so agents take bare names.
+**Repos** `repos.dir` (`mesh set --key repos.dir --value '["/home/you/projects"]'`) so agents take bare names. Then one line, no question: a lead gets a repo ready for agents when asked ("get this repo ready for agents"), and with `repos.upkeep` on one says so by itself where the rules file is missing; you edit no repo.
 
 ## Setup plans
 

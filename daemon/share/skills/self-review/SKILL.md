@@ -20,7 +20,8 @@ You know this change best, so you are the cheapest reviewer of it, and the one m
 2. **Against the task.** Each thing the task or approved plan asked for: is it there, and is it what was asked? Each thing the diff does that nobody asked for: drop it, or say why it had to change.
 3. **Correctness.** For each changed function: the inputs it gets now (callers, the empty and the error case), what it returns, and what else reads what it writes. A bug is one you can state as "with input X, Y happens". A guess you can't make concrete in a minute is not a finding.
 4. **Tests and checks.** The repo's own test, lint and type commands (its `CLAUDE.md` / `AGENTS.md`) pass. A test only where the repo's rules ask for one.
-5. **Claude Code:** run `/code-review <level> <range>` only for a risky PR (the protocol's "Tiers" risk), at `review.self_level.<size>` (`mesh settings --prefix review.self_level`), never with `--fix`, `--comment` or `ultra`, and judge each of its findings as you would your own. A routine PR's outside reviewer covers it, and the subagents mostly repeat what steps 1–4 find.
+5. **What the diff made false.** Does a line of the repo's rules files (`AGENTS.md`, `CLAUDE.md`, what they import) now say something untrue: a command, a path, a default, a rule? Search them for each file you deleted or renamed (`git diff --no-renames --diff-filter=D --name-only <range>`). Correct that line, in this change, and only that line. Add one only for a new trap or rule that the next person can't see in the code; most changes need nothing.
+6. **Claude Code:** run `/code-review <level> <range>` only for a risky PR (the protocol's "Tiers" risk), at `review.self_level.<size>` (`mesh settings --prefix review.self_level`), never with `--fix`, `--comment` or `ultra`, and judge each of its findings as you would your own. A routine PR's outside reviewer covers it, and the subagents mostly repeat what steps 1–5 find.
 
 ## Apply
 

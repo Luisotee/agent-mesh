@@ -19,8 +19,9 @@ import (
 // its repos. The agent runs in a scratch git repo of the daemon's (<state>/groups/<name>, as the setup agent does,
 // because the worktree machinery needs a repo) whose AGENTS.md and CLAUDE.md name each member and the rule files in
 // it, and its CLI gets each member as an extra folder (`--add-dir`): Claude Code then loads the member's skills,
-// subagents and commands, and its CLAUDE.md and rules too (`launchEnv` sets the variable that turns that on); agy and
-// copilot take the folders and read the rules the generated file names; OpenCode has no such flag and gets the file only.
+// subagents and commands, and its CLAUDE.md and rules too (`launchEnv` sets the variable that turns that on); agy loads
+// a member's AGENTS.md; copilot and codex take the folders, and OpenCode and Cursor / Grok Build get the file only, which tells
+// each of them to read the rules it names.
 
 // ruleFiles are the files of a repo an agent reads as its rules, in the order the generated file lists them.
 var ruleFiles = []string{"CLAUDE.md", "AGENTS.md", "GEMINI.md", ".claude/rules", ".claude/agents", ".claude/skills", ".agents/skills"}
