@@ -1,4 +1,4 @@
-import { Crown, LayoutGrid, Plus, Waypoints } from 'lucide-react'
+import { Crown, FolderPlus, LayoutGrid, Plus, Waypoints } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { cards, signOf } from '../cards'
@@ -9,6 +9,7 @@ import { LeadBadges } from '../parts/activity'
 import { Count, Disc, GroupTile, NewDot, Tile, Working } from '../parts/disc'
 import { LeadSaid, MORE } from '../parts/lead-lights'
 import { useStarting } from '../new/starts'
+import { canStartProject } from '../new/where'
 import { href, projectRoute, type Route } from '../router'
 import { SetupCard, useSetupCard } from '../setup'
 import type { HostRuntime } from '@/model'
@@ -75,6 +76,12 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
         <span className="grid size-[52px] place-items-center rounded-[15px] bg-soft text-muted-foreground"><LayoutGrid aria-hidden className="size-6" /></span>
         <span className={cn(name, 'text-muted-foreground')}>{others.length > 0 ? t('{n} more', { n: others.length }) : t('All')}</span>
       </a>
+      {all.some((h) => h.up && canStartProject(h.host)) && (
+        <a href={href({ at: 'new-project' })} aria-current={route.at === 'new-project' ? 'page' : undefined} className={tab(route.at === 'new-project')}>
+          <span className={cn('grid size-[52px] place-items-center rounded-[15px]', route.at === 'new-project' ? 'bg-foreground text-background' : 'bg-soft text-muted-foreground')}><FolderPlus aria-hidden className="size-6" /></span>
+          <span className={cn(name, route.at === 'new-project' ? 'text-foreground' : 'text-muted-foreground')}>{t('New project')}</span>
+        </a>
+      )}
     </nav>
   )
 }

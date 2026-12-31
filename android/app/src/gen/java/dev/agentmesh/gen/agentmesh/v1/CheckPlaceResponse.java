@@ -16,6 +16,7 @@ public  final class CheckPlaceResponse extends
     CheckPlaceResponseOrBuilder {
   private CheckPlaceResponse() {
     problem_ = "";
+    githubLogin_ = "";
   }
   private int bitField0_;
   public static final int PLACE_FIELD_NUMBER = 1;
@@ -217,6 +218,73 @@ public  final class CheckPlaceResponse extends
   private void clearFirstCommit() {
     firstCommit_ = null;
     bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int GITHUB_LOGIN_FIELD_NUMBER = 4;
+  private java.lang.String githubLogin_;
+  /**
+   * <pre>
+   * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+   * </pre>
+   *
+   * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+   * @return The githubLogin.
+   */
+  @java.lang.Override
+  public java.lang.String getGithubLogin() {
+    return githubLogin_;
+  }
+  /**
+   * <pre>
+   * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+   * </pre>
+   *
+   * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+   * @return The bytes for githubLogin.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGithubLoginBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(githubLogin_);
+  }
+  /**
+   * <pre>
+   * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+   * </pre>
+   *
+   * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+   * @param value The githubLogin to set.
+   */
+  private void setGithubLogin(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    githubLogin_ = value;
+  }
+  /**
+   * <pre>
+   * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+   * </pre>
+   *
+   * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+   */
+  private void clearGithubLogin() {
+
+    githubLogin_ = getDefaultInstance().getGithubLogin();
+  }
+  /**
+   * <pre>
+   * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+   * </pre>
+   *
+   * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+   * @param value The bytes for githubLogin to set.
+   */
+  private void setGithubLoginBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    githubLogin_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.CheckPlaceResponse parseFrom(
@@ -527,6 +595,75 @@ public  final class CheckPlaceResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+     * </pre>
+     *
+     * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+     * @return The githubLogin.
+     */
+    @java.lang.Override
+    public java.lang.String getGithubLogin() {
+      return instance.getGithubLogin();
+    }
+    /**
+     * <pre>
+     * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+     * </pre>
+     *
+     * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+     * @return The bytes for githubLogin.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getGithubLoginBytes() {
+      return instance.getGithubLoginBytes();
+    }
+    /**
+     * <pre>
+     * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+     * </pre>
+     *
+     * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+     * @param value The githubLogin to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithubLogin(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setGithubLogin(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+     * </pre>
+     *
+     * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGithubLogin() {
+      copyOnWrite();
+      instance.clearGithubLogin();
+      return this;
+    }
+    /**
+     * <pre>
+     * The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+     * </pre>
+     *
+     * <code>string github_login = 4 [json_name = "githubLogin"];</code>
+     * @param value The bytes for githubLogin to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithubLoginBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setGithubLoginBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CheckPlaceResponse)
   }
   @java.lang.Override
@@ -547,10 +684,11 @@ public  final class CheckPlaceResponse extends
             "place_",
             "problem_",
             "firstCommit_",
+            "githubLogin_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u1009\u0001";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u1009\u0001\u0004\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

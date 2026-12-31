@@ -174,7 +174,11 @@ func commitAll(ctx context.Context, dir string, files []string) (err error) {
 				_ = os.RemoveAll(filepath.Join(dir, ".git"))
 			}
 		}()
-		if err := firstCommitRun(firstCommitGit(ctx, dir, "init", "-q")); err != nil {
+		initArgs := []string{"init", "-q"}
+		if out, err := exec.CommandContext(ctx, "git", "-C", dir, "config", "--get", "init.defaultBranch").Output(); err != nil || strings.TrimSpace(string(out)) == "" {
+			initArgs = append([]string{"-c", "init.defaultBranch=main"}, initArgs...)
+		}
+		if err := firstCommitRun(firstCommitGit(ctx, dir, initArgs...)); err != nil {
 			return err
 		}
 	}

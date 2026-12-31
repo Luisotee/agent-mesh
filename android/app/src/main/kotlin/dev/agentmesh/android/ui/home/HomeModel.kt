@@ -46,6 +46,8 @@ data class HostStatus(
     val unreadable: Int = 0,
     /** Its certificate is not the paired one: only pairing again helps. */
     val repair: Boolean = false,
+    /** It can start a lead in a place it does not have as a project yet. */
+    val startsProjects: Boolean = false,
 )
 
 /** Everything the home screen draws, across hosts: equal when nothing a row shows changed. */
@@ -54,6 +56,8 @@ data class HomeModel(val hosts: List<HostStatus>, val tabs: HomeTabs = HomeTabs(
     /** Hosts are paired but none has said anything yet. */
     val loading: Boolean get() = hosts.isNotEmpty() && hosts.all { it.loading }
     val writable: List<HostStatus> get() = hosts.filter { !it.readOnly }
+    /** A connected computer can make a new project for this device. */
+    val canNewProject: Boolean get() = hosts.any { it.up && !it.readOnly && it.startsProjects }
     fun host(id: String) = hosts.firstOrNull { it.hostId == id }
     fun canAct(id: String) = host(id)?.readOnly == false
 }
@@ -97,7 +101,7 @@ fun rememberHome(): HomeModel {
         else combine(rts.map { it.state }) { states ->
             val status = rts.mapIndexed { i, rt ->
                 val s = states[i]
-                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE }, s.unreadRuns.size, s.unreadable, (s.conn as? ConnState.Stopped)?.reason == ConnState.Reason.Pin)
+                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE }, s.unreadRuns.size, s.unreadable, (s.conn as? ConnState.Stopped)?.reason == ConnState.Reason.Pin, "project_start" in s.daemon?.capabilitiesList.orEmpty())
             }
             HomeModel(
                 status, buildTabs(rts.mapIndexed { i, rt -> homeHost(rt.hostId, status[i].name, states[i]) }, pins, hidden, folds),
@@ -125,6 +129,8 @@ class HomeActions(
     val search: () -> Unit = {},
     /** A draft lead: in the project at [repo], in the super project [group], or nowhere yet when both are empty. */
     val newLead: (hostId: String, repo: String, group: String) -> Unit = { _, _, _ -> },
+    /** A draft lead in a new project. */
+    val newProject: (hostId: String) -> Unit = {},
     /** A plain agent on [kind]: a CLI like in a terminal, no task and no mesh. */
     val newAgent: (hostId: String, repo: String, group: String) -> Unit = { _, _, _ -> },
     val addAgent: (hostId: String, runId: String) -> Unit = { _, _ -> },

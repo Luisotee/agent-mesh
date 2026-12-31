@@ -33,7 +33,7 @@ export function useSetupCard(host: HostRuntime) {
 }
 
 /** "Get this computer ready": Git, then the coding agents, each with its one next step. */
-export function SetupCard({ host, setup, className }: { host: HostRuntime; setup: NonNullable<ReturnType<typeof setupOf>>; className?: string }) {
+export function SetupCard({ host, setup, hideSkip, className }: { host: HostRuntime; setup: NonNullable<ReturnType<typeof setupOf>>; /** The page waits for this computer: no way past the card. */ hideSkip?: boolean; className?: string }) {
   const app = useApp()
   const daemon = useHostState(host, (s) => s.daemon)!
   const readOnly = useReadOnly(host)
@@ -71,11 +71,13 @@ export function SetupCard({ host, setup, className }: { host: HostRuntime; setup
       {installed.length === 0 && <h3 className="mt-3 border-t pt-4 text-sm font-bold">{t('Install one of these')}</h3>}
       {(installed.length === 0 || others) && <ul className="divide-y transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none">{missing.map(row)}</ul>}
       {installed.length > 0 && missing.length > 0 && !others && <button type="button" onClick={() => setOthers(true)} className="mt-1 h-9 cursor-pointer self-start text-sm font-semibold text-muted-foreground hover:text-foreground coarse:h-11">{t('Other coding agents')}</button>}
-      <div className="mt-3 flex items-center justify-end gap-3 border-t pt-4">
-        {setup.needed
-          ? <button type="button" onClick={() => setupStore.setState((s) => ({ skipped: { ...s.skipped, [id]: true } }))} className="h-9 cursor-pointer text-sm font-semibold text-muted-foreground hover:text-foreground coarse:h-11">{t('Skip for now')}</button>
-          : <><p role="status" className="min-w-0 flex-1 text-sm font-bold">{t('This computer is ready')}</p><Action fill="accent" onClick={() => setupStore.setState((s) => ({ seen: { ...s.seen, [id]: false } }))}>{t('Continue')}</Action></>}
-      </div>
+      {!(hideSkip && setup.needed) && (
+        <div className="mt-3 flex items-center justify-end gap-3 border-t pt-4">
+          {setup.needed
+            ? <button type="button" onClick={() => setupStore.setState((s) => ({ skipped: { ...s.skipped, [id]: true } }))} className="h-9 cursor-pointer text-sm font-semibold text-muted-foreground hover:text-foreground coarse:h-11">{t('Skip for now')}</button>
+            : <><p role="status" className="min-w-0 flex-1 text-sm font-bold">{t('This computer is ready')}</p><Action fill="accent" onClick={() => setupStore.setState((s) => ({ seen: { ...s.seen, [id]: false } }))}>{t('Continue')}</Action></>}
+        </div>
+      )}
     </section>
   )
 }

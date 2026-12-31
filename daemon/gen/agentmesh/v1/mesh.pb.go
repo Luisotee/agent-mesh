@@ -21497,10 +21497,13 @@ type CheckPlaceRequest struct {
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	// A git URL (https, http, ssh or `user@host:path`), or `owner/repo` of GitHub.
 	Url string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
-	// The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+	// The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`. For a new
+	// project an absolute or `~` path names its folder too (the parent must exist, outside any repo).
 	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// The first message as typed so far: names a new project when `name` is empty.
-	Task          string `protobuf:"bytes,4,opt,name=task,proto3" json:"task,omitempty"`
+	Task string `protobuf:"bytes,4,opt,name=task,proto3" json:"task,omitempty"`
+	// For a NEW project: also check that the name is free on GitHub, for the account `CheckPlaceResponse.github_login` names.
+	Github        bool `protobuf:"varint,5,opt,name=github,proto3" json:"github,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -21563,6 +21566,13 @@ func (x *CheckPlaceRequest) GetTask() string {
 	return ""
 }
 
+func (x *CheckPlaceRequest) GetGithub() bool {
+	if x != nil {
+		return x.Github
+	}
+	return false
+}
+
 type CheckPlaceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A folder inside a repo gives the repo, and a URL already cloned here gives that clone.
@@ -21570,7 +21580,9 @@ type CheckPlaceResponse struct {
 	// Why a lead can't start there, in a line for the user; empty when it can.
 	Problem string `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
 	// For a FOLDER: what its first commit would hold. The user must see it before StartProject.
-	FirstCommit   *FirstCommit `protobuf:"bytes,3,opt,name=first_commit,json=firstCommit,proto3" json:"first_commit,omitempty"`
+	FirstCommit *FirstCommit `protobuf:"bytes,3,opt,name=first_commit,json=firstCommit,proto3" json:"first_commit,omitempty"`
+	// The GitHub account a new project could be pushed to with this host's `gh` login; empty when there is none.
+	GithubLogin   string `protobuf:"bytes,4,opt,name=github_login,json=githubLogin,proto3" json:"github_login,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -21624,6 +21636,13 @@ func (x *CheckPlaceResponse) GetFirstCommit() *FirstCommit {
 		return x.FirstCommit
 	}
 	return nil
+}
+
+func (x *CheckPlaceResponse) GetGithubLogin() string {
+	if x != nil {
+		return x.GithubLogin
+	}
+	return ""
 }
 
 // The first commit of a folder without git. A lead works in a worktree, which has only what is committed.
@@ -21781,7 +21800,12 @@ type StartProjectRequest struct {
 	FirstCommitSeen string `protobuf:"bytes,5,opt,name=first_commit_seen,json=firstCommitSeen,proto3" json:"first_commit_seen,omitempty"`
 	// The lead to start: a SpawnAgentRequest without `repo`, `group`, `host` and `meta`, in an open run of the caller's
 	// making (StartRun; files of the message are sent to that run first).
-	Lead          *SpawnAgentRequest `protobuf:"bytes,6,opt,name=lead,proto3" json:"lead,omitempty"`
+	Lead *SpawnAgentRequest `protobuf:"bytes,6,opt,name=lead,proto3" json:"lead,omitempty"`
+	// For a NEW project: make a private GitHub repo for it and push the first commit; refused for any other place.
+	Github bool `protobuf:"varint,7,opt,name=github,proto3" json:"github,omitempty"`
+	// For a NEW project: the folder the user was shown (Place.path from CheckPlace). Start refuses when it would make
+	// another one; empty skips the check.
+	ExpectedPath  string `protobuf:"bytes,8,opt,name=expected_path,json=expectedPath,proto3" json:"expected_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -21858,6 +21882,20 @@ func (x *StartProjectRequest) GetLead() *SpawnAgentRequest {
 	return nil
 }
 
+func (x *StartProjectRequest) GetGithub() bool {
+	if x != nil {
+		return x.Github
+	}
+	return false
+}
+
+func (x *StartProjectRequest) GetExpectedPath() string {
+	if x != nil {
+		return x.ExpectedPath
+	}
+	return ""
+}
+
 type StartProjectResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Start         *ProjectStart          `protobuf:"bytes,1,opt,name=start,proto3" json:"start,omitempty"`
@@ -21915,8 +21953,10 @@ type ProjectStart struct {
 	// Once DONE.
 	AgentId string `protobuf:"bytes,8,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
 	// As it was given, until DONE.
-	Lead          *SpawnAgentRequest     `protobuf:"bytes,9,opt,name=lead,proto3" json:"lead,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Lead      *SpawnAgentRequest     `protobuf:"bytes,9,opt,name=lead,proto3" json:"lead,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The project was also made as a private GitHub repo.
+	Github        bool `protobuf:"varint,11,opt,name=github,proto3" json:"github,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -22019,6 +22059,13 @@ func (x *ProjectStart) GetCreatedAt() *timestamppb.Timestamp {
 		return x.CreatedAt
 	}
 	return nil
+}
+
+func (x *ProjectStart) GetGithub() bool {
+	if x != nil {
+		return x.Github
+	}
+	return false
 }
 
 type ListProjectStartsRequest struct {
@@ -25822,16 +25869,18 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04size\x18\t \x01(\x03R\x04size\x12\x18\n" +
 	"\aproject\x18\n" +
 	" \x01(\bR\aproject\x127\n" +
-	"\tlast_used\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\blastUsed\"g\n" +
+	"\tlast_used\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\blastUsed\"\x7f\n" +
 	"\x11CheckPlaceRequest\x12\x18\n" +
 	"\x04path\x18\x01 \x01(\tB\x04\x98\xb5\x18\x01R\x04path\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
-	"\x04task\x18\x04 \x01(\tR\x04task\"\x97\x01\n" +
+	"\x04task\x18\x04 \x01(\tR\x04task\x12\x16\n" +
+	"\x06github\x18\x05 \x01(\bR\x06github\"\xba\x01\n" +
 	"\x12CheckPlaceResponse\x12)\n" +
 	"\x05place\x18\x01 \x01(\v2\x13.agentmesh.v1.PlaceR\x05place\x12\x18\n" +
 	"\aproblem\x18\x02 \x01(\tR\aproblem\x12<\n" +
-	"\ffirst_commit\x18\x03 \x01(\v2\x19.agentmesh.v1.FirstCommitR\vfirstCommit\"\xba\x01\n" +
+	"\ffirst_commit\x18\x03 \x01(\v2\x19.agentmesh.v1.FirstCommitR\vfirstCommit\x12!\n" +
+	"\fgithub_login\x18\x04 \x01(\tR\vgithubLogin\"\xba\x01\n" +
 	"\vFirstCommit\x123\n" +
 	"\x05files\x18\x01 \x03(\v2\x1d.agentmesh.v1.FirstCommitFileR\x05files\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x12\n" +
@@ -25841,16 +25890,18 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fFirstCommitFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x03R\x04size\x12\x10\n" +
-	"\x03why\x18\x03 \x01(\tR\x03why\"\xe5\x01\n" +
+	"\x03why\x18\x03 \x01(\tR\x03why\"\xa8\x02\n" +
 	"\x13StartProjectRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x18\n" +
 	"\x04path\x18\x02 \x01(\tB\x04\x98\xb5\x18\x01R\x04path\x12\x10\n" +
 	"\x03url\x18\x03 \x01(\tR\x03url\x12\x12\n" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12*\n" +
 	"\x11first_commit_seen\x18\x05 \x01(\tR\x0ffirstCommitSeen\x123\n" +
-	"\x04lead\x18\x06 \x01(\v2\x1f.agentmesh.v1.SpawnAgentRequestR\x04lead\"H\n" +
+	"\x04lead\x18\x06 \x01(\v2\x1f.agentmesh.v1.SpawnAgentRequestR\x04lead\x12\x16\n" +
+	"\x06github\x18\a \x01(\bR\x06github\x12)\n" +
+	"\rexpected_path\x18\b \x01(\tB\x04\x98\xb5\x18\x01R\fexpectedPath\"H\n" +
 	"\x14StartProjectResponse\x120\n" +
-	"\x05start\x18\x01 \x01(\v2\x1a.agentmesh.v1.ProjectStartR\x05start\"\xea\x02\n" +
+	"\x05start\x18\x01 \x01(\v2\x1a.agentmesh.v1.ProjectStartR\x05start\"\x82\x03\n" +
 	"\fProjectStart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
 	"\x05place\x18\x02 \x01(\v2\x13.agentmesh.v1.PlaceR\x05place\x125\n" +
@@ -25863,7 +25914,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04lead\x18\t \x01(\v2\x1f.agentmesh.v1.SpawnAgentRequestR\x04lead\x129\n" +
 	"\n" +
 	"created_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x1a\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x16\n" +
+	"\x06github\x18\v \x01(\bR\x06github\"\x1a\n" +
 	"\x18ListProjectStartsRequest\"O\n" +
 	"\x19ListProjectStartsResponse\x122\n" +
 	"\x06starts\x18\x01 \x03(\v2\x1a.agentmesh.v1.ProjectStartR\x06starts\"W\n" +

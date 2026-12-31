@@ -120,6 +120,15 @@ As of: 2026-12-30. Read from OpenCode's live lists (`https://opencode.ai/inferen
 
 Sources: Artificial Analysis ([Savant 1.5](https://artificialanalysis.ai/models/subq-savant-1-5), [Kimi K3.2 Flash](https://artificialanalysis.ai/models/kimi-k3-2-flash), [Beam](https://artificialanalysis.ai/models/reflection-beam), [Ergo](https://artificialanalysis.ai/models/amazon-ergo)), [Moonshot's table](https://officechai.com/ai/kimi-k3-2-flash-benchmarks/), [Hy4.1 flash in Code Arena](https://www.remio.ai/articles/hy4-1-flash-scores-1633-in-code-arena-webdev).
 
+## Replacing a model
+
+The user's rule (2026-12-30): when a new model is clearly better than one we list, at the same or a lower price, the old one is deleted in the change that adds the new one. The feed is a list of models worth picking, not a history.
+
+- **Replaces it** when it is at least as good at every job the old one is rated for, costs no more per task on the same plan (price and plan limit both), and can be reached by the same users. A dead route is deleted whatever replaces it.
+- **Does not replace it** when the old one is still better at a job, is the only free one, or serves a CLI or plan the new one is not on. Keep it and say in its `note` what it is kept for (Kimi K3.1 Pro beside K3.2 Flash: its `review` rating).
+- **Delete it everywhere:** its catalog entry, every tier, `routing.order` and `models.prefer` list, `models.facts`, `models.efforts` and the `opencode.go_*` lists of the feed, and text that offers it as a choice. The section on that round of models keeps one line saying what replaced it.
+- **A user's own settings are theirs:** the feed never edits a pin. On the user's own host, the lead also takes the dead id out of their lists.
+
 ## Judge kinds (shipped, serial 27)
 
 A judge is a fresh read-only agent asked for a verdict on material it is given: `mesh ask --repo <path> --question judge_<kind> [--author <agent|cli:model>] --body "…"`. It runs on the catalog's pick for its kind (`mesh route --job judge_<kind>` previews it), and a model of another family than `--author`'s (default: the caller) comes first among the models that fit as well. Nothing else in the mesh calls a judge: PR class and stuck detection are rules, and the lead settles a review dispute.

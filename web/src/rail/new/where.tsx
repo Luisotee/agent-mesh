@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { checkPlace, listPlaces } from '@/actions'
 import { Input } from '@/components/ui/input'
 import { useAppState } from '@/context'
+import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import { PlaceKind, PlaceSource, type FirstCommit, type Place } from '@/gen/agentmesh/v1/mesh_pb'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
@@ -14,20 +15,27 @@ import type { Project } from '../lists'
 import { projectIcon, toneStyle } from '../look'
 import { hiddenKey } from '../menus'
 import { GroupTile, Tile } from '../parts/disc'
+import { SwitchRow } from '../parts/form'
 import type { HostLists } from '../use'
 import { en, t, tn, tr } from '@/lang'
 
 /** What is picked for a new lead: a project the host has, or a place it checked. */
 export type Picked = { at: HostLists; project: Project } | { at: HostLists; ask: Asked }
-/** A place to check: a folder, a git URL, or a new project (neither). */
-export interface Asked { path?: string; url?: string; name?: string }
+/** A place to check: a folder, a git URL, or a new project (neither); `github`: a private GitHub repo for a new one. */
+export interface Asked { path?: string; url?: string; name?: string; github?: boolean }
 
-/** `unwritten`: a new project with no name and no message yet, so what the host would call it says nothing. */
-export interface Checked { place?: Place; firstCommit?: FirstCommit; problem: string; loading: boolean; unwritten?: boolean }
+/** `unwritten`: a new project with no name and no message yet, so what the host would call it says nothing. `login`: the account a new project could go to on GitHub; empty hides the switch. */
+export interface Checked { place?: Place; firstCommit?: FirstCommit; problem: string; loading: boolean; unwritten?: boolean; login: string }
+
+/** A connected computer can make a new project for this device. */
+export function canStartProject(host: HostRuntime): boolean {
+  const s = host.store.getState()
+  return s.conn.kind === 'ready' && !!s.daemon?.capabilities.includes('project_start') && s.daemon.actor?.class !== ActorClass.READ_ONLY_DEVICE
+}
 
 /** What the host says of a place, asked again when its name or, for a new project without one, the message changes. */
 export function useChecked(host: HostRuntime | undefined, ask: Asked | undefined, task: string): Checked & { again: () => void } {
-  const [said, setSaid] = useState<Checked & { key?: string }>({ problem: '', loading: false })
+  const [said, setSaid] = useState<Checked & { key?: string }>({ problem: '', loading: false, login: '' })
   const [n, setN] = useState(0)
   const named = ask && (ask.path || ask.url || ask.name)
   const of = ask && host ? JSON.stringify([host.info.id, ask, named ? '' : task.trim().slice(0, 300)]) : undefined
@@ -38,8 +46,8 @@ export function useChecked(host: HostRuntime | undefined, ask: Asked | undefined
     setSaid((cur) => ({ ...cur, loading: true }))
     const timer = setTimeout(() => {
       checkPlace(host.client, { ...ask, task: named ? undefined : task }).then(
-        (r) => live && setSaid({ key: of, place: r.place, firstCommit: r.firstCommit, problem: r.problem, loading: false }),
-        (e: unknown) => live && setSaid({ key: of, problem: refusal(e), loading: false }),
+        (r) => live && setSaid({ key: of, place: r.place, firstCommit: r.firstCommit, problem: r.problem, loading: false, login: r.githubLogin }),
+        (e: unknown) => live && setSaid({ key: of, problem: refusal(e), loading: false, login: '' }),
       )
     }, typed ? 350 : 0)
     return () => {
@@ -63,7 +71,7 @@ function willDo(p: Place): string {
   const size = p.size > 0n ? ` (${bytes(Number(p.size))})` : ''
   switch (p.kind) {
     case PlaceKind.REMOTE: return t('Clones it to {path}{size}, then starts', { path: p.shownPath, size })
-    case PlaceKind.NEW: return t('Makes {path}, then starts', { path: p.shownPath })
+    case PlaceKind.NEW: return t('Creates {path} with a Git repo, then starts', { path: p.shownPath })
     case PlaceKind.FOLDER: return t('Not a git repo yet: makes its first commit, then starts')
     default: return ''
   }
@@ -83,7 +91,7 @@ export function Where({ all, projects, picked, checked, onPick, phone }: { all: 
   const project = picked && 'project' in picked ? picked.project : undefined
   const asked = picked && 'ask' in picked ? picked.ask : undefined
   const place = asked && checked.place
-  const name = project?.name ?? (place ? (place.kind === PlaceKind.REMOTE && place.owner ? `${place.owner}/${place.name}` : place.kind === PlaceKind.NEW ? (checked.unwritten ? '' : place.name) || t('New project') : place.shownPath) : asked ? asked.path || asked.url || asked.name || t('New project') : '')
+  const name = project?.name ?? (place ? (place.kind === PlaceKind.REMOTE && place.owner ? `${place.owner}/${place.name}` : place.kind === PlaceKind.NEW ? t('New project') : place.shownPath) : asked ? asked.path || asked.url || t('New project') : '')
   const under = project ? (project.group ? project.parts.map((x) => x.name).join(', ') : '') : asked && checked.loading && !place ? t('Looking…') : place ? (checked.unwritten && place.kind === PlaceKind.NEW ? t('A new folder, named from your first message') : willDo(place)) : ''
   const where = picked && all.length > 1 ? picked.at.host.info.name : ''
   const trigger = (
@@ -152,7 +160,7 @@ function Panel({ all, projects, onPick }: { all: HostLists[]; projects: Project[
   // New places come from one computer at a time: with several, the one named here.
   const [on, setOn] = useState(up[0]?.host.info.id)
   const at = up.find((h) => h.host.info.id === on) ?? up[0]
-  const can = at?.host.store.getState().daemon?.capabilities.includes('project_start')
+  const can = at ? canStartProject(at.host) : undefined
   const host = can ? at?.host : undefined
   const q = query.trim()
   const url = remoteText(q)
@@ -164,6 +172,8 @@ function Panel({ all, projects, onPick }: { all: HostLists[]; projects: Project[
   const isKnown = (p: Place) => at?.lists.projects.some((x) => x.repo && x.repo === p.path)
   const folders = here.places.filter((p) => !isKnown(p))
   const repos = github.places
+  const trimmed = q.replace(/[\\/]+$/, '')
+  const exactPath = !!q && here.places.some((p) => p.path === trimmed || p.shownPath === trimmed)
   const note = (h: HostLists, p: Project) => [p.group ? tn('{n} repo', '{n} repos', p.parts.length) : p.within ? t('in {project}', { project: p.within.name }) : hidden[p.hostId]?.includes(hiddenKey(p)) ? t('hidden') : p.leads.length > 0 ? tn('{n} lead', '{n} leads', p.leads.length) : '', several && h.host.info.name].filter(Boolean).join(', ')
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => void list.current?.scrollTo(0, 0), [q])
@@ -186,13 +196,17 @@ function Panel({ all, projects, onPick }: { all: HostLists[]; projects: Project[
         {folders.map((p) => <Row key={p.path} value={p.path} mark={placeMark(p.kind)} name={p.shownPath} note={p.kind === PlaceKind.FOLDER ? t('no git') : ''} onSelect={() => place({ path: p.path })} />)}
         {repos.map((p) => <Row key={p.url} value={p.url} mark={GITHUB} name={`${p.owner}/${p.name}`} note={p.private ? t('GitHub, private') : 'GitHub'} /* lang:ok: product name */ onSelect={() => place({ url: p.url })} />)}
         {(here.loading || github.loading) && folders.length + repos.length === 0 && <Command.Loading><p className="px-3 py-3 text-sm text-muted-foreground">{t('Looking…')}</p></Command.Loading>}
-        {path && !here.loading && folders.length + known.length === 0 && <Row value="path" mark={<Folder />} name={q} note="" onSelect={() => place({ path: q })} />}
-        {[here.problem, github.problem].filter(Boolean).map((p) => <p key={p} role="status" className="px-3 py-2 text-[13px] text-muted-foreground">{p.split('`').map((x, i) => (i % 2 ? <code key={i} className="font-mono text-xs">{x}</code> : x))}</p>)}
+        {[here.problem, github.problem].filter((p, i) => !!p && !(i === 0 && path && !exactPath)).map((p) => <p key={p} role="status" className="px-3 py-2 text-[13px] text-muted-foreground">{p.split('`').map((x, i) => (i % 2 ? <code key={i} className="font-mono text-xs">{x}</code> : x))}</p>)}
         {!host && known.length === 0 && <p role="status" className="px-3 py-3 text-sm text-muted-foreground">{q ? t('No project matches “{query}”.', { query: q }) : t('No projects yet.')}</p>}
         {!host && at && path && known.length === 0 && <Row value="typed" mark={<Folder />} name={q} note="" onSelect={() => place({ path: q })} />}
-        {host && !path && !url && (
+        {host && !url && !path && (
           <div className="sticky bottom-0 mt-1.5 border-t bg-popover pt-1.5 max-md:pb-2">
-            <Row value="new" mark={<Plus strokeWidth={2.4} />} fill name={q ? t('New project “{query}”', { query: q }) : t('New empty project')} note="" onSelect={() => place({ name: q || undefined })} />
+            <Row value="new" mark={<Plus strokeWidth={2.4} />} fill name={q ? t('New project “{query}”', { query: q }) : t('New project')} note="" onSelect={() => place({ name: q || undefined })} />
+          </div>
+        )}
+        {host && path && !here.loading && !exactPath && (
+          <div className="sticky bottom-0 mt-1.5 border-t bg-popover pt-1.5 max-md:pb-2">
+            <Row value="new-path" mark={<Plus strokeWidth={2.4} />} fill name={t('New project at {path}', { path: q })} note="" onSelect={() => place({ name: q })} />
           </div>
         )}
       </Command.List>
@@ -214,8 +228,9 @@ const WHY: Record<string, string> = { secret: en('looks like a secret'), large: 
 
 /** What the user must see of a place before the start: why it can't be, whose it is, or what its first commit holds. */
 export function PlaceNotes({ ask, checked, onAsk }: { ask: Asked; checked: Checked; onAsk: (a: Asked) => void }) {
-  const { place, problem, firstCommit, unwritten } = checked
-  const named = place?.kind === PlaceKind.NEW || (!ask.path && !ask.url) || (place?.kind === PlaceKind.REMOTE && (!!problem || !!ask.name))
+  const { place, problem, firstCommit, unwritten, login } = checked
+  const isNew = !ask.path && !ask.url
+  const named = place?.kind === PlaceKind.NEW || isNew || (place?.kind === PlaceKind.REMOTE && (!!problem || !!ask.name))
   return (
     <>
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
@@ -224,10 +239,11 @@ export function PlaceNotes({ ask, checked, onAsk }: { ask: Asked; checked: Check
       )}
       {named && (
         <label className="flex items-center gap-3 text-sm font-semibold">
-          {t('Name')}
-          <Input value={ask.name ?? ''} onChange={(e) => onAsk({ ...ask, name: e.target.value || undefined })} placeholder={(!unwritten && place?.name) || t('From the task')} maxLength={80} autoCapitalize="none" spellCheck={false} className="h-10 flex-1 rounded-xl text-[15px] font-normal" />
+          {isNew ? t('Name or path') : t('Name')}
+          <Input value={ask.name ?? ''} onChange={(e) => onAsk({ ...ask, name: e.target.value || undefined })} placeholder={(!unwritten && place?.name) || t('From the task')} maxLength={isNew ? 1024 : 80} autoCapitalize="none" spellCheck={false} className="h-10 flex-1 rounded-xl text-[15px] font-normal" />
         </label>
       )}
+      {isNew && (!!login || !!ask.github) && <SwitchRow label={t('Private GitHub repo')} note={login ? t('Goes to {login} on GitHub', { login }) : t("GitHub's gh is not signed in on this computer")} on={!!ask.github} onChange={(on) => onAsk({ ...ask, github: on })} />}
       {firstCommit && <FirstCommitOf commit={firstCommit} />}
     </>
   )

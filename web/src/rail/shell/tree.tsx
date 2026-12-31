@@ -229,18 +229,27 @@ function AgentRow({ at, agent: a, repo, projects, level, last, through = false, 
   const word = ended ? lastWord(s, at.lists, a)[0] : doing(s, at.lists, a)
   return (
     <li className="relative">
-      <Elbow level={level} last={last} half={30} bright={status.working} />
+      <Elbow level={level} last={last} half={repo ? 27 : 30} bright={status.working} />
       {through && <span aria-hidden className="absolute top-0 bottom-0 border-l-2 border-tone/32" style={{ left: 41 }} />}
       <RowContextMenu entries={menu}>
-        <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} data-agent={a.id} data-parent={parent} data-level={level} aria-current={picked ? 'page' : undefined} style={{ ...(repo && toneStyle(repo, projects ?? [])), marginLeft: STEP + 24 + level * STEP }} className={cn('flex min-h-[60px] items-center gap-2.5 rounded-xl py-1.5 pr-2.5 pl-2 transition-colors', picked ? 'bg-picked' : 'hover:bg-picked/50', ended && 'opacity-75')}>
+        <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} data-agent={a.id} data-parent={parent} data-level={level} aria-current={picked ? 'page' : undefined} style={{ ...(repo && toneStyle(repo, projects ?? [])), marginLeft: STEP + 24 + level * STEP }} className={cn('flex min-h-[60px] gap-2.5 rounded-xl py-1.5 pr-2.5 pl-2 transition-colors', repo ? 'items-start' : 'items-center', picked ? 'bg-picked' : 'hover:bg-picked/50', ended && 'opacity-75')}>
           <Disc icon={roleIcon(a)} size={42} status={status} does={a.role === AgentRole.ROOT ? undefined : glyphOf(word)} says={word} step={stepOf(a)} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] leading-5 font-semibold">{view?.name ?? a.name}</span>
-            <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px]">
-              {repo && <span className="shrink-0 font-semibold text-tone">{repo.name}</span>}
-              <span className={cn('max-w-[70%] shrink-0 truncate', status.badge === 'need' ? 'text-needtx' : 'text-muted-foreground')}>{tr(word)}</span>
-              {!repo && <ModelLine agent={a} className="shrink" />}
-            </span>
+            {repo ? (
+              <>
+                <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px]">
+                  <span className="shrink-0 font-semibold text-tone">{repo.name}</span>
+                  <span className={cn('min-w-0 flex-1 truncate', status.badge === 'need' ? 'text-needtx' : 'text-muted-foreground')}>{tr(word)}</span>
+                </span>
+                <ModelLine agent={a} className="mt-0.5" />
+              </>
+            ) : (
+              <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px]">
+                <span className={cn('max-w-[70%] shrink-0 truncate', status.badge === 'need' ? 'text-needtx' : 'text-muted-foreground')}>{tr(word)}</span>
+                <ModelLine agent={a} className="shrink" />
+              </span>
+            )}
             {elsewhere && !repo && <span className="block truncate text-xs text-muted-foreground">{t('in {repo}', { repo: repoName(a.repo) })}</span>}
           </span>
         </a>

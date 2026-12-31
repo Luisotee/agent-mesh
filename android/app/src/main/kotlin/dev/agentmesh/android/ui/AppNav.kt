@@ -99,7 +99,7 @@ object Routes {
     const val NEWS = "news"
     const val SHELL = "host/{id}/shell/{shell}"
     /** A chat not started yet (`DraftScreen`): what it will start is in the route. */
-    const val DRAFT = "host/{id}/draft/{role}?kind={kind}&repo={repo}&group={group}&run={run}&start={start}"
+    const val DRAFT = "host/{id}/draft/{role}?kind={kind}&repo={repo}&group={group}&run={run}&start={start}&newProject={newProject}"
 
     fun browser(id: String?) = "browser?host=${android.net.Uri.encode(id.orEmpty())}"
     fun edit(id: String) = "host/$id/edit"
@@ -116,7 +116,7 @@ object Routes {
     fun agent(id: String, agent: String, tab: Tab = Tab.Chat) = "host/$id/agent/$agent?tab=${tab.name}"
     fun draft(d: DraftSpec): String {
         fun e(v: String) = android.net.Uri.encode(v)
-        return "host/${d.hostId}/draft/${d.role.name}?kind=${e(d.kind)}&repo=${e(d.repo)}&group=${e(d.group)}&run=${e(d.runId)}&start=${e(d.start)}"
+        return "host/${d.hostId}/draft/${d.role.name}?kind=${e(d.kind)}&repo=${e(d.repo)}&group=${e(d.group)}&run=${e(d.runId)}&start=${e(d.start)}&newProject=${d.newProject}"
     }
 }
 
@@ -247,6 +247,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         activity = { nav.navigate(Routes.ACTIVITY) { launchSingleTop = true } },
         search = { nav.navigate(Routes.SEARCH) { launchSingleTop = true } },
         newLead = { h, repo, group -> openDraft(DraftSpec(h, DraftRole.Lead, repo = if (group.isEmpty()) repo else "", group = group)) },
+        newProject = { h -> openDraft(DraftSpec(h, DraftRole.Lead, newProject = true)) },
         newAgent = { h, repo, group -> openDraft(DraftSpec(h, DraftRole.Agent, repo = if (group.isEmpty()) repo else "", group = group)) },
         addAgent = { h, run -> openDraft(DraftSpec(h, DraftRole.Worker, runId = run)) },
         openStart = { h, start -> openDraft(DraftSpec(h, DraftRole.Lead, start = start)) },
@@ -436,14 +437,19 @@ private fun Routed(
         }
         composable(
             Routes.DRAFT,
-            arguments = listOf("kind", "repo", "group", "run", "start").map { n -> navArgument(n) { type = NavType.StringType; defaultValue = "" } },
+            arguments = listOf("kind", "repo", "group", "run", "start", "newProject").map { n -> navArgument(n) { type = NavType.StringType; defaultValue = "" } },
         ) { e ->
             val host = e.arguments!!.getString("id")!!
             val a = e.arguments!!
             val role = runCatching { DraftRole.valueOf(a.getString("role").orEmpty()) }.getOrDefault(DraftRole.Lead)
-            val spec = DraftSpec(host, role, a.getString("kind").orEmpty(), a.getString("repo").orEmpty(), a.getString("group").orEmpty(), a.getString("run").orEmpty(), a.getString("start").orEmpty())
+            val spec = DraftSpec(host, role, a.getString("kind").orEmpty(), a.getString("repo").orEmpty(), a.getString("group").orEmpty(), a.getString("run").orEmpty(), a.getString("start").orEmpty(), newProject = a.getString("newProject") == "true")
             val hidden by container.prefs.hidden.collectAsStateWithLifecycleCompat()
-            runtimes[host]?.let { rt -> DraftScreen(rt, spec, { nav.back() }, tone = toneOf(model.tabs.tabOf(host, rt.state.value.runs[spec.runId])?.colour ?: colourOf(model, host, spec.repo, spec.group)), beside = beside, known = remember(model.tabs, hidden) { model.tabs.known(host, hidden) }) { id, why -> openAgent(host, id, Tab.Chat); why?.let(onProblem) } } ?: Gone { nav.back() }
+            runtimes[host]?.let { rt ->
+                DraftScreen(
+                    rt, spec, { nav.back() }, tone = toneOf(model.tabs.tabOf(host, rt.state.value.runs[spec.runId])?.colour ?: colourOf(model, host, spec.repo, spec.group)), beside = beside, known = remember(model.tabs, hidden) { model.tabs.known(host, hidden) },
+                    onSetup = { kind, step -> nav.navigate(Routes.setup(host, kind, step)) { launchSingleTop = true } },
+                ) { id, why -> openAgent(host, id, Tab.Chat); why?.let(onProblem) }
+            } ?: Gone { nav.back() }
         }
         composable(Routes.SHELL) { e ->
             val host = e.arguments!!.getString("id")!!
