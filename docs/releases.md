@@ -161,7 +161,8 @@ Up to v0.6.15 the desktop app was an Electron one. The Rust app has its file nam
 5. Install the release on the knowledge home, when it is another host: run `scripts/install-release.sh <archive> --pubkey release/minisign.pub` with the release's linux amd64 archive and confirm `mesh version` and `systemctl --user is-active agent-mesh` there. Use a plain ssh key, never `mesh ssh`: restarting the home through the mesh cuts you off.
 6. Publish the page (below), so the website and [the browser client](https://agent-mesh.luisotee.com/app/) are the released ones; pass `--posthog-key`. Run it from the main checkout after `git pull`, never from a worker's worktree: a grant names the program's path and directory, and a worktree's path is new each run.
 7. Update the relay with `daemon/packaging/relay/update.sh` ([relay.md](relay.md#deploying-the-mesh2-relay-root-after-merge)): it swaps the binary, restarts the unit and rolls back by itself when the relay does not answer.
-8. Open the issues that the release closes, if the repo tracks work in issues rather than `TODO.md` (see `CONTRIBUTING.md`).
+8. Send the release's AAB to the Google Play closed test, every release ([play.md](play.md#each-release)).
+9. Open the issues that the release closes, if the repo tracks work in issues rather than `TODO.md` (see `CONTRIBUTING.md`).
 
 ## Publish the page
 

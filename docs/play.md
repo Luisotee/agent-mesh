@@ -15,6 +15,18 @@ The app is under the maintainer's live developer account (developer name `TourLo
 
 The bundle's `versionCode` must go up by one for each upload, exactly as the APK's does: `android/app/build.gradle.kts`.
 
+## Each release
+
+Every release's AAB also goes to the closed test (never the production track), in the Play Console, app `agent-mesh`:
+
+1. Test and release › Closed testing › **Alpha** › **Create new release**.
+2. Upload `agent-mesh_<version>_android.aab` and check that the console shows the release's `versionCode` and version name. Countries and testers stay as they are.
+3. In **Release notes**, fill `<en-US>` and `<pt-BR>` with what changed for someone on the phone since the last upload, from `daemon/share/notes/`, without Windows-only lines, at most 500 characters each. **Next**.
+4. The warning about missing native debug symbols does not block. **Save**.
+5. Publishing overview › **Submit changes for review** › **Send changes for review**. Google runs quick checks first (up to about 15 minutes), then reviews; with managed publishing off, an approved release goes live by itself.
+
+A declaration the console asks for that this file does not answer goes to the maintainer.
+
 ## Play App Signing
 
 The app was enrolled on 2026-12-30, before its first release, with **the existing release key** (alias `agent-mesh`), not the key Google generates for a new app, so the app on Play has the same certificate as the APK on GitHub and each can update the other. Certificate SHA-256: `10:FC:EA:A8:BC:96:55:C6:3E:B6:3F:0C:CA:BB:A4:6E:21:04:47:DB:3B:BD:34:3B:5E:F2:E9:57:C8:5C:34:AE`. The same keystore signs the bundle as the upload key. The same certificate is what Android developer verification (Brazil, since 2026-09-30) must have registered for the GitHub APK.
