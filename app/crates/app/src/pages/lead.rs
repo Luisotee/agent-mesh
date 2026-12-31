@@ -235,7 +235,13 @@ impl View {
 
     fn held(&self, h: &HeldTask, cx: &mut Context<Self>) -> AnyElement {
         let spawn = !h.spawn_request.is_empty();
-        let what = if spawn { h.spawn_name.clone() } else if h.about.is_empty() { h.body.lines().next().unwrap_or_default().chars().take(120).collect() } else { h.about.clone() };
+        let what = if spawn {
+            h.spawn_name.clone()
+        } else if h.about.is_empty() {
+            h.body.lines().next().unwrap_or_default().chars().take(120).collect()
+        } else {
+            h.about.clone()
+        };
         let line = if spawn { h.wait_why.clone() } else { t!("For {to}, after {after}", to = h.to, after = h.after) };
         let mut row = Row::new(IconName::Hourglass, what, cx).line(line);
         if h.paused {
