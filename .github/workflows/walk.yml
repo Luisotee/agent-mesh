@@ -11,7 +11,7 @@ jobs:
   machine:
     runs-on: ${{ fromJSON('{"walk on windows":"windows-latest","walk on windows-arm":"windows-11-arm","walk on mac":"macos-latest"}')[github.event.head_commit.message] || 'ubuntu-latest' }}
     if: startsWith(github.event.head_commit.message, 'walk on ')
-    timeout-minutes: 58
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
