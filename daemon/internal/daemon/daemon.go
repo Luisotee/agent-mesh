@@ -265,6 +265,7 @@ type Daemon struct {
 	projectJobs   projectJobs   // the project starts at work in this process (project_start.go)
 	schedDeferred sync.Map      // schedule id|fire key -> "cli/model": a cron slot waiting out a peak window, remembered so each tick only rechecks that one peak (schedules.go)
 	roomTold      sync.Map      // queued round's ask id -> its caller was told it still waits for room (review_queue.go)
+	heldSpawnTold sync.Map      // held spawn's task id -> its asker was told it waits past pace.patient.max_wait (held.go)
 	webTried      sync.Map      // queued round's ask id -> a web app could not take its slot: its next starts ask the CLIs only
 	peakUntil     sync.Map      // ask id -> time.Time: a queued review round waiting out a peak window (review_queue.go)
 	capFreed      sync.Map      // agent id -> time.Time: a switch stopped it with no successor; its resume takes the place it left (worker_stuck.go)

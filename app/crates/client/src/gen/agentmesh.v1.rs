@@ -13757,8 +13757,9 @@ impl crate::rpc::Mesh {
     pub fn list_held_tasks(&self, request: ListHeldTasksRequest) -> crate::rpc::Call<ListHeldTasksResponse> {
         self.unary("ListHeldTasks", &request)
     }
-    /// Drop a held task (it is never sent) or a queued question (`id` its ask's, before it starts). A worker drops only
-    /// a question it asked itself.
+    /// Drop a held task (it is never sent) or a queued ask (`id` its ask's, before it starts: a question, a review
+    /// round or a relay step, or a held spawn). A worker drops only an ask it asked itself; a run's root drops any
+    /// queued ask of its run.
     pub fn cancel_held_task(&self, mut request: CancelHeldTaskRequest) -> crate::rpc::Call<CancelHeldTaskResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("CancelHeldTask", &request)

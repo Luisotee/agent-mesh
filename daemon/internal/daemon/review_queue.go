@@ -368,8 +368,13 @@ func prGone(r store.Reader, url string) string {
 	return ""
 }
 
-// startQueued runs a queued round's request as its caller and tells the caller how it went.
+// startQueued runs a queued round's request as its caller and tells the caller how it went. It holds the ask's
+// slot lock (as startQueuedQuestion does), so `mesh cancel-held` cannot land mid-start and mark the ask finished
+// while its reviewers still spawn (#941 fix review).
 func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
+	mu := d.agentLock(queuedSlotKey(a.Id))
+	mu.Lock()
+	defer mu.Unlock()
 	req := &v1.AskRequest{}
 	if err := proto.Unmarshal(a.QueuedRequest, req); err != nil {
 		d.dropQueued(ctx, a, caller, "its request could not be read")

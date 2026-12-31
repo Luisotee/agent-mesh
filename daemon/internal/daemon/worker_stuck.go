@@ -703,7 +703,7 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 			// it loops on is no wait: waiting there gains nothing, and the move goes on (its alert rings).
 			if ln.pace == routing.PacePatient {
 				switch {
-				case d.isLocal(c.CLI, c.ID) && d.localUnavailableAs(r, c.ID, "", true) != "" && d.localWaitable(c.ID):
+				case d.isLocal(c.CLI, c.ID) && d.localUnavailableAs(r, c.ID, a.Id, true) != "" && d.localWaitable(c.ID):
 					patientWait = true
 					notes = append(notes, label+" skipped: patient pace: waiting for its local slot")
 				case d.costFreeRoute(r, c.CLI, c.ID):

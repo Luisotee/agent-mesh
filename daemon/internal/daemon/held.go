@@ -502,6 +502,7 @@ func (d *Daemon) CancelHeldTask(ctx context.Context, req *connect.Request[v1.Can
 	})
 	if err == nil {
 		d.forgetQueuedSlot(req.Msg.Id) // a held spawn's kept slot goes with its row
+		d.heldSpawnTold.Delete(req.Msg.Id)
 	}
 	return connect.NewResponse(out), err
 }
@@ -650,6 +651,13 @@ func (d *Daemon) maybeHoldSpawn(ctx context.Context, actor *v1.Actor, m *v1.Spaw
 			return nil, nil // full: refuse as before rather than hold past the cap
 		}
 	}
+	if repo != "" {
+		// The name a real spawn gets: its repo mapped to the main checkout first (a worktree path here would
+		// name it by the worktree and miss an agent already running under the real name).
+		if top, terr := d.repoTop(ctx, repo); terr == nil && top != "" {
+			repo = top
+		}
+	}
 	name := m.Slug
 	if repo != "" {
 		name = filepath.Base(repo) + "-" + m.Slug
@@ -745,6 +753,7 @@ func (d *Daemon) settleHeldSpawn(ctx context.Context, r store.Reader, h *v1.Held
 	if IsAgent(h.From.GetClass()) {
 		if _, err := r.GetAgent(h.From.GetId()); errors.Is(err, store.ErrNotFound) {
 			d.forgetQueuedSlot(h.Id)
+			d.heldSpawnTold.Delete(h.Id)
 			d.endHeld(ctx, h, "the agent that asked for it is gone", false)
 			return
 		} else if err != nil {
@@ -755,10 +764,10 @@ func (d *Daemon) settleHeldSpawn(ctx context.Context, r store.Reader, h *v1.Held
 	now := d.now()
 	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
 	over := maxWait > 0 && h.CreatedAt != nil && now.Sub(h.CreatedAt.AsTime()) >= maxWait
-	if !over {
-		if v, ok := d.localWaits.Load(h.Id); ok && now.Sub(v.(localWait).at) < localQueueRetry {
-			return // tried a moment ago: something else than the wait may have changed by the next look
-		}
+	// Throttled at every age: past the longest wait a refusal that will not clear (a reserve) would otherwise
+	// be retried on every poll, silently, for days.
+	if v, ok := d.localWaits.Load(h.Id); ok && now.Sub(v.(localWait).at) < localQueueRetry {
+		return // tried a moment ago: something else than the wait may have changed by the next look
 	}
 	d.localWaits.Store(h.Id, localWait{local: h.WaitLocal, at: now})
 	req := &v1.SpawnAgentRequest{}
@@ -796,7 +805,10 @@ func (d *Daemon) settleHeldSpawn(ctx context.Context, r store.Reader, h *v1.Held
 	}
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeResourceExhausted {
-			return // the cap, the memory floor: transient whatever the wait's age, it waits on
+			if over {
+				d.tellHeldSpawnOverdue(ctx, h, err)
+			}
+			return // the cap, the memory floor, a reserve: transient whatever the wait's age, it waits on
 		}
 		if strings.Contains(err.Error(), "ask again then") {
 			return // a peak window (`peakError`): it ends by itself, so the hold stands
@@ -811,16 +823,48 @@ func (d *Daemon) settleHeldSpawn(ctx context.Context, r store.Reader, h *v1.Held
 			return
 		}
 		d.forgetQueuedSlot(h.Id)
+		d.heldSpawnTold.Delete(h.Id)
 		d.endHeld(ctx, h, "it was refused when it was due: "+clip(msg, 300), false)
 		return
 	}
 	// No agent and no error (a held answer again, which the check context prevents): it stays held.
 }
 
+// tellHeldSpawnOverdue tells a held spawn's asker once that it has waited past `pace.patient.max_wait` and is
+// still refused (a reserve, the cap): the hold stands and starts by itself when the refusal clears.
+func (d *Daemon) tellHeldSpawnOverdue(ctx context.Context, h *v1.HeldTask, err error) {
+	if _, told := d.heldSpawnTold.LoadOrStore(h.Id, true); told {
+		return
+	}
+	asker, gerr := d.store.Read(ctx).GetAgent(h.From.GetId())
+	if gerr != nil || asker == nil {
+		return // its run's root is told when it starts or is dropped
+	}
+	var ce *connect.Error
+	msg := err.Error()
+	if errors.As(err, &ce) {
+		msg = ce.Message()
+	}
+	text := fmt.Sprintf("[mesh held %s] the spawn of %s has waited past `pace.patient.max_wait` and still cannot start: %s. "+
+		"It starts by itself when that clears; nothing to do.", h.Id, h.SpawnName, clip(lineOf(msg), 300))
+	var ring *v1.Message
+	werr := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		var terr error
+		ring, terr = tellTx(tx, inRun(asker, h.RunId), text)
+		return terr
+	})
+	if werr != nil && ctx.Err() == nil {
+		d.log.Warn("telling a held spawn's asker its overdue wait", "id", h.Id, "err", werr)
+		return
+	}
+	d.ringMsg(ring)
+}
+
 // endHeldSpawnStarted drops a held spawn's row once its agent started, and tells who asked for it (its run's lead
 // when that agent is gone). A start on a paid model past the longest wait rings at once, like any other move from
 // free to paid in a patient run.
 func (d *Daemon) endHeldSpawnStarted(ctx context.Context, h *v1.HeldTask, ag *v1.Agent, over bool) {
+	d.heldSpawnTold.Delete(h.Id)
 	paid := d.paidRouteOf(d.store.Read(ctx), ag.Kind, ag.Model)
 	var ring string
 	_, err := d.write(auth.WithActor(ctx, meshdActor), &v1.RequestMeta{MutationId: "heldspawn-end:" + h.Id},

@@ -127,7 +127,7 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 			m.Tier = t
 		}
 	}
-	if m.Review != "" && m.Agent == "" && m.Peers == "" && !m.Relay && m.Tier != "" && m.Profile == "" {
+	if m.Review != "" && m.Agent == "" && m.Peers == "" && m.Tier != "" && m.Profile == "" {
 		// An unknown tier is refused when asked, not queued for good (#942): a round's picks are computed
 		// from the tier's level, so a name like "standard" would otherwise match nothing, forever.
 		if err := d.reviewTierOK(d.store.Read(ctx), m.Tier); err != nil {

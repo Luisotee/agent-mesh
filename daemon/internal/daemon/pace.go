@@ -744,13 +744,13 @@ func (d *Daemon) patientReturnPass(ctx context.Context, auto string) {
 			continue
 		}
 		// Entries a loop already moved this agent (or a predecessor) off stay left: the way back must not undo
-		// a stuck move and reopen the loop.
+		// a stuck move and reopen the loop, and looks past them to the next free or local entry below.
 		tried, _ := stuckTried(r, a)
 		// Is there anywhere free or local to go at all, before measuring anything?
 		{
 			curModel, curEffort, _ := target(a)
-			next, _, nerr := d.nextOnChain(r, a, curModel, curEffort)
-			if nerr != nil || next.Model == "" || d.paidRouteOf(r, a.Kind, next.Model) || leftEntry(tried, a.Kind, next.Model) {
+			next, _, nerr := d.nextOnChainSkip(r, a, curModel, curEffort, tried)
+			if nerr != nil || next.Model == "" || d.paidRouteOf(r, a.Kind, next.Model) {
 				d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute))
 				continue
 			}
@@ -766,8 +766,8 @@ func (d *Daemon) patientReturnPass(ctx context.Context, auto string) {
 				return false
 			}
 			curModel, curEffort, _ := target(ag)
-			next, _, nerr := d.nextOnChain(rr, ag, curModel, curEffort)
-			if nerr != nil || next.Model == "" || d.paidRouteOf(rr, ag.Kind, next.Model) || leftEntry(tried, ag.Kind, next.Model) {
+			next, _, nerr := d.nextOnChainSkip(rr, ag, curModel, curEffort, tried)
+			if nerr != nil || next.Model == "" || d.paidRouteOf(rr, ag.Kind, next.Model) {
 				return false
 			}
 			// A local slot another waiter (a held spawn, a queued ask, a patient agent) is live-waiting for is
@@ -787,7 +787,7 @@ func (d *Daemon) patientReturnPass(ctx context.Context, auto string) {
 			continue
 		}
 		reason := "its run is patient and " + orDefaultModel(a.Model) + " is a paid model, while a free or local model that fits can take it now"
-		moved, stuck, err := d.moveIdle(ctx, a.Id, reason, "patient pace", targetFree)
+		moved, stuck, err := d.moveIdleSkip(ctx, a.Id, reason, "patient pace", tried, targetFree)
 		if !moved {
 			d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute))
 		}
@@ -825,27 +825,41 @@ func (d *Daemon) freeModelWait(r store.Reader, runID, kind, model, pin string) (
 	return until, false
 }
 
-// localWaitedForOther is whether a live patient wait of another waiter (not agent exceptID) waits for a slot of an
-// engine serving model: a held spawn, a queued ask or a patient agent finding no slot for its next move.
+// localWaitedForOther is whether live patient waits of others fill every slot of the engines serving model: a
+// held spawn, a queued ask or a patient agent finding no slot for its next move. An idle paid worker's own peek
+// wait (`agent:<id>` from the return pass looking) never counts: two such workers must not block each other for
+// the 30-minute window while the slot sits idle. One waiter on an engine with spare slots blocks nobody.
 func (d *Daemon) localWaitedForOther(r store.Reader, model, exceptID string) bool {
 	now := d.now()
-	found := false
+	serving := false
 	for _, v := range d.localEnginesOf(model) {
+		if v.off {
+			continue
+		}
+		serving = true
+		waiters := 0
 		d.patientWait.Range(func(key, val any) bool {
+			k := key.(string)
+			if k == "agent:"+exceptID {
+				return true
+			}
 			rem := val.(patientReminder)
-			if key.(string) != "agent:"+exceptID {
-				if _, _, ok := d.engineServes(v, rem.local); ok && d.patientLive(r, key.(string), rem, now) {
-					found = true
-					return false
+			if _, _, ok := d.engineServes(v, rem.local); !ok || !d.patientLive(r, k, rem, now) {
+				return true
+			}
+			if id, isAgent := strings.CutPrefix(k, "agent:"); isAgent {
+				if w, err := r.GetAgent(id); err == nil && w.State == v1.AgentState_AGENT_STATE_IDLE && d.paidRouteOf(r, w.Kind, w.Model) {
+					return true // another idle paid worker peeking, like this one: not a waiter for the slot
 				}
 			}
+			waiters++
 			return true
 		})
-		if found {
-			return true
+		if len(d.localUsers(r, v, exceptID, true, true))+waiters < engineSlots(v) {
+			return false // this engine still has a slot for the move
 		}
 	}
-	return found
+	return serving
 }
 
 // slotPass takes the local slot a patient run got from an idle agent of another pace: an engine with a patient

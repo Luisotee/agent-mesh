@@ -254,14 +254,14 @@ func (d *Daemon) cancelQueuedRound(ctx context.Context, actor *v1.Actor, m *v1.C
 	mu := d.agentLock(queuedSlotKey(a.Id)) // not while the queue is starting it
 	mu.Lock()
 	defer mu.Unlock()
-	if cur, err := d.store.Read(ctx).GetAsk(a.Id); err != nil || len(cur.QueuedRequest) == 0 {
+	if cur, err := d.store.Read(ctx).GetAsk(a.Id); err != nil || len(cur.QueuedRequest) == 0 || cur.Status != v1.AskStatus_ASK_STATUS_QUEUED {
 		return nil, failedPrecondition("queued ask %s already started or was dropped", a.Id)
 	}
 	out := &v1.CancelHeldTaskResponse{}
 	var told *v1.Message
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceCancelHeldTaskProcedure, out, func(t *store.Tx) error {
 		cur, err := t.GetAsk(a.Id)
-		if err != nil || len(cur.QueuedRequest) == 0 {
+		if err != nil || len(cur.QueuedRequest) == 0 || cur.Status != v1.AskStatus_ASK_STATUS_QUEUED {
 			return err
 		}
 		cur.QueuedRequest, cur.Status, cur.FinishedAt = nil, v1.AskStatus_ASK_STATUS_FINISHED, timestamppb.New(t.Now())
