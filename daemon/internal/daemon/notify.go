@@ -469,34 +469,11 @@ func runQuiescent(r store.Reader, runID string, lead *v1.Agent) ([]*v1.Agent, bo
 		if a.Id == lead.Id || a.State != v1.AgentState_AGENT_STATE_IDLE || a.ParentId == "" {
 			continue
 		}
-		mine, err := r.Inbox(a.Id, true)
+		done, err := hasReported(r, a, append([]string{a.ParentId}, roots...))
 		if err != nil {
 			return nil, false
 		}
-		// The store's order: time to the nanosecond, then id.
-		var lastTask *v1.Message
-		for _, m := range mine {
-			if m.Type == v1.MessageType_MESSAGE_TYPE_TASK && (lastTask == nil || laterThan(m, lastTask)) {
-				lastTask = m
-			}
-		}
-		seen := map[string]bool{}
-		for _, to := range append([]string{a.ParentId}, roots...) {
-			if seen[to] {
-				continue
-			}
-			seen[to] = true
-			inbox, err := r.Inbox(to, true)
-			if err != nil {
-				return nil, false
-			}
-			for _, m := range inbox {
-				if m.GetFrom().GetId() == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_DONE || m.Type == v1.MessageType_MESSAGE_TYPE_FAILED) &&
-					(lastTask == nil || laterThan(m, lastTask)) {
-					reported[a.Id] = true
-				}
-			}
-		}
+		reported[a.Id] = done
 	}
 	for _, a := range agents {
 		if a.Id == lead.Id {
@@ -546,6 +523,34 @@ func runQuiescent(r store.Reader, runID string, lead *v1.Agent) ([]*v1.Agent, bo
 	return agents, true
 }
 
+// hasReported says whether an agent told one of these agents it was done, or failed, after the last task it was given.
+func hasReported(r store.Reader, a *v1.Agent, to []string) (bool, error) {
+	mine, err := r.Inbox(a.Id, true)
+	if err != nil {
+		return false, err
+	}
+	// The store's order: time to the nanosecond, then id.
+	var lastTask *v1.Message
+	for _, m := range mine {
+		if m.Type == v1.MessageType_MESSAGE_TYPE_TASK && (lastTask == nil || laterThan(m, lastTask)) {
+			lastTask = m
+		}
+	}
+	for _, id := range dedupe(to) {
+		inbox, err := r.Inbox(id, true)
+		if err != nil {
+			return false, err
+		}
+		for _, m := range inbox {
+			if m.GetFrom().GetId() == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_DONE || m.Type == v1.MessageType_MESSAGE_TYPE_FAILED) &&
+				(lastTask == nil || laterThan(m, lastTask)) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
 // runFinished is the notice for a run whose lead just ended a turn, when the whole run is done (runQuiescent). It
 // fires once, until the run gets work again.
 func (d *Daemon) runFinished(r store.Reader, st *runState, runID string, lead *v1.Agent) *notice.Notice {
@@ -579,7 +584,11 @@ func (d *Daemon) runFinished(r store.Reader, st *runState, runID string, lead *v
 		body = say.N("{n} pull request merged. Its lead is idle and nothing of the run is left to do.",
 			"{n} pull requests merged. Its lead is idle and nothing of the run is left to do.", merged)
 	}
-	return &notice.Notice{Kind: notice.Finished, Title: say.Say("{run} finished", name), Body: body, AgentID: lead.Id, Tab: notice.TabChat, ForUser: true, Tag: "run:" + runID, NewsOn: lead.RunId}
+	n := &notice.Notice{Kind: notice.Finished, Title: say.Say("{run} finished", name), Body: body, AgentID: lead.Id, Tab: notice.TabChat, ForUser: true, Tag: "run:" + runID, NewsOn: lead.RunId}
+	if run.GetScheduleId() != "" { // one of many: Activity has it, and its lead tells the user what is worth reading
+		n.ForUser, n.NewsOn = false, ""
+	}
+	return n
 }
 
 // laterThan reports whether a came after b in the store's order: time to the nanosecond, then id.

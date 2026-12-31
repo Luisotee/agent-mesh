@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -159,7 +160,12 @@ func (d *Daemon) launchStart(ctx context.Context, s *v1.ProjectStart) {
 	if spawn.Repo == "" && spawn.Group == "" {
 		spawn.Repo = s.Place.GetPath()
 	}
-	res, err := d.spawnAgent(ctx, connect.NewRequest(spawn))
+	sctx := ctx
+	if by := s.StartedBy; by != nil {
+		sctx = asStarter(ctx, by, s.RunId)
+		spawn.Task = leadsWords("You lead a new run in this project, started for you by another lead.", by.Name, spawn.Task)
+	}
+	res, err := d.spawnAgent(sctx, connect.NewRequest(spawn))
 	if w := roomWait(err); w != nil && s.Lead.Wait && ctx.Err() == nil {
 		if s.Wait != nil {
 			w = waitsAs(w, s.Wait)
@@ -192,6 +198,7 @@ func (d *Daemon) startedAs(ctx context.Context, s *v1.ProjectStart, agent *v1.Ag
 		d.keepSent(ctx, auth.ActorFrom(ctx), agent.GetId(), prompt)
 	}
 	s.State, s.AgentId, s.Lead, s.Wait = v1.ProjectStartState_PROJECT_START_STATE_DONE, agent.GetId(), nil, nil
+	d.tellStarter(ctx, s, fmt.Sprintf("its lead %s runs in run %s, in %s", agent.GetName(), s.RunId, s.Place.GetPath()))
 	if err := d.putStart(ctx, s, nil); err != nil && !errors.Is(err, store.ErrNotFound) {
 		d.log.Error("storing a project start", "start", s.Id, "err", err)
 	}
@@ -202,9 +209,13 @@ func (d *Daemon) failStart(ctx context.Context, s *v1.ProjectStart, why error) {
 	if ctx.Err() != nil {
 		s.Error = "agent-mesh was stopped meanwhile: start it again"
 	}
-	if err := d.putStart(ctx, s, nil); err != nil && !errors.Is(err, store.ErrNotFound) {
-		d.log.Error("storing a failed project start", "start", s.Id, "err", err)
+	if err := d.putStart(ctx, s, nil); err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			d.log.Error("storing a failed project start", "start", s.Id, "err", err)
+		}
+		return // ended meanwhile: nobody waits for it
 	}
+	d.tellStarter(ctx, s, "it failed: "+s.Error+". `mesh end-project-start --id "+s.Id+"` clears it; then start it again")
 }
 
 // runWaitingStart runs a waiting start there is room for, holding its job so a cancel can't cross it.
@@ -235,7 +246,7 @@ func (d *Daemon) runWaitingStart(ctx context.Context, s *v1.ProjectStart) {
 		if ok, err := t.HasActiveToken(by.GetId()); err != nil {
 			return err
 		} else if !ok {
-			return errors.New("the device that started it was removed from this computer meanwhile")
+			return errors.New("who started it is gone from this computer meanwhile")
 		}
 		return nil
 	})

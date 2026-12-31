@@ -1493,4 +1493,24 @@ public interface AgentOrBuilder extends
    * @return The waits.
    */
   dev.agentmesh.gen.agentmesh.v1.StartWait getWaits();
+
+  /**
+   * <pre>
+   * The schedule that started this worker.
+   * </pre>
+   *
+   * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+   * @return The scheduleId.
+   */
+  java.lang.String getScheduleId();
+  /**
+   * <pre>
+   * The schedule that started this worker.
+   * </pre>
+   *
+   * <code>string schedule_id = 81 [json_name = "scheduleId"];</code>
+   * @return The bytes for scheduleId.
+   */
+  com.google.protobuf.ByteString
+      getScheduleIdBytes();
 }

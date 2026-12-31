@@ -72,8 +72,11 @@ public interface ScheduleOrBuilder extends
 
   /**
    * <pre>
-   * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-   * revoked stops firing.
+   * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+   * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+   * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+   * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+   * a device's rights.
    * </pre>
    *
    * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -82,8 +85,11 @@ public interface ScheduleOrBuilder extends
   boolean hasCreatedBy();
   /**
    * <pre>
-   * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-   * revoked stops firing.
+   * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+   * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+   * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+   * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+   * a device's rights.
    * </pre>
    *
    * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -171,4 +177,45 @@ public interface ScheduleOrBuilder extends
    * @return The lastRun.
    */
   dev.agentmesh.gen.agentmesh.v1.ScheduleRun getLastRun();
+
+  /**
+   * <pre>
+   * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+   * again by an agent only in a turn that person started.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+   * @return Whether the offBy field is set.
+   */
+  boolean hasOffBy();
+  /**
+   * <pre>
+   * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+   * again by an agent only in a turn that person started.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+   * @return The offBy.
+   */
+  dev.agentmesh.gen.agentmesh.v1.Actor getOffBy();
+
+  /**
+   * <pre>
+   * Why it is off, when the daemon switched it off or it waits for the user's yes.
+   * </pre>
+   *
+   * <code>string off_reason = 14 [json_name = "offReason"];</code>
+   * @return The offReason.
+   */
+  java.lang.String getOffReason();
+  /**
+   * <pre>
+   * Why it is off, when the daemon switched it off or it waits for the user's yes.
+   * </pre>
+   *
+   * <code>string off_reason = 14 [json_name = "offReason"];</code>
+   * @return The bytes for offReason.
+   */
+  com.google.protobuf.ByteString
+      getOffReasonBytes();
 }

@@ -192,6 +192,9 @@ func completePath(q string) []*v1.Place {
 
 // ListPlaces lists where a new lead could work, from one source at a time.
 func (d *Daemon) ListPlaces(ctx context.Context, req *connect.Request[v1.ListPlacesRequest]) (*connect.Response[v1.ListPlacesResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	q := strings.TrimSpace(req.Msg.Query)
 	if len(q) > 4096 || strings.ContainsRune(q, 0) {
 		return nil, invalid("the query is no name or path")
@@ -361,6 +364,9 @@ func problem(format string, args ...any) error { return placeProblem(fmt.Sprintf
 
 // CheckPlace says what starting in a place would do.
 func (d *Daemon) CheckPlace(ctx context.Context, req *connect.Request[v1.CheckPlaceRequest]) (*connect.Response[v1.CheckPlaceResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	name := m.Name
 	isNew := m.Path == "" && m.Url == ""

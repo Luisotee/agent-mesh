@@ -127,9 +127,21 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 			return connect.NewResponse(out), nil
 		}
 	}
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
+	me, err := scheduleLead(ctx, d.store.Read(ctx))
+	if err != nil {
+		return nil, err
+	}
 	lead := m.Lead
+	if me != nil {
+		if err := d.leadMayStartProject(ctx, me, lead); err != nil {
+			return nil, err
+		}
+	}
 	switch {
-	case lead == nil || lead.RunId == "":
+	case lead == nil || lead.RunId == "" && me == nil:
 		return nil, invalid("give the lead to start, with its run")
 	case lead.Repo != "" || lead.Group != "" || lead.Host != "" || lead.Meta != nil:
 		return nil, invalid("the lead's repo, group, host and meta are not the caller's to give here")
@@ -184,6 +196,10 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 		return nil, err
 	}
 
+	if me != nil && place.Kind == v1.PlaceKind_PLACE_KIND_REMOTE && !d.userSpoke(me) && !d.usersOwnRepo(ctx, place.Url) {
+		return nil, denied("%s is not one of the user's own repos: its rules and hooks would run as the user. Clone it only when they ask you for it in your chat", place.Url)
+	}
+
 	id := ids.New("j", 10)
 	jctx, cancel := d.stopCtx()
 	job := &projectJob{folder: place.Path, cancel: cancel, done: make(chan struct{})}
@@ -195,6 +211,12 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 		return nil, failedPrecondition("another lead is being started in %s", place.ShownPath)
 	}
 	drop := func() { d.projectJobs.remove(id); cancel() }
+	if me != nil {
+		if err := d.runForProject(ctx, me, lead, place, id); err != nil {
+			drop()
+			return nil, err
+		}
+	}
 	out := &v1.StartProjectResponse{}
 	replayed, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceStartProjectProcedure, out, func(t *store.Tx) error {
 		run, err := t.GetRun(lead.RunId)
@@ -228,11 +250,17 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 		}
 		out.Start = &v1.ProjectStart{Id: id, Place: place, State: v1.ProjectStartState_PROJECT_START_STATE_PREPARING, RunId: lead.RunId, Lead: lead,
 			Github: m.Github, CreatedAt: timestamppb.New(t.Now())}
+		if me != nil {
+			out.Start.StartedBy = &v1.Actor{Class: actor.Class, Id: actor.Id, Name: actor.Name, RunId: actor.RunId}
+		}
 		return t.PutProjectStart(out.Start)
 	})
 	if err != nil || replayed {
 		drop()
 		if err != nil {
+			if me != nil {
+				d.dropEmptyRun(ctx, lead.RunId)
+			}
 			return nil, err
 		}
 		return connect.NewResponse(out), nil
@@ -288,7 +316,7 @@ func (d *Daemon) runProjectStart(ctx context.Context, job *projectJob, s *v1.Pro
 		if ok, err := t.HasActiveToken(actor.Id); err != nil {
 			return err
 		} else if !ok {
-			return errors.New("the device that started it was removed from this computer meanwhile")
+			return errors.New("who started it is gone from this computer meanwhile")
 		}
 		return d.showProject(t, s.Place.Path)
 	})
@@ -463,9 +491,12 @@ func (d *Daemon) ListProjectStarts(ctx context.Context, _ *connect.Request[v1.Li
 	if err != nil {
 		return nil, err
 	}
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	out := &v1.ListProjectStartsResponse{}
 	for _, s := range all {
-		if startIsOld(s, d.now()) {
+		if startIsOld(s, d.now()) || !startSeenBy(auth.ActorFrom(ctx), s) {
 			continue
 		}
 		if job := d.projectJobs.get(s.Id); job != nil && s.State == v1.ProjectStartState_PROJECT_START_STATE_PREPARING {
@@ -485,6 +516,12 @@ func (d *Daemon) ListProjectStarts(ctx context.Context, _ *connect.Request[v1.Li
 
 // EndProjectStart cancels a start at work, or forgets one that is over.
 func (d *Daemon) EndProjectStart(ctx context.Context, req *connect.Request[v1.EndProjectStartRequest]) (*connect.Response[v1.EndProjectStartResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
+	if s, err := d.store.Read(ctx).GetProjectStart(req.Msg.Id); err == nil && !startSeenBy(auth.ActorFrom(ctx), s) {
+		return nil, denied("a lead ends only a project start of its own")
+	}
 	if job := d.projectJobs.get(req.Msg.Id); job != nil {
 		if !d.projectJobs.end(job) {
 			return nil, failedPrecondition("its lead is starting already: stop the lead instead")
@@ -525,7 +562,7 @@ func (d *Daemon) EndProjectStart(ctx context.Context, req *connect.Request[v1.En
 		return nil, err
 	}
 	if run != "" {
-		if _, err := d.StopRun(ctx, connect.NewRequest(&v1.StopRunRequest{Meta: &v1.RequestMeta{}, RunId: run})); err != nil {
+		if _, _, err := d.stopRun(ctx, connect.NewRequest(&v1.StopRunRequest{Meta: &v1.RequestMeta{}, RunId: run}), false); err != nil {
 			d.log.Info("the run of an ended project start was not stopped", "run", run, "err", err)
 		}
 	}

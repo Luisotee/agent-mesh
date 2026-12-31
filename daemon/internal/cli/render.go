@@ -1652,6 +1652,25 @@ func renderScheduleOne(m proto.Message, w io.Writer) {
 	fmt.Fprintf(w, "%s  %s  [%s]  %s\n", s.Id, s.Name, state, scheduleTriggerText(s))
 	fmt.Fprintf(w, "  starts: %s\n", scheduleTargetText(s))
 	fmt.Fprintf(w, "  next: %s  last: %s\n", next, scheduleLastText(s))
+	if by := scheduleByText(s); by != "" {
+		fmt.Fprintf(w, "  made by: %s\n", by)
+	}
+	if !s.Enabled && (s.OffReason != "" || s.OffBy.GetName() != "") {
+		why := s.OffReason
+		if by := s.OffBy.GetName(); by != "" {
+			why = strings.TrimSuffix("switched off by "+by+": "+why, ": ")
+		}
+		fmt.Fprintf(w, "  off because: %s\n", why)
+	}
+}
+
+// scheduleByText is who a schedule fires as.
+func scheduleByText(s *v1.Schedule) string {
+	by := s.GetCreatedBy()
+	if by.GetClass() == v1.ActorClass_ACTOR_CLASS_DEVICE {
+		return "you (" + by.GetName() + ")"
+	}
+	return by.GetName()
 }
 
 func renderScheduleShow(m proto.Message, w io.Writer) {
@@ -1677,9 +1696,9 @@ func renderScheduleList(m proto.Message, w io.Writer) {
 		if s.NextFireAt != nil {
 			next = s.NextFireAt.AsTime().Local().Format("01-02 15:04")
 		}
-		rows = append(rows, []string{s.Id, s.Name, state, scheduleTriggerText(s), next, scheduleLastText(s)})
+		rows = append(rows, []string{s.Id, s.Name, state, scheduleTriggerText(s), next, scheduleLastText(s), scheduleByText(s)})
 	}
-	printTable(w, []string{"ID", "NAME", "STATE", "TRIGGER", "NEXT", "LAST"}, rows)
+	printTable(w, []string{"ID", "NAME", "STATE", "TRIGGER", "NEXT", "LAST", "BY"}, rows)
 }
 
 func renderScheduleRuns(m proto.Message, w io.Writer) {

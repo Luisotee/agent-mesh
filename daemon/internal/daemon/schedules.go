@@ -19,6 +19,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -117,6 +118,7 @@ type scheduleInput struct {
 	security   bool
 	dailyLimit int32
 	catchUp    bool
+	quietDone  bool
 }
 
 // buildSchedule validates an input and returns the record, with its next fire set when it is an enabled cron.
@@ -172,7 +174,7 @@ func (d *Daemon) buildSchedule(ctx context.Context, r store.Reader, in scheduleI
 		Mode: in.mode, Repo: strings.TrimSpace(in.repo), Slug: strings.TrimSpace(in.slug), Cli: strings.TrimSpace(in.cli),
 		Tier: strings.TrimSpace(in.tier), Model: strings.TrimSpace(in.model), Effort: strings.TrimSpace(in.effort),
 		Task: strings.TrimSpace(in.task), Plan: in.plan, ExecTier: strings.TrimSpace(in.execTier),
-		About: strings.TrimSpace(in.about), Mcp: in.mcp, Reviews: strings.TrimSpace(in.reviews), Risk: strings.TrimSpace(in.risk), Security: in.security,
+		About: strings.TrimSpace(in.about), Mcp: in.mcp, Reviews: strings.TrimSpace(in.reviews), Risk: strings.TrimSpace(in.risk), Security: in.security, QuietDone: in.quietDone,
 	}
 	if t.Repo == "" {
 		return nil, invalid("give the repo the agent works in (--repo)")
@@ -196,6 +198,9 @@ func (d *Daemon) buildSchedule(ctx context.Context, r store.Reader, in scheduleI
 	}
 	if t.Security && in.mode != v1.ScheduleMode_SCHEDULE_MODE_WORKER {
 		return nil, invalid("--security marks a worker's PR: use it with --mode worker")
+	}
+	if t.QuietDone && in.mode != v1.ScheduleMode_SCHEDULE_MODE_WORKER {
+		return nil, invalid("--quiet-done is for a worker's report to its lead: use it with --mode worker")
 	}
 	if t.Effort != "" && !validEffort(t.Effort) {
 		return nil, invalid("effort %q: one of %s", t.Effort, strings.Join(settings.Efforts, ", "))
@@ -275,7 +280,7 @@ func scheduleInputOfCreate(m *v1.CreateScheduleRequest) scheduleInput {
 		eventRepo: m.EventRepo, eventRun: m.EventRunId, eventHost: m.EventHost, mode: m.Mode, title: m.Title, runID: m.RunId,
 		repo: m.Repo, slug: m.Slug, cli: m.Cli, tier: m.Tier, model: m.Model, effort: m.Effort, task: m.Task,
 		plan: m.Plan, execTier: m.ExecTier, about: m.About, mcp: m.Mcp, reviews: m.Reviews, risk: m.Risk, security: m.Security,
-		dailyLimit: m.DailyLimit, catchUp: m.CatchUp,
+		dailyLimit: m.DailyLimit, catchUp: m.CatchUp, quietDone: m.QuietDone,
 	}
 }
 
@@ -285,58 +290,8 @@ func scheduleInputOfUpdate(m *v1.UpdateScheduleRequest) scheduleInput {
 		eventRepo: m.EventRepo, eventRun: m.EventRunId, eventHost: m.EventHost, mode: m.Mode, title: m.Title, runID: m.RunId,
 		repo: m.Repo, slug: m.Slug, cli: m.Cli, tier: m.Tier, model: m.Model, effort: m.Effort, task: m.Task,
 		plan: m.Plan, execTier: m.ExecTier, about: m.About, mcp: m.Mcp, reviews: m.Reviews, risk: m.Risk, security: m.Security,
-		dailyLimit: m.DailyLimit, catchUp: m.CatchUp,
+		dailyLimit: m.DailyLimit, catchUp: m.CatchUp, quietDone: m.QuietDone,
 	}
-}
-
-// scheduleOwnedBy reports whether an agent caller may read a schedule: only one it created itself, or one
-// whose target is a worker in its own run. A device may read any schedule.
-func scheduleOwnedBy(actor *v1.Actor, s *v1.Schedule) bool {
-	if actor == nil || !IsAgent(actor.Class) {
-		return true
-	}
-	if cb := s.GetCreatedBy(); cb != nil && cb.Id != "" && cb.Id == actor.Id && cb.Class == actor.Class {
-		return true
-	}
-	if t := s.GetTarget(); t != nil && t.GetRunId() != "" && actor.GetRunId() != "" && t.GetRunId() == actor.GetRunId() {
-		return true
-	}
-	return false
-}
-
-// scheduleWritableBy reports whether an agent caller may change a schedule (update, enable, disable, delete):
-// only one it created itself. A schedule fires as its creator, so rewriting one a device made would let the
-// agent become the device at fire time (StartRun and SpawnAgent under the device actor). The target-run clause
-// above is for reads only. A device may change any schedule.
-func scheduleWritableBy(actor *v1.Actor, s *v1.Schedule) bool {
-	if actor == nil || !IsAgent(actor.Class) {
-		return true
-	}
-	cb := s.GetCreatedBy()
-	return cb != nil && cb.Id != "" && cb.Id == actor.Id && cb.Class == actor.Class
-}
-
-func scheduleOwnDenied() error {
-	return denied("an agent changes only a schedule it created itself: bring the user to Schedules in the app instead")
-}
-
-// scheduleModeOwn refuses an agent making a run-mode schedule: firing one calls StartRun as its creator (a
-// root actor), bypassing the registry's mayStart — and the spawn of the new run's root then fails, leaving an
-// empty run behind. Only a creator that may start a root (a device) makes a run-mode schedule; an agent makes
-// worker schedules into its own run.
-func scheduleModeOwn(actor *v1.Actor, mode v1.ScheduleMode) error {
-	if actor != nil && IsAgent(actor.Class) && mode == v1.ScheduleMode_SCHEDULE_MODE_RUN && !mayStart(actor.Class, v1.AgentRole_AGENT_ROLE_ROOT) {
-		return denied("an agent makes no run-mode schedule (it would fire as a new run's root, which an agent may not start): bring the user to Schedules in the app instead")
-	}
-	return nil
-}
-
-// scheduleTargetOwn refuses an agent naming another run as a schedule's worker target.
-func scheduleTargetOwn(actor *v1.Actor, runID string) error {
-	if actor != nil && IsAgent(actor.Class) && runID != "" && runID != actor.GetRunId() {
-		return denied("an agent names only its own run as a schedule's target run: bring the user to Schedules in the app instead")
-	}
-	return nil
 }
 
 // CreateSchedule stores a schedule.
@@ -344,19 +299,24 @@ func (d *Daemon) CreateSchedule(ctx context.Context, req *connect.Request[v1.Cre
 	if err := d.requireTrustedRoot(ctx); err != nil {
 		return nil, err
 	}
-	if err := scheduleTargetOwn(auth.ActorFrom(ctx), req.Msg.RunId); err != nil {
-		return nil, err
-	}
-	if err := scheduleModeOwn(auth.ActorFrom(ctx), req.Msg.Mode); err != nil {
-		return nil, err
-	}
 	actor := auth.ActorFrom(ctx)
+	me, err := scheduleLead(ctx, d.store.Read(ctx))
+	if err != nil {
+		return nil, err
+	}
 	out := &v1.CreateScheduleResponse{}
-	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceCreateScheduleProcedure, out, func(t *store.Tx) error {
+	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceCreateScheduleProcedure, out, func(t *store.Tx) error {
 		s, err := d.buildSchedule(ctx, t.Reader, scheduleInputOfCreate(req.Msg), t.Now())
 		if err != nil {
 			return err
 		}
+		if me != nil {
+			s.Target.Repo = projectPath(s.Target.Repo) // not the lead's own worktree, which goes with it
+		}
+		if err := d.scheduleMayRun(t.Reader, me, s); err != nil {
+			return err
+		}
+		d.waitForYes(t.Reader, me, s)
 		s.Id, s.CreatedBy, s.CreatedAt, s.UpdatedAt = ids.New("s", 10), actor, timestamppb.New(t.Now()), timestamppb.New(t.Now())
 		if err := t.PutSchedule(s); err != nil {
 			return err
@@ -364,6 +324,9 @@ func (d *Daemon) CreateSchedule(ctx context.Context, req *connect.Request[v1.Cre
 		out.Schedule = s
 		return nil
 	})
+	if err == nil && !replayed {
+		d.tellSchedule(ctx, me, out.Schedule, func(agent, name string) string { return say.Say("{agent} set up a repeated run: {name}", agent, name) })
+	}
 	return connect.NewResponse(out), err
 }
 
@@ -373,19 +336,17 @@ func (d *Daemon) UpdateSchedule(ctx context.Context, req *connect.Request[v1.Upd
 		return nil, err
 	}
 	actor := auth.ActorFrom(ctx)
+	me, err := scheduleLead(ctx, d.store.Read(ctx))
+	if err != nil {
+		return nil, err
+	}
 	out := &v1.UpdateScheduleResponse{}
-	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceUpdateScheduleProcedure, out, func(t *store.Tx) error {
+	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceUpdateScheduleProcedure, out, func(t *store.Tx) error {
 		old, err := t.GetSchedule(req.Msg.Id)
 		if err != nil {
 			return err
 		}
-		if !scheduleWritableBy(actor, old) {
-			return scheduleOwnDenied()
-		}
-		if err := scheduleTargetOwn(actor, req.Msg.RunId); err != nil {
-			return err
-		}
-		if err := scheduleModeOwn(actor, req.Msg.Mode); err != nil {
+		if err := d.scheduleWrite(t.Reader, me, old); err != nil {
 			return err
 		}
 		s, err := d.buildSchedule(ctx, t.Reader, scheduleInputOfUpdate(req.Msg), t.Now())
@@ -394,6 +355,19 @@ func (d *Daemon) UpdateSchedule(ctx context.Context, req *connect.Request[v1.Upd
 		}
 		s.Id = old.Id
 		s.CreatedBy, s.CreatedAt = old.CreatedBy, old.CreatedAt
+		if me != nil {
+			s.CreatedBy = actor // it fires with no more rights than who last wrote it
+			s.Target.Repo = projectPath(s.Target.Repo)
+		}
+		if err := d.scheduleMayRun(t.Reader, me, s); err != nil {
+			return err
+		}
+		if !s.Enabled {
+			if s.OffBy, s.OffReason = old.OffBy, old.OffReason; old.Enabled {
+				s.OffBy, s.OffReason = actor, ""
+			}
+		}
+		d.waitForYes(t.Reader, me, s)
 		s.UpdatedAt = timestamppb.New(t.Now())
 		if err := t.PutSchedule(s); err != nil {
 			return err
@@ -401,6 +375,9 @@ func (d *Daemon) UpdateSchedule(ctx context.Context, req *connect.Request[v1.Upd
 		out.Schedule = s
 		return nil
 	})
+	if err == nil && !replayed {
+		d.tellSchedule(ctx, me, out.Schedule, func(agent, name string) string { return say.Say("{agent} changed a repeated run: {name}", agent, name) })
+	}
 	return connect.NewResponse(out), err
 }
 
@@ -414,10 +391,13 @@ func (d *Daemon) ListSchedules(ctx context.Context, req *connect.Request[v1.List
 	if err != nil {
 		return nil, err
 	}
-	actor := auth.ActorFrom(ctx)
+	me, err := scheduleLead(ctx, r)
+	if err != nil {
+		return nil, err
+	}
 	own := all[:0]
 	for _, s := range all {
-		if scheduleOwnedBy(actor, s) {
+		if d.scheduleSeenBy(r, me, s) {
 			own = append(own, s)
 		}
 	}
@@ -440,8 +420,10 @@ func (d *Daemon) GetSchedule(ctx context.Context, req *connect.Request[v1.GetSch
 	if err != nil {
 		return nil, err
 	}
-	if !scheduleOwnedBy(auth.ActorFrom(ctx), s) {
-		return nil, denied("an agent reads only a schedule it created or one whose target run is its own run")
+	if me, err := scheduleLead(ctx, r); err != nil {
+		return nil, err
+	} else if !d.scheduleSeenBy(r, me, s) {
+		return nil, denied("a lead reads the schedules of its own project and its own run")
 	}
 	if last, err := r.LastScheduleRun(s.Id); err == nil {
 		s.LastRun = last
@@ -455,18 +437,32 @@ func (d *Daemon) setScheduleEnabled(ctx context.Context, meta *v1.RequestMeta, p
 		return nil, invalid("name the schedule (--id)")
 	}
 	actor := auth.ActorFrom(ctx)
+	me, err := scheduleLead(ctx, d.store.Read(ctx))
+	if err != nil {
+		return nil, err
+	}
 	out := &v1.Schedule{}
-	_, err := d.write(ctx, meta, procedure, out, func(t *store.Tx) error {
+	changed := false
+	replayed, err := d.write(ctx, meta, procedure, out, func(t *store.Tx) error {
 		s, err := t.GetSchedule(id)
 		if err != nil {
 			return err
 		}
-		if !scheduleWritableBy(actor, s) {
-			return scheduleOwnDenied()
+		if enabled {
+			if err := d.scheduleWrite(t.Reader, me, s); err != nil {
+				return err
+			}
+			if err := d.scheduleMayRun(t.Reader, me, s); err != nil {
+				return err
+			}
+		} else if !d.scheduleSeenBy(t.Reader, me, s) {
+			return denied("this schedule is another project's: its own lead switches it off")
 		}
+		changed = s.Enabled != enabled
 		s.Enabled = enabled
 		s.UpdatedAt = timestamppb.New(t.Now())
 		if enabled {
+			s.OffBy, s.OffReason = nil, ""
 			next, err := scheduleNextFire(s, t.Now())
 			if err != nil {
 				return err
@@ -474,8 +470,11 @@ func (d *Daemon) setScheduleEnabled(ctx context.Context, meta *v1.RequestMeta, p
 			if !next.IsZero() {
 				s.NextFireAt = timestamppb.New(next)
 			}
-		} else {
-			s.NextFireAt = nil
+			if !d.userSpoke(me) && d.waitForYes(t.Reader, me, s) { // the user saying it in the lead's chat is their yes
+				changed = false
+			}
+		} else if changed || isUser(t.Reader, actor) { // the user's off is kept over an agent's
+			switchOff(s, actor, "")
 		}
 		if err := t.PutSchedule(s); err != nil {
 			return err
@@ -483,6 +482,14 @@ func (d *Daemon) setScheduleEnabled(ctx context.Context, meta *v1.RequestMeta, p
 		proto.Merge(out, s)
 		return nil
 	})
+	if err == nil && !replayed && changed {
+		d.tellSchedule(ctx, me, out, func(agent, name string) string {
+			if enabled {
+				return say.Say("{agent} switched on a repeated run: {name}", agent, name)
+			}
+			return say.Say("{agent} switched off a repeated run: {name}", agent, name)
+		})
+	}
 	return out, err
 }
 
@@ -500,7 +507,7 @@ func (d *Daemon) EnableSchedule(ctx context.Context, req *connect.Request[v1.Ena
 
 // DisableSchedule turns a schedule off. A fire under way is not cancelled.
 func (d *Daemon) DisableSchedule(ctx context.Context, req *connect.Request[v1.DisableScheduleRequest]) (*connect.Response[v1.DisableScheduleResponse], error) {
-	if err := d.requireTrustedRoot(ctx); err != nil {
+	if err := d.requireTrustedRoot(ctx); err != nil && !d.endsOwnSchedule(ctx, req.Msg.Id) {
 		return nil, err
 	}
 	s, err := d.setScheduleEnabled(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceDisableScheduleProcedure, req.Msg.Id, false)
@@ -510,23 +517,42 @@ func (d *Daemon) DisableSchedule(ctx context.Context, req *connect.Request[v1.Di
 	return connect.NewResponse(&v1.DisableScheduleResponse{Schedule: s}), nil
 }
 
+// endsOwnSchedule reports whether the caller is the lead of a run this schedule started: it may stop it, once what it was
+// looking for is found.
+func (d *Daemon) endsOwnSchedule(ctx context.Context, id string) bool {
+	a := auth.ActorFrom(ctx)
+	if a.GetClass() != v1.ActorClass_ACTOR_CLASS_ROOT || id == "" {
+		return false
+	}
+	run, err := d.store.Read(ctx).GetRun(a.RunId)
+	return err == nil && run.ScheduleId == id
+}
+
 // DeleteSchedule removes a schedule and its history.
 func (d *Daemon) DeleteSchedule(ctx context.Context, req *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error) {
 	if err := d.requireTrustedRoot(ctx); err != nil {
 		return nil, err
 	}
-	actor := auth.ActorFrom(ctx)
+	me, err := scheduleLead(ctx, d.store.Read(ctx))
+	if err != nil {
+		return nil, err
+	}
 	out := &v1.DeleteScheduleResponse{}
-	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceDeleteScheduleProcedure, out, func(t *store.Tx) error {
+	var gone *v1.Schedule
+	_, err = d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceDeleteScheduleProcedure, out, func(t *store.Tx) error {
 		s, err := t.GetSchedule(req.Msg.Id)
 		if err != nil {
 			return err
 		}
-		if !scheduleWritableBy(actor, s) {
-			return scheduleOwnDenied()
+		if err := d.scheduleWrite(t.Reader, me, s); err != nil {
+			return err
 		}
+		gone = s
 		return t.DeleteSchedule(req.Msg.Id)
 	})
+	if err == nil && me != nil && gone != nil {
+		d.scheduleNotice(ctx, gone, say.Say("{agent} deleted a repeated run: {name}", me.Name, gone.Name), "")
+	}
 	return connect.NewResponse(out), err
 }
 
@@ -535,15 +561,16 @@ func (d *Daemon) ListScheduleRuns(ctx context.Context, req *connect.Request[v1.L
 	if err := d.requireTrustedRoot(ctx); err != nil {
 		return nil, err
 	}
-	actor := auth.ActorFrom(ctx)
 	r := d.store.Read(ctx)
-	if actor != nil && IsAgent(actor.Class) {
+	if me, err := scheduleLead(ctx, r); err != nil {
+		return nil, err
+	} else if me != nil {
 		s, err := r.GetSchedule(req.Msg.ScheduleId)
 		if err != nil {
 			return nil, err
 		}
-		if !scheduleOwnedBy(actor, s) {
-			return nil, denied("an agent reads only the history of a schedule it created or one whose target run is its own run")
+		if !d.scheduleSeenBy(r, me, s) {
+			return nil, denied("a lead reads the schedules of its own project and its own run")
 		}
 	}
 	runs, err := r.ScheduleRuns(req.Msg.ScheduleId, int(req.Msg.Limit))
@@ -577,6 +604,10 @@ func (d *Daemon) schedulePass(ctx context.Context) {
 	}
 	d.fireDueSchedules(ctx)
 	d.fireScheduleEvents(ctx)
+	if now := d.now(); now.Sub(d.schedClosed) >= time.Minute { // this loop alone reads and writes it
+		d.schedClosed = now
+		d.closeScheduledRunsPass(ctx)
+	}
 }
 
 // fireDueSchedules fires every cron schedule whose slot is due. The slot is claimed before the spawn, so two passes
@@ -648,7 +679,14 @@ func (d *Daemon) fireScheduleEvents(ctx context.Context) {
 			if kind == v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_UNSPECIFIED {
 				continue
 			}
+			scheduled := false // of a run a schedule started: a lead's schedule on it could start itself for ever
+			if run, err := r.GetRun(runID); err == nil {
+				scheduled = run.ScheduleId != ""
+			}
 			for _, s := range eventSchedules {
+				if scheduled && leadMade(s) {
+					continue
+				}
 				e := s.GetTrigger().GetEvent()
 				if e.Kind != kind {
 					continue
@@ -747,6 +785,7 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 		At: timestamppb.New(d.nowTime()), Status: v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_DISPATCHING}
 	var claimed bool
 	var fresh *v1.Schedule
+	off := "" // why a lead's schedule was switched off here
 	err := d.store.Write(ctx, actor, "", func(t *store.Tx) error {
 		var err error
 		fresh, err = t.GetSchedule(s.Id)
@@ -770,17 +809,24 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 			}
 			return d.advanceSchedule(t, fresh, next)
 		}
-		// A revoked creator device stops the schedule: record it once, turn it off, and do not fire again.
-		if fresh.CreatedBy != nil {
+		if leadMade(fresh) {
+			if off = d.leadMayFire(t.Reader, fresh); off != "" {
+				switchOff(fresh, meshActor, off)
+				return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED, off+": the schedule is off")
+			}
+		}
+		// A revoked creator device stops the schedule: record it once, turn it off, and do not fire again. A lead's run
+		// schedule is the project's: it goes on when that lead is retired and has no token any more.
+		if fresh.CreatedBy != nil && !(leadMade(fresh) && runMode(fresh)) {
 			if ok, err := t.HasActiveToken(fresh.CreatedBy.Id); err == nil && !ok {
-				fresh.Enabled = false
+				switchOff(fresh, meshActor, fresh.CreatedBy.Name+", which set it up, is gone")
 				return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED, "its creator device was revoked: the schedule is off")
 			}
 		}
 		// A lead's schedule goes with the run it starts workers in (moveDutiesTx): one that no longer leads it starts none there.
 		if by := fresh.CreatedBy; IsAgent(by.GetClass()) && fresh.GetTarget().GetMode() == v1.ScheduleMode_SCHEDULE_MODE_WORKER {
 			if lead, err := d.runRoot(t.Reader, orDefault(fresh.Target.RunId, by.RunId)); err != nil || lead.Id != by.Id {
-				fresh.Enabled = false
+				switchOff(fresh, meshActor, by.Name+" does not lead the run any more")
 				return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED, by.Name+" does not lead the run any more: the schedule is off")
 			}
 		}
@@ -795,15 +841,21 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 					fmt.Sprintf("%d runs in the last 24 h (--daily-limit)", n))
 			}
 		}
-		// A RUN schedule starts one run at a time: while the run of its newest start is open, a slot is skipped.
-		// The check reads the newest row that started something, not the newest row, which may be a skip.
-		if fresh.GetTarget().GetMode() == v1.ScheduleMode_SCHEDULE_MODE_RUN {
-			last, err := t.LastStartedScheduleRun(fresh.Id)
-			if err == nil && last.RunId != "" {
-				if prev, err := t.GetRun(last.RunId); err == nil && prev.Status == v1.RunStatus_RUN_STATUS_OPEN {
-					return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_OVERLAP,
-						"its previous run is still open")
-				}
+		// One at a time: while the last fire is still at work, a slot is skipped. The check reads the newest row that
+		// started something, not the newest row, which may be a skip.
+		if busy := scheduleBusy(t.Reader, fresh); busy != "" {
+			return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_OVERLAP, busy)
+		}
+		if leadMade(fresh) { // last, so a slot that starts nothing isn't counted
+			daily, err := d.settingInt(t.Reader, "schedules.leads_daily")
+			if err != nil {
+				return err
+			}
+			if n, ok, err := takeDaily(t, "schedules.lead_starts:"+projectPath(fresh.GetTarget().GetRepo()), daily); err != nil {
+				return err
+			} else if !ok {
+				return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_LIMIT,
+					fmt.Sprintf("%d starts by leads' schedules in this project in the last 24 h (`schedules.leads_daily`)", n))
 			}
 		}
 		if err := t.PutScheduleRun(run); err != nil {
@@ -818,6 +870,9 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 		}
 		return d.advanceSchedule(t, fresh, next)
 	})
+	if err == nil && off != "" {
+		d.tellSwitchedOff(ctx, fresh)
+	}
 	if err != nil || !claimed {
 		return nil, nil, err
 	}
@@ -918,15 +973,39 @@ func (d *Daemon) fireSchedule(ctx context.Context, s *v1.Schedule, fireKey, trig
 	}
 	status, detail, runID, agentID := d.executeSchedule(ctx, s, fireKey)
 	run.Status, run.Detail, run.RunId, run.AgentId = status, detail, runID, agentID
-	_ = d.store.Write(ctx, s.CreatedBy, "", func(t *store.Tx) error {
+	off := false
+	if err := d.store.Write(ctx, s.CreatedBy, "", func(t *store.Tx) error {
 		if err := t.UpdateScheduleRun(run); err != nil {
 			return err
 		}
+		if status == v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_FAILED && leadMade(s) && failedInARow(t.Reader, s) {
+			cur, err := t.GetSchedule(s.Id)
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				return err
+			}
+			if err == nil && cur.Enabled {
+				switchOff(cur, meshActor, fmt.Sprintf("it failed %d times in a row: %s", scheduleFailuresMax, firstLine(detail)))
+				if err := t.PutSchedule(cur); err != nil {
+					return err
+				}
+				s, off = cur, true
+			}
+		}
 		return t.PruneScheduleRuns(s.Id, scheduleHistoryKeep, t.Now().Add(-24*time.Hour).UnixNano())
-	})
+	}); err == nil && off {
+		d.tellSwitchedOff(ctx, s)
+	}
 }
 
-// executeSchedule starts the run or agent a schedule names, as its creator.
+// tellSwitchedOff tells the user, and the lead that set it up, that the daemon switched a schedule off.
+func (d *Daemon) tellSwitchedOff(ctx context.Context, s *v1.Schedule) {
+	d.scheduleNotice(ctx, s, say.Say("A repeated run was switched off: {name}", s.Name), s.OffReason)
+	if a, err := d.store.Read(ctx).GetAgent(s.CreatedBy.GetId()); err == nil {
+		d.tellRoot(a, fmt.Sprintf("[mesh schedule] %s (%s) is switched off: %s. Put it right and switch it on: `mesh schedule enable --id %s`.", s.Name, s.Id, s.OffReason, s.Id))
+	}
+}
+
+// executeSchedule starts the run or agent a schedule names, as its creator: a device, or the lead that last wrote it.
 func (d *Daemon) executeSchedule(ctx context.Context, s *v1.Schedule, fireKey string) (v1.ScheduleRunStatus, string, string, string) {
 	actor := s.CreatedBy
 	if actor == nil {
@@ -952,22 +1031,35 @@ func (d *Daemon) executeSchedule(ctx context.Context, s *v1.Schedule, fireKey st
 	meta := func(kind string) *v1.RequestMeta {
 		return &v1.RequestMeta{MutationId: "schedule-" + s.Id + "-" + fireKey + "-" + kind}
 	}
-	runID := t.RunId
+	runID, task := t.RunId, t.Task
 	if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_RUN {
-		if !mayStart(actor.Class, v1.AgentRole_AGENT_ROLE_ROOT) {
-			// A run-mode schedule whose creator may not start a root (made before the create-time refusal):
-			// refuse before StartRun, so no empty run is left behind.
-			return v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_FAILED, "the schedule's creator may not start a run", "", ""
+		var from *v1.Run // what the user set for the run it was set up in holds for what that run repeats
+		if IsAgent(actor.Class) {
+			var err error
+			if from, err = d.store.Read(ctx).GetRun(actor.RunId); err != nil {
+				return v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_FAILED, "the run it was set up in can't be read: " + err.Error(), "", ""
+			}
 		}
-		res, err := d.StartRun(actx, connect.NewRequest(&v1.StartRunRequest{Meta: meta("run"), Title: t.Title}))
+		res, err := d.startRun(actx, connect.NewRequest(&v1.StartRunRequest{Meta: meta("run"), Title: t.Title}), func(run *v1.Run) {
+			run.ScheduleId = s.Id
+			if from != nil {
+				run.Unattended, run.ByAgent = true, true
+				run.Autonomy, run.Mode, run.Pace, run.Language = from.Autonomy, from.Mode, from.Pace, from.Language
+			}
+		})
 		if err != nil {
 			return scheduleFireError(err)
 		}
 		runID = res.Msg.Run.Id
+		if IsAgent(actor.Class) {
+			actx = asStarter(ctx, actor, runID)
+			task = leadsWords(fmt.Sprintf("The schedule %q (%s) started this run; nobody is watching it. Tell the user what is worth reading with `mesh send user --type notify`; when the schedule has nothing left to do, end it with `mesh schedule disable --id %s`.", s.Name, s.Id, s.Id), actor.Name, task)
+		}
 	}
+	actx = context.WithValue(actx, scheduledCtxKey{}, s.Id)
 	spawn := &v1.SpawnAgentRequest{
 		Meta: meta("agent"), RunId: runID, Repo: t.Repo, Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT,
-		Kind: t.Cli, Model: t.Model, Effort: t.Effort, Task: t.Task, Tier: t.Tier, Plan: t.Plan,
+		Kind: t.Cli, Model: t.Model, Effort: t.Effort, Task: task, Tier: t.Tier, Plan: t.Plan,
 		ExecTier: t.ExecTier, About: t.About, Mcp: t.Mcp, Reviews: t.Reviews, Risk: t.Risk, Security: t.Security,
 	}
 	if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_WORKER {
@@ -977,7 +1069,7 @@ func (d *Daemon) executeSchedule(ctx context.Context, s *v1.Schedule, fireKey st
 	if err != nil {
 		if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_RUN {
 			// The run has no agent: stop it rather than leave an empty one in the list.
-			_, _ = d.StopRun(actx, connect.NewRequest(&v1.StopRunRequest{Meta: &v1.RequestMeta{}, RunId: runID}))
+			_, _, _ = d.stopRun(auth.WithActor(ctx, meshdActor), connect.NewRequest(&v1.StopRunRequest{Meta: &v1.RequestMeta{}, RunId: runID}), false)
 		}
 		status, detail, _, _ := scheduleFireError(err)
 		return status, detail, runID, ""
@@ -1028,13 +1120,12 @@ func (d *Daemon) reconcileSchedules(ctx context.Context) {
 				}
 			}
 			// The run was created and its agent never was: the daemon stopped between the two writes. Stop the
-			// empty run it left open (as the schedule's creator), then mark the fire interrupted.
+			// empty run it left open, then mark the fire interrupted.
 			if _, resp, err := r.Mutation(creator.Id, "schedule-"+s.Id+"-"+run.FireKey+"-run"); err == nil {
 				out := &v1.StartRunResponse{}
 				if proto.Unmarshal(resp, out) == nil && out.Run != nil {
-					actx := auth.WithActor(ctx, creator)
 					if agents, err := r.ListAgents(out.Run.Id); err == nil && len(agents) == 0 {
-						_, _ = d.StopRun(actx, connect.NewRequest(&v1.StopRunRequest{Meta: &v1.RequestMeta{}, RunId: out.Run.Id}))
+						_, _, _ = d.stopRun(auth.WithActor(ctx, meshdActor), connect.NewRequest(&v1.StopRunRequest{Meta: &v1.RequestMeta{}, RunId: out.Run.Id}), false)
 					}
 					run.RunId = out.Run.Id
 				}

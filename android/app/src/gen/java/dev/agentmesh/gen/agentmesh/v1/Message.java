@@ -1004,7 +1004,8 @@ public  final class Message extends
   private boolean quiet_;
   /**
    * <pre>
-   * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+   * An info from the daemon that needs no action, or the `done` of a scheduled worker whose lead asked not to be woken
+   * (`ScheduleTarget.quiet_done`): stored unread and rung only with a message that is not quiet.
    * </pre>
    *
    * <code>bool quiet = 18 [json_name = "quiet"];</code>
@@ -1016,7 +1017,8 @@ public  final class Message extends
   }
   /**
    * <pre>
-   * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+   * An info from the daemon that needs no action, or the `done` of a scheduled worker whose lead asked not to be woken
+   * (`ScheduleTarget.quiet_done`): stored unread and rung only with a message that is not quiet.
    * </pre>
    *
    * <code>bool quiet = 18 [json_name = "quiet"];</code>
@@ -1028,7 +1030,8 @@ public  final class Message extends
   }
   /**
    * <pre>
-   * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+   * An info from the daemon that needs no action, or the `done` of a scheduled worker whose lead asked not to be woken
+   * (`ScheduleTarget.quiet_done`): stored unread and rung only with a message that is not quiet.
    * </pre>
    *
    * <code>bool quiet = 18 [json_name = "quiet"];</code>
@@ -2807,7 +2810,8 @@ public  final class Message extends
 
     /**
      * <pre>
-     * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+     * An info from the daemon that needs no action, or the `done` of a scheduled worker whose lead asked not to be woken
+     * (`ScheduleTarget.quiet_done`): stored unread and rung only with a message that is not quiet.
      * </pre>
      *
      * <code>bool quiet = 18 [json_name = "quiet"];</code>
@@ -2819,7 +2823,8 @@ public  final class Message extends
     }
     /**
      * <pre>
-     * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+     * An info from the daemon that needs no action, or the `done` of a scheduled worker whose lead asked not to be woken
+     * (`ScheduleTarget.quiet_done`): stored unread and rung only with a message that is not quiet.
      * </pre>
      *
      * <code>bool quiet = 18 [json_name = "quiet"];</code>
@@ -2833,7 +2838,8 @@ public  final class Message extends
     }
     /**
      * <pre>
-     * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+     * An info from the daemon that needs no action, or the `done` of a scheduled worker whose lead asked not to be woken
+     * (`ScheduleTarget.quiet_done`): stored unread and rung only with a message that is not quiet.
      * </pre>
      *
      * <code>bool quiet = 18 [json_name = "quiet"];</code>

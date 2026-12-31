@@ -108,6 +108,11 @@ import dev.agentmesh.gen.agentmesh.v1.ProjectStart
 import dev.agentmesh.gen.agentmesh.v1.StartProjectRequest
 import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
 import dev.agentmesh.gen.agentmesh.v1.RemoveBacklogItemRequest
+import dev.agentmesh.gen.agentmesh.v1.Schedule
+import dev.agentmesh.gen.agentmesh.v1.DeleteScheduleRequest
+import dev.agentmesh.gen.agentmesh.v1.DisableScheduleRequest
+import dev.agentmesh.gen.agentmesh.v1.EnableScheduleRequest
+import dev.agentmesh.gen.agentmesh.v1.ListSchedulesRequest
 import dev.agentmesh.gen.agentmesh.v1.RemovePluginRequest
 import dev.agentmesh.gen.agentmesh.v1.RenameRunRequest
 import dev.agentmesh.gen.agentmesh.v1.RequestBacklogStartRequest
@@ -232,7 +237,7 @@ val UI_ACTIONS = listOf(
     "startRun", "spawnAgent", "startSetup", "listProjects", "listPlaces", "checkPlace", "startProject", "listProjectStarts", "endProjectStart", "markRead", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "previewRewind", "rewindAgent", "listRewinds", "undoRewind", "openShell", "listShells", "closeShell",
     "listAccounts", "addAccount", "updateAccount", "removeAccount", "loginAccount", "setAccountKey", "openSetupTerminal",
-    "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent", "handOverRun",
+    "setMode", "listSchedules", "enableSchedule", "disableSchedule", "deleteSchedule", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent", "handOverRun",
     "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "setSecretPolicy", "decideSecretUse", "revokeSecretGrant", "listConnectors", "connectConnector", "finishConnector", "disconnectConnector", "renameConnectorAccount", "setConnectorAccess", "listConnectorRequests", "decideConnectorRequest", "disallowConnector", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
 )
 
@@ -540,6 +545,14 @@ interface MeshApi {
 
     /** The work the run's lead holds for later (a fake that doesn't need it answers none). */
     suspend fun listBacklog(runId: String): List<BacklogItem> = emptyList()
+
+    /** What starts by itself on the host: its schedules. */
+    suspend fun listSchedules(): List<Schedule> = emptyList()
+
+    suspend fun switchSchedule(id: String, on: Boolean) {}
+
+    /** Deletes a schedule with its history; the runs it started stay. */
+    suspend fun deleteSchedule(id: String) {}
 
     /** Drops a held piece of work. */
     suspend fun removeBacklogItem(id: String) {}
@@ -1087,6 +1100,17 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun listBacklog(runId: String): List<BacklogItem> =
         service.listBacklog(ListBacklogRequest.newBuilder().setRunId(runId).build()).ok().itemsList
+
+    override suspend fun listSchedules(): List<Schedule> = service.listSchedules(ListSchedulesRequest.getDefaultInstance()).ok().schedulesList
+
+    override suspend fun switchSchedule(id: String, on: Boolean) {
+        if (on) service.enableSchedule(EnableScheduleRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok()
+        else service.disableSchedule(DisableScheduleRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok()
+    }
+
+    override suspend fun deleteSchedule(id: String) {
+        service.deleteSchedule(DeleteScheduleRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok()
+    }
 
     override suspend fun removeBacklogItem(id: String) {
         service.removeBacklogItem(RemoveBacklogItemRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok()

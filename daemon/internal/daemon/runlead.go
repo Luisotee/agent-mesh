@@ -142,8 +142,7 @@ func (d *Daemon) noteUserWrote(ctx context.Context, by *v1.Actor, agentID string
 		if err != nil || a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
 			return err
 		}
-		a.UserTurnAt = timestamppb.New(tx.Now())
-		return tx.PutAgent(a)
+		return userWroteTx(tx, a)
 	}); err != nil {
 		d.log.Warn("noting the user's prompt", "agent", agentID, "err", err)
 	}
@@ -324,7 +323,12 @@ func (d *Daemon) keepLed(r store.Reader, a *v1.Agent, chain []string) []string {
 
 // sameProject reports whether a lead works in the project of another, or in a super project that holds it.
 func (d *Daemon) sameProject(r store.Reader, lead, own *v1.Agent) bool {
-	of, by := projectOf(own), projectOf(lead)
+	return d.leadsProject(r, lead, projectOf(own))
+}
+
+// leadsProject reports whether a lead works in a project, or in a super project that holds it.
+func (d *Daemon) leadsProject(r store.Reader, lead *v1.Agent, of string) bool {
+	by := projectOf(lead)
 	if of == "" || by == "" {
 		return false
 	}
@@ -486,9 +490,19 @@ func (d *Daemon) moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, ha
 		if s.CreatedBy.GetId() != from.Id || orDefault(s.GetTarget().GetRunId(), s.CreatedBy.GetRunId()) != runID {
 			continue
 		}
+		if s.GetTarget().GetMode() == v1.ScheduleMode_SCHEDULE_MODE_RUN {
+			if handOver {
+				continue // it belongs to the project, not to this run: it goes on as the lead that made it
+			}
+			s.CreatedBy = actor
+			if err := tx.PutSchedule(s); err != nil {
+				return left, err
+			}
+			continue // nothing for the new lead to decide
+		}
 		s.CreatedBy = actor
 		if handOver {
-			s.Enabled, s.NextFireAt = false, nil
+			switchOff(s, meshActor, "its run changed lead")
 		}
 		left.schedules = append(left.schedules, s)
 		if err := tx.PutSchedule(s); err != nil {

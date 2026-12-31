@@ -25,6 +25,7 @@ public  final class Run extends
     leadId_ = "";
     leadProjects_ = emptyProtobufList();
     pastTitles_ = emptyProtobufList();
+    scheduleId_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -1360,6 +1361,155 @@ public  final class Run extends
     checkByteStringIsUtf8(value);
     ensurePastTitlesIsMutable();
     pastTitles_.add(value.toStringUtf8());
+  }
+
+  public static final int SCHEDULE_ID_FIELD_NUMBER = 22;
+  private java.lang.String scheduleId_;
+  /**
+   * <pre>
+   * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+   * </pre>
+   *
+   * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+   * @return The scheduleId.
+   */
+  @java.lang.Override
+  public java.lang.String getScheduleId() {
+    return scheduleId_;
+  }
+  /**
+   * <pre>
+   * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+   * </pre>
+   *
+   * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+   * @return The bytes for scheduleId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getScheduleIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(scheduleId_);
+  }
+  /**
+   * <pre>
+   * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+   * </pre>
+   *
+   * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+   * @param value The scheduleId to set.
+   */
+  private void setScheduleId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    scheduleId_ = value;
+  }
+  /**
+   * <pre>
+   * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+   * </pre>
+   *
+   * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+   */
+  private void clearScheduleId() {
+
+    scheduleId_ = getDefaultInstance().getScheduleId();
+  }
+  /**
+   * <pre>
+   * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+   * </pre>
+   *
+   * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+   * @param value The bytes for scheduleId to set.
+   */
+  private void setScheduleIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    scheduleId_ = value.toStringUtf8();
+
+  }
+
+  public static final int UNATTENDED_FIELD_NUMBER = 23;
+  private boolean unattended_;
+  /**
+   * <pre>
+   * Nobody asked for this run in a turn of theirs: a schedule started it, or another lead did by itself. Until the user
+   * writes to its lead, that lead has only the rights of ordinary project work: it changes no sensitive setting, stores or
+   * approves no secret, takes over no run, and makes no schedule or project. It may switch off the schedule that started it.
+   * </pre>
+   *
+   * <code>bool unattended = 23 [json_name = "unattended"];</code>
+   * @return The unattended.
+   */
+  @java.lang.Override
+  public boolean getUnattended() {
+    return unattended_;
+  }
+  /**
+   * <pre>
+   * Nobody asked for this run in a turn of theirs: a schedule started it, or another lead did by itself. Until the user
+   * writes to its lead, that lead has only the rights of ordinary project work: it changes no sensitive setting, stores or
+   * approves no secret, takes over no run, and makes no schedule or project. It may switch off the schedule that started it.
+   * </pre>
+   *
+   * <code>bool unattended = 23 [json_name = "unattended"];</code>
+   * @param value The unattended to set.
+   */
+  private void setUnattended(boolean value) {
+    
+    unattended_ = value;
+  }
+  /**
+   * <pre>
+   * Nobody asked for this run in a turn of theirs: a schedule started it, or another lead did by itself. Until the user
+   * writes to its lead, that lead has only the rights of ordinary project work: it changes no sensitive setting, stores or
+   * approves no secret, takes over no run, and makes no schedule or project. It may switch off the schedule that started it.
+   * </pre>
+   *
+   * <code>bool unattended = 23 [json_name = "unattended"];</code>
+   */
+  private void clearUnattended() {
+
+    unattended_ = false;
+  }
+
+  public static final int BY_AGENT_FIELD_NUMBER = 24;
+  private boolean byAgent_;
+  /**
+   * <pre>
+   * An agent started this run, and the user has not written to its lead yet: that lead starts no further project.
+   * </pre>
+   *
+   * <code>bool by_agent = 24 [json_name = "byAgent"];</code>
+   * @return The byAgent.
+   */
+  @java.lang.Override
+  public boolean getByAgent() {
+    return byAgent_;
+  }
+  /**
+   * <pre>
+   * An agent started this run, and the user has not written to its lead yet: that lead starts no further project.
+   * </pre>
+   *
+   * <code>bool by_agent = 24 [json_name = "byAgent"];</code>
+   * @param value The byAgent to set.
+   */
+  private void setByAgent(boolean value) {
+    
+    byAgent_ = value;
+  }
+  /**
+   * <pre>
+   * An agent started this run, and the user has not written to its lead yet: that lead starts no further project.
+   * </pre>
+   *
+   * <code>bool by_agent = 24 [json_name = "byAgent"];</code>
+   */
+  private void clearByAgent() {
+
+    byAgent_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Run parseFrom(
@@ -2836,6 +2986,161 @@ public  final class Run extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+     * </pre>
+     *
+     * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+     * @return The scheduleId.
+     */
+    @java.lang.Override
+    public java.lang.String getScheduleId() {
+      return instance.getScheduleId();
+    }
+    /**
+     * <pre>
+     * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+     * </pre>
+     *
+     * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+     * @return The bytes for scheduleId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getScheduleIdBytes() {
+      return instance.getScheduleIdBytes();
+    }
+    /**
+     * <pre>
+     * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+     * </pre>
+     *
+     * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+     * @param value The scheduleId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setScheduleId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setScheduleId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+     * </pre>
+     *
+     * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearScheduleId() {
+      copyOnWrite();
+      instance.clearScheduleId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+     * </pre>
+     *
+     * <code>string schedule_id = 22 [json_name = "scheduleId"];</code>
+     * @param value The bytes for scheduleId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setScheduleIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setScheduleIdBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Nobody asked for this run in a turn of theirs: a schedule started it, or another lead did by itself. Until the user
+     * writes to its lead, that lead has only the rights of ordinary project work: it changes no sensitive setting, stores or
+     * approves no secret, takes over no run, and makes no schedule or project. It may switch off the schedule that started it.
+     * </pre>
+     *
+     * <code>bool unattended = 23 [json_name = "unattended"];</code>
+     * @return The unattended.
+     */
+    @java.lang.Override
+    public boolean getUnattended() {
+      return instance.getUnattended();
+    }
+    /**
+     * <pre>
+     * Nobody asked for this run in a turn of theirs: a schedule started it, or another lead did by itself. Until the user
+     * writes to its lead, that lead has only the rights of ordinary project work: it changes no sensitive setting, stores or
+     * approves no secret, takes over no run, and makes no schedule or project. It may switch off the schedule that started it.
+     * </pre>
+     *
+     * <code>bool unattended = 23 [json_name = "unattended"];</code>
+     * @param value The unattended to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUnattended(boolean value) {
+      copyOnWrite();
+      instance.setUnattended(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Nobody asked for this run in a turn of theirs: a schedule started it, or another lead did by itself. Until the user
+     * writes to its lead, that lead has only the rights of ordinary project work: it changes no sensitive setting, stores or
+     * approves no secret, takes over no run, and makes no schedule or project. It may switch off the schedule that started it.
+     * </pre>
+     *
+     * <code>bool unattended = 23 [json_name = "unattended"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUnattended() {
+      copyOnWrite();
+      instance.clearUnattended();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * An agent started this run, and the user has not written to its lead yet: that lead starts no further project.
+     * </pre>
+     *
+     * <code>bool by_agent = 24 [json_name = "byAgent"];</code>
+     * @return The byAgent.
+     */
+    @java.lang.Override
+    public boolean getByAgent() {
+      return instance.getByAgent();
+    }
+    /**
+     * <pre>
+     * An agent started this run, and the user has not written to its lead yet: that lead starts no further project.
+     * </pre>
+     *
+     * <code>bool by_agent = 24 [json_name = "byAgent"];</code>
+     * @param value The byAgent to set.
+     * @return This builder for chaining.
+     */
+    public Builder setByAgent(boolean value) {
+      copyOnWrite();
+      instance.setByAgent(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * An agent started this run, and the user has not written to its lead yet: that lead starts no further project.
+     * </pre>
+     *
+     * <code>bool by_agent = 24 [json_name = "byAgent"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearByAgent() {
+      copyOnWrite();
+      instance.clearByAgent();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Run)
   }
   @java.lang.Override
@@ -2874,12 +3179,16 @@ public  final class Run extends
             "newsSeq_",
             "readSeq_",
             "pastTitles_",
+            "scheduleId_",
+            "unattended_",
+            "byAgent_",
           };
           java.lang.String info =
-              "\u0000\u0015\u0000\u0001\u0001\u0015\u0015\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0018\u0000\u0001\u0001\u0018\u0018\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\f\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u0007\u0007\u0007\b\u1009\u0002" +
               "\t\u0208\n\u1009\u0003\u000b\u0002\f\u0208\r\u0208\u000e\u0208\u000f\u0208\u0010" +
-              "\u0208\u0011\u1009\u0004\u0012\u021a\u0013\u0002\u0014\u0002\u0015\u021a";
+              "\u0208\u0011\u1009\u0004\u0012\u021a\u0013\u0002\u0014\u0002\u0015\u021a\u0016\u0208" +
+              "\u0017\u0007\u0018\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

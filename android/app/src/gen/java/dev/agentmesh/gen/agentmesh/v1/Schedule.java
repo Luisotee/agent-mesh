@@ -22,6 +22,7 @@ public  final class Schedule extends
   private Schedule() {
     id_ = "";
     name_ = "";
+    offReason_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -262,8 +263,11 @@ public  final class Schedule extends
   private dev.agentmesh.gen.agentmesh.v1.Actor createdBy_;
   /**
    * <pre>
-   * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-   * revoked stops firing.
+   * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+   * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+   * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+   * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+   * a device's rights.
    * </pre>
    *
    * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -274,8 +278,11 @@ public  final class Schedule extends
   }
   /**
    * <pre>
-   * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-   * revoked stops firing.
+   * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+   * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+   * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+   * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+   * a device's rights.
    * </pre>
    *
    * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -286,8 +293,11 @@ public  final class Schedule extends
   }
   /**
    * <pre>
-   * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-   * revoked stops firing.
+   * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+   * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+   * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+   * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+   * a device's rights.
    * </pre>
    *
    * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -299,8 +309,11 @@ public  final class Schedule extends
   }
   /**
    * <pre>
-   * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-   * revoked stops firing.
+   * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+   * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+   * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+   * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+   * a device's rights.
    * </pre>
    *
    * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -319,8 +332,11 @@ public  final class Schedule extends
   }
   /**
    * <pre>
-   * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-   * revoked stops firing.
+   * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+   * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+   * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+   * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+   * a device's rights.
    * </pre>
    *
    * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -635,6 +651,145 @@ public  final class Schedule extends
   private void clearLastRun() {
     lastRun_ = null;
     bitField0_ = (bitField0_ & ~0x00000040);
+  }
+
+  public static final int OFF_BY_FIELD_NUMBER = 13;
+  private dev.agentmesh.gen.agentmesh.v1.Actor offBy_;
+  /**
+   * <pre>
+   * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+   * again by an agent only in a turn that person started.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+   */
+  @java.lang.Override
+  public boolean hasOffBy() {
+    return ((bitField0_ & 0x00000080) != 0);
+  }
+  /**
+   * <pre>
+   * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+   * again by an agent only in a turn that person started.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.Actor getOffBy() {
+    return offBy_ == null ? dev.agentmesh.gen.agentmesh.v1.Actor.getDefaultInstance() : offBy_;
+  }
+  /**
+   * <pre>
+   * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+   * again by an agent only in a turn that person started.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+   */
+  private void setOffBy(dev.agentmesh.gen.agentmesh.v1.Actor value) {
+    java.util.Objects.requireNonNull(value);
+    offBy_ = value;
+    bitField0_ |= 0x00000080;
+  }
+  /**
+   * <pre>
+   * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+   * again by an agent only in a turn that person started.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeOffBy(dev.agentmesh.gen.agentmesh.v1.Actor value) {
+    java.util.Objects.requireNonNull(value);
+    if (offBy_ != null &&
+        offBy_ != dev.agentmesh.gen.agentmesh.v1.Actor.getDefaultInstance()) {
+      offBy_ =
+        dev.agentmesh.gen.agentmesh.v1.Actor.newBuilder(offBy_).mergeFrom(value).buildPartial();
+    } else {
+      offBy_ = value;
+    }
+    bitField0_ |= 0x00000080;
+  }
+  /**
+   * <pre>
+   * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+   * again by an agent only in a turn that person started.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+   */
+  private void clearOffBy() {
+    offBy_ = null;
+    bitField0_ = (bitField0_ & ~0x00000080);
+  }
+
+  public static final int OFF_REASON_FIELD_NUMBER = 14;
+  private java.lang.String offReason_;
+  /**
+   * <pre>
+   * Why it is off, when the daemon switched it off or it waits for the user's yes.
+   * </pre>
+   *
+   * <code>string off_reason = 14 [json_name = "offReason"];</code>
+   * @return The offReason.
+   */
+  @java.lang.Override
+  public java.lang.String getOffReason() {
+    return offReason_;
+  }
+  /**
+   * <pre>
+   * Why it is off, when the daemon switched it off or it waits for the user's yes.
+   * </pre>
+   *
+   * <code>string off_reason = 14 [json_name = "offReason"];</code>
+   * @return The bytes for offReason.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getOffReasonBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(offReason_);
+  }
+  /**
+   * <pre>
+   * Why it is off, when the daemon switched it off or it waits for the user's yes.
+   * </pre>
+   *
+   * <code>string off_reason = 14 [json_name = "offReason"];</code>
+   * @param value The offReason to set.
+   */
+  private void setOffReason(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    offReason_ = value;
+  }
+  /**
+   * <pre>
+   * Why it is off, when the daemon switched it off or it waits for the user's yes.
+   * </pre>
+   *
+   * <code>string off_reason = 14 [json_name = "offReason"];</code>
+   */
+  private void clearOffReason() {
+
+    offReason_ = getDefaultInstance().getOffReason();
+  }
+  /**
+   * <pre>
+   * Why it is off, when the daemon switched it off or it waits for the user's yes.
+   * </pre>
+   *
+   * <code>string off_reason = 14 [json_name = "offReason"];</code>
+   * @param value The bytes for offReason to set.
+   */
+  private void setOffReasonBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    offReason_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Schedule parseFrom(
@@ -981,8 +1136,11 @@ public  final class Schedule extends
 
     /**
      * <pre>
-     * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-     * revoked stops firing.
+     * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+     * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+     * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+     * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+     * a device's rights.
      * </pre>
      *
      * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -993,8 +1151,11 @@ public  final class Schedule extends
     }
     /**
      * <pre>
-     * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-     * revoked stops firing.
+     * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+     * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+     * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+     * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+     * a device's rights.
      * </pre>
      *
      * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -1005,8 +1166,11 @@ public  final class Schedule extends
     }
     /**
      * <pre>
-     * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-     * revoked stops firing.
+     * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+     * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+     * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+     * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+     * a device's rights.
      * </pre>
      *
      * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -1018,8 +1182,11 @@ public  final class Schedule extends
       }
     /**
      * <pre>
-     * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-     * revoked stops firing.
+     * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+     * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+     * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+     * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+     * a device's rights.
      * </pre>
      *
      * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -1032,8 +1199,11 @@ public  final class Schedule extends
     }
     /**
      * <pre>
-     * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-     * revoked stops firing.
+     * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+     * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+     * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+     * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+     * a device's rights.
      * </pre>
      *
      * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -1045,8 +1215,11 @@ public  final class Schedule extends
     }
     /**
      * <pre>
-     * Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-     * revoked stops firing.
+     * Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+     * stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+     * schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+     * see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+     * a device's rights.
      * </pre>
      *
      * <code>.agentmesh.v1.Actor created_by = 6 [json_name = "createdBy"];</code>
@@ -1375,6 +1548,152 @@ public  final class Schedule extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+     * again by an agent only in a turn that person started.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+     */
+    @java.lang.Override
+    public boolean hasOffBy() {
+      return instance.hasOffBy();
+    }
+    /**
+     * <pre>
+     * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+     * again by an agent only in a turn that person started.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.Actor getOffBy() {
+      return instance.getOffBy();
+    }
+    /**
+     * <pre>
+     * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+     * again by an agent only in a turn that person started.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+     */
+    public Builder setOffBy(dev.agentmesh.gen.agentmesh.v1.Actor value) {
+      copyOnWrite();
+      instance.setOffBy(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+     * again by an agent only in a turn that person started.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+     */
+    public Builder setOffBy(
+        dev.agentmesh.gen.agentmesh.v1.Actor.Builder builderForValue) {
+      copyOnWrite();
+      instance.setOffBy(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+     * again by an agent only in a turn that person started.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+     */
+    public Builder mergeOffBy(dev.agentmesh.gen.agentmesh.v1.Actor value) {
+      copyOnWrite();
+      instance.mergeOffBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+     * again by an agent only in a turn that person started.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor off_by = 13 [json_name = "offBy"];</code>
+     */
+    public Builder clearOffBy() {  copyOnWrite();
+      instance.clearOffBy();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Why it is off, when the daemon switched it off or it waits for the user's yes.
+     * </pre>
+     *
+     * <code>string off_reason = 14 [json_name = "offReason"];</code>
+     * @return The offReason.
+     */
+    @java.lang.Override
+    public java.lang.String getOffReason() {
+      return instance.getOffReason();
+    }
+    /**
+     * <pre>
+     * Why it is off, when the daemon switched it off or it waits for the user's yes.
+     * </pre>
+     *
+     * <code>string off_reason = 14 [json_name = "offReason"];</code>
+     * @return The bytes for offReason.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getOffReasonBytes() {
+      return instance.getOffReasonBytes();
+    }
+    /**
+     * <pre>
+     * Why it is off, when the daemon switched it off or it waits for the user's yes.
+     * </pre>
+     *
+     * <code>string off_reason = 14 [json_name = "offReason"];</code>
+     * @param value The offReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOffReason(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setOffReason(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why it is off, when the daemon switched it off or it waits for the user's yes.
+     * </pre>
+     *
+     * <code>string off_reason = 14 [json_name = "offReason"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOffReason() {
+      copyOnWrite();
+      instance.clearOffReason();
+      return this;
+    }
+    /**
+     * <pre>
+     * Why it is off, when the daemon switched it off or it waits for the user's yes.
+     * </pre>
+     *
+     * <code>string off_reason = 14 [json_name = "offReason"];</code>
+     * @param value The bytes for offReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOffReasonBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setOffReasonBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Schedule)
   }
   @java.lang.Override
@@ -1404,11 +1723,14 @@ public  final class Schedule extends
             "dailyLimit_",
             "catchUp_",
             "lastRun_",
+            "offBy_",
+            "offReason_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0007" +
-              "\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u1009\u0002\u0007\u1009\u0003\b\u1009" +
-              "\u0004\t\u1009\u0005\n\u0004\u000b\u0007\f\u1009\u0006";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0007\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u1009\u0002\u0007\u1009\u0003" +
+              "\b\u1009\u0004\t\u1009\u0005\n\u0004\u000b\u0007\f\u1009\u0006\r\u1009\u0007\u000e" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

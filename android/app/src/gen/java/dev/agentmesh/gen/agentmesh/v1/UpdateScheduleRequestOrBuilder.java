@@ -345,4 +345,14 @@ public interface UpdateScheduleRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRiskBytes();
+
+  /**
+   * <pre>
+   * A fired worker's `done` waits for its lead's next turn instead of waking it (a WORKER schedule only).
+   * </pre>
+   *
+   * <code>bool quiet_done = 30 [json_name = "quietDone"];</code>
+   * @return The quietDone.
+   */
+  boolean getQuietDone();
 }

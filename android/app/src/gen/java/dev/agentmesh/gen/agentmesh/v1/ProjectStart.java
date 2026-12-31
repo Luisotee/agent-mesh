@@ -624,6 +624,73 @@ public  final class ProjectStart extends
     bitField0_ = (bitField0_ & ~0x00000008);
   }
 
+  public static final int STARTED_BY_FIELD_NUMBER = 13;
+  private dev.agentmesh.gen.agentmesh.v1.Actor startedBy_;
+  /**
+   * <pre>
+   * The lead that started it; unset for a start of a device.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+   */
+  @java.lang.Override
+  public boolean hasStartedBy() {
+    return ((bitField0_ & 0x00000010) != 0);
+  }
+  /**
+   * <pre>
+   * The lead that started it; unset for a start of a device.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.Actor getStartedBy() {
+    return startedBy_ == null ? dev.agentmesh.gen.agentmesh.v1.Actor.getDefaultInstance() : startedBy_;
+  }
+  /**
+   * <pre>
+   * The lead that started it; unset for a start of a device.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+   */
+  private void setStartedBy(dev.agentmesh.gen.agentmesh.v1.Actor value) {
+    java.util.Objects.requireNonNull(value);
+    startedBy_ = value;
+    bitField0_ |= 0x00000010;
+  }
+  /**
+   * <pre>
+   * The lead that started it; unset for a start of a device.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeStartedBy(dev.agentmesh.gen.agentmesh.v1.Actor value) {
+    java.util.Objects.requireNonNull(value);
+    if (startedBy_ != null &&
+        startedBy_ != dev.agentmesh.gen.agentmesh.v1.Actor.getDefaultInstance()) {
+      startedBy_ =
+        dev.agentmesh.gen.agentmesh.v1.Actor.newBuilder(startedBy_).mergeFrom(value).buildPartial();
+    } else {
+      startedBy_ = value;
+    }
+    bitField0_ |= 0x00000010;
+  }
+  /**
+   * <pre>
+   * The lead that started it; unset for a start of a device.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+   */
+  private void clearStartedBy() {
+    startedBy_ = null;
+    bitField0_ = (bitField0_ & ~0x00000010);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ProjectStart parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1349,6 +1416,77 @@ public  final class ProjectStart extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The lead that started it; unset for a start of a device.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+     */
+    @java.lang.Override
+    public boolean hasStartedBy() {
+      return instance.hasStartedBy();
+    }
+    /**
+     * <pre>
+     * The lead that started it; unset for a start of a device.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.Actor getStartedBy() {
+      return instance.getStartedBy();
+    }
+    /**
+     * <pre>
+     * The lead that started it; unset for a start of a device.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+     */
+    public Builder setStartedBy(dev.agentmesh.gen.agentmesh.v1.Actor value) {
+      copyOnWrite();
+      instance.setStartedBy(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * The lead that started it; unset for a start of a device.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+     */
+    public Builder setStartedBy(
+        dev.agentmesh.gen.agentmesh.v1.Actor.Builder builderForValue) {
+      copyOnWrite();
+      instance.setStartedBy(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The lead that started it; unset for a start of a device.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+     */
+    public Builder mergeStartedBy(dev.agentmesh.gen.agentmesh.v1.Actor value) {
+      copyOnWrite();
+      instance.mergeStartedBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The lead that started it; unset for a start of a device.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Actor started_by = 13 [json_name = "startedBy"];</code>
+     */
+    public Builder clearStartedBy() {  copyOnWrite();
+      instance.clearStartedBy();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ProjectStart)
   }
   @java.lang.Override
@@ -1378,11 +1516,12 @@ public  final class ProjectStart extends
             "createdAt_",
             "github_",
             "wait_",
+            "startedBy_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u1009\u0000\u0003" +
+              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u1009\u0000\u0003" +
               "\f\u0004\u0004\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u1009\u0001\n\u1009" +
-              "\u0002\u000b\u0007\f\u1009\u0003";
+              "\u0002\u000b\u0007\f\u1009\u0003\r\u1009\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

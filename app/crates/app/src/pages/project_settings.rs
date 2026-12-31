@@ -4,9 +4,13 @@
 use agent_mesh_client::autonomy::{Level, level_by_name, level_of, with_level};
 use agent_mesh_client::json::to_value;
 use agent_mesh_client::lists::{LOOKS, SHOWN};
-use agent_mesh_client::proto::{SetModeRequest, SetModeResponse, SetSettingRequest};
+use agent_mesh_client::proto::{
+    DeleteScheduleRequest, DisableScheduleRequest, EnableScheduleRequest, ListSchedulesRequest, ListSchedulesResponse, Schedule, ScheduleEventKind, ScheduleRunStatus, SetModeRequest, SetModeResponse,
+    SetSettingRequest, schedule_trigger::Trigger,
+};
 use agent_mesh_client::settings::value;
-use agent_mesh_client::words::at_path;
+use agent_mesh_client::state::millis;
+use agent_mesh_client::words::{at_path, short_time};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::h_flex;
@@ -35,6 +39,7 @@ enum Open {
 pub struct View {
     ctx: Ctx,
     mode: Load<SetModeResponse>,
+    schedules: Load<ListSchedulesResponse>,
 }
 
 fn base(path: &str) -> &str {
@@ -54,7 +59,8 @@ impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         kit::keep(&ctx, window, cx, |s| s.mode_epoch, |this, _, cx| this.load(cx));
         let mode = kit::kept(&ctx, &format!("mode/{}", ctx.project.as_deref().unwrap_or_default()), cx);
-        Self { ctx, mode }
+        let schedules = kit::kept(&ctx, "schedules", cx);
+        Self { ctx, mode, schedules }
     }
 
     fn open(&self) -> Option<Open> {
@@ -62,7 +68,14 @@ impl View {
         Some(at.strip_prefix("group:").map_or_else(|| Open::Repo(at.to_owned()), |g| Open::Group(g.to_owned())))
     }
 
+    fn load_schedules(&mut self, cx: &mut Context<Self>) {
+        let Some(host) = &self.ctx.host else { return };
+        let call = host.api().list_schedules(ListSchedulesRequest::default());
+        kit::read(self, |v| &mut v.schedules, call, cx);
+    }
+
     fn load(&mut self, cx: &mut Context<Self>) {
+        self.load_schedules(cx);
         let (Some(host), Some(Open::Repo(repo))) = (&self.ctx.host, self.open()) else { return };
         // Naming neither a mode nor a pace reads them.
         let call = host.api().set_mode(SetModeRequest { repo, ..Default::default() });
@@ -174,6 +187,51 @@ impl View {
             return kit::problem("mode-retry", &error, cx.listener(|this, _, _, cx| this.load(cx)), cx);
         };
         kit::section(t!("New runs"), None, None, body, cx)
+    }
+
+    /// What starts by itself in the project, whoever set it up; none while there is nothing.
+    fn repeated(&mut self, open: &Open, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.schedules.error.is_empty() {
+            let error = self.schedules.error.clone();
+            return Some(kit::problem("schedules-retry", &error, cx.listener(|this, _, _, cx| this.load_schedules(cx)), cx));
+        }
+        let locked = kit::read_only(&self.ctx);
+        let rows: Vec<AnyElement> = self
+            .schedules
+            .value
+            .iter()
+            .flat_map(|all| &all.schedules)
+            .filter(|s| {
+                let at = s.target.as_ref().map(|t| t.repo.as_str()).unwrap_or_default();
+                match open {
+                    Open::Repo(repo) => at == repo,
+                    Open::Group(name) => at.ends_with(&format!("/groups/{name}")),
+                }
+            })
+            .map(|s| schedule_row(s, locked, cx))
+            .collect();
+        (!rows.is_empty()).then(|| kit::section(t!("Repeated runs"), None, None, rows, cx))
+    }
+
+    fn switch_schedule(&mut self, id: String, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = self.ctx.host.clone() else { return };
+        let call = async move {
+            if on {
+                host.api().enable_schedule(EnableScheduleRequest { id, ..Default::default() }).await.map(|_| ())
+            } else {
+                host.api().disable_schedule(DisableScheduleRequest { id, ..Default::default() }).await.map(|_| ())
+            }
+        };
+        kit::act(call, window, cx, |this, (), _, cx| this.load_schedules(cx));
+    }
+
+    fn ask_delete_schedule(&mut self, id: String, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = self.ctx.host.clone() else { return };
+        let me = cx.entity();
+        kit::confirm(t!("Delete {name}?", name = name), t!("It starts nothing any more, and its history goes. The runs it started stay."), t!("Delete"), window, cx, move |window, cx| {
+            let me = me.clone();
+            kit::go(host.api().delete_schedule(DeleteScheduleRequest { id: id.clone(), ..Default::default() }), window, cx, move |_, _, cx| me.update(cx, |this, cx| this.load_schedules(cx)));
+        });
     }
 
     fn autonomy(&mut self, repo: &str, cx: &mut Context<Self>) -> AnyElement {
@@ -327,6 +385,70 @@ impl View {
     }
 }
 
+fn schedule_when(s: &Schedule) -> String {
+    match s.trigger.as_ref().and_then(|t| t.trigger.as_ref()) {
+        Some(Trigger::Cron(c)) if c.timezone.is_empty() => c.spec.clone(),
+        Some(Trigger::Cron(c)) => format!("{} ({})", c.spec, c.timezone),
+        Some(Trigger::Event(e)) => match e.kind() {
+            ScheduleEventKind::PrOpened => t!("When a pull request opens").to_owned(),
+            ScheduleEventKind::CiFailed => t!("When checks fail").to_owned(),
+            ScheduleEventKind::RunFinished => t!("When a run finishes").to_owned(),
+            ScheduleEventKind::Deployed => t!("After a deploy").to_owned(),
+            ScheduleEventKind::Unspecified => String::new(),
+        },
+        None => String::new(),
+    }
+}
+
+fn schedule_times(s: &Schedule) -> String {
+    let next = s.next_fire_at.map(|at| short_time(millis(Some(at))));
+    let last = s.last_run.as_ref().and_then(|r| r.at).map(|at| short_time(millis(Some(at))));
+    match (next, last) {
+        (Some(next), Some(last)) => t!("Next {next}, last {last}", next = next, last = last),
+        (Some(next), None) => t!("Next {next}", next = next),
+        (None, Some(last)) => t!("Last {last}", last = last),
+        (None, None) => String::new(),
+    }
+}
+
+fn schedule_row(s: &Schedule, locked: bool, cx: &mut Context<View>) -> AnyElement {
+    let by = s.created_by.as_ref().map(|a| a.name.as_str()).unwrap_or_default();
+    let mut row = Row::new(IconName::Repeat, s.name.clone(), cx).line(schedule_when(s)).line(schedule_times(s));
+    if let Some(last) = s.last_run.as_ref().filter(|r| !r.detail.is_empty()) {
+        row = if last.status() == ScheduleRunStatus::Failed {
+            row.wrong(t!("The last one failed: {why}", why = last.detail))
+        } else {
+            row.line(t!("The last one was skipped: {why}", why = last.detail))
+        };
+    }
+    if !by.is_empty() {
+        row = row.line(t!("Set up by {name}", name = by));
+    }
+    if !s.enabled {
+        let off_by = s.off_by.as_ref().map(|a| a.name.as_str()).unwrap_or_default();
+        if !s.off_reason.is_empty() {
+            row = row.line(t!("Off: {why}", why = s.off_reason));
+        } else if !off_by.is_empty() {
+            row = row.line(t!("Switched off by {name}", name = off_by));
+        }
+    }
+    let id = s.id.clone();
+    let on = Switch::new(SharedString::from(format!("schedule-{id}"))).accessibility_label(s.name.clone()).checked(s.enabled).disabled(locked).on_click(cx.listener({
+        let id = id.clone();
+        move |this, on: &bool, window, cx| this.switch_schedule(id.clone(), *on, window, cx)
+    }));
+    row = row.action(on);
+    if !locked {
+        let name = s.name.clone();
+        row = row.action(
+            kit::button(SharedString::from(format!("schedule-delete-{id}")), t!("Delete"), Some(IconName::Trash), cx)
+                .accessibility_label(SharedString::from(t!("Delete {name}", name = name)))
+                .on_click(cx.listener(move |this, _, window, cx| this.ask_delete_schedule(id.clone(), &name, window, cx))),
+        );
+    }
+    row.build(cx)
+}
+
 /// The open entry's key in `projects.looks`.
 fn look_key(open: &Open) -> String {
     match open {
@@ -412,6 +534,7 @@ impl Render for View {
         if let Open::Repo(repo) = &open {
             sections.push(self.runs(repo, cx));
         }
+        sections.extend(self.repeated(&open, cx));
         // A list written before it was read would drop what other projects have in it.
         if self.ctx.state().settings.is_empty() {
             sections.push(kit::skeleton(3, cx));

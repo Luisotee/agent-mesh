@@ -78,6 +78,9 @@ func (d *Daemon) DeleteRun(ctx context.Context, req *connect.Request[v1.DeleteRu
 				return err
 			}
 		}
+		if err := d.schedulesOffWithRun(tx, runID); err != nil {
+			return err
+		}
 		if agents, err = tx.DeleteRun(runID); err != nil {
 			return err
 		}
@@ -337,11 +340,15 @@ func (d *Daemon) pruneEndedRunsPass(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	keep, err := scheduleHomes(r)
+	if err != nil {
+		return
+	}
 	for _, run := range runs {
 		if ctx.Err() != nil {
 			return
 		}
-		if run.Status != v1.RunStatus_RUN_STATUS_CLOSED || run.Setup {
+		if run.Status != v1.RunStatus_RUN_STATUS_CLOSED || run.Setup || keep[run.Id] {
 			continue
 		}
 		last, err := r.RunLastEventAt(run.Id)

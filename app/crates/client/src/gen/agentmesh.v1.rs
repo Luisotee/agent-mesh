@@ -535,6 +535,17 @@ pub struct Run {
     /// The titles the run had before (at most 5, oldest first), so a search still finds a run that was renamed.
     #[prost(string, repeated, tag = "21")]
     pub past_titles: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The schedule that started this run. The daemon closes such a run once its lead is done and nothing of it is open.
+    #[prost(string, tag = "22")]
+    pub schedule_id: ::prost::alloc::string::String,
+    /// Nobody asked for this run in a turn of theirs: a schedule started it, or another lead did by itself. Until the user
+    /// writes to its lead, that lead has only the rights of ordinary project work: it changes no sensitive setting, stores or
+    /// approves no secret, takes over no run, and makes no schedule or project. It may switch off the schedule that started it.
+    #[prost(bool, tag = "23")]
+    pub unattended: bool,
+    /// An agent started this run, and the user has not written to its lead yet: that lead starts no further project.
+    #[prost(bool, tag = "24")]
+    pub by_agent: bool,
 }
 /// One lead asking to lead another run.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -885,6 +896,9 @@ pub struct Agent {
     /// A stopped agent that was asked to start again and waits for room.
     #[prost(message, optional, tag = "80")]
     pub waits: ::core::option::Option<StartWait>,
+    /// The schedule that started this worker.
+    #[prost(string, tag = "81")]
+    pub schedule_id: ::prost::alloc::string::String,
 }
 /// Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
 /// tools, with a note on when to use it. Its fields are the resolved ones, inheritance from its base tier applied.
@@ -1035,7 +1049,8 @@ pub struct Message {
     pub from_host_id: ::prost::alloc::string::String,
     #[prost(string, tag = "17")]
     pub from_host_name: ::prost::alloc::string::String,
-    /// An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+    /// An info from the daemon that needs no action, or the `done` of a scheduled worker whose lead asked not to be woken
+    /// (`ScheduleTarget.quiet_done`): stored unread and rung only with a message that is not quiet.
     #[prost(bool, tag = "18")]
     pub quiet: bool,
     /// From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
@@ -6531,8 +6546,11 @@ pub struct Schedule {
     pub trigger: ::core::option::Option<ScheduleTrigger>,
     #[prost(message, optional, tag = "5")]
     pub target: ::core::option::Option<ScheduleTarget>,
-    /// Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
-    /// revoked stops firing.
+    /// Who it fires as: the device or the run's lead that made it, or the lead that last rewrote it. A device's schedule
+    /// stops when that device is revoked. A lead's worker schedule goes with the run it starts workers in; a lead's run
+    /// schedule belongs to its project and outlives the lead. A run's lead may make schedules for its own project, and
+    /// see and switch off the ones made for it; it never rewrites one a device made, so nothing an agent wrote fires with
+    /// a device's rights.
     #[prost(message, optional, tag = "6")]
     pub created_by: ::core::option::Option<Actor>,
     #[prost(message, optional, tag = "7")]
@@ -6552,6 +6570,13 @@ pub struct Schedule {
     /// The newest firing, for the list.
     #[prost(message, optional, tag = "12")]
     pub last_run: ::core::option::Option<ScheduleRun>,
+    /// Who switched it off, unset while it is on or when it was made switched off. One a person switched off is switched on
+    /// again by an agent only in a turn that person started.
+    #[prost(message, optional, tag = "13")]
+    pub off_by: ::core::option::Option<Actor>,
+    /// Why it is off, when the daemon switched it off or it waits for the user's yes.
+    #[prost(string, tag = "14")]
+    pub off_reason: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ScheduleTrigger {
@@ -6647,10 +6672,14 @@ pub struct ScheduleTarget {
     pub security: bool,
     /// The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
     /// is "relay".
-    ///
-    /// A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
     #[prost(string, tag = "17")]
     pub risk: ::prost::alloc::string::String,
+    /// A WORKER's `done` waits for its lead's next turn instead of waking it. `failed`, a question and any other message to
+    /// the lead still wake it.
+    ///
+    /// A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
+    #[prost(bool, tag = "18")]
+    pub quiet_done: bool,
 }
 /// One firing of a schedule: the daemon's run history for it.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -6750,6 +6779,9 @@ pub struct CreateScheduleRequest {
     /// The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
     #[prost(string, tag = "28")]
     pub risk: ::prost::alloc::string::String,
+    /// A fired worker's `done` waits for its lead's next turn instead of waking it (a WORKER schedule only).
+    #[prost(bool, tag = "29")]
+    pub quiet_done: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CreateScheduleResponse {
@@ -6819,6 +6851,9 @@ pub struct UpdateScheduleRequest {
     /// The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
     #[prost(string, tag = "29")]
     pub risk: ::prost::alloc::string::String,
+    /// A fired worker's `done` waits for its lead's next turn instead of waking it (a WORKER schedule only).
+    #[prost(bool, tag = "30")]
+    pub quiet_done: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct UpdateScheduleResponse {
@@ -6983,7 +7018,8 @@ pub enum ScheduleRunStatus {
     /// The slot was claimed and the run/agent is being started (a crash here is reconciled on restart).
     Dispatching = 1,
     Started = 2,
-    /// The creator device was revoked, the schedule disabled or deleted between the claim and the spawn.
+    /// The creator device was revoked, its lead may not start it any more, or the schedule was disabled or deleted between
+    /// the claim and the spawn.
     Skipped = 3,
     /// The quota reserve refused it.
     SkippedReserve = 4,
@@ -12576,7 +12612,7 @@ pub struct StartProjectRequest {
     #[prost(string, tag = "5")]
     pub first_commit_seen: ::prost::alloc::string::String,
     /// The lead to start: a SpawnAgentRequest without `repo`, `group`, `host` and `meta`, in an open run of the caller's
-    /// making (StartRun; files of the message are sent to that run first).
+    /// making (StartRun; files of the message are sent to that run first). An agent leaves `run_id` empty.
     #[prost(message, optional, tag = "6")]
     pub lead: ::core::option::Option<SpawnAgentRequest>,
     /// For a NEW project: make a private GitHub repo for it and push the first commit; refused for any other place.
@@ -12623,6 +12659,9 @@ pub struct ProjectStart {
     /// What a WAITING start waits for, with its live numbers.
     #[prost(message, optional, tag = "12")]
     pub wait: ::core::option::Option<StartWait>,
+    /// The lead that started it; unset for a start of a device.
+    #[prost(message, optional, tag = "13")]
+    pub started_by: ::core::option::Option<Actor>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListProjectStartsRequest {
@@ -14037,7 +14076,7 @@ impl crate::rpc::Mesh {
     }
     /// Where a new lead could work, for one search box: the repos and folders of this host, or the user's repos on GitHub.
     /// The apps ask for each source by itself, so a slow one holds back nothing. It shows the host's folders by name:
-    /// devices with full rights alone.
+    /// devices with full rights and trusted leads alone.
     pub fn list_places(&self, request: ListPlacesRequest) -> crate::rpc::Call<ListPlacesResponse> {
         self.unary("ListPlaces", &request)
     }
@@ -14048,7 +14087,10 @@ impl crate::rpc::Mesh {
     }
     /// Make a place a project of this host (clone it, create it, or give a folder its first commit) and start a lead in it.
     /// The daemon owns the work from here: it goes on when the app closes, and a failed one keeps the lead's message until
-    /// EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does.
+    /// EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does for a device.
+    /// A run's lead in the trusted tier may start one too, a repo the host has included: its run is made here, the new lead
+    /// has no parent, and what it is told is that lead's word, not the user's. At most `projects.leads_daily` a day, and
+    /// somebody else's repo is cloned only in a turn the user started.
     pub fn start_project(&self, mut request: StartProjectRequest) -> crate::rpc::Call<StartProjectResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("StartProject", &request)
@@ -14460,8 +14502,9 @@ impl crate::rpc::Mesh {
         self.unary("ImportPeers", &request)
     }
     /// Schedules: a daemon-level record, kept across the runs it starts, that starts a run or a worker on a cron spec
-    /// or on an event of this host, with its own run history. Only a device may manage one (a schedule is host policy,
-    /// not a run's work); a schedule records its creator and stops when that device is revoked.
+    /// or on an event of this host, with its own run history. A device manages every schedule. A run's lead in the trusted tier
+    /// makes them for its own project (`schedules.leads`): a run of the project, or a worker in its own run. Such a schedule
+    /// fires as that lead, never as a device, within `schedules.leads_min_minutes` and `schedules.leads_daily`.
     pub fn create_schedule(&self, mut request: CreateScheduleRequest) -> crate::rpc::Call<CreateScheduleResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("CreateSchedule", &request)

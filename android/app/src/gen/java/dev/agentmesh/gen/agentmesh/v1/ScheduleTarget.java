@@ -1171,6 +1171,47 @@ public  final class ScheduleTarget extends
 
   }
 
+  public static final int QUIET_DONE_FIELD_NUMBER = 18;
+  private boolean quietDone_;
+  /**
+   * <pre>
+   * A WORKER's `done` waits for its lead's next turn instead of waking it. `failed`, a question and any other message to
+   * the lead still wake it.
+   * </pre>
+   *
+   * <code>bool quiet_done = 18 [json_name = "quietDone"];</code>
+   * @return The quietDone.
+   */
+  @java.lang.Override
+  public boolean getQuietDone() {
+    return quietDone_;
+  }
+  /**
+   * <pre>
+   * A WORKER's `done` waits for its lead's next turn instead of waking it. `failed`, a question and any other message to
+   * the lead still wake it.
+   * </pre>
+   *
+   * <code>bool quiet_done = 18 [json_name = "quietDone"];</code>
+   * @param value The quietDone to set.
+   */
+  private void setQuietDone(boolean value) {
+    
+    quietDone_ = value;
+  }
+  /**
+   * <pre>
+   * A WORKER's `done` waits for its lead's next turn instead of waking it. `failed`, a question and any other message to
+   * the lead still wake it.
+   * </pre>
+   *
+   * <code>bool quiet_done = 18 [json_name = "quietDone"];</code>
+   */
+  private void clearQuietDone() {
+
+    quietDone_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ScheduleTarget parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2442,6 +2483,49 @@ public  final class ScheduleTarget extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A WORKER's `done` waits for its lead's next turn instead of waking it. `failed`, a question and any other message to
+     * the lead still wake it.
+     * </pre>
+     *
+     * <code>bool quiet_done = 18 [json_name = "quietDone"];</code>
+     * @return The quietDone.
+     */
+    @java.lang.Override
+    public boolean getQuietDone() {
+      return instance.getQuietDone();
+    }
+    /**
+     * <pre>
+     * A WORKER's `done` waits for its lead's next turn instead of waking it. `failed`, a question and any other message to
+     * the lead still wake it.
+     * </pre>
+     *
+     * <code>bool quiet_done = 18 [json_name = "quietDone"];</code>
+     * @param value The quietDone to set.
+     * @return This builder for chaining.
+     */
+    public Builder setQuietDone(boolean value) {
+      copyOnWrite();
+      instance.setQuietDone(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A WORKER's `done` waits for its lead's next turn instead of waking it. `failed`, a question and any other message to
+     * the lead still wake it.
+     * </pre>
+     *
+     * <code>bool quiet_done = 18 [json_name = "quietDone"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearQuietDone() {
+      copyOnWrite();
+      instance.clearQuietDone();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ScheduleTarget)
   }
   @java.lang.Override
@@ -2475,11 +2559,13 @@ public  final class ScheduleTarget extends
             "reviews_",
             "security_",
             "risk_",
+            "quietDone_",
           };
           java.lang.String info =
-              "\u0000\u0011\u0000\u0000\u0001\u0011\u0011\u0000\u0001\u0000\u0001\f\u0002\u0208" +
+              "\u0000\u0012\u0000\u0000\u0001\u0012\u0012\u0000\u0001\u0000\u0001\f\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208" +
-              "\u000b\u0007\f\u0208\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208";
+              "\u000b\u0007\f\u0208\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208\u0012" +
+              "\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
