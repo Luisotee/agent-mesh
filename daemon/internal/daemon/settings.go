@@ -862,7 +862,14 @@ func (d *Daemon) hostOnlyR(ctx context.Context, r store.Reader, key string) erro
 		return denied("%s may be changed only by the user (an app or the CLI as a device) or by a run's lead, never by a worker", key)
 	}
 	if keptDeviceOnlySettings[key] {
-		if (key == "knowledge.home" || key == trustKey) && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId) {
+		if key == trustKey && d.isSetupRun(r, a.RunId) {
+			// It records an answer, so only in the turn the user's own message started.
+			if me, err := r.GetAgent(a.Id); err != nil || a.Class != v1.ActorClass_ACTOR_CLASS_ROOT || !d.userSpoke(me) {
+				return denied("`%s` is set right after the user answered the question about it in the chat: ask them, then set it in the turn their answer starts", trustKey)
+			}
+			return nil
+		}
+		if key == "knowledge.home" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId) {
 			return nil // the setup agent records the user's yes (setupExceptionSettings)
 		}
 		return denied("%s stays for the user: bring them to the exact setting in the app (`mesh open-view --view settings --key %s`), never ask them to run a command in their own terminal", key, key)
