@@ -4,7 +4,9 @@ use crate::parts::Tip as _;
 use crate::toast::Toast;
 use crate::toast::Toasting as _;
 use agent_mesh_client::launch::{NewAgent, NewPlace, NewRole};
-use agent_mesh_client::proto::{PlaceKind, SetModeRequest};
+use agent_mesh_client::proto::{HelloResponse, PlaceKind, SetModeRequest};
+use agent_mesh_client::state::Connection;
+use agent_mesh_client::{Host, setup as machine};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::component::{h_flex, v_flex};
@@ -24,6 +26,11 @@ use agent_mesh_client::t;
 /// What an empty box for a new lead asks for.
 pub fn ask() -> &'static str {
     t!("Describe the task")
+}
+
+/// What an empty box for a new project asks for.
+pub fn ask_project() -> &'static str {
+    t!("Describe the project")
 }
 
 /// Puts a message that was not sent back in its box, over what was typed meanwhile.
@@ -58,9 +65,23 @@ impl Shell {
         self.nav.run.clone().filter(|_| self.nav.page == Page::AddAgent)
     }
 
+    /// The computer the page starts on, while it lacks Git or a signed-in CLI.
+    fn setup_needed(&self) -> Option<(Host, HelloResponse)> {
+        let slot = self.slot()?;
+        if slot.state.connection != Connection::Ready {
+            return None;
+        }
+        let daemon = machine::of(&slot.state).filter(|d| !machine::is_ready(d))?;
+        Some((slot.host.clone(), daemon.clone()))
+    }
+
     pub(crate) fn start_lead(&mut self, input: &Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
         let text = input.read(cx).value().trim().to_owned();
         let worker = self.adding_to();
+        // The setup card says what this computer lacks: nothing is started until it has it.
+        if worker.is_none() && self.setup_needed().is_some() {
+            return;
+        }
         if worker.is_none() && self.whereto.pick.is_some() {
             self.start_in_place(input, window, cx);
             return;
@@ -172,6 +193,9 @@ impl Shell {
     /// Starts a lead in the picked place, which the host makes ready first.
     fn start_in_place(&mut self, input: &Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
         let text = input.read(cx).value().trim().to_owned();
+        if self.setup_needed().is_some() {
+            return;
+        }
         let Some(pick) = &self.whereto.pick else { return };
         if text.is_empty() && !self.has_files(NEW_LEAD) {
             return;
@@ -197,6 +221,8 @@ impl Shell {
             mode: draft.mode.clone(),
             pace: draft.pace.clone(),
             run: pick.run.clone(),
+            github: kind == PlaceKind::New && pick.github,
+            expected_path: if kind == PlaceKind::New { pick.place.path.clone() } else { String::new() },
         };
         let more = self.more_of(PLACE).clone();
         let cli = self.draft_kind(&Target::New);
@@ -280,17 +306,33 @@ impl Shell {
             Some(_) => lead_repo,
             None => folder(&key).unwrap_or_default().to_owned(),
         };
+        let new_project = worker.is_none() && self.whereto.pick.as_ref().is_some_and(|p| p.place.kind() == PlaceKind::New);
         let heading = match &worker {
             Some(run) => match self.state().runs.get(run).map(|r| r.title.as_str()).filter(|title| !title.is_empty()) {
                 Some(title) => t!("Add an agent to {run}", run = title),
                 None => t!("Add an agent to this run").to_owned(),
             },
+            None if new_project => t!("New project").to_owned(),
             None if self.whereto.bare || name.is_empty() => t!("New lead").to_owned(),
             None => t!("New lead in {name}", name = name),
         };
         let where_to = worker.is_none().then(|| self.render_where(window, cx));
         let starts = if worker.is_none() { self.render_starts(cx) } else { Vec::new() };
-        let input = self.composer(&draft_key, if worker.is_some() { t!("Describe its task") } else { ask() }, window, cx);
+        let setup = if worker.is_none() { self.setup_needed() } else { None };
+        let blocked = setup.is_some();
+        let setup_card = setup.map(|(host, daemon)| self.render_setup_card(&host, &daemon, div().into_any_element(), cx));
+        let input = self.composer(
+            &draft_key,
+            if worker.is_some() {
+                t!("Describe its task")
+            } else if new_project {
+                ask_project()
+            } else {
+                ask()
+            },
+            window,
+            cx,
+        );
         let target = worker.clone().map_or(Target::New, Target::Worker);
         let target_of = target.clone();
         let model = self.render_model_chip(&target, window, cx);
@@ -312,13 +354,15 @@ impl Shell {
         let mic = self.render_mic(&draft_key, "", &input, cx);
         // The chips wrap among themselves: the microphone, the clip and Start stay together at the right.
         let chips = h_flex().flex_1().min_w_0().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(more);
-        let row = h_flex().w_full().items_end().gap(px(2.)).child(chips).child(mic).child(paperclip).child(
+        let start_button = kit::off(
             parts::plain("start", 11., Some(go), cx)
                 .accessibility_label(t!("Start"))
                 .tip(t!("Start (Enter)"))
                 .on_click(cx.listener(move |this, _, window, cx| this.start_lead(&start, window, cx)))
                 .child(h_flex().px(px(18.)).h(px(38.)).items_center().font_weight(FontWeight::BOLD).text_color(go_ink).child(t!("Start"))),
+            blocked,
         );
+        let row = h_flex().w_full().items_end().gap(px(2.)).child(chips).child(mic).child(paperclip).child(start_button);
         // The list of places opens downwards, and what a place needs said moves only what is under it.
         let asks = worker.is_none();
         v_flex()
@@ -352,6 +396,7 @@ impl Shell {
                                 }))
                         }))
                     }))
+                    .children(setup_card)
                     .child(self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx))
                     .children(self.render_failed(&draft_key, cx)),
             )
