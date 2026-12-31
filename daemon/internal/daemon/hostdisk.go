@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -74,7 +75,7 @@ func dockerBuildCache(ctx context.Context) (size, freeable int64, ok bool) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "system", "df", "--format", "{{json .}}") //nolint:gosec // G204: docker from the PATH, fixed arguments
+	cmd := proc.CommandContext(ctx, bin, "system", "df", "--format", "{{json .}}") //nolint:gosec // G204: docker from the PATH, fixed arguments
 	cmd.WaitDelay = time.Second
 	raw, err := cmd.Output()
 	if err != nil {

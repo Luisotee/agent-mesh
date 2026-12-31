@@ -4,8 +4,8 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
-	"os/exec"
 	goruntime "runtime"
 	"slices"
 	"strings"
@@ -130,7 +130,7 @@ func (d *Daemon) hasGit() bool {
 		// macOS's own is a stand-in until the developer tools are installed.
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		return exec.CommandContext(ctx, "/usr/bin/xcode-select", "-p").Run() == nil
+		return proc.CommandContext(ctx, "/usr/bin/xcode-select", "-p").Run() == nil
 	}
 	return ok
 }

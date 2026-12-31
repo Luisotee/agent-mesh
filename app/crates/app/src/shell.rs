@@ -99,8 +99,8 @@ const REDRAW: Duration = Duration::from_millis(100);
 const STILL_AFTER: Duration = Duration::from_secs(20);
 
 /// Where this device keeps each project's colour.
-const COLOURS: &str = "app.colours";
-const ICONS: &str = "app.icons";
+pub const COLOURS: &str = "app.colours";
+pub const ICONS: &str = "app.icons";
 const LEAD_ICONS: &str = "app.lead_icons";
 
 /// A repo an agent works in that is not its lead's.
@@ -284,6 +284,7 @@ impl Shell {
                 cx.notify();
             }
         });
+        let hidden = projects::one_spelling(client.store());
         let mut shell = Self {
             client: client.clone(),
             colours: client.store().get(COLOURS).unwrap_or_default(),
@@ -351,7 +352,7 @@ impl Shell {
             bell: BellState::new(cx.focus_handle()),
             held_lists: Arc::default(),
             limits_open: false,
-            hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
+            hidden,
             folded: shelf::stored_folds(client.store()),
             visited: left.visited,
             on_rail: false,

@@ -128,9 +128,15 @@ export function repoName(repo: string): string {
   return parts[parts.length - 1] || repo
 }
 
-/** A folder as one spelling: no repeated or trailing slashes ("/" stays "/"). */
+/** A super project's own folder on the host (`<state>/groups/<name>`), where its leads run. */
+export const isGroupFolder = (repo: string, name: string): boolean => repo.endsWith(`/groups/${name}`) || repo.endsWith(`\\groups\\${name}`)
+
+/** A project's folder or key as this browser kept it, with a Windows folder as hosts spell it since 0.13.1: before, a project's leads stood under `C:/x`. */
+export const oneKey = (key: string): string => key.replace(/(^|[:\n])([A-Za-z]):\/(.*)$/, (_, before: string, drive: string, rest: string) => `${before}${drive.toUpperCase()}:\\${rest.replaceAll('/', '\\')}`)
+
+/** A folder as one spelling: no repeated or trailing slashes ("/" stays "/"), and `/` in a Windows folder too. */
 export const cleanPath = (p: string) => {
-  const c = p.replace(/\/{2,}/g, '/').replace(/\/+$/, '')
+  const c = (/^[A-Za-z]:\\/.test(p) ? p.replaceAll('\\', '/') : p).replace(/\/{2,}/g, '/').replace(/\/+$/, '')
   return c === '' && p.startsWith('/') ? '/' : c
 }
 

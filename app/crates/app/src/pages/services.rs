@@ -11,7 +11,7 @@ use agent_mesh_client::proto::{
     SetSettingRequest,
 };
 use agent_mesh_client::state::millis;
-use agent_mesh_client::words::{repo_name, short_time};
+use agent_mesh_client::words::{is_group_folder, repo_name, short_time};
 use agent_mesh_client::{Code, Host, is_web_link, json};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputState};
@@ -338,7 +338,7 @@ impl View {
             if rule.is_none() {
                 let others = (!taken.iter().any(|x| x.project_id == OTHERS)).then(|| (OTHERS.to_owned(), t!("Every other project").to_owned()));
                 let has = |path: &str| taken.iter().any(|x| x.here && x.path == path);
-                let has_group = |name: &str| taken.iter().any(|x| x.here && x.path.replace('\\', "/").ends_with(&format!("/groups/{name}")));
+                let has_group = |name: &str| taken.iter().any(|x| x.here && is_group_folder(&x.path, name));
                 let groups = groups.iter().filter(|(_, name, _)| !has_group(name)).map(|(at, _, title)| (at.clone(), t!("{title} (super project)", title = title)));
                 let repos = projects.iter().filter(|p| !has(&p.path)).map(|p| (p.path.clone(), p.name.clone()));
                 fields.push(Field::pick("project", t!("Project"), others.into_iter().chain(groups).chain(repos)).placeholder(t!("Choose a project")));

@@ -78,7 +78,7 @@ func repoListedIn(list []string, top string) string {
 func mainCheckout(dir string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	common, err := git(ctx, dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, err := gitPath(git(ctx, dir, "rev-parse", "--path-format=absolute", "--git-common-dir"))
 	if err != nil || filepath.Base(common) != ".git" {
 		return ""
 	}

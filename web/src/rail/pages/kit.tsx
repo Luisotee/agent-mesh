@@ -114,14 +114,16 @@ export function Section({ name, count, action, children, id }: { name?: string; 
 export const Group = ({ children, className }: { children: ReactNode; className?: string }) => <ul className={cn('flex flex-col divide-y overflow-hidden rounded-[14px] bg-card', className)}>{children}</ul>
 export const Nothing = ({ children }: { children: ReactNode }) => <li className="px-4 py-3.5 text-[15px] text-muted-foreground">{children}</li>
 
+/** A row's link or button whose `after` covers the row, so a click anywhere in it counts. */
+const WHOLE = 'after:absolute after:inset-0'
 /** One thing of a list: its icon, name, chips, lines about it, and what is done to it. */
-export function Row({ icon: Icon, mark, name, chips, lines = [], wrong, actions, children, className, ...rest }: { icon?: LucideIcon; mark?: ReactNode; name: ReactNode; chips?: ReactNode; lines?: ReactNode[]; /** What is wrong with it. */ wrong?: string; actions?: ReactNode; children?: ReactNode } & Omit<ComponentProps<'li'>, 'name'>) {
+export function Row({ icon: Icon, mark, name, open, chips, lines = [], wrong, actions, children, className, ...rest }: { icon?: LucideIcon; mark?: ReactNode; name: ReactNode; /** The row opens one thing: all of it is the link (an address) or the button. */ open?: string | (() => void); chips?: ReactNode; lines?: ReactNode[]; /** What is wrong with it. */ wrong?: string; actions?: ReactNode; children?: ReactNode } & Omit<ComponentProps<'li'>, 'name'>) {
   return (
-    <li {...rest} className={cn('flex min-h-[58px] items-center gap-3.5 py-[11px] pr-3 pl-4', className)}>
+    <li {...rest} className={cn('flex min-h-[58px] items-center gap-3.5 py-[11px] pr-3 pl-4', open && 'relative hover:bg-soft', className)}>
       <span className="grid w-[22px] shrink-0 place-items-center text-muted-foreground [&>svg]:size-5">{mark ?? (Icon && <Icon aria-hidden />)}</span>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-2">
         <div className={cn('flex min-w-0 grow flex-col gap-[3px]', actions ? 'basis-40' : 'basis-0')}>
-          <div className="flex flex-wrap items-center gap-x-[7px] gap-y-1 text-[15px]"><span className="min-w-0 font-semibold break-words">{name}</span>{chips}</div>
+          <div className="flex flex-wrap items-center gap-x-[7px] gap-y-1 text-[15px]"><span className="min-w-0 font-semibold break-words">{typeof open === 'string' ? <a href={open} target="_blank" rel="noreferrer" className={WHOLE}>{name}</a> : open ? <button type="button" onClick={open} className={cn(WHOLE, 'cursor-pointer')}>{name}</button> : name}</span>{chips}</div>
           {lines.filter(Boolean).map((l, i) => <div key={i} className="text-sm break-words text-muted-foreground">{l}</div>)}
           {wrong && <p title={wrong} className="line-clamp-3 text-sm text-needtx">{wrong}</p>}
           {children}

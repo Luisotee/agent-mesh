@@ -1,3 +1,5 @@
+import { oneKey } from './derive'
+
 /** What this device keeps of the user's own: the projects taken off the rail or pinned, and unsent text. */
 export const LAYOUT_KEY = 'agent-mesh.layout.v1'
 
@@ -14,11 +16,33 @@ const listsOf = (v: unknown): Record<string, string[]> => {
   return out
 }
 
+/**
+ * Hidden projects of a Windows host under the spelling it uses since 0.13.1. A project stood twice before, and hiding the
+ * tile without leads (`C:\x`) must not hide the one that is left; the icons given say which had a double (`C:/x`).
+ */
+function withoutDoubles(hidden: Record<string, string[]>): Record<string, string[]> {
+  let given: string[] = []
+  try {
+    given = Object.keys((JSON.parse(localStorage.getItem('agent-mesh.rail.icons') ?? 'null') ?? {}) as object)
+  } catch {
+    // Damaged: nothing had a double.
+  }
+  return Object.fromEntries(Object.entries(hidden).map(([host, list]) => {
+    const doubles = new Set(given.filter((k) => k.startsWith(`${host}:`)).map((k) => k.slice(host.length + 1)).filter((k) => oneKey(k) !== k && !list.includes(k)).map(oneKey))
+    return [host, [...new Set(list.filter((k) => !doubles.has(k)).map(oneKey))]]
+  }))
+}
+
 /** The kept hidden and pinned projects, by host id; whatever is damaged or missing reads as none. */
 export function readKept(): { hidden: Record<string, string[]>; pins: Record<string, string[]> } {
   try {
     const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as { v?: unknown; hidden?: unknown; pins?: unknown } | null
-    if (raw?.v === 1) return { hidden: listsOf(raw.hidden), pins: listsOf(raw.pins) }
+    if (raw?.v === 1) {
+      const pins = Object.fromEntries(Object.entries(listsOf(raw.pins)).map(([host, list]) => [host, [...new Set(list.map(oneKey))]]))
+      const kept = { hidden: withoutDoubles(listsOf(raw.hidden)), pins }
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify({ v: 1, ...kept })) // at once: the icons say what was double only this time
+      return kept
+    }
   } catch {
     // No storage, or not JSON.
   }

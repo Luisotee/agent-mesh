@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -1331,7 +1332,7 @@ func addWorktree(ctx context.Context, top string, args ...string) (string, error
 }
 
 func git(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...) //nolint:gosec // G702: git runs with the daemon own argv, never through a shell
+	cmd := proc.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...) //nolint:gosec // G702: git runs with the daemon own argv, never through a shell
 	out, err := cmd.CombinedOutput()
 	if errors.Is(err, exec.ErrNotFound) {
 		return "", errNoGit

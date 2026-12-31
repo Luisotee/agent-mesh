@@ -1001,7 +1001,7 @@ func gpuUse(ctx context.Context) (int, bool) {
 	}
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, bin, "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits").Output() //nolint:gosec // G204: a fixed argv
+	out, err := proc.CommandContext(cctx, bin, "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits").Output() //nolint:gosec // G204: a fixed argv
 	if err != nil {
 		return 0, false
 	}

@@ -12,6 +12,12 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// noWindow gives cmd a console without a window, which what it starts shares. HideWindow is left out: it would also hide
+// the window of a program that has one of its own, such as an editor.
+func noWindow(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
+}
+
 // Isolate prepares cmd, before it starts, to lead a group of its own and returns that group: a new process group with
 // no console window, and once Started, a job object every process it starts joins. Call Close when done; Kill (fit
 // for cmd.Cancel) ends every process of the group.
@@ -141,7 +147,7 @@ func StartDetached(cmd *exec.Cmd) (*exec.Cmd, error) {
 	if err == nil || !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
 		return cmd, err
 	}
-	retry := exec.Command(path, args[1:]...)
+	retry := Command(path, args[1:]...)
 	retry.Env, retry.Dir = env, dir
 	retry.Stdin, retry.Stdout, retry.Stderr = cmd.Stdin, cmd.Stdout, cmd.Stderr
 	retry.SysProcAttr = &syscall.SysProcAttr{CreationFlags: flags, HideWindow: true}

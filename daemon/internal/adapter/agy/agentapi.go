@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"net"
 	"net/url"
 	"os"
@@ -177,7 +178,7 @@ func ProbeAgentAPI(ctx context.Context, bin string, baseEnv map[string]string, l
 	tctx, cancel := context.WithTimeout(ctx, agentAPITimeout)
 	defer cancel()
 	// #nosec G204 -- bin is the daemon's configured agy binary (never from caller env/headers); convID is strictly validated.
-	cmd := exec.CommandContext(tctx, bin, "agentapi", "get-conversation-metadata", convID)
+	cmd := proc.CommandContext(tctx, bin, "agentapi", "get-conversation-metadata", convID)
 	cmd.Env = agentAPIEnv(baseEnv, lsAddr, csrf)
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
@@ -220,7 +221,7 @@ func SendDoorbell(ctx context.Context, bin string, baseEnv map[string]string, ls
 	tctx, cancel := context.WithTimeout(ctx, agentAPITimeout)
 	defer cancel()
 	// #nosec G204 -- bin is the daemon's configured agy binary; convID and text are strictly validated above.
-	cmd := exec.CommandContext(tctx, bin, "agentapi", "send-message", "--title=agent-mesh", convID, text)
+	cmd := proc.CommandContext(tctx, bin, "agentapi", "send-message", "--title=agent-mesh", convID, text)
 	cmd.Env = agentAPIEnv(baseEnv, lsAddr, csrf)
 	if err := cmd.Run(); err != nil {
 		if tctx.Err() != nil {

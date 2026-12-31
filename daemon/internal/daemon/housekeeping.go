@@ -393,7 +393,7 @@ func checkoutWork(ctx context.Context, dir string) string {
 
 // repoOfWorktree is the repository folder a linked worktree belongs to ("" when it is not one, or the repo is bare).
 func repoOfWorktree(ctx context.Context, wt string) string {
-	common, err := gitRO(ctx, wt, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, err := gitPath(gitRO(ctx, wt, "rev-parse", "--path-format=absolute", "--git-common-dir"))
 	if err != nil || filepath.Base(common) != ".git" {
 		return ""
 	}

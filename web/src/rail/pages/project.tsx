@@ -4,7 +4,7 @@ import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { deleteSchedule, listSchedules, setMode, setPace, setSetting, switchSchedule } from '@/actions'
 import { hasLevels, levelOf, listOf, nameEntries, withLevel, type Level } from '@/autonomy'
 import { useApp, useAppState, useHostState } from '@/context'
-import { repoName, sameRepo } from '@/derive'
+import { isGroupFolder, repoName, sameRepo } from '@/derive'
 import { ScheduleEventKind, ScheduleRunStatus, type Schedule } from '@/gen/agentmesh/v1/schedule_pb'
 import type { HostRuntime } from '@/model'
 import { jsonOf } from '@/prefs'
@@ -146,7 +146,7 @@ function Repeated({ host, p, locked }: { host: HostRuntime; p: Project; locked: 
   const all = useRead(host, 'schedules', () => listSchedules(host.client))
   const { busy, act } = useAct()
   if (all.error) return <Problem why={all.error} onRetry={all.again} />
-  const list = (all.value?.schedules ?? []).filter((s) => { const at = s.target?.repo ?? ''; return p.repo ? sameRepo(at, p.repo) : at.endsWith(`/groups/${p.group}`) })
+  const list = (all.value?.schedules ?? []).filter((s) => { const at = s.target?.repo ?? ''; return p.repo ? sameRepo(at, p.repo) : isGroupFolder(at, p.group ?? '') })
   if (list.length === 0) return null
   const remove = (s: Schedule) => ask({ title: t('Delete {name}?', { name: s.name }), text: t('It starts nothing any more, and its history goes. The runs it started stay.'), action: t('Delete'), danger: true, run: () => deleteSchedule(host.client, s.id).then(all.again) })
   return (

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -139,7 +138,7 @@ func Ensure(ctx context.Context, dir string, opts Options) (*Client, *termv1.Hel
 		}
 		sctx, cancel := context.WithTimeout(ctx, opts.Wait) // `systemctl start` of a wedged unit waits as long as the unit does
 		defer cancel()
-		if out, err := exec.CommandContext(sctx, argv[0], argv[1:]...).CombinedOutput(); err != nil {
+		if out, err := proc.CommandContext(sctx, argv[0], argv[1:]...).CombinedOutput(); err != nil {
 			return nil, nil, fmt.Errorf("%s: %v: %s", strings.Join(argv, " "), err, out)
 		}
 	case LaunchExternal:
@@ -172,7 +171,7 @@ func startDetached(dir string, opts Options) error {
 		return err
 	}
 	defer logf.Close()
-	cmd := exec.Command(opts.Binary, append([]string{"--dir", dir}, opts.Args...)...)
+	cmd := proc.Command(opts.Binary, append([]string{"--dir", dir}, opts.Args...)...)
 	cmd.Stdout, cmd.Stderr = logf, logf
 	cmd, err = proc.StartDetached(cmd)
 	if err != nil {

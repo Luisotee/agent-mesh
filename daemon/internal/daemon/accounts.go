@@ -10,8 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	goruntime "runtime"
@@ -269,7 +269,7 @@ func (d *Daemon) claudeAuthStatus(id string) v1.AccountAuth {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "auth", "status")
+	cmd := proc.CommandContext(ctx, bin, "auth", "status")
 	cmd.Env = envSlice(env)
 	out, err := cmd.Output()
 	auth := v1.AccountAuth_ACCOUNT_AUTH_UNSPECIFIED

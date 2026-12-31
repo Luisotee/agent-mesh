@@ -7,7 +7,6 @@ package daemon
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -93,7 +92,7 @@ func runBusctlScope(ctx context.Context, argv []string) error {
 	}
 	cctx, cancel := context.WithTimeout(ctx, scopeTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, argv[0], argv[1:]...).CombinedOutput()
+	out, err := proc.CommandContext(cctx, argv[0], argv[1:]...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
 	}

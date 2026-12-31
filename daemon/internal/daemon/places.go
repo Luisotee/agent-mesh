@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"net/url"
 	"os"
 	"os/exec"
@@ -244,7 +245,7 @@ func (d *Daemon) projectsRoot(ctx context.Context, r store.Reader) string {
 		dirs, _ := v.([]any)
 		for _, e := range dirs {
 			if dir, _ := e.(string); filepath.IsAbs(expandHome(dir)) {
-				return filepath.Clean(expandHome(dir))
+				return nativePath(expandHome(dir))
 			}
 		}
 	}
@@ -428,7 +429,7 @@ func (d *Daemon) resolvePlace(ctx context.Context, path, source, name string) (*
 // resolveNewPath is a new project whose folder was typed as a path: its parent must be a folder outside any repo,
 // the last part a name, and the whole a folder a project may be made in.
 func (d *Daemon) resolveNewPath(ctx context.Context, typed string) (*v1.Place, error) {
-	full := filepath.Clean(expandHome(strings.TrimSpace(typed)))
+	full := nativePath(filepath.Clean(expandHome(strings.TrimSpace(typed))))
 	p := &v1.Place{Kind: v1.PlaceKind_PLACE_KIND_NEW}
 	if strings.ContainsRune(full, 0) || !filepath.IsAbs(full) {
 		return p, problem("A name needs a letter or a digit")
@@ -442,8 +443,7 @@ func (d *Daemon) resolveNewPath(ctx context.Context, typed string) (*v1.Place, e
 	if !isDir(parent) {
 		return p, problem("There is no folder %s", shownPath(parent))
 	}
-	if top, err := gitRO(ctx, parent, "rev-parse", "--show-toplevel"); err == nil {
-		top = filepath.FromSlash(top)
+	if top, err := gitPath(gitRO(ctx, parent, "rev-parse", "--show-toplevel")); err == nil {
 		if home := homeDir(); home == "" || !within(home, top) {
 			return p, problem("%s is inside a repo (%s): make the project in its own folder outside it", shownPath(parent), shownPath(top))
 		}
@@ -458,7 +458,7 @@ func (d *Daemon) resolveNewPath(ctx context.Context, typed string) (*v1.Place, e
 }
 
 func (d *Daemon) resolveFolder(ctx context.Context, path string) (*v1.Place, error) {
-	full := filepath.Clean(expandHome(strings.TrimSpace(path)))
+	full := nativePath(filepath.Clean(expandHome(strings.TrimSpace(path))))
 	if !filepath.IsAbs(full) || strings.ContainsRune(full, 0) {
 		return nil, invalid("%q is not an absolute path (or one from ~)", path)
 	}
@@ -469,11 +469,11 @@ func (d *Daemon) resolveFolder(ctx context.Context, path string) (*v1.Place, err
 	if within(full, d.paths.Dir) {
 		return place, problem("That is agent-mesh's own folder")
 	}
-	top, err := gitRO(ctx, full, "rev-parse", "--show-toplevel")
+	top, err := gitPath(gitRO(ctx, full, "rev-parse", "--show-toplevel"))
 	home := homeDir()
 	switch {
 	case err == nil && (home == "" || !within(home, top)):
-		place = diskPlace(filepath.FromSlash(top))
+		place = diskPlace(top)
 		if _, err := gitRO(ctx, top, "rev-parse", "--verify", "-q", "HEAD^{commit}"); err == nil {
 			place.Kind = v1.PlaceKind_PLACE_KIND_REPO
 			return place, nil
@@ -769,7 +769,7 @@ func (d *Daemon) checkRemote(ctx context.Context, place *v1.Place) error {
 	ctx, cancel := context.WithTimeout(ctx, remoteCheckFor)
 	defer cancel()
 	args := append(d.cloneAuth(ctx, place.Url), "ls-remote", "--", place.Url, "HEAD")
-	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // G204: a URL cloneSource passed, after `--`, never through a shell
+	cmd := proc.CommandContext(ctx, "git", args...) //nolint:gosec // G204: a URL cloneSource passed, after `--`, never through a shell
 	cmd.Env = placeCloneEnv(ctx)
 	cmd.WaitDelay = 2 * time.Second
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -786,7 +786,7 @@ func (d *Daemon) checkRemote(ctx context.Context, place *v1.Place) error {
 func placeCloneEnv(ctx context.Context) []string {
 	env := append(os.Environ(), "GIT_ALLOW_PROTOCOL=https:http:ssh", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS_REQUIRE=never",
 		"GCM_INTERACTIVE=never", "LC_ALL=C")
-	if os.Getenv("GIT_SSH_COMMAND") == "" && exec.CommandContext(ctx, "git", "config", "--get", "core.sshCommand").Run() != nil {
+	if os.Getenv("GIT_SSH_COMMAND") == "" && proc.CommandContext(ctx, "git", "config", "--get", "core.sshCommand").Run() != nil {
 		env = append(env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	}
 	return env
@@ -798,7 +798,7 @@ func (d *Daemon) cloneAuth(ctx context.Context, source string) []string {
 	if !strings.HasPrefix(source, site+"/") {
 		return nil
 	}
-	if out, err := exec.CommandContext(ctx, "git", "config", "--get-urlmatch", "credential.helper", site).Output(); err == nil && strings.TrimSpace(string(out)) != "" {
+	if out, err := proc.CommandContext(ctx, "git", "config", "--get-urlmatch", "credential.helper", site).Output(); err == nil && strings.TrimSpace(string(out)) != "" {
 		return nil
 	}
 	if d.githubLogin(ctx) == "" {

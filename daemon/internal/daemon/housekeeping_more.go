@@ -241,7 +241,7 @@ func (d *Daemon) hkPnpm(ctx context.Context, apply bool) []*v1.HousekeepingItem 
 	before := dirSize(ctx, store)
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
-	if out, err := exec.CommandContext(cctx, bin, "store", "prune").CombinedOutput(); err != nil {
+	if out, err := proc.CommandContext(cctx, bin, "store", "prune").CombinedOutput(); err != nil {
 		return []*v1.HousekeepingItem{keepItem("pnpm", store, before, "pnpm store prune failed: "+firstLine(string(out)))}
 	}
 	sizeCache.Delete(store)
@@ -557,7 +557,7 @@ func (d *Daemon) ensurePeerClone(ctx context.Context, p *v1.Peer) (bool, error) 
 	tmp := p.Repo + ".new-" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(cctx, "git", "clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", p.CloneUrl, tmp)
+	cmd := proc.CommandContext(cctx, "git", "clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", p.CloneUrl, tmp)
 	cmd.Env = peerCloneEnv()
 	if out, err := cmd.CombinedOutput(); err != nil {
 		_ = os.RemoveAll(tmp)

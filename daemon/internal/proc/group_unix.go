@@ -52,3 +52,6 @@ func ShellCommand(ctx context.Context, line string) *exec.Cmd {
 
 // GitBash is Git for Windows' bash: none on Unix.
 func GitBash() string { return "" }
+
+// noWindow is for Windows: elsewhere a program never opens a window for its output.
+func noWindow(*exec.Cmd) {}

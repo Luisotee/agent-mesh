@@ -8,17 +8,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 )
 
 // ShellCommand runs a shell command line: in Git Bash when Git for Windows is installed (the shell Claude Code runs
 // its own commands in there, so a command written for it works), else `cmd /s /c`.
 func ShellCommand(ctx context.Context, line string) *exec.Cmd {
 	if bash := GitBash(); bash != "" {
-		return exec.CommandContext(ctx, bash, "-c", line)
+		return CommandContext(ctx, bash, "-c", line)
 	}
-	cmd := exec.CommandContext(ctx, "cmd.exe")
-	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd.exe /s /c "` + line + `"`}
+	cmd := CommandContext(ctx, "cmd.exe")
+	cmd.SysProcAttr.CmdLine = `cmd.exe /s /c "` + line + `"`
 	return cmd
 }
 

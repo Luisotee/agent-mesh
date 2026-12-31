@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"io"
 	"io/fs"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -58,9 +58,9 @@ func pluginMessage(p *plugin.Plugin) *v1.Plugin {
 // InstallPlugin installs a declarative plugin from a folder or a git URL, under <state>/plugins/<name>.
 func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error) {
 	m := req.Msg
-	proc := agentmeshv1connect.MeshServiceInstallPluginProcedure
+	procedure := agentmeshv1connect.MeshServiceInstallPluginProcedure
 	replayed := &v1.InstallPluginResponse{}
-	if ok, err := replayPluginWrite(ctx, d, m.Meta, proc, replayed); err != nil {
+	if ok, err := replayPluginWrite(ctx, d, m.Meta, procedure, replayed); err != nil {
 		return nil, err
 	} else if ok {
 		return connect.NewResponse(replayed), nil
@@ -97,7 +97,7 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 		}
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		defer cancel()
-		cmd := exec.CommandContext(cctx, "git", "clone", "--quiet", "--", src, tree)
+		cmd := proc.CommandContext(cctx, "git", "clone", "--quiet", "--", src, tree)
 		cmd.Env = append(os.Environ(), "GIT_ALLOW_PROTOCOL=https:http:ssh:git:file", "GIT_TERMINAL_PROMPT=0",
 			"GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -190,7 +190,7 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 		return nil, connect.NewError(connect.CodeInternal, errors.New("the installed plugin disappeared before it could be read"))
 	}
 	out := &v1.InstallPluginResponse{Plugin: pluginMessage(installedPlugin)}
-	if _, err := d.write(ctx, m.Meta, proc, out, func(*store.Tx) error { return nil }); err != nil {
+	if _, err := d.write(ctx, m.Meta, procedure, out, func(*store.Tx) error { return nil }); err != nil {
 		os.RemoveAll(final)
 		return nil, err
 	}
@@ -203,9 +203,9 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 // RemovePlugin removes an installed plugin's folder. A built-in or bundled plugin cannot be removed.
 func (d *Daemon) RemovePlugin(ctx context.Context, req *connect.Request[v1.RemovePluginRequest]) (*connect.Response[v1.RemovePluginResponse], error) {
 	m := req.Msg
-	proc := agentmeshv1connect.MeshServiceRemovePluginProcedure
+	procedure := agentmeshv1connect.MeshServiceRemovePluginProcedure
 	replayed := &v1.RemovePluginResponse{}
-	if ok, err := replayPluginWrite(ctx, d, m.Meta, proc, replayed); err != nil {
+	if ok, err := replayPluginWrite(ctx, d, m.Meta, procedure, replayed); err != nil {
 		return nil, err
 	} else if ok {
 		return connect.NewResponse(replayed), nil
@@ -246,7 +246,7 @@ func (d *Daemon) RemovePlugin(ctx context.Context, req *connect.Request[v1.Remov
 		return nil, err
 	}
 	out := &v1.RemovePluginResponse{Name: name}
-	if _, err := d.write(ctx, m.Meta, proc, out, func(*store.Tx) error { return nil }); err != nil {
+	if _, err := d.write(ctx, m.Meta, procedure, out, func(*store.Tx) error { return nil }); err != nil {
 		_ = os.Rename(tomb, dir) // put it back: nothing was removed
 		return nil, err
 	}

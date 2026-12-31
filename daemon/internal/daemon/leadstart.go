@@ -171,9 +171,13 @@ func (d *Daemon) countProjectStart(t *store.Tx) error {
 	return err
 }
 
-// tellProjectStart tells the user of a project a lead starts.
-func (d *Daemon) tellProjectStart(ctx context.Context, me *v1.Agent, s *v1.ProjectStart) {
-	if _, err := d.record(ctx, s.RunId, &notice.Notice{Kind: notice.Notify, Title: say.Say("{agent} started a project: {name}", me.Name, s.Place.Name),
+// tellProjectStart tells the user of a project a lead starts, once it came to be: its lead runs, or waits for room. One
+// that fails before is the asking lead's to hear of (tellStarter), and one a person tried again they know of.
+func (d *Daemon) tellProjectStart(ctx context.Context, s *v1.ProjectStart) {
+	if s.StartedBy == nil || auth.ActorFrom(ctx).GetClass() == v1.ActorClass_ACTOR_CLASS_DEVICE {
+		return
+	}
+	if _, err := d.record(ctx, s.RunId, &notice.Notice{Kind: notice.Notify, Title: say.Say("{agent} started a project: {name}", s.StartedBy.Name, s.Place.Name),
 		Body: say.Say("In {folder}. Stop its run if you do not want it; the folder stays.", s.Place.ShownPath),
 		Tab:  notice.TabOverview, ForUser: true, Tag: "project-start:" + s.Id, Notify: true}); err != nil {
 		d.log.Warn("recording a lead's project start", "start", s.Id, "err", err)

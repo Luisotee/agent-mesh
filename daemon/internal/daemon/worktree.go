@@ -65,7 +65,7 @@ func (d *Daemon) CreateWorktree(ctx context.Context, req *connect.Request[v1.Cre
 	if err != nil {
 		return nil, invalid("repo: %v", err)
 	}
-	top, err := git(ctx, repoArg, "rev-parse", "--show-toplevel")
+	top, err := gitPath(git(ctx, repoArg, "rev-parse", "--show-toplevel"))
 	if err != nil {
 		return nil, invalid("%s is not a git repository: %v", m.Repo, err)
 	}

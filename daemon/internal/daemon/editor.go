@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -53,7 +54,7 @@ func (d *Daemon) OpenInEditor(ctx context.Context, req *connect.Request[v1.OpenI
 	}
 	out := &v1.OpenInEditorResponse{}
 	_, err = d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceOpenInEditorProcedure, out, func(*store.Tx) error {
-		cmd := exec.Command(bin, append(argv[1:], target)...)
+		cmd := proc.Command(bin, append(argv[1:], target)...)
 		cmd.Dir = a.Worktree
 		if err := cmd.Start(); err != nil {
 			return failedPrecondition("couldn't start %s: %v", argv[0], err)

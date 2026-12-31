@@ -223,7 +223,7 @@ func (d *Daemon) changeSetting(t *store.Tx, l settings.Leaf, value any, reset bo
 		err = t.DeleteSetting(l.Key)
 	} else {
 		var b []byte
-		if b, err = json.Marshal(value); err == nil {
+		if b, err = json.Marshal(oneSpelling(l.Key, value)); err == nil {
 			err = t.PutSetting(l.Key, string(b))
 		}
 	}

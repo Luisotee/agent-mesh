@@ -2,6 +2,7 @@ package dev.agentmesh.android
 
 import android.content.Context
 import dev.agentmesh.android.derive.NotesCycle
+import dev.agentmesh.android.derive.oneKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -95,8 +96,8 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
     private fun readPins(): Map<String, List<String>> = runCatching {
         val arr = org.json.JSONArray(prefs.getString(PINS, null) ?: return emptyMap())
         val out = LinkedHashMap<String, List<String>>()
-        for (i in 0 until arr.length()) arr.getJSONArray(i).let { out[it.getString(0)] = out[it.getString(0)].orEmpty() + it.getString(1) }
-        out
+        for (i in 0 until arr.length()) arr.getJSONArray(i).let { out[it.getString(0)] = out[it.getString(0)].orEmpty() + oneKey(it.getString(1)) }
+        out.mapValues { it.value.distinct() }
     }.getOrDefault(emptyMap())
 
     /** The text typed in an agent's chat and not sent, kept across navigation and restarts (device-local: no host sees it). */
@@ -188,7 +189,7 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
         if (keep.size != _hidden.value.size) { prefs.edit().putStringSet(HIDDEN, keep).apply(); _hidden.value = keep }
     }
 
-    private val _hidden = MutableStateFlow(prefs.getStringSet(HIDDEN, null).orEmpty().toSet())
+    private val _hidden = MutableStateFlow(prefs.getStringSet(HIDDEN, null).orEmpty().mapTo(LinkedHashSet(), ::oneKey).toSet())
 
     /** The projects hidden from the drawer (`hostId`, a newline, the repo path: `projectKey`); one comes back while something in it waits on the user. */
     val hidden: StateFlow<Set<String>> get() = _hidden

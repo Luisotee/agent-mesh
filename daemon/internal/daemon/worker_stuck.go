@@ -13,8 +13,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -978,7 +978,7 @@ func commitWIP(ctx context.Context, a *v1.Agent, msg string) (head string, untra
 	}
 	cctx, cancel := context.WithTimeout(ctx, stuckCommitWait) // a hung hook would end the loop pass for good
 	defer cancel()
-	cmd := exec.CommandContext(cctx, "git", append(args, "commit", "-m", msg)...) //nolint:gosec // G702: git runs with the daemon own argv, never through a shell
+	cmd := proc.CommandContext(cctx, "git", append(args, "commit", "-m", msg)...) //nolint:gosec // G702: git runs with the daemon own argv, never through a shell
 	// What a hook printed is left out of the error: a secret scanner's output goes into no message.
 	if err := cmd.Run(); err != nil {
 		return head, untracked, fmt.Errorf("its WIP commit was refused, by a hook of the repo or by git: %w", err)

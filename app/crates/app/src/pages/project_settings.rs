@@ -10,7 +10,7 @@ use agent_mesh_client::proto::{
 };
 use agent_mesh_client::settings::value;
 use agent_mesh_client::state::millis;
-use agent_mesh_client::words::{at_path, short_time};
+use agent_mesh_client::words::{at_path, is_group_folder, short_time};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::h_flex;
@@ -205,7 +205,7 @@ impl View {
                 let at = s.target.as_ref().map(|t| t.repo.as_str()).unwrap_or_default();
                 match open {
                     Open::Repo(repo) => at == repo,
-                    Open::Group(name) => at.ends_with(&format!("/groups/{name}")),
+                    Open::Group(name) => is_group_folder(at, name),
                 }
             })
             .map(|s| schedule_row(s, locked, cx))

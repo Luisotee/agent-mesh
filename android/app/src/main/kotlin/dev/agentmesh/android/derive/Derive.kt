@@ -308,6 +308,14 @@ fun statusSentence(a: Agent, wait: AgentWait? = null, workers: Int = 0, who: Str
     else -> t("Unknown")
 }
 
+/** A super project's own folder on the host (`<state>/groups/<name>`), where its leads run. */
+fun isGroupFolder(repo: String, name: String): Boolean = repo.endsWith("/groups/$name") || repo.endsWith("\\groups\\$name")
+
+private val SLASHED_DRIVE = Regex("(^|\n)([A-Za-z]):/(.*)$")
+
+/** A project's folder or key as this phone kept it, with a Windows folder as hosts spell it since 0.13.1: before, a project's leads stood under `C:/x`. */
+fun oneKey(key: String): String = SLASHED_DRIVE.replace(key) { m -> m.groupValues.let { "${it[1]}${it[2].uppercase()}:\\${it[3].replace('/', '\\')}" } }
+
 /** The last folder of a repository path. */
 fun repoName(repo: String): String = repo.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifEmpty { repo }
 

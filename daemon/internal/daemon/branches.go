@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -191,7 +191,7 @@ func stackBase(b string) string {
 func netGit(ctx context.Context, dir string, limit time.Duration, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	cmd := proc.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=true")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -297,7 +297,7 @@ func (d *Daemon) branchesOfRepo(ctx context.Context, repo string, agents []*v1.A
 		for _, line := range strings.Split(wl, "\n") {
 			switch {
 			case strings.HasPrefix(line, "worktree "):
-				wt = strings.TrimPrefix(line, "worktree ")
+				wt = nativePath(strings.TrimPrefix(line, "worktree "))
 			case strings.HasPrefix(line, "branch refs/heads/"):
 				checkedOut[strings.TrimPrefix(line, "branch refs/heads/")] = wt
 			}

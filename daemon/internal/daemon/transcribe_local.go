@@ -356,7 +356,7 @@ func (w *localWhisperWorker) probeRuntime(ctx context.Context) (localRuntimeKind
 		}
 		// Not the request's context: a cancelled dictation must not decide what this host has.
 		pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-		probe := exec.CommandContext(pctx, bin, "-c", "import faster_whisper") //nolint:gosec // G204: probes fixed import on PATH python
+		probe := proc.CommandContext(pctx, bin, "-c", "import faster_whisper") //nolint:gosec // G204: probes fixed import on PATH python
 		probe.Dir = w.d.paths.Dir                                              // `-c` puts the working folder on the import path
 		err = probe.Run()
 		if pctx.Err() != nil {
@@ -551,7 +551,7 @@ func (d *Daemon) prefetchLocalWhisper(ctx context.Context) {
 
 // uvCommand runs uv from the state folder, so no config of the daemon's working folder applies.
 func (d *Daemon) uvCommand(ctx context.Context, bin string, args []string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // G204: pinned uv package args
+	cmd := proc.CommandContext(ctx, bin, args...) //nolint:gosec // G204: pinned uv package args
 	cmd.Dir = d.paths.Dir
 	return cmd
 }
@@ -743,7 +743,7 @@ func (w *localWhisperWorker) start(ctx context.Context, spec localWhisperSpec, m
 		return errors.New("no local speech-to-text runtime found")
 	}
 
-	cmd := exec.Command(bin, args...) //nolint:gosec // G204: fixed embedded script and daemon-chosen args
+	cmd := proc.Command(bin, args...) //nolint:gosec // G204: fixed embedded script and daemon-chosen args
 	cmd.Dir = w.d.paths.Dir
 	cmd.Env = append(os.Environ(), "PYTHONUTF8=1")
 	group := proc.Isolate(cmd, false)
@@ -865,7 +865,7 @@ func (d *Daemon) transcribeLocalCommand(ctx context.Context, rawCmd, name string
 
 	tctx, cancel := context.WithTimeout(ctx, localTranscribeTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(tctx, args[0], args[1:]...) //nolint:gosec // G204: user-configured host-only transcribe.local.command without shell
+	cmd := proc.CommandContext(tctx, args[0], args[1:]...) //nolint:gosec // G204: user-configured host-only transcribe.local.command without shell
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

@@ -156,7 +156,22 @@ func (d *Daemon) requireTrustedRoot(ctx context.Context) error {
 	if d.isTrustedRoot(ctx) {
 		return nil
 	}
+	if d.leadLacksOnlyTraining(ctx) {
+		return denied("you run on a free model, and the user has not said that a lead on one may act for them (`models.training` is not `accept_all`): tell them that in one line, open the setting (`mesh open-view --view settings --key models.training`) and go on once they changed it; nothing else stands in for it, your CLI's own scheduler or a command for them to run included")
+	}
 	return denied("only the run's lead may do this for you (a device may): a lead on a free model qualifies when `models.training` is `accept_all`, and askers, reviewers and researchers never; bring the user to the screen instead (`mesh open-view --view …`, with `--key …` for a setting), never ask them to run a command in their own terminal")
+}
+
+// leadLacksOnlyTraining reports whether the caller is a lead of the user's own that only its free model keeps out of the
+// trusted tier (trustedAgentRowR).
+func (d *Daemon) leadLacksOnlyTraining(ctx context.Context) bool {
+	actor := auth.ActorFrom(ctx)
+	if actor.GetClass() != v1.ActorClass_ACTOR_CLASS_ROOT || d.store == nil {
+		return false
+	}
+	r := d.store.Read(ctx)
+	a, err := r.GetAgent(actor.Id)
+	return err == nil && !a.Bridge && !d.guestBarred(r, a) && !d.recordingRun(r, a.RunId) && !unattendedRun(r, a.RunId) && d.freeAgent(a)
 }
 
 // requireSpokenRoot is requireTrustedRoot without a lead another agent started, until the user writes to it (spokenLeadR).

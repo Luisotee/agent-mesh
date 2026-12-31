@@ -1,10 +1,13 @@
 //! Which projects stand on the rail: pinned ones first (the host's `projects.shown`, so every device sees them there),
 //! and those removed here only while they need the user.
 
+use std::collections::BTreeMap;
+
 use agent_mesh_client::json::to_value;
 use agent_mesh_client::lists::SHOWN;
 use agent_mesh_client::proto::SetSettingRequest;
-use agent_mesh_client::t;
+use agent_mesh_client::words::one_key;
+use agent_mesh_client::{Store, t};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{Icon, h_flex};
@@ -14,11 +17,42 @@ use serde_json::Value;
 
 use crate::look::Entry;
 use crate::pages::Screen;
-use crate::shell::Shell;
+use crate::shell::{COLOURS, ICONS, Shell};
 use crate::theme::Rail;
 
 /// Where this device keeps the [`Entry::key`]s removed from its rail.
 pub const HIDDEN: &str = "app.rail.hidden";
+
+/// Moves what this device keeps by project to the spelling a Windows host has since 0.13.1, and returns the hidden ones. A
+/// project stood twice before: what its leads' `C:/x` was given stands, and hiding the tile without leads (`C:\x`) does
+/// not hide the one that is left.
+pub fn one_spelling(store: &Store) -> Vec<String> {
+    let mut doubles = Vec::new();
+    for name in [COLOURS, ICONS] {
+        let mut given: BTreeMap<String, usize> = store.get(name).unwrap_or_default();
+        let slashed: Vec<String> = given.keys().filter(|k| one_key(k) != **k).cloned().collect();
+        for key in slashed {
+            if let Some(at) = given.remove(&key) {
+                given.insert(one_key(&key), at);
+            }
+            doubles.push(key);
+            store.set(name, &given);
+        }
+    }
+    let was: Vec<String> = store.get(HIDDEN).unwrap_or_default();
+    doubles.retain(|k| !was.contains(k));
+    let shown: Vec<String> = doubles.iter().map(|k| one_key(k)).collect();
+    let mut hidden: Vec<String> = Vec::new();
+    for key in was.iter().filter(|k| !shown.contains(k)).map(|k| one_key(k)) {
+        if !hidden.contains(&key) {
+            hidden.push(key);
+        }
+    }
+    if hidden != was {
+        store.set(HIDDEN, &hidden);
+    }
+    hidden
+}
 
 /// The folder of a project's [`Entry::key`]; a super project has none of its own.
 pub fn folder(key: &str) -> Option<&str> {

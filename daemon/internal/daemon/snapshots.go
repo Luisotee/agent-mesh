@@ -67,7 +67,7 @@ func (d *Daemon) recordedFiles(ctx context.Context, r store.Reader, a *v1.Agent)
 	if err != nil {
 		return none, notGit
 	}
-	sum := sha256.Sum256([]byte(common))
+	sum := sha256.Sum256([]byte(common)) // as git prints it: the name of a store that exists already
 	return recorded{
 		store: snapshot.At(filepath.Join(d.snapshotDir(), hex.EncodeToString(sum[:8])+".git")),
 		src:   snapshot.Source{Dir: a.Worktree, Pin: pin, Exclude: filepath.Join(common, "info", "exclude")},

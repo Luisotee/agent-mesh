@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.groupsOf
+import dev.agentmesh.android.derive.isGroupFolder
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.net.toJson
 import dev.agentmesh.android.ui.ConfirmDialog
@@ -154,7 +155,7 @@ private fun AccessDialog(
         if (rule != null) return@LaunchedEffect
         try {
             val api = runtime.awaitApi()
-            val groups = groupsOf(api.listSettings("projects.groups").firstOrNull()?.value?.toJson()).keys.filter { g -> access.none { it.here && it.path.replace('\\', '/').endsWith("/groups/$g") } }.map { it to t("{name} (super project)", "name" to it) }
+            val groups = groupsOf(api.listSettings("projects.groups").firstOrNull()?.value?.toJson()).keys.filter { g -> access.none { it.here && isGroupFolder(it.path, g) } }.map { it to t("{name} (super project)", "name" to it) }
             projects = groups + api.listProjects().map { it.path to it.name.ifEmpty { repoName(it.path) } }.distinctBy { it.first }.filter { p -> access.none { it.here && it.path == p.first } }
         } catch (e: CancellationException) {
             throw e

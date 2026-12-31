@@ -466,7 +466,7 @@ func (d *Daemon) sharedByHand(ctx context.Context, name string, t settings.Share
 func runSharedCommand(ctx context.Context, argv []string, limit time.Duration) error {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: the host's own `shared.things` command (host-only setting), run with no shell
+	cmd := proc.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: the host's own `shared.things` command (host-only setting), run with no shell
 	g := proc.Isolate(cmd, false)
 	defer g.Close()
 	cmd.Cancel = g.Kill

@@ -1,6 +1,6 @@
 import { AppWindow, Archive, Briefcase, Bug, Clapperboard, Compass, Feather, Flame, FlaskConical, Footprints, Hammer, Laptop, Leaf, ListChecks, MapPinned, MessageCircleQuestionMark, MessageSquare, Puzzle, Rocket, ScanEye, Scissors, Search, Shield, ShoppingBag, Smartphone, Sparkles, Sprout, SquareKanban, Terminal, Truck, Waypoints, type LucideIcon } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { exitKind, repoName } from '@/derive'
+import { exitKind, oneKey, repoName } from '@/derive'
 import { AgentPhase, AgentRole, AgentState, AgentStep, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { leadAgents, type Lead, type Lists, type Project, type View } from './lists'
 import { COLOURS } from './theme'
@@ -31,7 +31,10 @@ class Given {
     } catch {
       kept = undefined
     }
-    this.held = kept && typeof kept === 'object' && !Array.isArray(kept) ? (kept as Record<string, number>) : {}
+    const all = Object.entries(kept && typeof kept === 'object' && !Array.isArray(kept) ? (kept as Record<string, number>) : {})
+    // What the leads' `C:/x` had stands over what its double `C:\x` was given.
+    const slashed = ([k]: [string, number]) => oneKey(k) !== k
+    this.held = Object.fromEntries([...all.filter((e) => !slashed(e)), ...all.filter(slashed)].map(([k, at]) => [oneKey(k), at]))
   }
   /** `used`: the places of what is on the screen beside it. */
   take(key: string, prefer: string, beside: string[]): number {

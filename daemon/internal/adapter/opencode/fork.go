@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"net/url"
-	"os/exec"
 	"strings"
 	"time"
 )
@@ -33,7 +33,7 @@ func api(ctx context.Context, bin, dir string, env []string, method, path, body 
 	if body != "" {
 		args = append(args, "-d", body)
 	}
-	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // G204: the CLI the host resolved, arguments built here
+	cmd := proc.CommandContext(ctx, bin, args...) //nolint:gosec // G204: the CLI the host resolved, arguments built here
 	cmd.Dir, cmd.WaitDelay = dir, 5*time.Second
 	cmd.Env = append(append([]string{}, env...), "OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_PROJECT_CONFIG=1")
 	var out, errOut bytes.Buffer

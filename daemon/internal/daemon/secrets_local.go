@@ -593,17 +593,31 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 	if id == "" {
 		return nil, invalid("give the request's id")
 	}
+	// The first decision takes the request, so a second one at the same moment finds none; one that fails puts it back.
 	d.secretReqMu.Lock()
 	q, ok := d.secretReqs[id]
+	delete(d.secretReqs, id)
 	d.secretReqMu.Unlock()
 	if !ok {
-		return nil, notFound("no pending secret request %q (a restart drops them: ask again)", id)
+		if out := (&v1.DecideSecretUseResponse{}); d.replayOf(r, a.Id, m.Meta, agentmeshv1connect.MeshServiceDecideSecretUseProcedure, out) {
+			if !m.Decline {
+				out.Secret = d.secretViewHome(r, out.Secret)
+			}
+			return connect.NewResponse(out), nil // the answer to this very call was lost
+		}
+		return nil, notFound("no pending secret request %q: it was decided already, or a restart dropped it (then ask again)", id)
 	}
+	decided := false
+	defer func() {
+		if !decided {
+			d.secretReqMu.Lock()
+			d.secretReqs[id] = q
+			d.secretReqMu.Unlock()
+		}
+	}()
 	// A request older than the keep is swept on read too: it can no longer be approved.
 	if d.now().Sub(q.at) > secretReqKeep {
-		d.secretReqMu.Lock()
-		delete(d.secretReqs, id)
-		d.secretReqMu.Unlock()
+		decided = true
 		if _, rerr := d.record(ctx, "", notice.Resolved(secretReqTagPref+id,
 			"Secret request expired: "+q.name, q.program+" was not approved in time")); rerr != nil {
 			d.log.Warn("recording a secret request expiry notice", "id", id, "err", rerr)
@@ -625,9 +639,7 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 		if err != nil {
 			return nil, err
 		}
-		d.secretReqMu.Lock()
-		delete(d.secretReqs, id)
-		d.secretReqMu.Unlock()
+		decided = true
 		out.Secret = &v1.SecretInfo{Name: q.name}
 		if _, rerr := d.record(ctx, "", notice.Resolved(secretReqTagPref+id,
 			"Secret request declined: "+q.name, q.program+" was not allowed (decided by "+decidedBy+")")); rerr != nil {
@@ -682,9 +694,7 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 	if err != nil {
 		return nil, err
 	}
-	d.secretReqMu.Lock()
-	delete(d.secretReqs, id)
-	d.secretReqMu.Unlock()
+	decided = true
 	out.Secret = d.secretViewHome(d.store.Read(ctx), out.Secret)
 	if _, rerr := d.record(ctx, "", notice.Resolved(secretReqTagPref+id,
 		"Secret request approved: "+q.name, q.program+" may now run with it (decided by "+decidedBy+")")); rerr != nil {

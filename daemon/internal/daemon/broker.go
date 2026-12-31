@@ -461,7 +461,7 @@ func (d *Daemon) runBrokered(ctx context.Context, stream *connect.ServerStream[v
 		stopMu.Unlock()
 		cancel()
 	}
-	cmd := exec.CommandContext(rctx, prog, run.argv[1:]...)
+	cmd := proc.CommandContext(rctx, prog, run.argv[1:]...)
 	cmd.Env = env
 	cmd.Dir = dir
 	group := proc.Isolate(cmd, false)

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"maps"
 	"net/http"
 	"net/url"
@@ -70,7 +71,7 @@ func readNvidiaGPUs(ctx context.Context) []gpuMem {
 	}
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, bin, "--query-gpu=index,memory.total,memory.used,memory.free", "--format=csv,noheader,nounits").Output() //nolint:gosec // G204: fixed argv
+	out, err := proc.CommandContext(cctx, bin, "--query-gpu=index,memory.total,memory.used,memory.free", "--format=csv,noheader,nounits").Output() //nolint:gosec // G204: fixed argv
 	if err != nil {
 		return nil
 	}

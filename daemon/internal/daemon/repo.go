@@ -54,7 +54,7 @@ func (d *Daemon) repoTopR(ctx context.Context, r store.Reader, arg string) (stri
 				}
 				for _, slug := range githubRepos(ctx, cand) {
 					if strings.EqualFold(slug, want) {
-						if top, err := git(ctx, cand, "rev-parse", "--show-toplevel"); err == nil && sameDir(top, cand) {
+						if top, err := gitPath(git(ctx, cand, "rev-parse", "--show-toplevel")); err == nil && sameDir(top, cand) {
 							return top, nil
 						}
 					}
@@ -71,7 +71,7 @@ func (d *Daemon) repoTopR(ctx context.Context, r store.Reader, arg string) (stri
 		if st, err := os.Stat(cand); err != nil || !st.IsDir() {
 			continue
 		}
-		top, err := git(ctx, cand, "rev-parse", "--show-toplevel")
+		top, err := gitPath(git(ctx, cand, "rev-parse", "--show-toplevel"))
 		if err == nil && sameDir(top, cand) {
 			return top, nil
 		}

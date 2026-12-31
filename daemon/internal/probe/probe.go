@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -78,7 +77,7 @@ func Run(ctx context.Context, s Spec) ([]byte, error) {
 		ctx, cancel = context.WithTimeout(ctx, s.Timeout)
 		defer cancel()
 	}
-	cmd := exec.CommandContext(ctx, s.Bin, s.Args...)
+	cmd := proc.CommandContext(ctx, s.Bin, s.Args...)
 	cmd.Env = env
 	cmd.Dir = s.Cwd
 	cmd.Stdin = nil // /dev/null

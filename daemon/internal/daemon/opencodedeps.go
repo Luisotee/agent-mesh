@@ -3,8 +3,8 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -114,9 +114,9 @@ func copyTree(from, to string) error {
 		if !exists(src) {
 			continue
 		}
-		cp := exec.Command("cp", "-a", "--reflink=auto", src, to+"/")
+		cp := proc.Command("cp", "-a", "--reflink=auto", src, to+"/")
 		if err := cp.Run(); err != nil {
-			if err := exec.Command("cp", "-a", src, to+"/").Run(); err != nil {
+			if err := proc.Command("cp", "-a", src, to+"/").Run(); err != nil {
 				return err
 			}
 		}
@@ -218,7 +218,7 @@ func (d *Daemon) seedOpenCodeTemplate(ctx context.Context) {
 	}
 	ictx, cancel := context.WithTimeout(ctx, openCodeInstallCap*2)
 	defer cancel()
-	cmd := exec.CommandContext(ictx, npm, "install", "--no-audit", "--no-fund", "--ignore-scripts", "--loglevel=error")
+	cmd := proc.CommandContext(ictx, npm, "install", "--no-audit", "--no-fund", "--ignore-scripts", "--loglevel=error")
 	cmd.Dir = tmp
 	cmd.Env = envSlice(d.cliBaseEnv())
 	if out, err := cmd.CombinedOutput(); err != nil {

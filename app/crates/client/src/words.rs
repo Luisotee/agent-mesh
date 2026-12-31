@@ -29,6 +29,21 @@ pub fn repo_name(repo: &str) -> &str {
     trimmed.rsplit(['/', '\\']).next().filter(|n| !n.is_empty()).unwrap_or(repo)
 }
 
+/// A super project's own folder on the host (`<state>/groups/<name>`), where its leads run.
+pub fn is_group_folder(repo: &str, name: &str) -> bool {
+    repo.strip_suffix(name).is_some_and(|dir| dir.ends_with("/groups/") || dir.ends_with("\\groups\\"))
+}
+
+/// A project's key (`<host>:<folder>`) as this device kept it, with a Windows folder as hosts spell it since 0.13.1:
+/// before, a project's leads stood under `C:/x`.
+pub fn one_key(key: &str) -> String {
+    let drive = key.find(":/").filter(|&at| at > 0 && key.as_bytes()[at - 1].is_ascii_alphabetic() && (at == 1 || key.as_bytes()[at - 2] == b':'));
+    match drive {
+        Some(at) => format!("{}{}{}", &key[..at - 1], key[at - 1..at].to_ascii_uppercase(), key[at..].replace('/', "\\")),
+        None => key.to_owned(),
+    }
+}
+
 /// The first line with words in it, without the marks Markdown puts round them ("# Plan: return `id`").
 pub fn plain_line(text: &str) -> String {
     let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();

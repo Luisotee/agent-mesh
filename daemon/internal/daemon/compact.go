@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -662,7 +663,7 @@ func lastChars(s string, n int) string {
 
 // runCLI runs a command to the end with exactly the environment given and returns its output.
 func runCLI(ctx context.Context, argv []string, env map[string]string, cwd string) (string, error) {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := proc.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = cwd
 	cmd.Env = envSlice(env)
 	cmd.Stdin = nil

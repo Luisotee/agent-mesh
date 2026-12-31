@@ -3,7 +3,6 @@ package daemon
 import (
 	"context"
 	"encoding/json"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -79,7 +78,7 @@ func (d *Daemon) fetchGrokRateLimits(ctx context.Context, env map[string]string)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "usage", "--json")
+	cmd := proc.CommandContext(ctx, bin, "usage", "--json")
 	cmd.Env = envSlice(env)
 	group := proc.Isolate(cmd, true) // its own process group: a timeout kills helpers it spawned, not just the child
 	cmd.Cancel = group.Kill

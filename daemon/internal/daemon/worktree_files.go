@@ -5,9 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"io"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
@@ -67,7 +67,7 @@ func (d *Daemon) writeWorktreeFiles(ctx context.Context, worktree string, files 
 			return fmt.Errorf("worktree file %q escapes worktree %q", f.Path, worktree)
 		}
 		slashRel := filepath.ToSlash(rel)
-		tracked := exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", slashRel).Run() == nil
+		tracked := proc.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", slashRel).Run() == nil
 		content := f.Content
 		if f.MergeTracked && tracked && ownVersion(ctx, worktree, slashRel) {
 			content = mergeTracked(ctx, worktree, slashRel, content)
@@ -115,7 +115,7 @@ func evalExisting(p string) (string, error) {
 // wholesale so a committed copy never runs hooks twice, while any other keys are deep-merged (objects merged
 // recursively, arrays concatenated, scalars replaced); content alone when either isn't a JSON object.
 func mergeTracked(ctx context.Context, worktree, slashRel string, content []byte) []byte {
-	committed, err := exec.CommandContext(ctx, "git", "-C", worktree, "show", ":"+slashRel).Output()
+	committed, err := proc.CommandContext(ctx, "git", "-C", worktree, "show", ":"+slashRel).Output()
 	if err != nil {
 		return content
 	}
@@ -187,11 +187,11 @@ func mergeJSONValue(base, ours any) any {
 // from anywhere else (a fork's PR head fetched by sha or into refs/pull/…, another remote) brings a file nobody
 // here chose to run.
 func ownVersion(ctx context.Context, worktree, slashRel string) bool {
-	ours, err := exec.CommandContext(ctx, "git", "-C", worktree, "rev-parse", "-q", "--verify", ":"+slashRel).Output()
+	ours, err := proc.CommandContext(ctx, "git", "-C", worktree, "rev-parse", "-q", "--verify", ":"+slashRel).Output()
 	if err != nil {
 		return false
 	}
-	refs, err := exec.CommandContext(ctx, "git", "-C", worktree, "for-each-ref", "--format=%(refname)",
+	refs, err := proc.CommandContext(ctx, "git", "-C", worktree, "for-each-ref", "--format=%(refname)",
 		"refs/heads", "refs/remotes/origin").Output()
 	if err != nil {
 		return false
@@ -205,7 +205,7 @@ func ownVersion(ctx context.Context, worktree, slashRel string) bool {
 	if in.Len() == 0 {
 		return false
 	}
-	cmd := exec.CommandContext(ctx, "git", "-C", worktree, "cat-file", "--batch-check=%(objectname)")
+	cmd := proc.CommandContext(ctx, "git", "-C", worktree, "cat-file", "--batch-check=%(objectname)")
 	cmd.Stdin = strings.NewReader(in.String())
 	out, err := cmd.Output()
 	if err != nil {
@@ -243,7 +243,7 @@ func excludeWorktreeFile(ctx context.Context, worktree, slashRel string, tracked
 			return err
 		}
 	}
-	commonDir, err := git(ctx, worktree, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	commonDir, err := gitPath(git(ctx, worktree, "rev-parse", "--path-format=absolute", "--git-common-dir"))
 	if err != nil {
 		return err
 	}
@@ -398,7 +398,7 @@ func clearAgyHooksFile(ctx context.Context, worktree, realWT string) error {
 	if st, serr := os.Stat(hooksPath); serr == nil && st.Mode().Perm() != 0 {
 		mode = st.Mode().Perm()
 	}
-	tracked := exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", slashRel).Run() == nil
+	tracked := proc.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", slashRel).Run() == nil
 	if tracked {
 		_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", slashRel)
 		if len(obj) == 0 {
@@ -499,7 +499,7 @@ func clearCodexMCPWorktree(ctx context.Context, worktree string) {
 	if stripped == string(raw) {
 		return
 	}
-	tracked := exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", slashRel).Run() == nil
+	tracked := proc.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", slashRel).Run() == nil
 	if strings.TrimSpace(stripped) == "" {
 		if tracked {
 			_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", slashRel)
@@ -575,7 +575,7 @@ func clearStaleCursorHooks(ctx context.Context, worktree, realWT string) {
 	if err := inside(realWT, p); err != nil {
 		return
 	}
-	if exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", slashRel).Run() == nil {
+	if proc.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", slashRel).Run() == nil {
 		return // tracked: the repo's own hooks file, not the mesh's
 	}
 	if daemonIgnores(filepath.Join(worktree, ".cursor", ".gitignore"), "/hooks.json") {
@@ -647,7 +647,7 @@ func (d *Daemon) agySkillFiles(ctx context.Context, a *v1.Agent) []*adapterv1.Wo
 			// For a fenced agent in a fenced worktree, tracked PR-head skills were quarantined by
 			// applyReadOnlyFences (marked skip-worktree), so only check what currently exists on disk.
 			if !adapter.Fenced(a.Role) {
-				if trackedOut, err := exec.CommandContext(ctx, "git", "-C", a.Worktree, "ls-files", "--", slashSkill).Output(); err == nil && len(bytes.TrimSpace(trackedOut)) > 0 {
+				if trackedOut, err := proc.CommandContext(ctx, "git", "-C", a.Worktree, "ls-files", "--", slashSkill).Output(); err == nil && len(bytes.TrimSpace(trackedOut)) > 0 {
 					continue
 				}
 			}
@@ -867,7 +867,7 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 		return os.Rename(src, dst)
 	}
 	tracked := func(rel string) bool {
-		return exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", rel).Run() == nil
+		return proc.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", rel).Run() == nil
 	}
 	for _, f := range files {
 		rel := filepath.ToSlash(filepath.Clean(f.Path))
@@ -1115,7 +1115,7 @@ func restoreReadOnlyFences(ctx context.Context, agentDir, worktree string) error
 			continue
 		}
 		keep(back(rel))
-		if exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", rel).Run() == nil {
+		if proc.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", rel).Run() == nil {
 			_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", rel)
 			if !hadOriginal { // nothing was there before: the committed version is the file
 				_, _ = git(ctx, worktree, "checkout", "--", rel)

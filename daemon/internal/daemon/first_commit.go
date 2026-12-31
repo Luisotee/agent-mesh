@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,7 +38,7 @@ var exampleFileRE = regexp.MustCompile(`(?i)\.(example|sample|template|dist)$`)
 // firstCommitGit is a git command in a folder that runs nothing of the folder's: no hook, no file monitor, no clean-up
 // (which has a hook of its own). ownConfig refuses what flags can't turn off.
 func firstCommitGit(ctx context.Context, dir string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false"}, args...)...) //nolint:gosec // G204: the daemon's own argv, never through a shell
+	cmd := proc.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false"}, args...)...) //nolint:gosec // G204: the daemon's own argv, never through a shell
 	cmd.Env = append(os.Environ(), "GIT_LITERAL_PATHSPECS=1", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
 	return cmd
 }
@@ -69,7 +70,7 @@ func firstCommitOf(ctx context.Context, dir string) (*v1.FirstCommit, []string, 
 			return nil, nil, err
 		}
 		defer os.RemoveAll(tmp)
-		if out, err := exec.CommandContext(ctx, "git", "init", "-q", "--bare", tmp).CombinedOutput(); err != nil {
+		if out, err := proc.CommandContext(ctx, "git", "init", "-q", "--bare", tmp).CombinedOutput(); err != nil {
 			return nil, nil, fmt.Errorf("git init: %v: %s", err, out)
 		}
 		args = append([]string{"--git-dir=" + tmp, "--work-tree=" + dir, "-c", "core.bare=false"}, args...)
@@ -175,7 +176,7 @@ func commitAll(ctx context.Context, dir string, files []string) (err error) {
 			}
 		}()
 		initArgs := []string{"init", "-q"}
-		if out, err := exec.CommandContext(ctx, "git", "-C", dir, "config", "--get", "init.defaultBranch").Output(); err != nil || strings.TrimSpace(string(out)) == "" {
+		if out, err := proc.CommandContext(ctx, "git", "-C", dir, "config", "--get", "init.defaultBranch").Output(); err != nil || strings.TrimSpace(string(out)) == "" {
 			initArgs = append([]string{"-c", "init.defaultBranch=main"}, initArgs...)
 		}
 		if err := firstCommitRun(firstCommitGit(ctx, dir, initArgs...)); err != nil {

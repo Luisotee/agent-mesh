@@ -2,7 +2,7 @@ package cursor
 
 import (
 	"context"
-	"os/exec"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"strings"
 	"time"
 )
@@ -21,7 +21,7 @@ func (a *Adapter) ListedModelsDefault(ctx context.Context, binary string, env ma
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, binary, "models")
+	cmd := proc.CommandContext(ctx, binary, "models")
 	var pairs []string
 	for k, v := range env {
 		pairs = append(pairs, k+"="+v)

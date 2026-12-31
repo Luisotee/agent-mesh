@@ -490,6 +490,12 @@ impl Row {
     }
 }
 
+/// A row that opens one thing: all of it is the button, and `icon` at its end only says what happens.
+pub fn opens(row: Row, id: impl Into<ElementId>, label: impl Into<SharedString>, icon: IconName, cx: &App) -> Button {
+    let row = row.action(div().mr(px(9.)).child(parts::icon(icon, 17.).text_color(Rail::of(cx).muted))).build(cx);
+    parts::plain(id, 14., None, cx).w_full().accessibility_label(label).child(row)
+}
+
 /// One entry of a list whose detail is beside it.
 pub fn entry(id: impl Into<ElementId>, icon: IconName, name: &str, on: bool, cx: &App) -> Button {
     let rail = Rail::of(cx);
