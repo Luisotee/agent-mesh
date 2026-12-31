@@ -5,6 +5,7 @@ use crate::parts::Tip as _;
 use agent_mesh_client::launch::attachments_refused;
 use agent_mesh_client::lists::has_stopped;
 use agent_mesh_client::proto::{Agent, AgentPhase, AgentRole, AgentState, InterruptAgentRequest, ResumeAgentRequest};
+use agent_mesh_client::words::wait_words;
 use agent_mesh_client::{lang, t};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -206,7 +207,7 @@ impl Shell {
     /// Brings a stopped agent back as it was.
     pub(crate) fn resume(&mut self, agent: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(slot) = self.slot() else { return };
-        let call = slot.host.api().resume_agent(ResumeAgentRequest { agent: agent.to_owned(), ..Default::default() });
+        let call = slot.host.api().resume_agent(ResumeAgentRequest { agent: agent.to_owned(), wait: true, ..Default::default() });
         kit::act(call, window, cx, |_, answer, window, cx| {
             if !answer.notes.is_empty() {
                 window.toast(Toast::said(answer.notes.iter().map(|note| lang::tr(note)).collect::<Vec<_>>().join(" ")), cx);
@@ -219,6 +220,11 @@ impl Shell {
         let rail = Rail::of(cx);
         let line = || h_flex().w_full().items_center().gap(px(10.)).px(px(6.)).pt(px(8.)).text_size(px(14.));
         if has_stopped(agent) {
+            if let Some(wait) = &agent.waits {
+                let (why, numbers) = wait_words(wait);
+                let says = t!("Waiting for room to start it again. {why} {numbers}", why = why, numbers = numbers);
+                return Some(line().text_color(rail.muted).child(parts::spinner(16., rail.fg)).child(div().flex_1().min_w_0().child(says.trim_end().to_owned())).into_any_element());
+            }
             let id = agent.id.clone();
             let button = kit::button("resume", t!("Resume"), Some(IconName::Play), cx).on_click(cx.listener(move |this, _, window, cx| this.resume(&id, window, cx)));
             let says = t!("It has stopped. A message brings it back where it was.");

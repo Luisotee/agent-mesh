@@ -337,9 +337,10 @@ impl Chat {
             let id = SENT.fetch_add(1, Ordering::Relaxed);
             let _ = commands.send(Command::Sending(Sending { id, text: text.clone() }));
             // A message to one that has stopped brings it back first.
-            let stopped = host.state().agents.get(&agent).is_some_and(|a| has_stopped(a));
+            // One that already waits for room takes the message into its queue.
+            let stopped = host.state().agents.get(&agent).is_some_and(|a| has_stopped(a) && a.waits.is_none());
             let answer = match stopped {
-                true => host.api().resume_agent(ResumeAgentRequest { agent: agent.clone(), ..Default::default() }).await.map(drop),
+                true => host.api().resume_agent(ResumeAgentRequest { agent: agent.clone(), wait: true, ..Default::default() }).await.map(drop),
                 false => Ok(()),
             };
             let answer = match answer {

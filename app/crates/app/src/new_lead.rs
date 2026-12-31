@@ -3,7 +3,7 @@
 use crate::parts::Tip as _;
 use crate::toast::Toast;
 use crate::toast::Toasting as _;
-use agent_mesh_client::launch::{NewAgent, NewPlace, NewRole};
+use agent_mesh_client::launch::{NewAgent, NewPlace, NewRole, Spawned};
 use agent_mesh_client::proto::{HelloResponse, PlaceKind, SetModeRequest};
 use agent_mesh_client::state::Connection;
 use agent_mesh_client::{Host, setup as machine};
@@ -33,11 +33,12 @@ pub fn ask_project() -> &'static str {
     t!("Describe the project")
 }
 
-/// Puts a message that was not sent back in its box, over what was typed meanwhile.
-fn put_back(input: &Entity<TextareaState>, text: String, window: &mut Window, cx: &mut App) {
+/// Empties a box whose message the host has taken, unless it was changed meanwhile.
+fn taken(input: &Entity<TextareaState>, sent: &str, window: &mut Window, cx: &mut App) {
     input.update(cx, |input, cx| {
-        let typed = input.value().trim().to_owned();
-        input.set_value(if typed.is_empty() { text } else { format!("{text}\n\n{typed}") }, window, cx);
+        if input.value().trim() == sent {
+            input.set_value("", window, cx);
+        }
     });
 }
 
@@ -78,6 +79,10 @@ impl Shell {
     pub(crate) fn start_lead(&mut self, input: &Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
         let text = input.read(cx).value().trim().to_owned();
         let worker = self.adding_to();
+        // One start at a time of a box: its message stays in it until the host answers.
+        if self.starting.contains(&worker.as_deref().map_or_else(|| NEW_LEAD.to_owned(), add_agent_key)) {
+            return;
+        }
         // The setup card says what this computer lacks: nothing is started until it has it.
         if worker.is_none() && self.setup_needed().is_some() {
             return;
@@ -144,12 +149,27 @@ impl Shell {
         };
         let call = slot.host.start(new);
         self.failed.remove(&draft_key);
-        input.update(cx, |input, cx| input.set_value("", window, cx));
+        self.starting.insert(draft_key.clone());
+        cx.notify();
         let input = input.clone();
+        let slot_host = slot.host.clone();
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             let _ = this.update_in(cx, |this, window, cx| match answer {
-                Ok(started) => {
+                Ok(Spawned::Waiting(start)) => {
+                    this.starting.remove(&draft_key);
+                    taken(&input, &text, window, cx);
+                    this.used_more(&more_key);
+                    if worker.is_none() && (!draft.mode.is_empty() || !draft.pace.is_empty()) {
+                        let call = slot_host.api().set_mode(SetModeRequest { run_id: start.run_id.clone(), mode: draft.mode, pace: draft.pace, ..Default::default() });
+                        this.run_call(call, window, cx);
+                    }
+                    this.start_begun(slot_host, *start, window, cx);
+                    cx.notify();
+                }
+                Ok(Spawned::Running(started)) => {
+                    this.starting.remove(&draft_key);
+                    taken(&input, &text, window, cx);
                     if let Some(unsent) = started.unsent {
                         input.update(cx, |input, cx| input.set_value(unsent, window, cx));
                         window.toast(Toast::said(t!("It started, but refused its first message")), cx);
@@ -177,7 +197,7 @@ impl Shell {
                     cx.notify();
                 }
                 Err(e) => {
-                    put_back(&input, text, window, cx);
+                    this.starting.remove(&draft_key);
                     this.give_back(&draft_key, tiles);
                     this.failed.insert(
                         draft_key,
@@ -201,6 +221,7 @@ impl Shell {
             return;
         }
         let (kind, named) = (pick.place.kind(), pick.named);
+        let called = Some(pick.place.name.clone()).filter(|n| !n.is_empty());
         // A new project is named on the way; of any other place the user sees first what the host says.
         if pick.checking && !(kind == PlaceKind::New && !named) {
             self.failed.insert(NEW_LEAD.to_owned(), t!("Still checking that place: try again in a moment.").into());
@@ -246,31 +267,30 @@ impl Shell {
             ..Default::default()
         };
         let call = host.start_project(new, place);
-        let pick = self.whereto.pick.take();
-        let place = pick.as_ref().map(|p| p.place.name.clone()).filter(|n| !n.is_empty());
-        input.update(cx, |input, cx| input.set_value("", window, cx));
+        self.starting.insert(NEW_LEAD.to_owned());
         let input = input.clone();
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             let _ = this.update_in(cx, |this, window, cx| {
+                this.starting.remove(NEW_LEAD);
                 match answer {
                     Ok(start) => {
+                        taken(&input, &text, window, cx);
+                        this.whereto.pick = None;
                         this.used_more(PLACE);
                         this.start_begun(host, start, window, cx);
                     }
                     Err(e) => {
-                        put_back(&input, text, window, cx);
                         this.give_back(NEW_LEAD, tiles);
                         this.failed.insert(
                             NEW_LEAD.to_owned(),
-                            match &place {
+                            match &called {
                                 Some(place) => t!("The lead in {place} didn't start. {why}", place = place, why = kit::reason(&e.message)),
                                 None => t!("The lead didn't start. {why}", why = kit::reason(&e.message)),
                             },
                         );
-                        if this.whereto.pick.is_none() && this.nav.project.is_none() {
-                            // As it is now: a folder's files may have changed.
-                            this.whereto.pick = pick;
+                        // As it is now: a folder's files may have changed.
+                        if this.whereto.pick.is_some() {
                             this.check_place(std::time::Duration::ZERO, window, cx);
                         }
                     }
@@ -318,7 +338,7 @@ impl Shell {
             None => t!("New lead in {name}", name = name),
         };
         let where_to = worker.is_none().then(|| self.render_where(window, cx));
-        let starts = if worker.is_none() { self.render_starts(cx) } else { Vec::new() };
+        let starts = self.render_starts(worker.as_deref(), cx);
         let setup = if worker.is_none() { self.setup_needed() } else { None };
         let blocked = setup.is_some();
         let setup_card = setup.map(|(host, daemon)| self.render_setup_card(&host, &daemon, div().into_any_element(), cx));
@@ -355,13 +375,15 @@ impl Shell {
         let mic = self.render_mic(&draft_key, "", &input, cx);
         // The chips wrap among themselves: the microphone, the clip and Start stay together at the right.
         let chips = h_flex().flex_1().min_w_0().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(more);
+        let starting = self.starting.contains(&draft_key);
+        let go_words = if starting { t!("Starting\u{2026}") } else { t!("Start") };
         let start_button = kit::off(
             parts::plain("start", 11., Some(go), cx)
-                .accessibility_label(t!("Start"))
+                .accessibility_label(go_words)
                 .tip(t!("Start (Enter)"))
                 .on_click(cx.listener(move |this, _, window, cx| this.start_lead(&start, window, cx)))
-                .child(h_flex().px(px(18.)).h(px(38.)).items_center().font_weight(FontWeight::BOLD).text_color(go_ink).child(t!("Start"))),
-            blocked,
+                .child(h_flex().px(px(18.)).h(px(38.)).items_center().font_weight(FontWeight::BOLD).text_color(go_ink).child(go_words)),
+            blocked || starting,
         );
         let row = h_flex().w_full().items_end().gap(px(2.)).child(chips).child(mic).child(paperclip).child(start_button);
         // The list of places opens downwards, and what a place needs said moves only what is under it.

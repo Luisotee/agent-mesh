@@ -607,7 +607,7 @@ pub struct RunAutonomy {
     #[prost(bool, tag = "4")]
     pub keep_repo_lists: bool,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Agent {
     #[prost(string, tag = "1")]
     pub id: ::prost::alloc::string::String,
@@ -882,6 +882,9 @@ pub struct Agent {
     /// agent sends or says; unset when it knows of none.
     #[prost(message, optional, tag = "79")]
     pub person_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// A stopped agent that was asked to start again and waits for room.
+    #[prost(message, optional, tag = "80")]
+    pub waits: ::core::option::Option<StartWait>,
 }
 /// Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
 /// tools, with a note on when to use it. Its fields are the resolved ones, inheritance from its base tier applied.
@@ -1104,7 +1107,7 @@ pub struct Event {
     /// The mutation id of the write that caused it, if any.
     #[prost(string, tag = "7")]
     pub mutation_id: ::prost::alloc::string::String,
-    #[prost(oneof = "event::Payload", tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26, 23, 24, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59")]
+    #[prost(oneof = "event::Payload", tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26, 23, 24, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60")]
     pub payload: ::core::option::Option<event::Payload>,
 }
 /// Nested message and enum types in `Event`.
@@ -1211,6 +1214,8 @@ pub mod event {
         ReadMarked(super::ReadMarked),
         #[prost(message, tag = "59")]
         AgentStepChanged(super::AgentStepChanged),
+        #[prost(message, tag = "60")]
+        AgentWaitsChanged(super::AgentWaitsChanged),
     }
 }
 /// The run has something new for the user (`Run.news_seq` is this event's number): its lead ended a turn the user's own
@@ -1230,6 +1235,41 @@ pub struct ReadMarked {
     /// These were seen on a device, not read: they stay unread; a system notification of them is taken back.
     #[prost(int64, repeated, tag = "3")]
     pub seen: ::prost::alloc::vec::Vec<i64>,
+}
+/// Why an agent is not started yet: the host has no room for it. It starts by itself once it has.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct StartWait {
+    #[prost(enumeration = "StartWaitKind", tag = "1")]
+    pub kind: i32,
+    #[prost(message, optional, tag = "2")]
+    pub since: ::core::option::Option<::prost_types::Timestamp>,
+    /// PRESSURE: the share of the last minute stalled on memory, and the limit, in percent.
+    #[prost(double, tag = "3")]
+    pub pressure: f64,
+    #[prost(double, tag = "4")]
+    pub pressure_max: f64,
+    /// MEMORY: memory plus swap left, and the floor, in MB.
+    #[prost(int64, tag = "5")]
+    pub free_mb: i64,
+    #[prost(int64, tag = "6")]
+    pub need_mb: i64,
+    /// AGENTS: the agents running, and the cap.
+    #[prost(int32, tag = "7")]
+    pub agents: i32,
+    #[prost(int32, tag = "8")]
+    pub cap: i32,
+    /// The host's own words for it (MODEL: what keeps the local model busy).
+    #[prost(string, tag = "9")]
+    pub text: ::prost::alloc::string::String,
+    /// Who asked for the start: it runs as them.
+    #[prost(message, optional, tag = "10")]
+    pub by: ::core::option::Option<Actor>,
+}
+/// An agent began to wait for room, what it waits for changed, or (unset) it waits no more.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentWaitsChanged {
+    #[prost(message, optional, tag = "1")]
+    pub waits: ::core::option::Option<StartWait>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct AgentStepChanged {
@@ -1486,7 +1526,7 @@ pub struct RunStarted {
     #[prost(message, optional, tag = "1")]
     pub run: ::core::option::Option<Run>,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct AgentSpawned {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -2275,6 +2315,41 @@ impl MessageType {
             "MESSAGE_TYPE_INFO" => Some(Self::Info),
             "MESSAGE_TYPE_WAIT" => Some(Self::Wait),
             "MESSAGE_TYPE_NOTIFY" => Some(Self::Notify),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum StartWaitKind {
+    Unspecified = 0,
+    Pressure = 1,
+    Memory = 2,
+    Agents = 3,
+    Model = 4,
+}
+impl StartWaitKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "START_WAIT_KIND_UNSPECIFIED",
+            Self::Pressure => "START_WAIT_KIND_PRESSURE",
+            Self::Memory => "START_WAIT_KIND_MEMORY",
+            Self::Agents => "START_WAIT_KIND_AGENTS",
+            Self::Model => "START_WAIT_KIND_MODEL",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "START_WAIT_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "START_WAIT_KIND_PRESSURE" => Some(Self::Pressure),
+            "START_WAIT_KIND_MEMORY" => Some(Self::Memory),
+            "START_WAIT_KIND_AGENTS" => Some(Self::Agents),
+            "START_WAIT_KIND_MODEL" => Some(Self::Model),
             _ => None,
         }
     }
@@ -3886,7 +3961,7 @@ pub struct RingAgentRequest {
     #[prost(string, tag = "2")]
     pub agent: ::prost::alloc::string::String,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RingAgentResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -7815,7 +7890,7 @@ pub struct AddToolsRequest {
     #[prost(string, tag = "4")]
     pub next: ::prost::alloc::string::String,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct AddToolsResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -8527,7 +8602,7 @@ pub struct NoteWorkerRequest {
     #[prost(string, tag = "3")]
     pub text: ::prost::alloc::string::String,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct NoteWorkerResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -8543,7 +8618,7 @@ pub struct SetAgentAboutRequest {
     #[prost(string, tag = "3")]
     pub text: ::prost::alloc::string::String,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SetAgentAboutResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -8562,7 +8637,7 @@ pub struct SetLanguageRequest {
     #[prost(string, tag = "4")]
     pub language: ::prost::alloc::string::String,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SetLanguageResponse {
     #[prost(message, optional, tag = "1")]
     pub run: ::core::option::Option<Run>,
@@ -8819,7 +8894,7 @@ pub struct StartSetupRequest {
     #[prost(string, tag = "5")]
     pub message: ::prost::alloc::string::String,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct StartSetupResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -9169,6 +9244,13 @@ pub struct SpawnAgentRequest {
     /// pick may still pass it at a limit.
     #[prost(string, tag = "31")]
     pub account: ::prost::alloc::string::String,
+    /// Sent by an app for a person: when the host has no room yet, keep this start and run it once it has
+    /// (`SpawnAgentResponse.start`) instead of refusing it.
+    #[prost(bool, tag = "32")]
+    pub wait: bool,
+    /// A plain agent's first message, typed into it once it runs: read only when the start waited.
+    #[prost(string, tag = "33")]
+    pub prompt: ::prost::alloc::string::String,
 }
 /// LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -9176,7 +9258,7 @@ pub struct LaunchArgs {
     #[prost(string, repeated, tag = "1")]
     pub args: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SpawnAgentResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -9222,6 +9304,9 @@ pub struct SpawnAgentResponse {
     /// local model comes back, and its lead is told. `mesh cancel-held <id>` drops it. Empty when the agent started.
     #[prost(string, tag = "13")]
     pub held_task: ::prost::alloc::string::String,
+    /// Set instead of `agent` when the start waits for room.
+    #[prost(message, optional, tag = "14")]
+    pub start: ::core::option::Option<ProjectStart>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListAgentsRequest {
@@ -9517,7 +9602,7 @@ pub struct ArchiveAgentRequest {
     #[prost(bool, tag = "3")]
     pub force: bool,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ArchiveAgentResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -9581,7 +9666,7 @@ pub struct StopAgentRequest {
     #[prost(string, tag = "2")]
     pub agent: ::prost::alloc::string::String,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct StopAgentResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -9796,6 +9881,9 @@ pub struct HeldTask {
     /// free reset.
     #[prost(string, tag = "16")]
     pub wait_local: ::prost::alloc::string::String,
+    /// A spawn held for room on the host, not for a model: one such start at a time.
+    #[prost(bool, tag = "17")]
+    pub wait_room: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListHeldTasksRequest {
@@ -9953,7 +10041,7 @@ pub struct AdoptSessionRequest {
     #[prost(uint64, tag = "4")]
     pub pid_start_ticks: u64,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct AdoptSessionResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -10575,7 +10663,7 @@ pub struct ApproveAgentRequest {
     #[prost(bool, optional, tag = "14")]
     pub ui: ::core::option::Option<bool>,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ApproveAgentResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -10673,7 +10761,7 @@ pub struct SwitchAgentRequest {
     #[prost(bool, tag = "16")]
     pub fresh: bool,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SwitchAgentResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -10739,8 +10827,12 @@ pub struct ResumeAgentRequest {
     /// Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
     #[prost(message, optional, tag = "14")]
     pub launch: ::core::option::Option<LaunchArgs>,
+    /// Sent by an app for a person: when the host has no room yet, resume the agent once it has (`Agent.waits`)
+    /// instead of refusing. Not with a task.
+    #[prost(bool, tag = "15")]
+    pub wait: bool,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ResumeAgentResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -10996,7 +11088,7 @@ pub struct RetireAgentRequest {
     #[prost(string, tag = "2")]
     pub agent: ::prost::alloc::string::String,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RetireAgentResponse {
     #[prost(message, optional, tag = "1")]
     pub agent: ::core::option::Option<Agent>,
@@ -11026,7 +11118,7 @@ pub struct HandOverRunRequest {
     #[prost(string, tag = "6")]
     pub why: ::prost::alloc::string::String,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct HandOverRunResponse {
     #[prost(message, optional, tag = "1")]
     pub run: ::core::option::Option<Run>,
@@ -12494,12 +12586,12 @@ pub struct StartProjectRequest {
     #[prost(string, tag = "8")]
     pub expected_path: ::prost::alloc::string::String,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct StartProjectResponse {
     #[prost(message, optional, tag = "1")]
     pub start: ::core::option::Option<ProjectStart>,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ProjectStart {
     #[prost(string, tag = "1")]
     pub id: ::prost::alloc::string::String,
@@ -12527,6 +12619,9 @@ pub struct ProjectStart {
     /// The project was also made as a private GitHub repo.
     #[prost(bool, tag = "11")]
     pub github: bool,
+    /// What a WAITING start waits for, with its live numbers.
+    #[prost(message, optional, tag = "12")]
+    pub wait: ::core::option::Option<StartWait>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListProjectStartsRequest {
@@ -12542,6 +12637,9 @@ pub struct EndProjectStartRequest {
     pub meta: ::core::option::Option<RequestMeta>,
     #[prost(string, tag = "2")]
     pub id: ::prost::alloc::string::String,
+    /// Keep the run although it has no agent: the message is edited and started again in it.
+    #[prost(bool, tag = "3")]
+    pub keep_run: bool,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct EndProjectStartResponse {
@@ -12630,7 +12728,7 @@ pub struct CreateGuestRunRequest {
     #[prost(string, tag = "5")]
     pub local_run_id: ::prost::alloc::string::String,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 #[prost(skip_debug)]
 pub struct CreateGuestRunResponse {
     #[prost(message, optional, tag = "1")]
@@ -13555,6 +13653,8 @@ pub enum ProjectStartState {
     /// `error` says why. `lead` still holds the message, and `place` is a REPO once the folder is ready: start there with
     /// SpawnAgent, or try again with StartProject.
     Failed = 4,
+    /// The host has no room for the agent yet (`wait` says why). It starts by itself; EndProjectStart cancels.
+    Waiting = 5,
 }
 impl ProjectStartState {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -13568,6 +13668,7 @@ impl ProjectStartState {
             Self::Starting => "PROJECT_START_STATE_STARTING",
             Self::Done => "PROJECT_START_STATE_DONE",
             Self::Failed => "PROJECT_START_STATE_FAILED",
+            Self::Waiting => "PROJECT_START_STATE_WAITING",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -13578,6 +13679,7 @@ impl ProjectStartState {
             "PROJECT_START_STATE_STARTING" => Some(Self::Starting),
             "PROJECT_START_STATE_DONE" => Some(Self::Done),
             "PROJECT_START_STATE_FAILED" => Some(Self::Failed),
+            "PROJECT_START_STATE_WAITING" => Some(Self::Waiting),
             _ => None,
         }
     }

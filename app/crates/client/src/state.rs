@@ -562,6 +562,7 @@ impl HostState {
             }),
             Payload::AgentPhaseChanged(p) => agent(self, &|a| a.phase = p.to),
             Payload::AgentStepChanged(p) => agent(self, &|a| a.step = p.to),
+            Payload::AgentWaitsChanged(p) => agent(self, &|a| a.waits.clone_from(&p.waits)),
             Payload::AgentAtisChanged(p) => agent(self, &|a| a.atis.clone_from(&p.to)),
             Payload::AgentRoleChanged(p) => agent(self, &|a| a.role = p.to),
             Payload::AgentAboutChanged(p) => agent(self, &|a| {
