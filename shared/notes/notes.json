@@ -1,6 +1,35 @@
 {
  "releases": [
   {
+   "version": "0.14.0",
+   "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.14.0",
+   "headline": "What a lead asks you now stands once in the chat, agents keep their thread after a long conversation is compacted, and a repo can be made ready for agents.",
+   "sections": [
+    {
+     "title": "New",
+     "items": [
+      "**Repos ready for agents:** when a repo has no `AGENTS.md`, or it has not been looked at for a long time, agent-mesh tells the lead, which can write it or bring it up to date. In a shared repo it asks first. Setting: `repos.upkeep` (`on`, `ask`, `off`).",
+      "**Questions from every CLI:** when Codex, Grok Build, Copilot or OpenCode asks you something by itself, you get the same card as with the other CLIs."
+     ]
+    },
+    {
+     "title": "Better",
+     "items": [
+      "**Questions from a lead:** the yellow block that repeated the lead's message is gone. The question is in its reply, and you answer in the chat.",
+      "**After a compaction** an agent on any CLI is told again who it is, what it works on and what it promised, as far as the CLI allows. Before, only Claude Code agents were.",
+      "**Super projects:** a lead is told which of the projects' checkouts are behind, and checking a worker looks in each of its repos."
+     ]
+    },
+    {
+     "title": "Fixed",
+     "items": [
+      "Your guidance never reached agents on Grok Build and Copilot.",
+      "What you write to a stopped lead now counts as the answer to its open question and starts it again."
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.13.1",
    "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.13.1",
    "headline": "On Windows a project is one tile in the sidebar again, and agent-mesh no longer opens console windows.",
