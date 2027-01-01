@@ -23,7 +23,9 @@
 # origin/main (else main) equals the recorded one (the same head with main not moved, or moved without effect), or when
 # every path that differs between the recorded tree and the current one lies outside the part's paths: after a review
 # fix or a main that moved, only what the change can touch re-runs. The paths of a part (any change outside them cannot
-# break it): web/, android/, app/ and site/ own theirs; the first three read proto/ and shared/, all four scripts/, and
+# break it): web/, android/, app/ and site/ own theirs; the first three read proto/, shared/, the release notes
+# (daemon/share/notes, checked by scripts/notes.py), web release/VERSION and app release/minisign.pub, all four the
+# shared scripts gate_touches names (a check that comes to call another script adds it there), and
 # the site also reads shared/lang/ and web/src/lang.ts, builds docs/privacy.md and checks docs/install.md (its /install.md and the landing prompt) and README.md's
 # copy of the prompt; the daemon part is everything else (the repo's scripts, docs and Python tests too: kept wide so a
 # change nothing else owns still gets a check), so everything but web/, android/, app/, site/ and shared/ is its. A
@@ -48,11 +50,16 @@ gate_touches() {
   local part=$1 path
   while read -r path; do
     [ -n "$path" ] || continue
+    # The scripts the apps' and the page's checks reach; the others under scripts/ are the daemon part's alone.
+    case $path in
+      scripts/check.sh | scripts/gate-*.sh | scripts/tools.sh | scripts/lint-shell.sh | scripts/install-lint-tools.sh | scripts/lang.py)
+        case $part in web | app | android | site) return 0 ;; esac ;;
+    esac
     case $part in
-      web) case $path in web/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
-      app) case $path in app/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
-      android) case $path in android/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
-      site) case $path in site/* | web/src/lang.ts | docs/privacy.md | docs/install.md | README.md | shared/lang/* | scripts/*) return 0 ;; esac ;;
+      web) case $path in web/* | proto/* | shared/* | scripts/notes.py | daemon/share/notes/* | release/VERSION) return 0 ;; esac ;;
+      app) case $path in app/* | proto/* | shared/* | scripts/notes.py | daemon/share/notes/* | release/minisign.pub) return 0 ;; esac ;;
+      android) case $path in android/* | proto/* | shared/* | scripts/notes.py | daemon/share/notes/*) return 0 ;; esac ;;
+      site) case $path in site/* | web/src/lang.ts | docs/privacy.md | docs/install.md | README.md | shared/lang/*) return 0 ;; esac ;;
       *) case $path in web/* | android/* | shared/* | app/* | site/*) ;; *) return 0 ;; esac ;;
     esac
   done

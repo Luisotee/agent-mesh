@@ -81,6 +81,13 @@ def change(repo, path):
         ("shared/themes/x.json", ["web", "android", "app"]),
         ("shared/lang/pt-BR.json", ["web", "android", "app", "site"]),
         ("scripts/check.sh", ["daemon", "web", "android", "app", "site"]),
+        ("scripts/tools.sh", ["daemon", "web", "android", "app", "site"]),
+        ("scripts/lang.py", ["daemon", "web", "android", "app", "site"]),
+        ("scripts/notes.py", ["daemon", "web", "android", "app"]),
+        ("scripts/release.sh", ["daemon"]),
+        ("daemon/share/notes/1.md", ["daemon", "web", "android", "app"]),
+        ("release/VERSION", ["daemon", "web"]),
+        ("release/minisign.pub", ["daemon", "app"]),
     ],
 )
 def test_the_parts_a_path_needs(repo, path, parts):

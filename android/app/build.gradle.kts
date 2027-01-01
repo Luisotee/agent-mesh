@@ -15,7 +15,8 @@ android {
         versionCode = 56
         versionName = "0.14.0"
         // What Settings' About says besides the version; empty where git can't say (a source archive).
-        val commit = runCatching { providers.exec { commandLine("git", "rev-parse", "--short=12", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.get().trim() }.getOrDefault("")
+        // The check passes -PnoCommit: a hash that changes with every commit would recompile all the Kotlin each time.
+        val commit = if (providers.gradleProperty("noCommit").isPresent) "" else runCatching { providers.exec { commandLine("git", "rev-parse", "--short=12", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.get().trim() }.getOrDefault("")
         buildConfigField("String", "COMMIT", "\"$commit\"")
     }
 

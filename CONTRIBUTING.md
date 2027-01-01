@@ -25,6 +25,8 @@ uvx pytest -q tests            # install.sh, the plugin, the rules files, the re
 
 **CI runs the `check.sh` scripts, and they hold no test suite:** `.github/workflows/ci.yml` runs the same scripts as below on every PR (lint, format, generated code current and compile, nothing else: the user's rule, 2026-12-02), `security.yml` scans for secrets and vulnerable dependencies, and Dependabot keeps the pinned actions current. The lint and scan tools (golangci-lint, govulncheck, shellcheck, actionlint, gitleaks) install with `scripts/install-lint-tools.sh`; without them your local check skips those steps with a notice, and CI runs them. Run `scripts/check.sh` (a part your diff cannot break is skipped; a schema change runs all three) and paste its real output in the PR. The old test suites are deprecated: they stay in the tree and run by hand (`cd daemon && go test ./...`, `cd web && pnpm test`, `cd android && ./gradlew testDebugUnitTest`, `uvx pytest -q tests`), and nothing keeps them passing.
 
+A merge waits for the checks of `ci.yml` and `security.yml` and for CodeQL's analyses of the other languages, not for `Analyze (rust)`, which takes about ten minutes. Its findings still land in the Security tab, and the maintainer reads them before a release (`docs/releases.md`).
+
 Do not run a real `claude`, `agy`, Copilot or OpenCode from a test: the suites use the fakes under `daemon/internal/testutil/`. Tests and dev runs never touch the live mesh: their own state dir, socket, port and fake CLIs.
 
 ## Changes and PRs
