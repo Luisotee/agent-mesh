@@ -9793,8 +9793,8 @@ pub struct SendCrossRunResponse {
 pub struct SendMessageRequest {
     #[prost(message, optional, tag = "1")]
     pub meta: ::core::option::Option<RequestMeta>,
-    /// An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
-    /// notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+    /// An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, info or
+    /// notify, stored in the run and never delivered to an agent; a question waits for the user's answer, a
     /// notify asks nothing. A worker may send only a notify to `user`).
     #[prost(string, tag = "2")]
     pub to: ::prost::alloc::string::String,
