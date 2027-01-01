@@ -75,10 +75,14 @@ class NoPair(Exception):
     """No usable drafter/checker pair is left: the language waits for the next run."""
 
 
-def llm(pick: str, system: str, prompt: str, schema: dict) -> tuple[dict, str]:
+class Deadline(Exception):
+    """The run's `--minutes` ran out mid-batch."""
+
+
+def llm(pick: str, system: str, prompt: str, schema: dict, timeout: int = 900) -> tuple[dict, str]:
     """One `mesh llm` call: the answer and the family of the model that gave it."""
     cmd = ["mesh", "llm", *shlex.split(pick), "--job", "understand", "--label", "lang:translate", "--format", "json",
-           "--timeout-seconds", "900", "--system", system, "--schema", json.dumps(schema), "--prompt", "@-"]
+           "--timeout-seconds", str(max(1, timeout)), "--system", system, "--schema", json.dumps(schema), "--prompt", "@-"]
     run = subprocess.run(cmd, input=prompt, capture_output=True, text=True, check=False)
     if run.returncode:
         raise CallFailed(f"lang.py: the call failed ({pick}): {run.stderr.strip()[-600:]}")
@@ -135,12 +139,22 @@ def models(tier: str) -> list[str]:
             chain = json.loads(run.stdout).get("chain", [])
         except ValueError:
             chain = []
+        rated = ("strong",) if tier == "strong" else ("light", "mid")
         for entry in chain:
-            model = entry.get("model") if isinstance(entry, dict) else entry
-            if isinstance(model, str) and model:
+            if not isinstance(entry, dict):
+                continue
+            model = entry.get("model")
+            if isinstance(model, str) and model and entry.get("standing", "").split(",", 1)[0].strip() in rated:
                 pick = _pick_of(model)
                 if pick not in picks:
                     picks.append(pick)
+        if not picks:  # No entry carries a rating: use the chain as it came.
+            for entry in chain:
+                model = entry.get("model") if isinstance(entry, dict) else entry
+                if isinstance(model, str) and model:
+                    pick = _pick_of(model)
+                    if pick not in picks:
+                        picks.append(pick)
     _CHAINS[tier] = picks
     return picks
 
@@ -166,20 +180,28 @@ def _note_failed(pick: str) -> None:
         FAILED[pick] = time.monotonic() + 600
 
 
-def try_picks(picks: list[str], system: str, prompt: str, schema: dict, exclude_family: str = "") -> tuple[dict, str, str]:
-    """The first pick that answers, skipping cooled-down ones and (when known) another family's picks."""
+def try_picks(picks: list[str], system: str, prompt: str, schema: dict,
+              exclude_families: frozenset[str] = frozenset(), deadline: float | None = None) -> tuple[dict, str, str]:
+    """The first pick that answers, skipping cooled-down ones and other families' picks."""
+    last = ""
     for pick in picks:
-        if _cooled(pick) or (exclude_family and pick_family(pick) == exclude_family):
+        if _cooled(pick) or pick_family(pick) in exclude_families:
             continue
+        timeout = 900
+        if deadline is not None:
+            timeout = int(deadline - time.monotonic())
+            if timeout <= 0:
+                raise Deadline("out of time")
         try:
-            got, fam = llm(pick, system, prompt, schema)
-        except CallFailed:
+            got, fam = llm(pick, system, prompt, schema, timeout=timeout)
+        except CallFailed as e:
+            last = str(e)
             _note_failed(pick)
             continue
-        if exclude_family and fam == exclude_family:
+        if fam in exclude_families:
             continue
         return got, pick, fam
-    raise NoPair("no usable model left")
+    raise NoPair(last or "no usable model left")
 
 
 def listing(name: str, **fields: dict) -> dict:
@@ -194,8 +216,8 @@ CORRECTIONS = listing("corrections", text={"type": "string"}, forms=FORMS, why={
 
 def other_family(check: str, drafter_family: str, system: str, prompt: str, schema: dict) -> tuple[dict, str]:
     """The answer of a model whose family is not the drafter's, and the pick that gave it. `check` empty tries the strong chain."""
-    picks = [check] if check else [p for p in models("strong") if pick_family(p) != drafter_family]
-    got, pick, _ = try_picks(picks, system, prompt, schema, exclude_family=drafter_family)
+    picks = [check] if check else models("strong")
+    got, pick, _ = try_picks(picks, system, prompt, schema, exclude_families=frozenset({drafter_family}))
     return got, pick
 
 
@@ -310,16 +332,17 @@ def by_id(answers: list[dict], items: list[dict], tag: str) -> tuple[dict[str, o
 
 
 class Run:
-    def __init__(self, tag: str, draft: str, check: str):
+    def __init__(self, tag: str, draft: str, check: str, deadline: float | None = None):
         self.tag = tag
-        self.drafter = ""
-        self.drafter_family = ""
+        self.deadline = deadline
+        self.drafter_families: set[str] = set()
         self.draft_picks, self.check_picks = self._pair(draft, check)
 
     @staticmethod
     def _pair(draft: str, check: str) -> tuple[list[str], list[str]]:
-        """The drafter and checker pick lists. Unnamed: light drafts, strong checks, of a different family known
-        from the model name before any call; one of the two is always strong."""
+        """The drafter and checker pick lists. Unnamed: light drafts, strong checks; one of the two is always
+        strong. The whole strong chain is offered as checkers: the family is enforced against the model that
+        actually drafted, after the call."""
         if draft:
             draft_picks = [draft]
         else:
@@ -328,22 +351,13 @@ class Run:
         if check:
             return draft_picks, [check]
         strong = models("strong")
-        first = draft_picks[0] if draft_picks else ""
-        fam = pick_family(first)
-        if not fam:
-            # A `--tier`/`--kind` draft names no model: the family is known only after the draft call.
-            return draft_picks, strong
-        check_picks = [p for p in strong if pick_family(p) and pick_family(p) != fam]
-        if check_picks:
-            return draft_picks, check_picks
-        # No strong checker of another family: check with a light one, and (unless the draft was named)
-        # draft from the strong chain instead.
-        light = models("light")
-        ref = fam if draft else (pick_family(strong[0]) if strong else "")
-        check_picks = [p for p in light if pick_family(p) and ref and pick_family(p) != ref]
-        if check_picks:
-            return (draft_picks, check_picks) if draft else (strong, check_picks)
-        return draft_picks, strong or light
+        if not draft and strong and len({pick_family(p) for p in strong if pick_family(p)}) == 1:
+            # Every strong model is one family: draft strong and check with a light model of another family.
+            only = pick_family(strong[0])
+            light_check = [p for p in models("light") if pick_family(p) and pick_family(p) != only]
+            if light_check:
+                return strong, light_check
+        return draft_picks, strong or draft_picks
 
     def write(self, items: list[dict], extra: dict[str, dict] | None = None) -> dict[str, object]:
         """Draft the items, once more for those that came back unusable."""
@@ -353,8 +367,10 @@ class Run:
         for _ in range(2):
             if not todo:
                 break
-            got, self.drafter, self.drafter_family = try_picks(
-                self.draft_picks, system_of(self.tag, task), ask_of(todo, self.tag, notes), TRANSLATIONS)
+            got, _, fam = try_picks(
+                self.draft_picks, system_of(self.tag, task), ask_of(todo, self.tag, notes), TRANSLATIONS,
+                deadline=self.deadline)
+            self.drafter_families.add(fam)
             new, faults = by_id(got["translations"], todo, self.tag)
             values.update(new)
             todo = [i for i in todo if i["key"] not in values]
@@ -363,7 +379,8 @@ class Run:
         return values
 
     def checked(self, system: str, prompt: str, schema: dict) -> dict:
-        got, pick, _ = try_picks(self.check_picks, system, prompt, schema, exclude_family=self.drafter_family)
+        got, _, _ = try_picks(self.check_picks, system, prompt, schema,
+                              exclude_families=frozenset(self.drafter_families), deadline=self.deadline)
         return got
 
     def correct(self, items: list[dict], values: dict[str, object]) -> int:
@@ -391,7 +408,8 @@ class Run:
         if not items:
             return {}
         back, _, _ = try_picks(self.draft_picks, f"Translate these interface texts of a developer tool from {TAGS[self.tag][0]} into English, literally. Keep placeholders.",
-                               json.dumps([{"id": n, "text": values[i["key"]]} for n, i in enumerate(items)], ensure_ascii=False), listing("translations", text={"type": "string"}))
+                               json.dumps([{"id": n, "text": values[i["key"]]} for n, i in enumerate(items)], ensure_ascii=False), listing("translations", text={"type": "string"}),
+                               deadline=self.deadline)
         english = {a["id"]: a.get("text", "") for a in back["translations"]}
         pairs = [{"id": n, "original": i["english"], "translated_back": english.get(n, ""), "code": i["place"]} for n, i in enumerate(items)]
         got = self.checked(system_of(self.tag, "Each pair is an interface text and its translation translated back to English. A press on a wrong one can delete, approve, pay or stop. "
@@ -511,7 +529,7 @@ def _translate_tag(tag: str, items: list[dict], keep: dict[str, set[str]], keys:
     print(f"{tag}: {len(todo)} to translate", flush=True)
     status = "complete"
     if todo:
-        run = Run(tag, draft, check)
+        run = Run(tag, draft, check, deadline=deadline)
         try:
             for at in range(0, len(todo), BATCH):
                 if deadline is not None and time.monotonic() >= deadline:
@@ -525,9 +543,11 @@ def _translate_tag(tag: str, items: list[dict], keep: dict[str, set[str]], keys:
                             catalog.setdefault(section, {})[key] = values[i["key"]]
                 catalog.setdefault("english", []).extend(english)
                 save(path, catalog)
-        except NoPair:
+        except Deadline:
+            status = "time"
+        except NoPair as e:
             status = "no_pair"
-            print(f"{tag}: no usable drafter/checker pair left; run again", flush=True)
+            print(f"{tag}: no usable drafter/checker pair left ({e}); run again", flush=True)
     save(path, catalog)
     if status == "complete" and (left := [i["key"] for i in items if not has_item(catalog, i)]):
         status = "left"

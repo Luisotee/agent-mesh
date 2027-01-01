@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,19 +62,26 @@ def merge_seed(main: dict, seed: dict) -> bool:
 
 
 def seed_catalogs(tags: list[str]) -> dict[str, dict]:
-    """Unfinished catalogs from a previous run: `origin/translations`, plus a kept worktree's files on disk."""
+    """Unfinished catalogs from a previous run: `origin/translations`, the saved partials, and a kept worktree."""
     seeds: dict[str, dict] = {}
     for tag in tags:
         data = show("origin/translations", f"shared/lang/{tag}.json")
         if data:
             seeds[tag] = data
-        on_disk = WT / "shared" / "lang" / f"{tag}.json"
-        if on_disk.exists():
-            try:
-                seeds[tag] = json.loads(on_disk.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                pass
+        for path in (CACHE / "partials" / f"{tag}.json", WT / "shared" / "lang" / f"{tag}.json"):
+            if path.exists():
+                try:
+                    seeds[tag] = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    pass
     return seeds
+
+
+def own_branch(tip: str) -> bool:
+    """True when `origin/translations` is a single round commit on top of main, not someone else's push."""
+    if git("rev-list", "--count", f"origin/main..{tip}").stdout.strip() != "1":
+        return False
+    return git("merge-base", "--is-ancestor", f"{tip}^", "origin/main").returncode == 0
 
 
 def remove_worktree() -> None:
@@ -108,11 +116,12 @@ def main(argv: list[str]) -> int:
         except OSError:
             print("lang.py round: another round is running")
             return 1
+    started = time.monotonic()
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import lang_translate
         tags = list(lang_translate.TAGS)
-        if git("fetch", "origin").returncode:
+        if git("fetch", "--prune", "origin").returncode:
             print("lang.py round: fetch failed", file=sys.stderr)
             return 1
         remote_tip = git("rev-parse", "--verify", "--quiet", "origin/translations").stdout.strip() or None
@@ -129,7 +138,9 @@ def main(argv: list[str]) -> int:
             catalog = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             if merge_seed(catalog, seed):
                 path.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        out = run(["python3", str(WT / "scripts" / "lang.py"), "translate", "all", "--minutes", str(minutes)], cwd=WT, check=False)
+        # With --merge, leave room in the 10-minute foreground limit for the push, CI and merge.
+        translate_minutes = max(1.0, minutes - 1.5) if use_merge else minutes
+        out = run(["python3", str(WT / "scripts" / "lang.py"), "translate", "all", "--minutes", str(translate_minutes)], cwd=WT, check=False)
         if out.returncode == 2:
             # The worktree's lang.py predates --minutes (this change unmerged): translate without a deadline.
             out = run(["python3", str(WT / "scripts" / "lang.py"), "translate", "all"], cwd=WT, check=False)
@@ -141,10 +152,18 @@ def main(argv: list[str]) -> int:
             print(f"lang.py round: translate exited {code}")
             remove_worktree()
             return 1
-        # Keep only complete languages; a failed one keeps main's texts.
+        # Keep only complete languages; a failed one keeps main's texts, but its partials are saved for the next run.
+        partials = CACHE / "partials"
         for tag in tags:
             if run(["python3", str(WT / "scripts" / "lang.py"), "missing", tag], cwd=WT, check=False).returncode:
-                git("checkout", "origin/main", "--", f"shared/lang/{tag}.json", cwd=WT)
+                path = WT / "shared" / "lang" / f"{tag}.json"
+                if path.exists():
+                    partials.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(path, partials / f"{tag}.json")
+                if git("cat-file", "-e", f"origin/main:shared/lang/{tag}.json").returncode:
+                    path.unlink(missing_ok=True)  # No catalog on main: the partial must not be committed.
+                else:
+                    git("checkout", "origin/main", "--", f"shared/lang/{tag}.json", cwd=WT)
         for part in PARTS:
             check = run(["python3", str(WT / "scripts" / "lang.py"), "check", part], cwd=WT, check=False)
             if check.returncode:
@@ -153,13 +172,13 @@ def main(argv: list[str]) -> int:
                 print(check.stderr, end="", file=sys.stderr)
                 remove_worktree()
                 return 1
-        changed = git("diff", "--name-only", "origin/main", cwd=WT).stdout.splitlines()
+        git("add", *[f"shared/lang/{tag}.json" for tag in tags], cwd=WT)
+        changed = git("diff", "--cached", "--name-only", "origin/main", cwd=WT).stdout.splitlines()
         changed = [c for c in changed if CATALOG.match(c)]
         if not changed:
             print("lang.py round: nothing is missing")
             remove_worktree()
             return code if code in (3, 4) else 0
-        git("add", *[f"shared/lang/{tag}.json" for tag in tags], cwd=WT)
         if git("commit", "-m", "Translate the new texts", cwd=WT).returncode:
             print("lang.py round: nothing to commit")
             return 0
@@ -167,11 +186,12 @@ def main(argv: list[str]) -> int:
         if not use_pr:
             print(f"lang.py round: committed {sha} in {WT} (local only)")
             return 0
-        # Someone else pushed to `translations` since we started: no force push over it.
-        git("fetch", "origin")
+        # Someone else pushed to `translations` since we started, or it holds commits this round did not make:
+        # no force push over it.
+        git("fetch", "--prune", "origin")
         now_tip = git("rev-parse", "--verify", "--quiet", "origin/translations").stdout.strip() or None
-        if now_tip != remote_tip:
-            print("lang.py round: origin/translations moved; not pushing over it")
+        if now_tip != remote_tip or (now_tip and not own_branch(now_tip)):
+            print("lang.py round: origin/translations is not this round's; not pushing over it")
             return 1
         lease = f"--force-with-lease=refs/heads/translations:{remote_tip}" if remote_tip else "--force-with-lease"
         if git("push", lease, f"HEAD:refs/heads/translations", cwd=WT).returncode:
@@ -203,7 +223,13 @@ def main(argv: list[str]) -> int:
         if not diff or any(not CATALOG.match(c) for c in diff):
             print("lang.py round: diff is not only catalogs; not merging")
             return 1
-        checks = run(["gh", "pr", "checks", number, "--watch", "--interval", "10"], check=False, timeout=600)
+        for _ in range(6):  # Checks register a few seconds after the push; wait for them before watching.
+            listed = run(["gh", "pr", "checks", number], check=False)
+            if "no checks reported" not in listed.stdout + listed.stderr:
+                break
+            time.sleep(10)
+        budget = max(30, int(600 - (time.monotonic() - started)))
+        checks = run(["gh", "pr", "checks", number, "--watch", "--interval", "10"], check=False, timeout=budget)
         if checks.returncode:
             print("lang.py round: CI is not green; PR left open")
             return 1
@@ -212,7 +238,7 @@ def main(argv: list[str]) -> int:
             return 1
         print(f"lang.py round: merged {sha}")
         remove_worktree()
-        return 0
+        return code if code in (3, 4) else 0
     finally:
         lock_file.close()
 
