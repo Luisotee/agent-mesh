@@ -774,6 +774,20 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if strings.TrimSpace(req.Msg.About) != "" && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_TASK {
 		return nil, invalid("--about goes with a task (to change an agent's line alone: `mesh about <agent> --text …`)")
 	}
+	// A lead's task whose words ask for a plan is a re-plan, flag or not (planfirst.go): settled first, so that a held
+	// task and one for a paired host carry it too.
+	planned := ""
+	if asksForPlan(req.Msg.Body) && req.Msg.To != "" && req.Msg.To != "parent" {
+		if to, err := d.resolveSendTarget(d.store.Read(ctx), auth.ActorFrom(ctx), req.Msg.To); err == nil && sendPlans(auth.ActorFrom(ctx), to, req.Msg) {
+			m := proto.CloneOf(req.Msg)
+			m.Plan = true
+			if m.Tier == "" {
+				m.Tier = impliedPlanTier(to)
+			}
+			planned = plannedNote(m.Tier)
+			req.Msg = m
+		}
+	}
 	if err := checkReplanArgs(req.Msg); err != nil {
 		return nil, err
 	}
@@ -790,6 +804,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		if err != nil {
 			return nil, err
 		}
+		out.Note = withNote(planned, out.Note)
 		return connect.NewResponse(out), nil
 	}
 	// A message to a run on a paired host (`<host>/<ref>`), or the answer to one that wrote here, crosses hosts.
@@ -805,6 +820,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if req.Msg.After != "" {
 		// A task for after another's done is held (held.go); one whose task is already done goes the plain way.
 		if res, done, err := d.holdTask(ctx, req); done {
+			if err == nil {
+				res.Msg.Note = withNote(planned, res.Msg.Note)
+			}
 			return res, err
 		}
 	}
@@ -1105,6 +1123,17 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return invalid("%s is not a worker: --redo sends a worker's work back", to.Name)
 			}
 		}
+		// A task sent again while the agent is still coming back for it is not stored twice. One that only repeats it
+		// changes nothing else either; a plan it adds is applied below.
+		var again *v1.Message
+		if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK && fromParent {
+			again = comingTask(t.Reader, to, actor, req.Msg.Body, req.Msg.Redo)
+		}
+		if again != nil && !req.Msg.Plan && (prep == nil || prep.newBranch == "") {
+			out.Message, out.Resumed, out.Note = again, to.PendingReopen, alreadyComing
+			out.AboutNote, err = d.noteAbout(t, to.Id, again, req.Msg.About)
+			return err
+		}
 		replan := req.Msg.Plan
 		if replan {
 			switch {
@@ -1182,7 +1211,21 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				switch rv, err := d.revive(t, to, spec); {
 				case connect.CodeOf(err) == connect.CodeResourceExhausted || connect.CodeOf(err) == connect.CodeFailedPrecondition:
 					out.ResumeError = err.Error()
-					msgBody = strings.TrimSuffix(msgBody, replanText) // the worker did not go back to planning: the note would lie
+					// A re-plan stays one: the worker plans when it does come back. Only when no model could be picked to
+					// plan on is it left as it was, and then the note would lie.
+					if replan {
+						var perr error
+						if to.PendingReopen != nil { // already on its way back: that launch takes the plan
+							perr = d.replanTask(t, to, req.Msg.Tier, req.Msg.Effort)
+						} else if _, _, perr = d.replanPhase(t, to, req.Msg.Tier, req.Msg.Effort, true); perr == nil {
+							if err := t.PutAgent(to); err != nil {
+								return err
+							}
+						}
+						if perr != nil {
+							msgBody, replanText, planned = strings.TrimSuffix(msgBody, replanText), "", ""
+						}
+					}
 					var ce *connect.Error
 					if errors.As(err, &ce) {
 						out.ResumeError = ce.Message()
@@ -1325,12 +1368,24 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return err
 			}
 		}
-		if err := t.PutMessage(msg); err != nil {
-			return err
-		}
-		if _, err := t.AppendEvent(&v1.Event{RunId: msgRun, AgentId: to.Id,
-			Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: msg}}}); err != nil {
-			return err
+		if again != nil {
+			msg, out.Note = again, alreadyComing
+			if err := tellReplanTx(t, to, again, strings.TrimSpace(replanText)); err != nil {
+				return err
+			}
+		} else {
+			if err := t.PutMessage(msg); err != nil {
+				return err
+			}
+			if _, err := t.AppendEvent(&v1.Event{RunId: msgRun, AgentId: to.Id,
+				Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: msg}}}); err != nil {
+				return err
+			}
+			if out.Resumed != nil && msg.Type == v1.MessageType_MESSAGE_TYPE_TASK {
+				if err := noteComingTask(t, to, msg, req.Msg.Body, req.Msg.Redo); err != nil {
+					return err
+				}
+			}
 		}
 		out.Message = msg
 		note, err := d.noteAbout(t, to.Id, msg, req.Msg.About)
@@ -1389,6 +1444,12 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	}
 	if !replayed && IsAgent(actor.Class) && (req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE || req.Msg.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
 		d.closeCourierTabsSoon(actor.Id) // a courier's answer is in: its group tab goes (browsetabs.go)
+	}
+	out.Note = withNote(planned, out.Note)
+	if out.Resumed != nil {
+		if a, err := d.store.Read(ctx).GetAgent(out.Message.GetToId()); err == nil {
+			out.Note = withNote(out.Note, d.compactsFirst(ctx, a))
+		}
 	}
 	if !replayed && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_WAIT {
 		d.ringMsg(out.Message)
