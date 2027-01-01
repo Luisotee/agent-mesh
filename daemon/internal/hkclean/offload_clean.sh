@@ -3,6 +3,9 @@
 # the disk is and what that user holds, and cleans what agent-mesh's builds left in that user's home and owned temp dirs.
 # Variables prepended by the caller: go_days, go_gb, app_days, app_max_gb, gradle_days, tmp_hours (0 turns one off),
 # line (percent used for disk pressure), mode (pre|post|force).
+# `find` complains when it can't return to the folder it started in (sudo keeps the login's, which this user may not read),
+# and the unused checks below take any complaint as "in use": nothing would ever be cleaned.
+cd "$HOME" || exit 0
 mkdir -p "$HOME/.cache/agent-mesh-offload"
 # `mesh offload` sends the user's settings; a release (mode=force) sends none and uses the last ones it left here.
 limits="$HOME/.cache/agent-mesh-offload/.limits"
