@@ -281,6 +281,7 @@ def main(argv: list[str]) -> int:
                     print("lang.py round: nothing committed (translations still missing)")
                 remove_worktree()
                 return code if code in (3, 4) else 0
+        pushed_at: float | None = None
         if reuse:
             sha = reuse
             print(f"lang.py round: keeping the open PR's commit {sha}")
@@ -305,6 +306,7 @@ def main(argv: list[str]) -> int:
                 print("lang.py round: push failed")
                 remove_worktree()
                 return 1
+            pushed_at = time.monotonic()
         if not use_pr:
             remove_worktree()
             return code if code in (3, 4) else 0
@@ -322,11 +324,28 @@ def main(argv: list[str]) -> int:
         if not diff or any(not CATALOG.match(c) for c in diff):
             print("lang.py round: diff is not only catalogs; not merging")
             return 1
+        # Checks register one by one: merge only after two greens at least 20 s apart, and never in the first
+        # 60 seconds after a push of this run.
         state, why = "pending", "out of time"
+        green_since: float | None = None
         while time.monotonic() < deadline:
             state, why = checks_state(number)
-            if state != "pending":
-                break
+            now = time.monotonic()
+            if state == "green":
+                if pushed_at is not None and now - pushed_at < 60:
+                    state, why = "pending", "just pushed; letting checks register"
+                    green_since = None
+                elif green_since is None:
+                    green_since = now
+                    state, why = "pending", "confirming checks are complete"
+                elif now - green_since < 20:
+                    state, why = "pending", "confirming checks are complete"
+                else:
+                    break
+            else:
+                green_since = None
+                if state != "pending":
+                    break
             time.sleep(10)
         if state == "pending":
             print(f"lang.py round: CI still running ({why}); run again")
