@@ -229,7 +229,22 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The Ubuntu packages and Zig that setup-ci.sh downloads, for this runner image and week: the mirror is slow at times.
+      - id: setup-key
+        run: echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"; echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - id: setup-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/agent-mesh-setup-ci
+          key: setup-ci-${{ steps.setup-key.outputs.image }}-${{ steps.setup-key.outputs.week }}-${{ hashFiles('app/scripts/setup-ci.sh') }}
       - run: app/scripts/setup-ci.sh
+        env:
+          SETUP_CI_CACHE: /home/runner/.cache/agent-mesh-setup-ci
+      - if: steps.setup-cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || needs.changes.outputs.full == 'true')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/agent-mesh-setup-ci
+          key: ${{ steps.setup-cache.outputs.cache-primary-key }}
       # Compiled dependencies are only good for the Rust that built them.
       - id: rust
         run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
