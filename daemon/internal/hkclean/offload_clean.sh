@@ -198,29 +198,73 @@ release_builds() {
   [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
 }
 
-# A failed or fetched run keeps its log and result for a look, the newest two; its source, output and temp files go at once.
+# True when no process of this user has something in $1 open (the $open list, built in clean()).
+not_open() {
+  ! grep -qF -- "$1/" <<<"$open"
+}
+
+# True when the release run $1 ended with no result: no rc, and no live build. A build writes its pid
+# seconds after `started`, so with no pid file the run counts as dead only once it is past the grace
+# time (a build still starting, or one cut short before its pid was written).
+release_dead() {
+  [ -f "$1/rc" ] && return 1
+  if [ -f "$1/pid" ]; then
+    local pid
+    pid="$(cat "$1/pid" 2>/dev/null || true)"
+    case "$pid" in ''|*[!0-9]*|0) return 0 ;; esac
+    ! kill -0 "$pid" 2>/dev/null
+    return
+  fi
+  if [ -f "$1/started" ]; then
+    unused_mins "$1/started" "$grace_min"
+    return
+  fi
+  unused_mins "$1" "$grace_min"
+}
+
+# True when the run $1 is past app_days, by its own markers (started/rc/log/pid): the folder's mtime
+# refreshes when its subdirs go, so it cannot date the run.
+release_aged() {
+  local f seen=0
+  for f in "$1"/started "$1"/rc "$1"/log "$1"/pid; do
+    [ -f "$f" ] || continue
+    seen=1
+    [ -n "$(find "$f" -mtime -"$app_days" -print -quit 2>/dev/null)" ] && return 1
+  done
+  [ "$seen" -eq 1 ]
+}
+
+# A run that ended keeps its log for a look, the newest two, then goes whole once it is past app_days
+# (empty folders included). Its source, output and temp files go at once when it ended: a failed build,
+# a fetched one, or a cut-short build with no result (its pid dead, or no pid once past the grace time).
+# A build still running, or one whose result has not been fetched yet (rc 0 with `out` still there),
+# is never touched until `out` is past app_days, when it goes whole so the release can build again.
 clean_release() {
-  local root="$HOME/agent-mesh-release" p sub before after kept=0
+  local root="$HOME/agent-mesh-release" p sub rc before after kept=0
   [ -d "$root" ] && [ "$app_days" -gt 0 ] || return 0
   before="$(dir_kb "$root")"
   while IFS= read -r p; do
     p="${p%/}"
     [ -d "$p" ] && [ ! -L "$p" ] && [ "${p##*/}" != repo.git ] || continue
     if release_builds "$p"; then continue; fi
-    if [ -d "$p/out" ] && [ "$(cat "$p/rc" 2>/dev/null)" = 0 ]; then
-      # Built, but not fetched and signed yet (scripts/release.sh removes `out` after the signing). Once too old it goes whole:
-      # with `started` and `rc` left, the same release would never build again.
+    rc="$(cat "$p/rc" 2>/dev/null || true)"
+    if [ "$rc" = 0 ] && [ -d "$p/out" ]; then
+      # Built, but not fetched and signed yet (scripts/release.sh removes `out` after the signing).
       if unused_days "$p/out" "$app_days"; then rm -rf -- "$p"; fi
       continue
     fi
+    if [ -n "$rc" ] || release_dead "$p"; then
+      # Ended (a failed build, a fetched one, or one cut short with no result): its bulk goes at once,
+      # unless a process still has it open. The log stays with the newest two, then expires by age.
+      for sub in src out tmp; do
+        if [ -d "$p/$sub" ] && not_open "$p/$sub"; then rm -rf -- "${p:?}/${sub:?}"; fi
+      done
+    fi
     kept=$((kept + 1))
-    if [ "$kept" -gt 2 ] && unused_mins "$p" "$grace_min"; then
+    if { [ "$kept" -gt 2 ] && unused_mins "$p" "$grace_min"; } || release_aged "$p"; then
       rm -rf -- "$p"
       continue
     fi
-    for sub in src out tmp; do
-      if [ -d "$p/$sub" ] && unused_mins "$p/$sub" "$grace_min"; then rm -rf -- "${p:?}/${sub:?}"; fi
-    done
   done < <(ls -1dt "$root"/*/ 2>/dev/null || true)
   [ -d "$root/repo.git" ] && git -C "$root/repo.git" worktree prune 2>/dev/null || true
   after="$(dir_kb "$root")"
@@ -437,7 +481,7 @@ if [ "$need_clean" -eq 1 ]; then
     clean </dev/null >/dev/null 2>&1
   else
     export go_days go_gb app_days app_max_gb gradle_days tmp_hours line mode base
-    export -f used gradle_running release_running unused_days unused_mins full_cap dir_kb add_freed release_builds clean_profile evict_profile clean_apps clean_release clean_go clean_gradle clean_slot clean_offload clean_tmp clean
+    export -f used gradle_running release_running unused_days unused_mins full_cap dir_kb add_freed release_builds not_open release_dead release_aged clean_profile evict_profile clean_apps clean_release clean_go clean_gradle clean_slot clean_offload clean_tmp clean
     setsid nohup nice -n 19 bash -c clean </dev/null >/dev/null 2>&1 &
   fi
 fi
