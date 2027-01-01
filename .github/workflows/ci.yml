@@ -48,8 +48,9 @@ jobs:
             if grep -x "$p" <<<"$parts" >/dev/null; then echo "$p=true" >> "$GITHUB_OUTPUT"; else echo "$p=false" >> "$GITHUB_OUTPUT"; fi
           done
 
-  # The daemon's check in its two halves, side by side. One Go cache (modules and compiled packages) serves both: only the
-  # build job saves it, since it compiles for every OS, and a new week or go.sum makes a new one.
+  # The daemon's check in its two halves, side by side. One Go cache (modules, compiled packages and vet results) serves
+  # both: only the build job saves it, since it compiles for every OS, and a new week or go.sum makes a new one. The lint
+  # job keeps golangci-lint's own results beside it.
   daemon:
     name: daemon (${{ matrix.group }})
     needs: changes
@@ -79,8 +80,15 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-daemon-${{ steps.week.outputs.week }}-${{ hashFiles('daemon/go.sum') }}
-          restore-keys: go-daemon-
+          key: go-daemon-v2-${{ steps.week.outputs.week }}-${{ hashFiles('daemon/go.sum') }}
+          restore-keys: go-daemon-v2-
+      - id: golangci-cache
+        if: matrix.group == 'lint'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/golangci-lint
+          key: golangci-daemon-${{ steps.week.outputs.week }}-${{ hashFiles('daemon/go.sum', 'daemon/.golangci.yml', 'scripts/install-lint-tools.sh') }}
+          restore-keys: golangci-daemon-
       - if: matrix.group == 'lint'
         uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
         with:
@@ -104,6 +112,11 @@ jobs:
             ~/go/pkg/mod
             ~/.cache/go-build
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
+      - if: matrix.group == 'lint' && steps.golangci-cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || needs.changes.outputs.full == 'true')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/golangci-lint
+          key: ${{ steps.golangci-cache.outputs.cache-primary-key }}
 
   web:
     needs: changes

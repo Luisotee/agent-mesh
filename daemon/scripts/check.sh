@@ -126,9 +126,6 @@ step "go build (darwin)"
 step "go build and vet (js/wasm: cmd/mesh-web)"
 (cd "$daemon_dir" && GOOS=js GOARCH=wasm go build -o /dev/null ./cmd/mesh-web && GOOS=js GOARCH=wasm go vet ./cmd/mesh-web ./internal/webdial)
 
-fi
-
-if runs lint; then
 # Test files are not compiled (the old tests are left as they are, not kept compiling): vet the product code only,
 # through an overlay that blanks every _test.go to its package clause (Go 1.27's -tests flag is now the tests
 # analyzer, so -tests=false no longer skips them).
@@ -153,7 +150,9 @@ overlay_json="$overlay_dir/overlay.json"
   echo "}"
 } >"$overlay_json"
 (cd "$daemon_dir" && go vet -overlay="$overlay_json" ./...)
+fi
 
+if runs lint; then
 step "golangci-lint (standard set + gosec: daemon/.golangci.yml)"
 if need_tool golangci-lint "Go lint"; then (cd "$daemon_dir" && golangci-lint run ./...); fi
 

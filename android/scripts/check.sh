@@ -33,7 +33,7 @@ fi
 step "compile (debug Kotlin, no test sources)"
 # Compile inside this check's own Gradle process: the Kotlin compile daemon is shared by every build on a machine, and
 # checks running at once filled its heap until they hung. This way each check is bounded by gradle.properties' heap alone.
-./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process compileDebugKotlin
+./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process -PnoCommit compileDebugKotlin
 
 step "release notes are current"
 "$repo/scripts/notes.py" --check
