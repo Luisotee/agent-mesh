@@ -198,7 +198,6 @@ jobs:
           restore-keys: android-build-
       - run: android/scripts/check.sh
         env:
-          GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=512m"
           # The part scripts decide for themselves what a change can break: a change to this file widens it to all.
           GATES_SCOPE: ${{ needs.changes.outputs.full == 'true' && 'full' || '' }}
       - if: steps.build-cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || needs.changes.outputs.full == 'true')
