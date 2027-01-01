@@ -5,7 +5,8 @@
     scripts/lang.py texts [<part>]                  # every marked text, as JSON
     scripts/lang.py mark <file>...                  # wrap the plain cases in web, app and android files; the rest is left
     scripts/lang.py todo                            # rewrite shared/lang/todo.txt: the files not converted yet
-    scripts/lang.py translate <tag>...|all          # models fill the catalogs: [--texts <texts.json>] [--out <dir>]
+    scripts/lang.py translate <tag>...|all          # models fill the catalogs: [--texts <texts.json>] [--out <dir>] [--minutes N] [--seed <dir>]
+    scripts/lang.py round [--pr] [--merge] [--minutes N]  # fill what main lacks, in a worktree of its own; exit 0, 3 or 4
     scripts/lang.py glossary <tag>...               # models propose the glossary's words for a language
     scripts/lang.py missing [<tag>...]              # what a catalog lacks; exit 1 when anything does
     scripts/lang.py fixed [<tag>...]                # copy the corrections of shared/lang/fixed/ into the catalogs
@@ -642,6 +643,10 @@ def main(argv: list[str]) -> int:
     elif command == "todo" and not rest:
         write_todo()
         return 0
+    elif command == "round":
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import lang_round
+        return lang_round.main(rest)
     elif command in ("translate", "glossary", "missing", "fixed"):
         return models(command, rest)
     print(__doc__, file=sys.stderr)
@@ -653,7 +658,7 @@ def models(command: str, rest: list[str]) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import lang_translate
 
-    opts = {"--draft": "--tier light", "--check": "", "--texts": "", "--out": ""}
+    opts = {"--draft": "", "--check": "", "--texts": "", "--out": "", "--minutes": "", "--seed": ""}
     tags: list[str] = []
     args = iter(rest)
     for a in args:
@@ -674,7 +679,10 @@ def models(command: str, rest: list[str]) -> int:
     if command == "missing":
         return lang_translate.missing(tags, texts)
     out = Path(opts["--out"]) if opts["--out"] else LANG
-    return lang_translate.translate(tags, texts, out, opts["--draft"], opts["--check"], prune=not opts["--texts"] and not listed())
+    minutes = float(opts["--minutes"]) if opts["--minutes"] else None
+    return lang_translate.translate(tags, texts, out, opts["--draft"], opts["--check"],
+                                    prune=not opts["--texts"] and not listed(), minutes=minutes,
+                                    seed=Path(opts["--seed"]) if opts["--seed"] else None)
 
 
 if __name__ == "__main__":

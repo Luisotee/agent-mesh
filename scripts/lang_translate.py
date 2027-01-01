@@ -10,6 +10,8 @@ import json
 import re
 import shlex
 import subprocess
+import threading
+import time
 from pathlib import Path
 
 import lang
@@ -59,31 +61,147 @@ Rules:
 
 # The tokens of this run, in and out, by the model that answered.
 SPENT: dict[str, list[int]] = {}
+_LOCK = threading.Lock()
+# A pick that failed is left alone for ten minutes, so a busy model is not retried in the next batch.
+FAILED: dict[str, float] = {}
+_CHAINS: dict[str, list[str]] = {}
 
 
-def llm(pick: str, system: str, prompt: str, schema: dict) -> tuple[dict, str]:
+class CallFailed(Exception):
+    """One `mesh llm` call failed (held, busy, refused): try the next model."""
+
+
+class NoPair(Exception):
+    """No usable drafter/checker pair is left: the language waits for the next run."""
+
+
+class Deadline(Exception):
+    """The run's `--minutes` ran out mid-batch."""
+
+
+def llm(pick: str, system: str, prompt: str, schema: dict, timeout: int = 900) -> tuple[dict, str]:
     """One `mesh llm` call: the answer and the family of the model that gave it."""
     cmd = ["mesh", "llm", *shlex.split(pick), "--job", "understand", "--label", "lang:translate", "--format", "json",
-           "--timeout-seconds", "900", "--system", system, "--schema", json.dumps(schema), "--prompt", "@-"]
+           "--timeout-seconds", str(max(1, timeout)), "--system", system, "--schema", json.dumps(schema), "--prompt", "@-"]
     run = subprocess.run(cmd, input=prompt, capture_output=True, text=True, check=False)
     if run.returncode:
-        raise SystemExit(f"lang.py: the call failed ({pick}): {run.stderr.strip()[-600:]}")
-    reply = json.loads(run.stdout)
+        raise CallFailed(f"lang.py: the call failed ({pick}): {run.stderr.strip()[-600:]}")
+    try:
+        reply = json.loads(run.stdout)
+        answer = json.loads(reply["json"])
+    except (ValueError, KeyError, TypeError) as e:
+        raise CallFailed(f"lang.py: the call gave no usable answer ({pick}): {e}") from e
     used = int(reply.get("inputTokens", 0)), int(reply.get("outputTokens", 0))
-    total = SPENT.setdefault(f"{reply['kind']}/{reply['model']}", [0, 0])
-    total[:] = total[0] + used[0], total[1] + used[1]
+    with _LOCK:
+        total = SPENT.setdefault(f"{reply['kind']}/{reply['model']}", [0, 0])
+        total[:] = total[0] + used[0], total[1] + used[1]
     print(f"  {reply['kind']}/{reply['model']}: {used[0]} in, {used[1]} out", flush=True)
-    return json.loads(reply["json"]), family(reply["model"])
+    return answer, family(reply["model"])
 
 
 def family(model: str) -> str:
+    """The family of a model id, as `modelFamily` in daemon/internal/daemon/family.go decides it."""
     name = model.split("/")[-1].lower()
-    if name.startswith(("claude", "haiku", "sonnet", "opus", "fable")):
-        return "claude"
-    if name.startswith(("gemini", "argon", "hydrogen", "helium", "neon", "carbon", "flash")):
-        return "gemini"
-    found = re.match(r"[a-z]+", name)
-    return found.group(0) if found else name
+    for fam, words in (
+        ("claude", ("claude", "opus", "sonnet", "haiku", "fable")),
+        ("gemini", ("gemini", "neon", "argon", "hydrogen", "helium", "carbon")),
+        ("deepseek", ("deepseek",)), ("glm", ("glm",)), ("kimi", ("kimi",)),
+        ("qwen", ("qwen",)), ("mimo", ("mimo",)), ("minimax", ("minimax",)),
+        ("seaglass", ("seaglass",)), ("openai", ("gpt", "codex")), ("xai", ("grok",)), ("muse", ("muse",)),
+    ):
+        if any(w in name for w in words):
+            return fam
+    for i in range(len(name) - 1):
+        if name[i:i + 2] == "hy" and name[i + 2].isdigit() and (i == 0 or name[i - 1] == "-"):
+            return "hunyuan"
+    return name
+
+
+def _pick_of(entry: str) -> str:
+    """A router chain entry (`claude/sonnet`, `opencode-go/x`, `local/qwen`) as a `mesh llm` pick."""
+    if entry.startswith("opencode-go/") or entry.startswith("opencode/"):
+        return f"--model opencode:{entry}"
+    if entry.startswith("local/"):
+        return f"--model {entry}"
+    kind, _, model = entry.partition("/")
+    return f"--model {kind}:{model}" if model else f"--kind {entry}"
+
+
+def models(tier: str) -> list[str]:
+    """The router's `chain` for `tier`, as `mesh llm` picks, in rank order without repeats."""
+    if tier in _CHAINS:
+        return _CHAINS[tier]
+    run = subprocess.run(["mesh", "route", "--job", "understand", "--tier", tier, "--format", "json"],
+                         capture_output=True, text=True, check=False)
+    picks: list[str] = []
+    if run.returncode == 0:
+        try:
+            chain = json.loads(run.stdout).get("chain", [])
+        except ValueError:
+            chain = []
+        rated = ("strong",) if tier == "strong" else ("light", "mid")
+        for entry in chain:
+            if not isinstance(entry, dict):
+                continue
+            model = entry.get("model")
+            if isinstance(model, str) and model and entry.get("standing", "").split(",", 1)[0].strip() in rated:
+                pick = _pick_of(model)
+                if pick not in picks:
+                    picks.append(pick)
+        if not picks:  # No entry carries a rating: use the chain as it came.
+            for entry in chain:
+                model = entry.get("model") if isinstance(entry, dict) else entry
+                if isinstance(model, str) and model:
+                    pick = _pick_of(model)
+                    if pick not in picks:
+                        picks.append(pick)
+    _CHAINS[tier] = picks
+    return picks
+
+
+def pick_family(pick: str) -> str | None:
+    """The family a named pick's model belongs to, before any call; None for a `--tier`/`--kind` pick."""
+    parts = shlex.split(pick)
+    if "--model" in parts:
+        value = parts[parts.index("--model") + 1]
+        if ":" in value:
+            return family(value.split(":", 1)[1])
+        return family(value)
+    return None
+
+
+def _cooled(pick: str) -> bool:
+    with _LOCK:
+        return FAILED.get(pick, 0) > time.monotonic()
+
+
+def _note_failed(pick: str) -> None:
+    with _LOCK:
+        FAILED[pick] = time.monotonic() + 600
+
+
+def try_picks(picks: list[str], system: str, prompt: str, schema: dict,
+              exclude_families: frozenset[str] = frozenset(), deadline: float | None = None) -> tuple[dict, str, str]:
+    """The first pick that answers, skipping cooled-down ones and other families' picks."""
+    last = ""
+    for pick in picks:
+        if _cooled(pick) or pick_family(pick) in exclude_families:
+            continue
+        timeout = 900
+        if deadline is not None:
+            timeout = int(deadline - time.monotonic())
+            if timeout <= 0:
+                raise Deadline("out of time")
+        try:
+            got, fam = llm(pick, system, prompt, schema, timeout=timeout)
+        except CallFailed as e:
+            last = str(e)
+            _note_failed(pick)
+            continue
+        if fam in exclude_families:
+            continue
+        return got, pick, fam
+    raise NoPair(last or "no usable model left")
 
 
 def listing(name: str, **fields: dict) -> dict:
@@ -96,19 +214,11 @@ TRANSLATIONS = listing("translations", text={"type": "string"}, forms=FORMS)
 CORRECTIONS = listing("corrections", text={"type": "string"}, forms=FORMS, why={"type": "string"})
 
 
-def other_family(check: str, drafter: str, system: str, prompt: str, schema: dict) -> tuple[dict, str]:
-    """The answer of a model whose family is not the drafter's, and the pick that gave it. `check` empty tries each CLI."""
-    failed = []
-    for pick in [check] if check else ANY_STRONG:
-        try:
-            got, checker = llm(pick, system, prompt, schema)
-        except SystemExit as e:
-            failed.append(str(e))
-            continue
-        if checker != drafter:
-            return got, pick
-        failed.append(f"lang.py: {pick} answered with {checker}, the drafter's family: name another with --draft or --check")
-    raise SystemExit("\n".join(failed))
+def other_family(check: str, drafter_family: str, system: str, prompt: str, schema: dict) -> tuple[dict, str]:
+    """The answer of a model whose family is not the drafter's, and the pick that gave it. `check` empty tries the strong chain."""
+    picks = [check] if check else models("strong")
+    got, pick, _ = try_picks(picks, system, prompt, schema, exclude_families=frozenset({drafter_family}))
+    return got, pick
 
 
 def key_of(t: lang.Text) -> str:
@@ -221,14 +331,33 @@ def by_id(answers: list[dict], items: list[dict], tag: str) -> tuple[dict[str, o
     return values, faults
 
 
-# With no `--check`, the strong tier's own pick is often the drafter's family: then each CLI's strong tier is tried.
-ANY_STRONG = ["--tier strong", *(f"--kind {kind} --tier strong" for kind in ("opencode", "claude", "codex", "agy", "cursor"))]
-
-
 class Run:
-    def __init__(self, tag: str, draft: str, check: str):
-        self.tag, self.draft, self.check = tag, draft, check
-        self.drafter = ""
+    def __init__(self, tag: str, draft: str, check: str, deadline: float | None = None):
+        self.tag = tag
+        self.deadline = deadline
+        self.drafter_families: set[str] = set()
+        self.draft_picks, self.check_picks = self._pair(draft, check)
+
+    @staticmethod
+    def _pair(draft: str, check: str) -> tuple[list[str], list[str]]:
+        """The drafter and checker pick lists. Unnamed: light drafts, strong checks; one of the two is always
+        strong. The whole strong chain is offered as checkers: the family is enforced against the model that
+        actually drafted, after the call."""
+        if draft:
+            draft_picks = [draft]
+        else:
+            light, strong = models("light"), models("strong")
+            draft_picks = light or strong
+        if check:
+            return draft_picks, [check]
+        strong = models("strong")
+        if not draft and strong and len({pick_family(p) for p in strong if pick_family(p)}) == 1:
+            # Every strong model is one family: draft strong and check with a light model of another family.
+            only = pick_family(strong[0])
+            light_check = [p for p in models("light") if pick_family(p) and pick_family(p) != only]
+            if light_check:
+                return strong, light_check
+        return draft_picks, strong or draft_picks
 
     def write(self, items: list[dict], extra: dict[str, dict] | None = None) -> dict[str, object]:
         """Draft the items, once more for those that came back unusable."""
@@ -238,7 +367,10 @@ class Run:
         for _ in range(2):
             if not todo:
                 break
-            got, self.drafter = llm(self.draft, system_of(self.tag, task), ask_of(todo, self.tag, notes), TRANSLATIONS)
+            got, _, fam = try_picks(
+                self.draft_picks, system_of(self.tag, task), ask_of(todo, self.tag, notes), TRANSLATIONS,
+                deadline=self.deadline)
+            self.drafter_families.add(fam)
             new, faults = by_id(got["translations"], todo, self.tag)
             values.update(new)
             todo = [i for i in todo if i["key"] not in values]
@@ -247,7 +379,8 @@ class Run:
         return values
 
     def checked(self, system: str, prompt: str, schema: dict) -> dict:
-        got, self.check = other_family(self.check, self.drafter, system, prompt, schema)
+        got, _, _ = try_picks(self.check_picks, system, prompt, schema,
+                              exclude_families=frozenset(self.drafter_families), deadline=self.deadline)
         return got
 
     def correct(self, items: list[dict], values: dict[str, object]) -> int:
@@ -274,8 +407,9 @@ class Run:
         """Translate back without the English, and return the items whose meaning came out different."""
         if not items:
             return {}
-        back, _ = llm(self.draft, f"Translate these interface texts of a developer tool from {TAGS[self.tag][0]} into English, literally. Keep placeholders.",
-                      json.dumps([{"id": n, "text": values[i["key"]]} for n, i in enumerate(items)], ensure_ascii=False), listing("translations", text={"type": "string"}))
+        back, _, _ = try_picks(self.draft_picks, f"Translate these interface texts of a developer tool from {TAGS[self.tag][0]} into English, literally. Keep placeholders.",
+                               json.dumps([{"id": n, "text": values[i["key"]]} for n, i in enumerate(items)], ensure_ascii=False), listing("translations", text={"type": "string"}),
+                               deadline=self.deadline)
         english = {a["id"]: a.get("text", "") for a in back["translations"]}
         pairs = [{"id": n, "original": i["english"], "translated_back": english.get(n, ""), "code": i["place"]} for n, i in enumerate(items)]
         got = self.checked(system_of(self.tag, "Each pair is an interface text and its translation translated back to English. A press on a wrong one can delete, approve, pay or stop. "
@@ -288,8 +422,12 @@ class Run:
         values = self.write(items)
         if not values:
             return {}, []
-        print(f"  {self.correct(items, values)} corrected", flush=True)
-        self.shorten(items, values)
+        try:
+            print(f"  {self.correct(items, values)} corrected", flush=True)
+            self.shorten(items, values)
+        except NoPair:
+            # Nothing unchecked is written: the draft is dropped and the language waits.
+            raise
         # A button or a question before one, not a paragraph that mentions such a thing (nor release notes).
         risky = [i for i in items if i["key"] in values and len(i["english"]) <= 200 and RISKY.search(i["english"]) and not i.get("note_only")]
         doubts = self.differing(risky, values)
@@ -360,7 +498,68 @@ def existing_value(catalog: dict, item: dict) -> object | None:
     return None
 
 
-def translate(tags: list[str], texts: list[lang.Text], out: Path, draft: str, check: str, prune: bool) -> int:
+def _seed_into(catalog: dict, seed: dict, items: list[dict]) -> None:
+    """Take what `catalog` lacks from a seed catalog, by key, through `existing_value`/`has_item`."""
+    for item in items:
+        if not has_item(catalog, item) and (val := existing_value(seed, item)) is not None:
+            for section, key in sections_of(item):
+                catalog.setdefault(section, {})[key] = val
+
+
+def _translate_tag(tag: str, items: list[dict], keep: dict[str, set[str]], keys: set[str],
+                   out: Path, draft: str, check: str, prune: bool, deadline: float | None,
+                   seed: Path | None) -> str:
+    """One language. Returns `complete`, `no_pair`, `time` or `left`."""
+    path = out / f"{tag}.json"
+    catalog = load(path)
+    if seed and (seed_path := seed / f"{tag}.json").exists():
+        _seed_into(catalog, load(seed_path), items)
+    # Mirror any dual-use or say.N singular value already translated in one section into its other required section(s).
+    for item in items:
+        if not has_item(catalog, item) and (val := existing_value(catalog, item)) is not None:
+            for section, key in sections_of(item):
+                catalog.setdefault(section, {})[key] = val
+    if prune:
+        # What no code uses any more.
+        for section in ("texts", "patterns"):
+            catalog[section] = {k: v for k, v in catalog.get(section, {}).items() if k in keep[section]}
+        catalog["english"] = [k for k in catalog.get("english", []) if k in keys]
+    apply_fixed(catalog, tag)
+    todo = [i for i in items if not has_item(catalog, i)]
+    print(f"{tag}: {len(todo)} to translate", flush=True)
+    status = "complete"
+    if todo:
+        run = Run(tag, draft, check, deadline=deadline)
+        try:
+            for at in range(0, len(todo), BATCH):
+                if deadline is not None and time.monotonic() >= deadline:
+                    status = "time"
+                    break
+                part = todo[at:at + BATCH]
+                values, english = run.batch(part)
+                for i in part:
+                    if i["key"] in values:
+                        for section, key in sections_of(i):
+                            catalog.setdefault(section, {})[key] = values[i["key"]]
+                catalog.setdefault("english", []).extend(english)
+                save(path, catalog)
+        except Deadline:
+            status = "time"
+        except NoPair as e:
+            status = "no_pair"
+            print(f"{tag}: no usable drafter/checker pair left ({e}); run again", flush=True)
+    save(path, catalog)
+    if status == "complete" and (left := [i["key"] for i in items if not has_item(catalog, i)]):
+        status = "left"
+        print(f"{tag}: {len(left)} got no usable translation; run again")
+    return status
+
+
+def translate(tags: list[str], texts: list[lang.Text], out: Path, draft: str, check: str, prune: bool,
+              minutes: float | None = None, seed: Path | None = None) -> int:
+    """Exit 0 complete, 3 a language left (no usable pair or no usable translation), 4 out of time."""
+    import concurrent.futures
+
     items = items_of(texts)
     keep = {s: set() for s in ("texts", "patterns")}
     for item in items:
@@ -368,38 +567,16 @@ def translate(tags: list[str], texts: list[lang.Text], out: Path, draft: str, ch
             keep[section].add(key)
     keys = {i["key"] for i in items}
     out.mkdir(parents=True, exist_ok=True)
-    for tag in tags:
-        path = out / f"{tag}.json"
-        catalog = load(path)
-        # Mirror any dual-use or say.N singular value already translated in one section into its other required section(s).
-        for item in items:
-            if not has_item(catalog, item) and (val := existing_value(catalog, item)) is not None:
-                for section, key in sections_of(item):
-                    catalog.setdefault(section, {})[key] = val
-        if prune:
-            # What no code uses any more.
-            for section in ("texts", "patterns"):
-                catalog[section] = {k: v for k, v in catalog.get(section, {}).items() if k in keep[section]}
-            catalog["english"] = [k for k in catalog.get("english", []) if k in keys]
-        apply_fixed(catalog, tag)
-        todo = [i for i in items if not has_item(catalog, i)]
-        print(f"{tag}: {len(todo)} to translate", flush=True)
-        run = Run(tag, draft, check)
-        for at in range(0, len(todo), BATCH):
-            part = todo[at:at + BATCH]
-            values, english = run.batch(part)
-            for i in part:
-                if i["key"] in values:
-                    for section, key in sections_of(i):
-                        catalog.setdefault(section, {})[key] = values[i["key"]]
-            catalog.setdefault("english", []).extend(english)
-            save(path, catalog)
-        save(path, catalog)
-        for model, (sent, got) in SPENT.items():
-            print(f"{tag}: the run so far: {model} {sent} in, {got} out")
-        if left := [i["key"] for i in items if not has_item(catalog, i)]:
-            print(f"{tag}: {len(left)} got no usable translation; run again")
-    return 0
+    deadline = time.monotonic() + minutes * 60 if minutes else None
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        futures = [pool.submit(_translate_tag, tag, items, keep, keys, out, draft, check, prune, deadline, seed)
+                   for tag in tags]
+        statuses = [f.result() for f in futures]
+    for model, (sent, got) in SPENT.items():
+        print(f"the run so far: {model} {sent} in, {got} out")
+    if "time" in statuses:
+        return 4
+    return 3 if any(s != "complete" for s in statuses) else 0
 
 
 def missing(tags: list[str], texts: list[lang.Text]) -> int:
@@ -437,10 +614,14 @@ def glossary(tags: list[str], draft: str, check: str) -> int:
         ask = [{"id": n, "term": t, "means": g["terms"][t]["means"]} for n, t in enumerate(terms)]
         system = "\n".join([ABOUT, f"You fix the words for {TAGS[tag][0]} ({tag}). {g['styles'].get(tag, '')}", "Kept in English: " + ", ".join(g["keep"]) + ".",
                             "Each term gets ONE word or short phrase, the one developer tools in this language use. Two different states never get the same word."])
-        got, first = llm(draft, system, json.dumps(ask, ensure_ascii=False, indent=1), words)
-        chosen = {a["id"]: a["word"] for a in got["words"] if a.get("word")}
-        got, check = other_family(check, first, system + "\nAnother model proposed `word`. Return ONLY the ids you would change, with your word and why in English.",
+        try:
+            got, _, first = try_picks([draft] if draft else models("light"), system,
+                                      json.dumps(ask, ensure_ascii=False, indent=1), words)
+            chosen = {a["id"]: a["word"] for a in got["words"] if a.get("word")}
+            got, _ = other_family(check, first, system + "\nAnother model proposed `word`. Return ONLY the ids you would change, with your word and why in English.",
                                   json.dumps([{**a, "word": chosen.get(a["id"], "")} for a in ask], ensure_ascii=False, indent=1), words)
+        except NoPair as e:
+            raise SystemExit(f"lang.py: no usable model pair for the glossary: {e}") from e
         for a in got["words"]:
             if a.get("word") and a["word"] != chosen.get(a["id"]):
                 print(f"  {terms[a['id']]}: {chosen.get(a['id'])!r} → {a['word']!r} ({a.get('why', '')})")

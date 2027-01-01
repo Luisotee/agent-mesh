@@ -44,12 +44,24 @@ Dates and numbers follow the app's language: `Intl` in the browser (`dateLocale`
 Models translate; no step waits for a person to read the result. It needs a running agent-mesh (`mesh llm`).
 
 ```bash
-scripts/lang.py translate all      # what the catalogs lack; --draft and --check pick the models ("--kind claude --tier strong")
+scripts/lang.py translate all      # what the catalogs lack; --draft and --check pick the models, else the router's chain
 scripts/lang.py missing            # what is still lacking; exit 1, and release.sh then refuses
 scripts/lang.py glossary <tag>     # the glossary's words for a language
+scripts/lang.py round [--pr] [--merge] [--minutes 9]  # fill what main lacks, in a worktree of its own
 ```
 
 One model drafts each text from the English, the code around it and the glossary, and a model of another family corrects the draft; a label much longer than its English is asked for shorter. A text that deletes, approves, allows, pays or stops is also translated back and compared: one that still differs after a retry stays in English, listed under `english` in its catalog. `lang.py check`'s rules hold for every answer (placeholders, no markup or link).
+
+With no `--draft`/`--check`, the models come from `mesh route --job understand` at light (draft) and strong (check) tiers, in rank order, keeping only each tier's rating (one of the two is always strong), with the checker's family known from its name before any call. A model that fails is left alone for ten minutes and the next one is tried, so a busy model delays a language, never the run; nothing unchecked is written. `--minutes` caps each model call at the time left, so a hung model cannot outlive the run. `translate` exits 0 when complete, 3 when a language is left (no usable pair or no usable translation), and 4 when `--minutes` runs out. `--seed <dir>` takes what a catalog lacks from a catalog of the same language in that folder, by key.
+
+**After each round.** A PR carries English only. `scripts/lang.py round` fills what main lacks on a schedule, so a release finds nothing missing; the release's own refusal stays as the last stop. It reads the unfinished catalogs of `origin/translations` and its saved partials, starts a worktree of its own at `origin/main`, puts those texts back by key, translates, and commits only the complete languages (a failed language keeps main's texts, and its partials are saved for the next run; a complete language's saved partial is removed). With `--pr` it pushes the one `translations` branch and opens or reuses its PR; with `--merge` it waits for CI inside the time limit and merges that exact commit once CI is green, only when the diff is nothing but `shared/lang/<tag>.json`. When the open PR already holds what this run would commit, no new commit is made: it keeps that commit and goes on waiting for its CI, so a new push does not restart CI. New texts on main meanwhile do need a new commit. A diff with anything beyond the catalogs, or a `translations` branch someone else pushed to (a commit the round did not make), is never merged or force-pushed over; the run says so. CI still running when the time is up exits 4 (run again), a failed check exits 1; an unfinished language exits 3 after a merge. With no flag it only commits locally, so a contributor without push rights can use it. The schedule is created once, after the change that adds it:
+
+```bash
+mesh schedule add --name "Translations" --mode run --title "Translations" --repo <repo> \
+  --cron "0 3,15 * * *" --catch-up --tier light --task @<file>
+```
+
+The task file says: run `python3 scripts/lang.py round --merge` in the foreground with a 10-minute limit. Exit 4 (out of time, or CI still running): run it again, at most 8 times; after the 8th, tell the user in one line with `mesh send user --type notify` that translations are still waiting and include the PR link. Exit 0 or 3: end, say nothing. Anything else, or a PR left open: tell the user in one line with `mesh send user --type notify`, with the PR's link. Change no file yourself and start no agent.
 
 `shared/lang/glossary.json` holds the words that are never translated and one word a language for each of the mesh's own terms and states. A better wording of a text goes in `shared/lang/fixed/<tag>.json`, in a catalog's shape, and `scripts/lang.py fixed` copies it into the catalog (the check asks for it): it wins over the models, and no run overwrites it.
 
