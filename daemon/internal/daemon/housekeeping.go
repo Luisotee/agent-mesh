@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hkclean"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -36,8 +38,18 @@ type hkRule struct {
 	run  func(ctx context.Context, apply bool) []*v1.HousekeepingItem
 }
 
+// homeRules are the rules that clean the user's home rather than this daemon's state dir.
+var homeRules = []string{"go_cache", "audit_cache", "pnpm", "gradle", "build_caches", "journal", "legacy"}
+
+// secondDaemon says another daemon is installed for this user: a dev or test instance beside it. The home is the installed one's to
+// clean, which alone knows what its agents and peers use there.
+func (d *Daemon) secondDaemon() bool {
+	dir := statedir.Installed(os.Getenv)
+	return dir != "" && !sameDir(dir, d.paths.Dir) && pathExists(statedir.Paths{Dir: dir}.DB())
+}
+
 func (d *Daemon) housekeepingRules() []hkRule {
-	return []hkRule{
+	rules := []hkRule{
 		{"worktrees", d.hkWorktrees},
 		{"orphan_worktrees", d.hkOrphanWorktrees},
 		{"branches", d.hkBranches},
@@ -59,6 +71,10 @@ func (d *Daemon) housekeepingRules() []hkRule {
 		{"peer_clones", d.hkPeerClones},
 		{"peers", d.hkPeers},
 	}
+	if d.secondDaemon() {
+		rules = slices.DeleteFunc(rules, func(r hkRule) bool { return slices.Contains(homeRules, r.name) })
+	}
+	return rules
 }
 
 // hkMu serializes the passes: the hourly one and a `mesh housekeeping` never run together.

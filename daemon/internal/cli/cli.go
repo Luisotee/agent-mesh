@@ -14,7 +14,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -58,7 +57,7 @@ func OSEnv() Env {
 
 // DefaultStateDir is where the installed daemon (`install.sh`, the systemd units) keeps its state,
 // relative to $XDG_STATE_HOME (else ~/.local/state).
-const DefaultStateDir = "agent-mesh-daemon"
+const DefaultStateDir = statedir.InstalledName
 
 // DefaultState is the state dir to use when neither --state nor $AGENT_MESH_STATE names one: the installed
 // daemon's, but only when its socket is there, so a host without it is told to give one rather than sent to a
@@ -80,23 +79,7 @@ func DefaultState(env Env) string {
 // InstalledState is where the installed daemon keeps its state: <$XDG_STATE_HOME or ~/.local/state>/agent-mesh-daemon,
 // and on Windows %LOCALAPPDATA%\agent-mesh\state (the logon task's, `mesh service install`, and where the desktop app
 // looks: XDG_STATE_HOME is not read there).
-func InstalledState(env Env) string {
-	if runtime.GOOS == "windows" {
-		if base := env.Getenv("LOCALAPPDATA"); base != "" {
-			return filepath.Join(base, "agent-mesh", "state")
-		}
-		return ""
-	}
-	base := env.Getenv("XDG_STATE_HOME")
-	if base == "" {
-		home := env.Getenv("HOME")
-		if home == "" {
-			return ""
-		}
-		base = filepath.Join(home, ".local", "state")
-	}
-	return filepath.Join(base, DefaultStateDir)
-}
+func InstalledState(env Env) string { return statedir.Installed(env.Getenv) }
 
 // HintHeader is the response header that carries a root command's hint about the root's own context.
 const HintHeader = "Agent-Mesh-Hint"

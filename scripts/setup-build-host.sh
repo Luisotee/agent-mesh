@@ -92,6 +92,13 @@ done
 # The Android toolchain: its own setup script (a JDK of this machine's arch, the SDK, Gradle).
 "$repo/android/scripts/setup.sh"
 
+# An idle Gradle daemon keeps gigabytes for 3 hours, and builds with other settings start their own beside it: close them
+# after 10 minutes, in both Gradle homes the builds here use.
+for home in "$opt/gradle-home" "$HOME/.gradle"; do
+  mkdir -p "$home"
+  grep -qs '^org.gradle.daemon.idletimeout=' "$home/gradle.properties" || echo "org.gradle.daemon.idletimeout=600000" >> "$home/gradle.properties"
+done
+
 # On arm64 AGP's resource compiler (aapt2) is an x86-64 program: run it through box64 (installed by root, docs/releases.md).
 # The jar is the one android/gradle/verification-metadata.xml pins, fetched from Google's Maven; the wrapper is named in the
 # Gradle home's gradle.properties, which the Android scripts use (android/scripts/env.sh), so the check and the release both run it.
