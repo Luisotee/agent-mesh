@@ -12,15 +12,20 @@ import (
 	"unicode/utf8"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 )
 
 // The tools whose permission prompt is a form for the user, not a yes or no: Claude's AskUserQuestion (the
 // questions are the tool's input, the answers go back as `answers` in an updated input) and ExitPlanMode (the plan
 // is the input, the approval may set the permission mode), and the question tools of the other CLIs (OpenCode's
-// `question`, agy's `ask_question`: their hooks send the questions, and print the answers the CLI takes back). The
+// `question`, and those of agy, Codex, Grok Build and Copilot: their hooks send the questions, and print the answers the
+// CLI takes back). The
 // hook sends their whole input; the daemon reads it into the prompt, so an app can draw the form and any client can
 // answer it.
 
@@ -32,7 +37,10 @@ func promptKind(agentKind, tool string) v1.PermissionKind {
 	switch {
 	case agentKind == claude.Kind && tool == claude.ToolAskUserQuestion,
 		agentKind == opencode.Kind && tool == opencode.ToolQuestion,
-		agentKind == agy.Kind && tool == agy.ToolAskQuestion:
+		agentKind == agy.Kind && tool == agy.ToolAskQuestion,
+		agentKind == codex.Kind && tool == codex.ToolQuestion,
+		agentKind == cursor.Kind && tool == cursor.ToolQuestion,
+		agentKind == copilot.Kind && tool == copilot.ToolAskUser:
 		return v1.PermissionKind_PERMISSION_KIND_QUESTION
 	case agentKind == claude.Kind && tool == claude.ToolExitPlanMode,
 		agentKind == agy.Kind && tool == agy.ToolPlanExit:
@@ -56,6 +64,10 @@ func readForm(agentKind string, p *v1.PendingPermission, input string) bool {
 			p.Questions = opencode.ParseQuestions([]byte(input))
 		case agy.Kind:
 			p.Questions = agy.ParseQuestions([]byte(input))
+		case codex.Kind, cursor.Kind:
+			p.Questions = adapter.ParseQuestions([]byte(input))
+		case copilot.Kind:
+			p.Questions = copilot.ParseQuestions([]byte(input))
 		default:
 			p.Questions = claude.ParseQuestions([]byte(input))
 		}

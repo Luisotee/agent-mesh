@@ -27,6 +27,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
@@ -196,6 +197,10 @@ func Run(o Options) error {
 		// agy's ask_question, held for the agent's user: answered by denying the tool with the answer as the reason.
 		return errors.Join(captureErr, requestAgyQuestion(o, p, payload))
 	}
+	if (o.Kind == codex.Kind || o.Kind == copilot.Kind) && o.Event == "AskQuestion" {
+		// Their question tool's, held and answered as agy's is. No answer prints nothing, and the CLI asks at its terminal.
+		return errors.Join(captureErr, requestToolQuestion(o, p, payload))
+	}
 	if o.Kind == agy.Kind && o.Event == "PlanExit" {
 		// agy's plan mode submits a plan via write_file (or edit_file) with ArtifactMetadata.RequestFeedback: true.
 		return errors.Join(captureErr, requestAgyPlanExit(o, p, payload))
@@ -225,6 +230,10 @@ func printDeny(o Options, reason string) {
 	}
 	if o.Kind == claude.Kind || o.Kind == codex.Kind {
 		o.Stdout.Write(claude.DenyJSON(reason))
+		return
+	}
+	if o.Kind == copilot.Kind {
+		o.Stdout.Write(copilot.DenyJSON(reason))
 		return
 	}
 	// Decision stays the first field: a writer's agy hook (adapter/agy HooksJSON) passes on only an output that
@@ -721,10 +730,25 @@ func requestElicitation(o Options, p statedir.Paths, payload []byte) error {
 	return nil
 }
 
-// requestAgyQuestion asks the daemon the question of an agy ask_question call (the PreToolUse payload) and prints
-// the answer the only way agy takes one: a denial of the tool whose reason is the answer, which the model reads as
-// the tool's result. It prints nothing, so agy opens its own dialog, when nobody answers in time or the daemon can't be
-// reached. The output starts with `{"decision":"deny"`, which is all the hook's shell wrapper passes on.
+// requestQuestion asks the daemon the question of a CLI whose pre-tool hook can only refuse a tool (agy, Codex, Grok Build,
+// Copilot) and returns the reason to refuse it with: the user's answer, which the model reads as the tool's result. Empty
+// when nobody answers in time, the daemon can't draw the question or can't be reached: the CLI's own dialog opens then.
+func requestQuestion(o Options, p statedir.Paths, tool, toolUseID string, input json.RawMessage, questions []*v1.PromptQuestion, timeout int) (string, error) {
+	res, err := askDaemon(o, p, &v1.RequestPermissionRequest{Tool: tool, ToolUseId: toolUseID, Input: string(input)}, timeout)
+	if err != nil || res == nil {
+		return "", err
+	}
+	switch {
+	case res.Decision == "allow" && len(res.Answers) > 0:
+		return adapter.AnswerReason(tool, questions, res.Answers), nil
+	case res.Decision == "deny":
+		return adapter.DeclinedReason(tool, res.Reason), nil
+	}
+	return "", nil
+}
+
+// requestAgyQuestion answers an agy ask_question call (the PreToolUse payload). The output starts with
+// `{"decision":"deny"`, which is all the hook's shell wrapper passes on.
 func requestAgyQuestion(o Options, p statedir.Paths, payload []byte) error {
 	var in struct {
 		ToolCall struct {
@@ -736,34 +760,31 @@ func requestAgyQuestion(o Options, p statedir.Paths, payload []byte) error {
 	if err := json.Unmarshal(payload, &in); err != nil || in.ToolCall.Name != agy.ToolAskQuestion {
 		return nil
 	}
-	questions := agy.ParseQuestions(in.ToolCall.Args)
-	if len(questions) == 0 {
-		return nil // a shape the daemon can't draw: agy's dialog it is
+	reason, err := requestQuestion(o, p, agy.ToolAskQuestion, in.ToolCall.ID, in.ToolCall.Args, agy.ParseQuestions(in.ToolCall.Args), agy.PermissionTimeout)
+	if reason != "" {
+		printDeny(o, reason)
 	}
-	res, err := askDaemon(o, p, &v1.RequestPermissionRequest{Tool: agy.ToolAskQuestion, ToolUseId: in.ToolCall.ID, Input: string(in.ToolCall.Args)}, agy.PermissionTimeout)
-	if err != nil || res == nil {
-		return err
+	return err
+}
+
+// requestToolQuestion answers the question of a Codex or Copilot tool call, whose hook takes Claude Code's field names.
+func requestToolQuestion(o Options, p statedir.Paths, payload []byte) error {
+	var in struct {
+		Input     json.RawMessage `json:"tool_input"`
+		ToolUseID string          `json:"tool_use_id"`
 	}
-	var reason string
-	switch res.Decision {
-	case "allow":
-		if len(res.Answers) == 0 {
-			return nil
-		}
-		reason = agy.AnswerReason(questions, res.Answers)
-	case "deny":
-		reason = "The user declined to answer your question(s) (do not call ask_question again): " + res.Reason
-	default:
+	if err := json.Unmarshal(payload, &in); err != nil || len(in.Input) == 0 {
 		return nil
 	}
-	if o.Stdout != nil {
-		b, _ := json.Marshal(struct {
-			Decision string `json:"decision"`
-			Reason   string `json:"reason"`
-		}{"deny", reason})
-		o.Stdout.Write(append(b, '\n'))
+	tool, timeout, questions := codex.ToolQuestion, codex.PermissionTimeout, adapter.ParseQuestions(in.Input)
+	if o.Kind == copilot.Kind {
+		tool, timeout, questions = copilot.ToolAskUser, copilot.PermissionTimeout, copilot.ParseQuestions(in.Input)
 	}
-	return nil
+	reason, err := requestQuestion(o, p, tool, in.ToolUseID, in.Input, questions, timeout)
+	if reason != "" {
+		printDeny(o, reason)
+	}
+	return err
 }
 
 // requestAgyPlanExit intercepts an agy planner's write_file/edit_file call whose ArtifactMetadata.RequestFeedback is
@@ -872,7 +893,7 @@ func requestOpenCode(o Options, p statedir.Paths, payload []byte) error {
 // requestCodexPermission asks the daemon for the answer to a Codex PermissionRequest (Codex asks for approval
 // before an escalation, just as Claude would prompt) and prints its decision. It prints nothing when nobody
 // answers in time or the daemon can't be reached: Codex then uses its normal approval flow, so a dead daemon
-// never silently allows. Codex has no question form to relay: its prompts here are allow/deny only.
+// never silently allows. Its question has a hook of its own (requestToolQuestion).
 func requestCodexPermission(o Options, p statedir.Paths, payload []byte) error {
 	var in struct {
 		Tool      string          `json:"tool_name"`
@@ -928,6 +949,18 @@ func requestCursorPermission(o Options, p statedir.Paths, payload []byte, fired 
 	ask := func() {
 		print("deny", "Denied through agent-mesh: nobody answered in time",
 			"agent-mesh held this for the person who answers your permission prompts and nobody answered in time, so the action was not approved for you. Answer prompts through agent-mesh (mesh permission / the apps), then retry.")
+	}
+	// Grok's own question to the user, held for an answer whatever the launch skips. No answer defers, and grok asks at its
+	// terminal.
+	if input, toolUseID := cursor.QuestionInput(payload); input != nil {
+		_ = reportQuick(o, p, payload, fired)
+		reason, err := requestQuestion(o, p, cursor.ToolQuestion, toolUseID, input, adapter.ParseQuestions(input), cursor.PermissionTimeout)
+		if reason != "" {
+			print("deny", "", reason)
+		} else {
+			print("defer", "", "")
+		}
+		return err
 	}
 	if os.Getenv(cursor.EnvSkipPermissions) == "1" {
 		// Still report the activity: the pre-PR hook reached DecodeHook, and LastActivity

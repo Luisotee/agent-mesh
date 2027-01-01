@@ -12,6 +12,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
@@ -96,8 +97,12 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	case "response_item":
 		switch p.Type {
 		case "function_call":
-			add(0, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL,
-				Tool: p.Name, ToolInput: transcript.Summarize(p.Arguments), ToolUseId: p.CallID})
+			e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL,
+				Tool: p.Name, ToolInput: transcript.Summarize(p.Arguments), ToolUseId: p.CallID}
+			if p.Name == ToolQuestion {
+				e.Questions = adapter.ParseQuestions([]byte(p.Arguments))
+			}
+			add(0, e)
 		case "function_call_output":
 			add(0, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT,
 				Text: p.Output, ToolUseId: p.CallID})

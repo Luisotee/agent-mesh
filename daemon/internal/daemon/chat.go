@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -82,7 +83,58 @@ func (d *Daemon) ReadTranscript(ctx context.Context, req *connect.Request[v1.Rea
 // Typing can't be undone, so the request's mutation id is honoured: a retry of a prompt already typed or queued gets
 // its answer instead of sending it again,
 // and a request past its expiry sends nothing.
+//
+// What a lead asked the user is answered in its chat, so a device's prompt to a lead that can take none (it stopped, or
+// its adopted session refuses one) is stored as the answer to its open question, which brings a stopped lead back.
 func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.PromptAgentRequest]) (*connect.Response[v1.PromptAgentResponse], error) {
+	actor := auth.ActorFrom(ctx)
+	// The answer has an id of its own: a retry of the prompt finds it, and types nothing into the lead it brought back.
+	var meta *v1.RequestMeta
+	if mid := req.Msg.Meta.GetMutationId(); mid != "" {
+		meta = proto.CloneOf(req.Msg.Meta)
+		meta.MutationId = mid + "-answer"
+		if d.replayOf(d.store.Read(ctx), actor.Id, meta, agentmeshv1connect.MeshServiceSendMessageProcedure, &v1.SendMessageResponse{}) {
+			return connect.NewResponse(&v1.PromptAgentResponse{}), nil
+		}
+	}
+	res, err := d.promptAgent(ctx, req)
+	var refused *noPromptError
+	if !errors.As(err, &refused) || IsAgent(actor.Class) {
+		return res, err
+	}
+	asked, rerr := d.askedUser(d.store.Read(ctx), refused.agent)
+	if rerr != nil || !asked {
+		return nil, err
+	}
+	if _, serr := d.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{Meta: meta, To: refused.agent.Id,
+		Type: v1.MessageType_MESSAGE_TYPE_ANSWER, Body: CleanPrompt(req.Msg.Text)})); serr != nil {
+		return nil, serr
+	}
+	return connect.NewResponse(&v1.PromptAgentResponse{}), nil
+}
+
+// noPromptError is a prompt refused because the agent can take none, whatever it says.
+type noPromptError struct {
+	agent *v1.Agent
+	text  string
+}
+
+func (e *noPromptError) Error() string { return e.text }
+
+func takesNoPrompt(a *v1.Agent, format string, args ...any) error {
+	return connect.NewError(connect.CodeFailedPrecondition, &noPromptError{agent: a, text: fmt.Sprintf(format, args...)})
+}
+
+// askedUser reports whether a lead has a question to the user open.
+func (d *Daemon) askedUser(r store.Reader, a *v1.Agent) (bool, error) {
+	if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+		return false, nil
+	}
+	open, err := r.WaitingFrom(a.Id)
+	return slices.ContainsFunc(open, func(m *v1.Message) bool { return m.ToId == userRecipient }), err
+}
+
+func (d *Daemon) promptAgent(ctx context.Context, req *connect.Request[v1.PromptAgentRequest]) (*connect.Response[v1.PromptAgentResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	if IsAgent(actor.Class) {
 		if err := d.requireTrustedRoot(ctx); err != nil {
@@ -156,13 +208,13 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 		return d.queuePrompt(ctx, actor, req.Msg.Meta, a, text, "", "")
 	}
 	if !isAdopted(a) && (a.TerminalId == "" || d.rt.term == nil) {
-		return nil, precondition("%s has no terminal", a.Name)
+		return nil, takesNoPrompt(a, "%s has no terminal", a.Name)
 	}
 	if stopped(a) {
 		if isAdopted(a) {
 			return nil, precondition("%s has ended: its %s session is gone, and the daemon never restarts one", a.Name, cliLabel(a.Kind))
 		}
-		return nil, precondition("%s is %s: its terminal is gone (a message or ResumeAgent brings it back)", a.Name, strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_")))
+		return nil, takesNoPrompt(a, "%s is %s: its terminal is gone (a message or ResumeAgent brings it back)", a.Name, strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_")))
 	}
 	if isAdopted(a) {
 		d.noteWord(ctx, actor, a.Id)

@@ -4,7 +4,7 @@ import { useAgentWait } from '@/components/agent-work'
 import { useAppState, useHostState } from '@/context'
 import { isLead, messagesOf } from '@/derive'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
-import { AgentState, type QueuedPrompt } from '@/gen/agentmesh/v1/types_pb'
+import { AgentState, MessageType, type QueuedPrompt } from '@/gen/agentmesh/v1/types_pb'
 import { ledRuns } from '@/leads'
 import type { HostRuntime } from '@/model'
 import { loadHeld, saveHeld, type Held } from '@/outbox'
@@ -252,7 +252,8 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
   const held = useHostState(host, (s) => s.permissions)
   const prompts = useMemo(() => promptsFor(held, agentId), [held, agentId])
   const mine = useMemo(() => messagesOf(allMessages, agentId), [allMessages, agentId])
-  const open = useMemo(() => new Set(waiting.flatMap((w) => (w.message ? [w.message.id] : []))), [waiting])
+  // What a lead wrote to the user is in its reply: no card says it again.
+  const open = useMemo(() => new Set(waiting.flatMap((w) => (w.message && w.message.toId !== 'user' ? [w.message.id] : []))), [waiting])
   // A plan an agent asked to show (`OpenView`) is shown like one waiting on the user, whatever the window held.
   const focusId = useAppState((s) => (s.focusMessage?.hostId === host.info.id ? s.focusMessage.id : undefined))
   const shown = useMemo(() => (focusId ? new Set([...open, focusId]) : open), [open, focusId])
@@ -352,6 +353,8 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocks, loaded, sending, working])
+  // A lead that could take no prompt got it as the answer to what it asked: that message shows it.
+  const onItsWay = sending.filter((x) => !mine.some((m) => m.type === MessageType.ANSWER && m.toId === agentId && m.body.trim() === x.body.trim() && Number(m.createdAt?.seconds ?? 0n) * 1000 > x.at - 60_000))
   const sentNow = (body: string, queuedAtOnce: boolean) => {
     follow()
     if (!queuedAtOnce) setSending((cur) => [...cur, { id: ++sendId.current, body, at: Date.now(), seen: loaded ? snapshot() : undefined }])
@@ -481,7 +484,7 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
     follow()
   }
   return {
-    agent, wait, readOnly, transcript, loaded, error, sync, loadEarlier, earlier, earlierBusy, hidden, working, lastTools, prompts, queued, sending, sentNow, afterSend,
+    agent, wait, readOnly, transcript, loaded, error, sync, loadEarlier, earlier, earlierBusy, hidden, working, lastTools, prompts, queued, sending: onItsWay, sentNow, afterSend,
     items: [...above, ...items.slice(from)], open, messages: mine, blocks, messageLoad, heldPrompts, keepHeld, holdPrompt, online, scroller, onScroll, toEnd, reveal, away, unseen,
     dropper, dragging: dragging && !!dropper.current?.allowed,
     drop: {

@@ -376,8 +376,9 @@ export default {
 
     // hold asks the daemon about a prompt that is open: `mesh hook` runs until somebody decides, and `answer` replies in
     // process with what it printed (`{decision, reason, answers}`). Nothing readable is no answer: the prompt stays open.
-    const hold = (id, event, sessionID, properties, answer) => {
-      if (!mine || !id || pending.has(id)) return
+    // `unanswered`, when given, is told so.
+    const hold = (id, event, sessionID, properties, answer, unanswered = () => {}) => {
+      if (!mine || !id || pending.has(id)) return unanswered()
       try {
         const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, event], {
           windowsHide: true,
@@ -397,23 +398,26 @@ export default {
         child.on("error", () => {
           clearTimeout(t)
           if (pending.get(id) === child) pending.delete(id)
+          unanswered()
         })
         child.on("close", () => {
           clearTimeout(t)
-          if (pending.get(id) !== child) return // ended at the terminal: nothing to reply to
+          if (pending.get(id) !== child) return unanswered() // ended at the terminal: nothing to reply to
           pending.delete(id)
           let r
           try {
             r = JSON.parse(out.trim().split("\n").pop())
           } catch {
-            return
+            return unanswered()
           }
-          if (r?.decision !== "allow" && r?.decision !== "deny") return
+          if (r?.decision !== "allow" && r?.decision !== "deny") return unanswered()
           replied.add(id)
           answer(r).catch(() => replied.delete(id))
         })
         child.stdin.end(JSON.stringify({ event, sessionID, requestID: id, properties }))
-      } catch {}
+      } catch {
+        unanswered()
+      }
     }
 
     const askPermission = (data) => {
@@ -437,8 +441,8 @@ export default {
     }
 
     // The question tool draws a form (kind `question`, one field a question). It goes to the daemon in OpenCode 1's shape,
-    // so the user answers it in an app as well as at the terminal. No other form is answered here, and an OpenCode 2 whose
-    // plugins can't answer one leaves it at the terminal, where the daemon's screen read finds it.
+    // so the user answers it in an app as well as at the terminal. No other form is answered here. An OpenCode 2 whose
+    // plugins can't answer one (2.4) has the question held before its tool runs instead: see askBefore.
     const forms = typeof ctx.session.form?.reply === "function" && typeof ctx.session.form?.cancel === "function"
     const askQuestion = (form) => {
       const fields = Array.isArray(form?.fields) ? form.fields : []
@@ -464,6 +468,35 @@ export default {
         return ctx.session.form.reply({ sessionID, formID: id, answer })
       })
     }
+    // askBefore holds a question whose form no plugin can answer, before its tool opens it, and returns what to refuse the
+    // call with: the user's answer, which the model reads as the tool's result. Empty when nobody answered: the form opens
+    // at the terminal, where the daemon's screen read finds it.
+    const held = new Map() // the question's id -> its session and what ends the wait
+    const askBefore = (e) =>
+      new Promise((resolve) => {
+        const questions = Array.isArray(e.input?.questions) ? e.input.questions : []
+        if (!mine || !e.id || !questions.length) return resolve("")
+        const end = (reason) => {
+          held.delete(e.id)
+          resolve(reason)
+        }
+        held.set(e.id, { sessionID: e.sessionID, end })
+        hold(
+          e.id,
+          "question-request",
+          e.sessionID,
+          { id: e.id, sessionID: e.sessionID, questions },
+          async (r) => {
+            replied.delete(e.id) // no form event comes for it
+            if (r.decision !== "allow" || !Array.isArray(r.answers)) {
+              return end(`The user declined to answer your question(s) (do not ask again): ${r.reason ?? ""}`)
+            }
+            const pairs = questions.map((q, i) => `"${q.question}"="${(r.answers[i] ?? []).join(", ")}"`)
+            end(`This is not an error: the user answered your question(s) in agent-mesh (do not ask again): ${pairs.join(", ")}. Go on with the answer.`)
+          },
+          () => end(""),
+        )
+      })
     // Under `--auto` the TUI answers every request but a `required` one, at once: the daemon hears only of one that is
     // still open after that (a person turned the auto-accept off), or its lead would be asked about a call already running.
     const asked = (data) => {
@@ -501,6 +534,11 @@ export default {
         if (p.sessionID !== sessionID) continue // a prompt of a turn that is over waits for nobody
         clearTimeout(p.timer)
         settling.delete(id)
+      }
+      for (const [id, h] of held) {
+        if (h.sessionID !== sessionID) continue // its card goes with the turn
+        endedAtTerminal(id, sessionID)
+        h.end("")
       }
       const s = sess(sessionID)
       if (s.child) return
@@ -609,9 +647,14 @@ export default {
       if (text && Array.isArray(e?.system)) e.system.push({ type: "text", text })
     })
 
-    // A worker can't ask its terminal a question: nobody is there to answer it.
+    // A worker can't ask its terminal a question: nobody is there to answer it. A lead's is the user's.
     await ctx.tool.hook("execute.before", async (e) => {
-      if (e?.tool !== "question" || env.AGENT_MESH_ROLE === "root") return
+      if (e?.tool !== "question") return
+      if (env.AGENT_MESH_ROLE === "root") {
+        const answer = forms ? "" : await askBefore(e)
+        if (answer) throw new Error(answer)
+        return
+      }
       throw new Error(
         "agent-mesh: a worker asks its parent, and nobody is at this screen to answer a question: " +
           "`mesh send parent --type question --body \"…\"`, then end your turn and wait for the answer.",

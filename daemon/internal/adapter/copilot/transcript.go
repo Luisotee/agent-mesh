@@ -90,7 +90,11 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 			i++
 		}
 		for _, r := range d.ToolRequests {
-			add(i, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL, Tool: r.Name, ToolInput: transcript.Summarize(r.Arguments), ToolUseId: r.ToolCallID})
+			e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL, Tool: r.Name, ToolInput: transcript.Summarize(r.Arguments), ToolUseId: r.ToolCallID}
+			if r.Name == ToolAskUser {
+				e.Questions = ParseQuestions([]byte(r.Arguments))
+			}
+			add(i, e)
 			i++
 		}
 	case "tool.execution_complete":

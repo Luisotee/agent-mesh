@@ -35,6 +35,7 @@ type copilotPoll struct {
 	key        string // the newest event the agent's state was driven by
 	state      string // "working" or "idle" as last applied
 	limitKey   string // the limit event or screen line already reported
+	asking     string // the open ask_user call the last poll saw
 }
 
 type copilotRuntime struct {
@@ -165,6 +166,8 @@ func (d *Daemon) pollCopilotAgent(ctx context.Context, a *v1.Agent, started time
 		d.rt.copilot.polled[a.Id] = ps
 	}
 	prevKey, prevState, prevLimit := ps.key, ps.state, ps.limitKey
+	stillAsking := st.Asking != "" && st.Asking == ps.asking
+	ps.asking = st.Asking
 	d.rt.copilot.mu.Unlock()
 
 	var evs []*adapterv1.AgentEvent
@@ -205,6 +208,14 @@ func (d *Daemon) pollCopilotAgent(ctx context.Context, a *v1.Agent, started time
 					AllModels: !limited.PerModel}}})
 		}
 		nextLimit = key
+	case st.Asking != "" && a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT:
+		// It waits at its question, on a card or at its terminal: the turn goes on once the call is over.
+		nextKey, nextState = st.Key, st.State
+	case stillAsking && a.State == v1.AgentState_AGENT_STATE_WORKING && !d.perms.hasFor(a.Id):
+		// No card holds the question (the hook didn't run, or nobody answered in time): its form is open at the terminal.
+		// Seen by two polls, since the card comes a moment after the call.
+		ev(&adapterv1.AgentEvent{Time: timestamppb.New(now), Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: atTerminalQuestion}}})
+		nextKey, nextState = st.Key, st.State
 	case st.State != "" && (st.Key != prevKey || (st.State == "working" && a.State != v1.AgentState_AGENT_STATE_WORKING)):
 		if st.State == "working" {
 			if a.State != v1.AgentState_AGENT_STATE_WORKING {

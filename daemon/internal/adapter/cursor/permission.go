@@ -43,6 +43,34 @@ func IsMCPTool(tool string) bool {
 // are the agent's ordinary work and are only reported.
 func IsPermissionTool(tool string) bool { return IsShellTool(tool) || IsMCPTool(tool) }
 
+// ToolQuestion is grok's tool for asking the person at its terminal a question, and the name the daemon's prompt has. Its
+// Cursor toolset and the daemon route call it `AskQuestion` (grok's guide, "Tool Name Aliases"). PreToolUse runs before
+// it as before any tool, and a denial's reason goes to the model (not seen live for this tool).
+const ToolQuestion = "ask_user_question"
+
+func isQuestionTool(tool string) bool {
+	return tool == ToolQuestion || tool == "AskQuestion" || tool == "AskUserQuestion"
+}
+
+// QuestionInput is the input of a PreToolUse payload whose tool asks the user a question, or nil for any other tool.
+func QuestionInput(payload []byte) (input json.RawMessage, toolUseID string) {
+	var p preToolPayload
+	if json.Unmarshal(payload, &p) != nil || !isQuestionTool(p.tool()) {
+		return nil, ""
+	}
+	input = p.ToolInput
+	if len(input) == 0 {
+		input = p.ToolInputSnake
+	}
+	if len(input) == 0 {
+		input = json.RawMessage("{}")
+	}
+	if p.ToolUseID == "" {
+		p.ToolUseID = p.ToolUseIDSnake
+	}
+	return input, p.ToolUseID
+}
+
 // preToolPayload is the part of a PreToolUse payload ParsePermission reads, under either naming: live grok
 // sends `toolName`/`toolInput` (camelCase) and `tool_name`/`tool_input` (snake_case) side by side. The tool
 // inputs stay raw (as Claude's payload reads them): another tool's input may hold anything, a `command`
@@ -52,6 +80,8 @@ type preToolPayload struct {
 	ToolNameSnake  string          `json:"tool_name"`
 	ToolInput      json.RawMessage `json:"toolInput"`
 	ToolInputSnake json.RawMessage `json:"tool_input"`
+	ToolUseID      string          `json:"toolUseId"`
+	ToolUseIDSnake string          `json:"tool_use_id"`
 	// The older Cursor events carried the command and the MCP server name at the top level.
 	Command   string `json:"command"`
 	MCPServer string `json:"mcp_server_name"`

@@ -11,7 +11,7 @@ use agent_mesh_client::prompts::answers_from_result;
 use agent_mesh_client::proto::PermissionAnswer;
 use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, MessageType, TranscriptEntry};
 use agent_mesh_client::state::millis;
-use agent_mesh_client::words::{named, said_at};
+use agent_mesh_client::words::{named, plain_line, said_at};
 use agent_mesh_client::work::Context as Filled;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TextSelection;
@@ -485,9 +485,16 @@ impl Shell {
             MessageType::Wait => (IconName::Hourglass, en!("waits")),
             _ => (IconName::Info, en!("note")),
         };
+        // A lead's ask of the user, which its reply says in full.
+        let asked = (sent && m.to_id == "user" && m.r#type() == MessageType::Question).then(|| t!("Asked you: {ask}", ask = plain_line(&named(self.state(), &m.body))));
+        let says = asked.clone().unwrap_or_else(|| format!("{name}: {}", lang::tr(verb)));
+        let words = match asked {
+            Some(asked) => div().min_w_0().truncate().text_color(rail.muted).child(asked).into_any_element(),
+            None => h_flex().gap(px(7.)).child(div().font_weight(FontWeight::BOLD).child(name)).child(div().text_color(rail.muted).child(lang::tr(verb).into_owned())).into_any_element(),
+        };
         let key = id.to_owned();
         parts::plain(SharedString::from(format!("msg-{id}")), 100., None, cx)
-            .accessibility_label(SharedString::from(format!("{name}: {}", lang::tr(verb))))
+            .accessibility_label(SharedString::from(says))
             .max_w_full()
             .border_1()
             .border_color(rail.line)
@@ -500,8 +507,7 @@ impl Shell {
                     .py(px(2.))
                     .text_size(px(13.))
                     .child(parts::icon(icon, 14.).text_color(if m.r#type() == MessageType::Failed { rail.del } else { rail.muted }))
-                    .child(div().font_weight(FontWeight::BOLD).child(name))
-                    .child(div().text_color(rail.muted).child(lang::tr(verb).into_owned())),
+                    .child(words),
             )
             .into_any_element()
     }

@@ -54,6 +54,7 @@ import dev.agentmesh.android.chat.mergeTimeline
 import dev.agentmesh.android.chat.quoteReply
 import dev.agentmesh.android.ui.copyToClipboard
 import dev.agentmesh.android.ui.messages.MessageCard
+import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.android.ui.messages.PromptCards
 import dev.agentmesh.android.ui.messages.AskedRow
 import dev.agentmesh.android.ui.LocalReducedMotion
@@ -226,10 +227,12 @@ fun sendsNow(s: HostState, kind: String): Boolean {
 fun isReadOnlyDevice(s: HostState): Boolean = s.daemon?.actor?.class_ == ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE
 
 /** Why the composer is off, or empty when it is on. */
-fun promptRefusal(agent: Agent, readOnly: Boolean): String = when {
+fun promptRefusal(agent: Agent, readOnly: Boolean, asksUser: Boolean): String = when {
     readOnly -> t("This device is read-only: it can read the conversation, not type into the agent.")
     // One that waits for room takes a message into its queue.
     agent.hasWaits() -> ""
+    // A stopped lead that asked the user something takes the answer, which brings it back.
+    asksUser -> ""
     agent.state == AgentState.AGENT_STATE_EXITED || agent.state == AgentState.AGENT_STATE_RETIRED || (agent.terminalId.isEmpty() && agent.adoptedPid == 0) ->
         t("The agent has stopped. Bring it back from its details (⋯) to go on where it was.")
     else -> ""
@@ -313,7 +316,10 @@ fun ChatTab(
     val entries = remember(blocks, messages, known, whole, waitingOn, answers) { mergeTimeline(blocks, if (known) messages else emptyList(), cards = known, whole = whole, keep = { it.id in waitingOn }, answers = answers) }
     // What was sent from here and the host has not taken yet, or has typed and the record does not show yet.
     val outbox by runtime.outbox.collectAsStateWithLifecycleCompat()
-    val outgoing = remember(outbox, agentId) { outbox.filter { it.agentId == agentId } }
+    // A lead that could take no prompt got it as the answer to what it asked: that message shows it.
+    val outgoing = remember(outbox, agentId, messages) {
+        outbox.filter { o -> o.agentId == agentId && !(o.state == OutState.Sent && messages.any { it.type == MessageType.MESSAGE_TYPE_ANSWER && it.toId == agentId && it.body.trim() == o.text.trim() && it.createdAt.toMillis() - screen.clockSkewMs > o.atMs - 60_000 }) }
+    }
     val sentCount = outgoing.count { it.state == OutState.Sent }
     val sendingCount = outgoing.count { it.state == OutState.Sending }
     // A prompt the host typed is shown until the record has it (read again shortly after it was sent), and once the agent
@@ -390,7 +396,7 @@ fun ChatTab(
     }
     // A quoted message opens the reply with its lines marked, above what was already typed.
     // Offered only where the composer takes it (a read-only device or a stopped agent has no field to show it in).
-    val quote: ((String) -> Unit)? = if (promptRefusal(agent, readOnly).isEmpty()) ({ text -> draftState.edit { val q = quoteReply(text); replace(0, 0, q); selection = TextRange(q.length) } }) else null
+    val quote: ((String) -> Unit)? = if (promptRefusal(agent, readOnly, screen.asksUser).isEmpty()) ({ text -> draftState.edit { val q = quoteReply(text); replace(0, 0, q); selection = TextRange(q.length) } }) else null
     // What waits to be typed: listed when the chat is shown and again when the agent's state changes (what it waits for
     // follows it) or after a snapshot, kept by the host's events in between.
     LaunchedEffect(runtime, agentId, agent.state, screen.snapshots, connected) { if (connected) runtime.refreshPrompts(agentId) }
@@ -501,7 +507,7 @@ fun ChatTab(
             if (cantAnswer(agent)) item(key = "stop", contentType = "stop") { StopCard(runtime, agent, screen.stop, canAct = !readOnly, enabled = connected) { onOpenAgent(it, Tab.Chat) } }
             // What the lead's agents wait for, answered here as well.
             items(asks, key = { "ask:${it.first.kind}:${it.first.key}" }, contentType = { "ask" }) { (w, held) -> Box(motionItem(glide = false)) { RunAsk(runtime, w, held, canAct = !readOnly) { a, tab -> onOpenAgent(a.id, tab) } } }
-            if (queued.isNotEmpty() || outgoing.isNotEmpty()) item(key = "queued", contentType = "queued") { QueuedList(runtime, agentId, queued, outgoing, bubble, canTake = !readOnly, canFill = promptRefusal(agent, readOnly).isEmpty(), connected = connected, scope, draftState, attachments) { queueNote = it } }
+            if (queued.isNotEmpty() || outgoing.isNotEmpty()) item(key = "queued", contentType = "queued") { QueuedList(runtime, agentId, queued, outgoing, bubble, canTake = !readOnly, canFill = promptRefusal(agent, readOnly, screen.asksUser).isEmpty(), connected = connected, scope, draftState, attachments) { queueNote = it } }
         }
         // The reader is up in the history and the chat has moved on below: one tap goes to the end (and follows it again).
         androidx.compose.animation.AnimatedVisibility(
@@ -528,7 +534,7 @@ fun ChatTab(
         val choosing = chosen != null && canGoBack
         // The composer stays while the card has its place: a voice recording and an open upload end with it.
         Box(if (choosing) Modifier.height(0.dp).clipToBounds().clearAndSetSemantics {} else Modifier) {
-            PromptComposer(runtime, agent, readOnly, connected, draftState, scope, attachments, onSending = { stick = true }, cardShown = prompts.isNotEmpty(), openTerminal = openTerminal, onOpenAgent = { onOpenAgent(it, Tab.Chat) })
+            PromptComposer(runtime, agent, readOnly, screen.asksUser, connected, draftState, scope, attachments, onSending = { stick = true }, cardShown = prompts.isNotEmpty(), openTerminal = openTerminal, onOpenAgent = { onOpenAgent(it, Tab.Chat) })
         }
         if (chosen != null && canGoBack) {
             GoBackCard(
@@ -690,14 +696,14 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun PromptComposer(
-    runtime: HostRuntime, agent: Agent, readOnly: Boolean, connected: Boolean, draft: TextFieldState,
+    runtime: HostRuntime, agent: Agent, readOnly: Boolean, asksUser: Boolean, connected: Boolean, draft: TextFieldState,
     scope: kotlinx.coroutines.CoroutineScope, attachmentsState: androidx.compose.runtime.MutableState<List<Attached>>,
     onSending: () -> Unit, cardShown: Boolean, openTerminal: () -> Unit, onOpenAgent: (String) -> Unit,
 ) {
     val runPace by remember(runtime, agent.runId) { runtime.state.map { it.runs[agent.runId]?.pace.orEmpty() }.distinctUntilChanged() }.collectAsStateWithLifecycleCompat(runtime.state.value.runs[agent.runId]?.pace.orEmpty())
     var stopping by remember { mutableStateOf(false) }
     var error by remember(agent.id) { mutableStateOf("") }
-    val why = promptRefusal(agent, readOnly)
+    val why = promptRefusal(agent, readOnly, asksUser)
     val atPrompt = agent.state == AgentState.AGENT_STATE_NEEDS_INPUT
     // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays. It shows for
     // every CLI: the host knows whose interrupt key it has, and its refusal of another's is shown.

@@ -14,7 +14,7 @@ use tokio::time::{Instant, sleep_until};
 use crate::error::{Error, Result};
 use crate::host::{Host, WeakHost};
 use crate::lists::{has_stopped, is_lead};
-use crate::proto::{Message, PermissionAnswer, PromptAgentRequest, ReadTranscriptRequest, ReadTranscriptResponse, ResumeAgentRequest, TranscriptEntry, TranscriptKind};
+use crate::proto::{Message, MessageType, PermissionAnswer, PromptAgentRequest, ReadTranscriptRequest, ReadTranscriptResponse, ResumeAgentRequest, TranscriptEntry, TranscriptKind};
 use crate::rpc::{Call, uuid};
 use crate::state::{Connection, HostState, Load, MessageKey, PackedMessage, millis};
 use crate::store::Store;
@@ -797,7 +797,15 @@ impl Reader {
             // Its time to show runs from when the agent rests.
             self.sending.iter_mut().for_each(|(_, at)| *at = Instant::now());
         }
-        self.sending.retain(|(_, at)| at.elapsed() < SENDING_FOR);
+        // A lead that could take no prompt got it as the answer to what it asked: that message shows it.
+        let since = |at: &Instant| millis(Some(SystemTime::now().into())) - at.elapsed().as_millis() as i64 - 60_000;
+        let messages = state.messages.get(&self.run);
+        let answered = |s: &Sending, at: &Instant| {
+            messages.is_some_and(|r| {
+                r.list.values().any(|m| m.head.r#type() == MessageType::Answer && m.head.to_id == self.agent && s.text.trim().starts_with(m.head.body.trim()) && millis(m.head.created_at) > since(at))
+            })
+        };
+        self.sending.retain(|(s, at)| at.elapsed() < SENDING_FOR && !answered(s, at));
         self.shown.at_start = self.transcript.at_start;
         self.shown.sending = self.sending.iter().map(|(s, _)| s.clone()).collect();
         self.shown.held = Outbox::of(&self.store, &self.host, &self.agent).list();
