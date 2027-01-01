@@ -25,6 +25,9 @@ var (
 		`\bplan\b[^.!?\n]{0,80}\b(?:wait for|before|until) my (?:go|approval|ok)\b`)
 	// builtWordsRe marks such a sentence as about a build after all: "build the approved plan, don't merge until my go".
 	builtWordsRe = regexp.MustCompile(`(?i)\b(?:approved|merge|push|deploy|publish|release)\b`)
+	// planDoneRe is what stands before such words when the plan is there already and the task is to carry it out:
+	// "implement the approved plan first, then …".
+	planDoneRe = regexp.MustCompile(`(?i)\bapproved\b[^.!?:;\n]*$|\b(?:implement|execute|build|finish|follow)\s+(?:the|your|this|that)(?:\s+\w+)?\s*$`)
 	// noPlanWordsRe is a "plan first" that is refused: "no need to plan first", "don't plan first".
 	noPlanWordsRe = regexp.MustCompile(`(?i)\b(?:no|not|don['’]t|needn['’]t|without)(?: (?:need|have))?(?: to)?\s*$`)
 )
@@ -40,7 +43,8 @@ func asksForPlan(task string) bool {
 		task = string(r[:planWordsHead])
 	}
 	for _, at := range planWordsRe.FindAllStringIndex(task, -1) {
-		if !noPlanWordsRe.MatchString(task[:at[0]]) && !builtWordsRe.MatchString(task[at[0]:at[1]]) {
+		before := task[:at[0]]
+		if !noPlanWordsRe.MatchString(before) && !planDoneRe.MatchString(before) && !builtWordsRe.MatchString(task[at[0]:at[1]]) {
 			return true
 		}
 	}

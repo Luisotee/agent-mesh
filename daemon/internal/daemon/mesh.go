@@ -1123,13 +1123,14 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return invalid("%s is not a worker: --redo sends a worker's work back", to.Name)
 			}
 		}
-		// A task sent again while the agent is still coming back for it is not stored twice. One that only repeats it
-		// changes nothing else either; a plan it adds is applied below.
+		// A task sent again while it waits unread for a stopped agent is not stored twice. One that only repeats it
+		// while the agent is coming back changes nothing else either; a plan it adds is applied below.
 		var again *v1.Message
 		if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK && fromParent {
 			again = comingTask(t.Reader, to, actor, req.Msg.Body, req.Msg.Redo)
 		}
-		if again != nil && !req.Msg.Plan && (prep == nil || prep.newBranch == "") {
+		coming := comingBack(to)
+		if again != nil && coming && !req.Msg.Plan && (prep == nil || prep.newBranch == "") {
 			out.Message, out.Resumed, out.Note = again, to.PendingReopen, alreadyComing
 			out.AboutNote, err = d.noteAbout(t, to.Id, again, req.Msg.About)
 			return err
@@ -1369,8 +1370,12 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			}
 		}
 		if again != nil {
-			msg, out.Note = again, alreadyComing
-			if err := tellReplanTx(t, to, again, strings.TrimSpace(replanText)); err != nil {
+			msg, out.Note = again, repeatNote(coming)
+			moved := ""
+			if willPrep && out.Resumed != nil {
+				moved = prep.taskNote
+			}
+			if err := tellMissingTx(t, to, again, replanText, moved); err != nil {
 				return err
 			}
 		} else {
@@ -1381,7 +1386,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: msg}}}); err != nil {
 				return err
 			}
-			if out.Resumed != nil && msg.Type == v1.MessageType_MESSAGE_TYPE_TASK {
+			if stopped(to) && msg.Type == v1.MessageType_MESSAGE_TYPE_TASK {
 				if err := noteComingTask(t, to, msg, req.Msg.Body, req.Msg.Redo); err != nil {
 					return err
 				}

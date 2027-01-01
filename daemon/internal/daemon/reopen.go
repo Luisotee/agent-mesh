@@ -2232,11 +2232,11 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			if planned != "" {
 				out.Notes = append(out.Notes, planned)
 			}
-			// A repeat of the resume it is already coming back for: the task is not stored twice, and with nothing more
-			// asked for the pending one stands.
+			// A task that waits for it unread already is not stored twice, and when it is coming back with nothing more asked
+			// for, the pending resume stands.
 			again := comingTask(tx.Reader, a, tx.Actor, task, false)
 			if again != nil || task == "" && comingBack(a) {
-				out.Notes = append(out.Notes, alreadyComing)
+				out.Notes = append(out.Notes, repeatNote(comingBack(a)))
 			}
 			if !asksMore && prep.newBranch == "" && targetRunID == a.RunId && comingBack(a) && (again != nil || task == "") {
 				out.Message, out.Reopen, out.Agent = again, a.PendingReopen, a
@@ -2294,7 +2294,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				}
 				if taskBody != "" {
 					if out.Message = again; again != nil {
-						if err := tellReplanTx(tx, a, again, planNote); err != nil {
+						if err := tellMissingTx(tx, a, again, planNote, prep.taskNote); err != nil {
 							return err
 						}
 					} else {

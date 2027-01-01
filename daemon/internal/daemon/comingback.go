@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -60,33 +61,24 @@ func taskPrint(from *v1.Actor, body string, redo bool) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// noteComingTask records the task a stopped agent is being resumed for.
+// noteComingTask records a task stored for a stopped agent, beside those before it that it has not read.
 func noteComingTask(tx *store.Tx, a *v1.Agent, m *v1.Message, body string, redo bool) error {
-	return tx.PutMeta(comingTaskKey(a.Id), m.Id+" "+taskPrint(tx.Actor, body, redo))
+	rec, err := tx.Meta(comingTaskKey(a.Id))
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	lines := []string{m.Id + " " + taskPrint(tx.Actor, body, redo)}
+	for _, line := range strings.Split(rec, "\n") {
+		if id, _, _ := strings.Cut(line, " "); unreadTask(tx.Reader, a, id) != nil {
+			lines = append(lines, line)
+		}
+	}
+	return tx.PutMeta(comingTaskKey(a.Id), strings.Join(lines, "\n"))
 }
 
-// tellReplanTx tells an agent that the task it is coming back for is to be planned, when a repeat of it added that and
-// the stored task does not say so.
-func tellReplanTx(tx *store.Tx, a *v1.Agent, task *v1.Message, note string) error {
-	if note == "" || strings.Contains(task.Body, note) {
-		return nil
-	}
-	_, err := tellTx(tx, a, note)
-	return err
-}
-
-// comingTask is the stored task this one repeats: the last one the agent is coming back for, word for word from the same
-// sender and not read yet. Nil for any other, which is stored as its own.
-func comingTask(r store.Reader, a *v1.Agent, from *v1.Actor, body string, redo bool) *v1.Message {
-	if !comingBack(a) {
-		return nil
-	}
-	rec, err := r.Meta(comingTaskKey(a.Id))
-	if err != nil {
-		return nil
-	}
-	id, print, _ := strings.Cut(rec, " ")
-	if print != taskPrint(from, body, redo) {
+// unreadTask is the message of that id when it waits unread for the agent, else nil.
+func unreadTask(r store.Reader, a *v1.Agent, id string) *v1.Message {
+	if id == "" {
 		return nil
 	}
 	m, err := r.MessageByID(id)
@@ -94,4 +86,47 @@ func comingTask(r store.Reader, a *v1.Agent, from *v1.Actor, body string, redo b
 		return nil
 	}
 	return m
+}
+
+// comingTask is the stored task this one repeats: one that waits unread for a stopped agent, word for word from the same
+// sender, whether its resume is pending or was refused. Nil for any other, which is stored as its own.
+func comingTask(r store.Reader, a *v1.Agent, from *v1.Actor, body string, redo bool) *v1.Message {
+	if !stopped(a) {
+		return nil
+	}
+	rec, err := r.Meta(comingTaskKey(a.Id))
+	if err != nil {
+		return nil
+	}
+	want := taskPrint(from, body, redo)
+	for _, line := range strings.Split(rec, "\n") {
+		if id, print, _ := strings.Cut(line, " "); print == want {
+			if m := unreadTask(r, a, id); m != nil {
+				return m
+			}
+		}
+	}
+	return nil
+}
+
+// repeatNote is what the sender of a repeated task is told; coming is whether the agent was on its way back already.
+func repeatNote(coming bool) string {
+	if coming {
+		return alreadyComing
+	}
+	return "its inbox held this task already, unread: it was not stored again"
+}
+
+// tellMissingTx tells an agent what the daemon would have added to a repeated task and the stored one does not say: that
+// it is to be planned, or that its worktree moved to a new branch.
+func tellMissingTx(tx *store.Tx, a *v1.Agent, task *v1.Message, notes ...string) error {
+	for _, note := range notes {
+		if note = strings.TrimSpace(note); note == "" || strings.Contains(task.Body, note) {
+			continue
+		}
+		if _, err := tellTx(tx, a, note); err != nil {
+			return err
+		}
+	}
+	return nil
 }
