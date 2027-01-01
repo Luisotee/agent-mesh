@@ -5,12 +5,17 @@
 #
 #   daemon/scripts/check.sh            # buf lint, buf breaking, generated code current, migration numbers, gofmt, go build (linux, windows, darwin, js/wasm mesh-web),
 #                                      # go vet (no test files), golangci-lint, govulncheck, shellcheck, actionlint, gitleaks
+#   daemon/scripts/check.sh lint|build # one half, as CI's two parallel jobs run them: a half is never recorded as a pass
 #   GATES_SCOPE=full daemon/scripts/check.sh   # even when the change cannot break the daemon part (scripts/gate-scope.sh)
 #
 # Toolchains are looked for on PATH, then in the user-local spots docs name: ~/.local/go and ~/.local/opt/buf. The last five
 # steps need golangci-lint, govulncheck, shellcheck, actionlint and gitleaks (docs/install.md, "Lint and scan tools"): a
 # developer without one skips that step with a notice, and CI (CI set) fails when one is missing (scripts/tools.sh).
 set -euo pipefail
+
+group=${1:-}
+case $group in '' | lint | build) ;; *) echo "usage: check.sh [lint|build]" >&2; exit 2 ;; esac
+runs() { [ -z "$group" ] || [ "$group" = "$1" ]; }
 
 daemon_dir=$(cd "$(dirname "$0")/.." && pwd)
 repo=$(cd "$daemon_dir/.." && pwd)
@@ -34,7 +39,9 @@ mkdir -p "$TMPDIR" "$GOTMPDIR" "$CLAUDE_CODE_TMPDIR"
 trap 'rm -rf "$scratch" "$short"' EXIT
 
 source "$repo/scripts/gate-record.sh"
-gate_record_begin daemon # the done marker and, after a pass, the record (scripts/gate-record.sh)
+gate_record_begin daemon ${group:+partial} # the done marker and, after a pass, the record (scripts/gate-record.sh)
+
+if runs lint; then
 
 step "buf lint"
 (cd "$repo/proto" && buf lint)
@@ -97,6 +104,9 @@ if [ -n "$unformatted" ]; then
   exit 1
 fi
 
+fi
+
+if runs build; then
 step "go build"
 (cd "$daemon_dir" && go build ./...)
 
@@ -116,6 +126,9 @@ step "go build (darwin)"
 step "go build and vet (js/wasm: cmd/mesh-web)"
 (cd "$daemon_dir" && GOOS=js GOARCH=wasm go build -o /dev/null ./cmd/mesh-web && GOOS=js GOARCH=wasm go vet ./cmd/mesh-web ./internal/webdial)
 
+fi
+
+if runs lint; then
 # Test files are not compiled (the old tests are left as they are, not kept compiling): vet the product code only,
 # through an overlay that blanks every _test.go to its package clause (Go 1.27's -tests flag is now the tests
 # analyzer, so -tests=false no longer skips them).
@@ -157,7 +170,9 @@ step "actionlint"
 if need_tool actionlint "workflow lint"; then (cd "$repo" && actionlint); fi
 
 step "gitleaks (this branch's commits)"
-"$repo/scripts/scan-secrets.sh"
+# ci.yml sets this: security.yml scans the same commits there. Anywhere else the scan runs.
+if [ -n "${GATE_SECRETS_ELSEWHERE:-}" ]; then echo "skipped: scanned by another job (GATE_SECRETS_ELSEWHERE)"; else "$repo/scripts/scan-secrets.sh"; fi
+fi
 
 gate_record_complete # every check passed: only now may the done marker and the record say so
 echo

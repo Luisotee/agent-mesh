@@ -48,30 +48,62 @@ jobs:
             if grep -x "$p" <<<"$parts" >/dev/null; then echo "$p=true" >> "$GITHUB_OUTPUT"; else echo "$p=false" >> "$GITHUB_OUTPUT"; fi
           done
 
+  # The daemon's check in its two halves, side by side. One Go cache (modules and compiled packages) serves both: only the
+  # build job saves it, since it compiles for every OS, and a new week or go.sum makes a new one.
   daemon:
+    name: daemon (${{ matrix.group }})
     needs: changes
     if: needs.changes.outputs.daemon == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [lint, build]
     steps:
-      # The whole history: `buf breaking` compares against origin/main, and gitleaks scans the branch's commits.
+      # The whole history: `buf breaking` compares against origin/main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Its own cache is off: it is keyed by go.sum alone, is never saved again after a hit, and any job can save it first.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: daemon/go.mod
-          cache-dependency-path: daemon/go.sum
-      - uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
+          cache: false
+      - id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-daemon-${{ steps.week.outputs.week }}-${{ hashFiles('daemon/go.sum') }}
+          restore-keys: go-daemon-
+      - if: matrix.group == 'lint'
+        uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
         with:
           version: 1.75.0
           github_token: ${{ github.token }}
-      - run: scripts/install-lint-tools.sh
-      - run: daemon/scripts/check.sh
+      - if: matrix.group == 'lint'
+        run: scripts/install-lint-tools.sh
+        env:
+          TOOLS: golangci-lint govulncheck shellcheck actionlint
+      - run: daemon/scripts/check.sh ${{ matrix.group }}
         env:
           # The part scripts decide for themselves what a change can break: a change to this file widens it to all.
           GATES_SCOPE: ${{ needs.changes.outputs.full == 'true' && 'full' || '' }}
+          # security.yml's `secrets` job scans the same commits.
+          GATE_SECRETS_ELSEWHERE: "1"
+      # Saved from main, and from a PR that changes this file (so that it can be seen working).
+      - if: matrix.group == 'build' && steps.go-cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || needs.changes.outputs.full == 'true')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   web:
     needs: changes
@@ -156,10 +188,24 @@ jobs:
         env:
           TOOLS: shellcheck
       - run: android/scripts/setup.sh
+      # Gradle's build cache by the sources: the toolchain cache above is not saved again after a hit, so without this a
+      # change that leaves the Kotlin alone compiles it anew.
+      - id: build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/opt/gradle-home/caches/build-cache-1
+          key: android-build-${{ hashFiles('android/**/*.kt', 'android/**/*.java', 'android/**/*.kts', 'android/gradle/**', 'proto/**') }}
+          restore-keys: android-build-
       - run: android/scripts/check.sh
         env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=512m"
           # The part scripts decide for themselves what a change can break: a change to this file widens it to all.
           GATES_SCOPE: ${{ needs.changes.outputs.full == 'true' && 'full' || '' }}
+      - if: steps.build-cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || needs.changes.outputs.full == 'true')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/opt/gradle-home/caches/build-cache-1
+          key: ${{ steps.build-cache.outputs.cache-primary-key }}
 
   app:
     needs: changes
@@ -171,6 +217,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - run: app/scripts/setup-ci.sh
+      # Compiled dependencies are only good for the Rust that built them.
+      - id: rust
+        run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
       # The registry and the build of the dependencies, so that a warm run is about a minute of the app's own code.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -179,9 +229,10 @@ jobs:
             ~/.cargo/git
             ~/.cache/agent-mesh-app-target
             ~/.cache/zig
-          key: app-${{ hashFiles('app/Cargo.lock') }}
-          restore-keys: app-
-      - run: app/scripts/setup-ci.sh
+          key: app-${{ steps.rust.outputs.version }}-${{ hashFiles('app/Cargo.lock') }}
+          restore-keys: |
+            app-${{ steps.rust.outputs.version }}-
+            app-
       - run: scripts/install-lint-tools.sh
         env:
           TOOLS: shellcheck

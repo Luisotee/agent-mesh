@@ -33,8 +33,9 @@ jobs:
       - run: scripts/scan-secrets.sh ${{ github.event_name != 'pull_request' && '--all' || '' }}
 
   vulnerabilities:
-    # A pull request that changes the daemon runs this in daemon/scripts/check.sh already, and no other can change Go's dependencies.
-    if: github.event_name != 'pull_request'
+    # A PR that changes the daemon, and every push to main, run this in daemon/scripts/check.sh (ci.yml): here only the
+    # weekly run, for new advisories against dependencies that did not change.
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -44,11 +45,11 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: daemon/go.mod
-          cache-dependency-path: daemon/go.sum
+          # No cache: it would take the key or the room of ci.yml's, and a weekly run can be cold.
+          cache: false
       - run: scripts/install-lint-tools.sh
         env:
           TOOLS: govulncheck
-      # New advisories land against dependencies that did not change: main and the weekly run catch them.
       - run: cd daemon && govulncheck ./...
 
   dependency-review:
