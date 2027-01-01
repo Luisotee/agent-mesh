@@ -152,6 +152,9 @@ func resumeFocus(a *v1.Agent, task string) string {
 // agy, Codex, Cursor or OpenCode one, compacts itself on its next turn when it needs to. mode is "auto" (or empty),
 // "yes" (whatever the size, any CLI that can) or "no". A switch never compacts. The caller stores the agent.
 func (d *Daemon) requestResumeCompaction(tx *store.Tx, a *v1.Agent, spec reviveSpec) error {
+	if pc := a.PendingCompaction; pc != nil && pc.Why == "resume" && pc.StartedAt != nil {
+		return nil // an earlier resume's is running: kept, so that its end is recorded and the agent is told of it
+	}
 	mode := spec.compact
 	if mode == "" {
 		mode = "auto"

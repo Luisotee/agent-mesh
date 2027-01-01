@@ -440,6 +440,7 @@ func (d *Daemon) remoteSend(ctx context.Context, c *remote.Client, link remoteRu
 					out.Message = seen
 					out.Resumed = res.Msg.Resumed
 					out.ResumeError = res.Msg.ResumeError
+					out.Note = res.Msg.Note
 					return nil
 				}
 			}
@@ -460,6 +461,7 @@ func (d *Daemon) remoteSend(ctx context.Context, c *remote.Client, link remoteRu
 			out.Message = local
 			out.Resumed = res.Msg.Resumed
 			out.ResumeError = res.Msg.ResumeError
+			out.Note = res.Msg.Note
 			return nil
 		})
 	if err != nil {

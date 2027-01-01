@@ -538,32 +538,8 @@ func (d *Daemon) replanTarget(r store.Reader, a *v1.Agent, tier, model, effort s
 // first plan. A worker already planning under the deny list, with nothing to change, takes the task as more work for its plan (one that entered planning by sending a plan, with no deny list, is reopened under it).
 func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) error {
 	cm, ce, cd := target(a)
-	back := backTier(a)
-	model, eff, planTier, err := d.replanTarget(tx.Reader, a, tier, "", effort)
+	model, eff, err := d.replanPhase(tx, a, tier, effort, false)
 	if err != nil {
-		return err
-	}
-	if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, eff, "re-planning "+a.Name, isReviewer(a)); err != nil {
-		return err
-	}
-	if (model != cm || eff != ce || !cd) && a.SessionId == "" {
-		return failedPrecondition("%s's conversation id is not known yet, so it can't be reopened into planning: "+
-			"send the task again once it has started", a.Name)
-	}
-	tier, prof, err := d.splitRoute(tx.Reader, a.Kind, planTier)
-	if err != nil {
-		return err
-	}
-	backT, backP, err := d.splitRoute(tx.Reader, a.Kind, back)
-	if err != nil {
-		return err
-	}
-	a.Tier, a.Profile, a.ExecTier, a.ExecProfile, a.Pinned = tier, prof, backT, backP, false
-	replanned(a)
-	if a.Role == v1.AgentRole_AGENT_ROLE_WORKER {
-		a.Job = "plan" // as a stopped worker's re-plan (reviveAs): its effort and limit moves are a planner's
-	}
-	if err := setPhase(tx, a, v1.AgentPhase_AGENT_PHASE_PLANNING, "re-plan"); err != nil {
 		return err
 	}
 	if model != cm || eff != ce || !cd {
@@ -572,6 +548,44 @@ func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) erro
 		}
 	}
 	return tx.PutAgent(a)
+}
+
+// replanPhase puts a worker in its plan phase again and answers the model and effort it plans on. away is for a stopped
+// one that can't be resumed now: it has no process to reopen, so the next resume, which brings it back as it was, finds
+// it a planner on that model under the edit block. Nothing is changed when it is refused. The caller stores the agent.
+func (d *Daemon) replanPhase(tx *store.Tx, a *v1.Agent, tier, effort string, away bool) (string, string, error) {
+	cm, ce, cd := target(a)
+	back := backTier(a)
+	model, eff, planTier, err := d.replanTarget(tx.Reader, a, tier, "", effort)
+	if err != nil {
+		return "", "", err
+	}
+	if !away {
+		if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, eff, "re-planning "+a.Name, isReviewer(a)); err != nil {
+			return "", "", err
+		}
+		if (model != cm || eff != ce || !cd) && a.SessionId == "" {
+			return "", "", failedPrecondition("%s's conversation id is not known yet, so it can't be reopened into planning: "+
+				"send the task again once it has started", a.Name)
+		}
+	}
+	tier, prof, err := d.splitRoute(tx.Reader, a.Kind, planTier)
+	if err != nil {
+		return "", "", err
+	}
+	backT, backP, err := d.splitRoute(tx.Reader, a.Kind, back)
+	if err != nil {
+		return "", "", err
+	}
+	a.Tier, a.Profile, a.ExecTier, a.ExecProfile, a.Pinned = tier, prof, backT, backP, false
+	replanned(a)
+	if a.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+		a.Job = "plan" // as a stopped worker's re-plan (reviveAs): its effort and limit moves are a planner's
+	}
+	if away {
+		a.Model, a.Effort, a.DenyEdits = model, eff, true
+	}
+	return model, eff, setPhase(tx, a, v1.AgentPhase_AGENT_PHASE_PLANNING, "re-plan")
 }
 
 // directStartRe is how a direct task begins (bin/mesh's DIRECT_RE, DIRECT_PREFIX): "Direct task" and then
@@ -2108,8 +2122,10 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if at, ok := d.capFreed.Load(a0.Id); ok && d.nowTime().Sub(at.(time.Time)) < capFreedFor {
 		ctx = withCapReplacing(ctx, a0.Id)
 	}
-	spec := reviveSpec{task: task != "", plan: m.Plan, tier: m.Tier, model: m.Model, effort: m.Effort, why: m.Why,
-		compact: m.Compact, focus: strings.TrimSpace(m.Focus), taskText: task, capShared: capShared(ctx)}
+	// What this call asks for beside the task, before the plan its words imply: a repeat that asks for nothing else leaves
+	// the pending resume as it is.
+	asksMore := m.Plan || m.Tier != "" || m.Model != "" || m.Effort != "" || m.Compact != "" || m.Focus != "" ||
+		m.Launch != nil || hasMCPFlag || len(services) > 0 || broughtBackBy
 	// An asker or reviewer that this task makes a worker (takeChange, or the cross-run follow-up below) is prepared as
 	// one: its worktree recreated if StopRun removed it, moved off a finished PR's branch.
 	probe := a0
@@ -2120,6 +2136,23 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			probe.ParentId = actor.Id
 		}
 	}
+	planned := ""
+	if !m.Plan {
+		if plans, words := d.resumePlans(r1, actor, probe, task); plans {
+			m = proto.CloneOf(m)
+			m.Plan = true
+			if m.Tier == "" {
+				m.Tier = impliedPlanTier(a0)
+			}
+			if words {
+				planned = plannedNote(m.Tier)
+			} else if m.Effort == "" {
+				m.Effort = a0.PendingReopen.Effort // the plan phase it is coming back to, as it was asked for
+			}
+		}
+	}
+	spec := reviveSpec{task: task != "", plan: m.Plan, tier: m.Tier, model: m.Model, effort: m.Effort, why: m.Why,
+		compact: m.Compact, focus: strings.TrimSpace(m.Focus), taskText: task, capShared: capShared(ctx)}
 	if task != "" && a0.Role != v1.AgentRole_AGENT_ROLE_ROOT {
 		pm, pe, acct, err := d.previewReviveTarget(r1, a0, spec)
 		if err != nil {
@@ -2187,10 +2220,34 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			if taskBody != "" && prep.taskNote != "" {
 				taskBody += "\n\n" + prep.taskNote
 			}
+			planNote := ""
+			if m.Plan {
+				planNote = d.replanNote(tx.Reader, a)
+				taskBody += "\n\n" + planNote
+			}
 			if prep.note != "" {
 				out.Notes = []string{prep.note}
 			}
 			out.LeftPr = prep.leftPR
+			if planned != "" {
+				out.Notes = append(out.Notes, planned)
+			}
+			// A task that waits for it unread already is not stored twice, and when it is coming back with nothing more asked
+			// for, the pending resume stands.
+			again := comingTask(tx.Reader, a, tx.Actor, task, false)
+			if again != nil || task == "" && comingBack(a) {
+				out.Notes = append(out.Notes, repeatNote(comingBack(a)))
+			}
+			if !asksMore && prep.newBranch == "" && targetRunID == a.RunId && comingBack(a) && (again != nil || task == "") {
+				out.Message, out.Reopen, out.Agent = again, a.PendingReopen, a
+				if again != nil && m.About != "" {
+					if out.AboutNote, err = taskAboutOn(tx, a, m.About, again.Body); err != nil {
+						return err
+					}
+					return tx.PutAgent(a)
+				}
+				return nil
+			}
 
 			if targetRunID == a.RunId {
 				// A change task makes an asker or reviewer the worker for it, before it is revived (takeChange).
@@ -2236,8 +2293,17 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 					a.BaseCommit = prep.newBaseCommit
 				}
 				if taskBody != "" {
-					if out.Message, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_TASK, taskBody); err != nil {
-						return err
+					if out.Message = again; again != nil {
+						if err := tellMissingTx(tx, a, again, planNote, prep.taskNote); err != nil {
+							return err
+						}
+					} else {
+						if out.Message, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_TASK, taskBody); err != nil {
+							return err
+						}
+						if err := noteComingTask(tx, a, out.Message, task, false); err != nil {
+							return err
+						}
 					}
 					if isCourier(a) {
 						// A resume-with-task is a new task stored outside SendMessage: it ends any daemon
@@ -2410,6 +2476,10 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 					d.rt.guard.release(created.Id)
 					return err
 				}
+				if err := noteComingTask(tx, created, out.Message, task, false); err != nil {
+					d.rt.guard.release(created.Id)
+					return err
+				}
 				if out.AboutNote, err = taskAboutOn(tx, created, m.About, taskBody); err != nil {
 					d.rt.guard.release(created.Id)
 					return err
@@ -2429,6 +2499,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		return nil, err
 	}
 	d.capFreed.Delete(a0.Id) // the freed place is taken: once
+	if note := d.compactsFirst(ctx, out.Agent); note != "" {
+		out.Notes = append(out.Notes, note)
+	}
 	d.deliverSoon(out.Agent.Id)
 	out.Agent = d.view(out.Agent)
 	return connect.NewResponse(out), nil

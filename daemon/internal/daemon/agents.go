@@ -283,11 +283,16 @@ func (d *Daemon) view(a *v1.Agent) *v1.Agent {
 	if down {
 		shown = v1.AgentState_AGENT_STATE_UNKNOWN // the host it runs on can't be reached: its last state may be stale
 	}
-	if shown == a.State && moved == "" && !down {
+	// Only a retired one's: an exited agent's detail says how it ended.
+	coming := a.State == v1.AgentState_AGENT_STATE_RETIRED && comingBack(a)
+	if shown == a.State && moved == "" && !down && !coming {
 		return a
 	}
 	a = proto.Clone(a).(*v1.Agent)
 	a.State = shown
+	if coming {
+		a.StateDetail = comingBackDetail(a)
+	}
 	if down {
 		a.StateDetail = "host unreachable since " + downSince.Local().Format("15:04")
 	}
@@ -1512,18 +1517,21 @@ func plainSlug(r store.Reader, repo, slug string) (string, error) {
 // impliedPlan reports whether a worker spawn whose caller did not ask for a plan phase gets one anyway: its task
 // is a change task (not `Direct task`, not read-only), which the worker card has it plan first, so it is picked
 // and runs as a planner (job `plan`, the deny list) rather than planning on a model picked to build. A named
-// model or effort covers the whole task (no plan phase); a successor's or the daemon's own spawn says its phase.
+// model or effort covers the whole task (no plan phase), unless the task's words ask for a plan (asksForPlan); a successor's or the daemon's own spawn says its phase.
 // Only an agent's spawn (a lead's) is implied planned: the caller checks that, since the user's own spawn from an
 // app or the CLI runs the task as typed.
 func impliedPlan(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest) bool {
 	task := strings.TrimSpace(m.Task)
-	if role != v1.AgentRole_AGENT_ROLE_WORKER || m.Plan || task == "" || m.Model != "" || m.Effort != "" {
+	if role != v1.AgentRole_AGENT_ROLE_WORKER || m.Plan || task == "" {
 		return false
 	}
 	if ctx.Value(successorCtxKey{}) != nil || ctx.Value(daemonPickCtxKey{}) != nil {
 		return false
 	}
-	return !isDirectTask(task) && !opensDirectBelow(task) && !isReadOnlyTask(task)
+	if isDirectTask(task) || opensDirectBelow(task) || isReadOnlyTask(task) {
+		return false
+	}
+	return asksForPlan(task) || m.Model == "" && m.Effort == ""
 }
 
 // nothingYet is whether a spawn starts in a repo with no file in it, a new project's: there is nothing to look into
@@ -1602,7 +1610,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		return nil, denied("%s may not start a %s", actor.Class, role)
 	}
 	work := spawnWork(ctx, role, m) // may make a drawings-only task a direct one, so before its plan phase is settled
-	implied := IsAgent(actor.Class) && impliedPlan(ctx, role, m) && !d.nothingYet(ctx, m)
+	implied := IsAgent(actor.Class) && impliedPlan(ctx, role, m) && (asksForPlan(m.Task) || !d.nothingYet(ctx, m))
 	if implied {
 		m.Plan = true
 	}
@@ -2004,7 +2012,9 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 			effort, effortNote = fitted, note
 		}
 	}
-	if implied {
+	if implied && asksForPlan(m.Task) {
+		effortNote = withNote(effortNote, plannedNote(m.Tier))
+	} else if implied {
 		effortNote = withNote(effortNote, "planned: the task does not start `Direct task` and the worker plans it first, so it is picked as a planner (as `--plan`); the execution tier is picked at `mesh approve`")
 	}
 	// An OpenCode Go account's key is put on the `opencode-go/…` models and on a Zen free model (`planFree`): anything
