@@ -11,7 +11,7 @@ import { MarkdownField } from '@/components/ui/markdown-field'
 import { Tip } from '@/components/ui/tooltip'
 import { VoiceButton } from '@/components/voice-button'
 import { useApp, useAppState, useHostState } from '@/context'
-import { isLead } from '@/derive'
+import { asksUser, isLead } from '@/derive'
 import { AgentPhase, AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { isMac, matches, parseChord } from '@/keys'
 import { loadDraft, saveDraft } from '@/layout'
@@ -136,6 +136,8 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
   const run = useHostState(host, (s) => (agent && isLead(agent) ? s.runs[agent.runId] : undefined))
   const replacedBy = useHostState(host, (s) => (run?.leadId ? s.agents[run.leadId] : undefined))
   const cardShown = useHostState(host, (s) => promptsFor(s.permissions, agentId).length > 0)
+  // A stopped lead that asked the user something takes the answer, which brings it back.
+  const asked = useHostState(host, (s) => s.waitingAll.some((w) => w.agentId === agentId && asksUser(w.message)))
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   // A command that ends the CLI's process asks first: the text waits here for the answer.
   const [confirming, setConfirming] = useState('')
@@ -168,7 +170,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
   const waits = agent.waits && waitWords(agent.waits)
   const why = readOnly
     ? t('This device is read-only: it can read the conversation, not type into the agent.')
-    : gone && !waits
+    : gone && !waits && !(asked && !replacedBy)
       ? replacedBy ? t('{name} leads its run now.', { name: replacedBy.name }) : t('The agent has stopped: resume it to go on where it was.')
       : ''
   /** Stores each file on the host (so an agent on another machine can read it), with a thumbnail of an image kept here. */

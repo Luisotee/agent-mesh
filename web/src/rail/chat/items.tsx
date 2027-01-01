@@ -4,7 +4,7 @@ import { fetchThumb, isImagePath, shownName, splitImages, thumbs } from '@/attac
 import { Markdown } from '@/components/markdown'
 import { RowContextMenu } from '@/components/ui/menu'
 import { useApp } from '@/context'
-import { MESSAGE_LABEL } from '@/derive'
+import { asksUser, MESSAGE_LABEL } from '@/derive'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { Message, PermissionAnswer } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
@@ -219,11 +219,11 @@ function QuietLine({ items, running, lists, agentId }: { items: Quiet[]; running
               const sent = i.message.from?.id === agentId
               const other = sent ? i.message.toId : (i.message.from?.id ?? '')
               const name = lists.views[other]?.name ?? (sent ? i.message.toName : i.message.from?.name) ?? ''
-              const Icon = sent ? ArrowUpRight : ArrowDownLeft
+              const Icon = asksUser(m) ? MessageCircleQuestionMark : sent ? ArrowUpRight : ArrowDownLeft
               return (
                 <button key={i.id} type="button" aria-expanded={expanded} onClick={() => toggle(i.id)} className={chip}>
                   <Icon aria-hidden className="size-4 shrink-0" />
-                  <span className="min-w-0 truncate"><span className="font-semibold">{sent ? t('To {name}', { name: name || t('the user') }) : name || t('The mesh')}</span> {tr(MESSAGE_LABEL[i.message.type]).toLowerCase()}</span>
+                  {asksUser(m) ? <span className="min-w-0 truncate">{t('Asked you: {ask}', { ask: m.body.replace(/\*\*|`/g, '') })}</span> : <span className="min-w-0 truncate"><span className="font-semibold">{sent ? t('To {name}', { name: name || t('the user') }) : name || t('The mesh')}</span> {tr(MESSAGE_LABEL[i.message.type]).toLowerCase()}</span>}
                   {more}
                 </button>
               )

@@ -26,6 +26,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
@@ -555,6 +556,7 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	}
 	if kind != v1.PermissionKind_PERMISSION_KIND_TOOL && !readForm(a.Kind, &p.PendingPermission, req.Msg.Input) {
 		d.log.Info("permission form not read: it stays with the person", "agent", a.Name, "tool", tool)
+		d.askedAtTerminal(ctx, a, kind)
 		return none, nil
 	}
 
@@ -618,6 +620,7 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	}
 	wait := d.permissionWait(r, forUser)
 	if wait <= 0 {
+		d.askedAtTerminal(ctx, a, kind)
 		return none, nil
 	}
 	p.ForUser = forUser
@@ -705,6 +708,9 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 		return d.decided(ctx, p, none), nil
 	}
 	d.permissionEvent(ctx, &p.PendingPermission, "ended")
+	if expired {
+		d.askedAtTerminal(ctx, a, kind)
+	}
 	if expired && p.ParentId != "" {
 		// Nobody answered for the parent: the prompt stays on the agent's screen, and now it is the user's.
 		d.announcePermissionExpired(ctx, &p.PendingPermission)
@@ -958,8 +964,30 @@ const waitingDetail = "waiting for an answer: "
 // must not clear the detail when some unrelated card is answered.
 const dialogDetail = "stopped at a dialog: "
 
-// holdInput says an agent of a CLI with no hook for it waits on a prompt (OpenCode's permission or question, agy's
-// ask_question): NEEDS_INPUT, as Claude's Notification hook does for its own. It runs in the write that lists the
+// atTerminalQuestion is the state detail of an agent whose CLI asks the user a question at its own terminal, with no card.
+const atTerminalQuestion = dialogDetail + "a question"
+
+// askedAtTerminal says an agent waits at its question's own dialog: the daemon could not draw it, holds none, or nobody
+// answered its card in time, and the hook lets the tool run. Claude's Notification hook and the read of OpenCode's screen
+// say it for those two.
+func (d *Daemon) askedAtTerminal(ctx context.Context, a *v1.Agent, kind v1.PermissionKind) {
+	if kind != v1.PermissionKind_PERMISSION_KIND_QUESTION || a.Kind == claude.Kind || a.Kind == opencode.Kind {
+		return
+	}
+	if err := d.store.Write(context.WithoutCancel(ctx), meshdActor, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAgent(a.Id)
+		if err != nil || cur.State != v1.AgentState_AGENT_STATE_WORKING && !strings.HasPrefix(cur.StateDetail, waitingDetail) {
+			return err
+		}
+		return d.applyEvents(tx, cur, []*adapterv1.AgentEvent{{Time: timestamppb.New(d.now()),
+			Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: atTerminalQuestion}}}})
+	}); err != nil {
+		d.log.Warn("saying an agent waits at a question", "agent", a.Name, "err", err)
+	}
+}
+
+// holdInput says an agent of a CLI with no hook for it waits on a prompt (OpenCode's permission or question, another
+// CLI's question): NEEDS_INPUT, as Claude's Notification hook does for its own. It runs in the write that lists the
 // prompt, so a decision (which can come only once that write commits) always finds it. Only a WORKING agent moves:
 // a turn that ended meanwhile, or an agent already needing input, stays as it is.
 func (d *Daemon) holdInput(tx *store.Tx, agentID, asks string) error {

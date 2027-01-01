@@ -200,22 +200,8 @@ export function messagesOf(messages: Record<string, Message>, agentId: string): 
     .sort(compareMessages)
 }
 
-const ONLY_YOU: Record<string, string> = {
-  hands: en('Only you can do this.'),
-  brake: en('You asked to decide this.'),
-  outward: en("Public or can't be undone."),
-  refusal: en('You may have refused this.'),
-  choice: en('Your choice.'),
-}
-
-/** Why a lead's question needs the user, and how the run goes on without the answer. Empty for one that says neither. */
-export function askedWhy(m: Message): string {
-  const out: string[] = []
-  if (m.only && ONLY_YOU[m.only]) out.push(tr(ONLY_YOU[m.only]!))
-  if (m.default) out.push(t('Without an answer: {default}', { default: m.default }))
-  if (m.meanwhile) out.push(t('Meanwhile: {meanwhile}', { meanwhile: m.meanwhile }))
-  return out.join(' ')
-}
+/** A lead's ask of the user, which its reply says in full: the chat shows a line of it, and the user answers in the composer. */
+export const asksUser = (m?: Message): boolean => m?.toId === 'user' && m.type === MessageType.QUESTION
 
 export const MESSAGE_LABEL: Record<MessageType, string> = {
   [MessageType.UNSPECIFIED]: en('Message'),

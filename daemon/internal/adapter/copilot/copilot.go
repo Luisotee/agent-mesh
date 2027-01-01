@@ -84,7 +84,7 @@ func SecretRules(env map[string]string) []string {
 }
 
 // KillRules are the `--deny-tool` rules every agent runs under: no kill by pattern (`pkill`, `killall`), which on a
-// shared host signals other sessions' processes too. Copilot fires no hooks, so a prefix rule is all it has: it
+// shared host signals other sessions' processes too. We hook only Copilot's own question (HooksJSON), so a prefix rule is all it has: it
 // misses `kill $(pgrep …)` and what `cmd.exe /c` or `powershell.exe` runs, which the protocol's rule covers (whether it matches `sudo pkill` or `/usr/bin/pkill` is not live-checked).
 // taskkill is refused whole, since a rule can't tell its /IM from its /PID: `Stop-Process -Id` is left for a PID.
 func KillRules() []string {
@@ -103,14 +103,14 @@ func New() *Adapter { return &Adapter{NewSessionID: func() string { return uuid.
 
 var _ adapter.Adapter = (*Adapter)(nil)
 
-// Describe says what the adapter is: no hooks and no startup hook (the daemon marks it idle once its first
+// Describe says what the adapter is: no hooks that report (the one it has answers its question, questions.go) and no startup hook (the daemon marks it idle once its first
 // output settles), and no session lookup (the id is its own).
 func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeRequest]) (*connect.Response[adapterv1.DescribeResponse], error) {
 	return connect.NewResponse(&adapterv1.DescribeResponse{Kind: Kind, DisplayName: "GitHub Copilot",
 		VerifiedVersions: VerifiedVersions, Capabilities: []string{"session-id", capTranscript}}), nil
 }
 
-// DecodeHook returns empty: Copilot has no hooks.
+// DecodeHook returns empty: no Copilot hook reports.
 func (a *Adapter) DecodeHook(context.Context, *connect.Request[adapterv1.DecodeHookRequest]) (*connect.Response[adapterv1.DecodeHookResponse], error) {
 	return connect.NewResponse(&adapterv1.DecodeHookResponse{}), nil
 }
@@ -205,6 +205,12 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	var files []*adapterv1.WorktreeFile
 	if adapter.Fenced(m.Role) {
 		files = readOnlyFiles(m.Cwd, m.Repo)
+	} else if len(m.HookArgv) > 0 {
+		content, err := HooksJSON(m.HookArgv)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, &adapterv1.WorktreeFile{Path: ".github/hooks/agent-mesh.json", Content: content, Mode: 0o600, GitExclude: true})
 	}
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: sid, ResumeMissing: missing, WorktreeFiles: files}), nil
 }
@@ -276,6 +282,8 @@ type Event struct {
 type eventData struct {
 	Content      string            `json:"content"`
 	ToolRequests []json.RawMessage `json:"toolRequests"`
+	ToolCallID   string            `json:"toolCallId"`
+	ToolName     string            `json:"toolName"`
 	ErrorType    string            `json:"errorType"`
 	ErrorCode    string            `json:"errorCode"`
 	StatusCode   int               `json:"statusCode"`
@@ -394,6 +402,8 @@ type Status struct {
 	// answers was typed (zero when that prompt is out of the events read). A hold set after PromptAt says nothing
 	// of the answer: the turn began before the limit did.
 	AnsweredAt, PromptAt time.Time
+	// Asking is the id of an open ask_user call: the question is with the daemon's card, or at the terminal.
+	Asking string
 }
 
 // Inspect reads the state of a session from its events. A turn ends in `assistant.turn_end`, but a model call
@@ -408,8 +418,18 @@ func Inspect(events []Event) Status {
 		switch e.Type {
 		case "user.message":
 			st.State, st.Key, st.Limit, finalAnswer, promptAt = "working", e.ID, nil, false, e.Time()
+			st.Asking = ""
 		case "assistant.turn_start":
 			st.State, st.Key, finalAnswer = "working", e.ID, false
+			st.Asking = ""
+		case "tool.execution_start":
+			if d := e.data(); d.ToolName == ToolAskUser {
+				st.Asking = d.ToolCallID
+			}
+		case "tool.execution_complete":
+			if e.data().ToolCallID == st.Asking {
+				st.Asking = ""
+			}
 		case "assistant.message":
 			d := e.data()
 			st.Limit = nil

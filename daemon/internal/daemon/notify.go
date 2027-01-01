@@ -637,16 +637,17 @@ func (d *Daemon) getAgentOrNil(id string) *v1.Agent {
 	return a
 }
 
-// sendToUser stores a message of an agent to the person (`mesh send user --type question|plan|info|notify`): in the
-// run's messages, never rung to an agent. A question or plan waits (ListWaiting) until the user answers the lead, as
-// for any lead's inbox; a notify asks nothing and never waits. Only a lead may put a question, plan or info to the
+// sendToUser stores a message of an agent to the person (`mesh send user --type question|info|notify`): in the
+// run's messages, never rung to an agent. A question waits (ListWaiting) until the user answers the lead, as
+// for any lead's inbox; a plan is in the lead's chat reply, and only the question whether to go on comes here; a notify asks nothing and never waits. Only a lead may put a question or info to the
 // user: a worker may send only a notify, directly.
 func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
 	switch req.Msg.Type {
-	case v1.MessageType_MESSAGE_TYPE_QUESTION, v1.MessageType_MESSAGE_TYPE_PLAN, v1.MessageType_MESSAGE_TYPE_INFO,
-		v1.MessageType_MESSAGE_TYPE_NOTIFY:
+	case v1.MessageType_MESSAGE_TYPE_QUESTION, v1.MessageType_MESSAGE_TYPE_INFO, v1.MessageType_MESSAGE_TYPE_NOTIFY:
+	case v1.MessageType_MESSAGE_TYPE_PLAN:
+		return nil, invalid("write the plan in your chat reply, which is what the user reads, then ask for their go in a sentence: `mesh send user --type question --only brake --meanwhile \"<what goes on while this waits>\" --body \"<the ask>\"`")
 	default:
-		return nil, invalid("a message to the user is a question, a plan, an info or a notify")
+		return nil, invalid("a message to the user is a question, an info or a notify")
 	}
 	if strings.TrimSpace(req.Msg.Body) == "" {
 		return nil, invalid("a message to the user needs a body")
@@ -671,7 +672,7 @@ func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMes
 			return err
 		}
 		if self.Role != v1.AgentRole_AGENT_ROLE_ROOT && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_NOTIFY {
-			return connect.NewError(connect.CodePermissionDenied, errors.New("only a run's lead sends a question, plan or info to the user; a worker may send a notify: send to your parent, and it decides what the user sees"))
+			return connect.NewError(connect.CodePermissionDenied, errors.New("only a run's lead sends a question or info to the user; a worker may send a notify: send to your parent, and it decides what the user sees"))
 		}
 		msg := &v1.Message{Id: ids.New("m", 10), RunId: t.Actor.RunId, From: t.Actor, ToId: userRecipient, ToName: userRecipient,
 			Type: req.Msg.Type, Body: req.Msg.Body, CreatedAt: tsOf(t.Now()), DeliveredAt: tsOf(t.Now()),

@@ -69,23 +69,14 @@ fun preview(body: String): String {
 
 fun isLong(body: String) = body.length > PREVIEW_CHARS || body.count { it == '\n' } >= PREVIEW_LINES
 
-/** Why a lead's question needs the user, and how the run goes on without the answer; null for one that says neither. */
-fun askedWhy(m: Message): String? {
-    val only = when (m.only) {
-        "hands" -> t("Only you can do this.")
-        "brake" -> t("You asked to decide this.")
-        "outward" -> t("Public or can't be undone.")
-        "refusal" -> t("You may have refused this.")
-        "choice" -> t("Your choice.")
-        else -> null
-    }
-    return listOfNotNull(only, m.default.ifEmpty { null }?.let { t("Without an answer: {answer}", "answer" to it) }, m.meanwhile.ifEmpty { null }?.let { t("Meanwhile: {what}", "what" to it) })
-        .joinToString(" ").ifEmpty { null }
-}
+/** A lead's ask of the user: the chat shows a line of it, and the user answers in the composer. */
+fun asksUser(m: Message): Boolean = m.toId == "user" && m.type == MessageType.MESSAGE_TYPE_QUESTION
 
 /** "Sent App window a task", "Windows check sent a plan": a message between agents, in words. */
 fun messageWords(m: Message, viewing: String, name: (id: String, name: String) -> String): String {
     val mine = m.from.id == viewing
+    // A lead's ask of the user, which its reply says in full.
+    if (mine && asksUser(m)) return t("Asked you: {ask}", "ask" to m.body.trim().replace("**", "").replace("`", ""))
     val who = if (mine) name(m.toId, m.toName) else name(m.from.id, m.from.name)
     // A device is the user's own: its name ("local") says nothing to them.
     if (!mine && m.from.class_ == ActorClass.ACTOR_CLASS_DEVICE) return when (m.type) {
@@ -137,7 +128,6 @@ fun MessageCard(runtime: HostRuntime, m: Message, viewing: String, open: Boolean
         AskShell(from, if (m.type == MessageType.MESSAGE_TYPE_PLAN) t("{who} has a plan", "who" to who) else t("{who} asks", "who" to who), "message") {
             MarkdownText(if (long && !expanded) preview(m.body) else m.body)
             if (long) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) t("Show less") else t("Show all")) }
-            askedWhy(m)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (canAnswer) AnswerForm(runtime, m)
         }
         return

@@ -461,6 +461,8 @@ impl Shell {
         let rail = Rail::of(cx);
         let id = &item.agent.id;
         let card = match &item.what {
+            // What a lead wrote to the user is in its reply, and answered in the box below: no card says it again.
+            Ask::Plan(Some(m)) | Ask::Question(Some(m)) if m.to_id == "user" => return None,
             Ask::Plan(Some(m)) | Ask::Question(Some(m)) => {
                 let plan = matches!(item.what, Ask::Plan(_));
                 let input = self.card_input((m.id.clone(), "reply".into()), if plan { t!("What should change?") } else { t!("Your answer") }, "", |_, _| {}, window, cx);
@@ -497,7 +499,6 @@ impl Shell {
                 let body = if plan { m.body.clone() } else { agent_mesh_client::words::named(self.state(), &m.body) };
                 need_card(if plan { t!("Plan to approve") } else { t!("Question for you") }, &rail)
                     .child(div().text_size(px(15.)).child(parts::markdown(SharedString::from(format!("wait-{}", m.id)), body)))
-                    .children(agent_mesh_client::words::asked_why(m).map(|why| div().text_size(px(13.5)).text_color(rail.muted).child(why)))
                     .child(Input::new(&input))
                     .children(build)
                     .child(h_flex().gap(px(8.)).children(approve).child(send))

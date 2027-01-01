@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -315,7 +316,7 @@ func (d *Daemon) leadAsked(ctx context.Context, r store.Reader, run *v1.Run, lea
 		if m.RunId != run.Id || m.From.GetId() != lead.Id || age < after || age > askedMaxAge {
 			continue
 		}
-		if m.Type != v1.MessageType_MESSAGE_TYPE_QUESTION && (m.Type != v1.MessageType_MESSAGE_TYPE_PLAN || d.proposeFirst(r)) {
+		if m.Type != v1.MessageType_MESSAGE_TYPE_QUESTION {
 			continue
 		}
 		head := alertHead("asked", m.Id)
@@ -477,8 +478,12 @@ func (d *Daemon) tellLeadOnce(ctx context.Context, run *v1.Run, lead *v1.Agent, 
 
 // ── what a lead may ask the user ──
 
-// checkAskUser refuses a lead's question to the user that names no reason only they can answer it, or a refusal the
-// daemon's record shows nobody made. A notify needs none, so a lead can always reach the user.
+// maxAskUser is the longest question to the user, in characters: it is the line of their notification, which cuts there
+// (notice.Brief), and of the chat. What they read and answer is the lead's reply.
+const maxAskUser = 200
+
+// checkAskUser refuses a lead's question to the user that is longer than a notification, names no reason only they can
+// answer it, or a refusal the daemon's record shows nobody made. A notify needs none, so a lead can always reach the user.
 func (d *Daemon) checkAskUser(ctx context.Context, m *v1.SendMessageRequest) error {
 	m.Only, m.Default, m.Meanwhile = strings.ToLower(strings.TrimSpace(m.Only)), strings.TrimSpace(m.Default), strings.TrimSpace(m.Meanwhile)
 	if m.Type != v1.MessageType_MESSAGE_TYPE_QUESTION {
@@ -486,6 +491,9 @@ func (d *Daemon) checkAskUser(ctx context.Context, m *v1.SendMessageRequest) err
 			return invalid("--only, --default and --meanwhile go with a question to the user (--type question)")
 		}
 		return nil
+	}
+	if n := utf8.RuneCountInString(strings.TrimSpace(m.Body)); n > maxAskUser {
+		return invalid("this is only the line for their phone: it has %d characters, %d at most. Write the whole thing in your chat reply, which is what they read, and send the ask here in a sentence", n, maxAskUser)
 	}
 	if m.Default != "" && m.Only != "" && m.Only != onlyChoice {
 		return invalid("--default goes with --only choice alone: what is refused, held, irreversible or needs their hands is never done because they didn't answer")

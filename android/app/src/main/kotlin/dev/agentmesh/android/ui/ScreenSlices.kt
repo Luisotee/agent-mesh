@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.ui.messages.asksUser
 import dev.agentmesh.gen.agentmesh.v1.PermissionAnswer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -47,6 +48,8 @@ data class ChatScreenState(
     val messages: List<Message>,
     val messagesFailed: Boolean,
     val waitingOn: Set<String>,
+    /** A lead has a question to the user open: its reply says it, and the composer answers it. */
+    val asksUser: Boolean,
     val prompts: List<PendingPermission>,
     val loaded: Boolean,
     val queued: List<QueuedPrompt>,
@@ -64,12 +67,14 @@ data class ChatScreenState(
 fun HostState.chatScreenState(agentId: String): ChatScreenState {
     val agent = agents[agentId]?.forScreen()
     val runId = agent?.runId.orEmpty()
+    val open = waitingAllFor(this).filter { it.agent.id == agentId }.mapNotNull { it.message }
     return ChatScreenState(
         agent = agent,
         connected = conn is ConnState.Ready,
         messages = messagesOf(messages, agentId),
         messagesFailed = runId in messagesFailed,
-        waitingOn = waitingAllFor(this).filter { it.agent.id == agentId }.mapNotNull { it.message?.id }.toSet(),
+        waitingOn = open.filter { it.toId != "user" }.map { it.id }.toSet(),
+        asksUser = open.any(::asksUser),
         prompts = promptsFor(permissions, agentId),
         loaded = runId in messagesLoaded,
         queued = prompts[agentId].orEmpty(),

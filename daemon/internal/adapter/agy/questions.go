@@ -2,7 +2,6 @@ package agy
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -61,15 +60,4 @@ func ParseQuestions(args []byte) []*agentmeshv1.PromptQuestion {
 		out = append(out, pq)
 	}
 	return out
-}
-
-// AnswerReason is the reason the AskQuestion hook denies the tool call with when the user answered: agy's model reads
-// it as the tool's result: each question, in order, with its answer.
-func AnswerReason(questions []*agentmeshv1.PromptQuestion, answers map[string]string) string {
-	var b strings.Builder
-	b.WriteString("The user answered your question(s) (do not call ask_question again):")
-	for _, q := range questions {
-		fmt.Fprintf(&b, "\n- %s → %s", q.Question, answers[q.Question])
-	}
-	return b.String()
 }

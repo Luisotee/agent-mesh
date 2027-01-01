@@ -651,7 +651,7 @@ func (d *Daemon) adoptedGone(ctx context.Context, a *v1.Agent) {
 // (there is no box to queue for): a frame the socket refuses is an error, while one it takes is the prompt.
 func (d *Daemon) promptAdopted(ctx context.Context, a *v1.Agent, text string, meta *v1.RequestMeta) (*connect.Response[v1.PromptAgentResponse], error) {
 	if a.Kind == agy.Kind {
-		return nil, failedPrecondition("%s is your own Antigravity (agy) session: chat prompts are not sent over `agy agentapi` (it delivers as a system message); type in its terminal instead", a.Name)
+		return nil, takesNoPrompt(a, "%s is your own Antigravity (agy) session: chat prompts are not sent over `agy agentapi` (it delivers as a system message); type in its terminal instead", a.Name)
 	}
 	env := d.agentEnv(a, "")
 	ad, err := d.rt.adapters.Get(a.Kind)
@@ -669,7 +669,7 @@ func (d *Daemon) promptAdopted(ctx context.Context, a *v1.Agent, text string, me
 		if reason == "" {
 			reason = adoptedReason(a)
 		}
-		return nil, failedPrecondition("%s did not take the prompt: %s", a.Name, reason)
+		return nil, takesNoPrompt(a, "%s did not take the prompt: %s", a.Name, reason)
 	}
 	d.notePromptTyped(a.Id, d.now())
 	d.noteUserWrote(ctx, auth.ActorFrom(ctx), a.Id)

@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::lang;
 use crate::lists::{Exit, Stage, exit_of, is_alive, is_lead, is_standby_planner};
-use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, Message, StartWait, StartWaitKind};
+use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, StartWait, StartWaitKind};
 use crate::state::HostState;
 use crate::{en, t, tn};
 
@@ -67,23 +67,6 @@ pub fn short_name(a: &Agent) -> String {
 pub fn title_of(s: &HostState, a: &Agent) -> String {
     let run = s.runs.get(&a.run_id).filter(|r| a.title.is_empty() && a.role() == AgentRole::Root && !r.title.is_empty());
     run.map_or_else(|| short_name(a), |r| r.title.clone())
-}
-
-/// Why a lead's question needs the user, and how the run goes on without the answer; none for one that says neither.
-pub fn asked_why(m: &Message) -> Option<String> {
-    let only = match m.only.as_str() {
-        "hands" => t!("Only you can do this."),
-        "brake" => t!("You asked to decide this."),
-        "outward" => t!("Public or can't be undone."),
-        "refusal" => t!("You may have refused this."),
-        "choice" => t!("Your choice."),
-        _ => "",
-    };
-    let default = (!m.default.is_empty()).then(|| t!("Without an answer: {text}", text = m.default));
-    let meanwhile = (!m.meanwhile.is_empty()).then(|| t!("Meanwhile: {text}", text = m.meanwhile));
-    let parts = [Some(only.to_owned()), default, meanwhile];
-    let why = parts.into_iter().flatten().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ");
-    (!why.is_empty()).then_some(why)
 }
 
 /// A text of the mesh with what each agent is called where it has the agent's id or name.

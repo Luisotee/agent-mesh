@@ -80,7 +80,14 @@ func HooksJSON(hookArgv []string) ([]byte, error) {
 		if ev.matcher != "" {
 			group["matcher"] = ev.matcher
 		}
-		hooks[ev.name] = []any{group}
+		groups := []any{group}
+		if ev.name == "PreToolUse" {
+			// Codex's own question to the user, held for an answer (ToolQuestion); the group above reports the call.
+			ask := adapter.CommandLine(append(append([]string{}, hookArgv...), "--own", "AskQuestion")...)
+			groups = append(groups, map[string]any{"matcher": ".*" + ToolQuestion + "$",
+				"hooks": []map[string]any{{"type": "command", "command": ask, "timeout": PermissionTimeout}}})
+		}
+		hooks[ev.name] = groups
 	}
 	b, err := json.MarshalIndent(map[string]any{"hooks": hooks}, "", "  ")
 	if err != nil {
@@ -88,6 +95,11 @@ func HooksJSON(hookArgv []string) ([]byte, error) {
 	}
 	return append(b, '\n'), nil
 }
+
+// ToolQuestion is Codex's tool for asking the person at its terminal a question (off by Codex's own default outside its
+// plan mode: `features.default_mode_request_user_input`). It runs the PreToolUse hooks as any function tool, and a hook
+// that refuses it hands the model its reason (codex-rs/core/src/tools/registry.rs; not seen live).
+const ToolQuestion = "request_user_input"
 
 // Adapter is the Codex CLI adapter.
 type Adapter struct {

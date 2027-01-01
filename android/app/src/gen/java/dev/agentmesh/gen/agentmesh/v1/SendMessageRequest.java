@@ -83,8 +83,8 @@ public  final class SendMessageRequest extends
   private java.lang.String to_;
   /**
    * <pre>
-   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
-   * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, info or
+   * notify, stored in the run and never delivered to an agent; a question waits for the user's answer, a
    * notify asks nothing. A worker may send only a notify to `user`).
    * </pre>
    *
@@ -97,8 +97,8 @@ public  final class SendMessageRequest extends
   }
   /**
    * <pre>
-   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
-   * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, info or
+   * notify, stored in the run and never delivered to an agent; a question waits for the user's answer, a
    * notify asks nothing. A worker may send only a notify to `user`).
    * </pre>
    *
@@ -112,8 +112,8 @@ public  final class SendMessageRequest extends
   }
   /**
    * <pre>
-   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
-   * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, info or
+   * notify, stored in the run and never delivered to an agent; a question waits for the user's answer, a
    * notify asks nothing. A worker may send only a notify to `user`).
    * </pre>
    *
@@ -128,8 +128,8 @@ public  final class SendMessageRequest extends
   }
   /**
    * <pre>
-   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
-   * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, info or
+   * notify, stored in the run and never delivered to an agent; a question waits for the user's answer, a
    * notify asks nothing. A worker may send only a notify to `user`).
    * </pre>
    *
@@ -141,8 +141,8 @@ public  final class SendMessageRequest extends
   }
   /**
    * <pre>
-   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
-   * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, info or
+   * notify, stored in the run and never delivered to an agent; a question waits for the user's answer, a
    * notify asks nothing. A worker may send only a notify to `user`).
    * </pre>
    *
@@ -1493,8 +1493,8 @@ public  final class SendMessageRequest extends
 
     /**
      * <pre>
-     * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
-     * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+     * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, info or
+     * notify, stored in the run and never delivered to an agent; a question waits for the user's answer, a
      * notify asks nothing. A worker may send only a notify to `user`).
      * </pre>
      *
@@ -1507,8 +1507,8 @@ public  final class SendMessageRequest extends
     }
     /**
      * <pre>
-     * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
-     * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+     * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, info or
+     * notify, stored in the run and never delivered to an agent; a question waits for the user's answer, a
      * notify asks nothing. A worker may send only a notify to `user`).
      * </pre>
      *
@@ -1522,8 +1522,8 @@ public  final class SendMessageRequest extends
     }
     /**
      * <pre>
-     * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
-     * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+     * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, info or
+     * notify, stored in the run and never delivered to an agent; a question waits for the user's answer, a
      * notify asks nothing. A worker may send only a notify to `user`).
      * </pre>
      *
@@ -1539,8 +1539,8 @@ public  final class SendMessageRequest extends
     }
     /**
      * <pre>
-     * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
-     * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+     * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, info or
+     * notify, stored in the run and never delivered to an agent; a question waits for the user's answer, a
      * notify asks nothing. A worker may send only a notify to `user`).
      * </pre>
      *
@@ -1554,8 +1554,8 @@ public  final class SendMessageRequest extends
     }
     /**
      * <pre>
-     * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
-     * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+     * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, info or
+     * notify, stored in the run and never delivered to an agent; a question waits for the user's answer, a
      * notify asks nothing. A worker may send only a notify to `user`).
      * </pre>
      *
