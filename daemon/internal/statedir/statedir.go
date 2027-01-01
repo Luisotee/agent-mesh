@@ -6,9 +6,32 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"time"
 )
+
+// InstalledName is the folder of the installed daemon's state, in $XDG_STATE_HOME (else ~/.local/state).
+const InstalledName = "agent-mesh-daemon"
+
+// Installed is where the installed daemon keeps its state ("" when the environment doesn't say): see cli.InstalledState.
+func Installed(getenv func(string) string) string {
+	if runtime.GOOS == "windows" {
+		if base := getenv("LOCALAPPDATA"); base != "" {
+			return filepath.Join(base, "agent-mesh", "state")
+		}
+		return ""
+	}
+	base := getenv("XDG_STATE_HOME")
+	if base == "" {
+		home := getenv("HOME")
+		if home == "" {
+			return ""
+		}
+		base = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(base, InstalledName)
+}
 
 // Paths of the files in a state dir.
 type Paths struct{ Dir string }
