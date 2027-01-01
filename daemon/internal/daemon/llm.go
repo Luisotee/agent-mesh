@@ -430,6 +430,18 @@ func (d *Daemon) oneShotQuota(r store.Reader, c *llmCall, kind, model, effort st
 	return ""
 }
 
+// heldPastCall says the model's hold on its default login ends only after the call's own time is up: waiting for it can
+// only use that time up, so a patient call fails at once and its caller can go on to another model.
+func (d *Daemon) heldPastCall(ctx context.Context, r store.Reader, kind, model string) bool {
+	end, ok := ctx.Deadline()
+	if !ok {
+		return false
+	}
+	now := d.now()
+	until, _, err := d.modelHoldFor(r, kind, "", model, now)
+	return err == nil && until.Sub(now) > time.Until(end)
+}
+
 // llmCandidates are the models a call may try now, in rank order, and why each other one was passed over; waitable
 // says one of those may come back on its own (a held model, a busy or sleeping engine), so a patient call may wait.
 func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) (cands []llmCandidate, why []string, waitable bool) {
@@ -451,7 +463,7 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, d.localWaitable(c.model)
 		}
 		if why := d.oneShotQuota(r, c, c.kind, c.model, eff); why != "" {
-			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, true
+			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, !d.heldPastCall(ctx, r, c.kind, c.model)
 		}
 		return []llmCandidate{{kind: c.kind, model: c.model, effort: eff, label: routePickName(c.kind, c.model)}}, nil, false
 	}
@@ -534,7 +546,7 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 		}
 		if reason := d.oneShotQuota(r, c, cand.CLI, cand.ID, eff); reason != "" {
 			why = append(why, name+": "+reason)
-			waitable = true
+			waitable = waitable || !d.heldPastCall(ctx, r, cand.CLI, cand.ID)
 			if until := d.modelHeldOnAll(r, cand.CLI, cand.ID, now); patientCut && (cand.Free || cand.Local) && !until.IsZero() && until.Sub(now) <= maxWait {
 				waitAbove = true
 			}

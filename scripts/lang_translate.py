@@ -83,6 +83,9 @@ def llm(pick: str, system: str, prompt: str, schema: dict, timeout: int = 900) -
     """One `mesh llm` call: the answer and the family of the model that gave it."""
     cmd = ["mesh", "llm", *shlex.split(pick), "--job", "understand", "--label", "lang:translate", "--format", "json",
            "--timeout-seconds", str(max(1, timeout)), "--system", system, "--schema", json.dumps(schema), "--prompt", "@-"]
+    if "local/" not in pick:
+        # Only a local engine is worth waiting for: a model at its limit is passed over for the next one at once.
+        cmd += ["--pace", "normal"]
     run = subprocess.run(cmd, input=prompt, capture_output=True, text=True, check=False)
     if run.returncode:
         raise CallFailed(f"lang.py: the call failed ({pick}): {run.stderr.strip()[-600:]}")
