@@ -192,10 +192,23 @@ func wordTx(tx *store.Tx, agentID string, at time.Time) error {
 	return personWordTx(tx, agentID, at)
 }
 
+// noteRunWord moves only a run's order (runWordTx), for a person's device: a typed permission-card answer is the
+// user's word to the lead for ordering, but it lifts no refusal and changes no rights (permission.go).
+func (d *Daemon) noteRunWord(ctx context.Context, by *v1.Actor, agentID string) {
+	if !isUser(d.store.Read(ctx), by) {
+		return
+	}
+	if err := d.store.Write(context.WithoutCancel(ctx), nil, "", func(tx *store.Tx) error {
+		return runWordTx(tx, agentID, d.now())
+	}); err != nil {
+		d.log.Warn("noting a person's word for the run order", "agent", agentID, "err", err)
+	}
+}
+
 // runWordTx moves a run's `user_wrote_at` to at when the user wrote to its lead, and tells the apps. Writing to
-// anyone else in the run does not move it: the order is by when the user last wrote to the lead. The word also
-// ends the run's unattended/by-agent state (leadstart.go: the user has written to its lead now, not only once the
-// words are typed or read), so the apps and the rights gates agree on when that changed.
+// anyone else in the run does not move it: the order is by when the user last wrote to the lead. It changes
+// nothing else: `unattended`/`by_agent` are rights, ended only by userWroteTx when the words reach the lead
+// (leadstart.go), never here — not at queue or send time, and not by the fill at start.
 func runWordTx(tx *store.Tx, agentID string, at time.Time) error {
 	a, err := tx.GetAgent(agentID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -214,18 +227,14 @@ func runWordTx(tx *store.Tx, agentID string, at time.Time) error {
 	if err != nil {
 		return err
 	}
-	advance := run.UserWroteAt == nil || at.UnixMilli() > run.UserWroteAt.AsTime().UnixMilli()
-	if !advance && !run.Unattended && !run.ByAgent {
+	if run.UserWroteAt != nil && at.UnixMilli() <= run.UserWroteAt.AsTime().UnixMilli() {
 		return nil
 	}
-	if advance {
-		if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: agentID, Payload: &v1.Event_RunUserWrote{
-			RunUserWrote: &v1.RunUserWrote{At: timestamppb.New(at)}}}); err != nil {
-			return err
-		}
-		run.UserWroteAt = timestamppb.New(at)
+	if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: agentID, Payload: &v1.Event_RunUserWrote{
+		RunUserWrote: &v1.RunUserWrote{At: timestamppb.New(at)}}}); err != nil {
+		return err
 	}
-	run.Unattended, run.ByAgent = false, false
+	run.UserWroteAt = timestamppb.New(at)
 	return tx.UpdateRun(run)
 }
 

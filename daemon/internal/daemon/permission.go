@@ -881,10 +881,11 @@ func (d *Daemon) DecidePermission(ctx context.Context, req *connect.Request[v1.D
 	for _, ans := range m.Answers {
 		d.keepSent(ctx, actor, p.AgentId, ans.Other)
 	}
-	// Words the user wrote themselves to answer (a card's text or "other" answer) are their word to the agent, as a
-	// prompt or message is: they move its run's order too. A bare tap is an act (notePerson), not a word.
+	// Words the user wrote themselves to answer (a card's text or "other" answer) move its run's order, as a prompt
+	// or message does — and only that: answering one card lifts no refusal and grants no rights. A bare tap is an
+	// act (notePerson), not a word.
 	if wroteText(m) {
-		d.noteWord(ctx, actor, p.AgentId)
+		d.noteRunWord(ctx, actor, p.AgentId)
 	}
 	if decision == "deny" {
 		d.noteRefused(ctx, actor, p.AgentId, strings.TrimSpace(p.Tool+" "+firstLineOf(p.Summary, 160)))

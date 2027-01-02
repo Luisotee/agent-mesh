@@ -819,14 +819,16 @@ impl Shell {
     }
 
     /// The leads by when the user last wrote to them, newest first, for where a project opens and where a delete
-    /// leaves off: a run nobody asked for (`unattended`) goes last while another lead is here.
+    /// leaves off: a run nobody asked for goes last while another lead is here — but only until the user has
+    /// written to it (`user_wrote_at` set), whatever its `unattended` rights still are.
     pub(crate) fn latest<'a>(&self, leads: &[&'a Lead]) -> Vec<&'a Lead> {
-        let attended = leads.iter().any(|l| !l.run.unattended);
+        let last = |l: &Lead| l.run.unattended && l.run.user_wrote_at.is_none();
+        let attended = leads.iter().any(|l| !last(l));
         let with_agent = leads.iter().any(|l| l.agent.is_some());
         let mut out = leads.to_vec();
         out.sort_by(|a, b| {
-            u8::from(attended && a.run.unattended)
-                .cmp(&u8::from(attended && b.run.unattended))
+            u8::from(attended && last(a))
+                .cmp(&u8::from(attended && last(b)))
                 .then_with(|| u8::from(with_agent && a.agent.is_none()).cmp(&u8::from(with_agent && b.agent.is_none())))
                 .then_with(|| b.wrote.cmp(&a.wrote))
                 .then_with(|| b.created.cmp(&a.created))

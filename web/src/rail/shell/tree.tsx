@@ -21,10 +21,12 @@ import { t, tn, tr } from '@/lang'
 export const ranked = (at: HostLists, p: Project): Lead[] => [...p.leads].sort((a, b) => Number(rank(a, at.lists.views[a.agent?.id ?? '']) !== 0) - Number(rank(b, at.lists.views[b.agent?.id ?? '']) !== 0) || b.wrote - a.wrote || b.created - a.created)
 
 /** A project's leads by when the user last wrote to them, newest first, for where it opens: a run nobody asked
- * for (`unattended`) goes last while another lead is here. */
+ * for goes last while another lead is here — but only until the user has written to it (`userWroteAt` set),
+ * whatever its `unattended` rights still are. */
 export const latest = (p: Project): Lead[] => {
-  const attended = p.leads.some((l) => !l.run.unattended)
-  return [...p.leads].sort((a, b) => Number(attended && a.run.unattended) - Number(attended && b.run.unattended) || b.wrote - a.wrote || b.created - a.created)
+  const last = (l: Lead) => l.run.unattended && !l.run.userWroteAt
+  const attended = p.leads.some((l) => !last(l))
+  return [...p.leads].sort((a, b) => Number(attended && last(a)) - Number(attended && last(b)) || b.wrote - a.wrote || b.created - a.created)
 }
 
 /**
