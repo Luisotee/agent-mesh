@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -105,8 +106,20 @@ func (d *Daemon) EnterPlan(ctx context.Context, req *connect.Request[v1.EnterPla
 			if plansUnderList(a) {
 				return failedPrecondition("%s is already planning under the deny list", a.Name)
 			}
-			if _, _, perr := d.replanPhase(tx, a, tier, "", true); perr != nil {
+			if !stopped(a) { // resumed since the snapshot above: the live path below is the one that fits it now
+				return failedPrecondition("%s started again while its plan entry was being stored: call `mesh plan` again", a.Name)
+			}
+			model, eff, perr := d.replanPhase(tx, a, tier, "", true)
+			if perr != nil {
 				return perr
+			}
+			if a.PendingReopen != nil {
+				// A resume already on its way would relaunch on the stale direct pick (`target` reads the
+				// pending reopen first): rewrite it as the planning reopen, its account and reason kept.
+				p := a.PendingReopen
+				if _, perr := requestReopenOn(tx, a, model, eff, true, p.Why, p.Reason, p.Account); perr != nil {
+					return perr
+				}
 			}
 			if perr := tx.PutAgent(a); perr != nil {
 				return perr
@@ -216,7 +229,10 @@ func enterPlanNote(a *v1.Agent, m *v1.EnterPlanRequest, model string) string {
 // (nothing committed past it for a successor to lose), no helpers are running, and no pin of its own (an
 // account, launch flags or a profile) would not carry. ok is false for every other case.
 func (d *Daemon) planHandOverCLI(ctx context.Context, a *v1.Agent, tier string) (string, bool) {
-	if a.Worktree == "" || a.BaseCommit == "" || a.AccountPinned || a.Profile != "" || a.ExecProfile != "" || launchPins(a.LaunchArgs) {
+	// An executor of an approved plan stays in its own conversation (case A): handing it over here would
+	// orphan its planner, whose ExecutorId points at the retired executor with no link to the successor.
+	// A worker on a hand-named model or effort (pinned) likewise stays where it was put.
+	if a.Worktree == "" || a.BaseCommit == "" || a.AccountPinned || a.Pinned || a.PlannerId != "" || a.Profile != "" || a.ExecProfile != "" || launchPins(a.LaunchArgs) {
 		return "", false
 	}
 	files, head, err := worktreeState(ctx, a.Worktree)
@@ -303,6 +319,7 @@ func (d *Daemon) enterPlanHandOver(ctx context.Context, actor *v1.Actor, pred *v
 	mu.Lock()
 	defer mu.Unlock()
 	out := &v1.EnterPlanResponse{}
+	var toldParent string
 	err = d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
 		p, gerr := tx.GetAgent(pred.Id)
 		if gerr != nil {
@@ -311,6 +328,24 @@ func (d *Daemon) enterPlanHandOver(ctx context.Context, actor *v1.Actor, pred *v
 		e, gerr := tx.GetAgent(succ.Id)
 		if gerr != nil {
 			return gerr
+		}
+		// The spawn took time, and a second `mesh plan` for the same worker may have raced it: everything
+		// the hand-over was allowed on is rechecked in this write, so exactly one successor links (the
+		// other's write finds the worker retired or planning and aborts, retiring its successor below).
+		switch {
+		case stopped(p):
+			return failedPrecondition("%s stopped while its planner was starting: not handed over; call `mesh plan` again on the agent that has its work now", p.Name)
+		case plansUnderList(p):
+			return failedPrecondition("%s already entered planning while its planner was starting: not handed over twice", p.Name)
+		}
+		if hs, herr := helpersOf(tx.Reader, p); herr != nil {
+			return herr
+		} else if len(hs) > 0 {
+			names := make([]string, 0, len(hs))
+			for _, h := range hs {
+				names = append(names, h.Name)
+			}
+			return failedPrecondition("%s started %s while its planner was starting: not handed over; let them finish, then call `mesh plan` again", p.Name, strings.Join(names, ", "))
 		}
 		if files, head, werr := worktreeState(ctx, pred.Worktree); werr != nil {
 			return werr
@@ -344,6 +379,25 @@ func (d *Daemon) enterPlanHandOver(ctx context.Context, actor *v1.Actor, pred *v
 				return err
 			}
 		}
+		// Its parent is told in the same write (case A tells it a `wait`): the successor's name, and that
+		// mail held for the predecessor — unread in its inbox, a task held `--after` on its task — is not
+		// carried to the successor and needs re-sending there.
+		pid := parentID
+		if pid == "" {
+			pid = p.ParentId
+		}
+		if pid != "" {
+			if parent, perr := tx.GetAgent(pid); perr == nil && parent != nil {
+				line := fmt.Sprintf("%s entered planning by `mesh plan`: %s (%s) plans its work now, and %s is retired. Unread mail to %s stays in its inbox, and a task held on %s needs re-sending to %s.",
+					p.Name, e.Name, routePickName(e.Kind, orDefaultModel(e.Model)), p.Name, p.Name, p.Name, e.Name)
+				if _, terr := tellTx(tx, parent, line); terr != nil {
+					return terr
+				}
+				toldParent = pid
+			} else if perr != nil && !errors.Is(perr, store.ErrNotFound) {
+				return perr
+			}
+		}
 		if _, err := d.retireTx(tx, p, "entered planning by `mesh plan` on "+e.Name+" ("+e.Kind+")"); err != nil {
 			return err
 		}
@@ -365,12 +419,22 @@ func (d *Daemon) enterPlanHandOver(ctx context.Context, actor *v1.Actor, pred *v
 		_ = d.finishRetire(ctx, succ.Id)
 		return nil, err
 	}
-	// The predecessor's own `mesh plan` call is still in flight on its terminal: stop its process only after
-	// this answer returns, in the background, or the stop would kill the call that asked for it.
+	if toldParent != "" {
+		d.deliverSoon(toldParent)
+	}
+	// The predecessor's own `mesh plan` call is still in flight on its terminal, and this answer has yet to
+	// be written back to it: stop its process in the background a moment later (the write takes well under a
+	// second once this handler returns), or the stop would kill the call that asked for it before it reads
+	// its answer. A root or device that named the worker is unaffected either way.
 	predID := pred.Id
 	if !d.goBG(func() {
 		bctx, cancel := d.stopCtx()
 		defer cancel()
+		select {
+		case <-bctx.Done():
+			return
+		case <-time.After(2 * time.Second):
+		}
 		_ = d.finishRetire(bctx, predID)
 	}) {
 		_ = d.finishRetire(ctx, pred.Id) // the daemon is closing: stop it here rather than leak the process
