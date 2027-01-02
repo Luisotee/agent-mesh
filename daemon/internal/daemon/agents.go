@@ -2376,7 +2376,9 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		job, question := "worker", ""
 		switch role {
 		case v1.AgentRole_AGENT_ROLE_ASKER:
-			job, question = askerRoleAt(m.AskerRole, tierForPick), ""
+			// Job "asker" with the raw question: routePick derives the role from question + tier,
+			// so an explicit lookup at a tier above `light` compares with a lookup default, not understand.
+			job, question = "asker", m.AskerRole
 		case v1.AgentRole_AGENT_ROLE_REVIEWER:
 			job = "reviewer"
 		case v1.AgentRole_AGENT_ROLE_RESEARCHER:
