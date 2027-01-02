@@ -86,10 +86,12 @@ jobs:
         run: |
           sed -n '/patsub_replacement/p;/^xml_escape()/,/^}/p;/^launchd_render()/,/^}/p' install.sh > "$RUNNER_TEMP/install-fns.sh"
           cat "$RUNNER_TEMP/install-fns.sh"
-          if [ ! -x /opt/homebrew/bin/bash ] && [ ! -x /usr/local/bin/bash ]; then
+          if [ "$(uname -m)" = arm64 ] && [ ! -x /opt/homebrew/bin/bash ]; then
             echo "no modern bash on this runner yet: brew install bash (for the 5.x half of this test)"
             brew install bash || echo "note: brew install bash failed; only /bin/bash is tested here"
           fi
+          # Intel: Homebrew no longer bottles bash (it builds from source for ~12 min); the 5.x half is
+          # covered on the arm64 runner and on Linux bash 5.3, so Intel tests /bin/bash 3.2 only.
           for b in /bin/bash /opt/homebrew/bin/bash /usr/local/bin/bash; do
             [ -x "$b" ] || continue
             echo "testing with $b:"; "$b" --version | head -n 1
@@ -105,7 +107,7 @@ jobs:
             if grep -F '/tmp/a&b<c>' "$RUNNER_TEMP/rendered.plist"; then echo "unescaped HOME leaked into the plist"; exit 1; fi
             plutil -lint "$RUNNER_TEMP/rendered.plist"
           done
-          echo "launchd_render escaping (all bashes here): passed" >> "$RESULTS"
+          echo "launchd_render escaping: passed (every bash present)" >> "$RESULTS"
       - name: The LaunchAgent plists are valid and meshd is loaded
         run: |
           for p in "$HOME"/Library/LaunchAgents/dev.agentmesh.*.plist; do echo "$p"; plutil -lint "$p"; done
@@ -172,7 +174,7 @@ jobs:
           # task it with the exact spawn command, and poll for the worker's commit plus its done to that lead.
           # Two attempts: a free model can error out at the start (one did on macos-15).
           mesh spawn --format json --run-id "$run_id" --repo "$HOME/work/smoke" --kind opencode --model "$free_model" \
-            --plain --slug lead --why "hosted macOS verification lead" >"$HOME/delegated-lead.json"; cat "$HOME/delegated-lead.json"
+            --plain --role root --slug lead --why "hosted macOS verification lead" >"$HOME/delegated-lead.json"; cat "$HOME/delegated-lead.json"
           lead=$(python3 -c '
           import json,sys
           d=json.load(open(sys.argv[1]))
