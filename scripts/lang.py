@@ -5,10 +5,9 @@
     scripts/lang.py texts [<part>]                  # every marked text, as JSON
     scripts/lang.py mark <file>...                  # wrap the plain cases in web, app and android files; the rest is left
     scripts/lang.py todo                            # rewrite shared/lang/todo.txt: the files not converted yet
-    scripts/lang.py translate <tag>...|all          # models fill the catalogs: [--texts <texts.json>] [--out <dir>] [--minutes N] [--seed <dir>]
-    scripts/lang.py round [--pr] [--merge] [--minutes N]  # fill what main lacks, in a worktree of its own; exit 0, 3 or 4
+    scripts/lang.py translate <tag>...|all          # models fill the catalogs: [--texts <texts.json>] [--out <dir>] [--minutes N] [--parts <p1,p2,...>]
     scripts/lang.py glossary <tag>...               # models propose the glossary's words for a language
-    scripts/lang.py missing [<tag>...]              # what a catalog lacks; exit 1 when anything does
+    scripts/lang.py missing [<tag>...]              # what a catalog lacks; exit 1 when anything does; [--parts <p1,p2,...>] limits it to those parts (release notes included)
     scripts/lang.py fixed [<tag>...]                # copy the corrections of shared/lang/fixed/ into the catalogs
   `translate` and `glossary` take --draft and --check: what `mesh llm` picks each with ("--kind claude --tier strong").
 
@@ -643,10 +642,6 @@ def main(argv: list[str]) -> int:
     elif command == "todo" and not rest:
         write_todo()
         return 0
-    elif command == "round":
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import lang_round
-        return lang_round.main(rest)
     elif command in ("translate", "glossary", "missing", "fixed"):
         return models(command, rest)
     print(__doc__, file=sys.stderr)
@@ -658,7 +653,7 @@ def models(command: str, rest: list[str]) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import lang_translate
 
-    opts = {"--draft": "", "--check": "", "--texts": "", "--out": "", "--minutes": "", "--seed": ""}
+    opts: dict[str, str | None] = {"--draft": "", "--check": "", "--texts": "", "--out": "", "--minutes": "", "--parts": None}
     tags: list[str] = []
     args = iter(rest)
     for a in args:
@@ -666,6 +661,13 @@ def models(command: str, rest: list[str]) -> int:
             opts[a] = next(args, "")
         else:
             tags.append(a)
+    # None means the flag was not given; an empty value names no part and is refused rather than read as every part.
+    chosen = list(PARTS)
+    if opts["--parts"] is not None:
+        chosen = opts["--parts"].split(",")
+        if not opts["--parts"] or any(p not in PARTS for p in chosen):
+            print(f"lang.py: --parts needs parts among {', '.join(PARTS)}", file=sys.stderr)
+            return 2
     if tags == ["all"] or (command in ("missing", "fixed") and not tags):
         tags = list(lang_translate.TAGS)
     if not tags or any(t not in lang_translate.TAGS for t in tags):
@@ -675,14 +677,14 @@ def models(command: str, rest: list[str]) -> int:
         return lang_translate.glossary(tags, opts["--draft"], opts["--check"])
     if command == "fixed":
         return lang_translate.fixed(tags)
-    texts = [Text(**t) for t in json.loads(Path(opts["--texts"]).read_text(encoding="utf-8"))] if opts["--texts"] else all_texts(list(PARTS))
+    texts = [Text(**t) for t in json.loads(Path(opts["--texts"]).read_text(encoding="utf-8"))] if opts["--texts"] else all_texts(chosen, with_notes=True)
     if command == "missing":
         return lang_translate.missing(tags, texts)
     out = Path(opts["--out"]) if opts["--out"] else LANG
     minutes = float(opts["--minutes"]) if opts["--minutes"] else None
+    # A scoped translate never prunes: keys of the parts it did not name stay in the catalogs.
     return lang_translate.translate(tags, texts, out, opts["--draft"], opts["--check"],
-                                    prune=not opts["--texts"] and not listed(), minutes=minutes,
-                                    seed=Path(opts["--seed"]) if opts["--seed"] else None)
+                                    prune=not opts["--texts"] and not opts["--parts"] and not listed(), minutes=minutes)
 
 
 if __name__ == "__main__":

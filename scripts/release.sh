@@ -192,7 +192,7 @@ if [[ "$no_sign" == 0 ]]; then
   notes_file="$repo/daemon/share/notes/${version#v}.md"
   [[ -f "$notes_file" ]] || { echo "release.sh: $notes_file is missing: write this release's notes, run scripts/notes.py, commit, then release" >&2; exit 1; }
   python3 "$repo/scripts/notes.py" --check >&2 || { echo "release.sh: shared/notes/notes.json is out of date: run scripts/notes.py and commit, then release" >&2; exit 1; }
-  python3 "$repo/scripts/lang.py" missing >&2 || { echo "release.sh: translations are missing: scripts/lang.py round --merge (or scripts/lang.py translate all), commit, then release" >&2; exit 1; }
+  python3 "$repo/scripts/lang.py" missing >&2 || { echo "release.sh: translations are missing: scripts/lang.py translate all, commit, then release" >&2; exit 1; }
 fi
 
 mkdir -p "$out"
