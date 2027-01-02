@@ -429,7 +429,7 @@ func offloadRemote(env Env, state, host, user string) (func(string, io.Reader, i
 		script = "sudo -n -u " + shQuote(user) + " -H bash -lc " + shQuote(script)
 		// -F /dev/null: none of the user's ssh config (no agent or port forwarding, no SendEnv) reaches the host.
 		argv := append([]string{base[0], "-F", "/dev/null", "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes"}, base[1:]...)
-		argv = append(argv, "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", script)
+		argv = append(argv, "-o", "BatchMode=yes", script)
 		cmd := exec.Command(argv[0], argv[1:]...)
 		cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = sshEnv, stdin, stdout, env.Stderr
 		err := cmd.Run()
@@ -844,9 +844,13 @@ func bringBack(env Env, top string, data []byte) {
 }
 
 // hostSSHArgv is `ssh` with the host's signing agent, port and (for a break-glass login) its pinned host key: what `mesh ssh`
-// runs before the command, up to the address.
+// runs before the command, up to the address. The connect timeout and the server-alive probes keep a dead connection from
+// hanging for good: a host that stops answering ends the login within about a minute, while a quiet but living one (a long
+// command with no output) answers the probes and is left alone. These options come first, so neither the user's ssh config
+// nor options among the command's own words can turn them off (ssh uses the first value it is given).
 func hostSSHArgv(info *v1.SSHPublicKeyResponse, sock string) ([]string, error) {
-	argv := []string{"ssh", "-o", "IdentityAgent=" + sock, "-o", "IdentitiesOnly=no"}
+	argv := []string{"ssh", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4",
+		"-o", "IdentityAgent=" + sock, "-o", "IdentitiesOnly=no"}
 	if info.KnownHost != "" {
 		known := filepath.Join(filepath.Dir(sock), "known_hosts")
 		if err := os.WriteFile(known, []byte(info.KnownHost+"\n"), 0o600); err != nil {

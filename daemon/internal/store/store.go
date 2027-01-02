@@ -96,6 +96,10 @@ func OpenAt(path string, now func() time.Time) (*Store, error) {
 		s.Close()
 		return nil, err
 	}
+	if err := s.sweepHandedOverPlans(); err != nil {
+		s.Close()
+		return nil, err
+	}
 	if err := s.backfillPRKeys(); err != nil {
 		s.Close()
 		return nil, err
@@ -879,6 +883,84 @@ func (s *Store) backfillWaiting() error {
 			}
 		}
 		return t.PutMeta(waitingBackfillKey, "done")
+	})
+}
+
+// waitingHandoverKey marks that waiting plans a hand-over already settled were cleared once (below).
+const waitingHandoverKey = "waiting_handover_sweep"
+
+// sweepHandedOverPlans clears, once, the waiting rows store databases written before a plan hand-over cleared
+// every plan its author had sent to the recipient (the daemon's handOver does that itself now): a planner that
+// sent its plan twice left the earlier copy waiting for ever — listed as waiting and ringing the lead's
+// standstill alert about a plan long handed to an executor. The rule is the hand-over's own: an author's plan
+// to its parent, sent no later than the hand-over (the executor's start, or the "handed to" word that followed
+// it), no longer waits; a plan sent after the hand-over is a new one and still waits. Meta-guarded like
+// backfillWaiting, so a host that already has such a row loses it at the next start, with nothing by hand.
+func (s *Store) sweepHandedOverPlans() error {
+	ctx := context.Background()
+	if _, err := s.Read(ctx).Meta(waitingHandoverKey); err == nil {
+		return nil
+	} else if !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	r := s.Read(ctx)
+	open, err := scanAll(r, `SELECT m.data FROM waiting w JOIN messages m ON m.id = w.message_id
+		ORDER BY w.created_at, w.message_id`, nil, func() *v1.Message { return &v1.Message{} })
+	if err != nil {
+		return err
+	}
+	agents := map[string]*v1.Agent{}
+	agent := func(id string) *v1.Agent {
+		if a, ok := agents[id]; ok {
+			return a
+		}
+		a, err := r.GetAgent(id)
+		if err != nil {
+			a = nil
+		}
+		agents[id] = a
+		return a
+	}
+	type stale struct{ from, id string }
+	var clear []stale
+	handovers := map[string]time.Time{}
+	for _, m := range open {
+		if m.Type != v1.MessageType_MESSAGE_TYPE_PLAN {
+			continue
+		}
+		author := agent(m.From.GetId())
+		if author == nil || author.ExecutorId == "" || m.ToId != author.ParentId {
+			continue
+		}
+		handover, ok := handovers[author.Id]
+		if !ok {
+			ex := agent(author.ExecutorId)
+			if ex == nil || ex.CreatedAt == nil {
+				continue
+			}
+			handover = ex.CreatedAt.AsTime()
+			inbox, ierr := r.Inbox(author.Id, true)
+			if ierr != nil {
+				return ierr
+			}
+			for _, x := range inbox {
+				if strings.HasPrefix(x.Body, "Your plan was handed to") && x.CreatedAt.AsTime().After(handover) {
+					handover = x.CreatedAt.AsTime()
+				}
+			}
+			handovers[author.Id] = handover
+		}
+		if !m.CreatedAt.AsTime().After(handover) {
+			clear = append(clear, stale{author.Id, m.Id})
+		}
+	}
+	return s.Write(ctx, nil, "", func(t *Tx) error {
+		for _, c := range clear {
+			if err := t.ClearWaiting(c.from, c.id); err != nil {
+				return err
+			}
+		}
+		return t.PutMeta(waitingHandoverKey, "done")
 	})
 }
 

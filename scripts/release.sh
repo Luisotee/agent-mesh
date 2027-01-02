@@ -330,10 +330,23 @@ remote_build() {
       date +%s > ~/$run/started
       setsid nohup bash -lc 'echo \$\$ > ~/$run/pid; export TMPDIR=~/$run/tmp GOTMPDIR=~/$run/tmp TEMP=~/$run/tmp TMP=~/$run/tmp; cd ~/$run/src && scripts/release.sh $flags --allow-dirty; echo \$? > ~/$run/rc' > ~/$run/log 2>&1 < /dev/null &
     fi"
-  local off=0 chunk rc
+  local off=0 chunk rc lost=0
   chunk="$(mktemp)"
   while :; do
-    rsh "if [ -f ~/$run/rc ]; then echo \"DONE \$(cat ~/$run/rc)\"; elif [ -f ~/$run/pid ] && ! kill -0 \$(cat ~/$run/pid) 2>/dev/null; then echo DEAD; else echo RUNNING; fi; tail -c +$((off + 1)) ~/$run/log" > "$chunk" || { echo "release.sh: lost the connection to $remote (the build goes on there: run the same command to re-attach)" >&2; rm -f "$chunk"; exit 1; }
+    if ! rsh "if [ -f ~/$run/rc ]; then echo \"DONE \$(cat ~/$run/rc)\"; elif [ -f ~/$run/pid ] && ! kill -0 \$(cat ~/$run/pid) 2>/dev/null; then echo DEAD; else echo RUNNING; fi; tail -c +$((off + 1)) ~/$run/log" > "$chunk"; then
+      # A lost connection is not the end of the build, which goes on there detached: try again (the log tail is
+      # re-read from the same offset), and only fail after a run of losses in a row.
+      lost=$((lost + 1))
+      rm -f "$chunk"
+      if (( lost >= 10 )); then
+        echo "release.sh: lost the connection to $remote $lost times in a row (the build goes on there: run the same command to re-attach)" >&2
+        exit 1
+      fi
+      echo "release.sh: lost the connection to $remote (attempt $lost/10; the build goes on there: trying again)" >&2
+      sleep 30
+      continue
+    fi
+    lost=0
     state="$(head -1 "$chunk")"
     tail -n +2 "$chunk" >&2 # not `tee /dev/stderr`: that reopens a log file from its start and overwrites it
     tail -n +2 "$chunk" | wc -c > "$chunk.n"
