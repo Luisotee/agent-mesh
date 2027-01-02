@@ -400,6 +400,16 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 		if now.After(rec.ExpiresAt) {
 			return connect.NewError(connect.CodeUnauthenticated, errors.New("pairing token expired"))
 		}
+		byOther := rec.CreatedBy.GetId() != localDeviceID
+		if byOther { // a code made while its maker was being revoked; the others ended with it (revokeDevice)
+			live, err := tx.HasActiveToken(rec.CreatedBy.GetId())
+			if err != nil {
+				return err
+			}
+			if !live {
+				return connect.NewError(connect.CodeUnauthenticated, errors.New("the device that made this pairing code was removed"))
+			}
+		}
 		name := strings.TrimSpace(req.Msg.DeviceName)
 		if name == "" {
 			name = rec.Name
@@ -408,8 +418,8 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 			name = "device"
 		}
 		// The device list says who let it in, whatever name it gave itself.
-		if by := rec.CreatedBy; by.GetId() != localDeviceID && by.GetName() != "" && !strings.Contains(name, by.GetName()) {
-			name += " (paired by " + by.GetName() + ")"
+		if byOther {
+			name += " (paired by " + rec.CreatedBy.GetName() + ")"
 		}
 		devID := rec.DeviceID
 		if devID == "" { // made before device ids were minted with the pairing
@@ -612,6 +622,9 @@ func (d *Daemon) revokeDevice(ctx context.Context, meta *v1.RequestMeta, procedu
 		}
 		if dev.RevokedAt == nil {
 			if err := tx.RevokeTokens(id); err != nil {
+				return err
+			}
+			if err := tx.CancelPairingsBy(id); err != nil { // a code of its would let it back in
 				return err
 			}
 			if dev.Class == v1.ActorClass_ACTOR_CLASS_HOST {

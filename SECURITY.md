@@ -31,7 +31,7 @@ Every agent runs as you, on your machine. The guards below read a command's text
 
 ## Pairing
 
-**No agent can create a pairing code through the daemon**, whatever the user trusts it with: a code is a lasting way in from outside. The host's own device and a paired device that is not read-only can, on a press of the user's, since such a device already holds every right the new one gets. A link for another host is the host's own device's alone. A lead can only bring up the app's pairing screen.
+**No agent can create a pairing code through the daemon**, whatever the user trusts it with: a code is a lasting way in from outside. The host's own device and a paired device that is not read-only can, on a press of the user's, since such a device already holds every right the new one gets. The new device's name says which device let it in, and revoking a device also ends its unused codes. A device it already let in stays until you revoke that one too. A link for another host is the host's own device's alone. A lead can only bring up the app's pairing screen.
 
 This stops mistakes and casual tricks, not a determined attack: an agent runs as your user with a shell, and your own access token for agent-mesh is a file that shell can read. Look at Devices now and then, and revoke what you don't know.
 

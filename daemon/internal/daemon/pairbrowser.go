@@ -76,10 +76,6 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 	if name == "" {
 		name = "browser"
 	}
-	// The device list says who let it in.
-	if by := strings.TrimSpace(actor.Name); by != "" && actor.Id != localDeviceID {
-		name += " (signed in by " + by + ")"
-	}
 
 	out := &v1.PairBrowserResponse{}
 	var dropID, tokHash string
