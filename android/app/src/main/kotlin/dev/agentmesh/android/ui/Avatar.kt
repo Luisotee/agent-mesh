@@ -52,6 +52,7 @@ import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tn
 import dev.agentmesh.android.lang.tr
 import dev.agentmesh.android.theme.Tone
+import dev.agentmesh.android.derive.GENERAL_ICON
 import dev.agentmesh.gen.agentmesh.v1.Agent
 
 private val ProjectIcons = listOf(
@@ -62,7 +63,7 @@ private val LeadIcons = listOf(
     Lucide.AppWindow, Lucide.Rocket, Lucide.Scissors, Lucide.Search, Lucide.Laptop, Lucide.Smartphone, Lucide.Bug, Lucide.Sparkles, Lucide.Compass, Lucide.Puzzle,
 )
 
-fun projectIcon(place: Int): ImageVector = ProjectIcons[place % PROJECT_ICONS]
+fun projectIcon(place: Int): ImageVector = if (place == GENERAL_ICON) Lucide.Waypoints else ProjectIcons[place % PROJECT_ICONS]
 fun leadIconOf(runId: String): ImageVector = LeadIcons[leadIcon(runId)]
 
 val rail @Composable get() = LocalMeshTheme.current.rail

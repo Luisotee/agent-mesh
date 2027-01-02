@@ -249,7 +249,7 @@ private fun TopRow(model: HomeModel, limits: Limits, a: HomeActions, onLimits: (
 private val TAB = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
 
 /**
- * The tabs: Leads, then each project. One that waits for the user is never out of sight unsaid: when its question comes
+ * The tabs: Leads, General, then each project. One that waits for the user is never out of sight unsaid: when its question comes
  * its tab scrolls into view, and while it is past an edge that edge says how many wait there.
  */
 @Composable
@@ -290,7 +290,7 @@ private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, lights:
                         parts = t.inside.map { toneOf(it.colour).color }, open = t.group.isNotEmpty() && t.inside.isEmpty(),
                         frame = if (framed) RoundedCornerShape(topStart = if (t.group.isNotEmpty()) 24.dp else 0.dp, topEnd = if (last) 24.dp else 0.dp) else null,
                         // Holding a project groups it with others; a super project and what is in one show what else there is.
-                        onHold = { if (canAct && t.group.isEmpty() && t.within.isEmpty()) a.group(t.hostId, GroupAsk.New(t.repo)) else menu() },
+                        onHold = { if (canAct && t.group.isEmpty() && t.within.isEmpty()) a.group(t.hostId, GroupAsk.New(t.repo)) else menu() }.takeIf { !t.general },
                     ) { onSelect(i + 1) } }
                 }
             }
@@ -485,7 +485,7 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         foot = {
             FootButton(Lucide.Search, t("Search"), "open-search", a.search)
             WithMenu({ d -> LeadsMenu(model, a, onRecord, d) }) { open ->
-                // The Operator has no row: what it asks shows on the button its entry is behind.
+                // An older host's Operator has no row: what it asks shows on the button its entry is behind.
                 Box { FootButton(Lucide.Ellipsis, t("More"), "leads-more", open); NeedCount(model.tabs.operators.values.sumOf { it.asks }, Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp)) }
             }
             Box(Modifier.weight(1f))
@@ -531,7 +531,7 @@ private fun StartRow(s: ProjectStart, host: String, onClick: () -> Unit) {
     }
 }
 
-/** What belongs to a host and no project: the Operator, a recording, a plain agent, a super project. */
+/** What belongs to a host and no project: a recording, a super project, and the Operator of a host from before General. */
 @Composable
 private fun LeadsMenu(model: HomeModel, a: HomeActions, onRecord: (String) -> Unit, dismiss: () -> Unit) {
     val runtimes by LocalContainer.current.runtimes.collectAsStateWithLifecycleCompat()
@@ -539,25 +539,29 @@ private fun LeadsMenu(model: HomeModel, a: HomeActions, onRecord: (String) -> Un
     model.writable.forEachIndexed { i, h ->
         if (i > 0) HorizontalDivider()
         if (model.many) Text(h.name, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val operator = model.tabs.operators[h.hostId]
-        val lead = operator?.row?.lead
-        val clis = remember(h.hostId) { runtimes[h.hostId]?.state?.value?.let { cliChoices(it.settings.keys, it.daemon) }.orEmpty() }
-        var choosing by remember(h.hostId) { mutableStateOf(false) }
-        MenuItem(t("Operator"), Lucide.Sparkles, enabled = h.up || lead != null, tag = "operator-${h.name}", note = if ((operator?.asks ?: 0) > 0) t("Needs you") else "") {
-            if (lead == null && clis.count { cliUnavailable(it) == null } > 1) { choosing = !choosing; return@MenuItem }
-            dismiss()
-            if (lead != null) a.openAgent(h.hostId, lead.id, Tab.Chat) else a.startOperator(h.hostId, "")
-        }
-        // None runs yet: the CLI it starts on, a missing or logged-out one with its reason. One that runs is moved from its chat.
-        if (choosing) clis.forEach { c ->
-            val why = cliUnavailable(c)
-            MenuItem(t("On {cli}", "cli" to cliName(c.kind)), enabled = h.up && why == null, tag = "operator-on-${c.kind}", note = why.orEmpty()) { dismiss(); a.startOperator(h.hostId, c.kind) }
-        }
-        HorizontalDivider()
+        if (!h.general) OperatorItems(h, model.tabs.operators[h.hostId], runtimes[h.hostId], a, dismiss)
         MenuItem(t("Record"), Lucide.Mic, enabled = h.up, tag = "record-${h.name}") { dismiss(); onRecord(h.hostId) }
-        MenuItem(t("New plain agent"), Lucide.Terminal, enabled = h.up, tag = "new-agent") { dismiss(); a.newAgent(h.hostId, "", "") }
         MenuItem(t("Group projects…"), Lucide.LayoutGrid, enabled = h.up, tag = "new-super") { dismiss(); a.group(h.hostId, GroupAsk.New()) }
     }
+}
+
+/** The Operator of a host from before General. */
+@Composable
+private fun OperatorItems(h: HostStatus, operator: LeadItem?, runtime: HostRuntime?, a: HomeActions, dismiss: () -> Unit) {
+    val lead = operator?.row?.lead
+    val clis = remember(h.hostId) { runtime?.state?.value?.let { cliChoices(it.settings.keys, it.daemon) }.orEmpty() }
+    var choosing by remember(h.hostId) { mutableStateOf(false) }
+    MenuItem(t("Operator"), Lucide.Sparkles, enabled = h.up || lead != null, tag = "operator-${h.name}", note = if ((operator?.asks ?: 0) > 0) t("Needs you") else "") {
+        if (lead == null && clis.count { cliUnavailable(it) == null } > 1) { choosing = !choosing; return@MenuItem }
+        dismiss()
+        if (lead != null) a.openAgent(h.hostId, lead.id, Tab.Chat) else a.startOperator(h.hostId, "")
+    }
+    // None runs yet: the CLI it starts on, a missing or logged-out one with its reason. One that runs is moved from its chat.
+    if (choosing) clis.forEach { c ->
+        val why = cliUnavailable(c)
+        MenuItem(t("On {cli}", "cli" to cliName(c.kind)), enabled = h.up && why == null, tag = "operator-on-${c.kind}", note = why.orEmpty()) { dismiss(); a.startOperator(h.hostId, c.kind) }
+    }
+    HorizontalDivider()
 }
 
 @Composable
@@ -572,6 +576,9 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
     var options by remember { mutableStateOf(false) }
     OlderRuns(model, "earlier" in opened)
     val list = rememberLitList(tab.key)
+    // General is where someone new starts: what this computer lacks is said there too.
+    val runtime = runtimes[tab.hostId]
+    val setup = if (tab.general && tab.up && runtime != null) rememberSetup(runtime) else null
     Page(tone.tint, squareStart = false, foot = { Box(Modifier.weight(1f)); if (canAct) NewLead(tone.color, rail.ink) { a.newLead(tab.hostId, tab.repo, tab.group) } }, list, over = { m -> runtimes[tab.hostId]?.let { MessageLights(it.sent, tab.leads, list, m) } }) {
         item(key = "title", contentType = "title") {
             Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -580,12 +587,13 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
                     if (tab.group.isNotEmpty() && (tab.inside.isNotEmpty() || tab.sections.any { it.leads.isNotEmpty() })) Text(if (tab.inside.isEmpty()) t("Leads across its projects") else tab.inside.joinToString { it.name }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (model.many) Text(tab.hostName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (canAct && tab.repo.isNotEmpty()) IconButton(onClick = { options = true }, Modifier.size(48.dp).testTag("project-options")) { Icon(Lucide.SlidersHorizontal, t("Mode and pace"), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (canAct && tab.repo.isNotEmpty() && !tab.general) IconButton(onClick = { options = true }, Modifier.size(48.dp).testTag("project-options")) { Icon(Lucide.SlidersHorizontal, t("Mode and pace"), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (tab.group.isNotEmpty()) { val prefs = LocalContainer.current.prefs; val folded = tab.inside.isNotEmpty(); IconButton(onClick = { prefs.fold(tab.key, !folded) }, Modifier.size(48.dp).testTag("group-fold")) { Icon(if (folded) Lucide.Unfold else Lucide.Fold, if (folded) t("Show a tab for each project") else t("Fold into one tab"), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
-                WithMenu({ d -> ProjectMenu(tab, model, canAct, a, d) }) { open -> IconButton(onClick = open, Modifier.size(48.dp).testTag("project-more")) { Icon(Lucide.Ellipsis, t("More"), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
+                if (!tab.general) WithMenu({ d -> ProjectMenu(tab, model, canAct, a, d) }) { open -> IconButton(onClick = open, Modifier.size(48.dp).testTag("project-more")) { Icon(Lucide.Ellipsis, t("More"), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
             }
         }
-        if ((tab.sections + tab.below).all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text(if (tab.group.isNotEmpty() && tab.inside.isEmpty()) t("No lead works across these projects yet.") else t("No lead is running here."), Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if ((tab.sections + tab.below).all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text(if (tab.general) t("For work that belongs to no project: a search, your browser or mail, this computer, agent-mesh itself.") else if (tab.group.isNotEmpty() && tab.inside.isEmpty()) t("No lead works across these projects yet.") else t("No lead is running here."), Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (setup != null && runtime != null) item(key = "setup", contentType = "setup") { SetupCard(runtime, tab.hostName, setup, { kind, step -> a.setup(tab.hostId, kind, step) }, Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) }
         val sections = tab.sections + tab.below
         val titled = sections.size > 1
         sections.forEach { s ->

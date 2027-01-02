@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 import dev.agentmesh.android.lang.t
 
 /** What a host's row in Settings opens. */
-class HostActions(val add: () -> Unit, val pair: () -> Unit, val edit: (String) -> Unit, val settings: (String) -> Unit, val log: (String) -> Unit, val browser: (String) -> Unit, val accounts: (String) -> Unit = {})
+class HostActions(val add: () -> Unit, val pair: () -> Unit, val edit: (String) -> Unit, val settings: (String) -> Unit, val log: (String) -> Unit, val browser: (String) -> Unit, val accounts: (String) -> Unit = {}, val pairDevice: (String) -> Unit = {})
 
 /** Settings' first group: the paired hosts, each with its settings and log, and the ways to one more. */
 @Composable
@@ -158,6 +158,7 @@ private fun HostRow(host: Host, runtime: HostRuntime?, a: HostActions, onRemove:
             )
         }
         WithMenu({ d ->
+            if (canPairDevice(state.conn)) MenuItem(t("Pair a device"), Lucide.Smartphone, tag = "pair-device") { d(); a.pairDevice(host.id) }
             if (canSignInBrowser(state.conn)) MenuItem(t("Sign in a browser"), Lucide.Globe) { d(); a.browser(host.id) }
             MenuItem(t("Connection log"), Lucide.List) { d(); a.log(host.id) }
             MenuItem(t("Edit the address"), Lucide.Pencil) { d(); a.edit(host.id) }

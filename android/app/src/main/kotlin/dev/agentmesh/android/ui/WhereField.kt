@@ -154,7 +154,7 @@ fun WhereField(runtime: HostRuntime, where: Where, known: List<KnownProject>, en
             Column(Modifier.weight(1f)) {
                 val name = picked?.name ?: where.group.ifEmpty { where.repo.takeIf { it.isNotEmpty() }?.let(::repoName) } ?: if (ask?.new == true) t("New project") else place?.name?.takeUnless { it.isEmpty() } ?: ask?.let { it.name.ifEmpty { it.path.ifEmpty { it.url.ifEmpty { t("New project") } } } }
                 Text(name ?: if (reposOnly) t("Pick a project") else t("Pick or add a project"), style = MaterialTheme.typography.titleSmall, fontWeight = if (name == null) FontWeight.Normal else FontWeight.Bold, color = if (name == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val line = if (place != null && ask?.new == true && where.unwritten) t("A new folder, named from your first message") else if (place != null) placeLine(place) else if (ask != null && where.error.isEmpty()) t("Checking") else if (picked == null) where.repo else ""
+                val line = if (place != null && ask?.new == true && where.unwritten) t("A new folder, named from your first message") else if (place != null) placeLine(place) else if (ask != null && where.error.isEmpty()) t("Checking") else if (picked == null) where.repo else if (picked.general) t("no project") else ""
                 if (line.isNotEmpty()) Text(line, Modifier.testTag("where-line"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Lucide.ChevronDown, null, Modifier.size(18.dp).rotate(if (where.open) 180f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -209,7 +209,7 @@ private fun WhereList(runtime: HostRuntime, where: Where, known: List<KnownProje
         if (url && finds && !reposOnly) item(key = "url") { WhereRow(Lucide.Github, query, t("Clone"), tag = "where-url") { where.pick(PlaceAsk(url = query)) } }
         items(mine, key = { "k:${it.repo}:${it.group}" }) { p ->
             val tone = toneOf(p.colour)
-            WhereRow(projectIcon(p.icon), p.name, if (p.hidden) t("hidden") else if (p.leads == 0) "" else tn("{n} lead", "{n} leads", p.leads), tone.color, rail.ink, tag = "where-${p.name}") { where.pick(if (p.group.isEmpty()) p.repo else "", p.group) }
+            WhereRow(projectIcon(p.icon), p.name, if (p.general) t("no project") else if (p.hidden) t("hidden") else if (p.leads == 0) "" else tn("{n} lead", "{n} leads", p.leads), tone.color, rail.ink, tag = "where-${p.name}") { where.pick(if (p.group.isEmpty()) p.repo else "", p.group) }
         }
         if (mine.isNotEmpty() && (places.isNotEmpty() || remote.isNotEmpty())) item(key = "line-1") { Line() }
         items(places, key = { "h:${it.path}" }) { p ->

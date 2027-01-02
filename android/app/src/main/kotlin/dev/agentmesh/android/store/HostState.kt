@@ -157,7 +157,13 @@ data class HostState(
     val modeEpoch: Int = 0,
     val cursor: Cursor? = null,
     val log: List<LogLine> = emptyList(),
-)
+) {
+    /** The folder of General, the place for work of no project; empty on a host from before it, which has an Operator. */
+    val generalPath: String get() = daemon?.takeIf { "general" in it.capabilitiesList }?.generalPath.orEmpty()
+}
+
+/** [r] as the app keeps it. A host with General marks a run as its Operator (`Run.setup`) for older apps only: here it is a lead like any other. */
+private fun HostState.plain(r: Run): Run = if (r.setup && generalPath.isNotEmpty()) r.toBuilder().clearSetup().build() else r
 
 const val MAX_LOG = 200
 
@@ -173,7 +179,7 @@ typealias Frame = SubscribeEventsResponse
 fun applyFrame(s: HostState, frame: Frame): HostState = when (frame.frameCase) {
     SubscribeEventsResponse.FrameCase.SNAPSHOT -> {
         val snap = frame.snapshot
-        val runs = s.runs.filterValues { it.status == RunStatus.RUN_STATUS_CLOSED } + snap.runsList.associateBy { it.id }
+        val runs = s.runs.filterValues { it.status == RunStatus.RUN_STATUS_CLOSED } + snap.runsList.associate { it.id to s.plain(it) }
         val agents = s.agents.filterValues { runs[it.runId]?.status == RunStatus.RUN_STATUS_CLOSED } + snap.agentsList.associateBy { it.id }
         // Messages of runs the host no longer lists go; those of the others stay (and are topped up by the loader).
         s.copy(
@@ -245,7 +251,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
         // A run that starts while we listen has no history before this event: everything said in it comes as events,
         // so there is nothing for the loader to fetch and its messages are complete as they arrive.
         Event.PayloadCase.RUN_STARTED -> if (e.runStarted.hasRun()) {
-            val r = e.runStarted.run
+            val r = s.plain(e.runStarted.run)
             next.copy(runs = s.runs + (r.id to r), messagesLoaded = if (r.id in s.runs) s.messagesLoaded else s.messagesLoaded + r.id)
         } else next
         Event.PayloadCase.PERMISSION_CHANGED -> if (e.permissionChanged.hasAnswer()) withAnswers(next, e.permissionChanged.answer.runId, listOf(e.permissionChanged.answer)) else next
@@ -346,7 +352,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
             next.copy(runs = s.runs + (r.id to r.toBuilder().setTitle(e.runRenamed.title).clearPastTitles().addAllPastTitles(e.runRenamed.pastTitlesList).build()))
         } ?: next
         // Another lead took the run, gave it back, or asks to (`mesh hand-over`); its agents' new parent comes with the next list (HostRefresher).
-        Event.PayloadCase.RUN_LEAD_CHANGED -> if (e.runLeadChanged.hasRun()) next.copy(runs = s.runs + (e.runLeadChanged.run.id to e.runLeadChanged.run)) else next
+        Event.PayloadCase.RUN_LEAD_CHANGED -> if (e.runLeadChanged.hasRun()) next.copy(runs = s.runs + (e.runLeadChanged.run.id to s.plain(e.runLeadChanged.run))) else next
         // The lead's headline for the user (`mesh headline`): the home card and the overview show it.
         Event.PayloadCase.RUN_HEADLINE_CHANGED -> s.runs[e.runId]?.let { r ->
             val b = r.toBuilder().setHeadline(e.runHeadlineChanged.headline).setHeadlineSeq(e.seq)
@@ -511,7 +517,8 @@ private fun waitsAfter(s: HostState, a: Agent, to: AgentState): Map<String, Agen
  * Takes a full listing's word on the closed runs: those the host no longer has go, with their agents. What is still to be read
  * (a run not held, or held with another record) is [HostState.unreadRuns], newest first.
  */
-fun withClosedRuns(s: HostState, all: List<Run>): HostState {
+fun withClosedRuns(s: HostState, runs: List<Run>): HostState {
+    val all = runs.map(s::plain)
     val listed = all.mapTo(HashSet()) { it.id }
     val gone = s.runs.values.filter { it.status == RunStatus.RUN_STATUS_CLOSED && it.id !in listed }.mapTo(HashSet()) { it.id }
     val unread = all.filter { it.status == RunStatus.RUN_STATUS_CLOSED && s.runs[it.id].let { held -> held == null || held.status == RunStatus.RUN_STATUS_CLOSED && held != it } }

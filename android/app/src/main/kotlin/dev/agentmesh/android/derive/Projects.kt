@@ -39,6 +39,8 @@ data class SidebarHost(
     val pullRequests: Map<String, AgentPullRequests> = emptyMap(),
     /** The host's super projects (`projects.groups`): a name and the repos it holds. */
     val groups: Map<String, List<String>> = emptyMap(),
+    /** General's folder ([HostState.generalPath]). */
+    val general: String = "",
 )
 
 /** A worker of a run, with its read-only agents (reviewers, askers) folded into it and the workers it started under it. */
@@ -105,6 +107,8 @@ data class ProjectRow(
     val pinned: Boolean,
     /** Its running project shells, oldest first. */
     val shells: List<ShellRow> = emptyList(),
+    /** General, the place for work of no project: always there, and with no repo of the user's. */
+    val general: Boolean = false,
 ) {
     val empty: Boolean get() = runs.isEmpty() && earlier.isEmpty() && also.isEmpty() && shells.isEmpty()
 }
@@ -128,7 +132,7 @@ data class HostSection(
     val hostName: String,
     val up: Boolean,
     val loading: Boolean,
-    /** The first-run assistant's run (`Run.setup`): a chat of its own, not a project. */
+    /** On a host from before General, the first-run assistant's run (`Run.setup`): a chat of its own, not a project. */
     val setup: LeadRow?,
     val groups: List<GroupRow>,
     val projects: List<ProjectRow>,
@@ -282,6 +286,7 @@ fun buildProjects(hosts: List<SidebarHost>, pins: Map<String, List<String>>): Li
     val by = LinkedHashMap<String, Acc>()
     fun get(h: SidebarHost, repo: String) = by.getOrPut(projectKey(h.hostId, repo)) { Acc(h, repo, repo in pins[h.hostId].orEmpty()) }
     for (h in hosts) {
+        if (h.general.isNotEmpty()) get(h, h.general)
         for (repo in pins[h.hostId].orEmpty()) get(h, repo)
         // A shell shows under its folder's project, which it makes appear when no run is there; an ended one is not offered again.
         for (sh in h.shells) if (!sh.exited && sh.repo.isNotEmpty()) get(h, sh.repo).shells.add(sh)
@@ -302,8 +307,11 @@ fun buildProjects(hosts: List<SidebarHost>, pins: Map<String, List<String>>): Li
         }
     }
     fun pinAt(p: Acc) = pins[p.h.hostId].orEmpty().indexOf(p.repo).let { if (it < 0) Int.MAX_VALUE else it }
-    fun row(key: String, p: Acc) =
-        ProjectRow(key, p.h.hostId, p.h.hostName, p.h.up, p.repo, repoName(p.repo).ifEmpty { t("No project") }, p.runs, p.earlier, p.also, p.needs, p.last, p.newest, p.pinned, p.shells.sortedBy { it.startedMs })
+    fun row(key: String, p: Acc): ProjectRow {
+        val general = p.repo.isNotEmpty() && p.repo == p.h.general
+        val name = if (general) t("General") else repoName(p.repo).ifEmpty { t("No project") }
+        return ProjectRow(key, p.h.hostId, p.h.hostName, p.h.up, p.repo, name, p.runs, p.earlier, p.also, p.needs, p.last, p.newest, p.pinned && !general, p.shells.sortedBy { it.startedMs }, general)
+    }
     return by.entries
         .sortedWith(
             compareByDescending<Map.Entry<String, Acc>> { it.value.pinned }

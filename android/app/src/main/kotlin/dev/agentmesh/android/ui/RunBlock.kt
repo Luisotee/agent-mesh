@@ -72,7 +72,7 @@ import dev.agentmesh.android.derive.paceOf
 import dev.agentmesh.android.derive.paceSourceText
 import dev.agentmesh.android.derive.projectModeValue
 import dev.agentmesh.android.derive.projectPaceValue
-import dev.agentmesh.android.derive.repoName
+import dev.agentmesh.android.derive.placeName
 import dev.agentmesh.android.derive.rests
 import dev.agentmesh.android.derive.pipelineOf
 import dev.agentmesh.android.derive.sinceText
@@ -280,6 +280,7 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
             return@Column
         }
         val current = modeOf(r.mode)
+        val place = runtime.state.collectAsStateWithLifecycleCompat().value.placeName(repo)
         Text(t("This run: the lead and its workers"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             Mode.entries.forEachIndexed { i, m ->
@@ -291,14 +292,14 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(modeSourceText(r.source, r.mode, repoName(repo)), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(modeSourceText(r.source, r.mode, place), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (canAct && r.source == "run") TextButton(onClick = { pick("inherit") }, Modifier.testTag("mode-inherit")) { Text(t("Follow the project")) }
         }
         val currentPace = paceOf(r.pace)
         if (current == Mode.Economy && currentPace == Pace.Urgent) {
             Text(t("Urgent uses Balanced models and 1 fast review"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (repo.isNotEmpty()) ProjectMode(repoName(repo), projectModeValue(project?.projectMode.orEmpty()), canAct) { pick(it, repoScope = repo) }
+        if (repo.isNotEmpty()) ProjectMode(place, projectModeValue(project?.projectMode.orEmpty()), canAct) { pick(it, repoScope = repo) }
         Text(t("Pace of this run"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             Pace.entries.forEachIndexed { i, m ->
@@ -310,10 +311,10 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(paceSourceText(r.paceSource, r.pace, repoName(repo)), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(paceSourceText(r.paceSource, r.pace, place), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (canAct && r.paceSource == "run") TextButton(onClick = { pick("", pace = "inherit") }, Modifier.testTag("pace-inherit")) { Text(t("Follow the project")) }
         }
-        if (repo.isNotEmpty()) ProjectMode(repoName(repo), projectPaceValue(project?.projectPace.orEmpty()), canAct, pace = true) { pick("", repoScope = repo, pace = it) }
+        if (repo.isNotEmpty()) ProjectMode(place, projectPaceValue(project?.projectPace.orEmpty()), canAct, pace = true) { pick("", repoScope = repo, pace = it) }
         val problem = failed.ifEmpty { error }
         if (problem.isNotEmpty()) Text(problem, Modifier.testTag("run-mode-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
