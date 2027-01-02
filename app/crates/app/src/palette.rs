@@ -72,6 +72,15 @@ const SHORTCUTS: [(&str, &str, Do); 20] = [
     ("app.chat_keys.interrupt", "Escape", Do::Stop), // lang:ok a key
 ];
 
+/// A chord as Settings shows it: the host writes the platform key as `Mod`, which on macOS is Cmd.
+pub fn shown_chord(chord: &str) -> String {
+    if cfg!(target_os = "macos") {
+        chord.replace("Mod+", "Cmd+")
+    } else {
+        chord.to_owned()
+    }
+}
+
 pub fn shortcut_supported(key: &str) -> bool {
     SHORTCUTS.iter().any(|(k, _, _)| *k == key)
 }

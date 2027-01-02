@@ -7,7 +7,11 @@
 # the Android APK signed with the release keystore, and the app bundle (AAB) Play takes, signed with the same one. It publishes nothing: tags and GitHub Releases are the maintainer's.
 #
 #   scripts/release.sh --version v1.2.3 --out DIR [--sign-key ~/.config/agent-mesh-release/minisign.key] [--no-sign] [--allow-dirty]
-#       [--apps --android-keystore FILE --android-password-file FILE]
+#       [--apps --android-keystore FILE --android-password-file FILE] [--macos-run ID | --macos-dir DIR]
+#
+# The macOS .dmgs (--apps) come only from this repo's macos-release.yml: a successful run at exactly the release
+# commit, found or started and waited for below. --macos-dir is a test-build convenience (with --no-sign or a
+# stage build); a signed release refuses it, so it cannot be a way around the workflow.
 #   scripts/release.sh --verify DIR [--pubkey release/minisign.pub]
 #
 # --remote HOST (a host of the knowledge store, `mesh ssh --host`) builds on that host instead of here, so a release does not
@@ -27,7 +31,7 @@ module="github.com/Luisotee/agent-mesh/daemon"
 tags="ts_omit_logtail,ts_omit_peerapiserver"
 version="" out="dist" sign_key="" no_sign=0 allow_dirty=0 verify_dir="" pubkey="${AGENT_MESH_MINISIGN_PUB:-}"
 apps=0 android_keystore="${AGENT_MESH_ANDROID_KEYSTORE:-}" android_pw_file=""
-remote="" remote_user="" stage_only=0 sign_secret="" android_secret=""
+remote="" remote_user="" stage_only=0 sign_secret="" android_secret="" macos_dir="" macos_run_id=""
 
 usage() {
   sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -44,6 +48,8 @@ while [[ $# -gt 0 ]]; do
     --pubkey) pubkey="$2"; shift 2 ;;
     --verify) verify_dir="$2"; shift 2 ;;
     --apps) apps=1; shift ;;
+    --macos-dir) macos_dir="$2"; shift 2 ;;
+    --macos-run) macos_run_id="$2"; shift 2 ;;
     --android-keystore) android_keystore="$2"; shift 2 ;;
     --android-password-file) android_pw_file="$2"; shift 2 ;;
     --remote) remote="$2"; shift 2 ;;
@@ -95,6 +101,12 @@ verify() {
       agent-mesh-android.apk agent-mesh-windows-setup.exe agent-mesh-linux-amd64.deb agent-mesh-linux-amd64.AppImage; do
       [[ -f "$dir/$f" ]] || { echo "release.sh: the release has apps, but no $f" >&2; exit 1; }
     done
+    # A release that lists a macOS .dmg has both, under their stable website names too.
+    if awk '{ sub(/^\*/, "", $2) } $2 ~ /-mac-(arm64|x64)\.dmg$/ { found = 1 } END { exit !found }' "$dir/SHA256SUMS"; then
+      for f in "agent-mesh-$v-mac-arm64.dmg" "agent-mesh-$v-mac-x64.dmg" agent-mesh-macos-arm64.dmg agent-mesh-macos-x64.dmg; do
+        [[ -f "$dir/$f" ]] || { echo "release.sh: the release lists macOS .dmgs, but no $f" >&2; exit 1; }
+      done
+    fi
   fi
   # Every file is under the signature: what the list leaves out is not part of the release.
   for f in "$dir"/*; do
@@ -403,10 +415,78 @@ elif [[ "$apps" == 1 ]]; then
   cp -f "$aab" "$out/agent-mesh_${version}_android.aab"
   app_assets+=("agent-mesh_${version}_android.aab")
 fi
+# macos_dmgs: the macOS .dmgs, from this repo's macos-release.yml only. A run counts when it is that
+# workflow, successful, and its head is exactly the commit being released; anything else is refused, so a
+# .dmg of unknown origin never reaches SHA256SUMS. With no run id given, this release's run is found, or
+# started on the current branch and waited for. --macos-dir skips the workflow and is refused for a signed
+# release (above): it exists for test builds.
+macos_dmgs() {
+  gh_repo() { (cd "$repo" && gh "$@"); }
+  local plain="${version#v}" full tmp id
+  full="$(git -C "$repo" rev-parse HEAD)"
+  local -a want=("agent-mesh-$plain-mac-arm64.dmg" "agent-mesh-$plain-mac-x64.dmg")
+  if [[ -n "$macos_dir" ]]; then
+    [[ "$no_sign" == 0 && "$stage_only" == 0 ]] && {
+      echo "release.sh: --macos-dir would bypass macos-release.yml: a signed release takes its .dmgs from that workflow (pass --macos-run, or none and let --apps fetch them)" >&2; exit 1; }
+    command -v gh >/dev/null || true
+    for f in "${want[@]}"; do
+      [[ -f "$macos_dir/$f" && -s "$macos_dir/$f" ]] || { echo "release.sh: --macos-dir has no $f" >&2; exit 1; }
+      take "$macos_dir/$f"
+    done
+    echo "macOS .dmgs: taken from --macos-dir $macos_dir (test build only)"
+    return 0
+  fi
+  command -v gh >/dev/null || { echo "release.sh: the macOS .dmgs come from GitHub Actions (macos-release.yml): gh is needed (install it and run gh auth login), or pass --macos-dir with --no-sign" >&2; exit 1; }
+  id="$macos_run_id"
+  if [[ -z "$id" ]]; then
+    id="$(gh_repo run list --workflow macos-release.yml --commit "$full" --status success --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)"
+  fi
+  if [[ -z "$id" || "$id" == null ]]; then
+    local branch
+    branch="$(git -C "$repo" branch --show-current)"
+    [[ -n "$branch" && -f "$repo/.github/workflows/macos-release.yml" ]] \
+      || { echo "release.sh: no successful macos-release.yml run for $full and this checkout has no branch or workflow to start one from: push the release commit on a branch, or pass --macos-run <id>" >&2; exit 1; }
+    git -C "$repo" fetch -q origin "$branch" 2>/dev/null || true
+    [[ -n "$(git -C "$repo" branch -r --contains "$full" 2>/dev/null)" ]] \
+      || { echo "release.sh: $full is on no remote branch: push it first, so macos-release.yml can be started for it" >&2; exit 1; }
+    echo "starting macos-release.yml for $full on $branch..."
+    gh_repo workflow run macos-release.yml --ref "$branch" || { echo "release.sh: gh could not start macos-release.yml (is it on that branch, and are you signed in?): see docs/releases.md, \"The macOS app\"" >&2; exit 1; }
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      id="$(gh_repo run list --workflow macos-release.yml --commit "$full" --json databaseId,status --jq '.[0].databaseId' 2>/dev/null || true)"
+      [[ -n "$id" && "$id" != null ]] && break
+      sleep 6
+    done
+    [[ -n "$id" && "$id" != null ]] || { echo "release.sh: macos-release.yml started but its run for $full never appeared: watch it with 'gh run list --workflow macos-release.yml', then re-run with --macos-run <id>" >&2; exit 1; }
+    gh_repo run watch "$id" --exit-status || { echo "release.sh: macos-release.yml run $id failed: see its log ('gh run view $id --log-failed')" >&2; exit 1; }
+  fi
+  # Provenance, checked again on the run we are about to take files from.
+  local meta
+  meta="$(gh_repo run view "$id" --json workflowName,headSha,conclusion --jq '"\(.workflowName) \(.headSha) \(.conclusion)"' 2>/dev/null)" \
+    || { echo "release.sh: gh cannot read run $id (signed in as the repo?): cannot take .dmgs from an run it cannot check" >&2; exit 1; }
+  [[ "$meta" == "macos-release $full success" ]] \
+    || { echo "release.sh: run $id is not a successful macos-release.yml run at $full (it is: $meta): refusing its .dmgs" >&2; exit 1; }
+  tmp="$(mktemp -d)"
+  for a in arm64 x64; do
+    gh_repo run download "$id" --name "macos-release-$a" --dir "$tmp/$a" \
+      || { echo "release.sh: run $id has no macos-release-$a artifact" >&2; rm -rf "$tmp"; exit 1; }
+  done
+  for f in "${want[@]}"; do
+    local found
+    found="$(find "$tmp" -maxdepth 2 -name "$f" | head -1)"
+    [[ -n "$found" && -s "$found" ]] || { echo "release.sh: the macos-release.yml artifacts hold no $f: refusing" >&2; rm -rf "$tmp"; exit 1; }
+    take "$found"
+  done
+  rm -rf "$tmp"
+  echo "macOS .dmgs: from macos-release.yml run $id at $full"
+}
+if [[ ( "$apps" == 1 || -n "$macos_dir$macos_run_id" ) && "$stage_only" == 0 ]]; then
+  macos_dmgs
+fi
 # Copies under names that never change, which the website's download buttons point at (site/src/content.ts).
 if [[ "$apps" == 1 && "$stage_only" == 0 ]]; then
   for pair in "agent-mesh_${version}_android.apk:agent-mesh-android.apk" "agent-mesh-Setup-${version#v}.exe:agent-mesh-windows-setup.exe" \
-    "agent-mesh-desktop_${version#v}_amd64.deb:agent-mesh-linux-amd64.deb" "agent-mesh-${version#v}.AppImage:agent-mesh-linux-amd64.AppImage"; do
+    "agent-mesh-desktop_${version#v}_amd64.deb:agent-mesh-linux-amd64.deb" "agent-mesh-${version#v}.AppImage:agent-mesh-linux-amd64.AppImage" \
+    "agent-mesh-${version#v}-mac-arm64.dmg:agent-mesh-macos-arm64.dmg" "agent-mesh-${version#v}-mac-x64.dmg:agent-mesh-macos-x64.dmg"; do
     cp -f "$out/${pair%:*}" "$out/${pair#*:}"
     app_assets+=("${pair#*:}")
   done

@@ -47,6 +47,7 @@ enum Installed {
     Installer,
     AppImage(PathBuf),
     /// A macOS `.app` bundle this user can replace (writable, not a read-only mount or App Translocation).
+    #[allow(dead_code)] // constructed only on macOS (own_app_bundle)
     AppBundle(PathBuf),
     /// From the deb, the macOS `.dmg`, or unpacked from the Windows zip: the user gets the next one.
     ByHand,
@@ -75,9 +76,8 @@ impl Installed {
             Self::ByHand if cfg!(windows) => format!("agent-mesh-{version}{arch}-win.zip"),
             // The .dmg is also how a hand install updates: our own download carries no quarantine flag, so
             // Gatekeeper never asks again (the app verifies it with minisign before it is used).
-            Self::AppBundle(_) | Self::ByHand if cfg!(target_os = "macos") => {
-                format!("agent-mesh-{version}-mac-{}.dmg", if arm { "arm64" } else { "x64" })
-            }
+            Self::AppBundle(_) => format!("agent-mesh-{version}-mac-{}.dmg", if arm { "arm64" } else { "x64" }),
+            Self::ByHand if cfg!(target_os = "macos") => format!("agent-mesh-{version}-mac-{}.dmg", if arm { "arm64" } else { "x64" }),
             Self::ByHand => format!("agent-mesh-desktop_{version}_{}.deb", if arm { "arm64" } else { "amd64" }),
         }
     }
@@ -318,6 +318,8 @@ impl Updates {
                 let _ = std::fs::remove_file(&ready.file);
                 Ok(())
             }
+            #[cfg(not(target_os = "macos"))]
+            Installed::AppBundle(_) => Ok(()),
             Installed::ByHand => Ok(()),
         }
     }

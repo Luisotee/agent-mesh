@@ -83,6 +83,15 @@ struct Running(#[allow(dead_code)] Entity<Background>);
 
 impl Global for Running {}
 
+/// Opens a screen in the window, from outside it (the macOS menu bar's Settings and About).
+#[cfg(target_os = "macos")]
+pub fn show(screen: Screen, cx: &mut App) {
+    let this = cx.global::<Running>().0.clone();
+    this.update(cx, |this, cx| {
+        this.with_window(move |shell, window, cx| shell.open_screen(screen, window, cx), cx);
+    });
+}
+
 /// Starts it, with the window open.
 pub fn start(client: Client, events: Events, link: Option<PairingLink>, cx: &mut App) {
     cx.set_quit_mode(QuitMode::Explicit);
@@ -203,8 +212,15 @@ impl Background {
             return;
         }
         self.opening = true;
+        let mut titlebar = TitleBar::title_bar_options();
+        titlebar.title = Some(NAME.into());
+        // Our bar is 50px, not the kit's 34: centre the traffic lights in it.
+        #[cfg(target_os = "macos")]
+        {
+            titlebar.traffic_light_position = Some(point(px(14.), px(18.)));
+        }
         let options = WindowOptions {
-            titlebar: Some(TitlebarOptions { title: Some(NAME.into()), ..TitleBar::title_bar_options() }),
+            titlebar: Some(titlebar),
             window_bounds: Some(self.left.bounds.unwrap_or_else(|| WindowBounds::centered(None, size(px(1440.), px(900.)), cx))),
             // A small laptop at 125 % has about 1093 by 614 for the whole screen.
             window_min_size: Some(size(px(940.), px(600.))),
@@ -278,10 +294,18 @@ impl Background {
     }
 
     /// Whether the app goes on without a window: the user asked for it (the first host's setting: the tray is the app's,
-    /// not one host's), and sees the icon to come back by.
+    /// not one host's), and sees the icon to come back by. On macOS the app always goes on: closing the window is
+    /// `Cmd+W`, the Dock icon reopens it (`on_reopen`), and quitting is `Cmd+Q`.
     fn stays(&self, _: &App) -> bool {
-        let asked = self.client.hosts().first().and_then(|h| h.state().setting("app.tray.close_to_tray")).and_then(|v| v.as_bool()).unwrap_or_default();
-        asked && self.tray.as_ref().is_some_and(Tray::is_shown)
+        #[cfg(target_os = "macos")]
+        {
+            true
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let asked = self.client.hosts().first().and_then(|h| h.state().setting("app.tray.close_to_tray")).and_then(|v| v.as_bool()).unwrap_or_default();
+            asked && self.tray.as_ref().is_some_and(Tray::is_shown)
+        }
     }
 
     // ── what the hosts and the system say ───────────────────────────────────────────────────────────────────────────

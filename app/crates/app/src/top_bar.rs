@@ -26,7 +26,10 @@ fn in_bar(control: impl IntoElement) -> Div {
 impl Shell {
     pub(crate) fn render_top_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
-        TitleBar::new().h(px(50.)).pl(px(16.)).border_b_0().child(
+        // macOS's traffic lights sit in the bar's top-left (windowed; hidden in fullscreen), so the logo
+        // starts after them there. Our .pl overrides the kit's own macOS padding, so it carries the inset.
+        let left = if cfg!(target_os = "macos") && !window.is_fullscreen() { px(84.) } else { px(16.) };
+        TitleBar::new().h(px(50.)).pl(left).border_b_0().child(
             h_flex()
                 .size_full()
                 .items_center()
@@ -43,6 +46,8 @@ impl Shell {
                         // A focused terminal keeps its keys, so no key is named there.
                         .tip(if [&self.terminal, &self.side_terminal].into_iter().flatten().any(|t| t.focus_handle(cx).is_focused(window)) {
                             t!("Command palette")
+                        } else if cfg!(target_os = "macos") {
+                            t!("Command palette (⌘K)")
                         } else {
                             t!("Command palette (Ctrl+K)")
                         })
