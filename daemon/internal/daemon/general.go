@@ -85,6 +85,35 @@ func (d *Daemon) isGeneral(repo string) bool {
 	return strings.TrimSpace(repo) != "" && sameDir(repo, d.generalDir())
 }
 
+// repoLabel is the name a repo's agents carry before their slug: its folder's base name, except General's,
+// whose folder is setup (the name it had as the setup agent's) but whose agents read as general-*.
+func (d *Daemon) repoLabel(repo string) string {
+	if d.isGeneral(repo) {
+		return "general"
+	}
+	return filepath.Base(repo)
+}
+
+// repoPrefixes are the name prefixes an agent of repo may carry, label first: repoLabel's, and for General
+// also its folder's own, so an agent named before the label (setup-*) still strips to its slug.
+func repoPrefixes(repo string) []string {
+	base := filepath.Base(repo)
+	if base == "setup" {
+		return []string{"general-", "setup-"}
+	}
+	return []string{base + "-"}
+}
+
+// stripRepoPrefix is an agent's name without its repo's prefix (its slug), whichever prefix it was named with.
+func stripRepoPrefix(name, repo string) string {
+	for _, p := range repoPrefixes(repo) {
+		if s, ok := strings.CutPrefix(name, p); ok {
+			return s
+		}
+	}
+	return name
+}
+
 // isGeneralLead reports whether an agent is the lead of a conversation in General (not a plain agent, a recording's included).
 func (d *Daemon) isGeneralLead(a *v1.Agent) bool {
 	return a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !a.Plain && d.isGeneral(a.Repo)

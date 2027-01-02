@@ -17,6 +17,10 @@
 // and costs that question — never a second send.
 // It returns one line:
 //   status=submitted url=<chat URL> chars=<prompt characters>
+//   status=submitted_no_chat_url url=<page URL>  (sent on a new chat, but no /app/<id> appeared within
+//                                                  60 s: the turn record holds no address; re-check the
+//                                                  tab once, then fail the task -- never send SUBMITTED
+//                                                  with the landing page)
 //   status=already_submitted url=<chat URL>   (the turn record, or the page, says this prompt was already sent)
 //   status=wrong_chat url=<page URL>          (a follow-up's chat is not the page showing: send nothing)
 //   status=chat_not_loaded url=<page URL>     (the follow-up chat's earlier turns never loaded: send nothing)
@@ -268,16 +272,27 @@ for (const enter of [pageEnter, () => loc.press('Enter')]) {
     const turns = await turnCount();
     // Success: a new turn appeared (one more than before for a follow-up) and the box no longer holds the prompt.
     if (turns > before && !(await holds())) {
-      // A new chat gets its address a moment after its first turn: a follow-up needs that one, not the landing page's.
+      // A new chat gets its address a moment after its first turn, and on a long prompt that can take a
+      // minute: wait up to 60 seconds for it (120 x 500 ms, with no screenshot paint -- reading the
+      // address needs no painted frame, and the paints would eat the call's 270-second timeout together
+      // with the typing above). A follow-up needs its own chat's address, not the landing page's.
       let url = page.url();
-      for (let j = 0; j < 20 && !turn.chat && !/\/app\/[^/?#]+/.test(url); j++) {
+      for (let j = 0; j < 120 && !turn.chat && !/\/app\/[^/?#]+/.test(url); j++) {
         await page.waitForTimeout(500);
-        if (j % 4 === 1) await paint();
         url = await page.evaluate(() => location.href);
       }
-      turn.url = url;
-      if (!turn.chat) turn.chat = url;
       try {
+        if (!turn.chat && !/\/app\/[^/?#]+/.test(url)) {
+          // Sent, but the page never gave the chat an address: record none, never the landing page as
+          // if it were the chat (the daemon cannot collect from a bare /app, and pretended otherwise
+          // for 30 minutes in review #970). The courier re-checks the tab once, then fails the task.
+          turn.url = '';
+          turn.chat = '';
+          await files.write(turnPath, JSON.stringify(turn));
+          return `status=submitted_no_chat_url url=${url} chars=${promptText.length}`;
+        }
+        turn.url = url;
+        if (!turn.chat) turn.chat = url;
         await files.write(turnPath, JSON.stringify(turn));
       } catch (e) {
         // The prompt is sent; a failed record update never triggers a resend.

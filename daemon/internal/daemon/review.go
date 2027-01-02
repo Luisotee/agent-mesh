@@ -277,7 +277,7 @@ func researchSlug(body string) string {
 
 // freeSlug is slug, or slug-2, slug-3 … when an agent of that name is already in the run.
 func (d *Daemon) freeSlug(r store.Reader, runID, repoTop, slug string) (string, error) {
-	base := filepath.Base(repoTop)
+	base := d.repoLabel(repoTop)
 	for n := 1; n < 100; n++ {
 		s := slug
 		if n > 1 {

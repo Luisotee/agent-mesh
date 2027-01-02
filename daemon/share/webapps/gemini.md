@@ -129,6 +129,13 @@ reason to guess.
    On `status=already_submitted` that prompt was already sent (the turn record says so, or a new chat already has
    a turn): submit nothing more, send that two-line info for the chat it was sent in, and end your turn for the
    daemon to collect (a file tool: collect it yourself by step 5 or 6).
+   On `status=submitted_no_chat_url` the prompt was sent on a new chat but Gemini gave it no `/app/<id>` address
+   within the script's 60-second wait, and the turn record holds none: leave the tab open (never close it now),
+   re-check its address once (a snapshot's URL, or an eval of `location.href`). If the chat's address now
+   shows, send the two-line `SUBMITTED:` info with it and end your turn for the daemon to collect. If it still
+   shows the bare landing page, send nothing more and `failed` naming the status: the daemon fails the
+   collection at once from there, and a review round's slot goes to another reviewer -- one re-check, then it
+   ends either way, never a wait on a chat with no address.
    On `status=draft_cleared` a long unsent draft of an earlier run was in the box; it was dropped and the page
    reloaded, and nothing was sent: do step 3 again (model, effort, tools), then run the submit script once more.
    On `status=draft_stuck`, `status=wrong_chat` or `status=chat_not_loaded` (a follow-up whose chat is not showing, or whose earlier

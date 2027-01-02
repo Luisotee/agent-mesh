@@ -15,7 +15,6 @@ import (
 	"errors"
 	"fmt"
 	neturl "net/url"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,12 +41,13 @@ func courierAtLimit(a *v1.Agent) bool {
 
 // courierSiteOf is the site a courier serves, from its name `<repo>-<site>-courier-…`, "" when the name has no site.
 func courierSiteOf(a *v1.Agent) string {
-	prefix := filepath.Base(a.Repo) + "-"
 	i := strings.Index(a.Name, "-courier-")
-	if !strings.HasPrefix(a.Name, prefix) || i < len(prefix) {
-		return ""
+	for _, prefix := range repoPrefixes(a.Repo) {
+		if strings.HasPrefix(a.Name, prefix) && i >= len(prefix) {
+			return a.Name[len(prefix):i]
+		}
 	}
-	return a.Name[len(prefix):i]
+	return ""
 }
 
 // submittedChatOf is the chat a courier's prompt was submitted in, and its mode ("chat" or "Deep Research"), from the

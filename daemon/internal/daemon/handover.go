@@ -88,7 +88,7 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 			return nil, failedPrecondition("writing the plan file %s: %v", path, werr)
 		}
 	}
-	slug, err := execSlug(r, planner)
+	slug, err := d.execSlug(r, planner)
 	if err != nil {
 		return nil, err
 	}
@@ -171,8 +171,19 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 			}
 		}
 		// The plan is handed over: it stops waiting on its recipient, as an approved one is closed by its answer.
-		if err := tx.ClearWaiting(p.Id, rep.Id); err != nil {
+		// Every plan row the planner sent to that recipient goes, not only the handed-over report's: a planner
+		// that sent its plan twice (a plan mode's own report and its `mesh send`) would leave the earlier row
+		// waiting for ever, and the standstill pass would ring its lead about a plan long handed over.
+		open, err := tx.WaitingFrom(p.Id)
+		if err != nil {
 			return err
+		}
+		for _, m := range open {
+			if m.Type == v1.MessageType_MESSAGE_TYPE_PLAN && m.ToId == rep.ToId {
+				if err := tx.ClearWaiting(p.Id, m.Id); err != nil {
+					return err
+				}
+			}
 		}
 		if !already {
 			info := fmt.Sprintf("Your plan was handed to %s (%s/%s). Stay read-only. Answer its questions with "+
@@ -378,8 +389,8 @@ func executesNote(kind, model, effort, why string) string {
 // -exec (and -exec-<n>) comes off first, so repeated moves never grow the name, and one already carrying a
 // long -exec-exec-… slug is moved back to the short form. The stem is cut only when the suffix itself would
 // pass the 40-character slug limit.
-func execSlug(r store.Reader, pred *v1.Agent) (string, error) {
-	base := strings.TrimPrefix(pred.Name, filepath.Base(pred.Repo)+"-")
+func (d *Daemon) execSlug(r store.Reader, pred *v1.Agent) (string, error) {
+	base := stripRepoPrefix(pred.Name, pred.Repo)
 	for {
 		if strings.HasSuffix(base, "-exec") {
 			base = strings.TrimSuffix(base, "-exec")
@@ -398,7 +409,7 @@ func execSlug(r store.Reader, pred *v1.Agent) (string, error) {
 	}
 	slug := slugFit(base, "-exec")
 	for i := 2; ; i++ {
-		name := filepath.Base(pred.Repo) + "-" + slug
+		name := d.repoLabel(pred.Repo) + "-" + slug
 		found, err := r.AgentsNamed(pred.RunId, name)
 		if err != nil {
 			return "", err
@@ -412,8 +423,8 @@ func execSlug(r store.Reader, pred *v1.Agent) (string, error) {
 
 // rootSlug is a new root's unique slug: the predecessor's own plus -2 (or -3, … when the name is taken by an agent,
 // retired ones included, or its branch by a standalone worktree).
-func rootSlug(r store.Reader, pred *v1.Agent) (string, error) {
-	base := strings.TrimPrefix(pred.Name, filepath.Base(pred.Repo)+"-")
+func (d *Daemon) rootSlug(r store.Reader, pred *v1.Agent) (string, error) {
+	base := stripRepoPrefix(pred.Name, pred.Repo)
 	// A successor's own name ends in the number it took (`lead-2`): the next one counts from `lead`, so a second
 	// switch gives `lead-3` rather than `lead-2-2`.
 	if i := strings.LastIndexByte(base, '-'); i > 0 {
@@ -423,7 +434,7 @@ func rootSlug(r store.Reader, pred *v1.Agent) (string, error) {
 	}
 	for i := 2; ; i++ {
 		slug := fmt.Sprintf("%s-%d", base, i)
-		name := filepath.Base(pred.Repo) + "-" + slug
+		name := d.repoLabel(pred.Repo) + "-" + slug
 		found, err := r.AgentsNamed(pred.RunId, name)
 		if err != nil {
 			return "", err
@@ -510,7 +521,7 @@ func (d *Daemon) carryToSuccessor(ctx context.Context, r store.Reader, pred *v1.
 	if pred == nil || req.Kind == "" {
 		return slices.Contains(req.Mcp, browserServer)
 	}
-	succ := &v1.Agent{Kind: req.Kind, Name: filepath.Base(pred.Repo) + "-" + req.Slug}
+	succ := &v1.Agent{Kind: req.Kind, Name: d.repoLabel(pred.Repo) + "-" + req.Slug}
 	var carried, left []string
 	add := func(n string) {
 		if !slices.Contains(req.Mcp, n) && !slices.Contains(carried, n) {
@@ -617,9 +628,11 @@ func successorTitle(pred *v1.Agent, title string) string {
 		return pred.Title
 	}
 	rest := pred.Name
-	if repo := filepath.Base(pred.Repo); repo != "" && repo != "." && len(rest) > len(repo)+1 &&
-		strings.HasPrefix(strings.ToLower(rest), strings.ToLower(repo)+"-") {
-		rest = rest[len(repo)+1:]
+	for _, prefix := range repoPrefixes(pred.Repo) {
+		if len(rest) > len(prefix) && strings.HasPrefix(strings.ToLower(rest), strings.ToLower(prefix)) {
+			rest = rest[len(prefix):]
+			break
+		}
 	}
 	words := strings.Join(strings.FieldsFunc(rest, func(r rune) bool { return r == '-' || r == '_' }), " ")
 	if words == "" {
@@ -685,6 +698,16 @@ func (d *Daemon) linkSuccessorTx(tx *store.Tx, p, e *v1.Agent, parentID string) 
 			pl.ExecutorId = e.Id
 			if err := tx.PutAgent(pl); err != nil {
 				return err
+			}
+			// The planner's plan goes on to the successor: its waiting rows stop waiting, as a hand-over's do.
+			if open, werr := tx.WaitingFrom(pl.Id); werr == nil {
+				for _, m := range open {
+					if m.Type == v1.MessageType_MESSAGE_TYPE_PLAN {
+						if err := tx.ClearWaiting(pl.Id, m.Id); err != nil {
+							return err
+						}
+					}
+				}
 			}
 			if err := tx.PutAgent(e); err != nil {
 				return err
@@ -784,7 +807,7 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 	if head == "" {
 		return nil, failedPrecondition("%s has no commit to start its successor from: switch it same-CLI instead", pred.Name)
 	}
-	slug, err := execSlug(r, pred)
+	slug, err := d.execSlug(r, pred)
 	if err != nil {
 		return nil, err
 	}
@@ -1001,7 +1024,7 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 			return nil, failedPrecondition("%s", recordingTrainsWhy(m.Model))
 		}
 	}
-	slug, err := rootSlug(r, pred)
+	slug, err := d.rootSlug(r, pred)
 	if err != nil {
 		return nil, err
 	}

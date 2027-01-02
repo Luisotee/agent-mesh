@@ -2910,7 +2910,9 @@ type RouteModelResponse struct {
 	Chain []*ChainModel `protobuf:"bytes,3,rep,name=chain,proto3" json:"chain,omitempty"`
 	// What the pick is: "role" (roles.<role>), "review" (review.reviewers.<size>), "tier" (tiers.<kind>.<tier>) or
 	// "named" (the caller named it).
-	Basis         string `protobuf:"bytes,4,opt,name=basis,proto3" json:"basis,omitempty"`
+	Basis string `protobuf:"bytes,4,opt,name=basis,proto3" json:"basis,omitempty"`
+	// The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+	Effort        string `protobuf:"bytes,5,opt,name=effort,proto3" json:"effort,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2969,6 +2971,13 @@ func (x *RouteModelResponse) GetChain() []*ChainModel {
 func (x *RouteModelResponse) GetBasis() string {
 	if x != nil {
 		return x.Basis
+	}
+	return ""
+}
+
+func (x *RouteModelResponse) GetEffort() string {
+	if x != nil {
+		return x.Effort
 	}
 	return ""
 }
@@ -4206,12 +4215,13 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x06author\x18\n" +
 	" \x01(\tR\x06author\x12\x16\n" +
 	"\x06webapp\x18\f \x01(\tR\x06webapp\x12\x16\n" +
-	"\x06images\x18\r \x01(\bR\x06images\"\x86\x01\n" +
+	"\x06images\x18\r \x01(\bR\x06images\"\x9e\x01\n" +
 	"\x12RouteModelResponse\x12\x12\n" +
 	"\x04pick\x18\x01 \x01(\tR\x04pick\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12.\n" +
 	"\x05chain\x18\x03 \x03(\v2\x18.agentmesh.v1.ChainModelR\x05chain\x12\x14\n" +
-	"\x05basis\x18\x04 \x01(\tR\x05basis\".\n" +
+	"\x05basis\x18\x04 \x01(\tR\x05basis\x12\x16\n" +
+	"\x06effort\x18\x05 \x01(\tR\x06effort\".\n" +
 	"\x15CheckConflictsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\x9c\x01\n" +
 	"\x0eBranchConflict\x12\x12\n" +

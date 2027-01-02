@@ -97,4 +97,24 @@ public interface RouteModelResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getBasisBytes();
+
+  /**
+   * <pre>
+   * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+   * </pre>
+   *
+   * <code>string effort = 5 [json_name = "effort"];</code>
+   * @return The effort.
+   */
+  java.lang.String getEffort();
+  /**
+   * <pre>
+   * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+   * </pre>
+   *
+   * <code>string effort = 5 [json_name = "effort"];</code>
+   * @return The bytes for effort.
+   */
+  com.google.protobuf.ByteString
+      getEffortBytes();
 }

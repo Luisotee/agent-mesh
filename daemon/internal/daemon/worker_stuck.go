@@ -1280,7 +1280,7 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 // stopped has none to give.
 func (d *Daemon) stoppedSuccessor(ctx context.Context, a *v1.Agent, pick stuckPick, mv stopMove, head string, untracked []string, words string) (*v1.Agent, error) {
 	r := d.store.Read(ctx)
-	slug, err := execSlug(r, a)
+	slug, err := d.execSlug(r, a)
 	if err != nil {
 		return nil, err
 	}

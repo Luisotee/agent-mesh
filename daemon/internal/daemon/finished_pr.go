@@ -95,8 +95,7 @@ func worktreeSlug(a *v1.Agent) string {
 		return s
 	}
 	if a.Repo != "" {
-		base := filepath.Base(a.Repo) + "-"
-		if s, ok := strings.CutPrefix(a.Name, base); ok && slugRE.MatchString(s) {
+		if s := stripRepoPrefix(a.Name, a.Repo); s != a.Name && slugRE.MatchString(s) {
 			return s
 		}
 	}

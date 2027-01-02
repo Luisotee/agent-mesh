@@ -24,6 +24,8 @@ public  final class SettingSchema extends
     choices_ = emptyProtobufList();
     label_ = "";
     group_ = "";
+    unit_ = "";
+    zero_ = "";
   }
   public static final int TYPE_FIELD_NUMBER = 1;
   private java.lang.String type_;
@@ -561,6 +563,155 @@ public  final class SettingSchema extends
   private void clearAdvanced() {
 
     advanced_ = false;
+  }
+
+  public static final int UNIT_FIELD_NUMBER = 8;
+  private java.lang.String unit_;
+  /**
+   * <pre>
+   * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+   * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+   * older host) or the value has no unit.
+   * </pre>
+   *
+   * <code>string unit = 8 [json_name = "unit"];</code>
+   * @return The unit.
+   */
+  @java.lang.Override
+  public java.lang.String getUnit() {
+    return unit_;
+  }
+  /**
+   * <pre>
+   * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+   * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+   * older host) or the value has no unit.
+   * </pre>
+   *
+   * <code>string unit = 8 [json_name = "unit"];</code>
+   * @return The bytes for unit.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getUnitBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(unit_);
+  }
+  /**
+   * <pre>
+   * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+   * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+   * older host) or the value has no unit.
+   * </pre>
+   *
+   * <code>string unit = 8 [json_name = "unit"];</code>
+   * @param value The unit to set.
+   */
+  private void setUnit(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    unit_ = value;
+  }
+  /**
+   * <pre>
+   * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+   * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+   * older host) or the value has no unit.
+   * </pre>
+   *
+   * <code>string unit = 8 [json_name = "unit"];</code>
+   */
+  private void clearUnit() {
+
+    unit_ = getDefaultInstance().getUnit();
+  }
+  /**
+   * <pre>
+   * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+   * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+   * older host) or the value has no unit.
+   * </pre>
+   *
+   * <code>string unit = 8 [json_name = "unit"];</code>
+   * @param value The bytes for unit to set.
+   */
+  private void setUnitBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    unit_ = value.toStringUtf8();
+
+  }
+
+  public static final int ZERO_FIELD_NUMBER = 9;
+  private java.lang.String zero_;
+  /**
+   * <pre>
+   * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+   * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+   * </pre>
+   *
+   * <code>string zero = 9 [json_name = "zero"];</code>
+   * @return The zero.
+   */
+  @java.lang.Override
+  public java.lang.String getZero() {
+    return zero_;
+  }
+  /**
+   * <pre>
+   * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+   * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+   * </pre>
+   *
+   * <code>string zero = 9 [json_name = "zero"];</code>
+   * @return The bytes for zero.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getZeroBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(zero_);
+  }
+  /**
+   * <pre>
+   * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+   * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+   * </pre>
+   *
+   * <code>string zero = 9 [json_name = "zero"];</code>
+   * @param value The zero to set.
+   */
+  private void setZero(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    zero_ = value;
+  }
+  /**
+   * <pre>
+   * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+   * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+   * </pre>
+   *
+   * <code>string zero = 9 [json_name = "zero"];</code>
+   */
+  private void clearZero() {
+
+    zero_ = getDefaultInstance().getZero();
+  }
+  /**
+   * <pre>
+   * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+   * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+   * </pre>
+   *
+   * <code>string zero = 9 [json_name = "zero"];</code>
+   * @param value The bytes for zero to set.
+   */
+  private void setZeroBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    zero_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SettingSchema parseFrom(
@@ -1213,6 +1364,159 @@ public  final class SettingSchema extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+     * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+     * older host) or the value has no unit.
+     * </pre>
+     *
+     * <code>string unit = 8 [json_name = "unit"];</code>
+     * @return The unit.
+     */
+    @java.lang.Override
+    public java.lang.String getUnit() {
+      return instance.getUnit();
+    }
+    /**
+     * <pre>
+     * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+     * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+     * older host) or the value has no unit.
+     * </pre>
+     *
+     * <code>string unit = 8 [json_name = "unit"];</code>
+     * @return The bytes for unit.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getUnitBytes() {
+      return instance.getUnitBytes();
+    }
+    /**
+     * <pre>
+     * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+     * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+     * older host) or the value has no unit.
+     * </pre>
+     *
+     * <code>string unit = 8 [json_name = "unit"];</code>
+     * @param value The unit to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUnit(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setUnit(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+     * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+     * older host) or the value has no unit.
+     * </pre>
+     *
+     * <code>string unit = 8 [json_name = "unit"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUnit() {
+      copyOnWrite();
+      instance.clearUnit();
+      return this;
+    }
+    /**
+     * <pre>
+     * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+     * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+     * older host) or the value has no unit.
+     * </pre>
+     *
+     * <code>string unit = 8 [json_name = "unit"];</code>
+     * @param value The bytes for unit to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUnitBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setUnitBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+     * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+     * </pre>
+     *
+     * <code>string zero = 9 [json_name = "zero"];</code>
+     * @return The zero.
+     */
+    @java.lang.Override
+    public java.lang.String getZero() {
+      return instance.getZero();
+    }
+    /**
+     * <pre>
+     * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+     * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+     * </pre>
+     *
+     * <code>string zero = 9 [json_name = "zero"];</code>
+     * @return The bytes for zero.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getZeroBytes() {
+      return instance.getZeroBytes();
+    }
+    /**
+     * <pre>
+     * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+     * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+     * </pre>
+     *
+     * <code>string zero = 9 [json_name = "zero"];</code>
+     * @param value The zero to set.
+     * @return This builder for chaining.
+     */
+    public Builder setZero(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setZero(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+     * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+     * </pre>
+     *
+     * <code>string zero = 9 [json_name = "zero"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearZero() {
+      copyOnWrite();
+      instance.clearZero();
+      return this;
+    }
+    /**
+     * <pre>
+     * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+     * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+     * </pre>
+     *
+     * <code>string zero = 9 [json_name = "zero"];</code>
+     * @param value The bytes for zero to set.
+     * @return This builder for chaining.
+     */
+    public Builder setZeroBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setZeroBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SettingSchema)
   }
   @java.lang.Override
@@ -1236,10 +1540,12 @@ public  final class SettingSchema extends
             "label_",
             "group_",
             "advanced_",
+            "unit_",
+            "zero_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u021a\u0004\u0007\u0005\u0208\u0006\u0208\u0007\u0007";
+              "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\u021a" +
+              "\u0004\u0007\u0005\u0208\u0006\u0208\u0007\u0007\b\u0208\t\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

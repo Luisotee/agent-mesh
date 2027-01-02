@@ -25,6 +25,14 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
   A relay error is not the app failing: wait briefly and re-run. If the daemon cannot read the page by script, it
   sends you one message naming the tab, the chat and what failed: then read the answer from the page and report it
   yourself (the recipe's extract step, by hand from a snapshot if you must).
+  Leave your tab open after `SUBMITTED:`: the daemon collects in it and closes your tab group itself when it is
+  done or failed, and a tab closed at once can take the chat's address with it. If a submit step says the prompt
+  went out but gave no chat address (`submitted_no_chat_url`), do not send `SUBMITTED:` with the site's landing
+  page: re-check the tab's address once (a snapshot or an eval of its URL); if the chat's own address now shows,
+  send `SUBMITTED:` with it and end your turn as above. If it still shows none, end `failed` naming the status:
+  the daemon then fails this collection at once (a review round's slot goes to another reviewer) instead of
+  waiting on a chat nobody can reopen. The same ending, always: a submit with no chat address, or a page whose
+  only answer is the app's own error, is one re-check and then `failed` -- never a wait with nothing running.
 - **The shell is your only long wait** (when you do wait, above). A browser call run through the MCP tools can be moved to the background by the
   CLI, and then the turn ends with nothing waiting on it: so long waits run as a shell command in this turn, and a page
   that looks stale is reloaded by the recipe's script rather than waited on.

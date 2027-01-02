@@ -383,6 +383,23 @@ func (d *Daemon) leadStill(ctx context.Context, r store.Reader, run *v1.Run, lea
 		if m.Type == v1.MessageType_MESSAGE_TYPE_PLAN && d.userApprovesPlans(r, run, author.Repo) {
 			continue
 		}
+		if m.Type == v1.MessageType_MESSAGE_TYPE_PLAN && author.ExecutorId != "" {
+			// A plan handed to an executor needs no answer from the lead, and its waiting row may outlive the
+			// hand-over (sent again while the executor was spawning). Skip plans sent up to the hand-over --
+			// the executor's start, or the "handed to" word that followed it -- but not a new plan the planner
+			// sends after it, which does need an answer.
+			if ex, herr := r.GetAgent(author.ExecutorId); herr == nil && ex != nil && ex.CreatedAt != nil {
+				handover := ex.CreatedAt.AsTime()
+				for _, x := range msgs {
+					if x.ToId == author.Id && strings.HasPrefix(x.Body, "Your plan was handed to") && x.CreatedAt.AsTime().After(handover) {
+						handover = x.CreatedAt.AsTime()
+					}
+				}
+				if !m.CreatedAt.AsTime().After(handover) {
+					continue
+				}
+			}
+		}
 		if slices.ContainsFunc(msgs, func(x *v1.Message) bool { // answered by a task, or the author went on by itself
 			return x.CreatedAt.AsTime().After(m.CreatedAt.AsTime()) && (x.ToId == author.Id && x.Type == v1.MessageType_MESSAGE_TYPE_TASK ||
 				x.From.GetId() == author.Id && x.ToId == lead.Id && isReport(x.Type))
@@ -431,7 +448,11 @@ func (d *Daemon) leadStill(ctx context.Context, r store.Reader, run *v1.Run, lea
 	if due, err := leadTellDue(r, run, lead, head, len(standingSteps), since, now, after); err != nil || !due || d.visibleWork(ctx, lead) {
 		return err
 	}
-	return d.tellLeadOnce(ctx, run, lead, head, strings.Join(what, "; ")+". Nothing in the run goes on until you look ("+d.lastSign(ctx, lead)+
+	stalled := "Nothing in the run goes on until you look"
+	if moving {
+		stalled = "That work waits on you"
+	}
+	return d.tellLeadOnce(ctx, run, lead, head, strings.Join(what, "; ")+". "+stalled+" ("+d.lastSign(ctx, lead)+
 		"): settle what is yours now; for what only the user can, `mesh send user --type question --only …`. This is no leave to do what their request doesn't cover.", len(standingSteps), since, after)
 }
 
