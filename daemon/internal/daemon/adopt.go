@@ -350,7 +350,7 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 			out.Note = fmt.Sprintf("%s (the run's root) is now this session: its own process was stopped, its workers and mailbox are yours", cur.Name)
 			return nil
 		}
-		name := filepath.Base(top) + "-lead"
+		name := d.repoLabel(top) + "-lead"
 		if same, err := tx.AgentsNamed(run.Id, name); err != nil {
 			return err
 		} else if len(same) > 0 {

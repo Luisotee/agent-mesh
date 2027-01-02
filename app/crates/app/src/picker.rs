@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use agent_mesh_client::models::{cli_name, effort_label, efforts_of, lead_cli, model_label, route_pick, shown_effort, shown_model};
 use agent_mesh_client::proto::AgentRole;
-use agent_mesh_client::proto::{Agent, CliModels, ListModelChoicesRequest, RouteModelRequest, SetModeRequest, SwitchAgentRequest};
+use agent_mesh_client::proto::{Agent, CliModels, ListModelChoicesRequest, PlaceKind, RouteModelRequest, SetModeRequest, SwitchAgentRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -19,6 +19,7 @@ use gpui_kit::*;
 use crate::look;
 use crate::model_list::{model_count, model_list};
 use crate::parts;
+use crate::projects::folder;
 use crate::shell::Shell;
 use crate::theme::Rail;
 use agent_mesh_client::{en, lang, t, tn};
@@ -45,6 +46,18 @@ pub enum Target {
     Plan(String),
 }
 
+/// The host's models for a target, with its routed pick (and effort) when one was asked for: keyed by what
+/// was asked, so a read for one repo, mode or pace is never shown for another.
+type Choices = Option<(Asked, Arc<Vec<CliModels>>, Option<(String, String)>)>;
+
+/// What a choices read is keyed by: the target with the repo, mode and pace its pick routes under.
+type Asked = (Target, String, String, String);
+
+/// How long a failed choices read of the same key waits before it is asked again: 15 s, doubling, capped.
+fn choice_backoff(tries: u64) -> std::time::Duration {
+    std::time::Duration::from_secs((15u64 << tries.saturating_sub(1).min(4)).min(240))
+}
+
 #[derive(Default)]
 pub struct Picker {
     pub draft: Draft,
@@ -53,9 +66,16 @@ pub struct Picker {
     /// Of the plans that wait, by their agent.
     pub(crate) plans: HashMap<String, Draft>,
     no_plan: Draft,
-    /// The host's models, what they were read for, and its pick for one more worker.
-    choices: Option<(Target, Arc<Vec<CliModels>>, Option<String>)>,
-    asked: Option<Target>,
+    /// The host's models, what they were read for, and its routed pick (with its effort) for a draft.
+    choices: Choices,
+    /// What was asked for: the target with the repo, mode and pace its pick was routed under, so a change
+    /// of any of them asks again.
+    asked: Option<Asked>,
+    /// How many choice reads have started: a late answer applies only while it is still the newest.
+    route_seq: u64,
+    /// The last failed read: what was asked, how many times it has failed, and when it last did. A failed
+    /// key is asked again only after a growing wait (see `choice_backoff`), never straight from the failure.
+    failed: Option<(Asked, u64, std::time::Instant)>,
     /// Whose list of models is open.
     pub(crate) open: Option<Target>,
     pub(crate) search: Option<(Entity<InputState>, Subscription)>,
@@ -126,51 +146,130 @@ impl Picker {
 }
 
 impl Shell {
-    /// Reads the models `target` may run on, unless they are the ones already asked for.
-    pub(crate) fn want_choices(&mut self, target: Target, cx: &mut Context<Self>) {
-        if self.picker.asked.as_ref() != Some(&target) {
-            self.load_choices(target, cx);
+    /// The repo, mode and pace a draft's automatic pick is routed under: the same inputs its start uses
+    /// (the picked repo -- General's folder included -- and the draft's mode and pace; a run's own for one
+    /// more worker of it).
+    fn route_inputs(&self, target: &Target) -> (String, String, String) {
+        match target {
+            Target::Worker(run) => {
+                // The repo picked for this worker (a super project's member), else its lead's.
+                let picked = self.more_repo(&crate::new_lead::add_agent_key(run));
+                let repo = if !picked.is_empty() { picked } else { self.state().agents.values().find(|a| a.run_id == *run && a.role() == AgentRole::Root).map(|a| a.repo.clone()).unwrap_or_default() };
+                let (mode, pace) = self.state().runs.get(run).map_or_else(Default::default, |r| (r.mode.clone(), r.pace.clone()));
+                (repo, mode, pace)
+            }
+            Target::New => {
+                let repo = match &self.whereto.pick {
+                    Some(pick) if matches!(pick.place.kind(), PlaceKind::Repo | PlaceKind::Folder) => pick.place.path.clone(),
+                    _ => {
+                        let entries = self.entries();
+                        match self.entry(&entries) {
+                            Some(e) => folder(&e.key).map(str::to_owned).or_else(|| e.group.and_then(|g| g.own.as_ref()).map(|p| p.repo.to_owned())).unwrap_or_default(),
+                            None => String::new(),
+                        }
+                    }
+                };
+                (repo, self.picker.draft.mode.clone(), self.picker.draft.pace.clone())
+            }
+            _ => Default::default(),
         }
+    }
+
+    /// What a read of `target`'s choices is keyed by: the target with its routing inputs.
+    fn asked_key(&self, target: &Target) -> Asked {
+        let target = target.read_as();
+        let (repo, mode, pace) = self.route_inputs(&target);
+        (target, repo, mode, pace)
+    }
+
+    /// Reads the models `target` may run on, unless they are the ones already asked for (or a failed read
+    /// of them is still inside its growing wait).
+    pub(crate) fn want_choices(&mut self, target: Target, cx: &mut Context<Self>) {
+        let asked = self.asked_key(&target);
+        if self.picker.asked.as_ref() == Some(&asked) {
+            // `sync_chat` asks on every change: a host that refuses at once must not be asked in a loop for
+            // as long as the page is open. A failed key waits, growing (15 s, 30 s, ..., capped); a changed
+            // input is a new key and asks at once, as does opening the model list (`open_models`).
+            match &self.picker.failed {
+                Some((failed, tries, at)) if *failed == asked => {
+                    if at.elapsed() < choice_backoff(*tries) {
+                        return;
+                    }
+                }
+                _ => return,
+            }
+        }
+        self.load_choices(asked, cx);
     }
 
     /// Has the models read again: another host's are other ones.
     pub(crate) fn forget_choices(&mut self) {
         self.picker.asked = None;
+        self.picker.failed = None;
     }
 
-    fn load_choices(&mut self, target: Target, cx: &mut Context<Self>) {
-        let target = target.read_as();
-        self.picker.asked = Some(target.clone());
+    fn load_choices(&mut self, asked: Asked, cx: &mut Context<Self>) {
+        let (target, repo, mode, pace) = asked.clone();
+        self.picker.asked = Some(asked.clone());
+        // A retry of a failed key restarts its wait's clock as it starts, so changes while it runs key on
+        // this read's start, not on the last failure's.
+        if let Some((failed, _, at)) = &mut self.picker.failed
+            && *failed == asked
+        {
+            *at = std::time::Instant::now();
+        }
+        self.picker.route_seq += 1;
+        let seq = self.picker.route_seq;
         let Some(slot) = self.slot() else { return };
         let mut route = None;
         let request = match &target {
             Target::Agent(id) | Target::Plan(id) => ListModelChoicesRequest { agent: id.clone(), ..Default::default() },
-            Target::New => ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() },
-            Target::Worker(run) => {
-                let repo = self.state().agents.values().find(|a| a.run_id == *run && a.role() == AgentRole::Root).map(|a| a.repo.clone()).unwrap_or_default();
-                let (mode, pace) = self.state().runs.get(run).map_or_else(Default::default, |r| (r.mode.clone(), r.pace.clone()));
+            Target::New => {
+                route = Some(slot.host.api().route_model(RouteModelRequest { job: "lead".to_owned(), repo: repo.clone(), mode, pace, ..Default::default() }));
+                ListModelChoicesRequest { role: "lead".to_owned(), repo, ..Default::default() }
+            }
+            Target::Worker(_) => {
                 route = Some(slot.host.api().route_model(RouteModelRequest { job: "worker".to_owned(), repo: repo.clone(), mode, pace, ..Default::default() }));
                 ListModelChoicesRequest { role: "worker".to_owned(), repo, ..Default::default() }
             }
         };
         let call = slot.host.api().list_model_choices(request);
         cx.spawn(async move |this, cx| {
-            if let Ok(r) = call.await {
-                let pick = match route {
-                    Some(route) => route.await.ok().map(|r| r.pick).filter(|p| !p.is_empty()),
-                    None => None,
-                };
-                let _ = this.update(cx, |this, cx| {
-                    this.picker.choices = Some((target, Arc::new(r.clis), pick));
-                    cx.notify();
-                });
+            match call.await {
+                Ok(r) => {
+                    let pick = match route {
+                        Some(route) => route.await.ok().and_then(|r| if r.pick.is_empty() { None } else { Some((r.pick, r.effort)) }),
+                        None => None,
+                    };
+                    let _ = this.update(cx, |this, cx| {
+                        if this.picker.route_seq == seq {
+                            if matches!(&this.picker.failed, Some((k, _, _)) if *k == asked) {
+                                this.picker.failed = None;
+                            }
+                            this.picker.choices = Some((asked, Arc::new(r.clis), pick));
+                            cx.notify();
+                        }
+                    });
+                }
+                // Remember the failure and when: `want_choices` asks this key again only after a growing
+                // wait, so a host refusing at once is not asked in a loop (`asked` stays set meanwhile).
+                Err(_) => {
+                    let _ = this.update(cx, |this, cx| {
+                        if this.picker.route_seq == seq {
+                            let tries = this.picker.failed.as_ref().filter(|(k, _, _)| *k == asked).map_or(1, |(_, n, _)| n + 1);
+                            this.picker.failed = Some((asked, tries, std::time::Instant::now()));
+                            cx.notify();
+                        }
+                    });
+                }
             }
         })
         .detach();
     }
 
     pub(crate) fn clis(&self, target: &Target) -> Arc<Vec<CliModels>> {
-        self.picker.choices.as_ref().filter(|c| c.0 == target.read_as()).map(|c| c.1.clone()).unwrap_or_default()
+        let asked = self.asked_key(target);
+        self.picker.choices.as_ref().filter(|c| c.0 == asked).map(|c| c.1.clone()).unwrap_or_default()
     }
 
     /// The CLI and model the target is on; empty for a draft that leaves them to the host.
@@ -187,16 +286,23 @@ impl Shell {
     /// [`Shell::on`], with what the host would take in the blanks of a draft that leaves them to it.
     pub(crate) fn runs_on(&self, target: &Target) -> (String, String, String) {
         let (mut kind, mut model, mut effort) = self.on(target);
-        let read = self.picker.choices.as_ref().filter(|c| c.0 == *target && !matches!(target, Target::Agent(_)));
+        let asked = self.asked_key(target);
+        let read = self.picker.choices.as_ref().filter(|c| c.0 == asked && !matches!(target, Target::Agent(_)));
         let Some((_, clis, pick)) = read else { return (kind, model, effort) };
+        let mut routed_effort = String::new();
         if kind.is_empty() {
-            if let Some((k, m)) = pick.as_deref().map(route_pick) {
+            if let Some((p, eff)) = pick {
+                let (k, m) = route_pick(p);
                 (kind, model) = (k.to_owned(), m.to_owned());
+                routed_effort.clone_from(eff);
             } else if *target == Target::New
                 && let Some(c) = lead_cli(clis, self.state().setting("leads.chain").as_ref())
             {
                 kind.clone_from(&c.kind);
             }
+        }
+        if effort.is_empty() && !routed_effort.is_empty() {
+            effort.clone_from(&routed_effort);
         }
         if let Some(default) = clis.iter().find(|c| c.kind == kind).and_then(|c| c.default.as_ref()) {
             if model.is_empty() {
@@ -318,7 +424,8 @@ impl Shell {
     /// Opens the list of models of `target`'s chip.
     pub(crate) fn open_models(&mut self, target: Target, window: &mut Window, cx: &mut Context<Self>) {
         self.picker.open = Some(target.clone());
-        self.load_choices(target, cx);
+        let asked = self.asked_key(&target);
+        self.load_choices(asked, cx);
         self.picker.at = 0;
         self.picker.jumped = None;
         self.picker.scroll.scroll_to_top_of_item(0);

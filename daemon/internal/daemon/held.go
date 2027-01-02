@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -677,7 +676,7 @@ func (d *Daemon) holdSpawn(ctx context.Context, actor *v1.Actor, m *v1.SpawnAgen
 	}
 	name := m.Slug
 	if repo != "" {
-		name = filepath.Base(repo) + "-" + m.Slug
+		name = d.repoLabel(repo) + "-" + m.Slug
 	}
 	// One held spawn per name: a second spawn of the same slug while the first waits is refused here, where the
 	// lead still hears it, not hours later when its start finds the name taken (or it finds a second held spawn

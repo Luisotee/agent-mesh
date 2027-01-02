@@ -1,12 +1,12 @@
 import type { JsonValue } from '@bufbuild/protobuf'
 import { cliName } from './cli'
-import { en, t } from '@/lang'
+import { en, t, tr } from '@/lang'
 
 /** How a setting is edited, from its schema's type. Nothing here knows any setting by name. */
 export type Control =
   | { kind: 'bool' }
-  | { kind: 'number'; integer: boolean; min: number; max?: number; seconds?: boolean }
-  | { kind: 'text' }
+  | { kind: 'number'; integer: boolean; min: number; max?: number; seconds?: boolean; unit?: string; zero?: string }
+  | { kind: 'text'; unit?: string; zero?: string }
   | { kind: 'select'; choices: string[] }
   /** One entry per line: a list of strings where order matters (a chain of models). */
   | { kind: 'lines' }
@@ -18,18 +18,20 @@ export type Control =
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 
-export function controlFor(type: string, choices: string[]): Control {
+export function controlFor(type: string, choices: string[], extra?: { unit?: string; zero?: string }): Control {
+  const unit = extra?.unit || undefined
+  const zero = extra?.zero || undefined
   switch (type) {
     case 'bool':
       return { kind: 'bool' }
     case 'int':
-      return { kind: 'number', integer: true, min: 0 }
+      return { kind: 'number', integer: true, min: 0, unit, zero }
     case 'signed_int':
-      return { kind: 'number', integer: true, min: -2, max: 2 }
+      return { kind: 'number', integer: true, min: -2, max: 2, zero }
     case 'percent':
-      return { kind: 'number', integer: true, min: 0, max: 100 }
+      return { kind: 'number', integer: true, min: 0, max: 100, unit: unit ?? 'percent', zero }
     case 'seconds':
-      return { kind: 'number', integer: false, min: 0, max: 1e9, seconds: true }
+      return { kind: 'number', integer: false, min: 0, max: 1e9, seconds: true, unit: unit ?? 'seconds', zero }
     case 'effort':
       return { kind: 'select', choices: choices.length ? choices : EFFORTS }
     case 'kinds':
@@ -41,8 +43,9 @@ export function controlFor(type: string, choices: string[]): Control {
       // A string with choices is one of them (the host refuses any other).
       return choices.length ? { kind: 'select', choices } : { kind: 'text' }
     case 'mb_or_auto':
+      return { kind: 'text', unit: unit ?? 'MB', zero }
     case 'int_or_auto':
-      return { kind: 'text' }
+      return { kind: 'text', unit, zero }
     case 'shortcut':
       return { kind: 'shortcut' }
     case 'chat_key':
@@ -92,7 +95,17 @@ export function span(seconds: number): string {
 export function valuePreview(c: Control, v: unknown, formatChord = (chord: string) => chord): string {
   if (isEmptyValue(v)) return ''
   let raw: string
-  if (c.kind === 'lines' && Array.isArray(v)) raw = v.map(String).join(', ')
+  // A number with a unit shows it ("72 hours", "15%"); 0 shows what it means where the host says 0 is
+  // off, automatic or no limit, never a bare "0" with a unit.
+  const num = typeof v === 'number' ? v : (c.kind === 'text' && typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : undefined)
+  if ((c.kind === 'number' || c.kind === 'text') && num !== undefined) {
+    if (num === 0 && c.zero) return tr(c.zero)
+    if (c.kind === 'number' && c.seconds) raw = span(num)
+    else if (c.unit === 'percent') raw = `${num}%`
+    else if (c.unit && c.unit !== 'seconds') raw = `${num} ${tr(c.unit)}`
+    else raw = String(num)
+  }
+  else if (c.kind === 'lines' && Array.isArray(v)) raw = v.map(String).join(', ')
   else if (c.kind === 'json') raw = JSON.stringify(v)
   else if (c.kind === 'shortcut') raw = formatChord(String(v))
   else if (c.kind === 'number' && c.seconds) raw = span(Number(v))

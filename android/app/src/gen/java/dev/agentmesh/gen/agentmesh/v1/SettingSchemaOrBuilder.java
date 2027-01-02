@@ -176,4 +176,50 @@ public interface SettingSchemaOrBuilder extends
    * @return The advanced.
    */
   boolean getAdvanced();
+
+  /**
+   * <pre>
+   * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+   * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+   * older host) or the value has no unit.
+   * </pre>
+   *
+   * <code>string unit = 8 [json_name = "unit"];</code>
+   * @return The unit.
+   */
+  java.lang.String getUnit();
+  /**
+   * <pre>
+   * The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+   * "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+   * older host) or the value has no unit.
+   * </pre>
+   *
+   * <code>string unit = 8 [json_name = "unit"];</code>
+   * @return The bytes for unit.
+   */
+  com.google.protobuf.ByteString
+      getUnitBytes();
+
+  /**
+   * <pre>
+   * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+   * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+   * </pre>
+   *
+   * <code>string zero = 9 [json_name = "zero"];</code>
+   * @return The zero.
+   */
+  java.lang.String getZero();
+  /**
+   * <pre>
+   * What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+   * "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+   * </pre>
+   *
+   * <code>string zero = 9 [json_name = "zero"];</code>
+   * @return The bytes for zero.
+   */
+  com.google.protobuf.ByteString
+      getZeroBytes();
 }

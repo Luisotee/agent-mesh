@@ -115,6 +115,7 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 				return invalid("no catalog model is listed for the %s web app (%s)", site, strings.Join(notes, "; "))
 			}
 			out.Basis = "catalog"
+			out.Effort = choices[0].Effort
 			out.Pick = site + "/" + choices[0].Label
 			out.Reason = fmt.Sprintf("catalog pick in the %s app for %s: %s (%s, %s)", site, job, choices[0].Label, choices[0].Rating, choices[0].Effort)
 			for _, c := range choices {
@@ -124,14 +125,14 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 		}
 		if catalogJobs[job] {
 			var cerr error
-			out.Pick, out.Basis, out.Reason, out.Chain, cerr = d.catalogRoute(ctx, r, m, job, runID, repo, ln)
+			out.Pick, out.Basis, out.Reason, out.Chain, out.Effort, cerr = d.catalogRoute(ctx, r, m, job, runID, repo, ln)
 			return cerr
 		}
 		p, err := d.routePick(ctx, r, m, job, runID, repo, ln)
 		if err != nil {
 			return err
 		}
-		out.Pick, out.Basis = routePickName(p.Kind, p.Model), p.Basis
+		out.Pick, out.Basis, out.Effort = routePickName(p.Kind, p.Model), p.Basis, p.Effort
 		out.Reason = p.Reason
 		note := fmt.Sprintf("%s mode from %s, %s pace from %s", mode, source, pace, paceSource)
 		if p.Tier != "" {
@@ -412,12 +413,12 @@ func jobLevelOf(kind routing.Kind, tier, reviewSize string) (level routing.Level
 // catalogRoute is the catalog preview `mesh route --job <kind>` prints beside today's pick: the ranked
 // catalog candidates for the kind at the caller's tier (defaulting per kind), today's pick unchanged, and
 // the reason each route was skipped. It changes no pick: PR 2 makes defaults come from this ranking.
-func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo string, ln lean) (pick, basis, reason string, chain []*v1.ChainModel, err error) {
+func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo string, ln lean) (pick, basis, reason string, chain []*v1.ChainModel, effort string, err error) {
 	kind := routing.Kind(job)
 	size := strings.ToLower(strings.TrimSpace(m.Tier))
 	level, strength, namedOnly, err := jobLevelOf(kind, size, m.Size)
 	if err != nil {
-		return "", "", "", nil, err
+		return "", "", "", nil, "", err
 	}
 	sizeName := level.String()
 	pace := d.resolvePace(r, ln.pace)
@@ -441,7 +442,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		Pace: pace, FreeFirst: freeFirst, NarrowFirst: d.kindListed(r, "routing.narrow_first", kind), OrderFirst: d.kindListed(r, "routing.order_first", kind), LevelWorth: d.levelWorth(r)}
 	if m.Images {
 		if _, ok := catalogKindJobs[kind]; !ok {
-			return "", "", "", nil, invalid("--images: a one-shot call with images takes a catalog job (lookup, understand, research, plan, build, review, …), not %s", job)
+			return "", "", "", nil, "", invalid("--images: a one-shot call with images takes a catalog job (lookup, understand, research, plan, build, review, …), not %s", job)
 		}
 	}
 	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), runID, repo, sizeName)
@@ -465,7 +466,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	ranked, rankNotes := routing.Rank(rjob, cands)
 	notes = append(notes, rankNotes...)
 	if len(ranked) == 0 {
-		return "", "", "", nil, invalid("no catalog candidate for %s at %s (%s)", kind, sizeName, strings.Join(notes, "; "))
+		return "", "", "", nil, "", invalid("no catalog candidate for %s at %s (%s)", kind, sizeName, strings.Join(notes, "; "))
 	}
 	// A held model, one at its reserve, or one `models.efforts` skips for the job is passed over by every real pick (modelsWithQuota, firstFreeJob, skipForJob): the
 	// preview's pick is the first entry with none of that, as theirs is, and the chain says why the others wait.
@@ -556,18 +557,19 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	}
 	// Agent work (plan, build, build_ui) is spawned, not called: the pick a spawn at this tier makes comes from the
 	// spawn's own calls (its CLI, then that CLI's chain walk), so the preview names exactly what `mesh spawn` gets.
+	effort = runEffort(top)
 	if (kind == routing.Plan || kind == routing.Build || kind == routing.BuildUI) && strings.TrimSpace(m.Model) == "" {
 		if sp, eff, err := d.spawnPreview(r, m, kind, level, namedOnly, runID, repo, ln); err != nil {
 			reason = "a spawn would be refused: " + err.Error() + "; " + reason
 		} else {
-			pick = sp
+			pick, effort = sp, eff
 			reason = "spawn pick: " + sp + " at " + eff + "; " + reason
 		}
 	}
 	if len(notes) > 0 {
 		reason += "; skipped: " + strings.Join(notes, "; ")
 	}
-	return pick, basis, reason, chain, nil
+	return pick, basis, reason, chain, effort, nil
 }
 
 // spawnPreview is the model and effort a worker spawn for kind at level would start on (no model named): the CLI

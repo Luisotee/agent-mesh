@@ -935,15 +935,36 @@ func (d *Daemon) bugGH(ctx context.Context, scrub *bugScrub, args ...string) ([]
 	defer cancel()
 	out, err := d.runGH(rctx, "", append([]string{"api", "--hostname", "github.com"}, args...)...)
 	if err != nil {
-		var ee *exec.ExitError
-		if errors.As(err, &ee) && len(ee.Stderr) > 0 {
-			line, _, _ := strings.Cut(strings.TrimSpace(string(ee.Stderr)), "\n")
-			if scrub != nil {
-				return nil, "GitHub refused: " + scrub.oneLine(line, 200)
-			}
-			return nil, "GitHub refused"
+		// The reason reaches the user (and, on a report, GitHub): it goes through the scrub, built here when
+		// the caller brought none, so no token, header or private path in it survives. The full error is
+		// logged daemon-side either way, so a failure nobody here understands still leaves a trail.
+		scr := scrub
+		if scr == nil {
+			scr = d.newBugScrub(ctx, false)
 		}
-		return nil, "GitHub could not be reached"
+		var pe *ghPausedError
+		if errors.As(err, &pe) {
+			return nil, scr.oneLine(pe.Error(), 200)
+		}
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(rctx.Err(), context.DeadlineExceeded) {
+			d.log.Warn("bug gh timed out", "err", err)
+			return nil, "GitHub timed out"
+		}
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			text := strings.TrimSpace(string(ee.Stderr))
+			if text == "" {
+				text = strings.TrimSpace(string(out))
+			}
+			if text == "" {
+				d.log.Warn("bug gh exited with no message", "err", err)
+				return nil, "GitHub refused: gh exited with no message"
+			}
+			line, _, _ := strings.Cut(text, "\n")
+			return nil, "GitHub refused: " + scr.oneLine(line, 200)
+		}
+		d.log.Warn("bug gh failed", "err", err)
+		return nil, "GitHub could not be reached: " + scr.oneLine(err.Error(), 200)
 	}
 	return out, ""
 }

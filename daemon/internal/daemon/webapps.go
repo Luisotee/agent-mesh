@@ -974,7 +974,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	}
 	res, err := d.SpawnAgent(withDaemonPick(ctx), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_RESEARCHER, Kind: kind, Model: model, Effort: effort, AskerRole: courierRole, Job: roleEffortJob(courierRole),
-		Task: courierTask(w, file, submit, d.webappBrowser(r), browseGroupName(actor.RunId, filepath.Base(top)+"-"+slug), deep, picks, tl, resume), Mcp: []string{browserServer}, About: about}))
+		Task: courierTask(w, file, submit, d.webappBrowser(r), browseGroupName(actor.RunId, d.repoLabel(top)+"-"+slug), deep, picks, tl, resume), Mcp: []string{browserServer}, About: about}))
 	if err != nil {
 		os.RemoveAll(filepath.Dir(submit))
 		return nil, "", err
@@ -1052,7 +1052,7 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 		return w.Label + " not used: no change to review", nil, nil
 	}
 	slug := fmt.Sprintf("%s-courier-review-%d", w.Name, pr.Number)
-	if prior, _ := r.AgentsNamed(actor.RunId, filepath.Base(top)+"-"+slug); len(prior) > 0 {
+	if prior, _ := r.AgentsNamed(actor.RunId, d.repoLabel(top)+"-"+slug); len(prior) > 0 {
 		return w.Label + " not used: its review of this PR already ran in this run (" + prior[0].Name + ")", nil, nil
 	}
 	viewNote := "its review carries the diff and the changed files; its findings are advisory (the app is not the repository)"
@@ -1063,6 +1063,14 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 	}
 	var cut []string
 	files, cut, shown := d.reviewFiles(ctx, top, pr.Base, pr.Head, courierFilesMax)
+	if len(cut) > 0 {
+		// Files over the prompt's budget (reviewFiles leaves generated code and lockfiles out without
+		// counting them cut): a review missing code is no full review, and its answer would only be
+		// discarded as a material cut after the app's quota was spent collecting it. Refuse up front:
+		// in a round the slot falls through to a CLI reviewer at once (collectRound's cap fall-through),
+		// and a single web-app review says why it did not run.
+		return fmt.Sprintf("%s not used: the changed files do not fit in the review prompt (left out: %s)", w.Label, strings.Join(cut, ", ")), nil, cut
+	}
 	material += files
 	diff, _ := git(ctx, top, reviewDiffArgs(pr.Base+".."+pr.Head, "-U2")...)
 	material += d.reviewDefinitions(ctx, top, pr.Head, diff, shown, courierRelatedMax)

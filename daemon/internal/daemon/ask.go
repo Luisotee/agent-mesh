@@ -1566,9 +1566,9 @@ func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 		if slug, err = d.freeSlug(r, actor.RunId, j.top, slug); err != nil {
 			return fail(j.kind, err.Error())
 		}
-		member.Name = filepath.Base(j.top) + "-" + slug
+		member.Name = d.repoLabel(j.top) + "-" + slug
 	} else {
-		member.Name = filepath.Base(j.top) + "-" + slug
+		member.Name = d.repoLabel(j.top) + "-" + slug
 	}
 	spec := reviewSpec{pr: j.pr, kind: j.kind, level: j.level, body: j.body, last: j.since, narrow: j.narrow, class: j.class, security: j.security}
 	if unanswered {

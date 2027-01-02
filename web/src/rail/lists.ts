@@ -130,7 +130,10 @@ function order(a: Agent, b: Agent): number {
 export function shortName(a: Agent): string {
   if (a.title.trim()) return a.title.trim()
   const repo = repoName(a.repo).toLowerCase()
-  const rest = repo && a.name.toLowerCase().startsWith(`${repo}-`) ? a.name.slice(repo.length + 1) : a.name
+  // General's agents are named general-* though its folder is setup: strip either prefix there.
+  const prefixes = repo === 'setup' ? ['general', repo] : [repo]
+  const hit = prefixes.find((p) => p && a.name.toLowerCase().startsWith(`${p}-`))
+  const rest = hit ? a.name.slice(hit.length + 1) : a.name
   const words = rest.split(/[-_]+/).filter(Boolean).join(' ') || a.name
   return words.charAt(0).toUpperCase() + words.slice(1)
 }

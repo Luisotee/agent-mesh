@@ -278,7 +278,7 @@ func (d *Daemon) planHandOverCLI(ctx context.Context, a *v1.Agent, tier string) 
 // own `mesh plan` call must return first), in the background.
 func (d *Daemon) enterPlanHandOver(ctx context.Context, actor *v1.Actor, pred *v1.Agent, planCLI, tier string, m *v1.EnterPlanRequest) (*connect.Response[v1.EnterPlanResponse], error) {
 	r := d.store.Read(ctx)
-	slug, err := execSlug(r, pred)
+	slug, err := d.execSlug(r, pred)
 	if err != nil {
 		return nil, err
 	}

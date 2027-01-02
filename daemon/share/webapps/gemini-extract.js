@@ -404,7 +404,7 @@ for (const c of chartBlocks) {
 const appErrorReply = (s) => {
   const t = String(s || '').trim().replace(/\s+/g, ' ');
   if (!t || t.length >= 200) return '';
-  if (/^(?:i seem to be encountering an error\.?(?: can i try something else for you\??)?|something went wrong\.?(?: please try again(?: later)?\.?)?|an error occurred\.?(?: please try again(?: later)?\.?)?|there was an error\.?(?: please try again(?: later)?\.?)?|there was a problem generating your response\.?(?: please try again(?: later)?\.?)?|unable to process your request\.?(?: please try again(?: later)?\.?)?|sorry, i encountered an error\.?(?: please try again(?: later)?\.?)?)$/i.test(t)) {
+  if (/^(?:i seem to be encountering an error\.?(?: can i try something else for you\??)?|something went wrong\.?(?: please try again(?: later)?\.?)?|an error occurred\.?(?: please try again(?: later)?\.?)?|there was an error\.?(?: please try again(?: later)?\.?)?|there was a problem generating your response\.?(?: please try again(?: later)?\.?)?|unable to process your request\.?(?: please try again(?: later)?\.?)?|(?:sorry, )?i encountered an error(?: doing what you asked)?\.?(?: (?:please|can i|could you) try again(?: later)?\??)?\.?)$/i.test(t)) {
     return t;
   }
   return '';

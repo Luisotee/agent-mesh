@@ -1502,7 +1502,7 @@ func (d *Daemon) ensureRunDir(run string) error {
 
 // plainSlug is the slug a plain agent is made with: the one asked for, else it with `-2`, `-3` … the first that no other
 // plain agent of the repo that is still open (not retired) has in its name. Its name is what its tab shows.
-func plainSlug(r store.Reader, repo, slug string) (string, error) {
+func (d *Daemon) plainSlug(r store.Reader, repo, slug string) (string, error) {
 	all, err := r.AllAgents()
 	if err != nil {
 		return "", err
@@ -1518,7 +1518,7 @@ func plainSlug(r store.Reader, repo, slug string) (string, error) {
 		if n > 1 {
 			cand = fmt.Sprintf("%s-%d", slug, n)
 		}
-		if !taken[filepath.Base(repo)+"-"+cand] {
+		if !taken[d.repoLabel(repo)+"-"+cand] {
 			return cand, nil
 		}
 	}
@@ -2141,11 +2141,11 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		// store write, so two at once do not both take the same slug (`New agent` clicked twice).
 		d.plainSpawn.Lock()
 		defer d.plainSpawn.Unlock()
-		if slug, err = plainSlug(d.store.Read(ctx), top, m.Slug); err != nil {
+		if slug, err = d.plainSlug(d.store.Read(ctx), top, m.Slug); err != nil {
 			return nil, err
 		}
 	}
-	name := filepath.Base(top) + "-" + slug
+	name := d.repoLabel(top) + "-" + slug
 	if same, err := r.AgentsNamed(runID, name); err != nil {
 		return nil, err
 	} else if len(same) > 0 {

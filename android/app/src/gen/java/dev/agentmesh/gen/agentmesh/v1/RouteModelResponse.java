@@ -19,6 +19,7 @@ public  final class RouteModelResponse extends
     reason_ = "";
     chain_ = emptyProtobufList();
     basis_ = "";
+    effort_ = "";
   }
   public static final int PICK_FIELD_NUMBER = 1;
   private java.lang.String pick_;
@@ -361,6 +362,73 @@ public  final class RouteModelResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     basis_ = value.toStringUtf8();
+
+  }
+
+  public static final int EFFORT_FIELD_NUMBER = 5;
+  private java.lang.String effort_;
+  /**
+   * <pre>
+   * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+   * </pre>
+   *
+   * <code>string effort = 5 [json_name = "effort"];</code>
+   * @return The effort.
+   */
+  @java.lang.Override
+  public java.lang.String getEffort() {
+    return effort_;
+  }
+  /**
+   * <pre>
+   * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+   * </pre>
+   *
+   * <code>string effort = 5 [json_name = "effort"];</code>
+   * @return The bytes for effort.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getEffortBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(effort_);
+  }
+  /**
+   * <pre>
+   * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+   * </pre>
+   *
+   * <code>string effort = 5 [json_name = "effort"];</code>
+   * @param value The effort to set.
+   */
+  private void setEffort(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    effort_ = value;
+  }
+  /**
+   * <pre>
+   * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+   * </pre>
+   *
+   * <code>string effort = 5 [json_name = "effort"];</code>
+   */
+  private void clearEffort() {
+
+    effort_ = getDefaultInstance().getEffort();
+  }
+  /**
+   * <pre>
+   * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+   * </pre>
+   *
+   * <code>string effort = 5 [json_name = "effort"];</code>
+   * @param value The bytes for effort to set.
+   */
+  private void setEffortBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    effort_ = value.toStringUtf8();
 
   }
 
@@ -823,6 +891,75 @@ public  final class RouteModelResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+     * </pre>
+     *
+     * <code>string effort = 5 [json_name = "effort"];</code>
+     * @return The effort.
+     */
+    @java.lang.Override
+    public java.lang.String getEffort() {
+      return instance.getEffort();
+    }
+    /**
+     * <pre>
+     * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+     * </pre>
+     *
+     * <code>string effort = 5 [json_name = "effort"];</code>
+     * @return The bytes for effort.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getEffortBytes() {
+      return instance.getEffortBytes();
+    }
+    /**
+     * <pre>
+     * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+     * </pre>
+     *
+     * <code>string effort = 5 [json_name = "effort"];</code>
+     * @param value The effort to set.
+     * @return This builder for chaining.
+     */
+    public Builder setEffort(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setEffort(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+     * </pre>
+     *
+     * <code>string effort = 5 [json_name = "effort"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearEffort() {
+      copyOnWrite();
+      instance.clearEffort();
+      return this;
+    }
+    /**
+     * <pre>
+     * The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+     * </pre>
+     *
+     * <code>string effort = 5 [json_name = "effort"];</code>
+     * @param value The bytes for effort to set.
+     * @return This builder for chaining.
+     */
+    public Builder setEffortBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setEffortBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RouteModelResponse)
   }
   @java.lang.Override
@@ -844,10 +981,11 @@ public  final class RouteModelResponse extends
             "chain_",
             dev.agentmesh.gen.agentmesh.v1.ChainModel.class,
             "basis_",
+            "effort_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u001b\u0004\u0208";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u001b\u0004\u0208\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

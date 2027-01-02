@@ -443,6 +443,8 @@ message RouteModelResponse {
   // What the pick is: "role" (roles.<role>), "review" (review.reviewers.<size>), "tier" (tiers.<kind>.<tier>) or
   // "named" (the caller named it).
   string basis = 4;
+  // The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+  string effort = 5;
 }
 
 message CheckConflictsRequest {

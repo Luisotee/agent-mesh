@@ -8,6 +8,7 @@ import { choiceLabel, effortsOf, keptEffort, modelMenuEntries, useModelChoices }
 import { VendorIcon } from '@/components/vendor-icon'
 import { useApp, useHostState } from '@/context'
 import { PlaceKind, type ProjectStart } from '@/gen/agentmesh/v1/mesh_pb'
+import { routeModel } from '@/actions'
 import { choiceKey, loadChoice } from '@/drafts'
 import type { HostRuntime } from '@/model'
 import { effortLabel, refusal } from '@/models'
@@ -33,7 +34,23 @@ import { t, tr } from '@/lang'
 import { FirstChips, FirstSteps, useAskOperator } from '../operator'
 
 /** What the host would start on, and the menus to choose something else. */
-function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pick: Pick, setPick: (p: Pick) => void) {
+function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pick: Pick, setPick: (p: Pick) => void, mode = '', pace = '', routeRepo = '') {
+  // What the start would run on, asked with the start's own inputs (the picked repo, its mode and pace): the
+  // automatic chip shows this pick, not the first usable CLI, which is only the fallback before it loads or
+  // on an older host. Asked again when an input changes; a late answer never overwrites a newer one.
+  const routedRepo = routeRepo || repo
+  const up0 = useHostState(host, (s) => s.conn.kind === 'ready')
+  const [routed, setRouted] = useState<{ kind: string; model: string; effort: string }>()
+  useEffect(() => {
+    setRouted(undefined)
+    if (!up0) return
+    let live = true
+    routeModel(host.client, role === 'lead' ? 'lead' : 'worker', routedRepo, mode, pace).then(
+      (r) => { if (live && r.pick) setRouted({ ...routePickOf(r.pick), effort: r.effort ?? '' }) },
+      () => {},
+    )
+    return () => void (live = false)
+  }, [up0, host, role, routedRepo, mode, pace])
   const settings = useHostState(host, (s) => s.settings)
   const daemon = useHostState(host, (s) => s.daemon)
   const accounts = useHostState(host, (s) => s.accounts)
@@ -42,11 +59,11 @@ function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pi
   const up = useHostState(host, (s) => s.conn.kind === 'ready')
   useEffect(() => void (up && load()), [up, load])
   const choices = useMemo(() => cliChoices(settings, daemon), [settings, daemon])
-  const auto = firstUsableCli(choices, kindsOff(settings)) ?? ''
+  const auto = (routed?.kind || firstUsableCli(choices, kindsOff(settings))) ?? ''
   const kind = pick.kind || auto
   const cli = clis.find((c) => c.kind === kind)
   const why = choices.find((c) => c.kind === kind)
-  const model = pick.model || cli?.default?.model || ''
+  const model = pick.model || (!pick.kind ? routed?.model : undefined) || cli?.default?.model || ''
   const account = accountName(accounts, kind, pick.account)
   const chips = (
     <>
@@ -66,10 +83,18 @@ function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pi
           </Chip>
         }
       />
-      <EffortChip value={pick.effort} shown={cli?.default?.effort} efforts={effortsOf(cli, pick.model)} onOpen={load} onPick={(effort) => setPick({ ...pick, effort })} />
+      <EffortChip value={pick.effort} shown={pick.effort || (!pick.kind ? routed?.effort : undefined) || cli?.default?.effort} efforts={effortsOf(cli, model)} onOpen={load} onPick={(effort) => setPick({ ...pick, effort })} />
     </>
   )
   return { kind, chips, problem: !kind ? (up ? t('No agent CLI can start on this computer yet. Install one and sign in to it.') : '') : why ? cliUnavailable(why) ?? '' : '' }
+}
+
+/** The CLI and model of a route's pick: "claude/opus", a CLI alone, or an OpenCode model ("provider/model") alone. */
+function routePickOf(pick: string): { kind: string; model: string } {
+  const slash = pick.indexOf('/')
+  if (slash < 0) return { kind: pick, model: '' }
+  const head = pick.slice(0, slash)
+  return ['claude', 'agy', 'copilot', 'codex', 'cursor'].includes(head) ? { kind: head, model: pick.slice(slash + 1) } : { kind: 'opencode', model: pick }
 }
 
 /** The mode and pace a new lead gets: its project's or the host's, unless others are picked. */
@@ -128,8 +153,9 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
   }, [key])
   useEffect(() => void (matchMedia('(pointer: fine)').matches && field.current?.focus()), [key, asked]) // lang:ok: CSS media query
   const repo = project?.repo ?? ''
-  const on = useStartOn(host, 'lead', repo, pick, setPick)
   const rules = useRules(host, repo)
+  const routeRepo = repo || project?.folder || (checked.place && (checked.place.kind === PlaceKind.REPO || checked.place.kind === PlaceKind.FOLDER) ? checked.place.path : '')
+  const on = useStartOn(host, 'lead', repo, pick, setPick, rules.picked.mode, rules.picked.pace, routeRepo)
   const list = starts((s) => s.by)
   const daemon = useHostState(host, (s) => s.daemon)
   const off = useHostState(host, (s) => JSON.stringify(kindsOff(s.settings)))
@@ -245,7 +271,7 @@ function Add({ at, lead, project, phone }: { at: HostLists; lead: NonNullable<Pl
   const [repo, setRepo] = useState(repos[0]?.repo ?? lead.agent?.repo ?? '')
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => void (matchMedia('(pointer: fine)').matches && field.current?.focus()), []) // lang:ok: CSS media query
-  const on = useStartOn(host, 'worker', repo, pick, setPick)
+  const on = useStartOn(host, 'worker', repo, pick, setPick, lead.run.mode, lead.run.pace)
   const list = starts((s) => s.by[host.info.id])
   const cards = (list ?? []).filter((s) => isWorker(s) && s.runId === lead.run.id).map((s) => <StartCard key={s.id} host={host} start={s} onBack={(message) => takeBack(box, message)} />)
   const ready = (!!box.text.trim() || box.files.length > 0) && !busy && at.up && !on.problem

@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -290,15 +289,18 @@ func (d *Daemon) courierRerun(r store.Reader, a *v1.Agent) bool {
 	if _, err := r.Meta(courierReplacedKey(a.Id)); err == nil {
 		return true
 	}
-	base := filepath.Base(a.Repo)
-	prefix := base + "-" + rerunSlug(a)
 	all, err := r.AllAgents()
 	if err != nil {
 		return true // cannot tell: do not re-run
 	}
 	for _, o := range all {
-		if o.RunId == a.RunId && strings.HasPrefix(o.Name, prefix) {
-			return true
+		if o.RunId != a.RunId {
+			continue
+		}
+		for _, prefix := range repoPrefixes(a.Repo) {
+			if strings.HasPrefix(o.Name, prefix+rerunSlug(a)) {
+				return true
+			}
 		}
 	}
 	return false

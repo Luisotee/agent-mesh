@@ -297,7 +297,31 @@ func (d *Daemon) courierCollectPass(ctx context.Context) {
 			chat = turn.Chat
 		}
 		if !isChatURL(chat, w.Origins) {
-			continue
+			// The prompt was sent but no chat address was recorded for it (the submit script on a new chat
+			// whose address never appeared, a bare landing page sent as SUBMITTED:, a tab closed at once).
+			// The courier's open tab may still show the chat: take its address from there. Failing that,
+			// give it a grace past the send (a site may still be assigning the address), then end the
+			// collection failed -- never skip it for ever, which left a courier, and its round, waiting
+			// on nothing (reviews #969/#970). A failed collection settles the courier failed, so a
+			// round's slot goes to another reviewer instead of a retry in a chat nobody can reopen.
+			if tabURL := d.courierOpenChatURL(ctx, r, w, a); tabURL != "" {
+				chat = tabURL
+			} else {
+				since := at
+				if since.IsZero() {
+					if dir, derr := r.Meta(courierSubmitKey(a.Id)); derr == nil && dir != "" {
+						if st, serr := os.Stat(filepath.Join(dir, "turn.json")); serr == nil {
+							since = st.ModTime()
+						}
+					}
+				}
+				if !since.IsZero() && d.nowTime().Sub(since) > 90*time.Second {
+					rec := courierCollect{AgentID: a.Id, TaskID: task.Id, Site: site, Chat: chat,
+						Deep: strings.Contains(mode, "Deep Research"), StartedAt: since, Phase: "waiting"}
+					d.failCourierCollect(ctx, a, rec, "the prompt was submitted but no chat address was recorded for it and no open tab shows the chat, so its answer cannot be collected")
+				}
+				continue
+			}
 		}
 		// The send must belong to this task: a plain new task to a finished courier inherits the old prompt's
 		// turn record (still "sent", with the old chat), and collecting from it would answer the new task with
@@ -647,6 +671,29 @@ func chatURLPath(raw string) string {
 	return strings.Trim(u.Path, "/")
 }
 
+// courierOpenChatURL is a chat address from one of the courier's own open tabs (its group, not lent), ""
+// when the browser is unreachable or none of its tabs shows a chat of the site. It recovers the address
+// a submit never recorded, while the tab the courier submitted in is still open.
+func (d *Daemon) courierOpenChatURL(ctx context.Context, r store.Reader, w *webappRecipe, a *v1.Agent) string {
+	bin, ok := d.browseBinary(r)
+	if !ok {
+		return ""
+	}
+	cctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	st, err := readBrowseState(cctx, bin)
+	if err != nil || !st.browserLive() {
+		return ""
+	}
+	group := browseGroupOf(a)
+	for _, t := range st.Tabs {
+		if t.Group == group && !t.Lent && isChatURL(t.URL, w.Origins) {
+			return t.URL
+		}
+	}
+	return ""
+}
+
 // finishCourierCollect extracts a finished answer and sends it as the courier's `done`, re-running the extract
 // (twice more, as the recipe says) while it reads PARTIAL. A browser or relay error is transient (the recipe
 // says so, and the wait path retries the same): it is retried until the collection cap, and only a page-content
@@ -812,7 +859,7 @@ func (d *Daemon) collectDoneBody(w *webappRecipe, rec courierCollect, text strin
 
 // courierSlugOf is an agent's slug without its repo's name (the folder its files were started under).
 func courierSlugOf(a *v1.Agent) string {
-	slug := strings.TrimPrefix(a.Name, filepath.Base(a.Repo)+"-")
+	slug := stripRepoPrefix(a.Name, a.Repo)
 	if slug == "" {
 		return a.Name
 	}
@@ -835,7 +882,7 @@ func moveFile(src, dst string) {
 
 // webappAppErrorRE matches a response that is ONLY a web app's own short error reply (anchored whole string: a real
 // answer that quotes such a sentence does not match).
-var webappAppErrorRE = regexp.MustCompile(`(?i)^(?:i seem to be encountering an error\.?(?: can i try something else for you\??)?|something went wrong\.?(?: please try again(?: later)?\.?)?|an error occurred\.?(?: please try again(?: later)?\.?)?|there was an error\.?(?: please try again(?: later)?\.?)?|there was a problem generating your response\.?(?: please try again(?: later)?\.?)?|unable to process your request\.?(?: please try again(?: later)?\.?)?|sorry, i encountered an error\.?(?: please try again(?: later)?\.?)?)$`)
+var webappAppErrorRE = regexp.MustCompile(`(?i)^(?:i seem to be encountering an error\.?(?: can i try something else for you\??)?|something went wrong\.?(?: please try again(?: later)?\.?)?|an error occurred\.?(?: please try again(?: later)?\.?)?|there was an error\.?(?: please try again(?: later)?\.?)?|there was a problem generating your response\.?(?: please try again(?: later)?\.?)?|unable to process your request\.?(?: please try again(?: later)?\.?)?|(?:sorry, )?i encountered an error(?: doing what you asked)?\.?(?: (?:please|can i|could you) try again(?: later)?\??)?\.?)$`)
 
 // webappAppError returns the error line when body is short and consists solely of the app's own error reply, else "".
 func webappAppError(body string) string {
@@ -976,7 +1023,7 @@ func (d *Daemon) failCourierCollect(ctx context.Context, a *v1.Agent, rec courie
 	if w := d.webappRecipes()[rec.Site]; w != nil {
 		label = w.Label
 	}
-	body := fmt.Sprintf("%s courier: %s\nChat: %s", label, why, rec.Chat)
+	body := fmt.Sprintf("%s courier: %s\nChat: %s\nThis ends the courier's task here, with no retry in this chat; in a review round the slot goes to another reviewer.", label, why, rec.Chat)
 	if err := d.sendCollectReport(ctx, a, rec, v1.MessageType_MESSAGE_TYPE_FAILED, body); err != nil {
 		d.log.Warn("failing a collected courier", "agent", a.Name, "error", err)
 	}

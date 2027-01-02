@@ -6624,7 +6624,14 @@ type SettingSchema struct {
 	// autonomy, Limits and quota or Delivery.
 	Group string `protobuf:"bytes,6,opt,name=group,proto3" json:"group,omitempty"`
 	// True for a setting that is folded away in its group until asked for: tuning most people never touch.
-	Advanced      bool `protobuf:"varint,7,opt,name=advanced,proto3" json:"advanced,omitempty"`
+	Advanced bool `protobuf:"varint,7,opt,name=advanced,proto3" json:"advanced,omitempty"`
+	// The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+	// "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+	// older host) or the value has no unit.
+	Unit string `protobuf:"bytes,8,opt,name=unit,proto3" json:"unit,omitempty"`
+	// What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+	// "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+	Zero          string `protobuf:"bytes,9,opt,name=zero,proto3" json:"zero,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6706,6 +6713,20 @@ func (x *SettingSchema) GetAdvanced() bool {
 		return x.Advanced
 	}
 	return false
+}
+
+func (x *SettingSchema) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *SettingSchema) GetZero() string {
+	if x != nil {
+		return x.Zero
+	}
+	return ""
 }
 
 // One setting: its effective value, what it falls back to, and who last set it.
@@ -8232,7 +8253,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x05value\x122\n" +
 	"\bprevious\x18\x03 \x01(\v2\x16.google.protobuf.ValueR\bprevious\x12\x1d\n" +
 	"\n" +
-	"to_default\x18\x04 \x01(\bR\ttoDefault\"\xb9\x01\n" +
+	"to_default\x18\x04 \x01(\bR\ttoDefault\"\xe1\x01\n" +
 	"\rSettingSchema\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x12\x18\n" +
@@ -8240,7 +8261,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\arestart\x18\x04 \x01(\bR\arestart\x12\x14\n" +
 	"\x05label\x18\x05 \x01(\tR\x05label\x12\x14\n" +
 	"\x05group\x18\x06 \x01(\tR\x05group\x12\x1a\n" +
-	"\badvanced\x18\a \x01(\bR\badvanced\"\xdd\x02\n" +
+	"\badvanced\x18\a \x01(\bR\badvanced\x12\x12\n" +
+	"\x04unit\x18\b \x01(\tR\x04unit\x12\x12\n" +
+	"\x04zero\x18\t \x01(\tR\x04zero\"\xdd\x02\n" +
 	"\aSetting\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +
 	"\x05value\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x05value\x120\n" +

@@ -58,6 +58,11 @@ impl More {
 
 impl Shell {
     /// What was chosen for `of`.
+    /// The repo picked in More for `of`, read without taking it over (a route preview asks with it).
+    pub(crate) fn more_repo(&self, of: &str) -> String {
+        if self.more.of == of { self.more.repo.clone() } else { String::new() }
+    }
+
     pub(crate) fn more_of(&mut self, of: &str) -> &mut More {
         if self.more.of != of {
             self.more = More { of: of.to_owned(), ..More::default() };

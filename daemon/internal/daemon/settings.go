@@ -70,9 +70,20 @@ func (d *Daemon) settingOf(r store.Reader, l settings.Leaf, rec *store.SettingRe
 	if kind, ok := planIDKey(l.Key); ok {
 		choices = d.planIDs(kind)
 	}
+	unit := l.Unit
+	if unit == "" { // what the type already says, for a client that shows a unit beside every number
+		switch l.Type {
+		case settings.Percent:
+			unit = "percent"
+		case settings.MBOrAuto:
+			unit = "MB"
+		case settings.Seconds:
+			unit = "seconds"
+		}
+	}
 	out := &v1.Setting{Key: l.Key, Value: def, Default: def, DefaultSource: src, Schema: &v1.SettingSchema{
 		Type: string(l.Type), Summary: l.Summary, Choices: choices, Restart: l.Restart,
-		Label: l.Label, Group: l.Group, Advanced: l.Advanced}}
+		Label: l.Label, Group: l.Group, Advanced: l.Advanced, Unit: unit, Zero: l.Zero}}
 	if rec == nil {
 		return out, nil
 	}

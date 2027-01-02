@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -80,7 +79,7 @@ func (d *Daemon) webAppBest(ctx context.Context, r store.Reader, actor *v1.Actor
 			continue
 		}
 		slug := fmt.Sprintf("%s-courier-review-%d", w.Name, pr.Number)
-		if prior, _ := r.AgentsNamed(actor.RunId, filepath.Base(top)+"-"+slug); len(prior) > 0 {
+		if prior, _ := r.AgentsNamed(actor.RunId, d.repoLabel(top)+"-"+slug); len(prior) > 0 {
 			continue // its review of this PR already ran in this run
 		}
 		for _, key := range keys {

@@ -1,5 +1,7 @@
 package dev.agentmesh.android.net
 
+import dev.agentmesh.gen.agentmesh.v1.RouteModelRequest
+import dev.agentmesh.gen.agentmesh.v1.RouteModelResponse
 import dev.agentmesh.gen.agentmesh.v1.GetLocalMemoryRequest
 import dev.agentmesh.gen.agentmesh.v1.GetLocalMemoryResponse
 import dev.agentmesh.gen.agentmesh.v1.SetLocalMemoryRequest
@@ -231,7 +233,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "listHosts", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser", "createPairing", "updateDaemon",
-    "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "listAgents", "listRuns", "listWaiting", "listAgentWaits", "listLeadLastMessages", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
+    "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "routeModel", "listAgents", "listRuns", "listWaiting", "listAgentWaits", "listLeadLastMessages", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "listPlaces", "checkPlace", "startProject", "listProjectStarts", "endProjectStart", "markRead", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
@@ -442,6 +444,9 @@ interface MeshApi {
      * picked, what a pick naming no model runs on, and the CLI moves [agent] may make; for a draft, [role] and [repo].
      */
     suspend fun listModelChoices(agent: String = "", role: String = "", repo: String = ""): ListModelChoicesResponse
+
+    /** What a job would run on now, without starting anything (`mesh route`): the same pick a spawn makes. */
+    suspend fun routeModel(job: String, repo: String = "", mode: String = "", pace: String = ""): RouteModelResponse = RouteModelResponse.getDefaultInstance()
 
     /** Every agent as the host derives it now (a quiet agent shows as unknown only here). */
     suspend fun listAgents(): List<Agent>
@@ -917,6 +922,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun listModelChoices(agent: String, role: String, repo: String): ListModelChoicesResponse =
         service.listModelChoices(ListModelChoicesRequest.newBuilder().setAgent(agent).setRole(role).setRepo(repo).build()).ok()
+
+    override suspend fun routeModel(job: String, repo: String, mode: String, pace: String): RouteModelResponse =
+        service.routeModel(RouteModelRequest.newBuilder().setJob(job).setRepo(repo).setMode(mode).setPace(pace).build()).ok()
 
     override suspend fun listAgents(): List<Agent> = service.listAgents(ListAgentsRequest.getDefaultInstance()).ok().agentsList
 

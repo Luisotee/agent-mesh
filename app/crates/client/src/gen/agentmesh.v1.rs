@@ -1781,6 +1781,15 @@ pub struct SettingSchema {
     /// True for a setting that is folded away in its group until asked for: tuning most people never touch.
     #[prost(bool, tag = "7")]
     pub advanced: bool,
+    /// The unit a numeric value carries, for showing it next to the number: "minutes", "hours", "days", "MB", "GB",
+    /// "chars", "tokens" or "percent". Empty when the type already says it (`seconds`, `percent`, `mb_or_auto` on an
+    /// older host) or the value has no unit.
+    #[prost(string, tag = "8")]
+    pub unit: ::prost::alloc::string::String,
+    /// What a value of 0 shows as instead of the number, where 0 means off, automatic or no limit: "off", "never",
+    /// "no limit", "automatic" or the setting's own words. Empty when 0 is just 0.
+    #[prost(string, tag = "9")]
+    pub zero: ::prost::alloc::string::String,
 }
 /// One setting: its effective value, what it falls back to, and who last set it.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -6322,6 +6331,9 @@ pub struct RouteModelResponse {
     /// "named" (the caller named it).
     #[prost(string, tag = "4")]
     pub basis: ::prost::alloc::string::String,
+    /// The effort the pick runs at, as a spawn on it would: empty on an older host, where the CLI's own default stands.
+    #[prost(string, tag = "5")]
+    pub effort: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CheckConflictsRequest {

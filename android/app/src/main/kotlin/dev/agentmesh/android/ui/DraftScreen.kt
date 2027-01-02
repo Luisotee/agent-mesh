@@ -124,10 +124,20 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     val kinds = choices.map { it.kind }
     val unavailable = remember(choices) { choices.mapNotNull { c -> cliUnavailable(c)?.let { c.kind to it } }.toMap() }
     val firstUsable = firstUsableCli(choices, kindsOff(state.settings["agents.kinds_off"]?.value))
+    // The CLI the user picked: "" leaves it to the host, which routes the start (a lead by its chain, a worker
+    // by the job ranking) -- the preview below asks the host for that same pick instead of sending a CLI of
+    // our own choosing. A plain agent's spec names its CLI, so it starts picked.
     var kind by remember {
-        // The spec's CLI when it can start here, else the first that can; none when none can (send stays off).
-        mutableStateOf(spec.kind.takeIf { it.isNotEmpty() && it !in unavailable } ?: firstUsable.orEmpty())
+        // A plain agent names its CLI (its slug is it), so there the first usable CLI stands in when its own cannot start.
+        val picked = spec.kind.takeIf { it.isNotEmpty() && it !in unavailable }.orEmpty()
+        mutableStateOf(if (spec.role == DraftRole.Agent && picked.isEmpty()) firstUsable.orEmpty() else picked)
     }
+    // What the host would start on with nothing picked, at this draft's repo, mode and pace (`mesh route`):
+    // asked again when one of those changes (the effect's restart drops a late answer), and shown until then
+    // by the first usable CLI, as before, or not at all on an older host.
+    var routedKind by remember { mutableStateOf("") }
+    var routedModel by remember { mutableStateOf("") }
+    var routedEffort by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
     var effort by remember { mutableStateOf("") }
     // The account the new agent runs on: "" is the CLI's own login, and a CLI with one account never shows the choice.
@@ -139,8 +149,13 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     var options by remember { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
     // What the model changer offers for this role and repo, and what a pick naming no model runs on (the host names it).
-    val clis = rememberModelChoices(runtime, role = when (spec.role) { DraftRole.Lead -> "lead"; DraftRole.Worker -> "worker"; DraftRole.Agent -> "agent" }, repo = spec.repo)
-    val auto = clis?.firstOrNull { it.kind == kind }?.default
+    // A worker's draft names no repo of its own: it works in its lead's, under its run's mode and pace, which
+    // is what its preview and its start both route under.
+    val runLeadRepo = if (spec.role == DraftRole.Worker) state.agents.values.firstOrNull { it.runId == spec.runId && it.role == dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT }?.repo.orEmpty() else ""
+    val routeRepo = runLeadRepo.ifEmpty { spec.repo }
+    val clis = rememberModelChoices(runtime, role = when (spec.role) { DraftRole.Lead -> "lead"; DraftRole.Worker -> "worker"; DraftRole.Agent -> "agent" }, repo = routeRepo)
+    val shownKind = kind.ifEmpty { routedKind.ifEmpty { firstUsable.orEmpty() } }
+    val auto = clis?.firstOrNull { it.kind == shownKind }?.default
     var error by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     val busy = sending || making
@@ -158,9 +173,32 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     LaunchedEffect(spec.role, connected) {
         if (spec.role == DraftRole.Worker && connected) hosts = runtime.listHosts().filter { it.name.isNotEmpty() }
     }
+    val runMode = if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.mode.orEmpty() else ""
+    val runPace = if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.pace.orEmpty() else ""
+    LaunchedEffect(spec.role, spec.repo, routeRepo, mode, pace, runMode, runPace, connected) {
+        routedKind = ""; routedModel = ""; routedEffort = ""
+        if (!connected || spec.role == DraftRole.Agent) return@LaunchedEffect
+        try {
+            val r = runtime.awaitApi().routeModel(if (spec.role == DraftRole.Lead) "lead" else "worker", routeRepo, if (spec.role == DraftRole.Worker) runMode else mode, if (spec.role == DraftRole.Worker) runPace else pace)
+            val pick = r.pick
+            if (pick.isNotEmpty()) {
+                val slash = pick.indexOf('/')
+                when {
+                    slash < 0 -> { routedKind = pick }
+                    pick.substringBefore('/') in listOf("claude", "agy", "copilot", "codex", "cursor") -> routedKind = pick.substringBefore('/').also { routedModel = pick.substringAfter('/', "") }
+                    else -> { routedKind = "opencode"; routedModel = pick }
+                }
+                routedEffort = r.effort
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            routedKind = ""; routedModel = ""; routedEffort = ""
+        }
+    }
     val project = state.settings["launch.projects"]?.takeIf { it.isSet }?.value?.toJson()
     // What the options show first: what this draft chose, else what the project keeps for this CLI.
-    val shownLaunch = launch ?: projectLaunch(project, spec.repo, kind).orEmpty()
+    val shownLaunch = launch ?: projectLaunch(project, spec.repo, shownKind).orEmpty()
 
     if (asksProject) FollowWhere(runtime, where, text.text.toString())
     LaunchedEffect(start?.id, start?.state) {
@@ -185,8 +223,8 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     fun send() {
         val msg = text.text.toString()
         if (busy || msg.isBlank() || asksProject && !where.ready || blocked) return
-        if (kind.isEmpty() || kind in unavailable) {
-            error = unavailable[kind]?.let { t("{cli} cannot start here: it is {why}. Pick another CLI in the model sheet.", "cli" to cliName(kind), "why" to it) }
+        if (shownKind.isEmpty() || shownKind in unavailable) {
+            error = unavailable[shownKind]?.let { t("{cli} cannot start here: it is {why}. Pick another CLI in the model sheet.", "cli" to cliName(shownKind), "why" to it) }
                 ?: t("No agent CLI can start on this host yet: install one (Claude Code, Antigravity, OpenCode, Copilot, Codex or Grok Build) and log in to it, then send again.")
             return
         }
@@ -196,8 +234,11 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
             try {
                 // With no model named, a worker starts on the tier the host's automatic pick uses (it has no default model);
                 // a lead or a plain agent takes its chain's or the CLI's own.
-                val tier = if (spec.role == DraftRole.Worker && model.isBlank()) (clis ?: runtime.awaitApi().listModelChoices(role = "worker", repo = spec.repo).clisList).firstOrNull { it.kind == kind }?.default?.tier.orEmpty() else ""
-                val c = DraftChoice(kind, tier, model.trim(), effort, base.trim(), launch, language, host, account, mode, pace, editedRun)
+                // With nothing picked, no tier either: the host routes the worker as the preview routed it.
+                val tier = if (spec.role == DraftRole.Worker && model.isBlank() && kind.isNotEmpty()) (clis ?: runtime.awaitApi().listModelChoices(role = "worker", repo = routeRepo).clisList).firstOrNull { it.kind == kind }?.default?.tier.orEmpty() else ""
+                // A plain agent (a lead switched to one in its launch options) names its CLI: the shown one stands in.
+                val sendKind = if (spec.role == DraftRole.Agent && kind.isEmpty()) shownKind else kind
+                val c = DraftChoice(sendKind, tier, model.trim(), effort, base.trim(), launch, language, host, account, mode, pace, editedRun)
                 // One that failed is forgotten when it is tried again: its empty run goes with it.
                 if (start != null) runtime.endStart(start.id)
                 val place = where.found
@@ -280,36 +321,36 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                     Row {
                     MarkdownField(
                         text, Modifier.weight(1f).padding(start = 4.dp, end = 4.dp, top = 6.dp), tag = "draft-text", enabled = !busy, accent = tone.color, framed = false, formatting = false, minLines = 3,
-                        placeholder = if (spec.role == DraftRole.Agent) t("Message {cli}", "cli" to cliName(kind)) else if (spec.role == DraftRole.Lead) if (spec.newProject) t("Describe the project") else t("What should the lead do?") else t("What should it do?"),
+                        placeholder = if (spec.role == DraftRole.Agent) t("Message {cli}", "cli" to cliName(shownKind)) else if (spec.role == DraftRole.Lead) if (spec.newProject) t("Describe the project") else t("What should the lead do?") else t("What should it do?"),
                     )
                     VoiceButton(runtime, draft = { text.text.toString() }, enabled = connected && !busy, runId = if (spec.role == DraftRole.Worker) spec.runId else "", language = language, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
                     }
                     Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            val shown = model.ifEmpty { auto?.model.orEmpty() }
-                            val level = effort.ifEmpty { if (model.isEmpty()) auto?.effort.orEmpty() else "" }
-                            val who = accountName(state.accounts, kind, account)
-                            val name = if (kind.isEmpty()) t("No CLI") else if (shown.isEmpty()) cliName(kind) else choiceLabel(shown)
-                            ComposerChoice(t("Model"), if (who.isEmpty()) name else "$name, $who", { picking = true }, Modifier.weight(1f, fill = false).testTag("draft-model"), !busy) { VendorIcon(kind, shown, size = 15.dp) }
+                            val shown = model.ifEmpty { if (kind.isEmpty() && routedModel.isNotEmpty()) routedModel else auto?.model.orEmpty() }
+                            val level = effort.ifEmpty { if (kind.isEmpty() && routedModel.isNotEmpty()) routedEffort else if (model.isEmpty()) auto?.effort.orEmpty() else "" }
+                            val who = accountName(state.accounts, shownKind, account)
+                            val name = if (shownKind.isEmpty()) t("No CLI") else if (shown.isEmpty()) cliName(shownKind) else choiceLabel(shown)
+                            ComposerChoice(t("Model"), if (who.isEmpty()) name else "$name, $who", { picking = true }, Modifier.weight(1f, fill = false).testTag("draft-model"), !busy) { VendorIcon(shownKind, shown, size = 15.dp) }
                             // The levels the model takes; empty is the model's own.
                             var levels by remember { mutableStateOf(false) }
                             Box {
                                 ComposerChoice(t("Effort"), if (level.isEmpty()) t("Default") else effortLabel(level), { levels = true }, Modifier.testTag("draft-effort"), !busy) { ChoiceIcon(Lucide.Brain) }
                                 Menu(levels, { levels = false }) {
                                     CheckItem(t("Default"), effort.isEmpty(), "effort-default") { levels = false; effort = "" }
-                                    effortsOf(clis?.firstOrNull { it.kind == kind }, model).forEach { e -> CheckItem(effortLabel(e), effort == e, "effort-$e") { levels = false; effort = e } }
+                                    effortsOf(clis?.firstOrNull { it.kind == shownKind }, shown).forEach { e -> CheckItem(effortLabel(e), effort == e, "effort-$e") { levels = false; effort = e } }
                                 }
                             }
                             if (spec.role == DraftRole.Lead) RunModeChoice(runtime, spec.repo, mode, pace, !busy, { mode = it }) { pace = it }
                         }
-                        Button(::send, Modifier.heightIn(min = 48.dp).testTag("draft-send"), enabled = text.text.isNotBlank() && connected && !busy && !blocked && kind.isNotEmpty() && kind !in unavailable && (!asksProject || where.ready), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background)) { Text(t("Start")) }
+                        Button(::send, Modifier.heightIn(min = 48.dp).testTag("draft-send"), enabled = text.text.isNotBlank() && connected && !busy && !blocked && shownKind.isNotEmpty() && shownKind !in unavailable && (!asksProject || where.ready), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background)) { Text(t("Start")) }
                     }
                 }
             }
         }
     }
     if (picking) ModelSheet(
-        title = t("Model"), note = "", clis = clis, kind = kind, model = model, effort = effort, automatic = true,
+        title = t("Model"), note = "", clis = clis, kind = shownKind, model = model, effort = effort, automatic = true,
         accounts = state.accounts, account = account, onFix = fixCliOn(runtime),
         enabled = true, error = "", offline = false,
         // A model of another CLI changes the CLI too, and what belonged to the old one (its account, its launch options) goes; the effort stays where the new model takes it.
@@ -319,7 +360,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
         onDismiss = { picking = false },
     )
     if (options) LaunchOptionsSheet(
-        kind, shownLaunch, onDismiss = { options = false }, base = if (spec.repo.isNotEmpty() && !general && spec.group.isEmpty()) base else null, canRemember = spec.repo.isNotEmpty() && spec.group.isEmpty(),
+        shownKind, shownLaunch, onDismiss = { options = false }, base = if (spec.repo.isNotEmpty() && !general && spec.group.isEmpty()) base else null, canRemember = spec.repo.isNotEmpty() && spec.group.isEmpty(),
         plain = if (canChat) plain else null, general = general,
         onApply = { c ->
             // Arguments left as they were stay the project's or the host's own.
@@ -327,7 +368,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
             plain = c.plain
             base = c.base
             if (c.remember) {
-                try { runtime.setSetting("launch.projects", withProjectLaunch(project, spec.repo, kind, c.args).toValue()); null } catch (e: CancellationException) { throw e } catch (e: Exception) { say(e) }
+                try { runtime.setSetting("launch.projects", withProjectLaunch(project, spec.repo, shownKind, c.args).toValue()); null } catch (e: CancellationException) { throw e } catch (e: Exception) { say(e) }
             } else null
         },
     )
