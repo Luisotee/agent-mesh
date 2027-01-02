@@ -31,8 +31,6 @@ const (
 	setupHello = "The user has just opened this chat and written nothing yet. Say hello in one short sentence, say they can ask you anything about agent-mesh or this computer, and end your turn."
 	// generalFile is General's rules file, in the share folder's protocol/.
 	generalFile = "GENERAL.md"
-	// oldGeneralRules begins the rules file the folder had before General (protocol/SETUP.md).
-	oldGeneralRules = "# Setup agent"
 )
 
 func isHello(m *v1.Message) bool {
@@ -128,14 +126,47 @@ func (d *Daemon) withGeneralBrowser(r store.Reader, kind, model string, args []s
 	return append(slices.Clone(args), "--chrome")
 }
 
+// renewGeneralRules gives the worktree of a lead in General today's rules, when its branch has older ones (the setup agent's,
+// or an earlier release's). The branch moves to the folder's commit of them, its base with it: a commit of the branch's own
+// would count as unpushed work, which keeps a worktree from being archived. Under the worktree's lock.
+func (d *Daemon) renewGeneralRules(ctx context.Context, a *v1.Agent) {
+	err := func() error {
+		rules, err := d.generalRules()
+		if err != nil {
+			return err
+		}
+		if b, err := os.ReadFile(filepath.Join(a.Worktree, "AGENTS.md")); err == nil && string(b) == rules {
+			return nil
+		}
+		repo, err := d.generalRepo(ctx)
+		if err != nil {
+			return err
+		}
+		head, err := git(ctx, repo, "rev-parse", "--verify", "HEAD^{commit}")
+		if err != nil {
+			return err
+		}
+		if _, err := git(ctx, a.Worktree, "-c", "core.hooksPath=/dev/null", "merge", "-q", "--ff-only", head); err != nil {
+			_, err := d.rulesRepo(ctx, a.Worktree, rules, "General's rules") // the chat committed something here itself
+			return err
+		}
+		return d.store.Write(ctx, meshdActor, "", func(t *store.Tx) error {
+			cur, err := t.GetAgent(a.Id)
+			if err != nil {
+				return err
+			}
+			cur.BaseCommit = head
+			return t.PutAgent(cur)
+		})
+	}()
+	if err != nil {
+		d.log.Warn("giving a chat General's rules", "agent", a.Name, "err", err)
+	}
+}
+
 // adoptGeneral carries what the setup agent left into General, once: its run gets a title of its own as any conversation
 // does, and the worktree of its lead gets General's rules in place of the setup agent's, which promised rights it has no more.
 func (d *Daemon) adoptGeneral(ctx context.Context) {
-	rules, err := d.generalRules()
-	if err != nil {
-		d.log.Warn("General's rules", "err", err)
-		return
-	}
 	runs, err := d.store.Read(ctx).ListRuns(true)
 	if err != nil {
 		d.log.Warn("bringing the setup agent's chat into General", "err", err)
@@ -165,12 +196,12 @@ func (d *Daemon) adoptGeneral(ctx context.Context) {
 			if !d.isGeneralLead(a) || a.Worktree == "" {
 				continue
 			}
-			if b, err := os.ReadFile(filepath.Join(a.Worktree, "AGENTS.md")); err != nil || !strings.HasPrefix(string(b), oldGeneralRules) {
-				continue
+			mu := d.worktreeLock(a.Worktree)
+			mu.Lock()
+			if pathExists(a.Worktree) { // an archived one gets them when it is made again (prepareWorktreeForTask)
+				d.renewGeneralRules(ctx, a)
 			}
-			if _, err := d.rulesRepo(ctx, a.Worktree, rules, "General's rules"); err != nil {
-				d.log.Warn("giving the setup agent's chat General's rules", "agent", a.Name, "err", err)
-			}
+			mu.Unlock()
 		}
 	}
 }

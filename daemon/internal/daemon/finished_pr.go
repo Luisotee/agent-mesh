@@ -203,6 +203,9 @@ func (d *Daemon) prepareWorktreeForTask(ctx context.Context, a *v1.Agent, target
 			prep.note = fmt.Sprintf("recreated worktree %s", a.Worktree)
 			d.includeInto(ctx, a.Repo, a.Worktree)
 		}
+		if d.isGeneralLead(a) {
+			d.renewGeneralRules(ctx, a)
+		}
 		return prep, nil
 	}
 	if targetRunID == "" {

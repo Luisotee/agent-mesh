@@ -79,7 +79,7 @@ What the user has (read-only, unasked; missing file no error):
 
 ## Setup away
 
-**Away** user relay (`docs/relay.md`) or Tailscale (`mesh tailnet` node; `meshd --tailscale` on). Two lines each; setup only picked.
+**Away** user relay (`docs/relay.md`) or Tailscale (`mesh tailnet` node, readable to you only while the user trusts their agents, else they look in the app; `meshd --tailscale` on). Two lines each; setup only picked.
 
 ## Setup peers
 
