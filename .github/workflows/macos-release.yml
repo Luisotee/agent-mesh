@@ -1,15 +1,12 @@
-# Builds the macOS desktop app (.dmg, ad-hoc signed) on hosted Macs, by hand (workflow_dispatch) or from a
-# branch whose head commit message carries [run-macos] while this is iterated on: never on a pull request or a
-# push to main, and zero secrets (public runners, public logs; the dmgs are signed with minisign later, on the
-# maintainer's machine, by scripts/release.sh). The branch push trigger is removed before this lands on main.
-# scripts/release.sh --apps finds or starts this workflow's run for the release commit and refuses dmgs that did
-# not come from a successful run of it at exactly that commit.
+# Builds the macOS desktop app (.dmg, ad-hoc signed) on hosted Macs, by hand only (workflow_dispatch): never on
+# a pull request or a push, and zero secrets (public runners, public logs; the dmgs are signed with minisign
+# later, on the maintainer's machine, by scripts/release.sh). scripts/release.sh --apps finds or starts this
+# workflow's run for the release commit and refuses dmgs that did not come from a successful run of it at
+# exactly that commit.
 name: macos-release
 
 on:
   workflow_dispatch:
-  push:
-    branches: ["mesh/rpjo6we/mac-support*"]
 
 permissions:
   contents: read
@@ -21,7 +18,6 @@ concurrency:
 jobs:
   build:
     name: macos (${{ matrix.os }})
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-macos]')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -55,6 +51,18 @@ jobs:
           tar -xf zig.tar.xz
           echo "$RUNNER_TEMP/zig-${{ matrix.zig_arch }}-macos-0.15.2" >> "$GITHUB_PATH"
           echo "PATH=$HOME/.cargo/bin:$PATH" >> "$GITHUB_ENV"
+      # Cargo's registry and target dir, kept between runs per arch: the dependency build is most of the time
+      # (about 15 minutes cold), and everything cached is recompiled or relinked from this commit's sources.
+      - id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            app/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: macos-release-${{ matrix.os }}-${{ hashFiles('app/Cargo.lock') }}
+          restore-keys: |
+            macos-release-${{ matrix.os }}-
       - name: Build the app (release)
         run: |
           export PATH="$HOME/.cargo/bin:$RUNNER_TEMP/zig-${{ matrix.zig_arch }}-macos-0.15.2:$PATH"
@@ -62,8 +70,16 @@ jobs:
           echo "version: $version"
           AGENT_MESH_APP_VERSION="$version" cargo build --release --locked --manifest-path app/Cargo.toml -p agent-mesh-app
           ls -la app/target/release/agent-mesh-app
-      - name: Icon tool (librsvg; package.sh falls back to Pillow)
-        run: brew install librsvg
+      - if: steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            app/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+      # No librsvg step: Homebrew no longer bottles it for Intel (it compiles from source for over an hour
+      # there). package.sh draws the icon with Pillow into a temp folder on both architectures.
       - name: Pack the .dmg (ad-hoc signed)
         run: |
           version=$(cat release/VERSION)
