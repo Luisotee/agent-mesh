@@ -26,6 +26,7 @@ pub enum Dictation {
     Recording {
         key: String,
         voice: Voice,
+        since: Instant,
         /// Where it is written out: the host that was open when it started.
         host: Host,
         /// Whom it is for, and the box its text goes to.
@@ -54,6 +55,11 @@ pub struct Unsent {
     place: Place,
 }
 
+/// Seconds as m:ss.
+fn clock(seconds: u64) -> String {
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
 type Place = (Option<String>, Option<String>, Option<String>);
 
 impl Dictation {
@@ -80,8 +86,9 @@ impl Shell {
         let busy = !self.dictation.key().is_none_or(|_| recording);
         let name = if recording { t!("Stop recording") } else { t!("Voice message") };
         let (key, agent, input) = (key.to_owned(), agent.to_owned(), input.clone());
-        // While it records, the stop says what it stops: a red pill, not one more square among the round buttons.
-        let face = if recording {
+        // While it records, the stop is a red pill with the time, not one more square among the round buttons. It is
+        // short: a wider one pushes the tools to a line of their own.
+        let face = if let (true, Dictation::Recording { since, .. }) = (recording, &self.dictation) {
             h_flex()
                 .gap(px(7.))
                 .px(px(12.))
@@ -89,7 +96,7 @@ impl Shell {
                 .text_color(rail.onneed)
                 .font_weight(FontWeight::BOLD)
                 .child(parts::icon(IconName::Square, 14.).text_color(rail.onneed))
-                .child(t!("Stop recording"))
+                .child(clock(since.elapsed().as_secs()))
         } else {
             h_flex().w(px(34.)).justify_center().child(parts::icon(IconName::Mic, 18.).text_color(rail.muted))
         };
@@ -137,17 +144,19 @@ impl Shell {
     fn render_writing(since: Instant, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let waited = since.elapsed().as_secs();
-        let label = if waited >= 10 { t!("Still working: a speech model on your computer can take a minute.") } else { t!("Transcribing…") };
+        let label = t!("Transcribing…");
+        // The longer words are the button's tip: in the row they push the tools to a line of their own.
+        let tip = if waited >= 10 { t!("Still working: a speech model on your computer can take a minute.") } else { t!("Stop writing it out") };
         h_flex()
             .gap(px(6.))
             .items_center()
             .text_color(rail.muted)
             .text_size(px(12.))
-            .child(if waited >= 3 { format!("{label} {}:{:02}", waited / 60, waited % 60) } else { label.to_string() })
+            .child(if waited >= 3 { format!("{label} {}", clock(waited)) } else { label.to_string() })
             .child(
                 parts::plain("voice-cancel", 10., None, cx)
                     .accessibility_label(t!("Stop writing it out"))
-                    .tip(t!("Stop writing it out"))
+                    .tip(tip)
                     .h(px(34.))
                     .child(parts::icon(IconName::X, 16.))
                     .on_click(cx.listener(|this, _, _, cx| this.drop_voice(cx))),
@@ -157,17 +166,18 @@ impl Shell {
 
     fn render_unsent(again: Option<SystemTime>, input: &Entity<TextareaState>, cx: &mut Context<Self>) -> AnyElement {
         let input = input.clone();
+        let minutes = again.map(|at| at.duration_since(SystemTime::now()).unwrap_or_default().as_secs().div_ceil(60));
+        let (face, tip) = match minutes {
+            Some(minutes) => (format!("{} ({minutes} min)", t!("Retry")), t!("Sends again in {minutes} min", minutes = minutes).to_string()),
+            None => (t!("Retry").to_string(), t!("Retry").to_string()),
+        };
         h_flex()
             .gap(px(4.))
             .items_center()
-            .child(parts::plain("voice-retry", 10., None, cx).h(px(34.)).child(t!("Retry")).on_click(cx.listener(move |this, _, window, cx| {
+            .child(parts::plain("voice-retry", 10., None, cx).accessibility_label(tip.clone()).tip(tip).h(px(34.)).child(face).on_click(cx.listener(move |this, _, window, cx| {
                 let Dictation::Failed(unsent) = std::mem::take(&mut this.dictation) else { return };
                 this.write_out(*unsent, input.clone(), window, cx);
             })))
-            .children(again.map(|at| {
-                let minutes = at.duration_since(SystemTime::now()).unwrap_or_default().as_secs().div_ceil(60);
-                div().text_size(px(12.)).text_color(Rail::of(cx).muted).child(t!("Sends again in {minutes} min", minutes = minutes))
-            }))
             .child(
                 parts::plain("voice-discard", 10., None, cx)
                     .accessibility_label(t!("Throw the voice message away"))
@@ -208,15 +218,19 @@ impl Shell {
         });
         self.dictation = Dictation::Writing { key, since: Instant::now(), _call: task };
         cx.notify();
-        // Redraws the time it has taken.
+        Self::redraw_clock(cx);
+    }
+
+    /// Redraws the time a recording or its writing out has taken, until it ends.
+    fn redraw_clock(cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
-                let writing = this.update(cx, |this, cx| {
+                let timed = this.update(cx, |this, cx| {
                     cx.notify();
-                    matches!(this.dictation, Dictation::Writing { .. })
+                    matches!(this.dictation, Dictation::Recording { .. } | Dictation::Writing { .. })
                 });
-                if !writing.unwrap_or(false) {
+                if !timed.unwrap_or(false) {
                     break;
                 }
             }
@@ -268,7 +282,8 @@ impl Shell {
                             cx.background_executor().timer(LONGEST_VOICE).await;
                             let _ = this.update_in(cx, |this, window, cx| this.stop_voice(&to, into, window, cx));
                         });
-                        this.dictation = Dictation::Recording { key, voice, host, agent, input, _limit: limit };
+                        this.dictation = Dictation::Recording { key, voice, since: Instant::now(), host, agent, input, _limit: limit };
+                        Self::redraw_clock(cx);
                     }
                     Err(e) => {
                         this.dictation = Dictation::Off;
