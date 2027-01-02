@@ -35,8 +35,9 @@ if command -v rsvg-convert >/dev/null; then
     rsvg-convert -w "$1" -h "$1" "$here/../linux/agent-mesh-desktop.svg" -o "$iconset/$2.png"
   done
 else
-  python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --user --quiet pillow
-  python3 "$here/makeicon.py" "$iconset"
+  # Pillow into a temp folder, never the system python (PEP 668 refuses --user installs on recent Macs).
+  python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --target "$work/pylib" pillow
+  PYTHONPATH="$work/pylib${PYTHONPATH:+:$PYTHONPATH}" python3 "$here/makeicon.py" "$iconset"
 fi
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/agent-mesh.icns"
 

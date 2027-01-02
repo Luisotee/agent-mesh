@@ -62,6 +62,8 @@ jobs:
           echo "version: $version"
           AGENT_MESH_APP_VERSION="$version" cargo build --release --locked --manifest-path app/Cargo.toml -p agent-mesh-app
           ls -la app/target/release/agent-mesh-app
+      - name: Icon tool (librsvg; package.sh falls back to Pillow)
+        run: brew install librsvg
       - name: Pack the .dmg (ad-hoc signed)
         run: |
           version=$(cat release/VERSION)
