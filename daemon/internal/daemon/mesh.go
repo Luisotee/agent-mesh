@@ -332,6 +332,9 @@ func (d *Daemon) Hello(ctx context.Context, req *connect.Request[v1.HelloRequest
 		out.GitMissing = true
 		out.GitInstallCommand, out.GitInstallNote = d.gitInstall()
 	}
+	if out.Actor.GetClass() != v1.ActorClass_ACTOR_CLASS_HOST {
+		out.GeneralPath = d.generalDir()
+	}
 	if person {
 		out.RelayState, out.RelayError = d.relayState()
 	}

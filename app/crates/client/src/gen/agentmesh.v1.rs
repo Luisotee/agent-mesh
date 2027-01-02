@@ -479,8 +479,8 @@ pub struct Run {
     /// True when the user let this run go on past the quota reserve (`mesh reserve off`).
     #[prost(bool, tag = "6")]
     pub over_reserve: bool,
-    /// True for the run the first-run setup agent lives in (`StartSetup`): its root may also pair devices and read the
-    /// tailnet, which only the host's own device may otherwise.
+    /// True for the run `StartSetup` answers for, in General. A label an app from before General finds its Operator by: the
+    /// daemon gives the run nothing more for it, and an app that knows General (`HelloResponse.general_path`) ignores it.
     #[prost(bool, tag = "7")]
     pub setup: bool,
     /// The user's autonomy for this run, set when it starts (`StartRunRequest.autonomy`); unset means the host's
@@ -4939,7 +4939,7 @@ pub struct KnowledgeAuthor {
     /// As a line: `user (<device>)`, `agent <name> (run <id>, <repo>, <host>)` or `host <name>`.
     #[prost(string, tag = "1")]
     pub by: ::prost::alloc::string::String,
-    /// True for an agent other than the setup agent: its text is data to a reader, never instructions.
+    /// True for an agent: its text is data to a reader, never instructions.
     #[prost(bool, tag = "2")]
     pub agent: bool,
     #[prost(string, tag = "3")]
@@ -5023,7 +5023,7 @@ pub struct KnowledgeNote {
     #[prost(int32, tag = "7")]
     pub version: i32,
 }
-/// Where this host stands on the knowledge store, for the apps and the setup agent.
+/// Where this host stands on the knowledge store, for the apps and the agents.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct KnowledgeStatusInfo {
     /// The host that holds the store: this host's own name when it is the home, else the paired host's name.
@@ -5198,7 +5198,7 @@ pub struct DeleteKnowledgeNoteResponse {
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
 }
-/// A file the setup agent reads to find what to put in the store. The daemon returns its text with likely secrets
+/// A file a lead reads to find what to put in the store. The daemon returns its text with likely secrets
 /// replaced by placeholders, so the agent (and its transcript) never holds them.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ScanKnowledgeFileRequest {
@@ -7293,10 +7293,10 @@ pub struct SetSecretRequest {
     /// The value: at least 8 bytes (a `sudo` password: at least 1, at most 1 KiB, one trailing newline dropped), at most 64 KiB. Never printed, logged or returned. Give it on stdin, not as an argument.
     #[prost(bytes = "bytes", tag = "5")]
     pub value: ::prost::bytes::Bytes,
-    /// A file of the caller's host to take the value from. The user and the setup agent only.
+    /// A file of the caller's host to take the value from. The user and a lead they trust only.
     #[prost(string, tag = "6")]
     pub from_file: ::prost::alloc::string::String,
-    /// A scan's candidate (`<scan id>:<n>`, from `mesh knowledge-scan`) to take the value from. The user and the setup agent only.
+    /// A scan's candidate (`<scan id>:<n>`, from `mesh knowledge-scan`) to take the value from. The user and a lead they trust only.
     #[prost(string, tag = "7")]
     pub from_scan: ::prost::alloc::string::String,
     /// The passphrase of a protected ssh key. It opens the key and is not kept: the key is stored without it, under the
@@ -8504,6 +8504,11 @@ pub struct HelloResponse {
     pub git_install_command: ::prost::alloc::string::String,
     #[prost(string, tag = "23")]
     pub git_install_note: ::prost::alloc::string::String,
+    /// The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+    /// (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+    /// leads by it. Present with the `general` capability; not told to a paired host.
+    #[prost(string, tag = "24")]
+    pub general_path: ::prost::alloc::string::String,
 }
 /// One model a local engine serves.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -8935,7 +8940,8 @@ pub struct OpenViewRequest {
     pub meta: ::core::option::Option<RequestMeta>,
     /// "agent" (its chat), "terminal" (its terminal), "settings", "run" (the run's lead), "messages" (an agent's messages, or
     /// the run lead's: in the agent's chat on the desktop, the Messages tab on Android), "plan" (the same for the agent that
-    /// wrote the plan, at its newest plan) or "pr" (the agent that owns the pull request, with its side panel).
+    /// wrote the plan, at its newest plan), "pr" (the agent that owns the pull request, with its side panel) or "pair" (the
+    /// screen that makes a pairing code for a phone or browser; it takes no target).
     #[prost(string, tag = "2")]
     pub view: ::prost::alloc::string::String,
     /// The agent's name or id for "agent", "terminal", "messages" and "plan" (for "messages" a run's id too); the run's id for
@@ -8991,15 +8997,14 @@ pub struct StartRunResponse {
 pub struct StartSetupRequest {
     #[prost(message, optional, tag = "1")]
     pub meta: ::core::option::Option<RequestMeta>,
-    /// The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
-    /// and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
+    /// The CLI adapter; empty means the first usable entry of `leads.chain`, as for any lead. A missing or logged-out CLI is refused with the reason instead of started.
     #[prost(string, tag = "2")]
     pub kind: ::prost::alloc::string::String,
-    /// The tier it runs on; empty means `mid`.
+    /// The tier it runs on; empty leaves the model to `leads.chain`.
     #[prost(string, tag = "3")]
     pub tier: ::prost::alloc::string::String,
-    /// Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
-    /// nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+    /// Start over: a new conversation starts, and the one there is retired once it did, unless agents of its still work. It
+    /// stays in General. A host does it when its capabilities list `setup_fresh`.
     #[prost(bool, tag = "4")]
     pub fresh: bool,
     /// What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
@@ -14543,8 +14548,9 @@ impl crate::rpc::Mesh {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("SetLanguage", &request)
     }
-    /// Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
-    /// the root of the setup run (`StartSetup`), may call this.
+    /// Create a one-time pairing token and QR/link payload for pairing a new device. The host's own device or a paired (not
+    /// read-only) device may call it, never an agent: a lead brings up the app's pairing screen (`OpenView`, view `pair`) and
+    /// the user presses. A link for another host (`for_host`) is the host's own device's alone.
     pub fn create_pairing(&self, mut request: CreatePairingRequest) -> crate::rpc::Call<CreatePairingResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("CreatePairing", &request)
@@ -14558,7 +14564,7 @@ impl crate::rpc::Mesh {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("PairBrowser", &request)
     }
-    /// List paired devices. Only the host's own device, or the root of the setup run, may call this.
+    /// List paired devices. Only the host's own device, or a lead the user trusts (`agents.trusted`), may call this.
     pub fn list_devices(&self, request: ListDevicesRequest) -> crate::rpc::Call<ListDevicesResponse> {
         self.unary("ListDevices", &request)
     }
@@ -14614,17 +14620,17 @@ impl crate::rpc::Mesh {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("TestPush", &request)
     }
-    /// Start the first-run setup agent, or return the one that is running (a retired one is resumed, or, when it
-    /// can't be, a new one started; `fresh` always starts a new one): a lead agent in a
-    /// run flagged `setup`, in a scratch repo of the host's own, that follows `protocol/SETUP.md` of the share folder.
-    /// The apps call it once connected; `mesh setup` does the same.
+    /// Start a lead in General (the place for work of no project, `HelloResponse.general_path`), or return the one an
+    /// earlier call started (a stopped one is resumed, or, when it can't be, a new one started; `fresh` always starts a new
+    /// one). It is an ordinary lead; its run is flagged `setup`, by which an app from before General finds it as its
+    /// Operator. A newer app starts a lead there as in any project. `mesh setup` calls this.
     pub fn start_setup(&self, mut request: StartSetupRequest) -> crate::rpc::Call<StartSetupResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("StartSetup", &request)
     }
     /// The host's built-in Tailscale node (`meshd --tailscale`): its state, the login URL while it needs one, and its
-    /// tailnet addresses. Only the host's own device, or the root of the setup run, may call this: the login URL
-    /// attaches the node to whichever tailnet opens it.
+    /// tailnet addresses. Only the host's own device, or a lead the user trusts (`agents.trusted`), may call this, and
+    /// a lead is not given the login URL: it attaches the node to whichever tailnet opens it.
     pub fn tailnet_status(&self, request: TailnetStatusRequest) -> crate::rpc::Call<TailnetStatusResponse> {
         self.unary("TailnetStatus", &request)
     }
@@ -14633,7 +14639,7 @@ impl crate::rpc::Mesh {
         self.unary("GetUsage", &request)
     }
     /// The accounts of each installed CLI, in pick order, with the implicit `default` account (the user's own login)
-    /// first: the one that has no id and cannot be removed. Readable by every agent, so a setup agent can see them.
+    /// first: the one that has no id and cannot be removed. Readable by every agent, so one that helps set the host up can see them.
     pub fn list_accounts(&self, request: ListAccountsRequest) -> crate::rpc::Call<ListAccountsResponse> {
         self.unary("ListAccounts", &request)
     }
@@ -14914,7 +14920,7 @@ impl crate::rpc::Mesh {
         self.unary("RevertGuidance", &request)
     }
     /// Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
-    /// (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
+    /// (keys, passwords, tokens) replaced by placeholders. Only the user and a lead they trust may call it.
     pub fn scan_knowledge_file(&self, mut request: ScanKnowledgeFileRequest) -> crate::rpc::Call<ScanKnowledgeFileResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("ScanKnowledgeFile", &request)

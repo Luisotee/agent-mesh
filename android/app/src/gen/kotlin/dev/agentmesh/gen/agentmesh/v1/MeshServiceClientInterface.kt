@@ -595,8 +595,9 @@ public interface MeshServiceClientInterface {
   public suspend fun setLanguage(request: SetLanguageRequest, headers: Headers = emptyMap()): ResponseMessage<SetLanguageResponse>
 
   /**
-   *  Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
-   *  the root of the setup run (`StartSetup`), may call this.
+   *  Create a one-time pairing token and QR/link payload for pairing a new device. The host's own device or a paired (not
+   *  read-only) device may call it, never an agent: a lead brings up the app's pairing screen (`OpenView`, view `pair`) and
+   *  the user presses. A link for another host (`for_host`) is the host's own device's alone.
    */
   public suspend fun createPairing(request: CreatePairingRequest, headers: Headers = emptyMap()): ResponseMessage<CreatePairingResponse>
 
@@ -610,7 +611,7 @@ public interface MeshServiceClientInterface {
   public suspend fun pairBrowser(request: PairBrowserRequest, headers: Headers = emptyMap()): ResponseMessage<PairBrowserResponse>
 
   /**
-   *  List paired devices. Only the host's own device, or the root of the setup run, may call this.
+   *  List paired devices. Only the host's own device, or a lead the user trusts (`agents.trusted`), may call this.
    */
   public suspend fun listDevices(request: ListDevicesRequest, headers: Headers = emptyMap()): ResponseMessage<ListDevicesResponse>
 
@@ -670,17 +671,17 @@ public interface MeshServiceClientInterface {
   public suspend fun testPush(request: TestPushRequest, headers: Headers = emptyMap()): ResponseMessage<TestPushResponse>
 
   /**
-   *  Start the first-run setup agent, or return the one that is running (a retired one is resumed, or, when it
-   *  can't be, a new one started; `fresh` always starts a new one): a lead agent in a
-   *  run flagged `setup`, in a scratch repo of the host's own, that follows `protocol/SETUP.md` of the share folder.
-   *  The apps call it once connected; `mesh setup` does the same.
+   *  Start a lead in General (the place for work of no project, `HelloResponse.general_path`), or return the one an
+   *  earlier call started (a stopped one is resumed, or, when it can't be, a new one started; `fresh` always starts a new
+   *  one). It is an ordinary lead; its run is flagged `setup`, by which an app from before General finds it as its
+   *  Operator. A newer app starts a lead there as in any project. `mesh setup` calls this.
    */
   public suspend fun startSetup(request: StartSetupRequest, headers: Headers = emptyMap()): ResponseMessage<StartSetupResponse>
 
   /**
    *  The host's built-in Tailscale node (`meshd --tailscale`): its state, the login URL while it needs one, and its
-   *  tailnet addresses. Only the host's own device, or the root of the setup run, may call this: the login URL
-   *  attaches the node to whichever tailnet opens it.
+   *  tailnet addresses. Only the host's own device, or a lead the user trusts (`agents.trusted`), may call this, and
+   *  a lead is not given the login URL: it attaches the node to whichever tailnet opens it.
    */
   public suspend fun tailnetStatus(request: TailnetStatusRequest, headers: Headers = emptyMap()): ResponseMessage<TailnetStatusResponse>
 
@@ -691,7 +692,7 @@ public interface MeshServiceClientInterface {
 
   /**
    *  The accounts of each installed CLI, in pick order, with the implicit `default` account (the user's own login)
-   *  first: the one that has no id and cannot be removed. Readable by every agent, so a setup agent can see them.
+   *  first: the one that has no id and cannot be removed. Readable by every agent, so one that helps set the host up can see them.
    */
   public suspend fun listAccounts(request: ListAccountsRequest, headers: Headers = emptyMap()): ResponseMessage<ListAccountsResponse>
 
@@ -983,7 +984,7 @@ public interface MeshServiceClientInterface {
 
   /**
    *  Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
-   *  (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
+   *  (keys, passwords, tokens) replaced by placeholders. Only the user and a lead they trust may call it.
    */
   public suspend fun scanKnowledgeFile(request: ScanKnowledgeFileRequest, headers: Headers = emptyMap()): ResponseMessage<ScanKnowledgeFileResponse>
 

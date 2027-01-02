@@ -24,8 +24,8 @@ import (
 // An agent that may be told the knowledge store (a root or worker on a paid model, `knowledgeHolder`) may also add,
 // edit and delete its hosts and notes, as an agent: every entry carries who wrote it last (`KnowledgeAuthor`, stamped
 // from the caller's token), every change is a version the user can read and undo (`mesh knowledge log`, `revert`), and a
-// reader is told that an agent's text is data, never instructions (`knowledgeMarkdown`). What stays the user's (and the
-// setup agent's): secrets, secret policy and who owns a host (`knowledgeCaller` with write), and an agent cannot change
+// reader is told that an agent's text is data, never instructions (`knowledgeMarkdown`). What stays the user's:
+// secrets, secret policy and who owns a host (`knowledgeCaller` with write), and an agent cannot change
 // where a host with a key or password linked points, nor delete it.
 const (
 	knowledgeAgentWrites    = 30 // writes one agent may make per window
@@ -48,8 +48,7 @@ func plain(s string) string {
 	}, s)
 }
 
-// authorOfAgent is the author line of an agent: its name, run, repo and host. The setup agent works for the user from
-// what the user gave it, so it is not marked as an agent (its text is the user's).
+// authorOfAgent is the author line of an agent: its name, run, repo and host.
 func (d *Daemon) authorOfAgent(r store.Reader, me *v1.Agent) *v1.KnowledgeAuthor {
 	repo := filepath.Base(me.Repo)
 	if me.Repo == "" {
@@ -66,12 +65,11 @@ func (d *Daemon) authorOfAgent(r store.Reader, me *v1.Agent) *v1.KnowledgeAuthor
 	if len(by) > 255 {
 		by = strings.ToValidUTF8(by[:255], "")
 	}
-	isSetup := me.Role == v1.AgentRole_AGENT_ROLE_ROOT && d.isSetupRun(r, me.RunId)
-	return &v1.KnowledgeAuthor{By: by, Agent: !isSetup, AgentName: plain(me.Name), RunId: me.RunId, Repo: plain(repo), Host: d.hostName, Kind: me.Kind}
+	return &v1.KnowledgeAuthor{By: by, Agent: true, AgentName: plain(me.Name), RunId: me.RunId, Repo: plain(repo), Host: d.hostName, Kind: me.Kind}
 }
 
-// knowledgeEditor is knowledgeCaller for changing a host or note: the user's device, an owned paired host, the setup
-// agent, or any agent that may be told the store. It returns the author the change is recorded under: a paired host
+// knowledgeEditor is knowledgeCaller for changing a host or note: the user's device, an owned paired host,
+// or any agent that may be told the store. It returns the author the change is recorded under: a paired host
 // forwarding a change says whose it is (`by`), which no other caller may.
 func (d *Daemon) knowledgeEditor(ctx context.Context, r store.Reader, by *v1.KnowledgeAuthor) (kcaller, *v1.KnowledgeAuthor, error) {
 	who, err := d.knowledgeCaller(ctx, r, false)
@@ -155,7 +153,7 @@ func linksSecret(h *v1.KnowledgeHost) bool {
 }
 
 // agentSees reports whether an agent may change an entry: only one its own CLI may be told (an agent never overwrites,
-// deletes or reads the history of what it cannot read). The user, a paired host and the setup agent are not cut.
+// deletes or reads the history of what it cannot read). The user and a paired host are not cut.
 func agentSees(author *v1.KnowledgeAuthor, kinds []string) bool {
 	return !author.GetAgent() || kindAllowed(kinds, author.Kind)
 }

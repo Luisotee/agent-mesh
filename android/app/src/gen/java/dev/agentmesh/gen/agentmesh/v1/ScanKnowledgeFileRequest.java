@@ -7,7 +7,7 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * A file the setup agent reads to find what to put in the store. The daemon returns its text with likely secrets
+ * A file a lead reads to find what to put in the store. The daemon returns its text with likely secrets
  * replaced by placeholders, so the agent (and its transcript) never holds them.
  * </pre>
  *
@@ -222,7 +222,7 @@ public  final class ScanKnowledgeFileRequest extends
 
   /**
    * <pre>
-   * A file the setup agent reads to find what to put in the store. The daemon returns its text with likely secrets
+   * A file a lead reads to find what to put in the store. The daemon returns its text with likely secrets
    * replaced by placeholders, so the agent (and its transcript) never holds them.
    * </pre>
    *

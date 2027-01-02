@@ -321,8 +321,8 @@ public  final class Run extends
   private boolean setup_;
   /**
    * <pre>
-   * True for the run the first-run setup agent lives in (`StartSetup`): its root may also pair devices and read the
-   * tailnet, which only the host's own device may otherwise.
+   * True for the run `StartSetup` answers for, in General. A label an app from before General finds its Operator by: the
+   * daemon gives the run nothing more for it, and an app that knows General (`HelloResponse.general_path`) ignores it.
    * </pre>
    *
    * <code>bool setup = 7 [json_name = "setup"];</code>
@@ -334,8 +334,8 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * True for the run the first-run setup agent lives in (`StartSetup`): its root may also pair devices and read the
-   * tailnet, which only the host's own device may otherwise.
+   * True for the run `StartSetup` answers for, in General. A label an app from before General finds its Operator by: the
+   * daemon gives the run nothing more for it, and an app that knows General (`HelloResponse.general_path`) ignores it.
    * </pre>
    *
    * <code>bool setup = 7 [json_name = "setup"];</code>
@@ -347,8 +347,8 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * True for the run the first-run setup agent lives in (`StartSetup`): its root may also pair devices and read the
-   * tailnet, which only the host's own device may otherwise.
+   * True for the run `StartSetup` answers for, in General. A label an app from before General finds its Operator by: the
+   * daemon gives the run nothing more for it, and an app that knows General (`HelloResponse.general_path`) ignores it.
    * </pre>
    *
    * <code>bool setup = 7 [json_name = "setup"];</code>
@@ -1986,8 +1986,8 @@ public  final class Run extends
 
     /**
      * <pre>
-     * True for the run the first-run setup agent lives in (`StartSetup`): its root may also pair devices and read the
-     * tailnet, which only the host's own device may otherwise.
+     * True for the run `StartSetup` answers for, in General. A label an app from before General finds its Operator by: the
+     * daemon gives the run nothing more for it, and an app that knows General (`HelloResponse.general_path`) ignores it.
      * </pre>
      *
      * <code>bool setup = 7 [json_name = "setup"];</code>
@@ -1999,8 +1999,8 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * True for the run the first-run setup agent lives in (`StartSetup`): its root may also pair devices and read the
-     * tailnet, which only the host's own device may otherwise.
+     * True for the run `StartSetup` answers for, in General. A label an app from before General finds its Operator by: the
+     * daemon gives the run nothing more for it, and an app that knows General (`HelloResponse.general_path`) ignores it.
      * </pre>
      *
      * <code>bool setup = 7 [json_name = "setup"];</code>
@@ -2014,8 +2014,8 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * True for the run the first-run setup agent lives in (`StartSetup`): its root may also pair devices and read the
-     * tailnet, which only the host's own device may otherwise.
+     * True for the run `StartSetup` answers for, in General. A label an app from before General finds its Operator by: the
+     * daemon gives the run nothing more for it, and an app that knows General (`HelloResponse.general_path`) ignores it.
      * </pre>
      *
      * <code>bool setup = 7 [json_name = "setup"];</code>

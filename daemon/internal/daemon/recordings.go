@@ -110,12 +110,16 @@ func (d *Daemon) recordingsDir() string { return filepath.Join(d.paths.Dir, "rec
 
 func (d *Daemon) recordingDir(id string) string { return filepath.Join(d.recordingsDir(), id) }
 
-// isRecordingsFolder says whether a path is the scratch repo recordings open in when no project fits.
+// isRecordingsFolder says whether a path is the scratch repo recordings opened in before General, when no project fit.
 func (d *Daemon) isRecordingsFolder(p string) bool {
-	return sameDir(p, d.recordingsRepoDir())
+	return sameDir(p, filepath.Join(d.paths.Dir, "recordings-project"))
 }
 
-func (d *Daemon) recordingsRepoDir() string { return filepath.Join(d.paths.Dir, "recordings-project") }
+// isScratchFolder says whether a path is a folder of the daemon's own, never a project of the user's: General's, a super
+// project's, or the one recordings opened in before General.
+func (d *Daemon) isScratchFolder(p string) bool {
+	return d.isGeneral(p) || d.isGroupFolder(p) || d.isRecordingsFolder(p)
+}
 
 // recordingOwn refuses an agent caller touching a recording it did not start: a device may touch any, an
 // agent only its own (a recording started before StartedBy existed has no starter, so only a device touches it).
@@ -961,10 +965,10 @@ func (d *Daemon) recordingComplete(ctx context.Context, id string) {
 	_ = os.RemoveAll(d.recordingDir(id))
 	d.log.Info("recording: opened", "recording", id, "run", opened.runID, "agent", opened.agentID, "in", at.label())
 	if at.failed {
-		// It opened in the scratch project because the pick could not be made, not because nothing fit: the user may want
+		// It opened in General because the pick could not be made, not because nothing fit: the user may want
 		// to reopen it where it belongs (`ReopenRecording`), and gets the whole reason in the agent's first message.
 		d.goBG(func() {
-			d.tellRecording(context.WithoutCancel(ctx), id, opened.runID, opened.agentID, say.Say("Recording opened in the scratch project"), recordingLabel(m.Title)+": "+at.why)
+			d.tellRecording(context.WithoutCancel(ctx), id, opened.runID, opened.agentID, say.Say("Recording opened in General"), recordingLabel(m.Title)+": "+at.why)
 		})
 	}
 }

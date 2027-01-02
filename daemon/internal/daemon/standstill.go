@@ -295,7 +295,7 @@ func (d *Daemon) leadsStandstill(ctx context.Context, r store.Reader) {
 			return
 		}
 		lead, err := d.runRoot(r, run.Id)
-		if err != nil || run.Setup || lead.Plain || lead.Bridge || lead.RemoteId != "" ||
+		if err != nil || lead.Plain || lead.Bridge || lead.RemoteId != "" ||
 			lead.PendingReopen != nil || lead.PendingReset != nil || d.view(lead).State != v1.AgentState_AGENT_STATE_IDLE {
 			continue
 		}

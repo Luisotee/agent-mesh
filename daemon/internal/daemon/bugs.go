@@ -32,7 +32,7 @@ import (
 // one or files a new one, through the user's own `gh` login. The daemon holds the path so that nothing private
 // leaves the host: every agent-written field is redacted (secrets, the host's own names and paths, addresses,
 // URLs) and put into a fixed template, and the calls are limited per host. With no `gh` login nothing is sent and
-// nothing is queued. `bugs.report` is opt-in (off until the user turns it on, the setup agent asks), and DO_NOT_TRACK in the daemon's
+// nothing is queued. `bugs.report` is opt-in (off until the user turns it on, a lead that helps set up asks), and DO_NOT_TRACK in the daemon's
 // environment turns it off even then.
 
 const (

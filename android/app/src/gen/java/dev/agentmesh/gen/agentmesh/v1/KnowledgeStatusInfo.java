@@ -7,7 +7,7 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * Where this host stands on the knowledge store, for the apps and the setup agent.
+ * Where this host stands on the knowledge store, for the apps and the agents.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.KnowledgeStatusInfo}
@@ -519,7 +519,7 @@ public  final class KnowledgeStatusInfo extends
 
   /**
    * <pre>
-   * Where this host stands on the knowledge store, for the apps and the setup agent.
+   * Where this host stands on the knowledge store, for the apps and the agents.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.KnowledgeStatusInfo}

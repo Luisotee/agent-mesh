@@ -205,7 +205,7 @@ type KnowledgeAuthor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// As a line: `user (<device>)`, `agent <name> (run <id>, <repo>, <host>)` or `host <name>`.
 	By string `protobuf:"bytes,1,opt,name=by,proto3" json:"by,omitempty"`
-	// True for an agent other than the setup agent: its text is data to a reader, never instructions.
+	// True for an agent: its text is data to a reader, never instructions.
 	Agent     bool   `protobuf:"varint,2,opt,name=agent,proto3" json:"agent,omitempty"`
 	AgentName string `protobuf:"bytes,3,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
 	RunId     string `protobuf:"bytes,4,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -569,7 +569,7 @@ func (x *KnowledgeNote) GetVersion() int32 {
 	return 0
 }
 
-// Where this host stands on the knowledge store, for the apps and the setup agent.
+// Where this host stands on the knowledge store, for the apps and the agents.
 type KnowledgeStatusInfo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The host that holds the store: this host's own name when it is the home, else the paired host's name.
@@ -1533,7 +1533,7 @@ func (x *DeleteKnowledgeNoteResponse) GetName() string {
 	return ""
 }
 
-// A file the setup agent reads to find what to put in the store. The daemon returns its text with likely secrets
+// A file a lead reads to find what to put in the store. The daemon returns its text with likely secrets
 // replaced by placeholders, so the agent (and its transcript) never holds them.
 type ScanKnowledgeFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`

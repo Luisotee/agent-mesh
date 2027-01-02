@@ -371,12 +371,6 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 			return nil, denied("only an ordinary local run's lead may put a lead on `leads.chain` this way: a bridge, guest-run, recording, plain or adopted agent may not, nor the lead of a run nobody asked for")
 		}
 	}
-	if widened && d.isSetupRun(r, pred.RunId) {
-		// Neither widened case reaches the setup run — not another run's lead putting its root on
-		// the chain, and not the setup root putting itself there. (A device, which may always
-		// switch it, is not widened and keeps the usual path.)
-		return nil, failedPrecondition("%s leads the setup run: it cannot be put on the chain by a lead's --chain switch", pred.Name)
-	}
 	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", nil, "", pred.Kind, d.leadStay(r, pred))
 	if !pick.OK {
 		note := pick.Note

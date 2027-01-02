@@ -151,7 +151,7 @@ func (d *Daemon) hkRunFiles(ctx context.Context, apply bool) []*v1.HousekeepingI
 				}
 			}
 			items = append(items, removeItem("run_files", dir, size))
-		case run.Status == v1.RunStatus_RUN_STATUS_CLOSED && !run.Setup:
+		case run.Status == v1.RunStatus_RUN_STATUS_CLOSED:
 			last, err := r.RunLastEventAt(run.Id)
 			if err != nil || last.IsZero() || last.After(cutoff) {
 				continue

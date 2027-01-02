@@ -532,9 +532,9 @@ func wipeBytes(b []byte) {
 	}
 }
 
-// secretFromSource reads the value from a file or a scan of this host. Only the user, the setup agent and a lead the user trusts may.
+// secretFromSource reads the value from a file or a scan of this host. Only the user and a lead they trust may.
 func (d *Daemon) secretFromSource(ctx context.Context, a *v1.Actor, m *v1.SetSecretRequest) ([]byte, error) {
-	if IsAgent(a.Class) && !(a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId)) {
+	if IsAgent(a.Class) {
 		if _, err := d.requireTrust(ctx, byTrust); err != nil { // SetSecret announces it (tellSecretChange)
 			return nil, err
 		}

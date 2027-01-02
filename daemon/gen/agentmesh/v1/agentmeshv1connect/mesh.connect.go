@@ -965,8 +965,9 @@ type MeshServiceClient interface {
 	NameRecordingSpeakers(context.Context, *connect.Request[v1.NameRecordingSpeakersRequest]) (*connect.Response[v1.NameRecordingSpeakersResponse], error)
 	// Set the language the user dictates in for a run or for one agent of it (empty clears it).
 	SetLanguage(context.Context, *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error)
-	// Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
-	// the root of the setup run (`StartSetup`), may call this.
+	// Create a one-time pairing token and QR/link payload for pairing a new device. The host's own device or a paired (not
+	// read-only) device may call it, never an agent: a lead brings up the app's pairing screen (`OpenView`, view `pair`) and
+	// the user presses. A link for another host (`for_host`) is the host's own device's alone.
 	CreatePairing(context.Context, *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error)
 	// Sign a browser in through the relay with a code (`mesh pair-browser`; docs/relay.md, "Pairing drops"). With no
 	// `code`, the host makes one for the browser to type or scan (the caller shows it); with a browser's `code` (scanned
@@ -974,7 +975,7 @@ type MeshServiceClient interface {
 	// derived from the code and leaves it on its relay, which can't open it. The host's own device or a paired
 	// (not read-only) device may call it; the browser it signs in is never more than the caller. Needs a relay.
 	PairBrowser(context.Context, *connect.Request[v1.PairBrowserRequest]) (*connect.Response[v1.PairBrowserResponse], error)
-	// List paired devices. Only the host's own device, or the root of the setup run, may call this.
+	// List paired devices. Only the host's own device, or a lead the user trusts (`agents.trusted`), may call this.
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	// Revoke a paired device's token and close its active streams. Only the host's own device may call this.
 	RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error)
@@ -1004,19 +1005,19 @@ type MeshServiceClient interface {
 	// Send a test notification to a device's push endpoint: the caller's own, or (the host's own device only)
 	// another device's. Answers once the push service took it, or with its error.
 	TestPush(context.Context, *connect.Request[v1.TestPushRequest]) (*connect.Response[v1.TestPushResponse], error)
-	// Start the first-run setup agent, or return the one that is running (a retired one is resumed, or, when it
-	// can't be, a new one started; `fresh` always starts a new one): a lead agent in a
-	// run flagged `setup`, in a scratch repo of the host's own, that follows `protocol/SETUP.md` of the share folder.
-	// The apps call it once connected; `mesh setup` does the same.
+	// Start a lead in General (the place for work of no project, `HelloResponse.general_path`), or return the one an
+	// earlier call started (a stopped one is resumed, or, when it can't be, a new one started; `fresh` always starts a new
+	// one). It is an ordinary lead; its run is flagged `setup`, by which an app from before General finds it as its
+	// Operator. A newer app starts a lead there as in any project. `mesh setup` calls this.
 	StartSetup(context.Context, *connect.Request[v1.StartSetupRequest]) (*connect.Response[v1.StartSetupResponse], error)
 	// The host's built-in Tailscale node (`meshd --tailscale`): its state, the login URL while it needs one, and its
-	// tailnet addresses. Only the host's own device, or the root of the setup run, may call this: the login URL
-	// attaches the node to whichever tailnet opens it.
+	// tailnet addresses. Only the host's own device, or a lead the user trusts (`agents.trusted`), may call this, and
+	// a lead is not given the login URL: it attaches the node to whichever tailnet opens it.
 	TailnetStatus(context.Context, *connect.Request[v1.TailnetStatusRequest]) (*connect.Response[v1.TailnetStatusResponse], error)
 	// Quota usage for Claude and agy, what each agy tier would start on, and the reserve threshold.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
 	// The accounts of each installed CLI, in pick order, with the implicit `default` account (the user's own login)
-	// first: the one that has no id and cannot be removed. Readable by every agent, so a setup agent can see them.
+	// first: the one that has no id and cannot be removed. Readable by every agent, so one that helps set the host up can see them.
 	ListAccounts(context.Context, *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error)
 	// Add an account of a CLI: a name, whether it is paid, and how it binds (a home login or an API key). A device or
 	// a root; the setup and browser agents add accounts this way.
@@ -1159,7 +1160,7 @@ type MeshServiceClient interface {
 	// Put a scope's guidance back to an earlier version, as a new version.
 	RevertGuidance(context.Context, *connect.Request[v1.RevertGuidanceRequest]) (*connect.Response[v1.RevertGuidanceResponse], error)
 	// Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
-	// (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
+	// (keys, passwords, tokens) replaced by placeholders. Only the user and a lead they trust may call it.
 	ScanKnowledgeFile(context.Context, *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error)
 	// Look for issues in agent-mesh's own tracker before reporting a bug in agent-mesh (the daemon, `mesh`, the
 	// protocol, the skills or the apps, never the repo an agent works on). Needs the user's `gh` login and the
@@ -4616,8 +4617,9 @@ type MeshServiceHandler interface {
 	NameRecordingSpeakers(context.Context, *connect.Request[v1.NameRecordingSpeakersRequest]) (*connect.Response[v1.NameRecordingSpeakersResponse], error)
 	// Set the language the user dictates in for a run or for one agent of it (empty clears it).
 	SetLanguage(context.Context, *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error)
-	// Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
-	// the root of the setup run (`StartSetup`), may call this.
+	// Create a one-time pairing token and QR/link payload for pairing a new device. The host's own device or a paired (not
+	// read-only) device may call it, never an agent: a lead brings up the app's pairing screen (`OpenView`, view `pair`) and
+	// the user presses. A link for another host (`for_host`) is the host's own device's alone.
 	CreatePairing(context.Context, *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error)
 	// Sign a browser in through the relay with a code (`mesh pair-browser`; docs/relay.md, "Pairing drops"). With no
 	// `code`, the host makes one for the browser to type or scan (the caller shows it); with a browser's `code` (scanned
@@ -4625,7 +4627,7 @@ type MeshServiceHandler interface {
 	// derived from the code and leaves it on its relay, which can't open it. The host's own device or a paired
 	// (not read-only) device may call it; the browser it signs in is never more than the caller. Needs a relay.
 	PairBrowser(context.Context, *connect.Request[v1.PairBrowserRequest]) (*connect.Response[v1.PairBrowserResponse], error)
-	// List paired devices. Only the host's own device, or the root of the setup run, may call this.
+	// List paired devices. Only the host's own device, or a lead the user trusts (`agents.trusted`), may call this.
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	// Revoke a paired device's token and close its active streams. Only the host's own device may call this.
 	RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error)
@@ -4655,19 +4657,19 @@ type MeshServiceHandler interface {
 	// Send a test notification to a device's push endpoint: the caller's own, or (the host's own device only)
 	// another device's. Answers once the push service took it, or with its error.
 	TestPush(context.Context, *connect.Request[v1.TestPushRequest]) (*connect.Response[v1.TestPushResponse], error)
-	// Start the first-run setup agent, or return the one that is running (a retired one is resumed, or, when it
-	// can't be, a new one started; `fresh` always starts a new one): a lead agent in a
-	// run flagged `setup`, in a scratch repo of the host's own, that follows `protocol/SETUP.md` of the share folder.
-	// The apps call it once connected; `mesh setup` does the same.
+	// Start a lead in General (the place for work of no project, `HelloResponse.general_path`), or return the one an
+	// earlier call started (a stopped one is resumed, or, when it can't be, a new one started; `fresh` always starts a new
+	// one). It is an ordinary lead; its run is flagged `setup`, by which an app from before General finds it as its
+	// Operator. A newer app starts a lead there as in any project. `mesh setup` calls this.
 	StartSetup(context.Context, *connect.Request[v1.StartSetupRequest]) (*connect.Response[v1.StartSetupResponse], error)
 	// The host's built-in Tailscale node (`meshd --tailscale`): its state, the login URL while it needs one, and its
-	// tailnet addresses. Only the host's own device, or the root of the setup run, may call this: the login URL
-	// attaches the node to whichever tailnet opens it.
+	// tailnet addresses. Only the host's own device, or a lead the user trusts (`agents.trusted`), may call this, and
+	// a lead is not given the login URL: it attaches the node to whichever tailnet opens it.
 	TailnetStatus(context.Context, *connect.Request[v1.TailnetStatusRequest]) (*connect.Response[v1.TailnetStatusResponse], error)
 	// Quota usage for Claude and agy, what each agy tier would start on, and the reserve threshold.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
 	// The accounts of each installed CLI, in pick order, with the implicit `default` account (the user's own login)
-	// first: the one that has no id and cannot be removed. Readable by every agent, so a setup agent can see them.
+	// first: the one that has no id and cannot be removed. Readable by every agent, so one that helps set the host up can see them.
 	ListAccounts(context.Context, *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error)
 	// Add an account of a CLI: a name, whether it is paid, and how it binds (a home login or an API key). A device or
 	// a root; the setup and browser agents add accounts this way.
@@ -4810,7 +4812,7 @@ type MeshServiceHandler interface {
 	// Put a scope's guidance back to an earlier version, as a new version.
 	RevertGuidance(context.Context, *connect.Request[v1.RevertGuidanceRequest]) (*connect.Response[v1.RevertGuidanceResponse], error)
 	// Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
-	// (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
+	// (keys, passwords, tokens) replaced by placeholders. Only the user and a lead they trust may call it.
 	ScanKnowledgeFile(context.Context, *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error)
 	// Look for issues in agent-mesh's own tracker before reporting a bug in agent-mesh (the daemon, `mesh`, the
 	// protocol, the skills or the apps, never the repo an agent works on). Needs the user's `gh` login and the

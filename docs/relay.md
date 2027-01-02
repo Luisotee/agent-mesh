@@ -171,7 +171,7 @@ A browser signs in with a code instead of a link (`mesh pair-browser`, the apps'
 
 ## Pairing flow and URI contract
 
-1. On the host, the local device (`device-local`) calls `MeshService/CreatePairing` (`mesh pair --name "Pixel 9"`). Paired remote devices are refused `CreatePairing`, `ListDevices`, and `RevokeDevice` (`PermissionDenied`).
+1. On the host, the user's device (`device-local` for the CLI and the desktop app) calls `MeshService/CreatePairing` (`mesh pair --name "Pixel 9"`). A paired device that is not read-only may call it too, for another phone or browser (not with `for_host` or `owned`). Paired devices are refused `ListDevices` and `RevokeDevice`, and agents `CreatePairing` (`PermissionDenied`).
 2. `CreatePairing` stores only the SHA-256 hash of a one-time `amp_...` token (default TTL 10 minutes, max 24 h) and returns structured fields plus a canonical URI:
    ```text
    agentmesh://pair?v=1&h=<host_id>&fp=<sha256_fp>&t=<amp_token>[&hn=<host_name>][&r=<relay_url>][&rtcp=<relay_tcp>][&rt=<relay_client_token>][&d=<direct_url>][&n=<device_name>]

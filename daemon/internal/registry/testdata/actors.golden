@@ -26,7 +26,6 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/CloseShell
   /agentmesh.v1.MeshService/Complete
   /agentmesh.v1.MeshService/ConnectConnector
-  /agentmesh.v1.MeshService/CreatePairing
   /agentmesh.v1.MeshService/CreateSchedule
   /agentmesh.v1.MeshService/CreateWorktree
   /agentmesh.v1.MeshService/DecideConnectorRequest

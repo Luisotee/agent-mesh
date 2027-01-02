@@ -85,7 +85,7 @@ public interface SetSecretRequestOrBuilder extends
 
   /**
    * <pre>
-   * A file of the caller's host to take the value from. The user and the setup agent only.
+   * A file of the caller's host to take the value from. The user and a lead they trust only.
    * </pre>
    *
    * <code>string from_file = 6 [json_name = "fromFile", (.agentmesh.v1.path) = true];</code>
@@ -94,7 +94,7 @@ public interface SetSecretRequestOrBuilder extends
   java.lang.String getFromFile();
   /**
    * <pre>
-   * A file of the caller's host to take the value from. The user and the setup agent only.
+   * A file of the caller's host to take the value from. The user and a lead they trust only.
    * </pre>
    *
    * <code>string from_file = 6 [json_name = "fromFile", (.agentmesh.v1.path) = true];</code>
@@ -105,7 +105,7 @@ public interface SetSecretRequestOrBuilder extends
 
   /**
    * <pre>
-   * A scan's candidate (`&lt;scan id&gt;:&lt;n&gt;`, from `mesh knowledge-scan`) to take the value from. The user and the setup agent only.
+   * A scan's candidate (`&lt;scan id&gt;:&lt;n&gt;`, from `mesh knowledge-scan`) to take the value from. The user and a lead they trust only.
    * </pre>
    *
    * <code>string from_scan = 7 [json_name = "fromScan"];</code>
@@ -114,7 +114,7 @@ public interface SetSecretRequestOrBuilder extends
   java.lang.String getFromScan();
   /**
    * <pre>
-   * A scan's candidate (`&lt;scan id&gt;:&lt;n&gt;`, from `mesh knowledge-scan`) to take the value from. The user and the setup agent only.
+   * A scan's candidate (`&lt;scan id&gt;:&lt;n&gt;`, from `mesh knowledge-scan`) to take the value from. The user and a lead they trust only.
    * </pre>
    *
    * <code>string from_scan = 7 [json_name = "fromScan"];</code>

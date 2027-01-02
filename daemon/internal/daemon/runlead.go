@@ -187,8 +187,6 @@ func (d *Daemon) mayBeLed(r store.Reader, run *v1.Run) error {
 	switch {
 	case run.Status != v1.RunStatus_RUN_STATUS_OPEN:
 		return failedPrecondition("%s is closed: the user resuming its lead in an app opens it again", runLabel(run))
-	case run.Setup:
-		return failedPrecondition("the setup run keeps its own agent")
 	case run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST:
 		return failedPrecondition("%s is led from another host: change its lead there", runLabel(run))
 	case d.recordingRun(r, run.Id):
@@ -221,7 +219,7 @@ func (d *Daemon) mayLead(r store.Reader, a *v1.Agent, run *v1.Run) error {
 		return nil // its own run, handed back
 	}
 	switch {
-	case d.crossHostBarred(r, a) || d.recordingRun(r, a.RunId) || d.isSetupRun(r, a.RunId):
+	case d.crossHostBarred(r, a) || d.recordingRun(r, a.RunId):
 		return denied("only an ordinary run's lead of this host may lead another run")
 	}
 	if _, down := stoodDown(r, a); down {
@@ -1509,7 +1507,7 @@ func (d *Daemon) leadBack(tx *store.Tx, a *v1.Agent, byLead, task bool) string {
 	switch {
 	case byLead:
 		return handOverTag + " You were brought back at the user's request by " + tx.Actor.Name + " (run " + tx.Actor.RunId + "). Run `mesh brief` and carry on."
-	case task || a.State != v1.AgentState_AGENT_STATE_RETIRED || !isLead(a) || d.isSetupRun(tx.Reader, a.RunId) || !isUser(tx.Reader, tx.Actor):
+	case task || a.State != v1.AgentState_AGENT_STATE_RETIRED || !isLead(a) || !isUser(tx.Reader, tx.Actor):
 		return ""
 	}
 	return handOverTag + " The user brought you back. Run `mesh brief` and carry on."

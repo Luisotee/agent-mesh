@@ -110,29 +110,27 @@ func (d *Daemon) rootGoesOn(r store.Reader, a *v1.Agent) bool {
 // movesOffLimit is whether the daemon gives a root another model of its CLI by itself: while nobody named its model.
 func (d *Daemon) movesOffLimit(a *v1.Agent) bool { return a.PinBy == "" && !handsOff(a) }
 
-// offLimit is the model a root moves to by itself. The operator, and a root on a free model, go on with whatever has
+// offLimit is the model a root moves to by itself. A root on a free model goes on with whatever has
 // quota, at last with a free model that no rating recommends (lastFree); another lead only with a model of its own tier,
 // so its work doesn't go to a lesser one unasked.
 func (d *Daemon) offLimit(r store.Reader, a *v1.Agent) (pickOn, bool) {
 	if !d.movesOffLimit(a) {
 		return pickOn{}, false
 	}
-	next, at := d.nextModel(r, a, a.Kind, d.freeModel(a.Kind, a.Model) || d.isSetupRun(r, a.RunId))
+	next, at := d.nextModel(r, a, a.Kind, d.freeModel(a.Kind, a.Model))
 	if next.Model != "" && at.IsZero() {
 		return next, true
 	}
 	return d.lastFree(r, a, true)
 }
 
-// lastFree is a free OpenCode model with quota for the operator, or a root on a free model, once every model its tiers
+// lastFree is a free OpenCode model with quota for a root on a free model, once every model its tiers
 // rank is at its limit: a rank leaves out the ones rated unsuitable for a lead's work, and one of those can still answer
 // a question. The best at looking things up first. All rules on what may see the conversation hold (nextModel's), and one
 // that read the knowledge store, a secret or a key never comes here, whatever training the user accepts. With
-// alone, nobody is asked: then a root that has begun its work keeps off them all, and the operator off one the catalog
-// recommends for nothing or doesn't know, whose terms may bar what it was told since the first question.
+// alone, nobody is asked: then a root that has begun its work keeps off them all.
 func (d *Daemon) lastFree(r store.Reader, a *v1.Agent, alone bool) (pickOn, bool) {
-	setup := d.isSetupRun(r, a.RunId)
-	if a.Kind != opencode.Kind || !setup && !d.freeModel(a.Kind, a.Model) || d.freeOffAgent(r, a) != "" || d.readStore(r, a) {
+	if a.Kind != opencode.Kind || !d.freeModel(a.Kind, a.Model) || d.freeOffAgent(r, a) != "" || d.readStore(r, a) {
 		return pickOn{}, false
 	}
 	if off, _ := d.kindFiltered(r, a.Kind, "plan"); off {
@@ -169,7 +167,7 @@ func (d *Daemon) lastFree(r store.Reader, a *v1.Agent, alone bool) (pickOn, bool
 		if known {
 			score = catalogBreadth(m)
 		}
-		if alone && !bare && (!setup || score == 0) {
+		if alone && !bare {
 			continue
 		}
 		if known {

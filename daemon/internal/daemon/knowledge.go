@@ -32,7 +32,7 @@ import (
 //     models) must not learn where the user's servers are, and what a paid model read must not reach a free one in
 //     the same conversation (freeOffAgent keeps such an agent off free models). The names of the notes and secrets
 //     an agent is shown do not count: only a read of the store (readStore) does.
-//   - `private.files` is gone: the setup agent imports the files the user names into the store. A `private.files`
+//   - `private.files` is gone: a lead imports the files the user names into the store. A `private.files`
 //     value an older install still stores is not told to any agent, and its paths still keep lines out of an
 //     OpenCode agent's copy of the user's rules.
 //   - `preferences.file` is the older way (a path to the user's own file) and stays only as an import source for the
@@ -308,9 +308,9 @@ func (d *Daemon) markTold(r store.Reader, a *v1.Agent) {
 	}
 }
 
-// markSetupTold marks the setup agent when it reads the user's private files itself: it then holds what they say, as
+// markFileTold marks a lead that reads the user's private files by a scan: it then holds what they say, as
 // store material (readStore), so it stays off free models.
-func (d *Daemon) markSetupTold(ctx context.Context) error {
+func (d *Daemon) markFileTold(ctx context.Context) error {
 	a := auth.ActorFrom(ctx)
 	if a == nil || !IsAgent(a.Class) {
 		return nil
@@ -751,21 +751,6 @@ func (d *Daemon) withoutPrivate(text string, files []privateFile, keepNames bool
 		}
 	}
 	return strings.Join(out, "\n")
-}
-
-// setupMaySeePrivate reports whether the actor is the setup run's root on a model that may see the user's private
-// files: on OpenCode (or Claude on a Go model) only a model listed with a price, as for any agent told of them,
-// unless `models.training` is `accept_all` (knowledgeHolder's widening).
-func (d *Daemon) setupMaySeePrivate(ctx context.Context, a *v1.Actor) bool {
-	r := d.store.Read(ctx)
-	if a.Class != v1.ActorClass_ACTOR_CLASS_ROOT || !d.isSetupRun(r, a.RunId) {
-		return false
-	}
-	me, err := r.GetAgent(a.Id)
-	if err != nil || me == nil {
-		return false
-	}
-	return !(d.freeAgent(me) && !d.trainingAcceptAll(r))
 }
 
 // browsePointer names an agent's browse group: its tabs are opened with it (`--group`) and closed as it finishes

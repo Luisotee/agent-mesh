@@ -28,7 +28,7 @@ const (
 	projectGit      = 8 // repos asked of git at once
 )
 
-// ListProjects lists the repos work can start in (not the scratch repos of the setup agent and of the super projects):
+// ListProjects lists the repos work can start in (not General's folder and the super projects' scratch repos):
 // the git folders directly under the `repos.dir` folders, those of `projects.shown`, and every repo an agent has worked in, each with its default branch and branches (from git, no network). With `repo` set it is that
 // one of those, fetched from its origin first, with its open pull requests read from GitHub (the workspace dialog
 // starts from one): a read-only device gets the refs last fetched and no pull requests, and only for a listed repo.
@@ -40,10 +40,9 @@ func (d *Daemon) ListProjects(ctx context.Context, req *connect.Request[v1.ListP
 	if err != nil {
 		return nil, err
 	}
-	// The scratch repos of the setup agent and of the super projects are the daemon's own, not projects of the user's:
-	// the apps show the setup chat and the groups themselves.
+	// The daemon's own folders are not projects of the user's: the apps show General and the super projects themselves.
 	if req.Msg.Repo == "" {
-		paths = slices.DeleteFunc(paths, func(p string) bool { return d.isSetupFolder(p) || d.isGroupFolder(p) })
+		paths = slices.DeleteFunc(paths, func(p string) bool { return d.isScratchFolder(p) })
 	}
 	// A look round the home is the user's own: a read-only device reads only what the host lists already.
 	var found map[string]time.Time

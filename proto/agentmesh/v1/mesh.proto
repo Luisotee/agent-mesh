@@ -320,7 +320,7 @@ service MeshService {
       ]
       write: true
       cli: "open-view"
-      summary: "Ask the user's app to show a view (an agent's chat or terminal, settings, a run)"
+      summary: "Ask the user's app to show a view (an agent's chat or terminal, settings, a run, pairing)"
     };
   }
 
@@ -1321,11 +1321,12 @@ service MeshService {
     };
   }
 
-  // Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
-  // the root of the setup run (`StartSetup`), may call this.
+  // Create a one-time pairing token and QR/link payload for pairing a new device. The host's own device or a paired (not
+  // read-only) device may call it, never an agent: a lead brings up the app's pairing screen (`OpenView`, view `pair`) and
+  // the user presses. A link for another host (`for_host`) is the host's own device's alone.
   rpc CreatePairing(CreatePairingRequest) returns (CreatePairingResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_DEVICE]
       write: true
       cli: "pair"
       summary: "Create a one-time pairing token and QR/link payload for a device"
@@ -1346,7 +1347,7 @@ service MeshService {
     };
   }
 
-  // List paired devices. Only the host's own device, or the root of the setup run, may call this.
+  // List paired devices. Only the host's own device, or a lead the user trusts (`agents.trusted`), may call this.
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse) {
     option (action) = {
       actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
@@ -1458,22 +1459,22 @@ service MeshService {
     };
   }
 
-  // Start the first-run setup agent, or return the one that is running (a retired one is resumed, or, when it
-  // can't be, a new one started; `fresh` always starts a new one): a lead agent in a
-  // run flagged `setup`, in a scratch repo of the host's own, that follows `protocol/SETUP.md` of the share folder.
-  // The apps call it once connected; `mesh setup` does the same.
+  // Start a lead in General (the place for work of no project, `HelloResponse.general_path`), or return the one an
+  // earlier call started (a stopped one is resumed, or, when it can't be, a new one started; `fresh` always starts a new
+  // one). It is an ordinary lead; its run is flagged `setup`, by which an app from before General finds it as its
+  // Operator. A newer app starts a lead there as in any project. `mesh setup` calls this.
   rpc StartSetup(StartSetupRequest) returns (StartSetupResponse) {
     option (action) = {
       actors: [ACTOR_CLASS_DEVICE]
       write: true
       cli: "setup"
-      summary: "Start the setup agent that helps connect repos, machines and devices"
+      summary: "Start a lead in General, which also helps set agent-mesh up, or return the one there"
     };
   }
 
   // The host's built-in Tailscale node (`meshd --tailscale`): its state, the login URL while it needs one, and its
-  // tailnet addresses. Only the host's own device, or the root of the setup run, may call this: the login URL
-  // attaches the node to whichever tailnet opens it.
+  // tailnet addresses. Only the host's own device, or a lead the user trusts (`agents.trusted`), may call this, and
+  // a lead is not given the login URL: it attaches the node to whichever tailnet opens it.
   rpc TailnetStatus(TailnetStatusRequest) returns (TailnetStatusResponse) {
     option (action) = {
       actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
@@ -1500,7 +1501,7 @@ service MeshService {
   }
 
   // The accounts of each installed CLI, in pick order, with the implicit `default` account (the user's own login)
-  // first: the one that has no id and cannot be removed. Readable by every agent, so a setup agent can see them.
+  // first: the one that has no id and cannot be removed. Readable by every agent, so one that helps set the host up can see them.
   rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse) {
     option (action) = {
       actors: [
@@ -2170,7 +2171,7 @@ service MeshService {
   }
 
   // Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
-  // (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
+  // (keys, passwords, tokens) replaced by placeholders. Only the user and a lead they trust may call it.
   rpc ScanKnowledgeFile(ScanKnowledgeFileRequest) returns (ScanKnowledgeFileResponse) {
     option (action) = {
       actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
@@ -3390,6 +3391,10 @@ message HelloResponse {
   // why, and what the user does.
   string git_install_command = 22;
   string git_install_note = 23;
+  // The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+  // (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+  // leads by it. Present with the `general` capability; not told to a paired host.
+  string general_path = 24;
 }
 
 // The state of a local model engine on this host.
@@ -3700,7 +3705,8 @@ message OpenViewRequest {
   RequestMeta meta = 1;
   // "agent" (its chat), "terminal" (its terminal), "settings", "run" (the run's lead), "messages" (an agent's messages, or
   // the run lead's: in the agent's chat on the desktop, the Messages tab on Android), "plan" (the same for the agent that
-  // wrote the plan, at its newest plan) or "pr" (the agent that owns the pull request, with its side panel).
+  // wrote the plan, at its newest plan), "pr" (the agent that owns the pull request, with its side panel) or "pair" (the
+  // screen that makes a pairing code for a phone or browser; it takes no target).
   string view = 2;
   // The agent's name or id for "agent", "terminal", "messages" and "plan" (for "messages" a run's id too); the run's id for
   // "run"; a settings section for "settings" (may be empty); a pull request's URL or `#number` for "pr".
@@ -3741,13 +3747,12 @@ message StartRunResponse {
 
 message StartSetupRequest {
   RequestMeta meta = 1;
-  // The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
-  // and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
+  // The CLI adapter; empty means the first usable entry of `leads.chain`, as for any lead. A missing or logged-out CLI is refused with the reason instead of started.
   string kind = 2;
-  // The tier it runs on; empty means `mid`.
+  // The tier it runs on; empty leaves the model to `leads.chain`.
   string tier = 3;
-  // Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
-  // nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+  // Start over: a new conversation starts, and the one there is retired once it did, unless agents of its still work. It
+  // stays in General. A host does it when its capabilities list `setup_fresh`.
   bool fresh = 4;
   // What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
   // `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list

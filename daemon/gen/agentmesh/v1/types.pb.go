@@ -753,8 +753,8 @@ type Run struct {
 	CreatedBy *Actor `protobuf:"bytes,5,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// True when the user let this run go on past the quota reserve (`mesh reserve off`).
 	OverReserve bool `protobuf:"varint,6,opt,name=over_reserve,json=overReserve,proto3" json:"over_reserve,omitempty"`
-	// True for the run the first-run setup agent lives in (`StartSetup`): its root may also pair devices and read the
-	// tailnet, which only the host's own device may otherwise.
+	// True for the run `StartSetup` answers for, in General. A label an app from before General finds its Operator by: the
+	// daemon gives the run nothing more for it, and an app that knows General (`HelloResponse.general_path`) ignores it.
 	Setup bool `protobuf:"varint,7,opt,name=setup,proto3" json:"setup,omitempty"`
 	// The user's autonomy for this run, set when it starts (`StartRunRequest.autonomy`); unset means the host's
 	// settings alone apply. When set it replaces the settings' repo lists for this run (unless `keep_repo_lists`), and

@@ -16,7 +16,7 @@ import (
 )
 
 // A super project (`projects.groups`: a name and the repos it holds) is one tree in the apps and one agent for all of
-// its repos. The agent runs in a scratch git repo of the daemon's (<state>/groups/<name>, as the setup agent does,
+// its repos. The agent runs in a scratch git repo of the daemon's (<state>/groups/<name>, as General's leads do,
 // because the worktree machinery needs a repo) whose AGENTS.md and CLAUDE.md name each member and the rule files in
 // it, and its CLI gets each member as an extra folder (`--add-dir`): Claude Code then loads the member's skills,
 // subagents and commands, and its CLAUDE.md and rules too (`launchEnv` sets the variable that turns that on); agy loads
@@ -55,7 +55,7 @@ func (d *Daemon) groupMembers(r store.Reader, name string) ([]string, error) {
 // groupDir is where a super project's scratch repo lives.
 func (d *Daemon) groupDir(name string) string { return filepath.Join(d.paths.Dir, "groups", name) }
 
-// isGroupFolder says whether a path is a super project's scratch repo (or the setup one): not a project of the user's.
+// isGroupFolder says whether a path is a super project's scratch repo: not a project of the user's.
 func (d *Daemon) isGroupFolder(p string) bool {
 	return within(filepath.Clean(p), filepath.Join(d.paths.Dir, "groups"))
 }

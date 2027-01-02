@@ -305,9 +305,9 @@ type kcaller struct {
 }
 
 // knowledgeCaller decides whether the actor may use the store at all. A person's device may; a paired host may when
-// this host is the home and marks it owned; a root or worker only under the holder rule (and, with `write`, only the
-// setup agent's root: `write` is for what stays the user's, the secrets and who owns a host; adding and editing a host
-// or note is knowledgeEditor's, which any holder may). It says nothing about where the store is.
+// this host is the home and marks it owned; a root or worker only under the holder rule, never
+// with `write`, which is for what stays the user's, the secrets and who owns a host; adding and editing a host
+// or note is knowledgeEditor's, which any holder may. It says nothing about where the store is.
 func (d *Daemon) knowledgeCaller(ctx context.Context, r store.Reader, write bool) (kcaller, error) {
 	a := auth.ActorFrom(ctx)
 	if a == nil {
@@ -335,8 +335,8 @@ func (d *Daemon) knowledgeCaller(ctx context.Context, r store.Reader, write bool
 		if !d.knowledgeHolder(r, me) && (write || d.leaseFor(r, me) == nil) {
 			return kcaller{}, denied("this agent may not be told the user's knowledge: only a root or worker in the trusted tier may (a free model when `models.training` is `accept_all`; askers and reviewers never)")
 		}
-		if write && !(a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId)) {
-			return kcaller{}, denied("only the user and the setup agent change what is the user's alone (secret policy, who owns a host; storing a secret's value also admits the run's lead — a free-model lead when `models.training` is `accept_all`): bring the user to the screen in the app instead")
+		if write {
+			return kcaller{}, denied("only the user changes what is the user's alone (secret policy, who owns a host; storing a secret's value also admits the run's lead — a free-model lead when `models.training` is `accept_all`): bring the user to the screen in the app instead")
 		}
 		d.markTold(r, me)
 		if err := d.markStoreRead(r, me); err != nil { // what it reads or signs with from here on keeps it off free models
@@ -1016,7 +1016,7 @@ func (d *Daemon) SetKnowledgeNote(ctx context.Context, req *connect.Request[v1.S
 			if !agentSees(author, old.Kinds) {
 				return denied(notShownToYou, "note "+name)
 			}
-			overwrote = author.Agent && !old.UpdatedBy.GetAgent() // a note of the user's (or the setup agent's): the user is told
+			overwrote = author.Agent && !old.UpdatedBy.GetAgent() // a note of the user's: the user is told
 		} else {
 			if all, _ := t.Reader.ListKnowledgeNotes(); len(all) >= knowledgeMaxNotes {
 				return failedPrecondition("the knowledge store holds %d notes already", knowledgeMaxNotes)

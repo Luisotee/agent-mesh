@@ -14,7 +14,7 @@ risk), and that risk is yours to take.
 
 ## Turn it on
 
-The first-run setup agent offers it on a host with a Google AI Pro or Ultra plan. By hand:
+A lead in General offers it, when you ask it to set the computer up, on a host with a Google AI Pro or Ultra plan. By hand:
 
 1. `browse` installed and paired in a **Chrome profile of its own** (a person icon, Add profile) signed in to the Google
    account: your own tabs stay untouched. Install the browse extension in that profile (`browse pair` prints a code to
