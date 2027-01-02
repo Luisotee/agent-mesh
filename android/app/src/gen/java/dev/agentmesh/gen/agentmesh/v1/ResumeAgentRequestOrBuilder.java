@@ -269,4 +269,15 @@ public interface ResumeAgentRequestOrBuilder extends
    * @return The wait.
    */
   boolean getWait();
+
+  /**
+   * <pre>
+   * With a task: it runs directly (the opposite of `plan`; the two together are refused), ending any plan phase
+   * the agent was coming back to. An agent lead resuming a worker with a task must give `--plan` or `--direct`.
+   * </pre>
+   *
+   * <code>bool direct = 16 [json_name = "direct"];</code>
+   * @return The direct.
+   */
+  boolean getDirect();
 }

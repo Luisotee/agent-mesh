@@ -205,7 +205,7 @@ func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessa
 			}
 		}
 		h := &v1.HeldTask{Id: ids.New("h", 10), RunId: to.RunId, After: strings.Join(afterIDs, ","), To: to.Id, Body: m.Body,
-			About: capAbout(m.About), Plan: m.Plan, Tier: m.Tier, Effort: m.Effort, From: t.Actor, CreatedAt: tsOf(t.Now())}
+			About: capAbout(m.About), Plan: m.Plan, Direct: m.Direct, Tier: m.Tier, Effort: m.Effort, From: t.Actor, CreatedAt: tsOf(t.Now())}
 		if err := t.PutHeldTask(h); err != nil {
 			return err
 		}
@@ -373,7 +373,7 @@ func (d *Daemon) settleHeld(ctx context.Context, r store.Reader, id string) {
 	}
 	res, err := d.SendMessage(sctx, connect.NewRequest(&v1.SendMessageRequest{
 		Meta: &v1.RequestMeta{MutationId: "held:" + h.Id}, To: h.To, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: h.Body,
-		About: h.About, Plan: h.Plan, Tier: h.Tier, Effort: h.Effort}))
+		About: h.About, Plan: h.Plan, Direct: h.Direct || !h.Plan, Tier: h.Tier, Effort: h.Effort}))
 	if err == nil && res.Msg.ResumeError != "" {
 		// Stored for the agent's next resume, but it stayed stopped: the lead has to know.
 		d.endHeld(ctx, h, "the agent could not be resumed ("+clip(res.Msg.ResumeError, 300)+"); the task waits in its inbox for a resume (`mesh resume`)", true)

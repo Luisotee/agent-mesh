@@ -279,4 +279,14 @@ public interface HeldTaskOrBuilder extends
    * @return The waitRoom.
    */
   boolean getWaitRoom();
+
+  /**
+   * <pre>
+   * The task was sent direct (`SendMessageRequest.direct`): it runs directly when it is sent.
+   * </pre>
+   *
+   * <code>bool direct = 18 [json_name = "direct"];</code>
+   * @return The direct.
+   */
+  boolean getDirect();
 }

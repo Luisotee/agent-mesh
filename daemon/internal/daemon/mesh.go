@@ -763,8 +763,8 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		return nil, invalid("run-id goes with a message about a run you lead, to one of its agents or to `user`: not run %s here", run)
 	}
 	if req.Msg.To == userRecipient {
-		if req.Msg.Plan || req.Msg.Tier != "" || req.Msg.Effort != "" || req.Msg.Redo {
-			return nil, invalid("--plan, --tier, --effort and --redo send a worker back: they are not for the user")
+		if req.Msg.Plan || req.Msg.Direct || req.Msg.Tier != "" || req.Msg.Effort != "" || req.Msg.Redo {
+			return nil, invalid("--plan, --direct, --tier, --effort and --redo send a worker back: they are not for the user")
 		}
 		return d.sendToUser(ctx, req)
 	}
@@ -774,22 +774,28 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if strings.TrimSpace(req.Msg.About) != "" && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_TASK {
 		return nil, invalid("--about goes with a task (to change an agent's line alone: `mesh about <agent> --text …`)")
 	}
-	// A lead's task whose words ask for a plan is a re-plan, flag or not (planfirst.go): settled first, so that a held
-	// task and one for a paired host carry it too.
-	planned := ""
-	if asksForPlan(req.Msg.Body) && req.Msg.To != "" && req.Msg.To != "parent" {
-		if to, err := d.resolveSendTarget(d.store.Read(ctx), auth.ActorFrom(ctx), req.Msg.To); err == nil && sendPlans(auth.ActorFrom(ctx), to, req.Msg) {
-			m := proto.CloneOf(req.Msg)
-			m.Plan = true
-			if m.Tier == "" {
-				m.Tier = impliedPlanTier(to)
-			}
-			planned = plannedNote(m.Tier)
-			req.Msg = m
-		}
-	}
 	if err := checkReplanArgs(req.Msg); err != nil {
 		return nil, err
+	}
+	// A lead's task to its worker says whether it plans or runs directly (`--plan` or `--direct`), settled
+	// first, so that a held task and one for a paired host carry it too; neither is refused here, where the
+	// lead can add the flag and send again. No task text is read to decide it. A worker that still owes its
+	// plan takes an unmarked task as more work for that plan, and a `--direct` there is refused: skipping a
+	// plan is `mesh approve`'s call. A device's task needs neither flag, and neither does a read-only one.
+	if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK && IsAgent(auth.ActorFrom(ctx).Class) &&
+		req.Msg.To != "" && req.Msg.To != "parent" && !isReadOnlyTask(req.Msg.Body) {
+		actor := auth.ActorFrom(ctx)
+		r := d.store.Read(ctx)
+		if to, err := d.resolveSendTarget(r, actor, req.Msg.To); err == nil && to != nil && to.ParentId == actor.Id &&
+			(to.Role == v1.AgentRole_AGENT_ROLE_WORKER || d.becomesWorker(r, to, req.Msg.Body)) {
+			owes, _ := plannerOwesItsPlan(r, to)
+			switch {
+			case owes && req.Msg.Direct:
+				return nil, invalid("%s still owes its plan: a direct task there is refused (it would only be an addition to the plan it is making). To skip the plan, `mesh approve %s --tier <tier>`; to add to it, send the task without --direct", to.Name, to.Name)
+			case !owes && !req.Msg.Plan && !req.Msg.Direct:
+				return nil, invalid("%s", planOrDirectWanted)
+			}
+		}
 	}
 	waitFor, err := parseWaitUntil(req.Msg.Type, req.Msg.Until, d.now())
 	if err != nil {
@@ -804,7 +810,6 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		if err != nil {
 			return nil, err
 		}
-		out.Note = withNote(planned, out.Note)
 		return connect.NewResponse(out), nil
 	}
 	// A message to a run on a paired host (`<host>/<ref>`), or the answer to one that wrote here, crosses hosts.
@@ -820,9 +825,6 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if req.Msg.After != "" {
 		// A task for after another's done is held (held.go); one whose task is already done goes the plain way.
 		if res, done, err := d.holdTask(ctx, req); done {
-			if err == nil {
-				res.Msg.Note = withNote(planned, res.Msg.Note)
-			}
 			return res, err
 		}
 	}
@@ -915,8 +917,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		if req.Msg.Plan && (!IsAgent(actor.Class) || to.ParentId == actor.Id) {
 			return true // a re-plan reopens a live worker into planning
 		}
-		if req.Msg.Type != v1.MessageType_MESSAGE_TYPE_TASK || !isDirectTask(req.Msg.Body) ||
-			IsAgent(actor.Class) && to.ParentId != actor.Id {
+		if !sendIsDirect(actor, req.Msg) || IsAgent(actor.Class) && to.ParentId != actor.Id {
 			return false
 		}
 		if add, _ := plannerOwesItsPlan(d.store.Read(ctx), to); add {
@@ -1114,7 +1115,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		// gets it from `revive` below instead, behind the same guards as any resume, so that a refusal leaves it
 		// as it was and nothing is requested twice.
 		fromParent := !IsAgent(actor.Class) || to.ParentId == actor.Id
-		direct := req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK && isDirectTask(req.Msg.Body) && fromParent
+		direct := sendIsDirect(actor, req.Msg) && fromParent
 		if req.Msg.Redo {
 			switch {
 			case !fromParent:
@@ -1224,7 +1225,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 							}
 						}
 						if perr != nil {
-							msgBody, replanText, planned = strings.TrimSuffix(msgBody, replanText), "", ""
+							msgBody, replanText = strings.TrimSuffix(msgBody, replanText), ""
 						}
 					}
 					var ce *connect.Error
@@ -1450,7 +1451,6 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if !replayed && IsAgent(actor.Class) && (req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE || req.Msg.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
 		d.closeCourierTabsSoon(actor.Id) // a courier's answer is in: its group tab goes (browsetabs.go)
 	}
-	out.Note = withNote(planned, out.Note)
 	if out.Resumed != nil {
 		if a, err := d.store.Read(ctx).GetAgent(out.Message.GetToId()); err == nil {
 			out.Note = withNote(out.Note, d.compactsFirst(ctx, a))
@@ -1704,12 +1704,26 @@ func parseWaitUntil(typ v1.MessageType, until string, now time.Time) (time.Time,
 	return at, nil
 }
 
-// checkReplanArgs refuses a send that names a plan tier or effort without `--plan`, or a re-plan that cannot be one:
-// not a task, a direct task (no plan), or to the sender's parent.
+// sendIsDirect is whether a send's task runs directly: `--direct` from whoever sent it, or a device's own
+// `Direct task` text (the user's words at a terminal or in an app, where no flag is owed). An agent lead's
+// task text alone never decides it: the lead owes `--plan` or `--direct` (SendMessage, above).
+func sendIsDirect(actor *v1.Actor, m *v1.SendMessageRequest) bool {
+	return m.Type == v1.MessageType_MESSAGE_TYPE_TASK && !m.Plan &&
+		(m.Direct || !IsAgent(actor.GetClass()) && isDirectTask(m.Body))
+}
+
+// checkReplanArgs refuses a send that gives both flags, names a plan tier or effort without `--plan`, or a
+// re-plan that cannot be one: not a task, or to the sender's parent.
 func checkReplanArgs(m *v1.SendMessageRequest) error {
+	if m.Plan && m.Direct {
+		return invalid("give one of --plan or --direct, not both")
+	}
 	if !m.Plan {
 		if m.Tier != "" || m.Effort != "" {
 			return invalid("--tier and --effort on a send name the plan tier of a re-plan: add --plan (to move a worker without a plan, `mesh switch`)")
+		}
+		if m.Direct && m.Type != v1.MessageType_MESSAGE_TYPE_TASK {
+			return invalid("--direct goes with a task (--type task)")
 		}
 		return nil
 	}
@@ -1718,8 +1732,6 @@ func checkReplanArgs(m *v1.SendMessageRequest) error {
 		return invalid("--plan goes with a task (--type task)")
 	case m.To == "" || m.To == "parent":
 		return invalid("--plan sends a worker back to planning: name the worker (--to <agent>)")
-	case isDirectTask(m.Body):
-		return invalid("a `Direct task` is for work with no plan: drop --plan or the direct marker")
 	case m.Effort != "" && !validEffort(m.Effort):
 		return invalid("effort %q: one of %s", m.Effort, strings.Join(settings.Efforts, ", "))
 	case m.Tier == "":
@@ -1731,14 +1743,6 @@ func checkReplanArgs(m *v1.SendMessageRequest) error {
 // replanNote is what a task that sends a worker back to planning adds to its body.
 func (d *Daemon) replanNote(r store.Reader, a *v1.Agent) string {
 	s := "This task is a re-plan: you are back in your plan phase (your worktree is read-only until your parent approves). " +
-		"Research it, write the plan (PLAN_TEMPLATE.md), run `check-plan`, and send it with `mesh send parent --type plan`; change nothing before the answer is `approved`."
-	if d.planModeFor(r, a.Kind) {
-		switch a.Kind {
-		case "claude":
-			s += " In Claude Code's plan mode, calling ExitPlanMode with the plan sends it to your parent for you: end your turn after it."
-		case "agy":
-			s += " In agy's plan mode, calling `write_file` on the plan artifact with `ArtifactMetadata.RequestFeedback: true` sends it to your parent for you: end your turn after it."
-		}
-	}
-	return s
+		"Research it, write the plan (PLAN_TEMPLATE.md), run `check-plan`; change nothing before the answer is `approved`. "
+	return s + d.planModeSubmitHint(r, a)
 }

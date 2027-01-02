@@ -3561,6 +3561,23 @@ public class MeshServiceClient(
 
 
   /**
+   *  Put a direct worker into planning midway: it reopens in its own conversation under the deny list on a
+   *  planner's pick (or, when its CLI cannot reach the host's top plan pick and its worktree is clean, hands the
+   *  planning to a successor on that CLI). A worker may only plan itself; a root or device may name its worker.
+   */
+  override suspend fun enterPlan(request: EnterPlanRequest, headers: Headers): ResponseMessage<EnterPlanResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/EnterPlan",
+      dev.agentmesh.gen.agentmesh.v1.EnterPlanRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.EnterPlanResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  An agent's hook asks for the answer to a permission prompt its CLI is about to show: held until the agent's
    *  parent decides (`mesh permission`) or the wait runs out, which leaves the prompt to the person at the terminal.
    */

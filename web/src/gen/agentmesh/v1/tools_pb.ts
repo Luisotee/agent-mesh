@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/tools.proto.
  */
 export const file_agentmesh_v1_tools: GenFile = /*@__PURE__*/
-  fileDesc("ChhhZ2VudG1lc2gvdjEvdG9vbHMucHJvdG8SDGFnZW50bWVzaC52MSIhChBMaXN0VG9vbHNSZXF1ZXN0Eg0KBWFnZW50GAEgASgJIqoCChFMaXN0VG9vbHNSZXNwb25zZRIMCgRsZWFuGAEgASgIEg0KBXRvb2xzGAIgAygJEg4KBnNraWxscxgDIAMoCRIPCgdwbHVnaW5zGAQgAygJEhcKD2NsYXVkZWFpX3NraWxscxgFIAEoCRIQCghtY3BfbW9kZRgGIAEoCRISCgptY3BfbG9hZGVkGAcgAygJEg8KB21jcF9jdXQYCCADKAkSGwoTY2xhdWRlYWlfY29ubmVjdG9ycxgJIAEoCRINCgVhZGRlZBgKIAMoCRIvCgpjb25uZWN0b3JzGAsgAygLMhsuYWdlbnRtZXNoLnYxLkNvbm5lY3RvckluZm8SEAoIc2VydmljZXMYDCADKAkSGAoQc2VydmljZXNfYWRkYWJsZRgNIAMoCSIsCg1Db25uZWN0b3JJbmZvEgwKBG5hbWUYASABKAkSDQoFYWJvdXQYAiABKAkiZgoPQWRkVG9vbHNSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDQoFYWdlbnQYAiABKAkSDQoFbmFtZXMYAyADKAkSDAoEbmV4dBgEIAEoCSJ6ChBBZGRUb29sc1Jlc3BvbnNlEiIKBWFnZW50GAEgASgLMhMuYWdlbnRtZXNoLnYxLkFnZW50EiQKBnJlb3BlbhgCIAEoCzIULmFnZW50bWVzaC52MS5SZW9wZW4SDQoFYWRkZWQYAyADKAkSDQoFbm90ZXMYBCADKAkiLwoVTGlzdE1DUFNlcnZlcnNSZXF1ZXN0EhYKBHJlcG8YASABKAlCCJi1GAGgtRgBIm8KDU1DUFNlcnZlckluZm8SDAoEbmFtZRgBIAEoCRINCgVzY29wZRgCIAEoCRINCgVhYm91dBgDIAEoCRIOCgZhbHdheXMYBCABKAgSEQoJZXhjbHVzaXZlGAUgASgIEg8KB2hlbGRfYnkYBiABKAkiRgoWTGlzdE1DUFNlcnZlcnNSZXNwb25zZRIsCgdzZXJ2ZXJzGAEgAygLMhsuYWdlbnRtZXNoLnYxLk1DUFNlcnZlckluZm9iBnByb3RvMw", [file_agentmesh_v1_options, file_agentmesh_v1_types]);
+  fileDesc("ChhhZ2VudG1lc2gvdjEvdG9vbHMucHJvdG8SDGFnZW50bWVzaC52MSIhChBMaXN0VG9vbHNSZXF1ZXN0Eg0KBWFnZW50GAEgASgJIqoCChFMaXN0VG9vbHNSZXNwb25zZRIMCgRsZWFuGAEgASgIEg0KBXRvb2xzGAIgAygJEg4KBnNraWxscxgDIAMoCRIPCgdwbHVnaW5zGAQgAygJEhcKD2NsYXVkZWFpX3NraWxscxgFIAEoCRIQCghtY3BfbW9kZRgGIAEoCRISCgptY3BfbG9hZGVkGAcgAygJEg8KB21jcF9jdXQYCCADKAkSGwoTY2xhdWRlYWlfY29ubmVjdG9ycxgJIAEoCRINCgVhZGRlZBgKIAMoCRIvCgpjb25uZWN0b3JzGAsgAygLMhsuYWdlbnRtZXNoLnYxLkNvbm5lY3RvckluZm8SEAoIc2VydmljZXMYDCADKAkSGAoQc2VydmljZXNfYWRkYWJsZRgNIAMoCSIsCg1Db25uZWN0b3JJbmZvEgwKBG5hbWUYASABKAkSDQoFYWJvdXQYAiABKAkiZgoPQWRkVG9vbHNSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDQoFYWdlbnQYAiABKAkSDQoFbmFtZXMYAyADKAkSDAoEbmV4dBgEIAEoCSJ6ChBBZGRUb29sc1Jlc3BvbnNlEiIKBWFnZW50GAEgASgLMhMuYWdlbnRtZXNoLnYxLkFnZW50EiQKBnJlb3BlbhgCIAEoCzIULmFnZW50bWVzaC52MS5SZW9wZW4SDQoFYWRkZWQYAyADKAkSDQoFbm90ZXMYBCADKAkicwoQRW50ZXJQbGFuUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg0KBWFnZW50GAIgASgJEgwKBHRpZXIYAyABKAkSCwoDd2h5GAQgASgJEgwKBG5leHQYBSABKAkiawoRRW50ZXJQbGFuUmVzcG9uc2USIgoFYWdlbnQYASABKAsyEy5hZ2VudG1lc2gudjEuQWdlbnQSJAoGcmVvcGVuGAIgASgLMhQuYWdlbnRtZXNoLnYxLlJlb3BlbhIMCgRub3RlGAMgASgJIi8KFUxpc3RNQ1BTZXJ2ZXJzUmVxdWVzdBIWCgRyZXBvGAEgASgJQgiYtRgBoLUYASJvCg1NQ1BTZXJ2ZXJJbmZvEgwKBG5hbWUYASABKAkSDQoFc2NvcGUYAiABKAkSDQoFYWJvdXQYAyABKAkSDgoGYWx3YXlzGAQgASgIEhEKCWV4Y2x1c2l2ZRgFIAEoCBIPCgdoZWxkX2J5GAYgASgJIkYKFkxpc3RNQ1BTZXJ2ZXJzUmVzcG9uc2USLAoHc2VydmVycxgBIAMoCzIbLmFnZW50bWVzaC52MS5NQ1BTZXJ2ZXJJbmZvYgZwcm90bzM", [file_agentmesh_v1_options, file_agentmesh_v1_types]);
 
 /**
  * @generated from message agentmesh.v1.ListToolsRequest
@@ -221,6 +221,83 @@ export const AddToolsResponseSchema: GenMessage<AddToolsResponse> = /*@__PURE__*
   messageDesc(file_agentmesh_v1_tools, 4);
 
 /**
+ * @generated from message agentmesh.v1.EnterPlanRequest
+ */
+export type EnterPlanRequest = Message<"agentmesh.v1.EnterPlanRequest"> & {
+  /**
+   * @generated from field: agentmesh.v1.RequestMeta meta = 1;
+   */
+  meta?: RequestMeta | undefined;
+
+  /**
+   * The worker to put into planning; empty defaults to the calling agent (a worker may only plan itself).
+   *
+   * @generated from field: string agent = 2;
+   */
+  agent: string;
+
+  /**
+   * The tier to plan on (light, mid or strong; empty means strong). A worker may not ask for `top`.
+   *
+   * @generated from field: string tier = 3;
+   */
+  tier: string;
+
+  /**
+   * Why this task needs a plan after all, in one line.
+   *
+   * @generated from field: string why = 4;
+   */
+  why: string;
+
+  /**
+   * What to plan: the open question or the work the plan must cover.
+   *
+   * @generated from field: string next = 5;
+   */
+  next: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.EnterPlanRequest.
+ * Use `create(EnterPlanRequestSchema)` to create a new message.
+ */
+export const EnterPlanRequestSchema: GenMessage<EnterPlanRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_tools, 5);
+
+/**
+ * @generated from message agentmesh.v1.EnterPlanResponse
+ */
+export type EnterPlanResponse = Message<"agentmesh.v1.EnterPlanResponse"> & {
+  /**
+   * The agent now planning: the caller itself when it stayed on its CLI, its successor when the plan went to
+   * another CLI's planner.
+   *
+   * @generated from field: agentmesh.v1.Agent agent = 1;
+   */
+  agent?: Agent | undefined;
+
+  /**
+   * The reopen into planning, when the same conversation was reopened.
+   *
+   * @generated from field: agentmesh.v1.Reopen reopen = 2;
+   */
+  reopen?: Reopen | undefined;
+
+  /**
+   * @generated from field: string note = 3;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.EnterPlanResponse.
+ * Use `create(EnterPlanResponseSchema)` to create a new message.
+ */
+export const EnterPlanResponseSchema: GenMessage<EnterPlanResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_tools, 6);
+
+/**
  * @generated from message agentmesh.v1.ListMCPServersRequest
  */
 export type ListMCPServersRequest = Message<"agentmesh.v1.ListMCPServersRequest"> & {
@@ -237,7 +314,7 @@ export type ListMCPServersRequest = Message<"agentmesh.v1.ListMCPServersRequest"
  * Use `create(ListMCPServersRequestSchema)` to create a new message.
  */
 export const ListMCPServersRequestSchema: GenMessage<ListMCPServersRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_tools, 5);
+  messageDesc(file_agentmesh_v1_tools, 7);
 
 /**
  * @generated from message agentmesh.v1.MCPServerInfo
@@ -279,7 +356,7 @@ export type MCPServerInfo = Message<"agentmesh.v1.MCPServerInfo"> & {
  * Use `create(MCPServerInfoSchema)` to create a new message.
  */
 export const MCPServerInfoSchema: GenMessage<MCPServerInfo> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_tools, 6);
+  messageDesc(file_agentmesh_v1_tools, 8);
 
 /**
  * @generated from message agentmesh.v1.ListMCPServersResponse
@@ -296,5 +373,5 @@ export type ListMCPServersResponse = Message<"agentmesh.v1.ListMCPServersRespons
  * Use `create(ListMCPServersResponseSchema)` to create a new message.
  */
 export const ListMCPServersResponseSchema: GenMessage<ListMCPServersResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_tools, 7);
+  messageDesc(file_agentmesh_v1_tools, 9);
 

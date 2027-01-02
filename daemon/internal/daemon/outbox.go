@@ -137,7 +137,8 @@ func (d *Daemon) replayOutboxRow(ctx context.Context, h *v1.Host, o store.Outbox
 	}
 	res, err := c.Mesh.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{
 		To: o.TargetID, Type: v1.MessageType(o.Type), Body: o.Body, Until: o.Until, Re: re, About: o.About,
-		Plan: o.Plan, Tier: o.Tier, Effort: o.Effort, Meta: &v1.RequestMeta{MutationId: mid},
+		Plan: o.Plan, Direct: o.Direct || o.Type == int32(v1.MessageType_MESSAGE_TYPE_TASK) && !o.Plan,
+		Tier: o.Tier, Effort: o.Effort, Meta: &v1.RequestMeta{MutationId: mid},
 	}))
 	if err != nil {
 		if undeliverable(err) {
@@ -418,7 +419,8 @@ func (d *Daemon) queueRemote(ctx context.Context, actor *v1.Actor, h *v1.Host, t
 		out.Message = local
 		if err := t.PutOutbox(&store.OutboxRow{ID: local.Id, RunID: to.RunId, HostID: h.Id, Kind: "mirror",
 			TargetID: to.RemoteId, Type: int32(m.Type), Body: m.Body, Until: m.Until, About: m.About, Plan: m.Plan,
-			Tier: m.Tier, Effort: m.Effort, Re: m.Re, Mid: m.Meta.GetMutationId(), CreatedAt: now}); err != nil {
+			Direct: (m.Direct || m.Type == v1.MessageType_MESSAGE_TYPE_TASK && !IsAgent(actor.Class)) && !m.Plan,
+			Tier:   m.Tier, Effort: m.Effort, Re: m.Re, Mid: m.Meta.GetMutationId(), CreatedAt: now}); err != nil {
 			return err
 		}
 		_, err = t.AppendEvent(&v1.Event{RunId: to.RunId, AgentId: to.Id,

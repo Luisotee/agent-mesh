@@ -596,23 +596,6 @@ var directStartRe = regexp.MustCompile(`^Direct task(?:\s*\(no plan\)|:|\.(?:\s|
 
 func isDirectTask(body string) bool { return directStartRe.MatchString(strings.TrimSpace(body)) }
 
-var (
-	// lowerDirectRe is the marker where a weak lead writes it: opening a paragraph under its own context.
-	lowerDirectRe = regexp.MustCompile(`\n[ \t\r]*\n(?:\*\*)?Direct task \(no plan\)(?:\*\*)?(?:[:.]|[ \t\r]*(?:\n|$))`)
-	// quoteOpenRe is what may make the text under it someone else's: a fence, a quote, a heading, a tag, a quotation
-	// mark, or a line that introduces what follows.
-	quoteOpenRe = regexp.MustCompile("(?m)```|~~~|[\"“”«»<]|^[ \t]*[>#]|:[ \t\r]*$")
-)
-
-// opensDirectBelow is whether a new worker's task says it is direct a little way down. Only a spawn reads it, which
-// has no plan phase yet to end: a later message must open with the marker, as must a task that lifts an agent's edit
-// list. A marker that could be quoted (an issue, a comment, a code block) does not count.
-func opensDirectBelow(body string) bool {
-	body = strings.TrimSpace(body)
-	at := lowerDirectRe.FindStringIndex(body)
-	return at != nil && at[0] <= 500 && !quoteOpenRe.MatchString(body[:at[0]])
-}
-
 // readOnlyStartRe is how a read-only task begins (bin/mesh's ASK_PREFIX and REVIEW_PREFIX): PROTOCOL.md rule 6.
 var readOnlyStartRe = regexp.MustCompile(`^(?:Question|Review|Research) \(read-only\)`)
 
@@ -843,8 +826,8 @@ func plannerOwesItsPlan(r store.Reader, a *v1.Agent) (bool, error) {
 	return false, nil
 }
 
-// additionNote is what a planner hears when a `Direct task` reaches it mid-plan: the task is more work for its plan.
-const additionNote = "The task you were just sent says \"Direct task (no plan)\", but you are still planning: it is an addition to " +
+// additionNote is what a planner hears when a direct task reaches it mid-plan: the task is more work for its plan.
+const additionNote = "The task you were just sent runs directly, but you are still planning: it is an addition to " +
 	"your task, not a decision to skip the plan. Cover it in your plan and send the plan; editing stays off until your " +
 	"parent approves it, and if the approval lands while you are still in your turn, end your turn to pick up edit rights."
 
@@ -1962,6 +1945,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if m.Plan && m.Tier == "" {
 		return nil, invalid("a re-plan names the tier to plan on: add --tier <tier>")
 	}
+	if m.Plan && m.Direct {
+		return nil, invalid("give one of --plan or --direct, not both")
+	}
 	if task == "" && strings.TrimSpace(m.About) != "" {
 		return nil, invalid("--about goes with a task (to change an agent's line alone: `mesh about <agent> --text …`)")
 	}
@@ -2031,6 +2017,13 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	if err := mayResume(r0, actor, a0, targetRunID); err != nil {
 		return nil, err
+	}
+	// A lead resuming its worker with a task says whether it plans or runs directly (as at a spawn or a
+	// send); a resume with no task keeps the agent's stored phase, and a device's needs neither flag. The
+	// daemon's own follow-up resumes (a reviewer brought into a round) are not a lead's task.
+	if task != "" && IsAgent(actor.Class) && !broughtBackBy && !followUp && !m.Plan && !m.Direct &&
+		!isReadOnlyTask(task) && (a0.Role == v1.AgentRole_AGENT_ROLE_WORKER || d.becomesWorker(r0, a0, task)) {
+		return nil, invalid("%s", planOrDirectWanted)
 	}
 	if !stopped(a0) {
 		return nil, failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a0.Name)
@@ -2124,7 +2117,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	// What this call asks for beside the task, before the plan its words imply: a repeat that asks for nothing else leaves
 	// the pending resume as it is.
-	asksMore := m.Plan || m.Tier != "" || m.Model != "" || m.Effort != "" || m.Compact != "" || m.Focus != "" ||
+	asksMore := m.Plan || m.Direct || m.Tier != "" || m.Model != "" || m.Effort != "" || m.Compact != "" || m.Focus != "" ||
 		m.Launch != nil || hasMCPFlag || len(services) > 0 || broughtBackBy
 	// An asker or reviewer that this task makes a worker (takeChange, or the cross-run follow-up below) is prepared as
 	// one: its worktree recreated if StopRun removed it, moved off a finished PR's branch.
@@ -2136,21 +2129,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			probe.ParentId = actor.Id
 		}
 	}
-	planned := ""
-	if !m.Plan {
-		if plans, words := d.resumePlans(r1, actor, probe, task); plans {
-			m = proto.CloneOf(m)
-			m.Plan = true
-			if m.Tier == "" {
-				m.Tier = impliedPlanTier(a0)
-			}
-			if words {
-				planned = plannedNote(m.Tier)
-			} else if m.Effort == "" {
-				m.Effort = a0.PendingReopen.Effort // the plan phase it is coming back to, as it was asked for
-			}
-		}
-	}
+	// No task text is read for a plan here: `--plan` plans (reviveAs picks on its tier), `--direct` or any
+	// other task runs directly and ends a plan phase it was coming back to, and no task at all keeps its
+	// stored phase (a pending reopen to planning stands, with its effort).
 	spec := reviveSpec{task: task != "", plan: m.Plan, tier: m.Tier, model: m.Model, effort: m.Effort, why: m.Why,
 		compact: m.Compact, focus: strings.TrimSpace(m.Focus), taskText: task, capShared: capShared(ctx)}
 	if task != "" && a0.Role != v1.AgentRole_AGENT_ROLE_ROOT {
@@ -2229,9 +2210,6 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				out.Notes = []string{prep.note}
 			}
 			out.LeftPr = prep.leftPR
-			if planned != "" {
-				out.Notes = append(out.Notes, planned)
-			}
 			// A task that waits for it unread already is not stored twice, and when it is coming back with nothing more asked
 			// for, the pending resume stands.
 			again := comingTask(tx.Reader, a, tx.Actor, task, false)

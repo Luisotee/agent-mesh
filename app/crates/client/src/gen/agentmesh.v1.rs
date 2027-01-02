@@ -7969,6 +7969,35 @@ pub struct AddToolsResponse {
     pub notes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EnterPlanRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    /// The worker to put into planning; empty defaults to the calling agent (a worker may only plan itself).
+    #[prost(string, tag = "2")]
+    pub agent: ::prost::alloc::string::String,
+    /// The tier to plan on (light, mid or strong; empty means strong). A worker may not ask for `top`.
+    #[prost(string, tag = "3")]
+    pub tier: ::prost::alloc::string::String,
+    /// Why this task needs a plan after all, in one line.
+    #[prost(string, tag = "4")]
+    pub why: ::prost::alloc::string::String,
+    /// What to plan: the open question or the work the plan must cover.
+    #[prost(string, tag = "5")]
+    pub next: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct EnterPlanResponse {
+    /// The agent now planning: the caller itself when it stayed on its CLI, its successor when the plan went to
+    /// another CLI's planner.
+    #[prost(message, optional, tag = "1")]
+    pub agent: ::core::option::Option<Agent>,
+    /// The reopen into planning, when the same conversation was reopened.
+    #[prost(message, optional, tag = "2")]
+    pub reopen: ::core::option::Option<Reopen>,
+    #[prost(string, tag = "3")]
+    pub note: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListMcpServersRequest {
     /// Optional git repository whose local and project MCP config is included: a path, or a bare name of a folder of the repos.dir setting.
     #[prost(string, tag = "1")]
@@ -9321,6 +9350,11 @@ pub struct SpawnAgentRequest {
     /// the lead of a `StartProject`).
     #[prost(string, tag = "33")]
     pub prompt: ::prost::alloc::string::String,
+    /// The task runs directly, with no plan phase (the opposite of `plan`; the two together are refused). An agent
+    /// lead starting a worker must give one of the two (`--plan` or `--direct`): neither is refused, so a simple job
+    /// is never planned on a planner's model by default. A device's spawn needs neither: no `plan` is a direct start.
+    #[prost(bool, tag = "34")]
+    pub direct: bool,
 }
 /// LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -9874,6 +9908,12 @@ pub struct SendMessageRequest {
     /// The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
     #[prost(bool, tag = "20")]
     pub composed: bool,
+    /// Only for a task: it runs directly (the opposite of `plan`; the two together are refused). A direct task to a
+    /// planner ends its plan phase and lifts its deny list, as a `Direct task` text once did; to a planner still at
+    /// work on its plan it is refused (approve it instead). An agent lead sending a worker a task must give `--plan`
+    /// or `--direct` when the worker does not still owe its plan; a device's task needs neither.
+    #[prost(bool, tag = "21")]
+    pub direct: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SendMessageResponse {
@@ -9954,6 +9994,9 @@ pub struct HeldTask {
     /// A spawn held for room on the host, not for a model: one such start at a time.
     #[prost(bool, tag = "17")]
     pub wait_room: bool,
+    /// The task was sent direct (`SendMessageRequest.direct`): it runs directly when it is sent.
+    #[prost(bool, tag = "18")]
+    pub direct: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListHeldTasksRequest {
@@ -11052,6 +11095,10 @@ pub struct ResumeAgentRequest {
     /// instead of refusing. Not with a task.
     #[prost(bool, tag = "15")]
     pub wait: bool,
+    /// With a task: it runs directly (the opposite of `plan`; the two together are refused), ending any plan phase
+    /// the agent was coming back to. An agent lead resuming a worker with a task must give `--plan` or `--direct`.
+    #[prost(bool, tag = "16")]
+    pub direct: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ResumeAgentResponse {
@@ -15131,6 +15178,13 @@ impl crate::rpc::Mesh {
     pub fn add_tools(&self, mut request: AddToolsRequest) -> crate::rpc::Call<AddToolsResponse> {
         request.meta.get_or_insert_with(|| self.meta());
         self.unary("AddTools", &request)
+    }
+    /// Put a direct worker into planning midway: it reopens in its own conversation under the deny list on a
+    /// planner's pick (or, when its CLI cannot reach the host's top plan pick and its worktree is clean, hands the
+    /// planning to a successor on that CLI). A worker may only plan itself; a root or device may name its worker.
+    pub fn enter_plan(&self, mut request: EnterPlanRequest) -> crate::rpc::Call<EnterPlanResponse> {
+        request.meta.get_or_insert_with(|| self.meta());
+        self.unary("EnterPlan", &request)
     }
     /// Answer a worker's pending permission prompt: allow it, or deny it with a reason the worker reads.
     pub fn decide_permission(&self, mut request: DecidePermissionRequest) -> crate::rpc::Call<DecidePermissionResponse> {

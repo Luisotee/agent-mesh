@@ -605,6 +605,8 @@ const (
 	MeshServiceListToolsProcedure = "/agentmesh.v1.MeshService/ListTools"
 	// MeshServiceAddToolsProcedure is the fully-qualified name of the MeshService's AddTools RPC.
 	MeshServiceAddToolsProcedure = "/agentmesh.v1.MeshService/AddTools"
+	// MeshServiceEnterPlanProcedure is the fully-qualified name of the MeshService's EnterPlan RPC.
+	MeshServiceEnterPlanProcedure = "/agentmesh.v1.MeshService/EnterPlan"
 	// MeshServiceRequestPermissionProcedure is the fully-qualified name of the MeshService's
 	// RequestPermission RPC.
 	MeshServiceRequestPermissionProcedure = "/agentmesh.v1.MeshService/RequestPermission"
@@ -1330,6 +1332,10 @@ type MeshServiceClient interface {
 	// Add cut tools, skills, plugins, MCP servers, `anthropic-skills`, or `claude.ai` connectors back to a lean
 	// Claude session by reopening the same conversation at its next idle.
 	AddTools(context.Context, *connect.Request[v1.AddToolsRequest]) (*connect.Response[v1.AddToolsResponse], error)
+	// Put a direct worker into planning midway: it reopens in its own conversation under the deny list on a
+	// planner's pick (or, when its CLI cannot reach the host's top plan pick and its worktree is clean, hands the
+	// planning to a successor on that CLI). A worker may only plan itself; a root or device may name its worker.
+	EnterPlan(context.Context, *connect.Request[v1.EnterPlanRequest]) (*connect.Response[v1.EnterPlanResponse], error)
 	// An agent's hook asks for the answer to a permission prompt its CLI is about to show: held until the agent's
 	// parent decides (`mesh permission`) or the wait runs out, which leaves the prompt to the person at the terminal.
 	RequestPermission(context.Context, *connect.Request[v1.RequestPermissionRequest]) (*connect.Response[v1.RequestPermissionResponse], error)
@@ -2737,6 +2743,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("AddTools")),
 			connect.WithClientOptions(opts...),
 		),
+		enterPlan: connect.NewClient[v1.EnterPlanRequest, v1.EnterPlanResponse](
+			httpClient,
+			baseURL+MeshServiceEnterPlanProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("EnterPlan")),
+			connect.WithClientOptions(opts...),
+		),
 		requestPermission: connect.NewClient[v1.RequestPermissionRequest, v1.RequestPermissionResponse](
 			httpClient,
 			baseURL+MeshServiceRequestPermissionProcedure,
@@ -3072,6 +3084,7 @@ type meshServiceClient struct {
 	checkConflicts         *connect.Client[v1.CheckConflictsRequest, v1.CheckConflictsResponse]
 	listTools              *connect.Client[v1.ListToolsRequest, v1.ListToolsResponse]
 	addTools               *connect.Client[v1.AddToolsRequest, v1.AddToolsResponse]
+	enterPlan              *connect.Client[v1.EnterPlanRequest, v1.EnterPlanResponse]
 	requestPermission      *connect.Client[v1.RequestPermissionRequest, v1.RequestPermissionResponse]
 	decidePermission       *connect.Client[v1.DecidePermissionRequest, v1.DecidePermissionResponse]
 	listPermissions        *connect.Client[v1.ListPermissionsRequest, v1.ListPermissionsResponse]
@@ -4202,6 +4215,11 @@ func (c *meshServiceClient) AddTools(ctx context.Context, req *connect.Request[v
 	return c.addTools.CallUnary(ctx, req)
 }
 
+// EnterPlan calls agentmesh.v1.MeshService.EnterPlan.
+func (c *meshServiceClient) EnterPlan(ctx context.Context, req *connect.Request[v1.EnterPlanRequest]) (*connect.Response[v1.EnterPlanResponse], error) {
+	return c.enterPlan.CallUnary(ctx, req)
+}
+
 // RequestPermission calls agentmesh.v1.MeshService.RequestPermission.
 func (c *meshServiceClient) RequestPermission(ctx context.Context, req *connect.Request[v1.RequestPermissionRequest]) (*connect.Response[v1.RequestPermissionResponse], error) {
 	return c.requestPermission.CallUnary(ctx, req)
@@ -4965,6 +4983,10 @@ type MeshServiceHandler interface {
 	// Add cut tools, skills, plugins, MCP servers, `anthropic-skills`, or `claude.ai` connectors back to a lean
 	// Claude session by reopening the same conversation at its next idle.
 	AddTools(context.Context, *connect.Request[v1.AddToolsRequest]) (*connect.Response[v1.AddToolsResponse], error)
+	// Put a direct worker into planning midway: it reopens in its own conversation under the deny list on a
+	// planner's pick (or, when its CLI cannot reach the host's top plan pick and its worktree is clean, hands the
+	// planning to a successor on that CLI). A worker may only plan itself; a root or device may name its worker.
+	EnterPlan(context.Context, *connect.Request[v1.EnterPlanRequest]) (*connect.Response[v1.EnterPlanResponse], error)
 	// An agent's hook asks for the answer to a permission prompt its CLI is about to show: held until the agent's
 	// parent decides (`mesh permission`) or the wait runs out, which leaves the prompt to the person at the terminal.
 	RequestPermission(context.Context, *connect.Request[v1.RequestPermissionRequest]) (*connect.Response[v1.RequestPermissionResponse], error)
@@ -6368,6 +6390,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("AddTools")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceEnterPlanHandler := connect.NewUnaryHandler(
+		MeshServiceEnterPlanProcedure,
+		svc.EnterPlan,
+		connect.WithSchema(meshServiceMethods.ByName("EnterPlan")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceRequestPermissionHandler := connect.NewUnaryHandler(
 		MeshServiceRequestPermissionProcedure,
 		svc.RequestPermission,
@@ -6922,6 +6950,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceListToolsHandler.ServeHTTP(w, r)
 		case MeshServiceAddToolsProcedure:
 			meshServiceAddToolsHandler.ServeHTTP(w, r)
+		case MeshServiceEnterPlanProcedure:
+			meshServiceEnterPlanHandler.ServeHTTP(w, r)
 		case MeshServiceRequestPermissionProcedure:
 			meshServiceRequestPermissionHandler.ServeHTTP(w, r)
 		case MeshServiceDecidePermissionProcedure:
@@ -7853,6 +7883,10 @@ func (UnimplementedMeshServiceHandler) ListTools(context.Context, *connect.Reque
 
 func (UnimplementedMeshServiceHandler) AddTools(context.Context, *connect.Request[v1.AddToolsRequest]) (*connect.Response[v1.AddToolsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.AddTools is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) EnterPlan(context.Context, *connect.Request[v1.EnterPlanRequest]) (*connect.Response[v1.EnterPlanResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.EnterPlan is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) RequestPermission(context.Context, *connect.Request[v1.RequestPermissionRequest]) (*connect.Response[v1.RequestPermissionResponse], error) {

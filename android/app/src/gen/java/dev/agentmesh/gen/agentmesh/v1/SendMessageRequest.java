@@ -1347,6 +1347,53 @@ public  final class SendMessageRequest extends
     composed_ = false;
   }
 
+  public static final int DIRECT_FIELD_NUMBER = 21;
+  private boolean direct_;
+  /**
+   * <pre>
+   * Only for a task: it runs directly (the opposite of `plan`; the two together are refused). A direct task to a
+   * planner ends its plan phase and lifts its deny list, as a `Direct task` text once did; to a planner still at
+   * work on its plan it is refused (approve it instead). An agent lead sending a worker a task must give `--plan`
+   * or `--direct` when the worker does not still owe its plan; a device's task needs neither.
+   * </pre>
+   *
+   * <code>bool direct = 21 [json_name = "direct"];</code>
+   * @return The direct.
+   */
+  @java.lang.Override
+  public boolean getDirect() {
+    return direct_;
+  }
+  /**
+   * <pre>
+   * Only for a task: it runs directly (the opposite of `plan`; the two together are refused). A direct task to a
+   * planner ends its plan phase and lifts its deny list, as a `Direct task` text once did; to a planner still at
+   * work on its plan it is refused (approve it instead). An agent lead sending a worker a task must give `--plan`
+   * or `--direct` when the worker does not still owe its plan; a device's task needs neither.
+   * </pre>
+   *
+   * <code>bool direct = 21 [json_name = "direct"];</code>
+   * @param value The direct to set.
+   */
+  private void setDirect(boolean value) {
+    
+    direct_ = value;
+  }
+  /**
+   * <pre>
+   * Only for a task: it runs directly (the opposite of `plan`; the two together are refused). A direct task to a
+   * planner ends its plan phase and lifts its deny list, as a `Direct task` text once did; to a planner still at
+   * work on its plan it is refused (approve it instead). An agent lead sending a worker a task must give `--plan`
+   * or `--direct` when the worker does not still owe its plan; a device's task needs neither.
+   * </pre>
+   *
+   * <code>bool direct = 21 [json_name = "direct"];</code>
+   */
+  private void clearDirect() {
+
+    direct_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SendMessageRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2795,6 +2842,55 @@ public  final class SendMessageRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Only for a task: it runs directly (the opposite of `plan`; the two together are refused). A direct task to a
+     * planner ends its plan phase and lifts its deny list, as a `Direct task` text once did; to a planner still at
+     * work on its plan it is refused (approve it instead). An agent lead sending a worker a task must give `--plan`
+     * or `--direct` when the worker does not still owe its plan; a device's task needs neither.
+     * </pre>
+     *
+     * <code>bool direct = 21 [json_name = "direct"];</code>
+     * @return The direct.
+     */
+    @java.lang.Override
+    public boolean getDirect() {
+      return instance.getDirect();
+    }
+    /**
+     * <pre>
+     * Only for a task: it runs directly (the opposite of `plan`; the two together are refused). A direct task to a
+     * planner ends its plan phase and lifts its deny list, as a `Direct task` text once did; to a planner still at
+     * work on its plan it is refused (approve it instead). An agent lead sending a worker a task must give `--plan`
+     * or `--direct` when the worker does not still owe its plan; a device's task needs neither.
+     * </pre>
+     *
+     * <code>bool direct = 21 [json_name = "direct"];</code>
+     * @param value The direct to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDirect(boolean value) {
+      copyOnWrite();
+      instance.setDirect(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Only for a task: it runs directly (the opposite of `plan`; the two together are refused). A direct task to a
+     * planner ends its plan phase and lifts its deny list, as a `Direct task` text once did; to a planner still at
+     * work on its plan it is refused (approve it instead). An agent lead sending a worker a task must give `--plan`
+     * or `--direct` when the worker does not still owe its plan; a device's task needs neither.
+     * </pre>
+     *
+     * <code>bool direct = 21 [json_name = "direct"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDirect() {
+      copyOnWrite();
+      instance.clearDirect();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SendMessageRequest)
   }
   @java.lang.Override
@@ -2832,12 +2928,13 @@ public  final class SendMessageRequest extends
             "default_",
             "meanwhile_",
             "composed_",
+            "direct_",
           };
           java.lang.String info =
-              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0015\u0000\u0001\u0001\u0015\u0015\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0007\n" +
               "\u0208\u000b\u0208\f\'\r\u0208\u000e\u0208\u000f\u0007\u0010\u0208\u0011\u0208\u0012" +
-              "\u0208\u0013\u0208\u0014\u0007";
+              "\u0208\u0013\u0208\u0014\u0007\u0015\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

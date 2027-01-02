@@ -938,6 +938,47 @@ public  final class ResumeAgentRequest extends
     wait_ = false;
   }
 
+  public static final int DIRECT_FIELD_NUMBER = 16;
+  private boolean direct_;
+  /**
+   * <pre>
+   * With a task: it runs directly (the opposite of `plan`; the two together are refused), ending any plan phase
+   * the agent was coming back to. An agent lead resuming a worker with a task must give `--plan` or `--direct`.
+   * </pre>
+   *
+   * <code>bool direct = 16 [json_name = "direct"];</code>
+   * @return The direct.
+   */
+  @java.lang.Override
+  public boolean getDirect() {
+    return direct_;
+  }
+  /**
+   * <pre>
+   * With a task: it runs directly (the opposite of `plan`; the two together are refused), ending any plan phase
+   * the agent was coming back to. An agent lead resuming a worker with a task must give `--plan` or `--direct`.
+   * </pre>
+   *
+   * <code>bool direct = 16 [json_name = "direct"];</code>
+   * @param value The direct to set.
+   */
+  private void setDirect(boolean value) {
+    
+    direct_ = value;
+  }
+  /**
+   * <pre>
+   * With a task: it runs directly (the opposite of `plan`; the two together are refused), ending any plan phase
+   * the agent was coming back to. An agent lead resuming a worker with a task must give `--plan` or `--direct`.
+   * </pre>
+   *
+   * <code>bool direct = 16 [json_name = "direct"];</code>
+   */
+  private void clearDirect() {
+
+    direct_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ResumeAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1972,6 +2013,49 @@ public  final class ResumeAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * With a task: it runs directly (the opposite of `plan`; the two together are refused), ending any plan phase
+     * the agent was coming back to. An agent lead resuming a worker with a task must give `--plan` or `--direct`.
+     * </pre>
+     *
+     * <code>bool direct = 16 [json_name = "direct"];</code>
+     * @return The direct.
+     */
+    @java.lang.Override
+    public boolean getDirect() {
+      return instance.getDirect();
+    }
+    /**
+     * <pre>
+     * With a task: it runs directly (the opposite of `plan`; the two together are refused), ending any plan phase
+     * the agent was coming back to. An agent lead resuming a worker with a task must give `--plan` or `--direct`.
+     * </pre>
+     *
+     * <code>bool direct = 16 [json_name = "direct"];</code>
+     * @param value The direct to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDirect(boolean value) {
+      copyOnWrite();
+      instance.setDirect(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With a task: it runs directly (the opposite of `plan`; the two together are refused), ending any plan phase
+     * the agent was coming back to. An agent lead resuming a worker with a task must give `--plan` or `--direct`.
+     * </pre>
+     *
+     * <code>bool direct = 16 [json_name = "direct"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDirect() {
+      copyOnWrite();
+      instance.clearDirect();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ResumeAgentRequest)
   }
   @java.lang.Override
@@ -2004,11 +2088,12 @@ public  final class ResumeAgentRequest extends
             "about_",
             "launch_",
             "wait_",
+            "direct_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0007\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
-              "\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u1009\u0001\u000f\u0007";
+              "\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u1009\u0001\u000f\u0007\u0010\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

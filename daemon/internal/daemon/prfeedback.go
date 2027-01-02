@@ -587,8 +587,8 @@ func (d *Daemon) tellFeedback(ctx context.Context, a *v1.Agent, p *v1.PullReques
 		} else {
 			mid := fmt.Sprintf("prfb:%s:%s:%s:%s", a.Id, prKey(p.Url), newest.UTC().Format(time.RFC3339Nano), failedHead)
 			res, err := d.SendMessage(auth.WithActor(ctx, meshActor), connect.NewRequest(&v1.SendMessageRequest{
-				Meta: &v1.RequestMeta{MutationId: mid}, To: a.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK,
-				Body: "Direct task (no plan)\n\n" + body}))
+				Meta: &v1.RequestMeta{MutationId: mid}, To: a.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK, Direct: true,
+				Body: body}))
 			switch {
 			case err == nil && res.Msg.Resumed != nil:
 				d.saveCursor(ctx, a, p, newest, failedHead, 1, nil, "")

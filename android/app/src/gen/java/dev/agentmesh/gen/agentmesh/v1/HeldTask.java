@@ -989,6 +989,44 @@ public  final class HeldTask extends
     waitRoom_ = false;
   }
 
+  public static final int DIRECT_FIELD_NUMBER = 18;
+  private boolean direct_;
+  /**
+   * <pre>
+   * The task was sent direct (`SendMessageRequest.direct`): it runs directly when it is sent.
+   * </pre>
+   *
+   * <code>bool direct = 18 [json_name = "direct"];</code>
+   * @return The direct.
+   */
+  @java.lang.Override
+  public boolean getDirect() {
+    return direct_;
+  }
+  /**
+   * <pre>
+   * The task was sent direct (`SendMessageRequest.direct`): it runs directly when it is sent.
+   * </pre>
+   *
+   * <code>bool direct = 18 [json_name = "direct"];</code>
+   * @param value The direct to set.
+   */
+  private void setDirect(boolean value) {
+    
+    direct_ = value;
+  }
+  /**
+   * <pre>
+   * The task was sent direct (`SendMessageRequest.direct`): it runs directly when it is sent.
+   * </pre>
+   *
+   * <code>bool direct = 18 [json_name = "direct"];</code>
+   */
+  private void clearDirect() {
+
+    direct_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.HeldTask parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2079,6 +2117,46 @@ public  final class HeldTask extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The task was sent direct (`SendMessageRequest.direct`): it runs directly when it is sent.
+     * </pre>
+     *
+     * <code>bool direct = 18 [json_name = "direct"];</code>
+     * @return The direct.
+     */
+    @java.lang.Override
+    public boolean getDirect() {
+      return instance.getDirect();
+    }
+    /**
+     * <pre>
+     * The task was sent direct (`SendMessageRequest.direct`): it runs directly when it is sent.
+     * </pre>
+     *
+     * <code>bool direct = 18 [json_name = "direct"];</code>
+     * @param value The direct to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDirect(boolean value) {
+      copyOnWrite();
+      instance.setDirect(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The task was sent direct (`SendMessageRequest.direct`): it runs directly when it is sent.
+     * </pre>
+     *
+     * <code>bool direct = 18 [json_name = "direct"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDirect() {
+      copyOnWrite();
+      instance.clearDirect();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HeldTask)
   }
   @java.lang.Override
@@ -2113,12 +2191,13 @@ public  final class HeldTask extends
             "waitWhy_",
             "waitLocal_",
             "waitRoom_",
+            "direct_",
           };
           java.lang.String info =
-              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u1009\u0000\u0007\u1009\u0001\b\u0208" +
               "\t\u0007\n\u0208\u000b\u0208\f\u0007\r\n\u000e\u0208\u000f\u0208\u0010\u0208\u0011" +
-              "\u0007";
+              "\u0007\u0012\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

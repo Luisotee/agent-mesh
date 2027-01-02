@@ -312,7 +312,7 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 	}
 	res, err := c.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		RunId: link.RunID, Repo: m.Repo, Slug: m.Slug, Role: role, Kind: kind, Model: m.Model, Effort: m.Effort,
-		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews, Risk: m.Risk, Security: m.Security, Title: capTitle(m.Title),
+		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, Direct: (m.Direct || !IsAgent(actor.Class)) && !m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews, Risk: m.Risk, Security: m.Security, Title: capTitle(m.Title),
 		Profile: m.Profile, ExecProfile: m.ExecProfile, Why: forwardWhy, Items: m.Items, Task: m.Task, Meta: m.Meta, Ui: m.Ui,
 	}))
 	if err != nil {
@@ -346,6 +346,7 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 		leaseNote = d.leaseSpawned(ctx, h, c, link, out.Agent, res.Msg.Agent, lease, leaseHomeID, kind)
 	}
 	out.Lease = leaseNote
+	out.Note = res.Msg.Note // what the far host said of the pick (fitted effort, a plan phase): the caller reads it here too
 	// The task went in B's SpawnAgentRequest, in the same transaction as the worker there: a failed send can no
 	// longer leave a worker that got no task, and a replay with the same mutation id returns that worker with it.
 	return connect.NewResponse(out), nil
@@ -418,7 +419,8 @@ func (d *Daemon) remoteSend(ctx context.Context, c *remote.Client, link remoteRu
 	}
 	res, err := c.Mesh.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{
 		To: to.RemoteId, Type: m.Type, Body: m.Body, Until: m.Until, Re: re, About: m.About, Plan: m.Plan,
-		Tier: m.Tier, Effort: m.Effort, Meta: &v1.RequestMeta{MutationId: mid},
+		Direct: (m.Direct || m.Type == v1.MessageType_MESSAGE_TYPE_TASK && !IsAgent(actor.Class)) && !m.Plan,
+		Tier:   m.Tier, Effort: m.Effort, Meta: &v1.RequestMeta{MutationId: mid},
 	}))
 	if err != nil {
 		return nil, hostSendError{err} // the host failed it, not the local write: the caller may keep and replay it

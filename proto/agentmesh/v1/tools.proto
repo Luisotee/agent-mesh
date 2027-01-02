@@ -57,6 +57,27 @@ message AddToolsResponse {
   repeated string notes = 4;
 }
 
+message EnterPlanRequest {
+  RequestMeta meta = 1;
+  // The worker to put into planning; empty defaults to the calling agent (a worker may only plan itself).
+  string agent = 2;
+  // The tier to plan on (light, mid or strong; empty means strong). A worker may not ask for `top`.
+  string tier = 3;
+  // Why this task needs a plan after all, in one line.
+  string why = 4;
+  // What to plan: the open question or the work the plan must cover.
+  string next = 5;
+}
+
+message EnterPlanResponse {
+  // The agent now planning: the caller itself when it stayed on its CLI, its successor when the plan went to
+  // another CLI's planner.
+  Agent agent = 1;
+  // The reopen into planning, when the same conversation was reopened.
+  Reopen reopen = 2;
+  string note = 3;
+}
+
 message ListMCPServersRequest {
   // Optional git repository whose local and project MCP config is included: a path, or a bare name of a folder of the repos.dir setting.
   string repo = 1 [

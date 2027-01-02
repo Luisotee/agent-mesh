@@ -3013,6 +3013,22 @@ service MeshService {
     };
   }
 
+  // Put a direct worker into planning midway: it reopens in its own conversation under the deny list on a
+  // planner's pick (or, when its CLI cannot reach the host's top plan pick and its worktree is clean, hands the
+  // planning to a successor on that CLI). A worker may only plan itself; a root or device may name its worker.
+  rpc EnterPlan(EnterPlanRequest) returns (EnterPlanResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "plan"
+      summary: "Put a direct worker into planning (deny list, planner's pick) midway"
+    };
+  }
+
   // An agent's hook asks for the answer to a permission prompt its CLI is about to show: held until the agent's
   // parent decides (`mesh permission`) or the wait runs out, which leaves the prompt to the person at the terminal.
   rpc RequestPermission(RequestPermissionRequest) returns (RequestPermissionResponse) {
@@ -4036,6 +4052,10 @@ message SpawnAgentRequest {
   // A plain agent's first message, typed into it once it runs: read only when the host keeps the start (it waited, or
   // the lead of a `StartProject`).
   string prompt = 33;
+  // The task runs directly, with no plan phase (the opposite of `plan`; the two together are refused). An agent
+  // lead starting a worker must give one of the two (`--plan` or `--direct`): neither is refused, so a simple job
+  // is never planned on a planner's model by default. A device's spawn needs neither: no `plan` is a direct start.
+  bool direct = 34;
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -4480,6 +4500,11 @@ message SendMessageRequest {
   string meanwhile = 19;
   // The app wrote this text itself on a tap (an approval, "Continue"): it is never counted as words the user wrote.
   bool composed = 20;
+  // Only for a task: it runs directly (the opposite of `plan`; the two together are refused). A direct task to a
+  // planner ends its plan phase and lifts its deny list, as a `Direct task` text once did; to a planner still at
+  // work on its plan it is refused (approve it instead). An agent lead sending a worker a task must give `--plan`
+  // or `--direct` when the worker does not still owe its plan; a device's task needs neither.
+  bool direct = 21;
 }
 
 message SendMessageResponse {
@@ -4536,6 +4561,8 @@ message HeldTask {
   string wait_local = 16;
   // A spawn held for room on the host, not for a model: one such start at a time.
   bool wait_room = 17;
+  // The task was sent direct (`SendMessageRequest.direct`): it runs directly when it is sent.
+  bool direct = 18;
 }
 
 message ListHeldTasksRequest {
@@ -5349,6 +5376,9 @@ message ResumeAgentRequest {
   // Sent by an app for a person: when the host has no room yet, resume the agent once it has (`Agent.waits`)
   // instead of refusing. Not with a task.
   bool wait = 15;
+  // With a task: it runs directly (the opposite of `plan`; the two together are refused), ending any plan phase
+  // the agent was coming back to. An agent lead resuming a worker with a task must give `--plan` or `--direct`.
+  bool direct = 16;
 }
 
 message ResumeAgentResponse {

@@ -406,6 +406,149 @@ func (x *AddToolsResponse) GetNotes() []string {
 	return nil
 }
 
+type EnterPlanRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	// The worker to put into planning; empty defaults to the calling agent (a worker may only plan itself).
+	Agent string `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The tier to plan on (light, mid or strong; empty means strong). A worker may not ask for `top`.
+	Tier string `protobuf:"bytes,3,opt,name=tier,proto3" json:"tier,omitempty"`
+	// Why this task needs a plan after all, in one line.
+	Why string `protobuf:"bytes,4,opt,name=why,proto3" json:"why,omitempty"`
+	// What to plan: the open question or the work the plan must cover.
+	Next          string `protobuf:"bytes,5,opt,name=next,proto3" json:"next,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnterPlanRequest) Reset() {
+	*x = EnterPlanRequest{}
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnterPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnterPlanRequest) ProtoMessage() {}
+
+func (x *EnterPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnterPlanRequest.ProtoReflect.Descriptor instead.
+func (*EnterPlanRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *EnterPlanRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *EnterPlanRequest) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *EnterPlanRequest) GetTier() string {
+	if x != nil {
+		return x.Tier
+	}
+	return ""
+}
+
+func (x *EnterPlanRequest) GetWhy() string {
+	if x != nil {
+		return x.Why
+	}
+	return ""
+}
+
+func (x *EnterPlanRequest) GetNext() string {
+	if x != nil {
+		return x.Next
+	}
+	return ""
+}
+
+type EnterPlanResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The agent now planning: the caller itself when it stayed on its CLI, its successor when the plan went to
+	// another CLI's planner.
+	Agent *Agent `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The reopen into planning, when the same conversation was reopened.
+	Reopen        *Reopen `protobuf:"bytes,2,opt,name=reopen,proto3" json:"reopen,omitempty"`
+	Note          string  `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnterPlanResponse) Reset() {
+	*x = EnterPlanResponse{}
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnterPlanResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnterPlanResponse) ProtoMessage() {}
+
+func (x *EnterPlanResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnterPlanResponse.ProtoReflect.Descriptor instead.
+func (*EnterPlanResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *EnterPlanResponse) GetAgent() *Agent {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+func (x *EnterPlanResponse) GetReopen() *Reopen {
+	if x != nil {
+		return x.Reopen
+	}
+	return nil
+}
+
+func (x *EnterPlanResponse) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
 type ListMCPServersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional git repository whose local and project MCP config is included: a path, or a bare name of a folder of the repos.dir setting.
@@ -416,7 +559,7 @@ type ListMCPServersRequest struct {
 
 func (x *ListMCPServersRequest) Reset() {
 	*x = ListMCPServersRequest{}
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -428,7 +571,7 @@ func (x *ListMCPServersRequest) String() string {
 func (*ListMCPServersRequest) ProtoMessage() {}
 
 func (x *ListMCPServersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -441,7 +584,7 @@ func (x *ListMCPServersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMCPServersRequest.ProtoReflect.Descriptor instead.
 func (*ListMCPServersRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{5}
+	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListMCPServersRequest) GetRepo() string {
@@ -465,7 +608,7 @@ type MCPServerInfo struct {
 
 func (x *MCPServerInfo) Reset() {
 	*x = MCPServerInfo{}
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[6]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -477,7 +620,7 @@ func (x *MCPServerInfo) String() string {
 func (*MCPServerInfo) ProtoMessage() {}
 
 func (x *MCPServerInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[6]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -490,7 +633,7 @@ func (x *MCPServerInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MCPServerInfo.ProtoReflect.Descriptor instead.
 func (*MCPServerInfo) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{6}
+	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *MCPServerInfo) GetName() string {
@@ -544,7 +687,7 @@ type ListMCPServersResponse struct {
 
 func (x *ListMCPServersResponse) Reset() {
 	*x = ListMCPServersResponse{}
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[7]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -556,7 +699,7 @@ func (x *ListMCPServersResponse) String() string {
 func (*ListMCPServersResponse) ProtoMessage() {}
 
 func (x *ListMCPServersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[7]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -569,7 +712,7 @@ func (x *ListMCPServersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMCPServersResponse.ProtoReflect.Descriptor instead.
 func (*ListMCPServersResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{7}
+	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListMCPServersResponse) GetServers() []*MCPServerInfo {
@@ -616,7 +759,17 @@ const file_agentmesh_v1_tools_proto_rawDesc = "" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12,\n" +
 	"\x06reopen\x18\x02 \x01(\v2\x14.agentmesh.v1.ReopenR\x06reopen\x12\x14\n" +
 	"\x05added\x18\x03 \x03(\tR\x05added\x12\x14\n" +
-	"\x05notes\x18\x04 \x03(\tR\x05notes\"5\n" +
+	"\x05notes\x18\x04 \x03(\tR\x05notes\"\x91\x01\n" +
+	"\x10EnterPlanRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
+	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
+	"\x04tier\x18\x03 \x01(\tR\x04tier\x12\x10\n" +
+	"\x03why\x18\x04 \x01(\tR\x03why\x12\x12\n" +
+	"\x04next\x18\x05 \x01(\tR\x04next\"\x80\x01\n" +
+	"\x11EnterPlanResponse\x12)\n" +
+	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12,\n" +
+	"\x06reopen\x18\x02 \x01(\v2\x14.agentmesh.v1.ReopenR\x06reopen\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\"5\n" +
 	"\x15ListMCPServersRequest\x12\x1c\n" +
 	"\x04repo\x18\x01 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\"\x9e\x01\n" +
 	"\rMCPServerInfo\x12\x12\n" +
@@ -643,31 +796,36 @@ func file_agentmesh_v1_tools_proto_rawDescGZIP() []byte {
 	return file_agentmesh_v1_tools_proto_rawDescData
 }
 
-var file_agentmesh_v1_tools_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_agentmesh_v1_tools_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_agentmesh_v1_tools_proto_goTypes = []any{
 	(*ListToolsRequest)(nil),       // 0: agentmesh.v1.ListToolsRequest
 	(*ListToolsResponse)(nil),      // 1: agentmesh.v1.ListToolsResponse
 	(*ConnectorInfo)(nil),          // 2: agentmesh.v1.ConnectorInfo
 	(*AddToolsRequest)(nil),        // 3: agentmesh.v1.AddToolsRequest
 	(*AddToolsResponse)(nil),       // 4: agentmesh.v1.AddToolsResponse
-	(*ListMCPServersRequest)(nil),  // 5: agentmesh.v1.ListMCPServersRequest
-	(*MCPServerInfo)(nil),          // 6: agentmesh.v1.MCPServerInfo
-	(*ListMCPServersResponse)(nil), // 7: agentmesh.v1.ListMCPServersResponse
-	(*RequestMeta)(nil),            // 8: agentmesh.v1.RequestMeta
-	(*Agent)(nil),                  // 9: agentmesh.v1.Agent
-	(*Reopen)(nil),                 // 10: agentmesh.v1.Reopen
+	(*EnterPlanRequest)(nil),       // 5: agentmesh.v1.EnterPlanRequest
+	(*EnterPlanResponse)(nil),      // 6: agentmesh.v1.EnterPlanResponse
+	(*ListMCPServersRequest)(nil),  // 7: agentmesh.v1.ListMCPServersRequest
+	(*MCPServerInfo)(nil),          // 8: agentmesh.v1.MCPServerInfo
+	(*ListMCPServersResponse)(nil), // 9: agentmesh.v1.ListMCPServersResponse
+	(*RequestMeta)(nil),            // 10: agentmesh.v1.RequestMeta
+	(*Agent)(nil),                  // 11: agentmesh.v1.Agent
+	(*Reopen)(nil),                 // 12: agentmesh.v1.Reopen
 }
 var file_agentmesh_v1_tools_proto_depIdxs = []int32{
 	2,  // 0: agentmesh.v1.ListToolsResponse.connectors:type_name -> agentmesh.v1.ConnectorInfo
-	8,  // 1: agentmesh.v1.AddToolsRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	9,  // 2: agentmesh.v1.AddToolsResponse.agent:type_name -> agentmesh.v1.Agent
-	10, // 3: agentmesh.v1.AddToolsResponse.reopen:type_name -> agentmesh.v1.Reopen
-	6,  // 4: agentmesh.v1.ListMCPServersResponse.servers:type_name -> agentmesh.v1.MCPServerInfo
-	5,  // [5:5] is the sub-list for method output_type
-	5,  // [5:5] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	10, // 1: agentmesh.v1.AddToolsRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	11, // 2: agentmesh.v1.AddToolsResponse.agent:type_name -> agentmesh.v1.Agent
+	12, // 3: agentmesh.v1.AddToolsResponse.reopen:type_name -> agentmesh.v1.Reopen
+	10, // 4: agentmesh.v1.EnterPlanRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	11, // 5: agentmesh.v1.EnterPlanResponse.agent:type_name -> agentmesh.v1.Agent
+	12, // 6: agentmesh.v1.EnterPlanResponse.reopen:type_name -> agentmesh.v1.Reopen
+	8,  // 7: agentmesh.v1.ListMCPServersResponse.servers:type_name -> agentmesh.v1.MCPServerInfo
+	8,  // [8:8] is the sub-list for method output_type
+	8,  // [8:8] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_tools_proto_init() }
@@ -683,7 +841,7 @@ func file_agentmesh_v1_tools_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_tools_proto_rawDesc), len(file_agentmesh_v1_tools_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

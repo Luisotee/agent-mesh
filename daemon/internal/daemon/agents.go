@@ -1514,39 +1514,12 @@ func plainSlug(r store.Reader, repo, slug string) (string, error) {
 	}
 }
 
-// impliedPlan reports whether a worker spawn whose caller did not ask for a plan phase gets one anyway: its task
-// is a change task (not `Direct task`, not read-only), which the worker card has it plan first, so it is picked
-// and runs as a planner (job `plan`, the deny list) rather than planning on a model picked to build. A named
-// model or effort covers the whole task (no plan phase), unless the task's words ask for a plan (asksForPlan); a successor's or the daemon's own spawn says its phase.
-// Only an agent's spawn (a lead's) is implied planned: the caller checks that, since the user's own spawn from an
-// app or the CLI runs the task as typed.
-func impliedPlan(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest) bool {
-	task := strings.TrimSpace(m.Task)
-	if role != v1.AgentRole_AGENT_ROLE_WORKER || m.Plan || task == "" {
-		return false
-	}
-	if ctx.Value(successorCtxKey{}) != nil || ctx.Value(daemonPickCtxKey{}) != nil {
-		return false
-	}
-	if isDirectTask(task) || opensDirectBelow(task) || isReadOnlyTask(task) {
-		return false
-	}
-	return asksForPlan(task) || m.Model == "" && m.Effort == ""
-}
-
-// nothingYet is whether a spawn starts in a repo with no file in it, a new project's: there is nothing to look into
-// before building, so no plan phase is implied, whatever the lead's model wrote. A `plan` it names still holds.
-func (d *Daemon) nothingYet(ctx context.Context, m *v1.SpawnAgentRequest) bool {
-	if m.Base != "" {
-		return false
-	}
-	top, err := d.repoTop(ctx, m.Repo)
-	if err != nil {
-		return false // the spawn says what is wrong with it
-	}
-	files, err := gitRO(ctx, top, "ls-tree", "--name-only", "HEAD")
-	return err == nil && files == ""
-}
+// planOrDirectWanted is the refusal a lead's worker task without `--plan` or `--direct` gets: saying which
+// one it is costs one flag, and forgetting is caught here instead of silently planning a simple job on a
+// planner's model (or letting an unguarded editor loose on a job that wanted a plan first). No task text is
+// read to decide it. A device's spawn needs neither (no `plan` is direct), and neither do the daemon's own
+// spawns: a successor's says its phase, a daemon pick's is routing's.
+const planOrDirectWanted = "say whether this task plans first or runs directly: add --plan or --direct"
 
 // spawnCLIJob is the job a spawn's CLI is chosen for when it names none: its plan phase's when it has one, UI work's
 // for a `--ui` build (the CLI whose build_ui pick is best, as its model is then ranked), else its role's.
@@ -1609,10 +1582,13 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	if !mayStart(actor.Class, role) && !leads {
 		return nil, denied("%s may not start a %s", actor.Class, role)
 	}
-	work := spawnWork(ctx, role, m) // may make a drawings-only task a direct one, so before its plan phase is settled
-	implied := IsAgent(actor.Class) && impliedPlan(ctx, role, m) && (asksForPlan(m.Task) || !d.nothingYet(ctx, m))
-	if implied {
-		m.Plan = true
+	work := spawnWork(ctx, role, m) // what kind of work a build is, before its phase is settled below
+	if m.Plan && m.Direct {
+		return nil, invalid("give one of --plan or --direct, not both")
+	}
+	if role == v1.AgentRole_AGENT_ROLE_WORKER && IsAgent(actor.Class) && strings.TrimSpace(m.Task) != "" &&
+		ctx.Value(successorCtxKey{}) == nil && ctx.Value(daemonPickCtxKey{}) == nil && !m.Plan && !m.Direct {
+		return nil, invalid("%s", planOrDirectWanted)
 	}
 	// An agent naming the CLI or model routing would pick says why (a device, the user's own naming, needs
 	// none), checked here before a paired-host spawn is delegated, so the rule is the same on both hosts.
@@ -2012,11 +1988,6 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 			effort, effortNote = fitted, note
 		}
 	}
-	if implied && asksForPlan(m.Task) {
-		effortNote = withNote(effortNote, plannedNote(m.Tier))
-	} else if implied {
-		effortNote = withNote(effortNote, "planned: the task does not start `Direct task` and the worker plans it first, so it is picked as a planner (as `--plan`); the execution tier is picked at `mesh approve`")
-	}
 	// An OpenCode Go account's key is put on the `opencode-go/…` models and on a Zen free model (`planFree`): anything
 	// else (a paid Zen model, a chain's fallback, the CLI's default) runs on the user's own OpenCode login, and the
 	// spawn record says so instead of leaving it silent.
@@ -2356,7 +2327,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 			return err
 		}
 		out.Agent = agent
-		out.Note = withNote(withNote(effortNote, claudeNote), work.spawnNote(agent))
+		out.Note = withNote(withNote(withNote(effortNote, claudeNote), work.spawnNote(agent)), spawnPlanNote(agent))
 		if m.Security && !securityForcedBy(actor) {
 			note := "--security is ignored from a worker: the daemon classes each PR head from its diff, and only a root or the user can force a security review at spawn"
 			if out.Note != "" {
@@ -2397,6 +2368,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		resp.Note = withNote(resp.Note, d.upkeepLine(ctx, d.store.Read(ctx), top, upkeepAtSpawn))
 	}
 	resp.Mode, resp.ModeSource = d.modeFor(d.store.Read(ctx), runID, top)
+	resp.Pace, resp.PaceSource = d.paceFor(d.store.Read(ctx), runID, top)
 	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
 		job, question := "worker", ""
 		switch role {
@@ -2406,6 +2378,12 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 			job = "reviewer"
 		case v1.AgentRole_AGENT_ROLE_RESEARCHER:
 			job = "researcher"
+		default:
+			if launched.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
+				job = "plan" // the default it did not take is a planner's, as its pick was
+			} else if work.isUI() {
+				job = "frontend"
+			}
 		}
 		if k, mo, e, why := d.defaultFor(ctx, d.store.Read(ctx), job, question, tier, "", runID, top); k != "" {
 			resp.DefaultKind, resp.DefaultModel, resp.DefaultEffort, resp.DefaultReason = k, mo, e, why

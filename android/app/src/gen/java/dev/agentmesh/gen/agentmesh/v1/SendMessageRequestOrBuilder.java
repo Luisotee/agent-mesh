@@ -399,4 +399,17 @@ public interface SendMessageRequestOrBuilder extends
    * @return The composed.
    */
   boolean getComposed();
+
+  /**
+   * <pre>
+   * Only for a task: it runs directly (the opposite of `plan`; the two together are refused). A direct task to a
+   * planner ends its plan phase and lifts its deny list, as a `Direct task` text once did; to a planner still at
+   * work on its plan it is refused (approve it instead). An agent lead sending a worker a task must give `--plan`
+   * or `--direct` when the worker does not still owe its plan; a device's task needs neither.
+   * </pre>
+   *
+   * <code>bool direct = 21 [json_name = "direct"];</code>
+   * @return The direct.
+   */
+  boolean getDirect();
 }
