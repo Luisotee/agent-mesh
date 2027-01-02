@@ -61,6 +61,12 @@ hdiutil detach "$mount"
 # See the app: launch it against a daemon on this Mac and photograph the window.
 export PATH="$HOME/.local/bin:$PATH"
 /bin/bash ./install.sh
+# launchd starts meshd at bootstrap, but its socket appears a moment later: mesh's default state
+# dir is only offered when the socket is there, so wait for it instead of racing it.
+for _ in $(seq 1 30); do
+  [[ -S "$HOME/.local/state/agent-mesh-daemon/meshd.sock" ]] && break
+  sleep 1
+done
 mesh hello | head -n 5
 mkdir -p "$tmp/appdata"
 # Through LaunchServices (open -n), so the app becomes the frontmost app: our menu bar shows and

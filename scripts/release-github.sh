@@ -188,16 +188,23 @@ r = json.load(open(sys.argv[1])); print(r.get("status") or "", r.get("run_attemp
       [[ "$attempt_now" =~ ^[0-9]+$ ]] || attempt_now=0
       jobs_json="$tmpd/jobs.json"
       gh_api "repos/$gh_slug/actions/runs/$id/jobs?per_page=100" > "$jobs_json" 2>/dev/null || echo '{"jobs":[]}' > "$jobs_json"
-      notices="$(python3 -I - "$jobs_json" "$(date +%s)" <<'PY'
+      notices="$(python3 -I - "$jobs_json" "$(date +%s)" "$tmpd/run.json" "${parts[@]}" <<'PY'
 import calendar, json, sys, time
 jobs = json.load(open(sys.argv[1]))["jobs"]
 now = int(sys.argv[2])
-for j in jobs:
-    if j.get("status") in ("queued", "waiting", "pending") and j.get("created_at"):
-        t = calendar.timegm(time.strptime(j["created_at"], "%Y-%m-%dT%H:%M:%SZ"))
-        if now - t > 600:  # 10 minutes: a Mac job that never gets a runner is given up on at about 15.
-            # (started_at is no help here: GitHub stamps a queued job with started_at == created_at.)
-            print(j["name"])
+by = {j["name"]: j for j in jobs}
+try:
+    run_created = calendar.timegm(time.strptime(json.load(open(sys.argv[3])).get("created_at"), "%Y-%m-%dT%H:%M:%SZ"))
+except Exception:
+    run_created = now
+# Over 10 minutes since the run started with no runner yet: the part's job is absent from the API
+# until a runner is acquired (its created_at is then ~its start), or listed as queued. A Mac job
+# that never gets a runner is given up on at about 15 minutes; the wait loop re-runs it after.
+for part in sys.argv[4:]:
+    j = by.get(part)
+    waiting = j is None or j.get("status") in ("queued", "waiting", "pending")
+    if waiting and now - run_created > 600:
+        print(part)
 PY
 )"
       local jn
