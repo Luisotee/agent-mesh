@@ -142,7 +142,7 @@ func Protocol(env Env, args []string) int {
 		fmt.Fprintln(env.Stdout, "mesh protocol <name> prints one part of ORCHESTRATE.md or PROTOCOL.md (about 4 characters a token):")
 		for _, n := range names {
 			if strings.HasPrefix(n, setupTopic) {
-				continue // the setup agent's alone: SETUP.md names them
+				continue // GENERAL.md names them, for a lead asked about agent-mesh
 			}
 			fmt.Fprintf(env.Stdout, "  %-26s %6d chars\n", n, len(parts[n]))
 		}

@@ -754,19 +754,6 @@ var rootOnlySettings = map[string]bool{
 	"review.risky.paths":    true,
 }
 
-// setupExceptionSettings keep the setup agent's old right (it records the user's yes in the chat): the setup root
-// may set these even though another lead would need the trusted tier. `models.training` is also settable by any
-// lead (hostOnly), since the lead sets it when the user tells it to.
-var setupExceptionSettings = map[string]bool{
-	"models.training":  true,
-	"knowledge.leases": true,
-	"knowledge.home":   true,
-	trustKey:           true, // the setup agent asks it as one plain question
-	"preferences.file": true,
-	"webapps.sites":    true, // the setup agent records the user's yes to the opt-in and its Chrome profile (SETUP.md)
-	"webapps.browser":  true,
-}
-
 // hostOnlySettings may be changed by a device only from the host itself (never a paired device): each guards the
 // host against a paired device (a device could otherwise turn the guard off itself). editor.command and
 // push.allow_private_endpoints are also in sensitiveLeadSettings, which admits the host's trusted-tier lead; the
@@ -862,16 +849,6 @@ func (d *Daemon) hostOnlyR(ctx context.Context, r store.Reader, key string) erro
 		return denied("%s may be changed only by the user (an app or the CLI as a device) or by a run's lead, never by a worker", key)
 	}
 	if keptDeviceOnlySettings[key] {
-		if key == trustKey && d.isSetupRun(r, a.RunId) {
-			// It records an answer, so only in the turn the user's own message started.
-			if me, err := r.GetAgent(a.Id); err != nil || a.Class != v1.ActorClass_ACTOR_CLASS_ROOT || !d.userSpoke(me) {
-				return denied("`%s` is set right after the user answered the question about it in the chat: ask them, then set it in the turn their answer starts", trustKey)
-			}
-			return nil
-		}
-		if key == "knowledge.home" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId) {
-			return nil // the setup agent records the user's yes (setupExceptionSettings)
-		}
 		return denied("%s stays for the user: bring them to the exact setting in the app (`mesh open-view --view settings --key %s`), never ask them to run a command in their own terminal", key, key)
 	}
 	if key == "models.training" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT {
@@ -887,9 +864,6 @@ func (d *Daemon) hostOnlyR(ctx context.Context, r store.Reader, key string) erro
 		}
 	}
 	if sensitiveLeadSettings[key] {
-		if setupExceptionSettings[key] && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId) {
-			return nil
-		}
 		if d.isTrustedRootR(r, ctx) {
 			return nil
 		}

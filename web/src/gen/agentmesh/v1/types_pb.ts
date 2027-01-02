@@ -89,8 +89,8 @@ export type Run = Message$1<"agentmesh.v1.Run"> & {
   overReserve: boolean;
 
   /**
-   * True for the run the first-run setup agent lives in (`StartSetup`): its root may also pair devices and read the
-   * tailnet, which only the host's own device may otherwise.
+   * True for the run `StartSetup` answers for, in General. A label an app from before General finds its Operator by: the
+   * daemon gives the run nothing more for it, and an app that knows General (`HelloResponse.general_path`) ignores it.
    *
    * @generated from field: bool setup = 7;
    */

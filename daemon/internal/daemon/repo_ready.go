@@ -119,7 +119,7 @@ func (d *Daemon) upkeepAtSessionStart(ctx context.Context, r store.Reader, who g
 
 // meshOwnFolder reports whether a repo is the mesh's (a scratch repo, a worktree) or a peer's clone, which is only read.
 func (d *Daemon) meshOwnFolder(r store.Reader, top string) bool {
-	if d.isGroupFolder(top) || d.isSetupFolder(top) || d.isRecordingsFolder(top) || within(top, d.worktrees()) {
+	if d.isScratchFolder(top) || within(top, d.worktrees()) {
 		return true
 	}
 	peers, err := r.ListPeers("")

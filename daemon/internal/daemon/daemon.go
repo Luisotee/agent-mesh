@@ -252,7 +252,8 @@ type Daemon struct {
 	feedFollow    bool
 	feedLoaded    bool
 
-	setupMu       sync.Mutex // StartSetup, so two callers make one setup run
+	setupMu       sync.Mutex // StartSetup, so two callers start one lead
+	generalMu     sync.Mutex // General's folder and its rules file (general.go)
 	streamsMu     sync.Mutex
 	streams       map[string]map[uint64]context.CancelFunc
 	nextStream    uint64
@@ -351,7 +352,7 @@ func New(cfg Config) (*Daemon, error) {
 	d := &Daemon{cfg: cfg, paths: Paths{Dir: dir}, log: cfg.Logger, now: cfg.Now, stopping: make(chan struct{}),
 		outboxWake: make(chan struct{}, 1),
 		instanceID: ids.New("i", 10), mux: http.NewServeMux(),
-		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "hand_over", "schedules", "local_engines", "project_start", "setup_fresh", "setup_message", "setup_terminal"},
+		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "hand_over", "schedules", "local_engines", "project_start", "setup_fresh", "setup_message", "setup_terminal", "general"},
 		streams:      map[string]map[uint64]context.CancelFunc{}}
 	if d.lock, err = fsutil.TryLock(d.paths.Lock()); err != nil {
 		if errors.Is(err, fsutil.ErrLocked) {
@@ -776,6 +777,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 		d.goBG(func() { d.webSkippedNotice(bg) })
 	}
 	d.goBG(func() { d.recordingsResume(bg) })
+	d.goBG(func() { d.adoptGeneral(bg) })
 	if d.cfg.Tailnet != nil {
 		d.serveTailnet(bg, tlsSrv)
 	}

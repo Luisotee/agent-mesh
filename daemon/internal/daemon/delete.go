@@ -382,7 +382,7 @@ func (d *Daemon) pruneEndedRunsPass(ctx context.Context) {
 			return
 		}
 		if run.Status != v1.RunStatus_RUN_STATUS_CLOSED || run.Setup || keep[run.Id] {
-			continue
+			continue // the chat an app from before General calls its Operator was promised to stay
 		}
 		last, err := r.RunLastEventAt(run.Id)
 		if err != nil || last.IsZero() || last.After(cutoff) {

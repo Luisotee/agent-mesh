@@ -1647,20 +1647,11 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	if d.rt.term == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("this daemon runs without a terminal host"))
 	}
-	if m.Plain && actor.Class == v1.ActorClass_ACTOR_CLASS_DEVICE && d.isSetupFolder(m.Repo) {
-		// A chat the user opens in the setup project is the setup agent: a plain one would look like it but have neither
-		// its rights (pairing) nor its instructions (SETUP.md). The one setup agent is returned, resumed if it is gone.
-		res, err := d.StartSetup(ctx, connect.NewRequest(&v1.StartSetupRequest{Kind: m.Kind, Tier: m.Tier}))
-		if err != nil {
+	if d.isGeneral(m.Repo) {
+		// Made before the picks below, which read the repo.
+		if _, err := d.generalRepo(ctx); err != nil {
 			return nil, err
 		}
-		// The run the caller made for this chat stays empty: it is stopped, so a client need not (the desktop does too).
-		if m.RunId != "" && m.RunId != res.Msg.Run.GetId() {
-			if agents, err := d.store.Read(ctx).ListAgents(m.RunId); err == nil && len(agents) == 0 {
-				_, _ = d.StopRun(ctx, connect.NewRequest(&v1.StopRunRequest{RunId: m.RunId}))
-			}
-		}
-		return connect.NewResponse(&v1.SpawnAgentResponse{Agent: res.Msg.Agent}), nil
 	}
 	mcpNames, noMCP, err := parseMCPArg(m.Mcp)
 	if err != nil {
@@ -2120,6 +2111,11 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		launchArgs = withoutChrome(launchArgs) // a courier drives the paired `browse` profile (`--mcp browse`), never Claude's own browser
 	} else {
 		launchArgs = withResearchBrowser(kind, role, launchArgs)
+	}
+	if role == v1.AgentRole_AGENT_ROLE_ROOT && !m.Plain && m.Launch == nil && d.isGeneral(top) {
+		if _, set := d.projectLaunch(r, kind, top); !set { // the user's own launch options for General stand
+			launchArgs = d.withGeneralBrowser(r, kind, model, launchArgs)
+		}
 	}
 	var addedTools []string
 	if hasProfile && len(profRow.Tools) > 0 {

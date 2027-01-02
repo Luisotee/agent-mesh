@@ -133,7 +133,7 @@ It tells you what it will change and waits for your yes. Or by hand: the [instal
 The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. On a Mac use the daemon with the web client (no desktop app). Downloads: [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) ([every file](docs/releases.md)).
 
 - **Check it:** `mesh hello` ([if not](docs/install.md#check-that-it-works)).
-- **Open the desktop app or web client** (optional; the CLI works alone): a [setup agent](docs/install.md#first-run-the-setup-agent) adapts settings to your CLIs. Phone: `mesh pair`; without the app, `mesh set --key repos.dir --value '["~/projects"]'`.
+- **Open the desktop app or web client** (optional; the CLI works alone): a lead in [General](docs/install.md#first-run-general) adapts settings to your CLIs. Phone: `mesh pair`; without the app, `mesh set --key repos.dir --value '["~/projects"]'`.
 - **Delegate once:** `/delegate how does shop-api compute restockedAt, and is it ever null?` from a Claude Code, Antigravity or OpenCode session; a read-only agent answers ([first delegate](docs/install.md#your-first-delegate)).
 
 ## Supported agent CLIs

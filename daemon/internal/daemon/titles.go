@@ -510,8 +510,7 @@ func (d *Daemon) titleRun(ctx context.Context, runID string) (called bool) {
 	r := d.store.Read(ctx)
 	model := d.titleModelName(r)
 	run, err := r.GetRun(runID)
-	// The apps call the setup run by its own name.
-	if err != nil || model == "" || run.Setup || run.TitleSource != "auto" && run.TitleSource != "ai" && run.TitleSource != "lead" {
+	if err != nil || model == "" || run.TitleSource != "auto" && run.TitleSource != "ai" && run.TitleSource != "lead" {
 		return false
 	}
 	agents, err := r.ListAgents(runID)

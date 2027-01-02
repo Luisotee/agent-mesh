@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -108,10 +109,11 @@ func tailnetURL(addresses []string, port uint16) string {
 	return "https://" + net.JoinHostPort(ip.String(), fmt.Sprint(port))
 }
 
-// TailnetStatus reports the host's tailnet node. Only the host's own device, or the root of the setup run, may call it: while the node needs
-// login, the answer holds the URL that attaches it to whichever tailnet opens it.
+// TailnetStatus reports the host's tailnet node. Only the host's own device, or a lead the user trusts, may call it: while the
+// node needs login, the answer holds the URL that attaches it to whichever tailnet opens it, which no agent is given.
 func (d *Daemon) TailnetStatus(ctx context.Context, _ *connect.Request[v1.TailnetStatusRequest]) (*connect.Response[v1.TailnetStatusResponse], error) {
-	if err := d.requireHostOrSetup(ctx); err != nil {
+	lead, err := d.hostDeviceOrTrusted(ctx, "read the Tailscale node's state")
+	if err != nil {
 		return nil, err
 	}
 	if d.cfg.Tailnet == nil {
@@ -128,6 +130,12 @@ func (d *Daemon) TailnetStatus(ctx context.Context, _ *connect.Request[v1.Tailne
 		st.Problems = append(st.Problems, *e)
 	} else if st.GetState() == tailnetStateRunning {
 		st.DirectUrl = tailnetURL(st.GetAddresses(), d.cfg.Tailnet.Port())
+	}
+	if lead != nil && st.GetAuthUrl() != "" {
+		for i, p := range st.Problems {
+			st.Problems[i] = strings.ReplaceAll(p, st.AuthUrl, "(the login link is in the app)")
+		}
+		st.AuthUrl = ""
 	}
 	return connect.NewResponse(st), nil
 }

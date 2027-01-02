@@ -462,6 +462,9 @@ func (d *Daemon) resolveFolder(ctx context.Context, path string) (*v1.Place, err
 	if !filepath.IsAbs(full) || strings.ContainsRune(full, 0) {
 		return nil, invalid("%q is not an absolute path (or one from ~)", path)
 	}
+	if d.isGeneral(full) { // the spawn there makes it
+		return &v1.Place{Kind: v1.PlaceKind_PLACE_KIND_REPO, Path: full, ShownPath: shownPath(full), Name: "General"}, nil
+	}
 	if !isDir(full) {
 		return &v1.Place{Path: full, ShownPath: shownPath(full), Name: filepath.Base(full)}, problem("There is no folder %s", shownPath(full))
 	}

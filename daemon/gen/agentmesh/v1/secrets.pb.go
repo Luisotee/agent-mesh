@@ -642,9 +642,9 @@ type SetSecretRequest struct {
 	About string `protobuf:"bytes,4,opt,name=about,proto3" json:"about,omitempty"`
 	// The value: at least 8 bytes (a `sudo` password: at least 1, at most 1 KiB, one trailing newline dropped), at most 64 KiB. Never printed, logged or returned. Give it on stdin, not as an argument.
 	Value []byte `protobuf:"bytes,5,opt,name=value,proto3" json:"value,omitempty"`
-	// A file of the caller's host to take the value from. The user and the setup agent only.
+	// A file of the caller's host to take the value from. The user and a lead they trust only.
 	FromFile string `protobuf:"bytes,6,opt,name=from_file,json=fromFile,proto3" json:"from_file,omitempty"`
-	// A scan's candidate (`<scan id>:<n>`, from `mesh knowledge-scan`) to take the value from. The user and the setup agent only.
+	// A scan's candidate (`<scan id>:<n>`, from `mesh knowledge-scan`) to take the value from. The user and a lead they trust only.
 	FromScan string `protobuf:"bytes,7,opt,name=from_scan,json=fromScan,proto3" json:"from_scan,omitempty"`
 	// The passphrase of a protected ssh key. It opens the key and is not kept: the key is stored without it, under the
 	// daemon's own encryption.

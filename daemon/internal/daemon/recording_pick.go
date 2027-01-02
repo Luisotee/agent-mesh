@@ -27,7 +27,7 @@ import (
 
 // Where a finished recording's agent opens. A recording is about something: a project, or a super project of several.
 // The agent opens in THAT place (its folder, so it gets the project's rules files, guidance notes and skills), picked
-// from the transcript by a small model; when nothing fits, a scratch project of the daemon's. The pick's models are the
+// from the transcript by a small model; when nothing fits, General. The pick's models are the
 // cheap ones of the asker chain the user already edits (`roles.asker.*`, shaped by budget mode like any default
 // pick), with that chain's free models first on most hosts (the user accepted that a recording's text goes to them,
 // 2026-12-04, which reversed the earlier "never a free model"); the guidance notes and the text of a repo kept from
@@ -51,20 +51,20 @@ const (
 		`Use "none" when no listed project or group is clearly what the conversation is about (a note to self, a talk about nothing listed).`
 )
 
-// place is where an agent opens: a project's folder, a super project, or the scratch project.
+// place is where an agent opens: a project's folder, a super project, or General.
 type place struct {
-	kind string // "project", "group" or "scratch"
+	kind string // "project", "group" or "scratch" (General)
 	name string // a project's folder name, or a group's name
 	path string // a project's folder
 	why  string
-	// failed: the pick could not be made (every model of the chain failed), so this is the scratch project by default,
+	// failed: the pick could not be made (every model of the chain failed), so this is General by default,
 	// not because nothing fit: the user is told.
 	failed bool
 }
 
 func (p place) label() string {
 	if p.kind == "scratch" {
-		return "the recordings scratch project"
+		return "General"
 	}
 	if p.kind == "group" {
 		return "super project " + p.name
@@ -72,7 +72,7 @@ func (p place) label() string {
 	return p.name
 }
 
-// pickPlace says where the agent of a recording opens. It never fails: a pick that can't be made is the scratch project.
+// pickPlace says where the agent of a recording opens. It never fails: a pick that can't be made is General.
 func (d *Daemon) pickPlace(ctx context.Context, title, transcript string) place {
 	scratch := func(why string) place { return place{kind: "scratch", why: why} }
 	r := d.store.Read(ctx)
@@ -229,7 +229,7 @@ func pickNorm(s string) string {
 // recPickStep is one model of the cheap chain: how to run one turn on it, and how to open an agent on it.
 type recPickStep struct {
 	name        string // for the reason shown when it fails
-	kind, model string // the CLI and model an agent runs on (SpawnAgent), for the scratch project's interpreter
+	kind, model string // the CLI and model an agent runs on (SpawnAgent), for an interpreter in General
 	free        bool   // a model that keeps or trains on prompts: it is told no guidance note
 	run         func(ctx context.Context, system, text string) (string, error)
 }
@@ -333,7 +333,7 @@ func (d *Daemon) claudeStep(label, model string, onGo, free bool) recPickStep {
 }
 
 // recordingKindOrder is the order a recording derives its CLIs from: `roles.asker.kinds`, the chain the user already
-// edits and the setup agent fits to their plans (an empty list is computed from the catalog). repo is
+// edits and a lead fits to their plans (an empty list is computed from the catalog). repo is
 // the place's folder (empty for the pick itself, a group or scratch, which reads as host mode). When none of the
 // listed CLIs is usable, the other installed CLIs follow in setup order, as in askerChoiceInNote, so a host is never
 // locked out because the maintainers' chain names only CLIs it lacks.
@@ -368,7 +368,7 @@ func (d *Daemon) recordingKindOrder(r store.Reader, repo string) []string {
 // host lacks is skipped with its reason, never a block): the models of `roles.asker.<kind>.model` for each CLI of
 // recordingKindOrder, as a default pick treats them (a CLI turned off for `ask`, a model a rule matches and a Go model
 // the host does not allow are left out with the reason kept). It picks the project and runs the agent that interprets
-// a recording opened in the scratch project (`recordings.scratch_model`). Unlike an asker pick it does not pre-filter
+// a recording opened in General (`recordings.scratch_model`). Unlike an asker pick it does not pre-filter
 // by quota: the walk here is a short headless turn that moves to the next step when one fails.
 //
 // classify is the project pick, which is a classification: a CLI with no pinned `roles.asker.<kind>.model` ranks its
@@ -542,7 +542,7 @@ func (d *Daemon) recordingChainTail(ctx context.Context, r store.Reader, skipped
 // that keeps prompts: no guidance note (the user's private words), and no README of a repo kept from free models
 // (`repos.no_free_models`).
 func (d *Daemon) pickCandidates(ctx context.Context, r store.Reader, forFree bool) (map[string]place, string, []string) {
-	var unusable []string // super projects left out, with why: said in the scratch project's reason
+	var unusable []string // super projects left out, with why: said in General's reason
 	cands := map[string]place{}
 	var b strings.Builder
 	b.WriteString("Projects:\n")
@@ -554,7 +554,7 @@ func (d *Daemon) pickCandidates(ctx context.Context, r store.Reader, forFree boo
 	seen := map[string]bool{}
 	for _, p := range paths {
 		p = filepath.Clean(p)
-		if seen[p] || d.isSetupFolder(p) || d.isGroupFolder(p) || d.isRecordingsFolder(p) {
+		if seen[p] || d.isScratchFolder(p) {
 			continue
 		}
 		seen[p] = true
@@ -655,27 +655,6 @@ func headTail(s string, head, tail int) string {
 	return string(rs[:head]) + "\n[…]\n" + string(rs[len(rs)-tail:])
 }
 
-// recordingsRepo is the scratch project recordings open in when none fits: a git repo of the daemon's, made as the
-// setup agent's is (a worktree needs a repo to branch from).
-func (d *Daemon) recordingsRepo(ctx context.Context) (string, error) {
-	dir := d.recordingsRepoDir()
-	if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-		if _, err := git(ctx, dir, "rev-parse", "--verify", "-q", "HEAD^{commit}"); err == nil {
-			return dir, nil
-		}
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
-	}
-	if _, err := git(ctx, dir, "init", "-q"); err != nil {
-		return "", connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	if _, err := git(ctx, dir, "-c", "user.name=agent-mesh", "-c", "user.email=meshd@localhost", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "--no-verify", "-m", "recordings' scratch repo"); err != nil {
-		return "", connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	return dir, nil
-}
-
 // recordingKind is the CLI of the interpreting agent: the setting, else the first usable of the derived order
 // (recordingKindOrder for the place's repo: the asker kinds, budget-shaped, with the installed CLIs behind them). A
 // turned-off or known-logged-out CLI is passed by and taken only as the last resort, so the spawn's refusal names it
@@ -768,12 +747,7 @@ func (d *Daemon) openRecording(ctx context.Context, at place, o recordingOpen) (
 	case "project":
 		spawn.Repo = at.path
 	default:
-		repo, err := d.recordingsRepo(ctx)
-		if err != nil {
-			cleanup()
-			return nil, err
-		}
-		spawn.Repo = repo
+		spawn.Repo = d.generalDir() // the spawn makes it
 	}
 	var res *connect.Response[v1.SpawnAgentResponse]
 	models, keptOut := d.recordingModels(ctx, r, at, kind)
@@ -845,8 +819,8 @@ func (d *Daemon) recordingTierSpawns(r store.Reader, kind, tier string) ([]recor
 // recordingModels is the ways to start the agent of a recording, best first; the first that starts is used. In a
 // project or a super project it is the `mid` tier of the CLI (`recordings.kind`, else the first usable of the derived
 // order), then that CLI's own default model, then the `mid` tiers of the CLIs behind it in the same order, so a first
-// CLI whose spawn fails cannot lose the recording: the agent works inside the place with its rules. In the scratch
-// project nothing is worked on but the transcript, so `recordings.scratch_model` says: `auto` (the default) the
+// CLI whose spawn fails cannot lose the recording: the agent works inside the place with its rules. In General
+// nothing is worked on but the transcript, so `recordings.scratch_model` says: `auto` (the default) the
 // derived chain's models (recordingChain; of the CLI `recordings.kind` names, when it names one), `mid` the same tier
 // as in a project, or `<kind>:<model>`. Last come the CLI's `light` tier, its `mid` tier and its own default model,
 // which a CLI with no tier set up still has. With `recordings.no_training_models` on, every tier above is named
@@ -1076,15 +1050,15 @@ func (d *Daemon) recordingOpenedIn(r store.Reader, runID string) string {
 	}
 	repo := agents[0].Repo
 	switch {
-	case d.isRecordingsFolder(repo) || (mainCheckout(repo) != "" && d.isRecordingsFolder(mainCheckout(repo))):
-		return "the recordings scratch project"
+	case d.isGeneral(repo) || d.isRecordingsFolder(repo):
+		return "General"
 	case d.isGroupFolder(repo):
 		return "a super project"
 	}
 	return filepath.Base(repo)
 }
 
-// listsProject says whether the host lists a folder as a project (`mesh projects`, without the setup and super project folders):
+// listsProject says whether the host lists a folder as a project (`mesh projects`, without the daemon's own folders):
 // only such a place may receive a recording's private text.
 func (d *Daemon) listsProject(ctx context.Context, top string) bool {
 	paths, _, _, err := d.projectPaths(ctx)
@@ -1092,7 +1066,7 @@ func (d *Daemon) listsProject(ctx context.Context, top string) bool {
 		return false
 	}
 	for _, p := range paths {
-		if sameDir(p, top) && !d.isSetupFolder(p) && !d.isGroupFolder(p) {
+		if sameDir(p, top) && !d.isScratchFolder(p) {
 			return true
 		}
 	}

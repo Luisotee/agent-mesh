@@ -31,6 +31,7 @@ public  final class HelloResponse extends
     relayError_ = "";
     gitInstallCommand_ = "";
     gitInstallNote_ = "";
+    generalPath_ = "";
   }
   private int bitField0_;
   public static final int DAEMON_ID_FIELD_NUMBER = 1;
@@ -1789,6 +1790,83 @@ public  final class HelloResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     gitInstallNote_ = value.toStringUtf8();
+
+  }
+
+  public static final int GENERAL_PATH_FIELD_NUMBER = 24;
+  private java.lang.String generalPath_;
+  /**
+   * <pre>
+   * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+   * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+   * leads by it. Present with the `general` capability; not told to a paired host.
+   * </pre>
+   *
+   * <code>string general_path = 24 [json_name = "generalPath"];</code>
+   * @return The generalPath.
+   */
+  @java.lang.Override
+  public java.lang.String getGeneralPath() {
+    return generalPath_;
+  }
+  /**
+   * <pre>
+   * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+   * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+   * leads by it. Present with the `general` capability; not told to a paired host.
+   * </pre>
+   *
+   * <code>string general_path = 24 [json_name = "generalPath"];</code>
+   * @return The bytes for generalPath.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGeneralPathBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(generalPath_);
+  }
+  /**
+   * <pre>
+   * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+   * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+   * leads by it. Present with the `general` capability; not told to a paired host.
+   * </pre>
+   *
+   * <code>string general_path = 24 [json_name = "generalPath"];</code>
+   * @param value The generalPath to set.
+   */
+  private void setGeneralPath(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    generalPath_ = value;
+  }
+  /**
+   * <pre>
+   * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+   * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+   * leads by it. Present with the `general` capability; not told to a paired host.
+   * </pre>
+   *
+   * <code>string general_path = 24 [json_name = "generalPath"];</code>
+   */
+  private void clearGeneralPath() {
+
+    generalPath_ = getDefaultInstance().getGeneralPath();
+  }
+  /**
+   * <pre>
+   * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+   * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+   * leads by it. Present with the `general` capability; not told to a paired host.
+   * </pre>
+   *
+   * <code>string general_path = 24 [json_name = "generalPath"];</code>
+   * @param value The bytes for generalPath to set.
+   */
+  private void setGeneralPathBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    generalPath_ = value.toStringUtf8();
 
   }
 
@@ -3715,6 +3793,85 @@ public  final class HelloResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+     * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+     * leads by it. Present with the `general` capability; not told to a paired host.
+     * </pre>
+     *
+     * <code>string general_path = 24 [json_name = "generalPath"];</code>
+     * @return The generalPath.
+     */
+    @java.lang.Override
+    public java.lang.String getGeneralPath() {
+      return instance.getGeneralPath();
+    }
+    /**
+     * <pre>
+     * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+     * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+     * leads by it. Present with the `general` capability; not told to a paired host.
+     * </pre>
+     *
+     * <code>string general_path = 24 [json_name = "generalPath"];</code>
+     * @return The bytes for generalPath.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getGeneralPathBytes() {
+      return instance.getGeneralPathBytes();
+    }
+    /**
+     * <pre>
+     * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+     * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+     * leads by it. Present with the `general` capability; not told to a paired host.
+     * </pre>
+     *
+     * <code>string general_path = 24 [json_name = "generalPath"];</code>
+     * @param value The generalPath to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGeneralPath(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setGeneralPath(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+     * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+     * leads by it. Present with the `general` capability; not told to a paired host.
+     * </pre>
+     *
+     * <code>string general_path = 24 [json_name = "generalPath"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGeneralPath() {
+      copyOnWrite();
+      instance.clearGeneralPath();
+      return this;
+    }
+    /**
+     * <pre>
+     * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+     * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+     * leads by it. Present with the `general` capability; not told to a paired host.
+     * </pre>
+     *
+     * <code>string general_path = 24 [json_name = "generalPath"];</code>
+     * @param value The bytes for generalPath to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGeneralPathBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setGeneralPathBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HelloResponse)
   }
   @java.lang.Override
@@ -3757,13 +3914,14 @@ public  final class HelloResponse extends
             "gitMissing_",
             "gitInstallCommand_",
             "gitInstallNote_",
+            "generalPath_",
           };
           java.lang.String info =
-              "\u0000\u0017\u0000\u0001\u0001\u0017\u0017\u0000\u0005\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0018\u0000\u0001\u0001\u0018\u0018\u0000\u0005\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009" +
               "\u0002\t\u021a\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u0007\u000f\u0208\u0010" +
               "\u0208\u0011\u001b\u0012\u001b\u0013\f\u0014\u0208\u0015\u0007\u0016\u0208\u0017" +
-              "\u0208";
+              "\u0208\u0018\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

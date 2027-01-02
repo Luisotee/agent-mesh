@@ -497,4 +497,28 @@ public interface HelloResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getGitInstallNoteBytes();
+
+  /**
+   * <pre>
+   * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+   * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+   * leads by it. Present with the `general` capability; not told to a paired host.
+   * </pre>
+   *
+   * <code>string general_path = 24 [json_name = "generalPath"];</code>
+   * @return The generalPath.
+   */
+  java.lang.String getGeneralPath();
+  /**
+   * <pre>
+   * The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+   * (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+   * leads by it. Present with the `general` capability; not told to a paired host.
+   * </pre>
+   *
+   * <code>string general_path = 24 [json_name = "generalPath"];</code>
+   * @return The bytes for generalPath.
+   */
+  com.google.protobuf.ByteString
+      getGeneralPathBytes();
 }

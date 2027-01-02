@@ -327,6 +327,9 @@ func (d *Daemon) runProjectStart(ctx context.Context, job *projectJob, s *v1.Pro
 		} else if !ok {
 			return errors.New("who started it is gone from this computer meanwhile")
 		}
+		if d.isGeneral(s.Place.Path) {
+			return nil // the apps show General by itself
+		}
 		return d.showProject(t, s.Place.Path)
 	})
 	if err != nil {

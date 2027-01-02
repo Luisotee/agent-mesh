@@ -89,11 +89,28 @@ func requireHostDevice(ctx context.Context, what string) error {
 	return nil
 }
 
-// CreatePairing mints a one-time pairing token and QR/link payload. Only the host's own device, or the root of the
-// setup run, may call it.
+// hostDeviceOrTrusted allows the host's own device, and a lead while the user trusts their agents, which it returns.
+func (d *Daemon) hostDeviceOrTrusted(ctx context.Context, what string) (*v1.Agent, error) {
+	if a := auth.ActorFrom(ctx); a != nil && IsAgent(a.Class) {
+		return d.mayTrust(ctx, byTrust)
+	}
+	return nil, requireHostDevice(ctx, what)
+}
+
+// CreatePairing mints a one-time pairing token and QR/link payload. The host's own device may, and a paired
+// device of the user for another phone or browser of theirs: it already holds a token that does everything the new one
+// will, and it may sign a browser in (PairBrowser). Never an agent, whatever the user trusts it with: a code is a lasting
+// way in from outside, so a lead brings up the app's pairing screen and the user presses. A link for another host, which
+// may be marked owned, stays the host's own device's.
 func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error) {
-	if err := d.requireHostOrSetup(ctx); err != nil {
-		return nil, err
+	actor := auth.ActorFrom(ctx)
+	if actor == nil || actor.Class != v1.ActorClass_ACTOR_CLASS_DEVICE {
+		return nil, denied("only the user makes a pairing code, from an app: bring up its pairing screen (`mesh open-view --view pair`)")
+	}
+	if req.Msg.ForHost || req.Msg.Owned {
+		if err := requireHostDevice(ctx, "make a link for another host"); err != nil {
+			return nil, err
+		}
 	}
 	const maxPairingTTLSeconds = int64(maxPairingTTL / time.Second)
 	ttl := defaultPairingTTL
@@ -383,12 +400,26 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 		if now.After(rec.ExpiresAt) {
 			return connect.NewError(connect.CodeUnauthenticated, errors.New("pairing token expired"))
 		}
+		byOther := rec.CreatedBy.GetId() != localDeviceID
+		if byOther { // a code made while its maker was being revoked; the others ended with it (revokeDevice)
+			live, err := tx.HasActiveToken(rec.CreatedBy.GetId())
+			if err != nil {
+				return err
+			}
+			if !live {
+				return connect.NewError(connect.CodeUnauthenticated, errors.New("the device that made this pairing code was removed"))
+			}
+		}
 		name := strings.TrimSpace(req.Msg.DeviceName)
 		if name == "" {
 			name = rec.Name
 		}
 		if name == "" {
 			name = "device"
+		}
+		// The device list says who let it in, whatever name it gave itself.
+		if byOther {
+			name += " (paired by " + rec.CreatedBy.GetName() + ")"
 		}
 		devID := rec.DeviceID
 		if devID == "" { // made before device ids were minted with the pairing
@@ -519,9 +550,9 @@ func (d *Daemon) redeemAgain(tx *store.Tx, rec store.PairingRecord, redeemID str
 	}, nil
 }
 
-// ListDevices lists paired devices. Only the host's own device, or the root of the setup run, may call it.
+// ListDevices lists paired devices. Only the host's own device, or a lead the user trusts, may call it.
 func (d *Daemon) ListDevices(ctx context.Context, req *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error) {
-	if err := d.requireHostOrSetup(ctx); err != nil {
+	if _, err := d.hostDeviceOrTrusted(ctx, "list the paired devices"); err != nil {
 		return nil, err
 	}
 	devs, err := d.store.Read(ctx).ListDevices(req.Msg.IncludeRevoked, localDeviceID)
@@ -591,6 +622,9 @@ func (d *Daemon) revokeDevice(ctx context.Context, meta *v1.RequestMeta, procedu
 		}
 		if dev.RevokedAt == nil {
 			if err := tx.RevokeTokens(id); err != nil {
+				return err
+			}
+			if err := tx.CancelPairingsBy(id); err != nil { // a code of its would let it back in
 				return err
 			}
 			if dev.Class == v1.ActorClass_ACTOR_CLASS_HOST {

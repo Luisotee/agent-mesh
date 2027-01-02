@@ -31,8 +31,8 @@ import (
 // version, the chains serial and the window's length: no repo, path, run, agent, task, PR, exact size, incident text,
 // account, host id or time of day. The payload is built here from those fields alone (no agent writes any of it),
 // shown in full by `mesh ratings share`, and POSTed without any credential to `ratings.share_url` (the maintainers'
-// collector, daemon/packaging/ratings-collector). On by default (the user's decision, disclosed by install.sh, the
-// setup agent and docs/configuration.md); `ratings.share` false turns it off, as DO_NOT_TRACK does. A missing or
+// collector, daemon/packaging/ratings-collector). On by default (the user's decision, disclosed by install.sh, a
+// lead that helps set up and docs/configuration.md); `ratings.share` false turns it off, as DO_NOT_TRACK does. A missing or
 // failing collector is a log line, never a notice, a retry storm or a block.
 const (
 	ratingsShareWindow    = 30 * 24 * time.Hour        // the most a share counts back: since the last successful send, at most this

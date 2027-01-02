@@ -182,7 +182,7 @@ func (d *Daemon) webappOn(r store.Reader, site string) (*webappRecipe, error) {
 	if _, ok := recipes[site]; !ok {
 		return nil, invalid("webapp %q: no such recipe here (known: %s)", site, orNone(slices.Sorted(maps.Keys(recipes))))
 	}
-	return nil, invalid("webapp %q is off: it is an opt-in (driving a chat site with a bot may break its terms, a risk to your account that is yours to take); `mesh set --key webapps.sites --value '[\"%s\"]'` turns it on, with its Chrome profile paired in `browse` (the setup agent does both)", site, site)
+	return nil, invalid("webapp %q is off: it is an opt-in (driving a chat site with a bot may break its terms, a risk to your account that is yours to take); `mesh set --key webapps.sites --value '[\"%s\"]'` turns it on, with its Chrome profile paired in `browse` (a lead does both when asked, while the user trusts their agents)", site, site)
 }
 
 func orNone(l []string) string {

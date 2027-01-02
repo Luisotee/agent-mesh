@@ -437,14 +437,14 @@ export type SetSecretRequest = Message<"agentmesh.v1.SetSecretRequest"> & {
   value: Uint8Array;
 
   /**
-   * A file of the caller's host to take the value from. The user and the setup agent only.
+   * A file of the caller's host to take the value from. The user and a lead they trust only.
    *
    * @generated from field: string from_file = 6;
    */
   fromFile: string;
 
   /**
-   * A scan's candidate (`<scan id>:<n>`, from `mesh knowledge-scan`) to take the value from. The user and the setup agent only.
+   * A scan's candidate (`<scan id>:<n>`, from `mesh knowledge-scan`) to take the value from. The user and a lead they trust only.
    *
    * @generated from field: string from_scan = 7;
    */

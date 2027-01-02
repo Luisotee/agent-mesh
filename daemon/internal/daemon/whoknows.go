@@ -105,7 +105,7 @@ func (d *Daemon) whoKnowsCallerAllowed(r store.Reader, actor *v1.Actor, caller *
 
 func (d *Daemon) whoKnowsMayRead(r store.Reader, actor *v1.Actor, caller *v1.Agent, agent *v1.Agent, run *v1.Run) bool {
 	if run != nil {
-		if d.recordingRun(r, run.Id) || d.isSetupRun(r, run.Id) || run.Setup {
+		if d.recordingRun(r, run.Id) {
 			return false
 		}
 		if run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST {
@@ -157,7 +157,7 @@ func (d *Daemon) whoKnowsRecords(ctx context.Context, r store.Reader) ([]whoKnow
 	var recs []whoKnowsRecord
 	for _, run := range runs {
 		// Skip runs that are never searched (run-level).
-		if d.recordingRun(r, run.Id) || d.isSetupRun(r, run.Id) || run.Setup {
+		if d.recordingRun(r, run.Id) {
 			continue
 		}
 		if run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST {

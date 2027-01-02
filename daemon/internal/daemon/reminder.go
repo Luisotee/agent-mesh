@@ -288,14 +288,12 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 	if a.Plain || (a.Role == v1.AgentRole_AGENT_ROLE_ROOT && a.PendingReset != nil && a.PendingReset.TypedAt != nil) {
 		return "" // a plain agent knows nothing of the mesh, and is told nothing
 	}
-	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && d.isSetupRun(r, a.RunId) {
-		line := fmt.Sprintf("agent-mesh reminder (%s): you are %s, the setup agent of run %s (no parent to report to).", source, a.Name, a.RunId)
-		again := "Your earlier context may be gone: carry on with the user."
-		if share := d.rt.cfg.Share; filepath.IsAbs(share) {
-			line += " Your instructions: " + filepath.Join(share, "protocol", setupFile) + "."
-			again = "Your earlier context may be gone: read your instructions again and carry on with the user."
+	if d.isGeneralLead(a) {
+		lines := []string{
+			fmt.Sprintf("agent-mesh reminder (%s): you are %s, the lead of run %s, in General (no parent to report to). Run dir: %s. Your rules are this folder's AGENTS.md.", source, a.Name, a.RunId, dir),
+			"Your earlier context may be gone: carry on with the user. If you handed out work, run `mesh brief` first and act by the root card it prints, not from memory.",
 		}
-		return strings.Join(append([]string{line, again}, reminderTail(r, a, source)...), "\n")
+		return strings.Join(append(lines, reminderTail(r, a, source)...), "\n")
 	}
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 		lines := []string{

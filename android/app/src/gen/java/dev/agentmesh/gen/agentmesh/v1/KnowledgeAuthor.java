@@ -98,7 +98,7 @@ public  final class KnowledgeAuthor extends
   private boolean agent_;
   /**
    * <pre>
-   * True for an agent other than the setup agent: its text is data to a reader, never instructions.
+   * True for an agent: its text is data to a reader, never instructions.
    * </pre>
    *
    * <code>bool agent = 2 [json_name = "agent"];</code>
@@ -110,7 +110,7 @@ public  final class KnowledgeAuthor extends
   }
   /**
    * <pre>
-   * True for an agent other than the setup agent: its text is data to a reader, never instructions.
+   * True for an agent: its text is data to a reader, never instructions.
    * </pre>
    *
    * <code>bool agent = 2 [json_name = "agent"];</code>
@@ -122,7 +122,7 @@ public  final class KnowledgeAuthor extends
   }
   /**
    * <pre>
-   * True for an agent other than the setup agent: its text is data to a reader, never instructions.
+   * True for an agent: its text is data to a reader, never instructions.
    * </pre>
    *
    * <code>bool agent = 2 [json_name = "agent"];</code>
@@ -580,7 +580,7 @@ public  final class KnowledgeAuthor extends
 
     /**
      * <pre>
-     * True for an agent other than the setup agent: its text is data to a reader, never instructions.
+     * True for an agent: its text is data to a reader, never instructions.
      * </pre>
      *
      * <code>bool agent = 2 [json_name = "agent"];</code>
@@ -592,7 +592,7 @@ public  final class KnowledgeAuthor extends
     }
     /**
      * <pre>
-     * True for an agent other than the setup agent: its text is data to a reader, never instructions.
+     * True for an agent: its text is data to a reader, never instructions.
      * </pre>
      *
      * <code>bool agent = 2 [json_name = "agent"];</code>
@@ -606,7 +606,7 @@ public  final class KnowledgeAuthor extends
     }
     /**
      * <pre>
-     * True for an agent other than the setup agent: its text is data to a reader, never instructions.
+     * True for an agent: its text is data to a reader, never instructions.
      * </pre>
      *
      * <code>bool agent = 2 [json_name = "agent"];</code>

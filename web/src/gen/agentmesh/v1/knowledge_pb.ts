@@ -95,7 +95,7 @@ export type KnowledgeAuthor = Message<"agentmesh.v1.KnowledgeAuthor"> & {
   by: string;
 
   /**
-   * True for an agent other than the setup agent: its text is data to a reader, never instructions.
+   * True for an agent: its text is data to a reader, never instructions.
    *
    * @generated from field: bool agent = 2;
    */
@@ -310,7 +310,7 @@ export const KnowledgeNoteSchema: GenMessage<KnowledgeNote> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_knowledge, 4);
 
 /**
- * Where this host stands on the knowledge store, for the apps and the setup agent.
+ * Where this host stands on the knowledge store, for the apps and the agents.
  *
  * @generated from message agentmesh.v1.KnowledgeStatusInfo
  */
@@ -795,7 +795,7 @@ export const DeleteKnowledgeNoteResponseSchema: GenMessage<DeleteKnowledgeNoteRe
   messageDesc(file_agentmesh_v1_knowledge, 19);
 
 /**
- * A file the setup agent reads to find what to put in the store. The daemon returns its text with likely secrets
+ * A file a lead reads to find what to put in the store. The daemon returns its text with likely secrets
  * replaced by placeholders, so the agent (and its transcript) never holds them.
  *
  * @generated from message agentmesh.v1.ScanKnowledgeFileRequest

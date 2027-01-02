@@ -313,8 +313,10 @@ func (d *Daemon) OpenView(ctx context.Context, req *connect.Request[v1.OpenViewR
 			return nil, err
 		}
 		frame.Target, frame.RunId, frame.AgentId = pr.Url, owner.RunId, owner.Id
+	case "pair": // the app's own screen for a phone or browser: the user makes the code there, no agent sees it
+		frame.Target = ""
 	default:
-		return nil, invalid("view must be agent, terminal, messages, plan, pr, settings or run")
+		return nil, invalid("view must be agent, terminal, messages, plan, pr, settings, pair or run")
 	}
 	out := &v1.OpenViewResponse{}
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceOpenViewProcedure, out, func(*store.Tx) error {

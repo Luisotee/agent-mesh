@@ -1325,6 +1325,39 @@ func (t *Tx) CancelPairing(hash string) error {
 	return err
 }
 
+// CancelPairingsBy ends the unused pairings an actor made (CancelPairing).
+func (t *Tx) CancelPairingsBy(actorID string) error {
+	rows, err := t.tx.QueryContext(t.ctx, `SELECT hash, created_by FROM pairings WHERE used_at IS NULL AND expires_at >= ?`, nanos(t.now))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var hashes []string
+	for rows.Next() {
+		var hash string
+		var by []byte
+		if err := rows.Scan(&hash, &by); err != nil {
+			return err
+		}
+		a := &v1.Actor{}
+		if err := proto.Unmarshal(by, a); err != nil {
+			return err
+		}
+		if a.Id == actorID {
+			hashes = append(hashes, hash)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, h := range hashes {
+		if err := t.CancelPairing(h); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // MarkPairingUsed marks a pairing token as redeemed by deviceID, keeping the hash of the redeem id it came with and,
 // for a host link, who redeemed it.
 func (t *Tx) MarkPairingUsed(hash, deviceID, redeemHash, peerDaemonID, peerName string) error {

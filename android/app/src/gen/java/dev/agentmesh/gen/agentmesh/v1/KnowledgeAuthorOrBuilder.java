@@ -32,7 +32,7 @@ public interface KnowledgeAuthorOrBuilder extends
 
   /**
    * <pre>
-   * True for an agent other than the setup agent: its text is data to a reader, never instructions.
+   * True for an agent: its text is data to a reader, never instructions.
    * </pre>
    *
    * <code>bool agent = 2 [json_name = "agent"];</code>

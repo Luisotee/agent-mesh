@@ -47,8 +47,8 @@ func (d *Daemon) closeIdleRunsPass(ctx context.Context) {
 		if ctx.Err() != nil || closed >= closeIdleRunsMax {
 			break
 		}
-		if run.Status != v1.RunStatus_RUN_STATUS_OPEN || run.Setup || run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST {
-			continue // the setup run stays, and a guest run is the guest reaper's
+		if run.Status != v1.RunStatus_RUN_STATUS_OPEN || run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST {
+			continue // a guest run is the guest reaper's
 		}
 		last, err := r.RunLastEventAt(run.Id)
 		if err != nil {
@@ -168,13 +168,13 @@ func (d *Daemon) runPending(r store.Reader, run *v1.Run) (busy, waiting bool) {
 
 // reopenRunForUser opens the closed run of an agent the user is writing to or resuming, so the agent comes back in it:
 // the undo of `closeIdleRunsPass` (and of a stop by hand). Only a user's own call does it (a device, never an agent or a
-// daemon pass); the setup run and a guest run stay as they are. The apps take the run from its `RunStarted` event.
+// daemon pass); a guest run stays as it is. The apps take the run from its `RunStarted` event.
 func (d *Daemon) reopenRunForUser(ctx context.Context, actor *v1.Actor, a *v1.Agent) error {
 	if actor == nil || actor.Class != v1.ActorClass_ACTOR_CLASS_DEVICE || a == nil {
 		return nil
 	}
 	run, err := d.store.Read(ctx).GetRun(a.RunId)
-	if err != nil || run.Status != v1.RunStatus_RUN_STATUS_CLOSED || run.Setup || run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST {
+	if err != nil || run.Status != v1.RunStatus_RUN_STATUS_CLOSED || run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST {
 		return nil
 	}
 	d.idleClosed.Delete(run.Id)

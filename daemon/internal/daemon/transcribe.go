@@ -543,19 +543,18 @@ func (d *Daemon) transcriptionPrompt(ctx context.Context, r store.Reader) string
 	terms = append(terms, d.vocabularyModelWords(r)...)
 	if paths, used, _, err := d.projectPaths(ctx); err == nil {
 		// Most recently used first (projectPaths ranges over a map), and folders that are gone — or the daemon's
-		// own recordings scratch project — are not vocabulary.
+		// own — are not vocabulary.
 		slices.SortFunc(paths, func(a, b string) int {
 			if c := used[b].Compare(used[a]); c != 0 {
 				return c
 			}
 			return strings.Compare(strings.ToLower(filepath.Base(a)), strings.ToLower(filepath.Base(b)))
 		})
-		recordings := filepath.Join(d.paths.Dir, "recordings-project")
 		paths = slices.DeleteFunc(paths, func(p string) bool {
 			if _, err := os.Stat(p); err != nil {
 				return true
 			}
-			return d.isSetupFolder(p) || d.isGroupFolder(p) || filepath.Clean(p) == recordings
+			return d.isScratchFolder(p)
 		})
 		for _, p := range paths {
 			terms = append(terms, filepath.Base(p))

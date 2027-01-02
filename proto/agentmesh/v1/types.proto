@@ -33,8 +33,8 @@ message Run {
   Actor created_by = 5;
   // True when the user let this run go on past the quota reserve (`mesh reserve off`).
   bool over_reserve = 6;
-  // True for the run the first-run setup agent lives in (`StartSetup`): its root may also pair devices and read the
-  // tailnet, which only the host's own device may otherwise.
+  // True for the run `StartSetup` answers for, in General. A label an app from before General finds its Operator by: the
+  // daemon gives the run nothing more for it, and an app that knows General (`HelloResponse.general_path`) ignores it.
   bool setup = 7;
   // The user's autonomy for this run, set when it starts (`StartRunRequest.autonomy`); unset means the host's
   // settings alone apply. When set it replaces the settings' repo lists for this run (unless `keep_repo_lists`), and

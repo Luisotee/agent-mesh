@@ -23,8 +23,7 @@ public interface StartSetupRequestOrBuilder extends
 
   /**
    * <pre>
-   * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
-   * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
+   * The CLI adapter; empty means the first usable entry of `leads.chain`, as for any lead. A missing or logged-out CLI is refused with the reason instead of started.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -33,8 +32,7 @@ public interface StartSetupRequestOrBuilder extends
   java.lang.String getKind();
   /**
    * <pre>
-   * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
-   * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
+   * The CLI adapter; empty means the first usable entry of `leads.chain`, as for any lead. A missing or logged-out CLI is refused with the reason instead of started.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -45,7 +43,7 @@ public interface StartSetupRequestOrBuilder extends
 
   /**
    * <pre>
-   * The tier it runs on; empty means `mid`.
+   * The tier it runs on; empty leaves the model to `leads.chain`.
    * </pre>
    *
    * <code>string tier = 3 [json_name = "tier"];</code>
@@ -54,7 +52,7 @@ public interface StartSetupRequestOrBuilder extends
   java.lang.String getTier();
   /**
    * <pre>
-   * The tier it runs on; empty means `mid`.
+   * The tier it runs on; empty leaves the model to `leads.chain`.
    * </pre>
    *
    * <code>string tier = 3 [json_name = "tier"];</code>
@@ -65,8 +63,8 @@ public interface StartSetupRequestOrBuilder extends
 
   /**
    * <pre>
-   * Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
-   * nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+   * Start over: a new conversation starts, and the one there is retired once it did, unless agents of its still work. It
+   * stays in General. A host does it when its capabilities list `setup_fresh`.
    * </pre>
    *
    * <code>bool fresh = 4 [json_name = "fresh"];</code>

@@ -2,8 +2,8 @@ package daemon
 
 // "Trust my agents" (`agents.trusted`, off by default): the user says once that their leads may do what otherwise waits
 // for a press of theirs. It gives nothing to a lead nobody asked for anything (unattendedRun, in trustedAgentRowR), a day's
-// acts have a limit, each is recorded with how to undo it, and what the user set by hand wins over it. No agent turns it
-// on: only the user does, or the setup agent recording their answer. It is kept on the knowledge home, like the approval
+// acts have a limit, each is recorded with how to undo it, and what the user set by hand wins over it. Only
+// the user turns it on, never an agent. It is kept on the knowledge home, like the approval
 // settings that follow it, so one press covers all of the user's hosts; a home that can't be asked counts as off.
 //
 // Two levels: byTrust, and byWord, which also needs the lead's turn to follow the user's own message (userSpoke).

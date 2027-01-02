@@ -19,12 +19,12 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 )
 
-// The scan is how the setup agent reads one of the user's own notes without the notes' secrets entering its
+// The scan is how a lead reads one of the user's own notes without the notes' secrets entering its
 // transcript: the daemon reads the file and hands back its text with each likely secret replaced by a placeholder
 // (`[secret?:<scan>:<n>]`). What a placeholder stood for stays in this process's memory for scanKeep, so the user's
 // yes can store it as a secret by its placeholder (the secrets feature); it is never in a response, a log or the
 // database. The patterns are a heuristic: they miss a secret that looks like prose, and flag some that are not. The
-// setup agent says so, and the user reviews what is stored.
+// lead says so, and the user reviews what is stored.
 
 const (
 	scanKeep    = 30 * time.Minute
@@ -233,16 +233,13 @@ func (d *Daemon) ScanKnowledgeFile(ctx context.Context, req *connect.Request[v1.
 	actor := auth.ActorFrom(ctx)
 	var lead *v1.Agent
 	if actor != nil && IsAgent(actor.Class) {
-		// The text is the user's own notes: only the setup agent or a lead they trust, and only on a model that may be told of them; it then
-		// holds what the file said, so it stays off free models.
-		if !d.setupMaySeePrivate(ctx, actor) {
-			// So may a lead the user trusts: it reads the file itself anyway, and here without its secrets.
-			var err error
-			if lead, err = d.requireTrust(ctx, byTrust); err != nil {
-				return nil, err
-			}
+		// The text is the user's own notes: only a lead they trust may scan it, which reads the file itself
+		// anyway, and here without its secrets; it then holds what the file said, so it stays off free models.
+		var err error
+		if lead, err = d.requireTrust(ctx, byTrust); err != nil {
+			return nil, err
 		}
-		if err := d.markSetupTold(ctx); err != nil {
+		if err := d.markFileTold(ctx); err != nil {
 			return nil, err
 		}
 	}

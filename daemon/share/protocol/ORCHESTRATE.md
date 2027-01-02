@@ -354,6 +354,15 @@ A repo is ready when an agent on any CLI finds in it what it can't guess. What l
 - **Off:** the refusal names the switch. Bring them to it once (`mesh open-view --view settings --key agents.trusted`); if they leave it off, don't ask again.
 - A lead started by a schedule or by another agent has none of this until the user writes to it.
 
+## Carry on in another place
+
+A conversation belongs to the place it started in (a project, or General, the place for work of no project: `generalPath` in `mesh hello`). When the user says to move it, or its work turns out to belong elsewhere and they agree, a new lead there carries on from your notes. The chat itself does not move: say so in a line.
+
+1. Write `$(mesh dir)/notes.md` for someone who read none of this: what the user wants in their own words, what was decided and why, what was found (with links and full paths), what is done, what is next, and your run's id.
+2. `mesh start-project --path <the project's folder, or generalPath> --lead '{"title":"<title>","task":"Carry on run <your run>: read <the full path of your notes.md> first. …"}'`. You are told when it runs.
+3. Agents of yours still at work: `mesh hand-over --to <the new lead's run> --why "…"`; without any, nothing to hand over.
+4. Tell the user where it goes on, in one line, and end your turn. Do no more of that work here.
+
 ## Another lead's run
 
 One lead can lead another's run too: its agents keep running and get you as parent. Take one when the user asks, or when its lead is gone and its work waits; give yours when the user wants it led elsewhere.

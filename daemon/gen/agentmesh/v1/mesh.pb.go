@@ -1223,8 +1223,12 @@ type HelloResponse struct {
 	// why, and what the user does.
 	GitInstallCommand string `protobuf:"bytes,22,opt,name=git_install_command,json=gitInstallCommand,proto3" json:"git_install_command,omitempty"`
 	GitInstallNote    string `protobuf:"bytes,23,opt,name=git_install_note,json=gitInstallNote,proto3" json:"git_install_note,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The folder of General, the place for work that belongs to no project: a lead is started there as in a project
+	// (`SpawnAgent` with it as the repo, `StartProject` with it as the path), which also makes the folder. Apps group its
+	// leads by it. Present with the `general` capability; not told to a paired host.
+	GeneralPath   string `protobuf:"bytes,24,opt,name=general_path,json=generalPath,proto3" json:"general_path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HelloResponse) Reset() {
@@ -1414,6 +1418,13 @@ func (x *HelloResponse) GetGitInstallCommand() string {
 func (x *HelloResponse) GetGitInstallNote() string {
 	if x != nil {
 		return x.GitInstallNote
+	}
+	return ""
+}
+
+func (x *HelloResponse) GetGeneralPath() string {
+	if x != nil {
+		return x.GeneralPath
 	}
 	return ""
 }
@@ -3437,7 +3448,8 @@ type OpenViewRequest struct {
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
 	// "agent" (its chat), "terminal" (its terminal), "settings", "run" (the run's lead), "messages" (an agent's messages, or
 	// the run lead's: in the agent's chat on the desktop, the Messages tab on Android), "plan" (the same for the agent that
-	// wrote the plan, at its newest plan) or "pr" (the agent that owns the pull request, with its side panel).
+	// wrote the plan, at its newest plan), "pr" (the agent that owns the pull request, with its side panel) or "pair" (the
+	// screen that makes a pairing code for a phone or browser; it takes no target).
 	View string `protobuf:"bytes,2,opt,name=view,proto3" json:"view,omitempty"`
 	// The agent's name or id for "agent", "terminal", "messages" and "plan" (for "messages" a run's id too); the run's id for
 	// "run"; a settings section for "settings" (may be empty); a pull request's URL or `#number` for "pr".
@@ -3715,13 +3727,12 @@ func (x *StartRunResponse) GetModelNotice() string {
 type StartSetupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
-	// and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
+	// The CLI adapter; empty means the first usable entry of `leads.chain`, as for any lead. A missing or logged-out CLI is refused with the reason instead of started.
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
-	// The tier it runs on; empty means `mid`.
+	// The tier it runs on; empty leaves the model to `leads.chain`.
 	Tier string `protobuf:"bytes,3,opt,name=tier,proto3" json:"tier,omitempty"`
-	// Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
-	// nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+	// Start over: a new conversation starts, and the one there is retired once it did, unless agents of its still work. It
+	// stays in General. A host does it when its capabilities list `setup_fresh`.
 	Fresh bool `protobuf:"varint,4,opt,name=fresh,proto3" json:"fresh,omitempty"`
 	// What the user wrote to it. A new conversation begins with it; one that is there, or is brought back, gets it as
 	// `PromptAgent` would send it. Empty: a new one says hello and waits. A host takes it when its capabilities list
@@ -25164,7 +25175,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\rlogin_command\x18\x06 \x01(\tR\floginCommand\x12#\n" +
 	"\rsession_files\x18\a \x01(\bR\fsessionFiles\x12,\n" +
 	"\x12session_files_note\x18\b \x01(\tR\x10sessionFilesNote\x12!\n" +
-	"\finstall_note\x18\t \x01(\tR\vinstallNote\"\xb6\a\n" +
+	"\finstall_note\x18\t \x01(\tR\vinstallNote\"\xd9\a\n" +
 	"\rHelloResponse\x12\x1b\n" +
 	"\tdaemon_id\x18\x01 \x01(\tR\bdaemonId\x12\x1f\n" +
 	"\vinstance_id\x18\x02 \x01(\tR\n" +
@@ -25195,7 +25206,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\vgit_missing\x18\x15 \x01(\bR\n" +
 	"gitMissing\x12.\n" +
 	"\x13git_install_command\x18\x16 \x01(\tR\x11gitInstallCommand\x12(\n" +
-	"\x10git_install_note\x18\x17 \x01(\tR\x0egitInstallNote\"\x91\x01\n" +
+	"\x10git_install_note\x18\x17 \x01(\tR\x0egitInstallNote\x12!\n" +
+	"\fgeneral_path\x18\x18 \x01(\tR\vgeneralPath\"\x91\x01\n" +
 	"\x10LocalEngineModel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\acontext\x18\x02 \x01(\x03R\acontext\x12\x16\n" +
@@ -27123,7 +27135,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fMODEL_MOVE_SAME\x10\x01\x12\x17\n" +
 	"\x13MODEL_MOVE_HANDOVER\x10\x02\x12\x13\n" +
 	"\x0fMODEL_MOVE_LEAD\x10\x03\x12\x16\n" +
-	"\x12MODEL_MOVE_REFUSED\x10\x042\xbd\xc6\x02\n" +
+	"\x12MODEL_MOVE_REFUSED\x10\x042\xd5\xc6\x02\n" +
 	"\vMeshService\x12\x98\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
 	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -27166,9 +27178,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0eRecordDecision\x12#.agentmesh.v1.RecordDecisionRequest\x1a$.agentmesh.v1.RecordDecisionResponse\"C\x8a\xb5\x18?\n" +
 	"\x02\x01\x05\x10\x01\x1a\bdecision\"-Record a decision for the user (what and why)\x12\xcd\x01\n" +
 	"\x0eGetRunOverview\x12#.agentmesh.v1.GetRunOverviewRequest\x1a$.agentmesh.v1.GetRunOverviewResponse\"p\x8a\xb5\x18l\n" +
-	"\a\x01\x02\x03\x04\t\x05\x06\x1a\boverview\"WShow a run's overview: what waits, what broke, who does what, what merged, what is next\x12\xb3\x01\n" +
-	"\bOpenView\x12\x1d.agentmesh.v1.OpenViewRequest\x1a\x1e.agentmesh.v1.OpenViewResponse\"h\x8a\xb5\x18d\n" +
-	"\x03\x01\x02\x05\x10\x01\x1a\topen-view\"PAsk the user's app to show a view (an agent's chat or terminal, settings, a run)\x12\xae\x01\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\boverview\"WShow a run's overview: what waits, what broke, who does what, what merged, what is next\x12\xbc\x01\n" +
+	"\bOpenView\x12\x1d.agentmesh.v1.OpenViewRequest\x1a\x1e.agentmesh.v1.OpenViewResponse\"q\x8a\xb5\x18m\n" +
+	"\x03\x01\x02\x05\x10\x01\x1a\topen-view\"YAsk the user's app to show a view (an agent's chat or terminal, settings, a run, pairing)\x12\xae\x01\n" +
 	"\vHandOverRun\x12 .agentmesh.v1.HandOverRunRequest\x1a!.agentmesh.v1.HandOverRunResponse\"Z\x8a\xb5\x18V\n" +
 	"\x02\x01\x05\x10\x01\x1a\thand-over\"CTake over another run, give yours to another lead, or give one back\x12\x88\x01\n" +
 	"\aStopRun\x12\x1c.agentmesh.v1.StopRunRequest\x1a\x1d.agentmesh.v1.StopRunResponse\"@\x8a\xb5\x18<\n" +
@@ -27337,9 +27349,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x15NameRecordingSpeakers\x12*.agentmesh.v1.NameRecordingSpeakersRequest\x1a+.agentmesh.v1.NameRecordingSpeakersResponse\"M\x8a\xb5\x18I\n" +
 	"\x02\x01\x05\x10\x01\x1a\x12recording-speakers\"-Name the speakers of a recording's transcript\x12\xa5\x01\n" +
 	"\vSetLanguage\x12 .agentmesh.v1.SetLanguageRequest\x1a!.agentmesh.v1.SetLanguageResponse\"Q\x8a\xb5\x18M\n" +
-	"\x02\x01\x05\x10\x01\x1a\blanguage\";Set the language the user dictates in for a run or an agent\x12\xac\x01\n" +
-	"\rCreatePairing\x12\".agentmesh.v1.CreatePairingRequest\x1a#.agentmesh.v1.CreatePairingResponse\"R\x8a\xb5\x18N\n" +
-	"\x02\x01\x05\x10\x01\x1a\x04pair\"@Create a one-time pairing token and QR/link payload for a device\x12\x9c\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\blanguage\";Set the language the user dictates in for a run or an agent\x12\xab\x01\n" +
+	"\rCreatePairing\x12\".agentmesh.v1.CreatePairingRequest\x1a#.agentmesh.v1.CreatePairingResponse\"Q\x8a\xb5\x18M\n" +
+	"\x01\x05\x10\x01\x1a\x04pair\"@Create a one-time pairing token and QR/link payload for a device\x12\x9c\x01\n" +
 	"\vPairBrowser\x12 .agentmesh.v1.PairBrowserRequest\x1a!.agentmesh.v1.PairBrowserResponse\"H\x8a\xb5\x18D\n" +
 	"\x01\x05\x10\x01\x1a\fpair-browser\"/Sign a browser in through the relay with a code\x12z\n" +
 	"\vListDevices\x12 .agentmesh.v1.ListDevicesRequest\x1a!.agentmesh.v1.ListDevicesResponse\"&\x8a\xb5\x18\"\n" +
@@ -27362,10 +27374,10 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0eUnregisterPush\x12#.agentmesh.v1.UnregisterPushRequest\x1a$.agentmesh.v1.UnregisterPushResponse\"<\x8a\xb5\x188\n" +
 	"\x02\x05\x06\x10\x01\x1a\x0funregister-push\"\x1fRemove a device's push endpoint\x12\x96\x01\n" +
 	"\bTestPush\x12\x1d.agentmesh.v1.TestPushRequest\x1a\x1e.agentmesh.v1.TestPushResponse\"K\x8a\xb5\x18G\n" +
-	"\x02\x05\x06\x10\x01\x1a\ttest-push\"4Send a test notification to a device's push endpoint\x12\xa7\x01\n" +
+	"\x02\x05\x06\x10\x01\x1a\ttest-push\"4Send a test notification to a device's push endpoint\x12\xb7\x01\n" +
 	"\n" +
-	"StartSetup\x12\x1f.agentmesh.v1.StartSetupRequest\x1a .agentmesh.v1.StartSetupResponse\"V\x8a\xb5\x18R\n" +
-	"\x01\x05\x10\x01\x1a\x05setup\"DStart the setup agent that helps connect repos, machines and devices\x12\xb1\x01\n" +
+	"StartSetup\x12\x1f.agentmesh.v1.StartSetupRequest\x1a .agentmesh.v1.StartSetupResponse\"f\x8a\xb5\x18b\n" +
+	"\x01\x05\x10\x01\x1a\x05setup\"TStart a lead in General, which also helps set agent-mesh up, or return the one there\x12\xb1\x01\n" +
 	"\rTailnetStatus\x12\".agentmesh.v1.TailnetStatusRequest\x1a#.agentmesh.v1.TailnetStatusResponse\"W\x8a\xb5\x18S\n" +
 	"\x02\x01\x05\x1a\atailnet\"DShow the host's built-in Tailscale node: state, login URL, addresses\x12\x90\x01\n" +
 	"\bGetUsage\x12\x1d.agentmesh.v1.GetUsageRequest\x1a\x1e.agentmesh.v1.GetUsageResponse\"E\x8a\xb5\x18A\n" +
