@@ -748,7 +748,7 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 	holders := map[string]*v1.Agent{}
 	hold := func(n string, a *v1.Agent) {
 		// A live holder is the one named, not a stopped agent whose leftover tabs also keep the lease.
-		if cur, ok := holders[n]; !ok || !hasProcess(cur) && hasProcess(a) {
+		if cur, ok := holders[n]; !ok || !runs(cur) && runs(a) {
 			holders[n] = a
 		}
 	}
@@ -761,7 +761,7 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 				hold(n, other)
 			}
 		}
-		if !hasProcess(other) {
+		if !runs(other) {
 			continue
 		}
 		if other.McpAll || len(other.McpConnectors) > 0 {

@@ -7,7 +7,7 @@ import { useApp } from '@/context'
 import { isLead, repoName } from '@/derive'
 import { install, installOffer } from '@/web/install'
 import { canStartProject } from '../new/where'
-import { deleteOne } from '../entries'
+import { deleteOne, hasTerminal } from '../entries'
 import { shortName } from '../lists'
 import { leadIcon, projectIcon, roleIcon, toneStyle } from '../look'
 import { PAGES } from '../pages/list'
@@ -82,7 +82,7 @@ function List({ route, place }: { route: Route; place: Place }) {
           <Item value="act new lead" /* lang:ok: command id */ words={[t('New lead')]} mark={<Plus />} name={t('New lead')} onSelect={to(newRoute(project))} />
           {all.some((h) => h.up && canStartProject(h.host)) && <Item value="act new project" /* lang:ok: command id */ words={[t('New project')]} mark={<FolderPlus />} name={t('New project')} onSelect={to({ at: 'new-project' })} />}
           <Item value="act operator" /* lang:ok: command id */ words={[t('Operator')]} mark={<Waypoints />} name={t('Operator')} onSelect={to(operatorRoute(all))} />
-          {agent?.terminalId && route.at === 'agent' && <Item value="act terminal" /* lang:ok: command id */ words={[t('Terminal'), t('Chat')]} mark={<SquareTerminal />} name={route.view === 'terminal' ? t('Chat') : t('Terminal')} onSelect={to({ ...route, view: route.view === 'terminal' ? undefined : 'terminal' })} />}
+          {agent && hasTerminal(agent) && route.at === 'agent' && <Item value="act terminal" /* lang:ok: command id */ words={[t('Terminal'), t('Chat')]} mark={<SquareTerminal />} name={route.view === 'terminal' ? t('Chat') : t('Terminal')} onSelect={to({ ...route, view: route.view === 'terminal' ? undefined : 'terminal' })} />}
           <Item value="act notifications" /* lang:ok: command id */ words={[t('Notifications')]} mark={<Bell />} name={t('Notifications')} onSelect={run(() => bellOpen.setState({ open: true }))} />
           {offer && <Item value="act install" /* lang:ok: command id */ words={[t('Install'), t('home screen')]} mark={<Download />} name={offer === 'ios' ? t('Add to the Home Screen') : t('Install as an app')} onSelect={run(() => (offer === 'ios' ? app.notify(t('In Safari, tap Share, then Add to Home Screen. It opens without the browser’s bars.')) : void install()))} />}
           {agent && place.at && !place.lead?.run.setup && place.at.host.store.getState().daemon?.capabilities.includes('delete_run') && <Item value="act delete" /* lang:ok: command id */ words={[t('Delete')]} danger mark={<Trash2 />} name={isLead(agent) ? t('Delete this lead') : t('Delete this agent')} onSelect={run(() => deleteOne(app, place.at!, agent))} />}

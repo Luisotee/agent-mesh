@@ -521,6 +521,9 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 			}
 			a.Mcp = dedupe(append(a.Mcp, names...))
 			cm, ce, cd := target(a)
+			if err := d.mayStart(tx.Reader, a, "waking"); err != nil {
+				return err
+			}
 			rv, err := requestReopen(tx, a, cm, ce, cd, toolsAddedWhy, strings.Join(names, ", "))
 			if err != nil {
 				return err
@@ -622,6 +625,9 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 			}
 		}
 		cm, ce, cd := target(a)
+		if err := d.mayStart(tx.Reader, a, "waking"); err != nil {
+			return err
+		}
 		rv, err := requestReopen(tx, a, cm, ce, cd, toolsAddedWhy, strings.Join(every, ", "))
 		if err != nil {
 			return err

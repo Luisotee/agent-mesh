@@ -292,7 +292,7 @@ func putBrowseHeirTx(tx *store.Tx, agentID, heir string) error {
 // browseTabOwned reports whether a tab still belongs to someone: a matched agent with a process, or a chain of
 // heirs that ends in one. seen guards a cycle of heir marks.
 func (d *Daemon) browseTabOwned(r store.Reader, a *v1.Agent, seen map[string]bool) bool {
-	if hasProcess(a) || a.Bridge {
+	if runs(a) || a.Bridge {
 		// A bridge root is the user's own session, not a process this daemon holds: its tabs are the user's.
 		return true
 	}
@@ -334,7 +334,7 @@ func (d *Daemon) browseCleanup(ctx context.Context, force string) {
 	}
 	owed := force != ""
 	for _, a := range all {
-		if !hasProcess(a) && !a.Bridge && d.browseMarker(r, a.Id) {
+		if !runs(a) && !a.Bridge && d.browseMarker(r, a.Id) {
 			owed = true
 		}
 	}
@@ -393,7 +393,7 @@ func (d *Daemon) browseCleanup(ctx context.Context, force string) {
 		d.log.Info("closed browse tabs of ended agents", "closed", len(closeIDs))
 	}
 	for _, a := range all {
-		if hasProcess(a) && a.Id != force {
+		if runs(a) && a.Id != force {
 			continue // a live agent keeps its marker: it may still open tabs
 		}
 		if !d.browseMarker(r, a.Id) || kept[browseGroupOf(a)] {
@@ -408,7 +408,7 @@ func (d *Daemon) browseCleanup(ctx context.Context, force string) {
 func (d *Daemon) clearBrowseMarker(ctx context.Context, agentID string, forced bool) {
 	ctx = context.WithoutCancel(ctx)
 	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
-		if a, err := tx.GetAgent(agentID); err != nil || (!forced && hasProcess(a)) {
+		if a, err := tx.GetAgent(agentID); err != nil || (!forced && runs(a)) {
 			return nil
 		}
 		return tx.PutMeta(browseMetaKey(agentID), "")

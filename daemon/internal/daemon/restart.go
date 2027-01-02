@@ -48,6 +48,10 @@ const (
 // wakeWait is how long a look at an asleep agent's terminal waits for it.
 const wakeWait = 20 * time.Second
 
+// unseenFor is how long before the end a command may have started without a look having seen it: a look a minute
+// (restartAliveLoop), and its time.
+const unseenFor = 90 * time.Second
+
 // bootResumes is the agents recorded lost at this boot that a resume is wanted for, in the order they are brought back.
 type bootResumes struct {
 	ids     []string
@@ -181,7 +185,7 @@ func (d *Daemon) unfinished(r store.Reader, a *v1.Agent, asOf time.Time) string 
 	if err != nil {
 		return "its mail can't be read: " + err.Error()
 	}
-	if slices.ContainsFunc(unread, func(m *v1.Message) bool { return !m.Quiet && m.Type != v1.MessageType_MESSAGE_TYPE_WAIT }) {
+	if slices.ContainsFunc(unread, rings) {
 		return "unread mail"
 	}
 	if prompts, err := r.QueuedPrompts(a.Id); err != nil || len(prompts) > 0 {
@@ -200,10 +204,11 @@ func (d *Daemon) unfinished(r store.Reader, a *v1.Agent, asOf time.Time) string 
 		case wait == nil && report == nil:
 			return "no report yet"
 		}
-		reported = wait == nil && (report.Type == v1.MessageType_MESSAGE_TYPE_DONE || report.Type == v1.MessageType_MESSAGE_TYPE_FAILED)
+		reported = wait == nil && (report.Type == v1.MessageType_MESSAGE_TYPE_DONE || report.Type == v1.MessageType_MESSAGE_TYPE_FAILED) &&
+			!toldSince(msgs, a, report.CreatedAt.AsTime())
 	}
 	if reported {
-		return "" // what still runs after the report is a leftover
+		return "" // nobody asked anything of it since: what still runs is a leftover
 	}
 	running, err := readRunning(r, a.Id)
 	if err != nil {
@@ -211,6 +216,9 @@ func (d *Daemon) unfinished(r store.Reader, a *v1.Agent, asOf time.Time) string 
 	}
 	if lines := running.lines(asOf); len(lines) > 0 {
 		return "it had running: " + lines[0]
+	}
+	if a.LastActivity.AsTime().After(asOf.Add(-unseenFor)) {
+		return "active since the last look at what runs"
 	}
 	idle := d.secondsLeaf(r, "restart.resume_idle")
 	if idle == 0 {
@@ -220,6 +228,19 @@ func (d *Daemon) unfinished(r store.Reader, a *v1.Agent, asOf time.Time) string 
 		return "active lately, and its CLI can run something the daemon does not see"
 	}
 	return ""
+}
+
+// rings reports whether a message is one that wakes its reader: not a quiet note, nor what is stored as delivered from the
+// start (a wait, a silent note of the daemon's).
+func rings(m *v1.Message) bool {
+	return !m.Quiet && m.Type != v1.MessageType_MESSAGE_TYPE_WAIT &&
+		(m.DeliveredAt == nil || !m.DeliveredAt.AsTime().Equal(m.CreatedAt.AsTime()))
+}
+
+// toldSince reports whether anyone wrote to an agent, or a person acted at it, after a moment.
+func toldSince(msgs []*v1.Message, a *v1.Agent, at time.Time) bool {
+	return a.PersonAt != nil && a.PersonAt.AsTime().After(at) ||
+		slices.ContainsFunc(msgs, func(m *v1.Message) bool { return m.ToId == a.Id && rings(m) && m.CreatedAt.AsTime().After(at) })
 }
 
 // reportAndWait is an agent's newest report to its parent since its last task or answer, and the wait it declared after
@@ -286,8 +307,9 @@ func (d *Daemon) sleepLost(ctx context.Context, a *v1.Agent) error {
 }
 
 // wakeAsleep brings an asleep agent back when a message or a prompt waits for it. Its caller, deliver, holds the agent's
-// lock. Short of room it waits for some, as any start does (start_wait.go); one that can't come back at all is recorded
-// stopped, with the reason, so that what waits for it is not held in silence.
+// lock. Short of room it waits for some, as any start does (start_wait.go). Another refusal may pass too (a local engine that
+// comes up after the machine): it is tried again for restartWindow, then the agent is recorded stopped, with the reason,
+// and its parent told, so that what waits for it is not held in silence.
 func (d *Daemon) wakeAsleep(ctx context.Context, a *v1.Agent) error {
 	if a.Waits != nil {
 		return nil // startWaiting brings it back
@@ -316,19 +338,30 @@ func (d *Daemon) wakeAsleep(ctx context.Context, a *v1.Agent) error {
 		}
 		_, err = d.revive(tx, cur, reviveSpec{why: "something for it, asleep since a restart"})
 		if err == nil {
+			d.wakeTried.Delete(cur.Id)
 			return tx.PutAgent(cur)
 		}
 		if w := roomWait(err); w != nil {
+			d.wakeTried.Delete(cur.Id)
 			return d.waitForRoomTx(tx, cur, w, by)
 		}
 		if c := connect.CodeOf(err); c != connect.CodeFailedPrecondition && c != connect.CodeResourceExhausted {
 			return err // tried again at the next look (retryDoorbells)
 		}
+		if since, _ := d.wakeTried.LoadOrStore(cur.Id, d.now()); d.now().Sub(since.(time.Time)) < restartWindow {
+			return err
+		}
+		d.wakeTried.Delete(cur.Id)
 		reason := "could not be woken: " + errReason(err)
 		d.log.Warn("an asleep agent could not be woken", "agent", cur.Name, "reason", reason)
 		gaveUp = true
 		if alert, err = d.recordStopped(tx, cur, ""); err != nil {
 			return err
+		}
+		if alert == nil { // it had reported, so its exit alone is no news to its parent; what waits for it is
+			if alert, err = d.noteParentTx(tx, cur, "exited", cur.Name+" "+reason+". What was sent to it stays in its inbox.", false); err != nil {
+				return err
+			}
 		}
 		return setExitDetail(tx, cur, reason)
 	})
@@ -345,16 +378,19 @@ func (d *Daemon) wakeAsleep(ctx context.Context, a *v1.Agent) error {
 // wakeToOpen is an agent with its terminal, for someone about to look at it: an asleep one is woken first, with no
 // prompt typed, and waited for.
 func (d *Daemon) wakeToOpen(ctx context.Context, a *v1.Agent) (*v1.Agent, error) {
-	if !asleep(a) || d.rt.term == nil {
+	waking := a.PendingReopen != nil && a.TerminalId == "" && !stopped(a)
+	if !asleep(a) && !waking || d.rt.term == nil {
 		return a, nil
 	}
-	if !d.reg.Has("terminal.input", auth.ActorFrom(ctx).GetClass()) {
+	if !waking && !d.reg.Has("terminal.input", auth.ActorFrom(ctx).GetClass()) {
 		return nil, failedPrecondition("%s is asleep since the computer restarted: a message wakes it", a.Name)
 	}
-	if _, err := d.resumeAgent(auth.WithActor(ctx, meshdActor), connect.NewRequest(&v1.ResumeAgentRequest{Agent: a.Id, Compact: "no"}), false); err != nil {
-		// Two looks at once: the first one's reopen is under way.
-		if cur, gerr := d.store.Read(ctx).GetAgent(a.Id); gerr != nil || asleep(cur) {
-			return nil, err
+	if !waking {
+		if _, err := d.resumeAgent(auth.WithActor(ctx, meshdActor), connect.NewRequest(&v1.ResumeAgentRequest{Agent: a.Id, Compact: "no"}), false); err != nil {
+			// Two looks at once: the first one's reopen is under way.
+			if cur, gerr := d.store.Read(ctx).GetAgent(a.Id); gerr != nil || asleep(cur) {
+				return nil, err
+			}
 		}
 	}
 	for end := time.Now().Add(wakeWait); time.Now().Before(end); {
@@ -382,9 +418,9 @@ func (d *Daemon) comesQuietly(id string) bool {
 }
 
 // wantsBootResume reports whether an agent whose terminal is gone at boot should be brought back, and its place in the
-// order (0 the root, 1 a worker, 2 a member of an open ask). How it comes back,
-// or that it sleeps, is atBoot's to say. Nothing is brought back that the daemon may not resume: an adopted
-// session of the user's, a closed run, an agent with no conversation.
+// order (0 the root, 1 a worker, 2 a member of an open ask). How it comes back, or that it sleeps, is
+// atBoot's to say. Nothing is brought back that the daemon may not resume: an adopted session of the user's, a closed
+// run, an agent with no conversation.
 func (d *Daemon) wantsBootResume(r store.Reader, a *v1.Agent) (bool, int) {
 	if on, err := d.Setting(r, "restart.resume"); err != nil || on != true {
 		return false, 0

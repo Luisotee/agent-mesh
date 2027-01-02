@@ -125,13 +125,16 @@ function plannerChat(at: HostLists, a: Agent): MenuEntry[] {
   return planner ? [{ label: t('Planner’s chat'), onSelect: () => go(agentRoute(at.host.info.id, planner)) }] : []
 }
 
+/** Whether an agent's terminal can be opened: an idle one with none sleeps since the computer restarted, and opening it wakes it. */
+export const hasTerminal = (a: Agent) => !!a.terminalId || (a.state === AgentState.IDLE && a.adoptedPid === 0)
+
 /** The menu of a row in a list. */
 export function rowMenu(app: AppModel, at: HostLists, a: Agent | undefined, lead?: Lead): MenuEntry[] {
   const id = at.host.info.id
   if (lead) return [...(a ? [{ label: t('Terminal'), onSelect: () => go(agentRoute(id, a, 'terminal')) }] : []), rename(at, lead), addTo(at, lead), pulls(at, lead.run.id), ...(a ? ['separator' as const, remove(app, at, a)] : [])]
   if (!a) return []
   return [
-    ...(a.terminalId ? [{ label: t('Terminal'), onSelect: () => go(agentRoute(id, a, 'terminal')) }] : []),
+    ...(hasTerminal(a) ? [{ label: t('Terminal'), onSelect: () => go(agentRoute(id, a, 'terminal')) }] : []),
     { label: t('Details'), onSelect: page('details', `${id}:${a.id}`) },
     ...plannerChat(at, a),
     message(app, at, a),

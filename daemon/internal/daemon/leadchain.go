@@ -426,6 +426,9 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 		accountChanged := pick.Account != e.Account
 		e.Account = pick.Account
 		if effort != wEffort || accountChanged {
+			if gerr = d.mayStart(tx.Reader, e, "moving"); gerr != nil {
+				return gerr
+			}
 			if out.Reopen, gerr = requestReopen(tx, e, wModel, effort, wDeny, "moved", why); gerr != nil {
 				return gerr
 			}

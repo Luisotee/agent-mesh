@@ -258,37 +258,39 @@ type Daemon struct {
 	streams       map[string]map[uint64]context.CancelFunc
 	nextStream    uint64
 	bgWG          sync.WaitGroup
-	sizeEst       sizeEstimates    // pool sizes estimated from the current window, by reading (cost_plans.go)
-	titling       sync.Map         // run id -> true: its title is being looked at
-	archiveTold   sync.Map         // agent id -> true: a retired worker the TTL could not archive, logged once
-	idleClosed    sync.Map         // run id -> true: a run closeIdleRunsPass closed and nobody reopened: its stop is no `run_finished`
-	archiveRetry  sync.Map         // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
-	places        placeCache       // what the search for a place to work found lately (places.go)
-	projectJobs   projectJobs      // the project starts at work in this process (project_start.go)
-	personWaits   atomic.Bool      // a start a person asked for waits for room (start_wait.go)
-	roomStarted   atomic.Int64     // when the last start that had waited for room ran, in unix nanos (start_wait.go)
-	modelTried    sync.Map         // start or agent id -> time.Time: when one waiting for a local model was last tried (start_wait.go)
-	schedDeferred sync.Map         // schedule id|fire key -> "cli/model": a cron slot waiting out a peak window, remembered so each tick only rechecks that one peak (schedules.go)
-	schedClosed   time.Time        // when closeScheduledRunsPass last ran (scheduleLoop's own)
-	roomTold      sync.Map         // queued round's ask id -> its caller was told it still waits for room (review_queue.go)
-	heldSpawnTold sync.Map         // held spawn's task id -> its asker was told it waits past pace.patient.max_wait (held.go)
-	webTried      sync.Map         // queued round's ask id -> a web app could not take its slot: its next starts ask the CLIs only
-	peakUntil     sync.Map         // ask id -> time.Time: a queued review round waiting out a peak window (review_queue.go)
-	capFreed      sync.Map         // agent id -> time.Time: a switch stopped it with no successor; its resume takes the place it left (worker_stuck.go)
-	peakSkip      sync.Map         // agent id -> time.Time: peakPass does not look at it again before this (limits.go)
-	refusalDue    sync.Map         // agent id -> since when: its next hook replies look for a refused call nobody refused (refusal.go)
-	standQuiet    sync.Map         // wait message id -> true: a person's refusal its lead was told of once (standstill.go)
-	limitTried    sync.Map         // agent id -> when a limited reviewer's replacement was last tried
-	localWaits    sync.Map         // queued ask id -> localWait
+	sizeEst       sizeEstimates // pool sizes estimated from the current window, by reading (cost_plans.go)
+	titling       sync.Map      // run id -> true: its title is being looked at
+	archiveTold   sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
+	idleClosed    sync.Map      // run id -> true: a run closeIdleRunsPass closed and nobody reopened: its stop is no `run_finished`
+	archiveRetry  sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
+	places        placeCache    // what the search for a place to work found lately (places.go)
+	projectJobs   projectJobs   // the project starts at work in this process (project_start.go)
+	personWaits   atomic.Bool   // a start a person asked for waits for room (start_wait.go)
+	roomStarted   atomic.Int64  // when the last start that had waited for room ran, in unix nanos (start_wait.go)
+	modelTried    sync.Map      // start or agent id -> time.Time: when one waiting for a local model was last tried (start_wait.go)
+	schedDeferred sync.Map      // schedule id|fire key -> "cli/model": a cron slot waiting out a peak window, remembered so each tick only rechecks that one peak (schedules.go)
+	schedClosed   time.Time     // when closeScheduledRunsPass last ran (scheduleLoop's own)
+	roomTold      sync.Map      // queued round's ask id -> its caller was told it still waits for room (review_queue.go)
+	heldSpawnTold sync.Map      // held spawn's task id -> its asker was told it waits past pace.patient.max_wait (held.go)
+	webTried      sync.Map      // queued round's ask id -> a web app could not take its slot: its next starts ask the CLIs only
+	peakUntil     sync.Map      // ask id -> time.Time: a queued review round waiting out a peak window (review_queue.go)
+	capFreed      sync.Map      // agent id -> time.Time: a switch stopped it with no successor; its resume takes the place it left (worker_stuck.go)
+	peakSkip      sync.Map      // agent id -> time.Time: peakPass does not look at it again before this (limits.go)
+	refusalDue    sync.Map      // agent id -> since when: its next hook replies look for a refused call nobody refused (refusal.go)
+	standQuiet    sync.Map      // wait message id -> true: a person's refusal its lead was told of once (standstill.go)
+	limitTried    sync.Map      // agent id -> when a limited reviewer's replacement was last tried
+	localWaits    sync.Map      // queued ask id -> localWait
+	patientWait   sync.Map      // run id -> patientReminder: a patient spawn was refused for a local slot; the root is told once it is free (pace.go)
+	orderMu       sync.Mutex    // guards orderCache; taken before rt.local.mu and localHold.mu, never under them
+	orderCache    orderCached   // the last orderSnapshot, kept orderCacheFor (order.go)
+	orderTold     sync.Map      // run id -> holder run id: the run was told it yields the local engines to that run (order.go)
+	helloCLIs     helloPart[helloCLIInfo]
+	helloEngines  helloPart[[]*v1.LocalEngine]
+
+	wakeTried     sync.Map         // asleep agent id -> time.Time: since when it is refused a wake that may yet pass (restart.go)
 	envOwners     map[int]envOwner // pid -> the agent its environment names: lookRunning's own (running.go)
 	patientKept   string           // the lead reminders of patientWait as last stored: patientReminderPass's own (pace.go)
 	patientLoaded bool             // the stored ones were read back (pace.go)
-	patientWait   sync.Map         // run id -> patientReminder: a patient spawn was refused for a local slot; the root is told once it is free (pace.go)
-	orderMu       sync.Mutex       // guards orderCache; taken before rt.local.mu and localHold.mu, never under them
-	orderCache    orderCached      // the last orderSnapshot, kept orderCacheFor (order.go)
-	orderTold     sync.Map         // run id -> holder run id: the run was told it yields the local engines to that run (order.go)
-	helloCLIs     helloPart[helloCLIInfo]
-	helloEngines  helloPart[[]*v1.LocalEngine]
 
 	speed atomic.Pointer[speedSnap] // the urgent pace's measured times (speed.go), rebuilt every ten minutes
 

@@ -538,9 +538,13 @@ func (d *Daemon) replanTarget(r store.Reader, a *v1.Agent, tier, model, effort s
 // first plan. A worker already planning under the deny list, with nothing to change, takes the task as more work for its plan (one that entered planning by sending a plan, with no deny list, is reopened under it).
 func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) error {
 	cm, ce, cd := target(a)
-	model, eff, err := d.replanPhase(tx, a, tier, effort, false)
+	away := asleep(a) // the task wakes it, into planning
+	model, eff, err := d.replanPhase(tx, a, tier, effort, away)
 	if err != nil {
 		return err
+	}
+	if away {
+		return tx.PutAgent(a)
 	}
 	if model != cm || eff != ce || !cd {
 		if _, err := requestReopen(tx, a, model, eff, true, "re-plan", ""); err != nil {
@@ -666,7 +670,7 @@ func (d *Daemon) takeChange(tx *store.Tx, a *v1.Agent, body string, planned bool
 
 // directTask applies a direct task sent to an agent outside resume: the plan phase it was in ends, and the
 // planning deny list goes unless the role is read-only. A running process can't change its deny list, so that
-// is a reopen of the same model and effort; a stopped agent just launches without it when it next starts.
+// is a reopen of the same model and effort; a stopped or asleep agent just launches without it when it next starts.
 func (d *Daemon) directTask(tx *store.Tx, a *v1.Agent) error {
 	model, effort, deny := target(a)
 	lift := deny && !adapter.ReadOnly(a.Role)
@@ -675,7 +679,7 @@ func (d *Daemon) directTask(tx *store.Tx, a *v1.Agent) error {
 	}
 	// Lifting a running planner's deny list reopens it on the model it has: not onto a free one its repo now refuses
 	// (a stopped one is checked when it is resumed). Before anything is written.
-	if lift && (a.PendingReopen != nil || !stopped(a)) {
+	if lift && (a.PendingReopen != nil || !stopped(a) && !asleep(a)) {
 		if err := d.checkKept(tx.Reader, a, model); err != nil {
 			return err
 		}
@@ -689,7 +693,7 @@ func (d *Daemon) directTask(tx *store.Tx, a *v1.Agent) error {
 	}
 	if lift {
 		switch {
-		case a.PendingReopen != nil || !stopped(a):
+		case a.PendingReopen != nil || !stopped(a) && !asleep(a):
 			if a.SessionId == "" {
 				return failedPrecondition("%s's conversation id is not known yet, so it can't be reopened without its "+
 					"planning deny list: send the task again once it has started", a.Name)
@@ -1124,6 +1128,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 			return err
 		}
 		if reopen {
+			if err := d.mayStart(tx.Reader, a, "waking"); err != nil {
+				return err
+			}
 			if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true, true); err != nil {
 				return err
 			}
@@ -1736,6 +1743,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		if err := d.localSlotError(tx.Reader, a.RunId, a.Repo, a.Kind, model, a.Id, a.Name, d.agentPatient(tx.Reader, a), true, true); err != nil {
 			return err
 		}
+		if err := d.mayStart(tx.Reader, a, "moving"); err != nil {
+			return err
+		}
 		if out.Reopen, err = requestReopen(tx, a, model, effort, deny, why, m.Why); err != nil {
 			return err
 		}
@@ -1770,7 +1780,7 @@ func (d *Daemon) hasProcessOnSessionOrWorktree(r store.Reader, a *v1.Agent) erro
 		return err
 	}
 	for _, other := range all {
-		if other.Id == a.Id || !hasProcess(other) {
+		if other.Id == a.Id || !runs(other) {
 			continue
 		}
 		if a.SessionId != "" && other.SessionId == a.SessionId {

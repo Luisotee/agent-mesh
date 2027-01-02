@@ -343,7 +343,7 @@ fun AgentMenu(hostId: String, agent: Agent, canAct: Boolean, a: HomeActions, dis
     val live = agent.state != AgentState.AGENT_STATE_EXITED && agent.state != AgentState.AGENT_STATE_RETIRED
     fun act(action: AgentAction) { dismiss(); ask(hostId, action) }
     if (canAct) {
-        MenuItem(t("Terminal"), Lucide.SquareTerminal, enabled = live && agent.terminalId.isNotEmpty(), tag = "menu-terminal") { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }
+        MenuItem(t("Terminal"), Lucide.SquareTerminal, enabled = live && (agent.terminalId.isNotEmpty() || agent.state == AgentState.AGENT_STATE_IDLE && agent.adoptedPid == 0), tag = "menu-terminal") { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }
         if (live) {
             if (agent.adoptedPid == 0) MenuItem(t("Shut down…"), Lucide.Square, tag = "menu-stop-agent") { act(AgentAction.StopAgent(agent.id, shortName(agent))) }
             MenuItem(t("Retire…"), Lucide.Moon, tag = "menu-retire-agent") { act(AgentAction.RetireAgent(agent.id, shortName(agent))) }
