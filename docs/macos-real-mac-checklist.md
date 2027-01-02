@@ -23,6 +23,10 @@ with the command and its error; there is no need to work around anything.
    Claude Code. `browse status` shows the pairing.
 6. **The web client.** `mesh pair-browser` and open the page it names: a chat, a terminal, and sending a message
    should all work.
+7. **Daemon self-update.** Once two signed macOS releases exist, run `mesh update` (or let the quiet-hour update
+   happen) and confirm the daemon came back on the new version: `mesh hello`'s version moves, and
+   `<state>/update/result.json` says the install succeeded. This was not tried on a hosted Mac: a checkout build
+   never self-updates, and a real one needs a signed release archive.
 
 The desktop app's own Mac checks (Gatekeeper's Open Anyway, menus, traffic lights, notifications, sounds, voice,
 self-update) join this list with the macOS app build.

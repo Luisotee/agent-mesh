@@ -394,8 +394,9 @@ systemd_install() { # systemd_install <unit source folder>: the two user units a
 }
 
 xml_escape() { # xml_escape <text>: & < > " ' as entities, in bash alone (a clean Mac's python3 is a stub that opens a dialog)
+  # The replacements are quoted: since bash 5.2 an unquoted & in a replacement means the matched text.
   local t="$1"
-  t="${t//&/&amp;}"; t="${t//</&lt;}"; t="${t//>/&gt;}"; t="${t//\"/&quot;}"; t="${t//\'/&apos;}"
+  t="${t//&/'&amp;'}"; t="${t//</'&lt;'}"; t="${t//>/'&gt;'}"; t="${t//\"/'&quot;'}"; t="${t//\'/'&apos;'}"
   printf '%s' "$t"
 }
 
