@@ -88,10 +88,15 @@ pub(crate) fn short_name_of(title: &str, name: &str, repo: &str) -> String {
         return title.to_owned();
     }
     let repo = repo_name(repo);
-    let rest = match name.get(..repo.len()) {
-        Some(prefix) if !repo.is_empty() && prefix.eq_ignore_ascii_case(repo) => name[repo.len()..].strip_prefix('-').filter(|r| !r.is_empty()).unwrap_or(name),
-        _ => name,
-    };
+    // General's agents are named general-* though its folder is setup: strip either prefix there.
+    let prefixes: [&str; 2] = if repo == "setup" { ["general", "setup"] } else { [repo, ""] };
+    let rest = prefixes
+        .iter()
+        .find_map(|p| {
+            let head = name.get(..p.len())?;
+            if p.is_empty() || name.len() <= p.len() || !head.eq_ignore_ascii_case(p) { None } else { name[p.len()..].strip_prefix('-').filter(|r| !r.is_empty()) }
+        })
+        .unwrap_or(name);
     let words = rest.split(['-', '_']).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
     capitalized(if words.is_empty() { name } else { &words })
 }

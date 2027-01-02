@@ -38,7 +38,10 @@ fun shortName(name: String, repoPath: String, title: String = ""): String {
     if (title.isNotBlank()) return title.trim()
     val repo = repoName(repoPath)
     var rest = name
-    if (repo.isNotEmpty() && rest.startsWith("$repo-", ignoreCase = true) && rest.length > repo.length + 1) rest = rest.substring(repo.length + 1)
+    // General's agents are named general-* though its folder is setup: strip either prefix there.
+    for (prefix in if (repo == "setup") listOf("general", repo) else listOf(repo)) {
+        if (prefix.isNotEmpty() && rest.startsWith("$prefix-", ignoreCase = true) && rest.length > prefix.length + 1) { rest = rest.substring(prefix.length + 1); break }
+    }
     val words = rest.replace(Regex("[-_]+"), " ").trim()
     return if (words.isEmpty()) name else words.replaceFirstChar { it.uppercase() }
 }

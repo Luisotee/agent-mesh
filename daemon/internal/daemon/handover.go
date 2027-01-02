@@ -699,16 +699,6 @@ func (d *Daemon) linkSuccessorTx(tx *store.Tx, p, e *v1.Agent, parentID string) 
 			if err := tx.PutAgent(pl); err != nil {
 				return err
 			}
-			// The planner's plan goes on to the successor: its waiting rows stop waiting, as a hand-over's do.
-			if open, werr := tx.WaitingFrom(pl.Id); werr == nil {
-				for _, m := range open {
-					if m.Type == v1.MessageType_MESSAGE_TYPE_PLAN {
-						if err := tx.ClearWaiting(pl.Id, m.Id); err != nil {
-							return err
-						}
-					}
-				}
-			}
 			if err := tx.PutAgent(e); err != nil {
 				return err
 			}

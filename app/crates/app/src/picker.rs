@@ -46,8 +46,9 @@ pub enum Target {
     Plan(String),
 }
 
-/// The host's models for a target, with its routed pick (and effort) when one was asked for.
-type Choices = Option<(Target, Arc<Vec<CliModels>>, Option<(String, String)>)>;
+/// The host's models for a target, with its routed pick (and effort) when one was asked for: keyed by what
+/// was asked, so a read for one repo, mode or pace is never shown for another.
+type Choices = Option<(Asked, Arc<Vec<CliModels>>, Option<(String, String)>)>;
 
 /// What a choices read is keyed by: the target with the repo, mode and pace its pick routes under.
 type Asked = (Target, String, String, String);
@@ -143,7 +144,9 @@ impl Shell {
     fn route_inputs(&self, target: &Target) -> (String, String, String) {
         match target {
             Target::Worker(run) => {
-                let repo = self.state().agents.values().find(|a| a.run_id == *run && a.role() == AgentRole::Root).map(|a| a.repo.clone()).unwrap_or_default();
+                // The repo picked for this worker (a super project's member), else its lead's.
+                let picked = self.more_repo(&crate::new_lead::add_agent_key(run));
+                let repo = if !picked.is_empty() { picked } else { self.state().agents.values().find(|a| a.run_id == *run && a.role() == AgentRole::Root).map(|a| a.repo.clone()).unwrap_or_default() };
                 let (mode, pace) = self.state().runs.get(run).map_or_else(Default::default, |r| (r.mode.clone(), r.pace.clone()));
                 (repo, mode, pace)
             }
@@ -152,7 +155,10 @@ impl Shell {
                     Some(pick) if matches!(pick.place.kind(), PlaceKind::Repo | PlaceKind::Folder) => pick.place.path.clone(),
                     _ => {
                         let entries = self.entries();
-                        self.entry(&entries).map_or_else(String::new, |e| folder(&e.key).unwrap_or_default().to_owned())
+                        match self.entry(&entries) {
+                            Some(e) => folder(&e.key).map(str::to_owned).or_else(|| e.group.and_then(|g| g.own.as_ref()).map(|p| p.repo.to_owned())).unwrap_or_default(),
+                            None => String::new(),
+                        }
                     }
                 };
                 (repo, self.picker.draft.mode.clone(), self.picker.draft.pace.clone())
@@ -183,7 +189,7 @@ impl Shell {
 
     fn load_choices(&mut self, asked: Asked, cx: &mut Context<Self>) {
         let (target, repo, mode, pace) = asked.clone();
-        self.picker.asked = Some(asked);
+        self.picker.asked = Some(asked.clone());
         self.picker.route_seq += 1;
         let seq = self.picker.route_seq;
         let Some(slot) = self.slot() else { return };
@@ -201,24 +207,36 @@ impl Shell {
         };
         let call = slot.host.api().list_model_choices(request);
         cx.spawn(async move |this, cx| {
-            if let Ok(r) = call.await {
-                let pick = match route {
-                    Some(route) => route.await.ok().and_then(|r| if r.pick.is_empty() { None } else { Some((r.pick, r.effort)) }),
-                    None => None,
-                };
-                let _ = this.update(cx, |this, cx| {
-                    if this.picker.route_seq == seq {
-                        this.picker.choices = Some((target, Arc::new(r.clis), pick));
-                        cx.notify();
-                    }
-                });
+            match call.await {
+                Ok(r) => {
+                    let pick = match route {
+                        Some(route) => route.await.ok().and_then(|r| if r.pick.is_empty() { None } else { Some((r.pick, r.effort)) }),
+                        None => None,
+                    };
+                    let _ = this.update(cx, |this, cx| {
+                        if this.picker.route_seq == seq {
+                            this.picker.choices = Some((asked, Arc::new(r.clis), pick));
+                            cx.notify();
+                        }
+                    });
+                }
+                // Un-ask, so the next render asks again instead of keeping no answer for this key for ever.
+                Err(_) => {
+                    let _ = this.update(cx, |this, cx| {
+                        if this.picker.route_seq == seq {
+                            this.picker.asked = None;
+                            cx.notify();
+                        }
+                    });
+                }
             }
         })
         .detach();
     }
 
     pub(crate) fn clis(&self, target: &Target) -> Arc<Vec<CliModels>> {
-        self.picker.choices.as_ref().filter(|c| c.0 == target.read_as()).map(|c| c.1.clone()).unwrap_or_default()
+        let asked = self.asked_key(target);
+        self.picker.choices.as_ref().filter(|c| c.0 == asked).map(|c| c.1.clone()).unwrap_or_default()
     }
 
     /// The CLI and model the target is on; empty for a draft that leaves them to the host.
@@ -235,7 +253,8 @@ impl Shell {
     /// [`Shell::on`], with what the host would take in the blanks of a draft that leaves them to it.
     pub(crate) fn runs_on(&self, target: &Target) -> (String, String, String) {
         let (mut kind, mut model, mut effort) = self.on(target);
-        let read = self.picker.choices.as_ref().filter(|c| c.0 == target.read_as() && !matches!(target, Target::Agent(_)));
+        let asked = self.asked_key(target);
+        let read = self.picker.choices.as_ref().filter(|c| c.0 == asked && !matches!(target, Target::Agent(_)));
         let Some((_, clis, pick)) = read else { return (kind, model, effort) };
         let mut routed_effort = String::new();
         if kind.is_empty() {

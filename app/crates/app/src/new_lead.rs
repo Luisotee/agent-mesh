@@ -45,7 +45,7 @@ fn taken(input: &Entity<TextareaState>, sent: &str, window: &mut Window, cx: &mu
 }
 
 /// The key of the draft of one more agent of a run.
-fn add_agent_key(run: &str) -> String {
+pub(crate) fn add_agent_key(run: &str) -> String {
     format!("add:{run}")
 }
 

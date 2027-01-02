@@ -149,7 +149,11 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     var options by remember { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
     // What the model changer offers for this role and repo, and what a pick naming no model runs on (the host names it).
-    val clis = rememberModelChoices(runtime, role = when (spec.role) { DraftRole.Lead -> "lead"; DraftRole.Worker -> "worker"; DraftRole.Agent -> "agent" }, repo = spec.repo)
+    // A worker's draft names no repo of its own: it works in its lead's, under its run's mode and pace, which
+    // is what its preview and its start both route under.
+    val runLeadRepo = if (spec.role == DraftRole.Worker) state.agents.values.firstOrNull { it.runId == spec.runId && it.role == dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT }?.repo.orEmpty() else ""
+    val routeRepo = runLeadRepo.ifEmpty { spec.repo }
+    val clis = rememberModelChoices(runtime, role = when (spec.role) { DraftRole.Lead -> "lead"; DraftRole.Worker -> "worker"; DraftRole.Agent -> "agent" }, repo = routeRepo)
     val shownKind = kind.ifEmpty { routedKind.ifEmpty { firstUsable.orEmpty() } }
     val auto = clis?.firstOrNull { it.kind == shownKind }?.default
     var error by remember { mutableStateOf("") }
@@ -169,11 +173,13 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     LaunchedEffect(spec.role, connected) {
         if (spec.role == DraftRole.Worker && connected) hosts = runtime.listHosts().filter { it.name.isNotEmpty() }
     }
-    LaunchedEffect(spec.role, spec.repo, mode, pace, connected) {
+    val runMode = if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.mode.orEmpty() else ""
+    val runPace = if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.pace.orEmpty() else ""
+    LaunchedEffect(spec.role, spec.repo, routeRepo, mode, pace, runMode, runPace, connected) {
         routedKind = ""; routedModel = ""; routedEffort = ""
         if (!connected || spec.role == DraftRole.Agent) return@LaunchedEffect
         try {
-            val r = runtime.awaitApi().routeModel(if (spec.role == DraftRole.Lead) "lead" else "worker", spec.repo, mode, pace)
+            val r = runtime.awaitApi().routeModel(if (spec.role == DraftRole.Lead) "lead" else "worker", routeRepo, if (spec.role == DraftRole.Worker) runMode else mode, if (spec.role == DraftRole.Worker) runPace else pace)
             val pick = r.pick
             if (pick.isNotEmpty()) {
                 val slash = pick.indexOf('/')
@@ -229,8 +235,10 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 // With no model named, a worker starts on the tier the host's automatic pick uses (it has no default model);
                 // a lead or a plain agent takes its chain's or the CLI's own.
                 // With nothing picked, no tier either: the host routes the worker as the preview routed it.
-                val tier = if (spec.role == DraftRole.Worker && model.isBlank() && kind.isNotEmpty()) (clis ?: runtime.awaitApi().listModelChoices(role = "worker", repo = spec.repo).clisList).firstOrNull { it.kind == kind }?.default?.tier.orEmpty() else ""
-                val c = DraftChoice(kind, tier, model.trim(), effort, base.trim(), launch, language, host, account, mode, pace, editedRun)
+                val tier = if (spec.role == DraftRole.Worker && model.isBlank() && kind.isNotEmpty()) (clis ?: runtime.awaitApi().listModelChoices(role = "worker", repo = routeRepo).clisList).firstOrNull { it.kind == kind }?.default?.tier.orEmpty() else ""
+                // A plain agent (a lead switched to one in its launch options) names its CLI: the shown one stands in.
+                val sendKind = if (spec.role == DraftRole.Agent && kind.isEmpty()) shownKind else kind
+                val c = DraftChoice(sendKind, tier, model.trim(), effort, base.trim(), launch, language, host, account, mode, pace, editedRun)
                 // One that failed is forgotten when it is tried again: its empty run goes with it.
                 if (start != null) runtime.endStart(start.id)
                 val place = where.found

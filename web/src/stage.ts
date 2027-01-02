@@ -30,7 +30,10 @@ export function shortName(a: Pick<Agent, 'name' | 'repo'> & { title?: string }):
   if (a.title?.trim()) return a.title.trim()
   const repo = repoName(a.repo)
   let rest = a.name
-  if (repo && rest.toLowerCase().startsWith(repo.toLowerCase() + '-') && rest.length > repo.length + 1) rest = rest.slice(repo.length + 1)
+  // General's agents are named general-* though its folder is setup: strip either prefix there.
+  for (const prefix of repo === 'setup' ? ['general', repo] : [repo]) {
+    if (prefix && rest.toLowerCase().startsWith(prefix.toLowerCase() + '-') && rest.length > prefix.length + 1) { rest = rest.slice(prefix.length + 1); break }
+  }
   const words = rest.replace(/[-_]+/g, ' ').trim()
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : a.name
 }

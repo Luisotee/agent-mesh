@@ -154,7 +154,7 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
   useEffect(() => void (matchMedia('(pointer: fine)').matches && field.current?.focus()), [key, asked]) // lang:ok: CSS media query
   const repo = project?.repo ?? ''
   const rules = useRules(host, repo)
-  const routeRepo = repo || (checked.place && (checked.place.kind === PlaceKind.REPO || checked.place.kind === PlaceKind.FOLDER) ? checked.place.path : '')
+  const routeRepo = repo || project?.folder || (checked.place && (checked.place.kind === PlaceKind.REPO || checked.place.kind === PlaceKind.FOLDER) ? checked.place.path : '')
   const on = useStartOn(host, 'lead', repo, pick, setPick, rules.picked.mode, rules.picked.pace, routeRepo)
   const list = starts((s) => s.by)
   const daemon = useHostState(host, (s) => s.daemon)
