@@ -193,7 +193,9 @@ func wordTx(tx *store.Tx, agentID string, at time.Time) error {
 }
 
 // runWordTx moves a run's `user_wrote_at` to at when the user wrote to its lead, and tells the apps. Writing to
-// anyone else in the run does not move it: the order is by when the user last wrote to the lead.
+// anyone else in the run does not move it: the order is by when the user last wrote to the lead. The word also
+// ends the run's unattended/by-agent state (leadstart.go: the user has written to its lead now, not only once the
+// words are typed or read), so the apps and the rights gates agree on when that changed.
 func runWordTx(tx *store.Tx, agentID string, at time.Time) error {
 	a, err := tx.GetAgent(agentID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -212,14 +214,18 @@ func runWordTx(tx *store.Tx, agentID string, at time.Time) error {
 	if err != nil {
 		return err
 	}
-	if run.UserWroteAt != nil && at.UnixMilli() <= run.UserWroteAt.AsTime().UnixMilli() {
+	advance := run.UserWroteAt == nil || at.UnixMilli() > run.UserWroteAt.AsTime().UnixMilli()
+	if !advance && !run.Unattended && !run.ByAgent {
 		return nil
 	}
-	if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: agentID, Payload: &v1.Event_RunUserWrote{
-		RunUserWrote: &v1.RunUserWrote{At: timestamppb.New(at)}}}); err != nil {
-		return err
+	if advance {
+		if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: agentID, Payload: &v1.Event_RunUserWrote{
+			RunUserWrote: &v1.RunUserWrote{At: timestamppb.New(at)}}}); err != nil {
+			return err
+		}
+		run.UserWroteAt = timestamppb.New(at)
 	}
-	run.UserWroteAt = timestamppb.New(at)
+	run.Unattended, run.ByAgent = false, false
 	return tx.UpdateRun(run)
 }
 
