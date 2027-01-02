@@ -432,7 +432,8 @@ func questionOf(a *v1.Agent) string {
 	return ""
 }
 
-// questionOfAsk is the stored question type a replacement asks: the ask record's, else the agent's role.
+// questionOfAsk is the stored question type a replacement asks: the ask record's as named ("" for a plain ask,
+// which then follows the agent's role), else the agent's role.
 func questionOfAsk(ask *v1.Ask, a *v1.Agent) string {
 	if ask != nil && ask.AskerRole != "" {
 		return ask.AskerRole

@@ -2201,7 +2201,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	}
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind, Account: account, AccountPinned: accountPinned, PinWhy: pinWhy, PinBy: pinBy,
 		Repo: top, Worktree: worktree, Branch: branch, BaseCommit: baseCommit, Model: model, Effort: effort, Tier: tier, Job: spawnJob,
-		Profile: profileField, AskerRole: spawnAskerRole(m, role, tier), AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
+		Profile: profileField, AskerRole: spawnAskerRole(m, role, tierForPick), AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
 		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, Connectors: services, LaunchArgs: launchArgs, ReviewBy: m.Reviews, ReviewRisk: strings.TrimSpace(m.Risk), Security: m.Security && securityForcedBy(actor),
@@ -2376,7 +2376,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		job, question := "worker", ""
 		switch role {
 		case v1.AgentRole_AGENT_ROLE_ASKER:
-			job, question = orDefault(m.AskerRole, "asker"), ""
+			job, question = askerRoleAt(m.AskerRole, tierForPick), ""
 		case v1.AgentRole_AGENT_ROLE_REVIEWER:
 			job = "reviewer"
 		case v1.AgentRole_AGENT_ROLE_RESEARCHER:

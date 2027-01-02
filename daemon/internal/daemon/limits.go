@@ -1943,11 +1943,17 @@ func (d *Daemon) nextOnChainSkip(r store.Reader, a *v1.Agent, model, effort stri
 }
 
 // limitLevelFloor is the level an asker or researcher must not move below on a limit move, when a fresh
-// ask can still replace it. Pinned tiers/roles and profile chains are not filtered (the caller names them).
+// ask can still replace it. A caller-named model, a profile chain, or a pinned `tiers.<kind>.<tier>.model`
+// chain is not filtered (the caller names them).
 func (d *Daemon) limitLevelFloor(r store.Reader, a *v1.Agent) (routing.Level, bool) {
 	if (a.Role != v1.AgentRole_AGENT_ROLE_ASKER && a.Role != v1.AgentRole_AGENT_ROLE_RESEARCHER) ||
 		isCourier(a) || a.RemoteId != "" || a.Profile != "" || a.ExecProfile != "" || namedByCaller(a) {
 		return 0, false
+	}
+	if tier := phaseRoute(a); tier != "" && !strings.HasPrefix(tier, "@") {
+		if models, err := d.settingStrings(r, "tiers."+a.Kind+"."+tier+".model"); err == nil && len(models) > 0 {
+			return 0, false // a pinned tiers chain: the user's own list, not filtered
+		}
 	}
 	if rep, err := lastReport(r, a); err != nil || rep != nil {
 		return 0, false // answered (a follow-up), or unreadable: move as today

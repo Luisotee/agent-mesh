@@ -169,7 +169,9 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 	case "asker", "understand", "researcher", "judge_classify", "judge_rubric", "judge_ui", "judge_app": // a judge is an asker role
 		tier := strings.TrimSpace(m.Tier)
 		role := job
-		if m.Question != "" {
+		if m.Question != "" || job == "asker" {
+			// A plain `asker` preview follows the same rule as an ask: a tier above `light` is understand,
+			// an explicit `lookup` stays a lookup. An explicitly named role job keeps its role.
 			role = askerRoleAt(m.Question, tier)
 		}
 		catKind := roleCatalogKind(role)

@@ -619,9 +619,10 @@ func askerRole(question string) string {
 // askerRoleAt is the role a question type picks at a tier (a profile counts by its base tier): a judge or
 // courier keeps its own kind, an explicit `lookup` stays a lookup at any tier, `understand` and `critique`
 // rank as understand, and a tier above `light` on a plain ask means the ask is hard, not a lookup.
-// No tier, or `light`, stays a lookup.
+// No tier, or `light`, stays a lookup. A stored role (`asker`) is already decided, so it stays a lookup:
+// deriving twice from a normalized role would upgrade a plain lookup at a tier above `light`.
 func askerRoleAt(question, tier string) string {
-	if question == "lookup" {
+	if question == "lookup" || question == "asker" {
 		return "asker"
 	}
 	if question == "understand" || question == courierRole || settings.IsJudgeKind(question) {

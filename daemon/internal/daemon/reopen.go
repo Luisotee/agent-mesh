@@ -3364,8 +3364,9 @@ func agentJobKind(a *v1.Agent, job string) routing.Kind {
 }
 
 // switchJob is the `models.efforts` job an agent runs after a switch to tier: a build moves to trivial on the
-// light tier and back on any other; an asker re-ranks on the new tier (a lookup at strong is understand), and
-// a plan, UI work or a review keeps its job.
+// light tier and back on any other; an asker's stored role is already decided at its spawn (a plain ask at a
+// tier above `light` was stored as understand, an explicit lookup as asker), so a switch does not re-derive it.
+// A plan, UI work or a review keeps its job.
 func switchJob(a *v1.Agent, tier string) string {
 	if a.Role == v1.AgentRole_AGENT_ROLE_ASKER {
 		a.AskerRole = askerRoleAt(a.AskerRole, tier)

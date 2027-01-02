@@ -412,7 +412,9 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: meta, Repo: top, Slug: slug,
 		Role: agentRole, Kind: kind, Model: model, Effort: effort, Tier: m.Tier, Profile: m.Profile,
-		AskerRole: roleForPick, Job: spawnJob,
+		// The raw question type, not roleForPick: the spawn derives the role once from question + tier,
+		// so an explicit `lookup` at a tier above `light` stays a lookup there too.
+		AskerRole: m.Question, Job: spawnJob,
 		Task: taskPrefix + "\n\n" + body, Mcp: mcpNames, About: about}))
 	if err != nil {
 		return nil, err
@@ -468,12 +470,10 @@ func (d *Daemon) storeQuestion(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if research || ag.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 		kind = v1.AskKind_ASK_KIND_RESEARCH
 	}
-	askerRoleStored := m.Question
-	if askerRoleStored == "" {
-		askerRoleStored = "lookup"
-	}
+	// Keep the question type as named ("" for a plain ask): a plain ask at a tier above `light` runs as
+	// understand, so recording it as `lookup` would make a limit replacement restart it as a lookup.
 	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
-		Kind: kind, Status: v1.AskStatus_ASK_STATUS_FINISHED, Repo: ag.Repo, Body: body, AskerRole: askerRoleStored,
+		Kind: kind, Status: v1.AskStatus_ASK_STATUS_FINISHED, Repo: ag.Repo, Body: body, AskerRole: m.Question,
 		CreatedAt: timestamppb.New(now), FinishedAt: timestamppb.New(now),
 		Members: []*v1.AskMember{{AgentId: ag.Id, Name: ag.Name, Kind: ag.Kind, How: how, Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING,
 			Line: "asked alone: its `done` comes to you directly", Model: ag.Model, Tier: ag.Tier, Effort: ag.Effort}}}
