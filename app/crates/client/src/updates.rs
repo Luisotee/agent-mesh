@@ -340,29 +340,33 @@ fn install_app_bundle(dmg: &Path, bundle: &Path) -> std::io::Result<()> {
         .arg(dmg)
         .status()
         .is_ok_and(|s| s.success());
-    let fail = |e: std::io::Error| {
-        let _ = Command::new("/usr/bin/hdiutil").arg("detach").arg(&mount).status();
-        e
+    let detach = |mount: &Path| {
+        let _ = Command::new("/usr/bin/hdiutil").arg("detach").arg(mount).status();
     };
     if !mounted {
-        return Err(fail(std::io::Error::other(t!("the update image could not be opened"))));
+        detach(&mount);
+        return Err(std::io::Error::other(t!("the update image could not be opened")));
     }
-    let new_app = std::fs::read_dir(&mount)
-        .map_err(|e| fail(e))?
-        .flatten()
-        .map(|e| e.path())
-        .find(|p| p.extension().is_some_and(|x| x == "app"))
-        .ok_or_else(|| fail(std::io::Error::other(t!("the update image holds no app"))))?;
+    let found = std::fs::read_dir(&mount).map(|rd| rd.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "app")));
+    let new_app = match found {
+        Ok(Some(app)) => app,
+        Ok(None) => {
+            detach(&mount);
+            return Err(std::io::Error::other(t!("the update image holds no app")));
+        }
+        Err(e) => {
+            detach(&mount);
+            return Err(e);
+        }
+    };
     let staged = bundle.with_extension("new.app");
     let _ = std::fs::remove_dir_all(&staged);
     if !Command::new("/usr/bin/ditto").arg(&new_app).arg(&staged).status().is_ok_and(|s| s.success()) {
         let _ = std::fs::remove_dir_all(&staged);
-        return Err(fail(std::io::Error::other(t!("the update could not be copied into place"))));
+        detach(&mount);
+        return Err(std::io::Error::other(t!("the update could not be copied into place")));
     }
-    if let Err(e) = fail(Ok(())) {
-        let _ = std::fs::remove_dir_all(&staged);
-        return Err(e);
-    }
+    detach(&mount);
     let old = bundle.with_extension("old.app");
     let _ = std::fs::remove_dir_all(&old);
     std::fs::rename(bundle, &old)?;
