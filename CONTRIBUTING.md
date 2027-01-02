@@ -55,4 +55,4 @@ Every change gets a review before it merges. In this repo the maintainer runs tw
 
 ## Releases
 
-`scripts/release.sh` builds the daemon archives locally, writes `SHA256SUMS` and signs it; `scripts/install-release.sh` verifies and installs one without Go. The full runbook, the pinned-key rule and the desktop/Android commands are in [`docs/releases.md`](docs/releases.md). Publishing (tags, GitHub Releases) is the maintainer's, not a PR's.
+`scripts/release.sh --github` has GitHub's hosted runners build every file of a release from the release commit (`.github/workflows/release-build.yml`), then fetches and checks them, writes `SHA256SUMS` and signs it here; a bare local build and `--remote <host>` (the build server) are the fallbacks. `scripts/install-release.sh` verifies and installs one without Go. The full runbook, the pinned-key rule and the desktop/Android commands are in [`docs/releases.md`](docs/releases.md). Publishing (tags, GitHub Releases) is the maintainer's, not a PR's.

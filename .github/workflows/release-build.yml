@@ -1,0 +1,219 @@
+# Builds every file of a release on GitHub's hosted runners, by hand only (workflow_dispatch):
+# never on a pull request, a push or a tag from outside, and zero secrets (public runners, public
+# logs; nothing is signed here: scripts/release.sh --github on the maintainer's machine fetches
+# the artifacts, checks them against the release commit, signs and publishes). Each job calls a
+# script of this repo and holds no logic of its own; the two actions used are pinned by SHA.
+# No cache is restored in any job: what is signed afterwards is compiled from this commit's
+# sources (a restored Cargo target dir or Go build cache could reuse another run's output by
+# fingerprint). The seven jobs run in parallel; the slowest sets the wait.
+name: release-build
+# The run name carries the inputs, so release.sh --github can tell a run for this version and
+# these parts from another run dispatched at the same commit (an rc test, a parts=macos run).
+run-name: release-build (${{ inputs.parts }}, ${{ inputs.version }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: "Which jobs to run: all but the Macs, macos (the two .dmgs a --remote or local release still takes from here), or daemon alone"
+        type: choice
+        options: [all, macos, daemon]
+        default: all
+        required: true
+      version:
+        description: "The release version, as scripts/release.sh --version takes it (v1.2.3)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# One run at a time per parts+version on a ref, and a run in progress is never cancelled by a
+# later dispatch (a parts=macos run must not kill a running all run on the release branch).
+concurrency:
+  group: release-build-${{ github.ref }}-${{ inputs.parts }}-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  daemon:
+    name: daemon
+    if: inputs.parts == 'all' || inputs.parts == 'daemon'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The build host's toolchain for this part (Go from go.mod, Node, pinned pnpm)
+        run: scripts/setup-build-host.sh daemon
+      - name: Build the six daemon archives (no key, no SHA256SUMS)
+        env:
+          # Through the environment, never pasted into the shell: a dispatch input is not trusted.
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: scripts/release.sh --version "$RELEASE_VERSION" --out "$RUNNER_TEMP/out" --stage --part daemon
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-daemon
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  linux-x86_64:
+    name: linux-x86_64
+    if: inputs.parts == 'all'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The build host's toolchain for this part (pinned Rust, the Debian 12 sysroot and tools)
+        run: scripts/setup-build-host.sh linux-x86_64
+      - name: Build the Linux x86-64 desktop files (linked against the pinned Debian 12 sysroot, not this runner's libraries)
+        env:
+          # Through the environment, never pasted into the shell: a dispatch input is not trusted.
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: scripts/release.sh --version "$RELEASE_VERSION" --out "$RUNNER_TEMP/out" --stage --apps --part linux-x86_64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux-x86_64
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  linux-aarch64:
+    name: linux-aarch64
+    if: inputs.parts == 'all'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The build host's toolchain for this part (pinned Rust, the Debian 12 sysroot and tools)
+        run: scripts/setup-build-host.sh linux-aarch64
+      - name: Build the Linux arm64 desktop files (cross-built against the pinned Debian 12 sysroot)
+        env:
+          # Through the environment, never pasted into the shell: a dispatch input is not trusted.
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: scripts/release.sh --version "$RELEASE_VERSION" --out "$RUNNER_TEMP/out" --stage --apps --part linux-aarch64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux-aarch64
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  windows:
+    name: windows
+    # One job for x64 and arm64: the one installer holds both.
+    if: inputs.parts == 'all'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The build host's toolchain for this part (pinned Rust, llvm-mingw, Zig, makensis)
+        run: scripts/setup-build-host.sh windows
+      - name: Build the Windows desktop files (the web client for the daemon inside comes from the pinned pnpm)
+        env:
+          # Through the environment, never pasted into the shell: a dispatch input is not trusted.
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: scripts/release.sh --version "$RELEASE_VERSION" --out "$RUNNER_TEMP/out" --stage --apps --part windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  android:
+    name: android
+    if: inputs.parts == 'all'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The build host's toolchain for this part (JDK 21, Android SDK, Gradle; x86-64, so no box64)
+        run: scripts/setup-build-host.sh android
+      - name: Build the Android APK and bundle, unsigned (signed on the maintainer's machine afterwards)
+        env:
+          # Through the environment, never pasted into the shell: a dispatch input is not trusted.
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: scripts/release.sh --version "$RELEASE_VERSION" --out "$RUNNER_TEMP/out" --stage --apps --part android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-android
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  macos-arm64:
+    name: macos-arm64
+    if: inputs.parts == 'all' || inputs.parts == 'macos'
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache: false
+      - name: Build, pack and photograph the macOS app (pinned Rust and Zig; no cache)
+        run: bash app/packaging/macos/build.sh "$RUNNER_TEMP/out" "$RUNNER_TEMP/picture"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos-arm64
+          path: ${{ runner.temp }}/out/agent-mesh-*-mac-arm64.dmg
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos-picture-arm64
+          path: ${{ runner.temp }}/picture/*
+          if-no-files-found: warn
+          retention-days: 7
+          overwrite: true
+
+  macos-x64:
+    name: macos-x64
+    if: inputs.parts == 'all' || inputs.parts == 'macos'
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache: false
+      - name: Build, pack and photograph the macOS app (pinned Rust and Zig; no cache)
+        run: bash app/packaging/macos/build.sh "$RUNNER_TEMP/out" "$RUNNER_TEMP/picture"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos-x64
+          path: ${{ runner.temp }}/out/agent-mesh-*-mac-x64.dmg
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos-picture-x64
+          path: ${{ runner.temp }}/picture/*
+          if-no-files-found: warn
+          retention-days: 7
+          overwrite: true

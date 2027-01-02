@@ -8,7 +8,7 @@ The app is under the maintainer's live developer account (developer name `TourLo
 
 ## What goes up
 
-`scripts/release.sh --apps` builds both Android artifacts with the release keystore ([`releases.md`](releases.md), "What a build does"):
+`scripts/release.sh --github --apps` builds both Android artifacts unsigned on GitHub's runners and signs them here with the release keystore (stored secret, `release-sign.sh android`, as a `--remote` build always did; a local `--apps` build signs as it builds) ([`releases.md`](releases.md), "Build on GitHub's runners"):
 
 - `agent-mesh_<version>_android.apk`: the GitHub Releases APK, signed with the app signing key; users install it over an older one.
 - `agent-mesh_<version>_android.aab`: the upload for Play, signed with the same keystore. Its signer is checked with `keytool -printcert -jarfile` (the AAB is not readable by `apksigner`).

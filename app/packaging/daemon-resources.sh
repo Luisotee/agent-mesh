@@ -20,9 +20,9 @@ for pair in x64:amd64 arm64:arm64; do
   rm -rf "$dir"
   mkdir -p "$dir/bin"
   echo "building the daemon for windows/$goarch into $dir..."
-  (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=windows GOARCH="$goarch" "$go_bin" build -trimpath -tags "$tags" \
+  (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=windows GOARCH="$goarch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
     -ldflags "$ldflags -H windowsgui" -o "$dir/bin/" ./cmd/meshd ./cmd/mesh-term \
-    && env CGO_ENABLED=0 GOOS=windows GOARCH="$goarch" "$go_bin" build -trimpath -tags "$tags" \
+    && env CGO_ENABLED=0 GOOS=windows GOARCH="$goarch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
     -ldflags "$ldflags" -o "$dir/bin/" ./cmd/mesh)
   cp -R "$repo/daemon/share" "$dir/share"
   cp -R "$web" "$dir/web"

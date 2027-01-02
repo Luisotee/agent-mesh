@@ -28,7 +28,7 @@ Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-
 
 ## Packaging
 
-`packaging/tools.sh` fetches the pinned tools, `packaging/build.sh` builds one system's program, `scripts/package.sh` packs it (`packaging/linux`, `packaging/windows`). File names, the package name and the ids are the Electron app's, whose updater installs this app: don't change one, and keep the `latest*.yml` files (`docs/releases.md`, "From the Electron app"). `updates.rs` names the files too.
+`packaging/tools.sh` fetches the pinned tools, `packaging/build.sh` builds one system's program, `scripts/package.sh` packs it (`packaging/linux`, `packaging/windows`), and `packaging/macos/build.sh` builds and packs the macOS app on a Mac (the release workflow's Mac jobs; `packaging/macos/package.sh` packs the `.dmg`). File names, the package name and the ids are the Electron app's, whose updater installs this app: don't change one, and keep the `latest*.yml` files (`docs/releases.md`, "From the Electron app"). `updates.rs` names the files too.
 
 ## Conventions
 
