@@ -159,8 +159,8 @@ func (d *Daemon) fireEventWait(ctx context.Context, a *v1.Agent, w *v1.Message, 
 		}
 	}
 	_, err := d.SendMessage(auth.WithActor(ctx, meshActor), connect.NewRequest(&v1.SendMessageRequest{
-		Meta: &v1.RequestMeta{MutationId: mid}, To: a.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK,
-		Body: "Direct task (no plan)\n\n" + body}))
+		Meta: &v1.RequestMeta{MutationId: mid}, To: a.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK, Direct: true,
+		Body: body}))
 	return err
 }
 

@@ -132,7 +132,8 @@ func (d *Daemon) connectorCaller(ctx context.Context, r store.Reader) (connCalle
 		return connCaller{}, denied("this agent may not use the user's connected services: a root, worker or researcher of the user's own runs may (on a free model when `models.training` is `accept_all`; askers and reviewers never)")
 	}
 	_, lead := d.spokenLeadR(r, a)
-	return connCaller{name: me.Name, agent: me, readOnly: me.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER || me.DenyEdits,
+	_, _, deny := target(me) // a pending reopen's list counts: `mesh plan` locks the services at once, before its turn ends
+	return connCaller{name: me.Name, agent: me, readOnly: me.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER || deny,
 		lead: lead}, nil
 }
 

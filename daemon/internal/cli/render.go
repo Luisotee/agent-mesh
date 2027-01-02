@@ -66,6 +66,8 @@ var renderers = map[string]struct {
 	"permissions":          {func() proto.Message { return &v1.ListPermissionsResponse{} }, renderPermissions},
 	"permission":           {func() proto.Message { return &v1.DecidePermissionResponse{} }, renderPermission},
 	"check":                {func() proto.Message { return &v1.CheckAgentResponse{} }, renderCheck},
+	"spawn":                {func() proto.Message { return &v1.SpawnAgentResponse{} }, renderSpawn},
+	"plan":                 {func() proto.Message { return &v1.EnterPlanResponse{} }, renderEnterPlan},
 	"switch":               {func() proto.Message { return &v1.SwitchAgentResponse{} }, renderSwitch},
 	"hand-over":            {func() proto.Message { return &v1.HandOverRunResponse{} }, renderHandOver},
 	"pair":                 {func() proto.Message { return &v1.CreatePairingResponse{} }, renderPair},
@@ -1163,6 +1165,68 @@ func renderPairBrowser(m proto.Message, w io.Writer) {
 	}
 	if p.ExpiresAt != nil {
 		fmt.Fprintf(w, "expires: %s\n", p.ExpiresAt.AsTime().UTC().Format("2006-01-02T15:04:05Z"))
+	}
+}
+
+// renderSpawn prints where a spawn landed: the agent, its model, job and phase at a glance (a planned start
+// says its edits are blocked), the mode and pace it picked under, and anything the daemon noted. `--format
+// json` prints the whole response.
+func renderSpawn(m proto.Message, w io.Writer) {
+	r := m.(*v1.SpawnAgentResponse)
+	a := r.Agent
+	if a == nil {
+		if r.HeldTask != "" {
+			fmt.Fprintf(w, "held (task %s): no agent started yet\n", r.HeldTask)
+		} else {
+			fmt.Fprintln(w, "no agent started")
+		}
+		if r.Note != "" {
+			fmt.Fprintln(w, r.Note)
+		}
+		return
+	}
+	phase := "direct"
+	if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
+		phase = "planning (edits blocked)"
+	} else if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
+		phase = "executing an approved plan"
+	}
+	fmt.Fprintf(w, "%s (%s/%s at %s effort)\n", a.Name, a.Kind, dash(a.Model), dash(a.Effort))
+	fmt.Fprintf(w, "  job %s, phase %s\n", dash(a.Job), phase)
+	if r.Mode != "" {
+		fmt.Fprintf(w, "  mode %s (%s), pace %s (%s)\n", r.Mode, r.ModeSource, dash(r.Pace), dash(r.PaceSource))
+	}
+	if r.Capacity != "" {
+		fmt.Fprintf(w, "  %s\n", r.Capacity)
+	}
+	if r.DefaultKind != "" {
+		fmt.Fprintln(w, defaultLine(r.DefaultKind, r.DefaultModel, r.DefaultEffort, r.DefaultReason))
+	}
+	if r.Lease != "" {
+		fmt.Fprintln(w, "lease: "+r.Lease)
+	}
+	if r.Note != "" {
+		fmt.Fprintln(w, "note: "+r.Note)
+	}
+}
+
+// renderEnterPlan prints the agent now planning and where. `--format json` prints the whole response.
+func renderEnterPlan(m proto.Message, w io.Writer) {
+	r := m.(*v1.EnterPlanResponse)
+	a := r.Agent
+	if a == nil {
+		if r.Note != "" {
+			fmt.Fprintln(w, r.Note)
+		}
+		return
+	}
+	model, effort := a.Model, a.Effort
+	if r.Reopen != nil {
+		model, effort = r.Reopen.Model, r.Reopen.Effort
+	}
+	fmt.Fprintf(w, "%s is planning on %s/%s at %s effort (edits blocked)\n", a.Name, a.Kind, dash(model), dash(effort))
+	if r.Note != "" {
+		fmt.Fprintln(w, r.Note)
 	}
 }
 

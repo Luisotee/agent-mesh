@@ -253,14 +253,14 @@ func workerPhase(a *v1.Agent, report *v1.Message, task string) string {
 	switch {
 	case adapter.ReadOnly(a.Role) || isReadOnlyTask(task):
 		return "read-only: change nothing, report one `done`"
-	case isDirectTask(task):
-		return "direct task (no planned step): WORKER.md steps 2–3, 7–10" + mayEdit(a)
 	case a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING:
 		return "planning (WORKER.md steps 3–5): change nothing until approved"
 	case a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING:
 		return "executing your approved plan (WORKER.md steps 7–10)" + mayEdit(a)
 	}
-	return "working: finish, then `done` (stuck: `question`)"
+	// No phase: a direct task (spawned, sent or resumed `--direct`, or the user's own direct start). No task
+	// text is read to say so.
+	return "direct task (no planned step): WORKER.md steps 2–3, 7–10" + mayEdit(a)
 }
 
 // mayEdit says, to a worker whose phase lets it change things, that this session may: a model that planned under the

@@ -135,10 +135,21 @@ func (d *Daemon) replayOutboxRow(ctx context.Context, h *v1.Host, o store.Outbox
 	if o.Mid != "" {
 		mid = o.Mid
 	}
-	res, err := c.Mesh.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{
-		To: o.TargetID, Type: v1.MessageType(o.Type), Body: o.Body, Until: o.Until, Re: re, About: o.About,
-		Plan: o.Plan, Tier: o.Tier, Effort: o.Effort, Meta: &v1.RequestMeta{MutationId: mid},
-	}))
+	send := func(direct bool) (*connect.Response[v1.SendMessageResponse], error) {
+		return c.Mesh.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{
+			To: o.TargetID, Type: v1.MessageType(o.Type), Body: o.Body, Until: o.Until, Re: re, About: o.About,
+			Plan: o.Plan, Direct: direct,
+			Tier: o.Tier, Effort: o.Effort, Meta: &v1.RequestMeta{MutationId: mid},
+		}))
+	}
+	// The stored flag first: a task queued as an addition to a remote planner's plan queues with neither
+	// flag and must arrive that way. A row from before `--direct` was stored carries neither either, and
+	// the far host refuses it naming the flag: only then is it sent again, direct.
+	res, err := send(o.Direct)
+	if err != nil && !o.Direct && !o.Plan && o.Type == int32(v1.MessageType_MESSAGE_TYPE_TASK) &&
+		strings.Contains(err.Error(), "add --plan or --direct") {
+		res, err = send(true)
+	}
 	if err != nil {
 		if undeliverable(err) {
 			d.dropOutbox(ctx, h, o.ID, err.Error())
@@ -418,7 +429,8 @@ func (d *Daemon) queueRemote(ctx context.Context, actor *v1.Actor, h *v1.Host, t
 		out.Message = local
 		if err := t.PutOutbox(&store.OutboxRow{ID: local.Id, RunID: to.RunId, HostID: h.Id, Kind: "mirror",
 			TargetID: to.RemoteId, Type: int32(m.Type), Body: m.Body, Until: m.Until, About: m.About, Plan: m.Plan,
-			Tier: m.Tier, Effort: m.Effort, Re: m.Re, Mid: m.Meta.GetMutationId(), CreatedAt: now}); err != nil {
+			Direct: (m.Direct || m.Type == v1.MessageType_MESSAGE_TYPE_TASK && !IsAgent(actor.Class)) && !m.Plan,
+			Tier:   m.Tier, Effort: m.Effort, Re: m.Re, Mid: m.Meta.GetMutationId(), CreatedAt: now}); err != nil {
 			return err
 		}
 		_, err = t.AppendEvent(&v1.Event{RunId: to.RunId, AgentId: to.Id,

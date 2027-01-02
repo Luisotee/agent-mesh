@@ -697,4 +697,16 @@ public interface SpawnAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getPromptBytes();
+
+  /**
+   * <pre>
+   * The task runs directly, with no plan phase (the opposite of `plan`; the two together are refused). An agent
+   * lead starting a worker must give one of the two (`--plan` or `--direct`): neither is refused, so a simple job
+   * is never planned on a planner's model by default. A device's spawn needs neither: no `plan` is a direct start.
+   * </pre>
+   *
+   * <code>bool direct = 34 [json_name = "direct"];</code>
+   * @return The direct.
+   */
+  boolean getDirect();
 }

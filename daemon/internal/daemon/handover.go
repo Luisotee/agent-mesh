@@ -93,7 +93,7 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 		return nil, err
 	}
 	parentID := executorParent(r, planner)
-	task := fmt.Sprintf("Direct task (no plan): execute the approved plan in `%s`. Follow its steps in order; a step you "+
+	task := fmt.Sprintf("Execute the approved plan in `%s`. Follow its steps in order; a step you "+
 		"can't carry out as written: `mesh send planner --type question --body …` (your planner wrote the plan and "+
 		"answers; it can't edit). Report to your parent as usual.", path)
 	if body := lastTaskBody(r, planner); strings.TrimSpace(body) != "" {
@@ -104,7 +104,7 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	}
 	work := d.workOf(ctx, r, planner, m.Ui)
 	exec, err := d.spawnSuccessor(withWork(ctx, work), planner, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: m.Kind, Tier: m.Tier,
-		Model: m.Model, Effort: m.Effort, Base: planner.BaseCommit, Task: task, Why: m.Why, Reviews: m.Reviews, Risk: risk,
+		Model: m.Model, Effort: m.Effort, Base: planner.BaseCommit, Task: task, Direct: true, Why: m.Why, Reviews: m.Reviews, Risk: risk,
 		Security: m.Security || planner.Security}, false)
 	if err != nil {
 		return nil, err
@@ -459,7 +459,7 @@ func executorParent(r store.Reader, pred *v1.Agent) string {
 }
 
 // successorCtxKey marks a successor's spawn (an executor, a takeover): its task carries its own phase (`plan`, or
-// none), so an unmarked task is never taken as planned (impliedPlan).
+// `direct`), so the `--plan`/`--direct` a lead owes is not asked of it.
 type successorCtxKey struct{}
 
 // spawnCheckCtxKey marks a spawn that is only checked: SpawnAgent runs every refusal it has and returns, with no agent,
@@ -789,11 +789,11 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 		return nil, err
 	}
 	parentID := executorParent(r, pred)
-	task := d.takeoverTask(r, pred, fmt.Sprintf("Direct task (no plan): you take over from %s (%s/%s), which has been switched "+
+	task := d.takeoverTask(r, pred, fmt.Sprintf("You take over from %s (%s/%s), which has been switched "+
 		"mid-conversation to another CLI (%s) and retired. Start from its committed work at %s; its transcript and messages "+
 		"stay readable in this run. Report to your parent as usual.", pred.Name, pred.Kind, orDefaultModel(pred.Model), target, head))
 	exec, err := d.spawnSuccessor(withCapReplacing(ctx, pred.Id), pred, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: target, Tier: m.Tier,
-		Model: m.Model, Effort: m.Effort, Base: head, Task: task, Why: m.Why, Reviews: pred.ReviewBy, Risk: pred.ReviewRisk,
+		Model: m.Model, Effort: m.Effort, Base: head, Task: task, Direct: true, Why: m.Why, Reviews: pred.ReviewBy, Risk: pred.ReviewRisk,
 		Security: pred.Security}, true)
 	if err != nil {
 		return nil, err

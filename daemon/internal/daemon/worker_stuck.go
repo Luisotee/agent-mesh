@@ -1286,11 +1286,8 @@ func (d *Daemon) stoppedSuccessor(ctx context.Context, a *v1.Agent, pick stuckPi
 	}
 	parentID := executorParent(r, a)
 	planning := a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING
-	prefix := "Direct task (no plan): "
 	tier := a.Tier
-	if planning {
-		prefix = ""
-	} else if a.ExecTier != "" {
+	if !planning && a.ExecTier != "" {
 		tier = a.ExecTier
 	}
 	if tier == "" {
@@ -1299,9 +1296,9 @@ func (d *Daemon) stoppedSuccessor(ctx context.Context, a *v1.Agent, pick stuckPi
 	if mv.tier != "" {
 		tier = mv.tier
 	}
-	intro := fmt.Sprintf("%syou take over from %s (%s/%s), which meshd stopped because it was %s. Start from its "+
+	intro := fmt.Sprintf("You take over from %s (%s/%s), which meshd stopped because it was %s. Start from its "+
 		"committed work at %s on its branch %s (the last commit may be its unfinished work; a PR it opened is on that branch); "+
-		"its transcript and messages stay readable in this run. Report to your parent as usual.\n\n%s", prefix, a.Name, a.Kind,
+		"its transcript and messages stay readable in this run. Report to your parent as usual.\n\n%s", a.Name, a.Kind,
 		orDefaultModel(a.Model), mv.what, head, a.Branch, mv.report)
 	if note := untrackedNote(a.Worktree, untracked); note != "" {
 		intro += "\n\n" + strings.TrimSpace(note) + " Copy over what the work needs, never a secret."
@@ -1318,7 +1315,7 @@ func (d *Daemon) stoppedSuccessor(ctx context.Context, a *v1.Agent, pick stuckPi
 	req := &v1.SpawnAgentRequest{Meta: &v1.RequestMeta{MutationId: mv.key + ":" + a.Id + ":" + ids.New("s", 8)},
 		Slug: slug, Kind: pick.kind, Tier: tier, Model: pick.model, Effort: pick.effort, Base: head,
 		Task: d.takeoverTask(r, a, intro), Why: mv.why, Reviews: a.ReviewBy, Risk: a.ReviewRisk,
-		Security: a.Security, Plan: planning,
+		Security: a.Security, Plan: planning, Direct: !planning,
 		About: "takes over " + a.Name + "'s work"} // used when the predecessor has none
 	if planning {
 		req.ExecTier = a.ExecTier

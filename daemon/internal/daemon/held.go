@@ -205,7 +205,7 @@ func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessa
 			}
 		}
 		h := &v1.HeldTask{Id: ids.New("h", 10), RunId: to.RunId, After: strings.Join(afterIDs, ","), To: to.Id, Body: m.Body,
-			About: capAbout(m.About), Plan: m.Plan, Tier: m.Tier, Effort: m.Effort, From: t.Actor, CreatedAt: tsOf(t.Now())}
+			About: capAbout(m.About), Plan: m.Plan, Direct: m.Direct, Tier: m.Tier, Effort: m.Effort, From: t.Actor, CreatedAt: tsOf(t.Now())}
 		if err := t.PutHeldTask(h); err != nil {
 			return err
 		}
@@ -371,9 +371,21 @@ func (d *Daemon) settleHeld(ctx context.Context, r store.Reader, id string) {
 		}
 		sctx = context.WithValue(sctx, asLeadCtxKey{}, as) // asked again in the write
 	}
+	// A held task sent with neither flag survives only as an addition to a planner's plan, or from before
+	// `--direct` was stored: replay it direct only when its agent owes no plan now, or the far side would
+	// refuse it as direct and the held task would be dropped instead of added to the plan.
+	direct := h.Direct
+	if !h.Plan && !direct {
+		direct = true
+		if to, gerr := r.GetAgent(h.To); gerr == nil && to != nil {
+			if owes, _ := plannerOwesItsPlan(r, to); owes {
+				direct = false
+			}
+		}
+	}
 	res, err := d.SendMessage(sctx, connect.NewRequest(&v1.SendMessageRequest{
 		Meta: &v1.RequestMeta{MutationId: "held:" + h.Id}, To: h.To, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: h.Body,
-		About: h.About, Plan: h.Plan, Tier: h.Tier, Effort: h.Effort}))
+		About: h.About, Plan: h.Plan, Direct: direct, Tier: h.Tier, Effort: h.Effort}))
 	if err == nil && res.Msg.ResumeError != "" {
 		// Stored for the agent's next resume, but it stayed stopped: the lead has to know.
 		d.endHeld(ctx, h, "the agent could not be resumed ("+clip(res.Msg.ResumeError, 300)+"); the task waits in its inbox for a resume (`mesh resume`)", true)
@@ -788,6 +800,11 @@ func (d *Daemon) settleHeldSpawn(ctx context.Context, r store.Reader, h *v1.Held
 		return
 	}
 	req.RunId = h.RunId
+	if !req.Plan && !req.Direct && (req.Role == v1.AgentRole_AGENT_ROLE_WORKER || req.Role == v1.AgentRole_AGENT_ROLE_UNSPECIFIED) {
+		// Held before `--plan`/`--direct` existed: a spawn then carried neither (its phase was implied, and
+		// an implied plan is already stored as `plan`), so a missing pair here means it ran direct.
+		req.Direct = true
+	}
 	sctx := context.WithValue(auth.WithActor(ctx, h.From), spawnHoldCheckCtxKey{}, true)
 	if h.From.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT {
 		as := asLead{run: h.RunId, lead: h.From.GetId(), live: true}

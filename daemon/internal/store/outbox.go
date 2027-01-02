@@ -17,6 +17,7 @@ type OutboxRow struct {
 	Until     string
 	About     string
 	Plan      bool
+	Direct    bool
 	Tier      string
 	Effort    string
 	Re        string // the local id of the message it answers; empty for none
@@ -32,14 +33,18 @@ func (t *Tx) PutOutbox(o *OutboxRow) error {
 	if o.Plan {
 		plan = 1
 	}
+	direct := 0
+	if o.Direct {
+		direct = 1
+	}
 	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO remote_outbox (id, run_id, host_id, kind, target_id, type, body,
-		until, about, plan, tier, effort, re, mid, created_at, attempts, last_error)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		until, about, plan, direct, tier, effort, re, mid, created_at, attempts, last_error)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET run_id = excluded.run_id, host_id = excluded.host_id, kind = excluded.kind,
 			target_id = excluded.target_id, type = excluded.type, body = excluded.body, until = excluded.until,
-			about = excluded.about, plan = excluded.plan, tier = excluded.tier, effort = excluded.effort,
+			about = excluded.about, plan = excluded.plan, direct = excluded.direct, tier = excluded.tier, effort = excluded.effort,
 			re = excluded.re, mid = excluded.mid, attempts = excluded.attempts, last_error = excluded.last_error`,
-		o.ID, o.RunID, o.HostID, o.Kind, o.TargetID, o.Type, o.Body, o.Until, o.About, plan, o.Tier, o.Effort, o.Re,
+		o.ID, o.RunID, o.HostID, o.Kind, o.TargetID, o.Type, o.Body, o.Until, o.About, plan, direct, o.Tier, o.Effort, o.Re,
 		o.Mid, nanos(o.CreatedAt), o.Attempts, o.LastError)
 	return err
 }
@@ -54,12 +59,12 @@ func scanOutbox(r Reader, q string, args []any) ([]OutboxRow, error) {
 	for rows.Next() {
 		var o OutboxRow
 		var created int64
-		var plan int
+		var plan, direct int
 		if err := rows.Scan(&o.ID, &o.RunID, &o.HostID, &o.Kind, &o.TargetID, &o.Type, &o.Body, &o.Until,
-			&o.About, &plan, &o.Tier, &o.Effort, &o.Re, &o.Mid, &created, &o.Attempts, &o.LastError); err != nil {
+			&o.About, &plan, &direct, &o.Tier, &o.Effort, &o.Re, &o.Mid, &created, &o.Attempts, &o.LastError); err != nil {
 			return nil, err
 		}
-		o.Plan = plan != 0
+		o.Plan, o.Direct = plan != 0, direct != 0
 		o.CreatedAt = time.Unix(0, created)
 		out = append(out, o)
 	}
@@ -87,14 +92,14 @@ func (r Reader) OutboxHosts() ([]string, error) {
 
 // OutboxRows returns a host's queued messages, oldest first.
 func (r Reader) OutboxRows(hostID string) ([]OutboxRow, error) {
-	return scanOutbox(r, `SELECT id, run_id, host_id, kind, target_id, type, body, until, about, plan, tier,
+	return scanOutbox(r, `SELECT id, run_id, host_id, kind, target_id, type, body, until, about, plan, direct, tier,
 		effort, re, mid, created_at, attempts, last_error FROM remote_outbox WHERE host_id = ?
 		ORDER BY created_at, id`, []any{hostID})
 }
 
 // OutboxRowByID returns one queued message; ErrNotFound when it is not queued (any more).
 func (r Reader) OutboxRowByID(id string) (OutboxRow, error) {
-	rows, err := scanOutbox(r, `SELECT id, run_id, host_id, kind, target_id, type, body, until, about, plan, tier,
+	rows, err := scanOutbox(r, `SELECT id, run_id, host_id, kind, target_id, type, body, until, about, plan, direct, tier,
 		effort, re, mid, created_at, attempts, last_error FROM remote_outbox WHERE id = ?`, []any{id})
 	if err != nil {
 		return OutboxRow{}, err
@@ -144,7 +149,7 @@ type OutboxDrop struct {
 // none), saying why each went. The caller marks their messages and says so.
 func (t *Tx) PruneOutbox(hostID string, max int, before time.Time) ([]OutboxDrop, error) {
 	rows, err := scanOutbox(t.Reader, `SELECT id, run_id, host_id, kind, target_id, type, body,
-		until, about, plan, tier, effort, re, mid, created_at, attempts, last_error FROM remote_outbox
+		until, about, plan, direct, tier, effort, re, mid, created_at, attempts, last_error FROM remote_outbox
 		WHERE host_id = ? ORDER BY created_at, id`, []any{hostID})
 	if err != nil {
 		return nil, err

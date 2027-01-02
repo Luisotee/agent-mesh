@@ -48,6 +48,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/EditPeer
   /agentmesh.v1.MeshService/EnableSchedule
   /agentmesh.v1.MeshService/EndProjectStart
+  /agentmesh.v1.MeshService/EnterPlan
   /agentmesh.v1.MeshService/FinishRecording
   /agentmesh.v1.MeshService/FreeShared
   /agentmesh.v1.MeshService/GetAgent
@@ -228,6 +229,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/DeleteKnowledgeNote
   /agentmesh.v1.MeshService/DisallowConnector
   /agentmesh.v1.MeshService/Disk
+  /agentmesh.v1.MeshService/EnterPlan
   /agentmesh.v1.MeshService/FreeShared
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
@@ -421,6 +423,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/EditPeer
   /agentmesh.v1.MeshService/EnableSchedule
   /agentmesh.v1.MeshService/EndProjectStart
+  /agentmesh.v1.MeshService/EnterPlan
   /agentmesh.v1.MeshService/FinishConnector
   /agentmesh.v1.MeshService/FinishRecording
   /agentmesh.v1.MeshService/FreeShared

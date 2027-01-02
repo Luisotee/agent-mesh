@@ -420,8 +420,9 @@ func (d *Daemon) skillHere(ctx context.Context, r store.Reader, a *v1.Agent, env
 	}), false
 }
 
-// spawnWork is what a spawn says of its build: its `--ui`, else its task's `Front-end:` line. Work that is drawings
-// only (`design`) has no code to plan, so its task is made a direct one. A successor's comes from its predecessor.
+// spawnWork is what a spawn says of its build: its `--ui`, else its task's `Front-end:` line. A successor's
+// comes from its predecessor. Work that is drawings only (`design`) has no code to plan: its lead says so with
+// `--direct`, as with any direct task; no task text is rewritten to say it.
 func spawnWork(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest) *buildWork {
 	if w := workFrom(ctx); w != nil {
 		return w
@@ -435,9 +436,6 @@ func spawnWork(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest) 
 	}
 	w := &buildWork{ui: proto.Bool(said != "no"), by: uiTask}
 	m.Ui = w.ui
-	if said == "design" && !m.Plan && !isDirectTask(m.Task) && !isReadOnlyTask(m.Task) {
-		m.Task = "Direct task (no plan): a design, with no product code.\n\n" + m.Task
-	}
 	return w
 }
 

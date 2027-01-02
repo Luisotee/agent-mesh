@@ -2296,6 +2296,50 @@ public  final class SpawnAgentRequest extends
 
   }
 
+  public static final int DIRECT_FIELD_NUMBER = 34;
+  private boolean direct_;
+  /**
+   * <pre>
+   * The task runs directly, with no plan phase (the opposite of `plan`; the two together are refused). An agent
+   * lead starting a worker must give one of the two (`--plan` or `--direct`): neither is refused, so a simple job
+   * is never planned on a planner's model by default. A device's spawn needs neither: no `plan` is a direct start.
+   * </pre>
+   *
+   * <code>bool direct = 34 [json_name = "direct"];</code>
+   * @return The direct.
+   */
+  @java.lang.Override
+  public boolean getDirect() {
+    return direct_;
+  }
+  /**
+   * <pre>
+   * The task runs directly, with no plan phase (the opposite of `plan`; the two together are refused). An agent
+   * lead starting a worker must give one of the two (`--plan` or `--direct`): neither is refused, so a simple job
+   * is never planned on a planner's model by default. A device's spawn needs neither: no `plan` is a direct start.
+   * </pre>
+   *
+   * <code>bool direct = 34 [json_name = "direct"];</code>
+   * @param value The direct to set.
+   */
+  private void setDirect(boolean value) {
+    
+    direct_ = value;
+  }
+  /**
+   * <pre>
+   * The task runs directly, with no plan phase (the opposite of `plan`; the two together are refused). An agent
+   * lead starting a worker must give one of the two (`--plan` or `--direct`): neither is refused, so a simple job
+   * is never planned on a planner's model by default. A device's spawn needs neither: no `plan` is a direct start.
+   * </pre>
+   *
+   * <code>bool direct = 34 [json_name = "direct"];</code>
+   */
+  private void clearDirect() {
+
+    direct_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SpawnAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -4716,6 +4760,52 @@ public  final class SpawnAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The task runs directly, with no plan phase (the opposite of `plan`; the two together are refused). An agent
+     * lead starting a worker must give one of the two (`--plan` or `--direct`): neither is refused, so a simple job
+     * is never planned on a planner's model by default. A device's spawn needs neither: no `plan` is a direct start.
+     * </pre>
+     *
+     * <code>bool direct = 34 [json_name = "direct"];</code>
+     * @return The direct.
+     */
+    @java.lang.Override
+    public boolean getDirect() {
+      return instance.getDirect();
+    }
+    /**
+     * <pre>
+     * The task runs directly, with no plan phase (the opposite of `plan`; the two together are refused). An agent
+     * lead starting a worker must give one of the two (`--plan` or `--direct`): neither is refused, so a simple job
+     * is never planned on a planner's model by default. A device's spawn needs neither: no `plan` is a direct start.
+     * </pre>
+     *
+     * <code>bool direct = 34 [json_name = "direct"];</code>
+     * @param value The direct to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDirect(boolean value) {
+      copyOnWrite();
+      instance.setDirect(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The task runs directly, with no plan phase (the opposite of `plan`; the two together are refused). An agent
+     * lead starting a worker must give one of the two (`--plan` or `--direct`): neither is refused, so a simple job
+     * is never planned on a planner's model by default. A device's spawn needs neither: no `plan` is a direct start.
+     * </pre>
+     *
+     * <code>bool direct = 34 [json_name = "direct"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDirect() {
+      copyOnWrite();
+      instance.clearDirect();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentRequest)
   }
   @java.lang.Override
@@ -4766,14 +4856,15 @@ public  final class SpawnAgentRequest extends
             "account_",
             "wait_",
             "prompt_",
+            "direct_",
           };
           java.lang.String info =
-              "\u0000!\u0000\u0001\u0001!!\u0000\u0001\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0000\"\u0000\u0001\u0001\"\"\u0000\u0001\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
               "\u0208\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b" +
               "\u0208\f\u0007\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208\u0012\u0208" +
               "\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208\u0017\u0007\u0018\u0208\u0019" +
               "\u0208\u001a\u0208\u001b\u0004\u001c\u0208\u001d\u1007\u0002\u001e\u0208\u001f\u0208" +
-              " \u0007!\u0208";
+              " \u0007!\u0208\"\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
