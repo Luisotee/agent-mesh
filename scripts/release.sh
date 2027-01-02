@@ -211,7 +211,8 @@ if [[ "$apps" == 1 ]]; then
   # pnpm builds the web client in the daemon archives and the Windows files; the Linux desktop and Android parts need none.
   command -v pnpm >/dev/null || [[ -n "$remote" || "$github" == 1 || "$part" == linux-* || "$part" == android || "$part" == macos-* ]] || { echo "release.sh: --apps needs pnpm (the web client in the Windows files)" >&2; exit 1; }
 fi
-if [[ "$apps" == 1 && "$stage_only" == 0 && -z "$android_secret" ]]; then
+# The keystore is only needed when this run signs Android: a --no-sign test build from --remote/--github leaves the pair unsigned.
+if [[ "$apps" == 1 && "$stage_only" == 0 && -z "$android_secret" && ( "$no_sign" == 0 || ( -z "$remote" && "$github" == 0 ) ) ]]; then
   [[ -n "$android_keystore" && -f "$android_keystore" ]] || {
     echo "release.sh: --apps needs the Android release keystore: --android-keystore FILE (or AGENT_MESH_ANDROID_KEYSTORE)" >&2; exit 1
   }
@@ -422,7 +423,7 @@ if [[ "$apps" == 1 && -z "$remote" && "$github" == 0 ]]; then
     rm -rf "${app_out:?}" "${app_pic:?}"
   fi
 fi
-if [[ "$apps" == 1 && ( -z "$part" || "$part" == android ) && ( -n "$remote" || "$github" == 1 ) && "$stage_only" == 0 ]]; then
+if [[ "$apps" == 1 && ( -z "$part" || "$part" == android ) && ( -n "$remote" || "$github" == 1 ) && "$stage_only" == 0 && "$no_sign" == 0 ]]; then
   # The build host (or GitHub's runner) left unsigned Android files: sign them here, with the stored secret or the key files.
   echo "signing the Android APK and bundle here..."
   if [[ -n "$android_secret" ]]; then
@@ -431,6 +432,9 @@ if [[ "$apps" == 1 && ( -z "$part" || "$part" == android ) && ( -n "$remote" || 
     AGENT_MESH_ANDROID_KEYSTORE="$android_keystore" "$repo/scripts/release-sign.sh" android "$out" "$version"
   fi
   app_assets+=("agent-mesh_${version}_android.apk" "agent-mesh_${version}_android.aab")
+elif [[ "$apps" == 1 && ( -z "$part" || "$part" == android ) && ( -n "$remote" || "$github" == 1 ) && "$no_sign" == 1 ]]; then
+  echo "leaving the Android APK and bundle unsigned (--no-sign test build: nothing is signed)"
+  app_assets+=("agent-mesh_${version}_android-unsigned.apk" "agent-mesh_${version}_android-unsigned.aab")
 elif [[ "$apps" == 1 && ( -z "$part" || "$part" == android ) && "$stage_only" == 1 ]]; then
   echo "building the Android APK and bundle, unsigned (the caller signs)..."
   for task in assembleRelease bundleRelease; do
@@ -499,6 +503,11 @@ if [[ "$apps" == 1 && "$stage_only" == 0 ]]; then
   for pair in "agent-mesh_${version}_android.apk:agent-mesh-android.apk" "agent-mesh-Setup-${version#v}.exe:agent-mesh-windows-setup.exe" \
     "agent-mesh-desktop_${version#v}_amd64.deb:agent-mesh-linux-amd64.deb" "agent-mesh-${version#v}.AppImage:agent-mesh-linux-amd64.AppImage" \
     "agent-mesh-${version#v}-mac-arm64.dmg:agent-mesh-macos-arm64.dmg" "agent-mesh-${version#v}-mac-x64.dmg:agent-mesh-macos-x64.dmg"; do
+    # The signed Android APK's stable copy is the one file a --no-sign test build does not have (it keeps the unsigned pair).
+    if [[ ! -f "$out/${pair%:*}" && "$no_sign" == 1 && "${pair%:*}" == *"_android.apk" ]]; then
+      echo "not making ${pair#*:}: the Android pair is unsigned in this test build"
+      continue
+    fi
     cp -f "$out/${pair%:*}" "$out/${pair#*:}"
     app_assets+=("${pair#*:}")
   done

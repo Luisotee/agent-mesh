@@ -28,9 +28,11 @@ on:
 permissions:
   contents: read
 
+# One run at a time per parts+version on a ref, and a run in progress is never cancelled by a
+# later dispatch (a parts=macos run must not kill a running all run on the release branch).
 concurrency:
-  group: release-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: release-build-${{ github.ref }}-${{ inputs.parts }}-${{ inputs.version }}
+  cancel-in-progress: false
 
 jobs:
   daemon:

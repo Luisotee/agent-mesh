@@ -43,15 +43,15 @@ github_run_ids_at() { # github_run_ids_at <commit>: every release-build.yml run 
   (cd "$repo" && gh run list --workflow release-build.yml --commit "$1" --json databaseId --jq '.[].databaseId' 2>/dev/null || true)
 }
 
-github_find_run() { # github_find_run <run-name>: the newest run at $gh_full with exactly that run-name, or empty
-  (cd "$repo" && gh run list --workflow release-build.yml --commit "$gh_full" --json databaseId,name 2>/dev/null || true) \
+github_find_run() { # github_find_run <run-name>: the newest run at $gh_full whose title is exactly that, or empty
+  (cd "$repo" && gh run list --workflow release-build.yml --commit "$gh_full" --json databaseId,displayTitle 2>/dev/null || true) \
     | python3 -I -c 'import json, sys
 try:
     rows = json.load(sys.stdin)
 except Exception:
     rows = []
 for r in rows:
-    if r.get("name") == sys.argv[1]:
+    if r.get("displayTitle") == sys.argv[1]:
         print(r["databaseId"]); break' "$1" | head -n 1 || true
 }
 
@@ -144,7 +144,13 @@ github_dispatch() { # github_dispatch <all|macos|daemon> <ref>: start a run on t
   body="$(mktemp)"; trap 'rm -f "$body"; trap - RETURN' RETURN
   python3 -I -c 'import json, sys; json.dump({"ref": sys.argv[1], "inputs": {"parts": sys.argv[2], "version": sys.argv[3]}}, open(sys.argv[4], "w"))' \
     "$ref" "$partsarg" "$version" "$body"
-  resp="$(gh_api -X POST "repos/$gh_slug/actions/workflows/release-build.yml/dispatches" --input "$body" 2>/dev/null || true)"
+  local err
+  err="$(mktemp)"; trap 'rm -f "$body" "$err"; trap - RETURN' RETURN
+  if ! resp="$(gh_api -X POST "repos/$gh_slug/actions/workflows/release-build.yml/dispatches" --input "$body" 2>"$err")"; then
+    echo "release.sh: GitHub refused to dispatch release-build.yml on $ref:" >&2
+    cat "$err" >&2
+    return 1
+  fi
   id="$(printf '%s' "$resp" | python3 -I -c 'import json, sys
 try:
     r = json.load(sys.stdin); print(r.get("database_id") or r.get("id") or "")
@@ -187,9 +193,10 @@ import calendar, json, sys, time
 jobs = json.load(open(sys.argv[1]))["jobs"]
 now = int(sys.argv[2])
 for j in jobs:
-    if j.get("status") in ("queued", "waiting", "pending") and not j.get("started_at") and j.get("created_at"):
+    if j.get("status") in ("queued", "waiting", "pending") and j.get("created_at"):
         t = calendar.timegm(time.strptime(j["created_at"], "%Y-%m-%dT%H:%M:%SZ"))
-        if now - t > 600:  # 10 minutes: a Mac job that never gets a runner is given up on at about 15
+        if now - t > 600:  # 10 minutes: a Mac job that never gets a runner is given up on at about 15.
+            # (started_at is no help here: GitHub stamps a queued job with started_at == created_at.)
             print(j["name"])
 PY
 )"
@@ -268,7 +275,7 @@ PY
     [[ "$got" == "${digest#sha256:}" ]] || {
       echo "release.sh: the downloaded release-$part zip (${got}) does not match the digest the API reports for run $id (${digest#sha256:}): refusing" >&2; return 1; }
   else
-    echo "warning: the API reports no sha256 digest for the release-$part artifact: check 3 still applies" >&2
+    echo "release.sh: the API reports no sha256 digest for the release-$part artifact of run $id: refusing what cannot be checked whole" >&2; return 1
   fi
   mkdir -p "$tmp/files"
   mapfile -t expected_files < <(part_files "$part")
