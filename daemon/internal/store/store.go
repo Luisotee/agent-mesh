@@ -800,6 +800,9 @@ func (t *Tx) trackWaiting(m *v1.Message) error {
 	created := m.CreatedAt.AsTime().UnixNano()
 	switch m.Type {
 	case v1.MessageType_MESSAGE_TYPE_PLAN, v1.MessageType_MESSAGE_TYPE_QUESTION:
+		if m.Type == v1.MessageType_MESSAGE_TYPE_PLAN && t.planHandedOver(m) {
+			return nil // a hand-over already settled this plan: a copy arriving after it never waits
+		}
 		_, err := t.tx.ExecContext(t.ctx, `INSERT OR IGNORE INTO waiting (message_id, to_id, from_id, created_at)
 			VALUES (?, ?, ?, ?)`, m.Id, m.ToId, m.From.GetId(), created)
 		return err
@@ -889,13 +892,63 @@ func (s *Store) backfillWaiting() error {
 // waitingHandoverKey marks that waiting plans a hand-over already settled were cleared once (below).
 const waitingHandoverKey = "waiting_handover_sweep"
 
-// sweepHandedOverPlans clears, once, the waiting rows store databases written before a plan hand-over cleared
-// every plan its author had sent to the recipient (the daemon's handOver does that itself now): a planner that
-// sent its plan twice left the earlier copy waiting for ever — listed as waiting and ringing the lead's
-// standstill alert about a plan long handed to an executor. The rule is the hand-over's own: an author's plan
-// to its parent, sent no later than the hand-over (the executor's start, or the "handed to" word that followed
-// it), no longer waits; a plan sent after the hand-over is a new one and still waits. Meta-guarded like
-// backfillWaiting, so a host that already has such a row loses it at the next start, with nothing by hand.
+// planHandedOver reports whether the plan m was already settled by handing its author's plan to an executor:
+// the author has an executor, m went to the author's parent, and either m was sent no later than the hand-over
+// (the executor's start, or the "handed to" word that followed it) or m answers the same task (the same `re`)
+// as a plan the author sent that parent by then. The second arm is the same plan arriving twice: a planner
+// sends it from plan mode and again with `mesh send`, and the second copy can land seconds after the hand-over
+// cleared the first — its text need not match byte for byte (the two sends are edited around), but both answer
+// the one task the executor now executes, so neither waits. A plan answering a different task is a new plan
+// and still waits, as is every plan of an author with no executor (a retired planner's plan waits, since an
+// answer revives it). On any read error it reports false: the row then waits, the safe side for a display row.
+// The one rule for old rows (the sweep below) and new plans (trackWaiting).
+func (r Reader) planHandedOver(m *v1.Message) bool {
+	if m.Type != v1.MessageType_MESSAGE_TYPE_PLAN {
+		return false
+	}
+	author, err := r.GetAgent(m.From.GetId())
+	if err != nil || author.ExecutorId == "" || m.ToId != author.ParentId {
+		return false
+	}
+	ex, err := r.GetAgent(author.ExecutorId)
+	if err != nil || ex.CreatedAt == nil {
+		return false
+	}
+	handover := ex.CreatedAt.AsTime()
+	inbox, err := r.Inbox(author.Id, true)
+	if err != nil {
+		return false
+	}
+	for _, x := range inbox {
+		if strings.HasPrefix(x.Body, "Your plan was handed to") && x.CreatedAt.AsTime().After(handover) {
+			handover = x.CreatedAt.AsTime()
+		}
+	}
+	if !m.CreatedAt.AsTime().After(handover) {
+		return true
+	}
+	if m.Re == "" {
+		return false
+	}
+	theirs, err := r.Inbox(m.ToId, true)
+	if err != nil {
+		return false
+	}
+	for _, p := range theirs {
+		if p.Type == v1.MessageType_MESSAGE_TYPE_PLAN && p.From.GetId() == author.Id && p.ToId == m.ToId &&
+			p.Re == m.Re && !p.CreatedAt.AsTime().After(handover) {
+			return true
+		}
+	}
+	return false
+}
+
+// sweepHandedOverPlans clears, once, the waiting rows store databases wrote before a plan hand-over cleared
+// every plan its author had sent to the recipient — and rows a second copy of the handed-over plan left by
+// arriving after that clear (the daemon's handOver clears at approval, trackWaiting stops new ones now):
+// either waited for ever, listed as waiting and ringing the lead's standstill alert about a plan long handed
+// to an executor. Meta-guarded like backfillWaiting, so a host that already has such a row loses it at the
+// next start, with nothing by hand.
 func (s *Store) sweepHandedOverPlans() error {
 	ctx := context.Background()
 	if _, err := s.Read(ctx).Meta(waitingHandoverKey); err == nil {
@@ -909,49 +962,11 @@ func (s *Store) sweepHandedOverPlans() error {
 	if err != nil {
 		return err
 	}
-	agents := map[string]*v1.Agent{}
-	agent := func(id string) *v1.Agent {
-		if a, ok := agents[id]; ok {
-			return a
-		}
-		a, err := r.GetAgent(id)
-		if err != nil {
-			a = nil
-		}
-		agents[id] = a
-		return a
-	}
 	type stale struct{ from, id string }
 	var clear []stale
-	handovers := map[string]time.Time{}
 	for _, m := range open {
-		if m.Type != v1.MessageType_MESSAGE_TYPE_PLAN {
-			continue
-		}
-		author := agent(m.From.GetId())
-		if author == nil || author.ExecutorId == "" || m.ToId != author.ParentId {
-			continue
-		}
-		handover, ok := handovers[author.Id]
-		if !ok {
-			ex := agent(author.ExecutorId)
-			if ex == nil || ex.CreatedAt == nil {
-				continue
-			}
-			handover = ex.CreatedAt.AsTime()
-			inbox, ierr := r.Inbox(author.Id, true)
-			if ierr != nil {
-				return ierr
-			}
-			for _, x := range inbox {
-				if strings.HasPrefix(x.Body, "Your plan was handed to") && x.CreatedAt.AsTime().After(handover) {
-					handover = x.CreatedAt.AsTime()
-				}
-			}
-			handovers[author.Id] = handover
-		}
-		if !m.CreatedAt.AsTime().After(handover) {
-			clear = append(clear, stale{author.Id, m.Id})
+		if r.planHandedOver(m) {
+			clear = append(clear, stale{m.From.GetId(), m.Id})
 		}
 	}
 	return s.Write(ctx, nil, "", func(t *Tx) error {
