@@ -88,17 +88,24 @@ jobs:
           /bin/bash ./install.sh
           mesh hello | head -n 5
           mkdir -p "$RUNNER_TEMP/appdata"
-          AGENT_MESH_APP_DATA="$RUNNER_TEMP/appdata" AGENT_MESH_APP_STATE="$HOME/.local/state/agent-mesh-daemon" \
-            nohup "$RUNNER_TEMP/swapped.app/Contents/MacOS/agent-mesh-app" >"$RUNNER_TEMP/app.log" 2>&1 &
-          echo $! >"$RUNNER_TEMP/app.pid"
+          # Through LaunchServices (open -n), so the app becomes the frontmost app: our menu bar shows and
+          # the traffic lights are coloured, as for a person opening it. Direct exec draws the window but
+          # leaves Finder frontmost (seen in an earlier run's screenshot).
+          if open -n --env AGENT_MESH_APP_DATA="$RUNNER_TEMP/appdata" --env AGENT_MESH_APP_STATE="$HOME/.local/state/agent-mesh-daemon" "$RUNNER_TEMP/swapped.app" 2>"$RUNNER_TEMP/open.log"; then
+            echo "opened via LaunchServices"
+          else
+            cat "$RUNNER_TEMP/open.log" || true
+            AGENT_MESH_APP_DATA="$RUNNER_TEMP/appdata" AGENT_MESH_APP_STATE="$HOME/.local/state/agent-mesh-daemon" \
+              nohup "$RUNNER_TEMP/swapped.app/Contents/MacOS/agent-mesh-app" >"$RUNNER_TEMP/app.log" 2>&1 &
+          fi
           sleep 25
-          if ! kill -0 "$(cat "$RUNNER_TEMP/app.pid")" 2>/dev/null; then echo "app exited early:"; cat "$RUNNER_TEMP/app.log"; exit 1; fi
+          pgrep -x agent-mesh-app >/dev/null || { echo "app is not running after 25s:"; cat "$RUNNER_TEMP/app.log" 2>/dev/null || true; exit 1; }
           echo "app still running after 25s"
           screencapture -x "$RUNNER_TEMP/shot-full.png" || echo "screencapture failed (no window server?)"
           ls -la "$RUNNER_TEMP"/*.png 2>/dev/null || true
-          kill "$(cat "$RUNNER_TEMP/app.pid")" 2>/dev/null || true
+          killall agent-mesh-app 2>/dev/null || true
           sleep 3
-          cat "$RUNNER_TEMP/app.log" || true
+          cat "$RUNNER_TEMP/app.log" 2>/dev/null || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
