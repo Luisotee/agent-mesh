@@ -155,7 +155,7 @@ fun valuePreview(c: Control, v: JsonElement, formatChord: (String) -> String = {
             num == 0.0 && zero.isNotEmpty() -> tr(zero)
             c is Control.Number && c.seconds -> span(num)
             unit == "percent" -> "${numText(num)}%"
-unit.isNotEmpty() && unit != "seconds" -> "${numText(num)} ${tr(unit)}"
+            unit.isNotEmpty() && unit != "seconds" -> "${numText(num)} ${tr(unit)}"
             else -> numText(num)
         }
     } else when (c) {

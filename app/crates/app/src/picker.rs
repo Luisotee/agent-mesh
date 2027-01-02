@@ -211,6 +211,13 @@ impl Shell {
     fn load_choices(&mut self, asked: Asked, cx: &mut Context<Self>) {
         let (target, repo, mode, pace) = asked.clone();
         self.picker.asked = Some(asked.clone());
+        // A retry of a failed key restarts its wait's clock as it starts, so changes while it runs key on
+        // this read's start, not on the last failure's.
+        if let Some((failed, _, at)) = &mut self.picker.failed
+            && *failed == asked
+        {
+            *at = std::time::Instant::now();
+        }
         self.picker.route_seq += 1;
         let seq = self.picker.route_seq;
         let Some(slot) = self.slot() else { return };
