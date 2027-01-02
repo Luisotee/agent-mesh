@@ -73,7 +73,7 @@ own_home() { # whether HOME is the user's home, or the system can't say
   if has getent; then
     real_home=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)
   elif [[ "$MACOS" == 1 ]] && has dscl; then
-    real_home=$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | awk '{print $2}')
+    real_home=$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: //p')
   fi
   [[ -z "$real_home" ]] || [[ "$(canon "$HOME")" == "$(canon "$real_home")" ]]
 }
@@ -406,8 +406,8 @@ launchd_render() { # launchd_render <template> <output>: the plist with this use
   path_esc="$(xml_escape "$(service_path)")"
   : >"$2" || return 1
   while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line//@HOME@/$home_esc}"
-    line="${line//@PATH@/$path_esc}"
+    line="${line//@HOME@/"$home_esc"}"
+    line="${line//@PATH@/"$path_esc"}"
     printf '%s\n' "$line" >>"$2"
   done <"$1"
 }

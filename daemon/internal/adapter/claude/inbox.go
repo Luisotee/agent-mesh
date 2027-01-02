@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -35,6 +36,14 @@ const InboxTimeout = 2 * time.Second
 // ManagedDir is where Claude Code reads managed policy (`managed-settings.json`, then
 // `managed-settings.d/*.json` in name order): see manageddir_darwin.go and manageddir_other.go.
 var ManagedDir = defaultManagedDir
+
+// unmarshalRecord decodes a session record with numbers kept exact (UseNumber): a procStart above 2^53
+// (Windows FILETIME ticks) would lose its last digits as a float64 and never match.
+func unmarshalRecord(b []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	return d.Decode(v)
+}
 
 // procStartMatches reports whether a session record's procStart is the process that started at startTicks.
 // Claude Code writes it as a JSON number, a string, or (in tests) an integer: a large epoch-microsecond
@@ -143,7 +152,7 @@ func processRecord(home string, pid int, startTicks uint64) (record, bool) {
 		ProcStart any    `json:"procStart"`
 		Socket    string `json:"messagingSocketPath"`
 	}
-	if json.Unmarshal(b, &raw) != nil || raw.Pid != pid || raw.ProcStart == nil || startTicks == 0 ||
+	if unmarshalRecord(b, &raw) != nil || raw.Pid != pid || raw.ProcStart == nil || startTicks == 0 ||
 		!procStartMatches(raw.ProcStart, startTicks) {
 		return record{}, false
 	}
@@ -295,7 +304,7 @@ func ReadSession(env map[string]string, pid int, startTicks uint64) (Session, bo
 		Cwd       string `json:"cwd"`
 		Status    string `json:"status"`
 	}
-	if json.Unmarshal(b, &raw) != nil || raw.Pid != pid || raw.ProcStart == nil ||
+	if unmarshalRecord(b, &raw) != nil || raw.Pid != pid || raw.ProcStart == nil ||
 		!procStartMatches(raw.ProcStart, startTicks) {
 		return Session{}, false
 	}
