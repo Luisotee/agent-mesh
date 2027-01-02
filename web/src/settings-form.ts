@@ -102,7 +102,7 @@ export function valuePreview(c: Control, v: unknown, formatChord = (chord: strin
     if (num === 0 && c.zero) return tr(c.zero)
     if (c.kind === 'number' && c.seconds) raw = span(num)
     else if (c.unit === 'percent') raw = `${num}%`
-    else if (c.unit && c.unit !== 'seconds') raw = `${num} ${c.unit}`
+    else if (c.unit && c.unit !== 'seconds') raw = `${num} ${tr(c.unit)}`
     else raw = String(num)
   }
   else if (c.kind === 'lines' && Array.isArray(v)) raw = v.map(String).join(', ')

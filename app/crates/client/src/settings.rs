@@ -168,7 +168,7 @@ pub fn value_preview(control: &Control, v: &Value) -> String {
         Some(n) if n == 0.0 && !zero.is_empty() => tr(zero).into_owned(),
         Some(n) if seconds => span(n),
         Some(n) if unit == "percent" => format!("{}%", num_text(n)),
-        Some(n) if !unit.is_empty() && unit != "seconds" => format!("{} {unit}", num_text(n)),
+        Some(n) if !unit.is_empty() && unit != "seconds" => format!("{} {}", num_text(n), tr(unit)),
         Some(n) => num_text(n),
         None => match (control, v) {
             (Control::Lines, Value::Array(list)) => list.iter().map(plain).collect::<Vec<_>>().join(", "),

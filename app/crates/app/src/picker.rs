@@ -53,6 +53,11 @@ type Choices = Option<(Asked, Arc<Vec<CliModels>>, Option<(String, String)>)>;
 /// What a choices read is keyed by: the target with the repo, mode and pace its pick routes under.
 type Asked = (Target, String, String, String);
 
+/// How long a failed choices read of the same key waits before it is asked again: 15 s, doubling, capped.
+fn choice_backoff(tries: u64) -> std::time::Duration {
+    std::time::Duration::from_secs((15u64 << tries.saturating_sub(1).min(4)).min(240))
+}
+
 #[derive(Default)]
 pub struct Picker {
     pub draft: Draft,
@@ -68,6 +73,9 @@ pub struct Picker {
     asked: Option<Asked>,
     /// How many choice reads have started: a late answer applies only while it is still the newest.
     route_seq: u64,
+    /// The last failed read: what was asked, how many times it has failed, and when it last did. A failed
+    /// key is asked again only after a growing wait (see `choice_backoff`), never straight from the failure.
+    failed: Option<(Asked, u64, std::time::Instant)>,
     /// Whose list of models is open.
     pub(crate) open: Option<Target>,
     pub(crate) search: Option<(Entity<InputState>, Subscription)>,
@@ -174,17 +182,30 @@ impl Shell {
         (target, repo, mode, pace)
     }
 
-    /// Reads the models `target` may run on, unless they are the ones already asked for.
+    /// Reads the models `target` may run on, unless they are the ones already asked for (or a failed read
+    /// of them is still inside its growing wait).
     pub(crate) fn want_choices(&mut self, target: Target, cx: &mut Context<Self>) {
         let asked = self.asked_key(&target);
-        if self.picker.asked.as_ref() != Some(&asked) {
-            self.load_choices(asked, cx);
+        if self.picker.asked.as_ref() == Some(&asked) {
+            // `sync_chat` asks on every change: a host that refuses at once must not be asked in a loop for
+            // as long as the page is open. A failed key waits, growing (15 s, 30 s, ..., capped); a changed
+            // input is a new key and asks at once, as does opening the model list (`open_models`).
+            match &self.picker.failed {
+                Some((failed, tries, at)) if *failed == asked => {
+                    if at.elapsed() < choice_backoff(*tries) {
+                        return;
+                    }
+                }
+                _ => return,
+            }
         }
+        self.load_choices(asked, cx);
     }
 
     /// Has the models read again: another host's are other ones.
     pub(crate) fn forget_choices(&mut self) {
         self.picker.asked = None;
+        self.picker.failed = None;
     }
 
     fn load_choices(&mut self, asked: Asked, cx: &mut Context<Self>) {
@@ -215,16 +236,21 @@ impl Shell {
                     };
                     let _ = this.update(cx, |this, cx| {
                         if this.picker.route_seq == seq {
+                            if matches!(&this.picker.failed, Some((k, _, _)) if *k == asked) {
+                                this.picker.failed = None;
+                            }
                             this.picker.choices = Some((asked, Arc::new(r.clis), pick));
                             cx.notify();
                         }
                     });
                 }
-                // Un-ask, so the next render asks again instead of keeping no answer for this key for ever.
+                // Remember the failure and when: `want_choices` asks this key again only after a growing
+                // wait, so a host refusing at once is not asked in a loop (`asked` stays set meanwhile).
                 Err(_) => {
                     let _ = this.update(cx, |this, cx| {
                         if this.picker.route_seq == seq {
-                            this.picker.asked = None;
+                            let tries = this.picker.failed.as_ref().filter(|(k, _, _)| *k == asked).map_or(1, |(_, n, _)| n + 1);
+                            this.picker.failed = Some((asked, tries, std::time::Instant::now()));
                             cx.notify();
                         }
                     });
