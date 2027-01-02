@@ -47,6 +47,10 @@ winsafe = { version = "0.0.29", features = ["advapi", "user"] }
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 cpal = "0.18"
 
+# Idle time from CoreGraphics (`presence.rs`): the safe `CGEventSource` seconds-since-last-event calls.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-graphics = { version = "0.3", features = ["CGEventTypes"] }
+
 # With this compiler Opus knows no way to ask an ARM processor for NEON, and does not build when told to assume it: plain C then.
 [target.'cfg(all(windows, target_arch = "aarch64"))'.dependencies]
 opusic-sys = { version = "0.7", features = ["no-simd"] }

@@ -149,7 +149,32 @@ mod os {
     }
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
+mod os {
+    use std::time::Duration;
+
+    use objc2_core_graphics::{CGEventSource, CGEventSourceStateID, CGEventType};
+
+    use super::Machine;
+
+    pub(super) fn look(_: &str) -> Machine {
+        // The least time since any of these kinds of input: CoreGraphics' own answer, with no unsafe here
+        // (the crate's wrappers are safe functions over the C calls).
+        let idle = [CGEventType::MouseMoved, CGEventType::LeftMouseDown, CGEventType::KeyDown, CGEventType::ScrollWheel]
+            .iter()
+            .map(|kind| CGEventSource::seconds_since_last_event_type(CGEventSourceStateID::HIDSystemState, *kind))
+            .fold(None::<Duration>, |best, secs| {
+                let d = Duration::from_secs_f64(secs.max(0.));
+                Some(best.map_or(d, |b| b.min(d)))
+            });
+        // The lock state sits in the session dictionary, whose lookup is unsafe in the bindings: read the
+        // same key through ioreg, on this look's own cadence.
+        let locked = std::process::Command::new("/usr/sbin/ioreg").args(["-n", "Root", "-d1"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("\"CGSSessionScreenIsLocked\" = Yes")); // lang:ok: ioreg's key
+        Machine { idle, locked, shows: true }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 mod os {
     use super::Machine;
 
