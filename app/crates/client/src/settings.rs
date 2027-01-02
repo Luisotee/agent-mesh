@@ -56,11 +56,7 @@ fn is_auto(kind: &str) -> bool {
 impl Control {
     pub fn of(s: &Setting) -> Self {
         let choices = s.schema.as_ref().map(|s| s.choices.clone()).unwrap_or_default();
-        let (unit, zero) = s
-            .schema
-            .as_ref()
-            .map(|x| (x.unit.clone(), x.zero.clone()))
-            .unwrap_or_default();
+        let (unit, zero) = s.schema.as_ref().map(|x| (x.unit.clone(), x.zero.clone())).unwrap_or_default();
         match type_of(s) {
             "bool" => Self::Switch,
             "int" => Self::Number { whole: true, min: 0.0, max: None, seconds: false, unit, zero },
@@ -115,16 +111,12 @@ pub fn is_empty_value(v: &Value) -> bool {
 }
 
 fn num_text(n: f64) -> String {
-    if n.fract() == 0.0 && n.abs() < 1e15 {
-        format!("{}", n as i64)
-    } else {
-        format!("{n}")
-    }
+    if n.fract() == 0.0 && n.abs() < 1e15 { format!("{}", n as i64) } else { format!("{n}") }
 }
 
 /// Seconds as read: "90 s" is "1 min 30 s".
 pub fn span(seconds: f64) -> String {
-    if !(seconds >= 60.0) {
+    if seconds < 60.0 {
         return t!("{n} s", n = num_text(seconds));
     }
     let mut parts: Vec<String> = Vec::new();
@@ -156,11 +148,7 @@ pub fn unit_hint(control: &Control) -> String {
         "seconds" => t!("Seconds").to_owned(),
         other => tr(other).into_owned(),
     };
-    if zero.is_empty() {
-        shown
-    } else {
-        t!("{unit} (0: {zero})", unit = shown, zero = tr(zero))
-    }
+    if zero.is_empty() { shown } else { t!("{unit} (0: {zero})", unit = shown, zero = tr(zero)) }
 }
 
 /// Short single-line preview of `v`, or empty when `v` holds nothing.

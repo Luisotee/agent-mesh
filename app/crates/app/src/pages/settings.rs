@@ -163,7 +163,7 @@ impl View {
         let field = match control {
             Control::Lines => Field::text("value", t!("One on each line, the first one first"), 6, text),
             Control::Json => Field::text("value", "JSON", 8, text),
-            _ => Field::line("value", if hint.is_empty() { t!("Value") } else { t!("Value ({unit})", unit = hint) }, text),
+            _ => Field::line("value", if hint.is_empty() { t!("Value").to_owned() } else { t!("Value ({unit})", unit = hint) }, text),
         };
         let about = Field::note(s.schema.as_ref().map(|x| tr(&x.summary).into_owned()).unwrap_or_default());
         let asked = tr(label(&s)).into_owned();

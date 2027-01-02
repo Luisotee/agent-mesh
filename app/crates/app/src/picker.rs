@@ -17,9 +17,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
-use crate::projects::folder;
 use crate::model_list::{model_count, model_list};
 use crate::parts;
+use crate::projects::folder;
 use crate::shell::Shell;
 use crate::theme::Rail;
 use agent_mesh_client::{en, lang, t, tn};
@@ -46,6 +46,12 @@ pub enum Target {
     Plan(String),
 }
 
+/// The host's models for a target, with its routed pick (and effort) when one was asked for.
+type Choices = Option<(Target, Arc<Vec<CliModels>>, Option<(String, String)>)>;
+
+/// What a choices read is keyed by: the target with the repo, mode and pace its pick routes under.
+type Asked = (Target, String, String, String);
+
 #[derive(Default)]
 pub struct Picker {
     pub draft: Draft,
@@ -55,10 +61,10 @@ pub struct Picker {
     pub(crate) plans: HashMap<String, Draft>,
     no_plan: Draft,
     /// The host's models, what they were read for, and its routed pick (with its effort) for a draft.
-    choices: Option<(Target, Arc<Vec<CliModels>>, Option<(String, String)>)>,
+    choices: Choices,
     /// What was asked for: the target with the repo, mode and pace its pick was routed under, so a change
     /// of any of them asks again.
-    asked: Option<(Target, String, String, String)>,
+    asked: Option<Asked>,
     /// How many choice reads have started: a late answer applies only while it is still the newest.
     route_seq: u64,
     /// Whose list of models is open.
@@ -155,11 +161,16 @@ impl Shell {
         }
     }
 
-    /// Reads the models `target` may run on, unless they are the ones already asked for.
-    pub(crate) fn want_choices(&mut self, target: Target, cx: &mut Context<Self>) {
+    /// What a read of `target`'s choices is keyed by: the target with its routing inputs.
+    fn asked_key(&self, target: &Target) -> Asked {
         let target = target.read_as();
         let (repo, mode, pace) = self.route_inputs(&target);
-        let asked = (target, repo, mode, pace);
+        (target, repo, mode, pace)
+    }
+
+    /// Reads the models `target` may run on, unless they are the ones already asked for.
+    pub(crate) fn want_choices(&mut self, target: Target, cx: &mut Context<Self>) {
+        let asked = self.asked_key(&target);
         if self.picker.asked.as_ref() != Some(&asked) {
             self.load_choices(asked, cx);
         }
@@ -170,7 +181,7 @@ impl Shell {
         self.picker.asked = None;
     }
 
-    fn load_choices(&mut self, asked: (Target, String, String, String), cx: &mut Context<Self>) {
+    fn load_choices(&mut self, asked: Asked, cx: &mut Context<Self>) {
         let (target, repo, mode, pace) = asked.clone();
         self.picker.asked = Some(asked);
         self.picker.route_seq += 1;
@@ -361,7 +372,8 @@ impl Shell {
     /// Opens the list of models of `target`'s chip.
     pub(crate) fn open_models(&mut self, target: Target, window: &mut Window, cx: &mut Context<Self>) {
         self.picker.open = Some(target.clone());
-        self.load_choices(target, cx);
+        let asked = self.asked_key(&target);
+        self.load_choices(asked, cx);
         self.picker.at = 0;
         self.picker.jumped = None;
         self.picker.scroll.scroll_to_top_of_item(0);
