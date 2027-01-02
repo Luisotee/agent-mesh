@@ -42,7 +42,10 @@ jobs:
       - name: The build host's toolchain for this part (Go from go.mod, Node, pinned pnpm)
         run: scripts/setup-build-host.sh daemon
       - name: Build the six daemon archives (no key, no SHA256SUMS)
-        run: scripts/release.sh --version "${{ inputs.version }}" --out "$RUNNER_TEMP/out" --stage --part daemon
+        env:
+          # Through the environment, never pasted into the shell: a dispatch input is not trusted.
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: scripts/release.sh --version "$RELEASE_VERSION" --out "$RUNNER_TEMP/out" --stage --part daemon
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-daemon
@@ -63,7 +66,10 @@ jobs:
       - name: The build host's toolchain for this part (pinned Rust, the Debian 12 sysroot and tools)
         run: scripts/setup-build-host.sh linux-x86_64
       - name: Build the Linux x86-64 desktop files (linked against the pinned Debian 12 sysroot, not this runner's libraries)
-        run: scripts/release.sh --version "${{ inputs.version }}" --out "$RUNNER_TEMP/out" --stage --apps --part linux-x86_64
+        env:
+          # Through the environment, never pasted into the shell: a dispatch input is not trusted.
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: scripts/release.sh --version "$RELEASE_VERSION" --out "$RUNNER_TEMP/out" --stage --apps --part linux-x86_64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-linux-x86_64
@@ -84,7 +90,10 @@ jobs:
       - name: The build host's toolchain for this part (pinned Rust, the Debian 12 sysroot and tools)
         run: scripts/setup-build-host.sh linux-aarch64
       - name: Build the Linux arm64 desktop files (cross-built against the pinned Debian 12 sysroot)
-        run: scripts/release.sh --version "${{ inputs.version }}" --out "$RUNNER_TEMP/out" --stage --apps --part linux-aarch64
+        env:
+          # Through the environment, never pasted into the shell: a dispatch input is not trusted.
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: scripts/release.sh --version "$RELEASE_VERSION" --out "$RUNNER_TEMP/out" --stage --apps --part linux-aarch64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-linux-aarch64
@@ -106,7 +115,10 @@ jobs:
       - name: The build host's toolchain for this part (pinned Rust, llvm-mingw, Zig, makensis)
         run: scripts/setup-build-host.sh windows
       - name: Build the Windows desktop files (the web client for the daemon inside comes from the pinned pnpm)
-        run: scripts/release.sh --version "${{ inputs.version }}" --out "$RUNNER_TEMP/out" --stage --apps --part windows
+        env:
+          # Through the environment, never pasted into the shell: a dispatch input is not trusted.
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: scripts/release.sh --version "$RELEASE_VERSION" --out "$RUNNER_TEMP/out" --stage --apps --part windows
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-windows
@@ -127,7 +139,10 @@ jobs:
       - name: The build host's toolchain for this part (JDK 21, Android SDK, Gradle; x86-64, so no box64)
         run: scripts/setup-build-host.sh android
       - name: Build the Android APK and bundle, unsigned (signed on the maintainer's machine afterwards)
-        run: scripts/release.sh --version "${{ inputs.version }}" --out "$RUNNER_TEMP/out" --stage --apps --part android
+        env:
+          # Through the environment, never pasted into the shell: a dispatch input is not trusted.
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: scripts/release.sh --version "$RELEASE_VERSION" --out "$RUNNER_TEMP/out" --stage --apps --part android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-android

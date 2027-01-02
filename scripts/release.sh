@@ -208,7 +208,8 @@ if [[ "$apps" == 1 ]]; then
   android_v="$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' "$repo/android/app/build.gradle.kts" | head -1)"
   [[ "$repo_v" == "$plain" ]] || { echo "release.sh: release/VERSION is $repo_v, not $plain" >&2; exit 1; }
   [[ "$android_v" == "$plain" ]] || { echo "release.sh: android/app/build.gradle.kts versionName is $android_v, not $plain" >&2; exit 1; }
-  command -v pnpm >/dev/null || [[ -n "$remote" || "$github" == 1 ]] || { echo "release.sh: --apps needs pnpm (the web client in the Windows files)" >&2; exit 1; }
+  # pnpm builds the web client in the daemon archives and the Windows files; the Linux desktop and Android parts need none.
+  command -v pnpm >/dev/null || [[ -n "$remote" || "$github" == 1 || "$part" == linux-* || "$part" == android || "$part" == macos-* ]] || { echo "release.sh: --apps needs pnpm (the web client in the Windows files)" >&2; exit 1; }
 fi
 if [[ "$apps" == 1 && "$stage_only" == 0 && -z "$android_secret" ]]; then
   [[ -n "$android_keystore" && -f "$android_keystore" ]] || {

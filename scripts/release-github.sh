@@ -268,10 +268,10 @@ PY
   done < <(part_files "$part")
 }
 
-# Check 4: the fetched daemon archives against this commit's sources, and the linux/amd64
-# programs rebuilt here byte for byte. A mismatch stops the release before signing.
+# Check 4: the fetched daemon archives against this commit's sources, and every program rebuilt
+# here byte for byte. A mismatch stops the release before signing.
 github_check_daemon() {
-  local tmp mismatch=0 a top b gov
+  local tmp mismatch=0 a top gov
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
   local d
   cmp_against() { # cmp_against <archive file> <repo path> <archive path>
@@ -292,8 +292,23 @@ github_check_daemon() {
       *.zip) python3 -I -m zipfile -e "$out/$a" "$d" || { echo "release.sh: cannot unpack $a" >&2; mismatch=1; continue; } ;;
     esac
     [[ -d "$top" ]] || { echo "release.sh: $a does not hold one top folder" >&2; mismatch=1; continue; }
+    # Exactly the entries release.sh packs, no more: an extra file in the archive would be signed too.
+    local want_top want_bin got_top got_bin
+    want_top="LICENSE README.md bin rules share web"
+    want_bin="mesh meshd mesh-relay mesh-term"
+    case "$a" in
+      *.tar.gz) want_top="$want_top install-release.sh install.sh packaging" ;;
+      *.zip) want_bin="mesh.exe meshd.exe mesh-term.exe" ;;
+    esac
+    if [[ -f "$repo/release/minisign.pub" ]]; then want_top="$want_top minisign.pub"; fi
+    got_top="$(cd "$top" && ls -A | sort | paste -sd' ' -)"
+    got_bin="$(cd "$top/bin" 2>/dev/null && ls -A | sort | paste -sd' ' - || true)"
+    [[ "$got_top" == "$(printf '%s\n' $want_top | sort | paste -sd' ' -)" ]] || { echo "release.sh: $a holds unexpected top-level entries: $got_top" >&2; mismatch=1; }
+    [[ "$got_bin" == "$(printf '%s\n' $want_bin | sort | paste -sd' ' -)" ]] || { echo "release.sh: $a holds unexpected bin/ entries: $got_bin" >&2; mismatch=1; }
     cmp_against "$a" "$repo/daemon/share" "$top/share"
     cmp_against "$a" "$repo/rules" "$top/rules"
+    cmp_file "$a" "$repo/README.md" "$top/README.md"
+    cmp_file "$a" "$repo/LICENSE" "$top/LICENSE"
     case "$a" in
       *.tar.gz)
         cmp_against "$a" "$repo/daemon/packaging" "$top/packaging"
@@ -302,16 +317,30 @@ github_check_daemon() {
     esac
     if [[ -f "$repo/release/minisign.pub" ]]; then cmp_file "$a" "$repo/release/minisign.pub" "$top/minisign.pub"; fi
   done < <(part_files daemon)
-  # The linux/amd64 programs, rebuilt here with release.sh's own flags (and -buildvcs=false, as the
-  # runner builds), must be byte-identical to the fetched archive's.
-  mkdir -p "$tmp/rebuilt"
-  (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
-    -ldflags "$ldflags" -o "$tmp/rebuilt/" ./cmd/meshd ./cmd/mesh ./cmd/mesh-term ./cmd/mesh-relay) || mismatch=1
-  top="$tmp/agent-mesh_${version}_linux_amd64/agent-mesh_${version}_linux_amd64"
-  for b in meshd mesh mesh-term mesh-relay; do
-    if ! cmp -s "$tmp/rebuilt/$b" "$top/bin/$b" 2>/dev/null; then
-      echo "release.sh: bin/$b in agent-mesh_${version}_linux_amd64.tar.gz is not byte-identical to the same program rebuilt here" >&2; mismatch=1
+  # Every target's programs, rebuilt here with release.sh's own flags (and -buildvcs=false, as the
+  # runner builds; pure Go, CGO_ENABLED=0, so cross-building is cheap), must be byte-identical to
+  # the fetched archives'. The web/ folder is not compared (docs/releases.md, "Trust").
+  local t2 goos arch bname suffix
+  for t2 in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64 windows_amd64 windows_arm64; do
+    goos="${t2%_*}"; arch="${t2#*_}"; suffix=""
+    [[ "$goos" != windows ]] || suffix=.exe
+    mkdir -p "$tmp/rebuilt-$t2"
+    if [[ "$goos" == windows ]]; then
+      (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
+        -ldflags "$ldflags -H windowsgui" -o "$tmp/rebuilt-$t2/" ./cmd/meshd ./cmd/mesh-term \
+        && env CGO_ENABLED=0 GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
+        -ldflags "$ldflags" -o "$tmp/rebuilt-$t2/" ./cmd/mesh) || mismatch=1
+    else
+      (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS="$goos" GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
+        -ldflags "$ldflags" -o "$tmp/rebuilt-$t2/" ./cmd/meshd ./cmd/mesh ./cmd/mesh-term ./cmd/mesh-relay) || mismatch=1
     fi
+    top="$tmp/agent-mesh_${version}_$t2/agent-mesh_${version}_$t2"
+    for bname in meshd mesh mesh-term mesh-relay; do
+      [[ "$goos" != windows || "$bname" != mesh-relay ]] || continue
+      if ! cmp -s "$tmp/rebuilt-$t2/$bname$suffix" "$top/bin/$bname$suffix" 2>/dev/null; then
+        echo "release.sh: bin/$bname$suffix in agent-mesh_${version}_$t2 archive is not byte-identical to the same program rebuilt here" >&2; mismatch=1
+      fi
+    done
   done
   if [[ "$mismatch" != 0 ]]; then
     gov="$(sed -n 's/^go \(.*\)$/\1/p' "$repo/daemon/go.mod" | head -1)"
@@ -319,7 +348,7 @@ github_check_daemon() {
     echo "Stopping before signing: nothing from this run is signed." >&2
     exit 1
   fi
-  echo "check 4: the daemon archives match this commit's sources, and the linux/amd64 programs rebuilt here are byte-identical"
+  echo "check 4: the daemon archives match this commit's sources, hold no unexpected entries, and every program rebuilt here is byte-identical"
 }
 
 # github_parts <part...>: find or start the run for this commit, wait (with re-runs), fetch and
