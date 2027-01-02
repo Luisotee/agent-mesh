@@ -407,6 +407,10 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 		if name == "" {
 			name = "device"
 		}
+		// The device list says who let it in, whatever name it gave itself.
+		if by := rec.CreatedBy; by.GetId() != localDeviceID && by.GetName() != "" && !strings.Contains(name, by.GetName()) {
+			name += " (paired by " + by.GetName() + ")"
+		}
 		devID := rec.DeviceID
 		if devID == "" { // made before device ids were minted with the pairing
 			devID = ids.New("dev", 10)

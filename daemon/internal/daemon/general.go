@@ -73,8 +73,14 @@ type meshTaskCtxKey struct{}
 // setupKinds are the CLIs a lead can run on, in the order a first one is looked for.
 var setupKinds = []string{"claude", "agy", "opencode", "copilot", "codex", "cursor"}
 
-// generalDir is General's folder.
-func (d *Daemon) generalDir() string { return filepath.Join(d.paths.Dir, "setup") }
+// generalDir is General's folder, as git names it for its agents (`Agent.repo`, by which the apps group them).
+func (d *Daemon) generalDir() string {
+	dir := d.paths.Dir
+	if p, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = p
+	}
+	return nativePath(filepath.Join(dir, "setup"))
+}
 
 // isGeneral reports whether a repo path is General's folder.
 func (d *Daemon) isGeneral(repo string) bool {
