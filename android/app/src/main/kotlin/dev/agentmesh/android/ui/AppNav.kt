@@ -76,6 +76,8 @@ object Routes {
     const val PAIR = "pair"
     /** Sign in a browser (the hosted web client); with no host, a link from outside: the screen asks which one. */
     const val BROWSER = "browser?host={host}"
+    /** Makes a link that pairs another device with the host. */
+    const val PAIR_DEVICE = "host/{id}/pair"
     const val EDIT = "host/{id}/edit"
     const val LOG = "host/{id}/log"
     /** A host's settings; `key` (an `OpenView` ask's `--key`) names the setting to scroll to and mark, and `group`
@@ -102,6 +104,7 @@ object Routes {
     const val DRAFT = "host/{id}/draft/{role}?kind={kind}&repo={repo}&group={group}&run={run}&start={start}&newProject={newProject}"
 
     fun browser(id: String?) = "browser?host=${android.net.Uri.encode(id.orEmpty())}"
+    fun pairDevice(id: String) = "host/$id/pair"
     fun edit(id: String) = "host/$id/edit"
     fun log(id: String) = "host/$id/log"
     fun hostSettings(id: String, key: String = "", group: String = "") =
@@ -178,6 +181,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             "pr" -> if (v.agentId in state.agents) openAgent(ask.hostId, v.agentId, Tab.Details)
             "run" -> state.runs[v.target]?.let { dev.agentmesh.android.derive.leaderOf(it, state.agents) }
                 ?.let { openAgent(ask.hostId, it.id, Tab.Details) }
+            "pair" -> nav.navigate(Routes.pairDevice(ask.hostId)) { launchSingleTop = true }
             // `key` names one setting to mark; `target` (a section) is where to land without one. The desktop
             // filters by the target as a search query; this screen has no search box, so it scrolls to the section.
             "settings" -> nav.navigate(Routes.hostSettings(ask.hostId, v.key, v.target)) { launchSingleTop = true }
@@ -209,6 +213,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             "pr" -> t("{agent} wants to show you pull request {number}.", "agent" to who, "number" to v.target.substringAfterLast('/'))
             "run" -> state?.runs?.get(v.target)?.title?.takeIf { it.isNotEmpty() }?.let { t("{agent} wants to show you the run {title}.", "agent" to who, "title" to it) }
                 ?: t("{agent} wants to show you the run.", "agent" to who)
+            "pair" -> t("{agent} wants to show you the screen that pairs a device.", "agent" to who)
             "settings" -> if (v.key.isNotEmpty()) t("{agent} wants to show you the settings ({where}).", "agent" to who, "where" to v.key)
                 else if (v.target.isNotEmpty()) t("{agent} wants to show you the settings ({where}).", "agent" to who, "where" to tr(v.target))
                 else t("{agent} wants to show you the settings.", "agent" to who)
@@ -319,7 +324,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             Box(Modifier.weight(1f).fillMaxHeight()) { Routed(nav, runtimes, model, actions, ::openAgent, beside) { startProblem = it } }
         }
     }
-    grouping?.let { (host, ask) -> runtimes[host]?.let { GroupAskView(it, ask, model.tabs.known(host, emptySet())) { grouping = null } } }
+    grouping?.let { (host, ask) -> runtimes[host]?.let { GroupAskView(it, ask, model.tabs.known(host, emptySet()).filter { p -> !p.general }) { grouping = null } } }
     startProblem?.let { why ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { startProblem = null }, title = { Text(t("Couldn't start the agent")) }, text = { Text(why, Modifier.testTag("new-agent-problem")) },
@@ -363,6 +368,7 @@ private fun Routed(
         composable(Routes.BROWSER, arguments = listOf(navArgument("host") { type = NavType.StringType; defaultValue = "" })) { e ->
             BrowserSignInScreen(e.arguments?.getString("host")?.ifEmpty { null }, onBack = { nav.back() })
         }
+        composable(Routes.PAIR_DEVICE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { PairDeviceScreen(it) { nav.back() } } ?: Gone { nav.back() } }
         composable(Routes.PAIR) {
             // The screen takes a waiting link (and any that arrives while it is up) itself, once.
             PairScreen(
@@ -396,12 +402,23 @@ private fun Routed(
         composable(Routes.NEWS) {
             val askScope = rememberCoroutineScope()
             val ctx = LocalContext.current
+            // A second press while the first is on its way must not start a second lead.
+            var asking by remember { mutableStateOf(false) }
             dev.agentmesh.android.ui.settings.NewsScreen(
                 onBack = { nav.back() },
                 onAsk = ask@{ hostId, request ->
                     val rt = runtimes[hostId] ?: return@ask
+                    if (asking) return@ask
+                    asking = true
                     askScope.launch {
                         try {
+                            val general = rt.state.value.generalPath
+                            if (general.isNotEmpty()) {
+                                val lead = rt.startDraft(DraftSpec(hostId, DraftRole.Lead, repo = general), request, dev.agentmesh.android.derive.DraftChoice())
+                                // With no room yet the host starts it later: its draft says so.
+                                lead.agent?.let { openAgent(hostId, it.id, Tab.Chat) } ?: actions.openStart(hostId, lead.waiting)
+                                return@launch
+                            }
                             val started = rt.startSetup()
                             openAgent(hostId, started.agent.id, Tab.Chat)
                             if (started.note.isNotEmpty()) Toast.makeText(ctx, tr(started.note), Toast.LENGTH_LONG).show()
@@ -410,6 +427,8 @@ private fun Routed(
                             throw e
                         } catch (e: Exception) {
                             onProblem(dev.agentmesh.android.chat.say(e))
+                        } finally {
+                            asking = false
                         }
                     }
                 },
@@ -419,7 +438,7 @@ private fun Routed(
             onBack = { nav.back() },
             hosts = HostActions(
                 add = { nav.navigate(Routes.ADD) }, pair = { nav.navigate(Routes.PAIR) }, edit = { nav.navigate(Routes.edit(it)) },
-                settings = { nav.navigate(Routes.hostSettings(it)) }, log = { nav.navigate(Routes.log(it)) }, browser = { nav.navigate(Routes.browser(it)) }, accounts = { nav.navigate(Routes.accounts(it)) },
+                settings = { nav.navigate(Routes.hostSettings(it)) }, log = { nav.navigate(Routes.log(it)) }, browser = { nav.navigate(Routes.browser(it)) }, accounts = { nav.navigate(Routes.accounts(it)) }, pairDevice = { nav.navigate(Routes.pairDevice(it)) },
             ),
             onNews = { nav.navigate(Routes.NEWS) { launchSingleTop = true } },
         ) }

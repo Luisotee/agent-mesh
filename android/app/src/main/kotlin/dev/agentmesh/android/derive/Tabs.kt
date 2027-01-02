@@ -75,6 +75,8 @@ data class ProjectTab(
     val inside: List<ProjectTab> = emptyList(),
     /** What runs in an open super project's repos, for its page to show while it has no lead of its own. */
     val below: List<TabSection> = emptyList(),
+    /** General, the place for work of no project. */
+    val general: Boolean = false,
 ) {
     val leads: List<LeadItem> get() = sections.flatMap { it.leads }
     val asks: Int get() = leads.sumOf { it.asks }
@@ -197,7 +199,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
 val LeadOrder: Comparator<LeadItem> = compareBy<LeadItem> { if (it.asks > 0) 0 else 1 }.thenByDescending { maxOf(it.row.wrote, it.row.created) }.thenBy { it.key }
 
 /**
- * The tabs of every host: pinned projects first, then the newest run's, as [buildHosts] orders them. A project stays while a
+ * The tabs of every host: each one's General first, then pinned projects, then the newest run's, as [buildHosts] orders them. A project stays while a
  * run or a terminal lives in it, something of it waits, the user pinned it or keeps it in sight (`projects.shown`); the rest
  * are [HomeTabs.quiet]. A super project is a frame: its own tab, with the leads across its repos, then a tab for each repo.
  * Folded ([folds] by key; without a word of the user's, one of more than [FRAME] repos is), it is one tab with a section for
@@ -215,7 +217,7 @@ fun buildTabs(hosts: List<HomeHost>, pins: Map<String, List<String>>, hidden: Se
         fun section(p: ProjectRow) = TabSection(p, items(p.runs).sortedWith(LeadOrder), items(p.also), items(p.earlier))
         fun raw(p: ProjectRow, within: String, quiet: Boolean): Raw {
             val look = h.looks[p.repo] ?: Look()
-            return Raw(ProjectTab(p.key, sec.hostId, sec.hostName, sec.up, look.name.ifEmpty { p.name }, p.repo, "", 0, 0, p.pinned, listOf(section(p)), within), LookSeed(p.key, p.repo, repoName(p.repo), look.colour), quiet)
+            return Raw(ProjectTab(p.key, sec.hostId, sec.hostName, sec.up, if (p.general) p.name else look.name.ifEmpty { p.name }, p.repo, "", 0, 0, p.pinned, listOf(section(p)), within, general = p.general), LookSeed(p.key, p.repo, repoName(p.repo), look.colour), quiet)
         }
         fun alive(p: ProjectRow) = p.runs.isNotEmpty() || p.shells.isNotEmpty() || p.also.isNotEmpty() || p.pinned || p.repo in h.shown
         sec.setup?.let { setups[sec.hostId] = leadItem(it, h, asks) }
@@ -235,7 +237,7 @@ fun buildTabs(hosts: List<HomeHost>, pins: Map<String, List<String>>, hidden: Se
         }
         for (p in sec.projects) {
             val r = raw(p, "", false)
-            raws.add(Raw(r.tab, r.seed, !alive(p) || p.key in hidden && r.tab.asks == 0))
+            raws.add(Raw(r.tab, r.seed, !p.general && (!alive(p) || p.key in hidden && r.tab.asks == 0)))
         }
         // Kept in sight on the host with no run ever here.
         val listed = raws.filter { it.tab.hostId == sec.hostId }.flatMapTo(HashSet()) { r -> (r.repos + r).map { it.tab.repo } }
@@ -248,7 +250,7 @@ fun buildTabs(hosts: List<HomeHost>, pins: Map<String, List<String>>, hidden: Se
     val looks = placeLooks(raws.filter { !it.quiet }.flatMap { r -> if (r.repos.isEmpty()) listOf(r.seed) else r.repos.map { it.seed } })
     fun dress(r: Raw): ProjectTab {
         val (colour, icon) = looks[r.seed.key] ?: (preferredColour(r.seed.place) to preferredIcon(r.seed.name))
-        return r.tab.copy(colour = COLOUR_NAMES.indexOf(r.seed.colour).takeIf { it >= 0 } ?: colour, icon = icon)
+        return r.tab.copy(colour = COLOUR_NAMES.indexOf(r.seed.colour).takeIf { it >= 0 } ?: colour, icon = if (r.tab.general) GENERAL_ICON else icon)
     }
     fun tabsOf(r: Raw): List<ProjectTab> {
         if (r.repos.isEmpty()) return listOf(dress(r))
@@ -257,14 +259,15 @@ fun buildTabs(hosts: List<HomeHost>, pins: Map<String, List<String>>, hidden: Se
         return if (folds[r.tab.key] ?: (inside.size > FRAME)) listOf(own.copy(sections = own.sections + inside.flatMap { it.sections }, inside = inside)) else listOf(if (own.leads.isEmpty()) own.copy(below = inside.flatMap { it.sections }) else own) + inside
     }
     val (quiet, live) = raws.partition { it.quiet }
-    val (pinned, rest) = live.partition { it.tab.pinned }
-    return HomeTabs((pinned + rest).flatMap(::tabsOf), quiet.flatMap(::tabsOf), setups)
+    val (general, projects) = live.partition { it.tab.general }
+    val (pinned, rest) = projects.partition { it.tab.pinned }
+    return HomeTabs((general + pinned + rest).flatMap(::tabsOf), quiet.flatMap(::tabsOf), setups)
 }
 
 /** How many repos a super project's frame holds open by itself; a longer one starts folded. */
 private const val FRAME = 5
 
-data class HomeTabs(val tabs: List<ProjectTab>, /** The projects with nothing going on, and the hidden ones. */ val quiet: List<ProjectTab>, /** Each host's Operator (its setup chat), by host id. */ val operators: Map<String, LeadItem>) {
+data class HomeTabs(val tabs: List<ProjectTab>, /** The projects with nothing going on, and the hidden ones. */ val quiet: List<ProjectTab>, /** The Operator (setup chat) of each host from before General, by host id. */ val operators: Map<String, LeadItem>) {
     /** Every live lead with its project, those that need the user on top. */
     val leads: List<Pair<ProjectTab, LeadItem>> by lazy { tabs.flatMap { it.inside + it }.flatMap { t -> t.leads.map { t to it } }.distinctBy { it.second.key }.sortedWith { a, b -> LeadOrder.compare(a.second, b.second) } }
 

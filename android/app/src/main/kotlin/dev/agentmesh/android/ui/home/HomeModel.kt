@@ -48,6 +48,8 @@ data class HostStatus(
     val repair: Boolean = false,
     /** It can start a lead in a place it does not have as a project yet. */
     val startsProjects: Boolean = false,
+    /** It has General, and no Operator. */
+    val general: Boolean = false,
 )
 
 /** Everything the home screen draws, across hosts: equal when nothing a row shows changed. */
@@ -77,7 +79,7 @@ fun homeHost(hostId: String, name: String, s: HostState): HomeHost {
         SidebarHost(
             hostId, name, s.conn is ConnState.Ready, loadingOf(s), s.runs, s.agents.mapValues { it.value.forScreen() }, waiting.mapTo(HashSet()) { it.agent.id }, s.agentWaits, s.leadLastMessages,
             s.shells.orEmpty().map { ShellRow(it.id, it.repo, if (it.hasStartedAt()) it.startedAt.seconds * 1000 else 0L, it.exited) }, s.pullRequests,
-            groupsOf(s.settings["projects.groups"]?.takeIf { it.isSet }?.value?.toJson()),
+            groupsOf(s.settings["projects.groups"]?.takeIf { it.isSet }?.value?.toJson()), s.generalPath,
         ),
         waiting, s.activity, s.looks(), s.shownRepos(), s.clockSkewMs,
     )
@@ -101,7 +103,7 @@ fun rememberHome(): HomeModel {
         else combine(rts.map { it.state }) { states ->
             val status = rts.mapIndexed { i, rt ->
                 val s = states[i]
-                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE }, s.unreadRuns.size, s.unreadable, (s.conn as? ConnState.Stopped)?.reason == ConnState.Reason.Pin, "project_start" in s.daemon?.capabilitiesList.orEmpty())
+                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE }, s.unreadRuns.size, s.unreadable, (s.conn as? ConnState.Stopped)?.reason == ConnState.Reason.Pin, "project_start" in s.daemon?.capabilitiesList.orEmpty(), s.generalPath.isNotEmpty())
             }
             HomeModel(
                 status, buildTabs(rts.mapIndexed { i, rt -> homeHost(rt.hostId, status[i].name, states[i]) }, pins, hidden, folds),
@@ -138,7 +140,7 @@ class HomeActions(
     val openStart: (hostId: String, startId: String) -> Unit = { _, _ -> },
     /** Makes, changes or takes apart a super project. */
     val group: (hostId: String, ask: GroupAsk) -> Unit = { _, _ -> },
-    /** Starts the Operator on [kind] ("": the host's first usable CLI), or finds the one that runs, and opens its chat. */
+    /** On a host from before General: starts the Operator on [kind] ("": the host's first usable CLI), or finds the one that runs, and opens its chat. */
     val startOperator: (hostId: String, kind: String) -> Unit = { _, _ -> },
     val openShell: (hostId: String, shellId: String) -> Unit = { _, _ -> },
     /** [group] (a super project's name) instead of [repo]: the shell opens in the group's own folder. */

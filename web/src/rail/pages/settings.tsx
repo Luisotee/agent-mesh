@@ -95,6 +95,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
       <Input type="search" aria-label={t("Search settings")} placeholder={t("Search settings")} value={query} onChange={(e) => setQuery(e.target.value)} className="shrink-0" />
       <Entries>
         {names.map((n) => <Entry key={n} icon={ICONS[n] ?? Cog} name={tr(n)} on={!searching && n === at} href={href({ at: 'page', page: 'settings', sub: slug(n) })} />)}
+        {daemon?.capabilities.includes('general') && <Entry icon={Undo2} name={t('Changes')} on={false} href={href({ at: 'page', page: 'changes' })} />}
       </Entries>
     </>
   )
@@ -402,7 +403,7 @@ function Language() {
 
 /** Where the lists kept for each project are set. */
 function PerProject({ host }: { host: HostRuntime }) {
-  const projects = useLists().find((h) => h.host === host)?.lists.projects.filter((p) => p.repo && !p.group) ?? []
+  const projects = useLists().find((h) => h.host === host)?.lists.projects.filter((p) => p.repo && !p.group && !p.general) ?? []
   return (
     <Row
       icon={FolderCog}

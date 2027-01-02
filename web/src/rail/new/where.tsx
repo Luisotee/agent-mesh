@@ -174,7 +174,7 @@ function Panel({ all, projects, onPick }: { all: HostLists[]; projects: Project[
   const repos = github.places
   const trimmed = q.replace(/[\\/]+$/, '')
   const exactPath = !!q && here.places.some((p) => p.path === trimmed || p.shownPath === trimmed)
-  const note = (h: HostLists, p: Project) => [p.group ? tn('{n} repo', '{n} repos', p.parts.length) : p.within ? t('in {project}', { project: p.within.name }) : hidden[p.hostId]?.includes(hiddenKey(p)) ? t('hidden') : p.leads.length > 0 ? tn('{n} lead', '{n} leads', p.leads.length) : '', several && h.host.info.name].filter(Boolean).join(', ')
+  const note = (h: HostLists, p: Project) => [p.general ? t('no project') : p.group ? tn('{n} repo', '{n} repos', p.parts.length) : p.within ? t('in {project}', { project: p.within.name }) : hidden[p.hostId]?.includes(hiddenKey(p)) ? t('hidden') : p.leads.length > 0 ? tn('{n} lead', '{n} leads', p.leads.length) : '', several && h.host.info.name].filter(Boolean).join(', ')
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => void list.current?.scrollTo(0, 0), [q])
   const place = (ask: Asked) => at && onPick({ at, ask })

@@ -1,5 +1,6 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.store.HostState
 import dev.agentmesh.android.net.toJson
 import kotlinx.serialization.json.JsonArray
@@ -14,6 +15,9 @@ val COLOUR_NAMES = listOf("violet", "pink", "sky", "teal", "lime", "indigo")
 const val PROJECT_ICONS = 16
 const val LEAD_ICONS = 10
 
+/** General's own icon, which no project gets. */
+const val GENERAL_ICON = -1
+
 /** The name and colour the user gave a project; empty when none. */
 data class Look(val name: String = "", val colour: String = "")
 
@@ -25,6 +29,9 @@ fun looksOf(v: JsonElement?): Map<String, Look> = (v as? JsonObject)?.mapValues 
 
 /** `projects.shown`: the repos kept in sight with nothing running. */
 fun shownOf(v: JsonElement?): List<String> = (v as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
+
+/** A folder's name as the user reads it. */
+fun HostState.placeName(repo: String): String = if (repo.isNotEmpty() && repo == generalPath) t("General") else repoName(repo)
 
 fun HostState.looks(): Map<String, Look> = looksOf(settings["projects.looks"]?.value?.toJson())
 fun HostState.shownRepos(): List<String> = shownOf(settings["projects.shown"]?.value?.toJson())

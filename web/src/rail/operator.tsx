@@ -10,17 +10,19 @@ import { useApp, useHostState } from '@/context'
 import type { SettingChanged } from '@/gen/agentmesh/v1/types_pb'
 import { t, tr } from '@/lang'
 import { refusal } from '@/models'
+import { choiceKey, loadChoice } from '@/drafts'
 import { jsonOf } from '@/prefs'
 import type { HostRuntime } from '@/model'
 import { openSetup, type SetupStepName } from '@/setup'
 import { said } from './changed'
 import { tell } from './groups'
+import { listsOf } from './lists'
 import { MessageBox, useBox } from './new/box'
-import { keep, upload, withFiles } from './new/start'
+import { AUTOMATIC, keep, NO_MORE, startLead, upload, withFiles } from './new/start'
 import { Action } from './parts/bits'
 import { MODES } from './parts/chips'
 import { Disc } from './parts/disc'
-import { go, href } from './router'
+import { go, href, newRoute } from './router'
 import { SetupCard, useSetupCard } from './setup'
 import type { HostLists } from './use'
 import { shortTime } from './words'
@@ -36,16 +38,28 @@ async function startWith(app: ReturnType<typeof useApp>, host: HostRuntime, text
   return agent
 }
 
-/** Asks the Operator to do something on this computer, starting it when none runs, and opens its chat. */
+/** The computers a question is on its way to: a second press must not start a second lead. */
+const asked = new Set<string>() // lang:ok: types
+
+/** Asks for something on this computer, and opens the chat: a new lead in General, or an older host's Operator, started when none runs. */
 export function useAskOperator(host: HostRuntime) {
   const app = useApp()
   return (request: string, kind?: string, step?: SetupStepName) => {
     // Installing and signing in need no agent where the host can run them itself.
     if (kind && step && host.store.getState().daemon?.capabilities.includes('setup_terminal')) return openSetup(app.api, host, kind, step)
+    if (asked.has(host.info.id)) return
+    asked.add(host.info.id)
     void (async () => {
+      const general = listsOf(host.info.id, host.store.getState(), app.store.getState().pins[host.info.id]).general
+      if (general) {
+        const pick = { ...AUTOMATIC, ...loadChoice(choiceKey(general)) }
+        const lead = await startLead(app, host, { project: general }, { text: request, files: [], kind: pick.kind, pick, more: NO_MORE, mode: '', pace: '' })
+        // With no room yet the host starts it later: the page of new leads says so.
+        return go(lead ? { at: 'agent', host: host.info.id, agent: lead.id } : newRoute(general))
+      }
       const agent = await startWith(app, host, request)
       go({ at: 'agent', host: host.info.id, agent: agent.id }, true)
-    })().catch((e: unknown) => app.notify(refusal(e), 'error'))
+    })().catch((e: unknown) => app.notify(refusal(e), 'error')).finally(() => asked.delete(host.info.id))
   }
 }
 
@@ -77,11 +91,6 @@ export function OperatorStart({ at }: { at: HostLists }) {
       setBusy(false)
     }
   }
-  const chips: [string, LucideIcon, () => void][] = [
-    [t('Import a project'), FolderPlus, () => go({ at: 'new' })],
-    [t('Change a setting'), SlidersHorizontal, () => (box.setText(t('Change this setting: ')), field.current?.focus())],
-    [t('Add an account'), CircleUser, () => go({ at: 'page', page: 'accounts' })],
-  ]
   if (setup?.blocked)
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 md:px-7">
@@ -94,9 +103,7 @@ export function OperatorStart({ at }: { at: HostLists }) {
         <div className="m-auto flex w-full max-w-[720px] flex-col items-center gap-6 py-6 text-center">
           <Disc icon={Waypoints} size={90} status={{ working: busy }} className="[&>span:first-child]:bg-foreground [&>span:first-child]:text-background" />
           <h1 className="text-[30px] leading-tight font-bold tracking-tight">{busy ? t('Starting') : t('Operator')}</h1>
-          <div className="flex flex-wrap justify-center gap-2.5">
-            {chips.map(([label, Icon, act]) => <button key={label} type="button" onClick={act} className="flex h-10 cursor-pointer items-center gap-2.5 rounded-full bg-soft px-4 text-[14.5px] font-medium hover:bg-hover coarse:h-11"><Icon aria-hidden className="size-4 text-muted-foreground" />{label}</button>)}
-          </div>
+          <FirstChips onWrite={(text) => (box.setText(text), field.current?.focus())} />
           {setup && <SetupCard host={host} setup={setup} className="max-w-[560px]" />}
           <FirstSteps at={at} />
         </div>
@@ -109,9 +116,22 @@ export function OperatorStart({ at }: { at: HostLists }) {
   )
 }
 
+/** What someone new may want first. */
+export function FirstChips({ onWrite }: { onWrite: (text: string) => void }) {
+  const chips: [string, LucideIcon, () => void][] = [
+    [t('Import a project'), FolderPlus, () => go({ at: 'new' })],
+    [t('Change a setting'), SlidersHorizontal, () => onWrite(t('Change this setting: '))],
+    [t('Add an account'), CircleUser, () => go({ at: 'page', page: 'accounts' })],
+  ]
+  return (
+    <div className="flex flex-wrap justify-center gap-2.5">
+      {chips.map(([label, Icon, act]) => <button key={label} type="button" onClick={act} className="flex h-10 cursor-pointer items-center gap-2.5 rounded-full bg-soft px-4 text-[14.5px] font-medium hover:bg-hover coarse:h-11"><Icon aria-hidden className="size-4 text-muted-foreground" />{label}</button>)}
+    </div>
+  )
+}
 
 /** What a computer with no lead yet still lacks: a CLI that is signed in, how to spend its plans, and whether models may train on the code. */
-function FirstSteps({ at }: { at: HostLists }) {
+export function FirstSteps({ at }: { at: HostLists }) {
   const app = useApp()
   const { host } = at
   const daemon = useHostState(host, (s) => s.daemon)
@@ -145,10 +165,18 @@ function FirstSteps({ at }: { at: HostLists }) {
 const MAX = 40
 interface Entry { key: string; at: number; line: string; full?: string; set?: SettingChanged }
 
-/** Beside the Operator: what it and the user changed on this computer, the newest first. */
-export function OperatorPane({ at }: { at: HostLists }) {
+/** Beside an older host's Operator: what it and the user changed on this computer. */
+export const OperatorPane = ({ at }: { at: HostLists }) => (
+  <section aria-label={t('Operator')} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-4 pb-4 pl-3.5">
+    <h1 className="px-3 text-[26px] leading-tight font-bold tracking-tight">{t('Operator')}</h1>
+    <h2 className="px-3 pt-4 pb-2 text-[13.5px] font-bold text-muted-foreground">{t('Changes')}</h2>
+    <Changes host={at.host} empty={t('What you or the Operator change shows here')} />
+  </section>
+)
+
+/** The settings the user and the leads changed on a computer, the newest first. */
+export function Changes({ host, empty }: { host: HostRuntime; empty: string }) {
   const app = useApp()
-  const { host } = at
   const s = useHostState(host, (x) => x)
   const list: Entry[] = [
     ...s.changes.flatMap((c) => {
@@ -167,11 +195,9 @@ export function OperatorPane({ at }: { at: HostLists }) {
     void tell(app, reset ? resetSetting(host.client, set.key) : setSetting(host.client, set.key, toJson(ValueSchema, set.previous!)))
   }
   return (
-    <section aria-label={t('Operator')} className="flex min-h-0 flex-1 flex-col px-3 pt-4 pl-3.5">
-      <h1 className="px-3 text-[26px] leading-tight font-bold tracking-tight">{t('Operator')}</h1>
-      <h2 className="px-3 pt-4 pb-2 text-[13.5px] font-bold text-muted-foreground">{t('Changes')}</h2>
-      {list.length === 0 && <p className="px-3 text-[13.5px] text-muted-foreground">{t('What you or the Operator change shows here')}</p>}
-      <ol className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-3 pb-4">
+    <>
+      {list.length === 0 && <p className="px-3 text-[13.5px] text-muted-foreground">{empty}</p>}
+      <ol className="flex flex-col gap-3 px-3">
         {list.map((e) => (
           <li key={e.key} className="flex items-start gap-2">
             <span title={e.full} className="min-w-0 flex-1"><span className="block text-sm font-bold break-words">{e.line}</span><span className="text-[12.5px] text-muted-foreground">{Date.now() - e.at < 120_000 ? t('Now') : shortTime(e.at)}</span></span>
@@ -179,6 +205,6 @@ export function OperatorPane({ at }: { at: HostLists }) {
           </li>
         ))}
       </ol>
-    </section>
+    </>
   )
 }

@@ -540,7 +540,6 @@ fn off_row(me: &Entity<Shell>, source: &Source, rail: &Rail, cx: &App) -> AnyEle
                             }
                             return;
                         }
-                        this.open_operator(window, cx);
                         this.ask_operator(/* lang:ok read by the agent */ format!("{action} {name} on this computer."), window, cx);
                     });
                 })

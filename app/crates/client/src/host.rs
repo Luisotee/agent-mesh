@@ -893,7 +893,8 @@ impl Keeper {
             return;
         }
         self.state.closed_error = None;
-        let mut runs: Vec<Run> = listed.into_iter().filter(|r| r.status() == RunStatus::Closed && !r.setup).collect();
+        let general = !self.state.general_path().is_empty();
+        let mut runs: Vec<Run> = listed.into_iter().filter(|r| r.status() == RunStatus::Closed && (general || !r.setup)).collect();
         runs.sort_by_key(|r| std::cmp::Reverse(millis(r.created_at)));
         let had = self.state.closed.clone().unwrap_or_default();
         // A run that was resumed and closed again since has other agents.

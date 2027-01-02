@@ -21,7 +21,7 @@ import { t, tr, dateLocale } from '@/lang'
 
 const DOCS = 'https://github.com/Luisotee/agent-mesh/blob/main/docs'
 const HOSTED_RELAY = 'https://relay.agent-mesh.luisotee.com'
-/** The id of the host's own device: the only one that may pair, list or revoke devices (docs/relay.md). */
+/** The id of the host's own device: the only one that may list or revoke devices, and on a host from before General pair one (docs/relay.md). */
 const LOCAL_DEVICE = 'device-local'
 const sameRelay = (r: string) => r.trim().replace(/\/+$/, '').toLowerCase() === HOSTED_RELAY
 
@@ -60,6 +60,7 @@ function Detail({ host, titled }: { host: HostRuntime; titled?: boolean }) {
   const own = useHostState(host, (s) => s.daemon?.actor?.id === LOCAL_DEVICE)
   const full = useHostState(host, (s) => s.daemon?.actor?.class === ActorClass.DEVICE || s.daemon?.actor?.id === LOCAL_DEVICE)
   const relay = !!daemon?.capabilities.includes('relay')
+  const pairs = own || (full && !!daemon?.capabilities.includes('general'))
   const [made, setMade] = useState<Made>()
   const [log, setLog] = useState(false)
   const [tailnet, setTailnetNow] = useState<TailnetStatusResponse>()
@@ -71,7 +72,7 @@ function Detail({ host, titled }: { host: HostRuntime; titled?: boolean }) {
     openForm({
       title: t('Pair a device'), verb: t('Make link'),
       fields: [
-        ...(reach ? [] : [{ kind: 'note', text: t('Other machines can’t reach this host yet: turn Tailscale on, or start meshd with --listen or a relay.') } satisfies FormField]),
+        ...(reach || !own ? [] : [{ kind: 'note', text: t('Other machines can’t reach this host yet: turn Tailscale on, or start meshd with --listen or a relay.') } satisfies FormField]),
         { key: 'name', label: t('Name'), kind: 'line', placeholder: t('Its own name when empty') },
         { key: 'ttl', label: t('Link lasts'), kind: 'segments', options: [['600', t('10 min')], ['3600', t('1 hour')], ['86400', t('24 hours')]] },
         { key: 'way', label: t('Reached through'), kind: 'segments', options: [['', t('Automatic')], ...(addresses.length > 0 ? [['tailnet', 'Tailscale'] as const] : []), ['address', t('Address')]] }, // lang:ok: a product name
@@ -92,7 +93,7 @@ function Detail({ host, titled }: { host: HostRuntime; titled?: boolean }) {
   return (
     <Column>
       <DetailHead name={host.info.name} titled={titled}>
-        {own && <Btn main icon={Smartphone} disabled={conn.kind !== 'ready'} onClick={pair}>{t('Pair device')}</Btn>}
+        {pairs && <Btn main icon={Smartphone} disabled={conn.kind !== 'ready'} onClick={pair}>{t('Pair device')}</Btn>}
         <More of={host.info.name} entries={[{ label: t('Connection log'), onSelect: () => setLog(true) }, { label: t('Reconnect'), onSelect: () => host.connection.retryNow() }, 'separator', { label: t('Remove'), destructive: true, onSelect: remove }]} />
       </DetailHead>
       {conn.kind !== 'ready' && (conn.kind === 'connecting' ? <p role="status" className="text-muted-foreground">{t('Connecting')}</p> : <Problem why={t('Can’t be reached: {why}', { why: conn.kind === 'reconnecting' ? conn.error : conn.message })} onRetry={() => host.connection.retryNow()} />)}
@@ -102,7 +103,7 @@ function Detail({ host, titled }: { host: HostRuntime; titled?: boolean }) {
         {daemon?.relayUrl && <Fact name={t('Relay')} value={daemon.relayUrl} />}
       </Group>
       {full && (relay || (own && daemon?.capabilities.includes('web'))) && <Browsers host={host} own={own} relay={relay} known={known} onMade={setMade} />}
-      {own ? <><Tailnet host={host} onStatus={setTailnetNow} /><Devices host={host} /></> : <p className="text-sm text-muted-foreground">{t('Devices are paired and revoked on the host itself.')}</p>}
+      {own ? <><Tailnet host={host} onStatus={setTailnetNow} /><Devices host={host} /></> : <p className="text-sm text-muted-foreground">{pairs ? t('Devices are listed and revoked on the host itself.') : t('Devices are paired and revoked on the host itself.')}</p>}
       <Dialog open={!!made} onOpenChange={(o) => !o && setMade(undefined)}>
         {made && <DialogContent title={made.title}><Shown host={host} made={made} /></DialogContent>}
       </Dialog>

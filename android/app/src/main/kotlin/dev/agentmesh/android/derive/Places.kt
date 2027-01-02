@@ -10,11 +10,11 @@ import dev.agentmesh.gen.agentmesh.v1.ProjectStart
 import dev.agentmesh.gen.agentmesh.v1.ProjectStartState
 
 /** A project the host already has, as the "Where?" field lists it: its look is the one its tab has. */
-data class KnownProject(val repo: String, val group: String, val name: String, val colour: Int, val icon: Int, val leads: Int, val hidden: Boolean)
+data class KnownProject(val repo: String, val group: String, val name: String, val colour: Int, val icon: Int, val leads: Int, val hidden: Boolean, val general: Boolean = false)
 
 /** The projects of [hostId], those in sight first; the ones the user hid say so. */
 fun HomeTabs.known(hostId: String, hidden: Set<String>): List<KnownProject> = all.filter { it.hostId == hostId }.sortedBy { t -> quiet.any { it.key == t.key } }.map { t ->
-    KnownProject(t.repo, t.group, t.name, t.colour, t.icon, t.leads.size, t.key in hidden)
+    KnownProject(t.repo, t.group, t.name, t.colour, t.icon, t.leads.size, t.key in hidden, t.general)
 }
 
 private val url = Regex("""^[\w.+-]+://\S+$|^[\w.-]+@[\w.-]+:\S+$""")

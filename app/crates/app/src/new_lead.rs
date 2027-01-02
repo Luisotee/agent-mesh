@@ -355,6 +355,7 @@ impl Shell {
         let worker = self.adding_to();
         let entries = self.entries();
         let current = self.entry(&entries);
+        let current_is_new = current.is_some_and(|e| e.general && e.leads.is_empty() && e.earlier.is_empty());
         let (key, name) = current.map(|e| (e.key.clone(), e.name.to_owned())).unwrap_or_default();
         // A super project's worker works in one of its repos, named to the host by its folder.
         let repos: Vec<(String, String)> = current.filter(|_| worker.is_some()).map_or_else(Vec::new, |e| e.members.iter().map(|m| (m.name.to_owned(), m.repo.to_owned())).collect());
@@ -387,6 +388,8 @@ impl Shell {
         };
         let where_to = worker.is_none().then(|| self.render_where(window, cx));
         let starts = self.render_starts(worker.as_deref(), cx);
+        // General is where someone new starts.
+        let first = worker.is_none() && self.whereto.pick.is_none() && current_is_new;
         let setup = if worker.is_none() { self.setup_needed() } else { None };
         let blocked = setup.is_some();
         let setup_card = setup.map(|(host, daemon)| self.render_setup_card(&host, &daemon, div().into_any_element(), cx));
@@ -403,6 +406,7 @@ impl Shell {
             window,
             cx,
         );
+        let chips_first = (first && !blocked).then(|| Self::first_chips(&input, cx));
         let target = worker.clone().map_or(Target::New, Target::Worker);
         let target_of = target.clone();
         let model = self.render_model_chip(&target, window, cx);
@@ -471,6 +475,7 @@ impl Shell {
                     .children(setup_card)
                     .child(self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx))
                     .children(self.render_failed(&draft_key, cx))
+                    .children(chips_first)
                     .children(trust),
             )
             .into_any_element()

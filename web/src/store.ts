@@ -95,7 +95,7 @@ export interface HostState {
   /** A person is at a computer other than this device (live only). */
   elsewhere?: boolean
   hidden?: Record<string, true>
-  /** The settings the user or the Operator changed, oldest first, at most `MAX_CHANGES`. */
+  /** The settings the user or a lead changed (of an older host, the Operator), oldest first, at most `MAX_CHANGES`. */
   changes: SettingChange[]
   cursor?: Cursor
   log: LogLine[]
@@ -122,11 +122,11 @@ const MAX_CHANGES = 100
 
 const msOf = (t?: Timestamp) => (t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) : 0)
 
-/** A change of the user's own or of the Operator's: what other agents and the daemon set is their business. */
+/** A change of the user's own or of a lead's (on a host from before General, the Operator's): what the daemon sets is its business. */
 function changeOf(s: HostState, e: Event, setups?: Set<string>): SettingChange | undefined {
   if (e.payload.case !== 'settingChanged') return undefined
   const { class: by, runId = '' } = e.actor ?? {}
-  const theirs = by === ActorClass.DEVICE || (by === ActorClass.ROOT && (setups?.has(runId) || !!s.runs[runId]?.setup))
+  const theirs = by === ActorClass.DEVICE || (by === ActorClass.ROOT && (!!s.daemon?.capabilities.includes('general') || setups?.has(runId) || !!s.runs[runId]?.setup))
   return theirs ? { seq: e.seq, at: msOf(e.time), set: e.payload.value } : undefined
 }
 

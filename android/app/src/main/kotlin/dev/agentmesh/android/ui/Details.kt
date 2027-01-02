@@ -46,7 +46,7 @@ import dev.agentmesh.android.derive.actOf
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.modelLine
-import dev.agentmesh.android.derive.repoName
+import dev.agentmesh.android.derive.placeName
 import dev.agentmesh.android.derive.roleLabel
 import dev.agentmesh.android.derive.shownName
 import dev.agentmesh.android.derive.statusSentence
@@ -118,10 +118,10 @@ fun DetailsSheet(
                 Column(Modifier.weight(1f)) { KeyValue(t("Name on the host"), agent.name, mono = true) }
                 IconButton(onClick = { copyToClipboard(context, agent.name, t("name")) }, Modifier.padding(end = 8.dp).size(48.dp).testTag("copy-name")) { Icon(Lucide.Copy, t("Copy the name"), Modifier.size(20.dp)) }
             }
-            KeyValue(t("Project"), repoName(agent.repo))
+            KeyValue(t("Project"), state.placeName(agent.repo))
             KeyValue(t("Runs on"), modelLine(agent))
             if (agent.atis.isNotEmpty()) KeyValue(t("Experiment"), "atis ${agent.atis}" /* lang:ok: a technical value */, mono = true)
-            KeyValue(t("Branch"), agent.branch, mono = true)
+            if (agent.repo != state.generalPath) KeyValue(t("Branch"), agent.branch, mono = true)
             KeyValue(t("Last activity"), if (agent.hasLastActivity()) DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM, languageLocale()).format(Date(agent.lastActivity.toMillis() - skewMs)) else "")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { KeyValue(t("Worktree"), agent.worktree, mono = true) }

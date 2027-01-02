@@ -5,12 +5,13 @@ import { useHostState } from '@/context'
 import { t, tr } from '@/lang'
 import type { Release } from '@/notes'
 import { isNew, seeNotes, shownReleases, useNotes } from '@/notes'
+import { generalPath } from '../lists'
 import { useAskOperator } from '../operator'
 import { Btn, Column, Page, Tag, usePageHost, useReadOnly } from './kit'
 
 const ALL = 'https://github.com/Luisotee/agent-mesh/releases'
 
-/** What "Ask the Operator" sends for a version; the Operator reads the notes on the host (`daemon/share/notes`). The link
+/** What "Ask about this" sends for a version; the lead reads the notes on the host (`daemon/share/notes`). The link
  * is there for a host older than the page that has no notes file yet. */
 const askText = (r: Release) =>
   `What changed in agent-mesh ${r.version}? Its release notes are in daemon/share/notes/${r.version}.md on this host, and at ${r.url}. Tell me what changed that matters for this setup, and which new or changed settings are worth a look. Don't change any setting unless I ask.` // lang:ok: read by the agent
@@ -24,6 +25,7 @@ export function NewsPage() {
   const ready = useHostState(host, (s) => s.conn.kind) === 'ready'
   const readOnly = useReadOnly(host)
   const askOperator = useAskOperator(host)
+  const general = useHostState(host, (s) => !!generalPath(s))
   const canAsk = ready && !readOnly
   const releases = cycle ? shownReleases(cycle) : []
   return (
@@ -38,7 +40,7 @@ export function NewsPage() {
                 <h2 className="text-[17px] font-bold">v{r.version}</h2>
                 {cycle && isNew(cycle, r.version) && <Tag tone="done">{t('New')}</Tag>}
                 <span className="flex-1" />
-                {canAsk && <Btn icon={Sparkles} onClick={() => askOperator(askText(r))}>{t('Ask the Operator')}</Btn>}
+                {canAsk && <Btn icon={Sparkles} onClick={() => askOperator(askText(r))}>{general ? t('Ask about this') : t('Ask the Operator')}</Btn>}
               </div>
               <Markdown className="text-[15px]">{tr(r.headline)}</Markdown>
               {r.sections.map((s) => (

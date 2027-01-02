@@ -749,10 +749,11 @@ impl HostState {
         }
     }
 
-    /// Keeps a change of the user's own or of the Operator's: what other agents and the daemon set is their business.
+    /// Keeps a change of the user's own or of a lead's (on a host from before General, the Operator's): what the daemon
+    /// sets is its business.
     fn add_change(&mut self, e: &Event) {
         let Some(Payload::SettingChanged(set)) = &e.payload else { return };
-        let operator = |run: &str| self.setup_runs.contains(run) || self.runs.get(run).is_some_and(|r| r.setup);
+        let operator = |run: &str| !self.general_path().is_empty() || self.setup_runs.contains(run) || self.runs.get(run).is_some_and(|r| r.setup);
         let theirs = e.actor.as_ref().is_some_and(|a| a.class() == ActorClass::Device || (a.class() == ActorClass::Root && operator(&a.run_id)));
         if theirs {
             self.push_change(Change { seq: e.seq, at: e.time, set: set.clone() });
@@ -1089,6 +1090,11 @@ impl HostState {
     /// The host's time now, by its last `Hello`.
     pub fn host_now(&self) -> SystemTime {
         shift(SystemTime::now(), self.clock_skew_ms)
+    }
+
+    /// General's folder, as its agents name it; empty on a host from before it, which has an Operator.
+    pub fn general_path(&self) -> &str {
+        self.daemon.as_deref().filter(|d| d.capabilities.iter().any(|c| c == "general")).map_or("", |d| &d.general_path)
     }
 
     /// A setting's effective value as JSON.

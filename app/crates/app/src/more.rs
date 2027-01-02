@@ -101,7 +101,8 @@ impl Shell {
     fn ask_more(&mut self, target: Target, repo: String, window: &mut Window, cx: &mut Context<Self>) {
         let Some(slot) = self.slot() else { return };
         let (host, worker) = (slot.host.clone(), matches!(target, Target::Worker(_)));
-        let dir = repo.clone();
+        // General has no branches to start from.
+        let dir = if self.in_general() { String::new() } else { repo.clone() };
         let read = async move {
             let project = if dir.is_empty() { None } else { host.api().list_projects(ListProjectsRequest { repo: dir, ..Default::default() }).await?.projects.into_iter().next() };
             // The paired hosts a worker may run on.

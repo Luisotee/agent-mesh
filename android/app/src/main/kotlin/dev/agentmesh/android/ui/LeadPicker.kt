@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.leadChoices
-import dev.agentmesh.android.derive.repoName
+import dev.agentmesh.android.derive.placeName
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.whoOf
@@ -88,7 +88,7 @@ internal fun LeadPicker(runtime: HostRuntime, runId: String, title: String, onDo
                         StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0, whoOf(state.agentWaits[a.id], state.agents, state.runs)))
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
                             Text(state.runs[a.runId]?.title.orEmpty().ifEmpty { shortName(a) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(repoName(a.repo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(state.placeName(a.repo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

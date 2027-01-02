@@ -190,6 +190,8 @@ pub struct Project {
     pub colour: String,
     /// The user keeps it in the list with nothing running (`projects.shown`).
     pub shown: bool,
+    /// General, the place for work of no project: always there, and with no repo of the user's.
+    pub general: bool,
     /// The runs led from it, newest first, and its closed and finished ones.
     pub leads: Vec<Lead>,
     pub earlier: Vec<Lead>,
@@ -223,7 +225,7 @@ pub struct Lists {
     /// The projects no group holds, the newest run's first. Pins are the device's (`layout`): apply them on top.
     pub projects: Arc<Vec<Project>>,
     pub groups: Arc<Vec<Group>>,
-    /// The first-run assistant's run: a chat of its own, not a project.
+    /// On a host from before General, the first-run assistant's run (the Operator): a chat of its own, not a project.
     pub setup: Option<Arc<Lead>>,
     /// What each agent is doing, by id.
     pub agents: Arc<BTreeMap<String, Arc<AgentView>>>,
@@ -338,6 +340,7 @@ impl Lists {
                 (Some(a), Some(b)) => Arc::ptr_eq(a, b),
                 (a, b) => a.is_none() && b.is_none(),
             };
+        let same_groups = same_groups && s.general_path() == before.general_path();
         let same_views = same_waiting && Arc::ptr_eq(&s.agent_waits, &before.agent_waits) && Arc::ptr_eq(&s.pull_requests, &before.pull_requests) && Arc::ptr_eq(&s.messages, &before.messages);
         if same_views && same_groups {
             return s.lists.clone();
@@ -358,8 +361,12 @@ impl Lists {
         }
         if !same_waiting || !same_groups {
             let mut leads = leads(s, &lists.waiting_agents());
-            lists.setup = leads.iter().position(|l| l.run.setup).map(|at| Arc::new(leads.remove(at)));
-            leads.retain(|l| !l.run.setup);
+            lists.setup = None;
+            // A host with General keeps the mark for older apps only: its runs are leads like any other.
+            if s.general_path().is_empty() {
+                lists.setup = leads.iter().position(|l| l.run.setup).map(|at| Arc::new(leads.remove(at)));
+                leads.retain(|l| !l.run.setup);
+            }
             let (groups, projects) = projects(s, leads);
             lists.groups = Arc::new(groups);
             lists.projects = Arc::new(projects);
@@ -562,9 +569,25 @@ fn projects(s: &HostState, leads: Vec<Lead>) -> (Vec<Group>, Vec<Project>) {
     let shown: Vec<String> = s.setting(SHOWN).unwrap_or_default().as_array().into_iter().flatten().filter_map(|r| r.as_str()).map(|r| r.trim_end_matches('/').to_owned()).collect();
     let empty = |repo: &str| {
         let name = Some(look(repo, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| words::repo_name(repo).to_owned());
-        Project { repo: repo.to_owned(), name, colour: look(repo, "colour"), shown: shown.iter().any(|r| r == repo), leads: vec![], earlier: vec![], also: vec![], needs: 0, last: 0, newest: 0 }
+        Project {
+            repo: repo.to_owned(),
+            name,
+            colour: look(repo, "colour"),
+            shown: shown.iter().any(|r| r == repo),
+            general: false,
+            leads: vec![],
+            earlier: vec![],
+            also: vec![],
+            needs: 0,
+            last: 0,
+            newest: 0,
+        }
     };
     let mut by: BTreeMap<String, Project> = shown.iter().map(|r| (r.clone(), empty(r))).collect();
+    let general = s.general_path();
+    if !general.is_empty() {
+        by.insert(general.to_owned(), Project { name: t!("General").to_owned(), general: true, shown: false, ..empty(general) });
+    }
     for lead in leads {
         let home = lead.agent.as_ref().map(|a| a.repo.clone()).unwrap_or_default();
         let seen = |p: &mut Project| {
@@ -625,7 +648,7 @@ fn projects(s: &HostState, leads: Vec<Lead>) -> (Vec<Group>, Vec<Project>) {
     }
     groups.sort_by(|a, b| b.newest.cmp(&a.newest).then_with(|| a.name.cmp(&b.name)));
     let mut projects: Vec<Project> = by.into_values().filter(|p| !held.contains(&p.repo)).collect();
-    projects.sort_by(|a, b| b.newest.cmp(&a.newest).then_with(|| a.name.cmp(&b.name)));
+    projects.sort_by(|a, b| b.general.cmp(&a.general).then_with(|| b.newest.cmp(&a.newest)).then_with(|| a.name.cmp(&b.name)));
     (groups, projects)
 }
 
@@ -851,7 +874,7 @@ pub fn lead_choices<'a>(s: &'a HostState, run: &Run) -> Vec<&'a Arc<Agent>> {
         .agents
         .values()
         .filter(|a| is_lead(a) && is_alive(a) && Some(a.id.as_str()) != now)
-        .filter(|a| s.runs.get(&a.run_id).is_some_and(|own| own.id != run.id && own.status() == RunStatus::Open && !own.setup && own.lead_id.is_empty()))
+        .filter(|a| s.runs.get(&a.run_id).is_some_and(|own| own.id != run.id && own.status() == RunStatus::Open && !(own.setup && s.general_path().is_empty()) && own.lead_id.is_empty()))
         .collect();
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out

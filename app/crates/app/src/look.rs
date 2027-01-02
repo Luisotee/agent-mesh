@@ -30,6 +30,8 @@ pub struct Entry<'a> {
     pub colour: &'a str,
     /// The user keeps it in the rail with nothing running.
     pub shown: bool,
+    /// General: it has a place of its own on the rail, and nothing that needs a repo.
+    pub general: bool,
     /// Another project's lead has workers in it.
     pub visited: bool,
     /// The super project it is, with its repos as projects of their own, or the one it is a repo of.
@@ -52,6 +54,7 @@ impl<'a> Entry<'a> {
             needs: p.needs + dialogs(lists, p.leads.iter()),
             colour: &p.colour,
             shown: p.shown,
+            general: p.general,
             visited: !p.also.is_empty(),
             group: None,
             members: Vec::new(),
@@ -73,6 +76,7 @@ impl<'a> Entry<'a> {
             needs: g.own.iter().map(|p| p.needs + dialogs(lists, p.leads.iter())).sum(),
             colour: &g.colour,
             shown: g.projects.iter().any(|p| p.shown),
+            general: false,
             visited: false,
             group: Some(g),
             members: Self::members(host, lists, g).collect(),
@@ -112,7 +116,7 @@ impl<'a> Entry<'a> {
     /// Nothing runs in it, nothing waits and the user did not ask to keep it in sight. A super project, made by hand,
     /// stays, and its repos with it.
     pub fn is_quiet(&self) -> bool {
-        self.group.is_none() && self.within.is_none() && self.leads.is_empty() && self.needs == 0 && !self.shown
+        !self.general && self.group.is_none() && self.within.is_none() && self.leads.is_empty() && self.needs == 0 && !self.shown
     }
 }
 

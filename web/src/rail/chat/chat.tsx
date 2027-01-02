@@ -34,6 +34,8 @@ import { en, t, tn, tr } from '@/lang'
 export interface Open { at: HostLists; project?: Project; lead?: Lead; agent: Agent }
 
 const agentName = (o: Open) => (isLead(o.agent) && o.lead ? leadTitle(o.lead, o.at.lists) : (o.at.lists.views[o.agent.id]?.name ?? o.agent.name))
+/** It is an older host's Operator. */
+const isTheOperator = (o: Open) => !!o.lead && o.lead.run.id === o.at.lists.operator?.run.id
 const iconOf = (o: Open) => (isLead(o.agent) && o.lead ? leadIcon(o.lead, o.project) : roleIcon(o.agent))
 
 
@@ -51,7 +53,7 @@ export function ChatHead({ open: o, projects, terminal, onTerminal, extra }: { o
         {of && <a href={href(projectRoute(of))} className="flex w-fit max-w-full items-center gap-2 rounded text-sm font-bold text-tone"><Tile icon={projectIcon(of, projects)} size={20} /><span className="truncate">{of.name}</span></a>}
         <h1 className="truncate text-[23px] leading-8 font-bold tracking-tight">{agentName(o)}</h1>
         <p className="flex min-w-0 items-center gap-3 text-[13px] text-muted-foreground">
-          <span className="flex shrink-0 items-center gap-1.5">{lead && <span className="relative size-3.5"><Crown size={14} /></span>}{o.lead?.run.setup ? t('Operator') : roleName(a)}</span>
+          <span className="flex shrink-0 items-center gap-1.5">{lead && <span className="relative size-3.5"><Crown size={14} /></span>}{isTheOperator(o) ? t('Operator') : roleName(a)}</span>
           <ModelLine agent={a} className="shrink-0 text-[13px]" />
           {!lead && a.branch && <span className="truncate font-mono text-xs">{a.branch}</span>}
         </p>
@@ -135,7 +137,7 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
     const card = asks && box?.querySelector('[data-need]')
     if (box && card && card.getBoundingClientRect().top < box.getBoundingClientRect().top + 12) box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top - 12
   }, [asks, c.scroller, c.loaded])
-  const who = { name: o.lead?.run.setup && lead ? t('Operator') : roleName(a), mark: <Disc icon={iconOf(o)} size={38} lead={isLead(a)} className="-ml-1.5 self-start" /> }
+  const who = { name: isTheOperator(o) && lead ? t('Operator') : roleName(a), mark: <Disc icon={iconOf(o)} size={38} lead={isLead(a)} className="-ml-1.5 self-start" /> }
   const searched = finding((s) => s.agent === a.id)
   const canGoBack = !c.readOnly && a.adoptedPid === 0
   const goBack = useAppState((s) => (s.goBack?.hostId === host.info.id && s.goBack.agentId === a.id ? s.goBack : undefined))

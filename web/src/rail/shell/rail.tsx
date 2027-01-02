@@ -24,10 +24,10 @@ export const isNew = (p: Project) => needsOf(p) === 0 && isUnread(p)
 
 export interface OnRail { at: HostLists; project: Project }
 
-/** The projects with a place: what waits for the user always; else what the user pinned, first, then what has a lead. The repos of a super project are in its frame. */
+/** The projects with a place, beside General, which has its own: what waits for the user always; else what the user pinned, first, then what has a lead. The repos of a super project are in its frame. */
 export function useRail(all: HostLists[], /** The open project's key: its tile stays, whatever goes on there. */ open?: string): { tiles: OnRail[]; others: OnRail[] } {
   const hidden = useAppState((s) => s.hidden)
-  const rows = all.flatMap((at) => at.lists.projects.filter((p) => !p.within).map((project) => ({ at, project })))
+  const rows = all.flatMap((at) => at.lists.projects.filter((p) => !p.within && !p.general).map((project) => ({ at, project })))
   const on = ({ project: p }: OnRail) => needsOf(p) > 0 || ((!isQuiet(p) || p.key === open) && !hidden[p.hostId]?.includes(hiddenKey(p)))
   const tiles = rows.filter(on).sort((a, b) => Number(b.project.shown) - Number(a.project.shown))
   return { tiles, others: rows.filter((r) => !on(r)) }
@@ -39,6 +39,13 @@ const useSign = (host: string, leads: Project['leads'], needs: number) => {
   return sign && needs > 0 ? 'asks' : sign
 }
 
+/** The computer from before General whose Operator has a place of its own: a connected one first. */
+export const operatorHost = (all: HostLists[]) => {
+  const old = all.filter((h) => !h.lists.general && (!!h.lists.operator || !!h.host.store.getState().daemon))
+  return old.find((h) => h.up) ?? old[0]
+}
+export const hasOperator = (all: HostLists[]) => !!operatorHost(all)
+
 /** Every project of the computers, for what is given out among them (colours, icons). */
 export const everyProject = (all: HostLists[]) => all.flatMap((h) => h.lists.projects)
 
@@ -49,8 +56,8 @@ export function Rail({ all, open, page }: { all: HostLists[]; /** The open proje
   const app = useApp()
   const { tiles, others } = useRail(all, open)
   const projects = everyProject(all)
-  const operator = all.find((h) => h.lists.operator?.agent)
-  const lead = operator?.lists.operator
+  const homes = all.flatMap((at) => (at.lists.general ? [{ at, project: at.lists.general }] : []))
+  const lead = all.find((h) => h.lists.operator?.agent)?.lists.operator
   const starting = useStarting()
   const [drag, setDrag] = useState<Drag>()
   const nav = useRef<HTMLElement>(null)
@@ -89,12 +96,13 @@ export function Rail({ all, open, page }: { all: HostLists[]; /** The open proje
       onDrop={(e) => (e.preventDefault(), drop())}
       className="flex w-[118px] shrink-0 flex-col items-center overflow-y-auto px-1.5 pt-2 pb-4 [scrollbar-width:none]"
     >
-      <Fixed to={lead?.agent ? href({ at: 'agent', host: lead.hostId, agent: lead.agent.id }) : href({ at: 'page', page: 'operator' })} label={t("Operator")} on={page === 'operator'}>
+      {homes.length > 0 && <ul className="flex w-full flex-col gap-1">{homes.map((h) => <ProjectTile key={h.project.key} {...h} projects={projects} picked={h.project.key === open} dnd={dnd} host={homes.length > 1 ? h.at.host.info.name : undefined} />)}</ul>}
+      {hasOperator(all) && <Fixed to={lead?.agent ? href({ at: 'agent', host: lead.hostId, agent: lead.agent.id }) : href({ at: 'page', page: 'operator' })} label={t("Operator")} on={page === 'operator'}>
         <span className="relative grid size-[46px] place-items-center rounded-full bg-disc text-foreground">
           <Waypoints aria-hidden className="size-5" />
           <Count n={lead?.needs ?? 0} className="absolute -top-1 -right-1.5" />
         </span>
-      </Fixed>
+      </Fixed>}
       <Fixed to={href({ at: 'new' })} label={t("New lead")} on={page === 'new'}>
         <span className="relative grid size-[46px] place-items-center rounded-[14px] bg-disc text-foreground">{starting && <Working size={62} />}<Plus aria-hidden className="size-5" strokeWidth={2.4} /></span>
       </Fixed>
@@ -132,7 +140,7 @@ interface Dnd {
 /** Whether what is dragged can go on this one: another project of the same computer that it isn't with already. */
 function takes(drag: Drag | undefined, to: OnRail): boolean {
   const p = drag?.from.project
-  if (!p || p === to.project || p.hostId !== to.project.hostId || !(to.project.repo || to.project.group)) return false
+  if (!p || p === to.project || to.project.general || p.hostId !== to.project.hostId || !(to.project.repo || to.project.group)) return false
   const group = to.project.group ? to.project : to.project.within
   return !group || group !== p.within
 }
@@ -160,7 +168,7 @@ function DropWord({ dnd, to }: { dnd: Dnd; to: Project }) {
   return <span role="status" className="pointer-events-none fixed left-[124px] z-50 mt-4 rounded-[10px] bg-foreground px-3 py-2 text-sm font-semibold whitespace-nowrap text-background shadow-lg">{group ? t('Add {name} to {group}', { name: p.name, group: group.name }) : t('Group {name} with {other}', { name: p.name, other: to.name })}</span>
 }
 
-function ProjectTile({ at, project: p, projects, picked, dnd, small = false, inFrame = false }: OnRail & { projects: Project[]; picked: boolean; dnd: Dnd; /** One of many in a frame: two stand side by side. */ small?: boolean; inFrame?: boolean }) {
+function ProjectTile({ at, project: p, projects, picked, dnd, small = false, inFrame = false, host }: OnRail & { projects: Project[]; picked: boolean; dnd: Dnd; /** Its computer's name, where several have one of this name. */ host?: string; /** One of many in a frame: two stand side by side. */ small?: boolean; inFrame?: boolean }) {
   const { entries, keys } = useProjectMenu(at, p)
   const sign = useSign(p.hostId, p.leads, p.needs)
   const over = dnd.drag?.over === p.key
@@ -176,7 +184,7 @@ function ProjectTile({ at, project: p, projects, picked, dnd, small = false, inF
           title={p.name}
           aria-current={picked ? 'page' : undefined}
           onKeyDown={keys}
-          draggable={!!p.repo}
+          draggable={!!p.repo && !p.general}
           onDragStart={(e) => {
             const mark = e.currentTarget.firstElementChild!
             e.dataTransfer.setDragImage(mark, size / 2, size / 2)
@@ -189,6 +197,7 @@ function ProjectTile({ at, project: p, projects, picked, dnd, small = false, inF
           <Tile icon={projectIcon(p, projects)} size={size} unread={isNew(p)} sign={sign} />
           <LeadBadges at={at} leads={p.leads} />
           <span className={cn('max-w-full text-center', small ? 'truncate text-[11.5px]' : 'line-clamp-2 text-[12.5px] leading-4 break-words', picked ? 'font-bold text-tone' : inFrame ? 'text-muted-foreground' : 'font-semibold')}>{p.name}</span>
+          {host && <span className="max-w-full truncate text-[11.5px] leading-3 text-muted-foreground">{host}</span>}
         </a>
       </RowContextMenu>
     </li>

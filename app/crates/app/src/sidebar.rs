@@ -86,6 +86,9 @@ impl Shell {
             self.render_all_projects(cx)
         } else if matches!(self.nav.page, Page::Screen(s) if !s.of_project()) {
             self.render_screens(cx)
+        } else if self.nav.page == Page::Operator && self.general_key().is_some() {
+            // The first start's questions stand alone.
+            div().into_any_element()
         } else if self.nav.page == Page::Operator {
             self.render_changes(cx)
         } else {
@@ -123,26 +126,28 @@ impl Shell {
             .gap(px(14.))
             .child(heading("agent-mesh", rail.fg))
             .children(self.render_host_picker(cx))
-            .child(v_flex().id("screens").flex_1().min_h_0().gap(px(2.)).overflow_y_scroll().children(Screen::APP.map(|screen| {
-                let on = self.nav.page == Page::Screen(screen);
-                parts::plain(screen.id(), 11., on.then_some(rail.sel), cx)
-                    .accessibility_label(screen.name())
-                    .w_full()
-                    .flex_none()
-                    .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .gap(px(11.))
-                            .px(px(12.))
-                            .py(px(9.))
-                            .text_size(px(14.5))
-                            .font_weight(FontWeight(if on { 700. } else { 550. }))
-                            .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
-                            .child(screen.name()),
-                    )
-            })))
+            .child(v_flex().id("screens").flex_1().min_h_0().gap(px(2.)).overflow_y_scroll().children(Screen::APP.into_iter().filter(|s| *s != Screen::Changes || self.general_key().is_some()).map(
+                |screen| {
+                    let on = self.nav.page == Page::Screen(screen);
+                    parts::plain(screen.id(), 11., on.then_some(rail.sel), cx)
+                        .accessibility_label(screen.name())
+                        .w_full()
+                        .flex_none()
+                        .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
+                        .child(
+                            h_flex()
+                                .w_full()
+                                .items_center()
+                                .gap(px(11.))
+                                .px(px(12.))
+                                .py(px(9.))
+                                .text_size(px(14.5))
+                                .font_weight(FontWeight(if on { 700. } else { 550. }))
+                                .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
+                                .child(screen.name()),
+                        )
+                },
+            )))
             .into_any_element()
     }
 
@@ -168,6 +173,12 @@ impl Shell {
         let key = entry.key.clone();
         let none = (entry.group.is_some() && leads.is_empty())
             .then(|| div().px(px(12.)).pb(px(10.)).text_size(px(14.)).line_height(px(21.)).text_color(rail.muted).child(t!("No lead works across these projects yet.")));
+        let none = none.or_else(|| {
+            (entry.general && leads.is_empty() && !self.has_earlier(entry)).then(|| {
+                let what = t!("For work that belongs to no project: a search, your browser or mail, this computer, agent-mesh itself.");
+                div().px(px(12.)).pb(px(10.)).text_size(px(14.)).line_height(px(21.)).text_color(rail.muted).child(what)
+            })
+        });
         // Then the leads of each of its projects stand here, so that it doesn't look dead.
         let members: Vec<AnyElement> = entry
             .members
@@ -230,11 +241,13 @@ impl Shell {
                         h_flex()
                             .items_center()
                             .child(heading(entry.name.to_owned(), tone.color).flex_1().min_w_0())
-                            .child(
-                                header_button("project-shell", IconName::SquareTerminal, t!("Project shell"), cx)
-                                    .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Shell, window, cx))),
-                            )
-                            .child(self.render_defaults(entry.name.to_owned(), cx))
+                            .when(!entry.general, |el| {
+                                el.child(
+                                    header_button("project-shell", IconName::SquareTerminal, t!("Project shell"), cx)
+                                        .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Shell, window, cx))),
+                                )
+                                .child(self.render_defaults(entry.name.to_owned(), cx))
+                            })
                             .child(header_button("project-more", IconName::Ellipsis, t!("More for this project"), cx).dropdown_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)))),
                     )
                     .when(entry.group.is_some(), |el| {
@@ -614,7 +627,7 @@ impl Shell {
                 let mark = parts::mark(28., &self.marks_of(e), cx);
                 let within = e.within.map(|g| line(t!("in {group}", group = g.title), 12.5, 450., rail.muted).w_auto().flex_none());
                 let counts = counts(e);
-                let off = (!on_rail.contains(&e.key.as_str())).then(|| line(t!("Not on the rail"), 12., 450., rail.muted).w_auto().flex_none());
+                let off = (!e.general && !on_rail.contains(&e.key.as_str())).then(|| line(t!("Not on the rail"), 12., 450., rail.muted).w_auto().flex_none());
                 let row = parts::plain(SharedString::from(format!("all-{key}")), 10., None, cx)
                     .accessibility_label(SharedString::from(format!("{}, {counts}", e.name)))
                     .w_full()

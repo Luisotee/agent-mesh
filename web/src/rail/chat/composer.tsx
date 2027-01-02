@@ -26,6 +26,7 @@ import { AgentChips, RunRules, useFit } from '../parts/chips'
 import { Action, IconButton } from '../parts/bits'
 import { Ring } from '../shell/limits'
 import { say, type Dropper } from './state'
+import { isOperator } from '../lists'
 import { waitWords } from '../words'
 import { RewindWhat } from '@/gen/agentmesh/v1/chat_pb'
 import { t, tr } from '@/lang'
@@ -304,7 +305,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
       recallRef.current = false
     }
   }
-  const operator = run?.setup === true
+  const operator = isOperator(host.store.getState(), run)
   const messageLabel = messageWhom(agent, operator)
   const ready = !!text.trim() || images.some((i) => i.path)
   const enter = canSendNow

@@ -1,4 +1,4 @@
-import { AudioLines, BookOpen, CircleUser, Compass, Crown, GitPullRequest, History, Info, KeyRound, Plug, Puzzle, Server, Settings, SlidersHorizontal, Sparkles, SquareTerminal, type LucideIcon } from 'lucide-react'
+import { AudioLines, BookOpen, CircleUser, Compass, Crown, GitPullRequest, History, Info, KeyRound, Plug, Puzzle, Server, Settings, SlidersHorizontal, Sparkles, SquareTerminal, Undo2, type LucideIcon } from 'lucide-react'
 import { en } from '@/lang'
 
 /** The pages that open over the chat, named as in the desktop app. */
@@ -12,6 +12,7 @@ export const PAGES: PageOf[] = [
   { id: 'secrets', name: en('Secrets'), icon: KeyRound },
   { id: 'guidance', name: en('Guidance'), icon: Compass },
   { id: 'plugins', name: en('Plugins'), icon: Puzzle },
+  { id: 'changes', name: en('Changes'), icon: Undo2 },
   { id: 'recording', name: en('Recording'), icon: AudioLines },
   { id: 'about', name: en('About'), icon: Info },
   { id: 'news', name: en("What's new"), icon: Sparkles },

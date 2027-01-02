@@ -336,7 +336,9 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
     let (mut project_goes, mut lead_goes) = (Vec::new(), Vec::new());
     for entry in this.entries() {
         let (name, marks) = (entry.name.to_owned(), this.marks_of(&entry));
-        projects = projects.item(CommandItem::new().label(name.clone()).child(move |_, cx| row(parts::mark(20., &marks, cx), name.clone())));
+        // Its place was the Operator's: that word still finds it.
+        let was = if entry.general { vec![t!("Operator").to_owned()] } else { Vec::new() };
+        projects = projects.item(CommandItem::new().label(name.clone()).keywords(was).child(move |_, cx| row(parts::mark(20., &marks, cx), name.clone())));
         project_goes.push(Go::Project(entry.key.clone()));
         for lead in this.ranked(&entry, &entry.leads) {
             let title = if lead.run.title.is_empty() { t!("New run") } else { &lead.run.title };
@@ -362,8 +364,12 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
         actions = actions.item(action(t!("New project"), IconName::FolderPlus));
         action_goes.push(Go::NewProject);
     }
-    actions = actions.item(action(t!("Operator"), IconName::Waypoints)).item(action(t!("Terminal"), IconName::SquareTerminal));
-    action_goes.extend([Go::Operator, Go::Terminal]);
+    if this.general_key().is_none() {
+        actions = actions.item(action(t!("Operator"), IconName::Waypoints));
+        action_goes.push(Go::Operator);
+    }
+    actions = actions.item(action(t!("Terminal"), IconName::SquareTerminal));
+    action_goes.push(Go::Terminal);
     actions = actions.item(action(t!("Notifications"), IconName::Bell));
     action_goes.push(Go::Bell);
     // The open chat's, last and in red.
@@ -380,7 +386,10 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
     // A project's screens need an open project, a run's an open run.
     let open = |s: &Screen| match s {
         Screen::Lead | Screen::Agent => this.nav.run.is_some() && this.nav.page == Page::Chat,
-        Screen::ProjectSettings | Screen::Earlier | Screen::Shell => this.nav.project.is_some(),
+        Screen::ProjectSettings | Screen::Shell => this.nav.project.is_some() && !this.in_general(),
+        Screen::Earlier => this.nav.project.is_some(),
+        Screen::PullRequests => !this.in_general(),
+        Screen::Changes => this.general_key().is_some(),
         _ => true,
     };
     let screens: Vec<Screen> = Screen::ALL.into_iter().filter(open).collect();

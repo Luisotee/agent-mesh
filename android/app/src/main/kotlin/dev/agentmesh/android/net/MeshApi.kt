@@ -230,7 +230,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
  */
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "listHosts", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
-    "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser", "updateDaemon",
+    "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser", "createPairing", "updateDaemon",
     "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "listAgents", "listRuns", "listWaiting", "listAgentWaits", "listLeadLastMessages", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
@@ -353,6 +353,10 @@ interface MeshApi {
      */
     suspend fun pairBrowser(code: String, readOnly: Boolean): dev.agentmesh.gen.agentmesh.v1.PairBrowserResponse =
         throw UnsupportedOperationException("pairBrowser")
+
+    /** Makes a one-time link that pairs another device with the host, valid for [ttlSeconds]. */
+    suspend fun createPairing(name: String, readOnly: Boolean, ttlSeconds: Long): dev.agentmesh.gen.agentmesh.v1.CreatePairingResponse =
+        throw UnsupportedOperationException("createPairing")
 
     suspend fun listSettings(prefix: String = ""): List<Setting>
 
@@ -831,6 +835,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun pairBrowser(code: String, readOnly: Boolean): dev.agentmesh.gen.agentmesh.v1.PairBrowserResponse =
         service.pairBrowser(dev.agentmesh.gen.agentmesh.v1.PairBrowserRequest.newBuilder().setMeta(newMeta()).setCode(code).setReadOnly(readOnly).build()).ok()
+
+    override suspend fun createPairing(name: String, readOnly: Boolean, ttlSeconds: Long): dev.agentmesh.gen.agentmesh.v1.CreatePairingResponse =
+        service.createPairing(dev.agentmesh.gen.agentmesh.v1.CreatePairingRequest.newBuilder().setMeta(newMeta()).setName(name).setReadOnly(readOnly).setTtlSeconds(ttlSeconds).build()).ok()
 
     override suspend fun listSettings(prefix: String): List<Setting> =
         service.listSettings(ListSettingsRequest.newBuilder().setPrefix(prefix).build()).ok().settingsList

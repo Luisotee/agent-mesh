@@ -16,7 +16,7 @@ import { go, newRoute, projectRoute, type Route } from '../router'
 import { useLists, type HostLists, type Place } from '../use'
 import { leadTitle } from '../words'
 import { bellOpen } from './bell'
-import { everyProject } from './rail'
+import { everyProject, hasOperator } from './rail'
 import { ranked } from './tree'
 import { t, tr } from '@/lang'
 
@@ -70,7 +70,7 @@ function List({ route, place }: { route: Route; place: Place }) {
           </Command.Group>
         )}
         <Command.Group heading={t("Projects")} className={GROUP}>
-          {projects.map((p) => <Item key={p.key} value={`project ${p.key}`} /* lang:ok: command id */ words={[p.name]} mark={<span style={toneStyle(p, projects)}>{p.group ? <GroupTile project={p} projects={projects} size={22} /> : <Tile icon={projectIcon(p, projects)} size={22} />}</span>} name={p.name} note={several(all, p.hostId)} onSelect={to(projectRoute(p))} />)}
+          {projects.map((p) => <Item key={p.key} value={`project ${p.key}`} /* lang:ok: command id */ words={p.general ? [p.name, t('Operator')] : [p.name]} mark={<span style={toneStyle(p, projects)}>{p.group ? <GroupTile project={p} projects={projects} size={22} /> : <Tile icon={projectIcon(p, projects)} size={22} />}</span>} name={p.name} note={several(all, p.hostId)} onSelect={to(projectRoute(p))} />)}
         </Command.Group>
         <Command.Group heading={t("Leads")} className={GROUP}>
           {all.flatMap((h) => h.lists.projects.flatMap((p) => ranked(h, p).filter((l) => l.agent).map((l) => {
@@ -81,14 +81,14 @@ function List({ route, place }: { route: Route; place: Place }) {
         <Command.Group heading={t("Actions")} className={GROUP}>
           <Item value="act new lead" /* lang:ok: command id */ words={[t('New lead')]} mark={<Plus />} name={t('New lead')} onSelect={to(newRoute(project))} />
           {all.some((h) => h.up && canStartProject(h.host)) && <Item value="act new project" /* lang:ok: command id */ words={[t('New project')]} mark={<FolderPlus />} name={t('New project')} onSelect={to({ at: 'new-project' })} />}
-          <Item value="act operator" /* lang:ok: command id */ words={[t('Operator')]} mark={<Waypoints />} name={t('Operator')} onSelect={to(operatorRoute(all))} />
+          {hasOperator(all) && <Item value="act operator" /* lang:ok: command id */ words={[t('Operator')]} mark={<Waypoints />} name={t('Operator')} onSelect={to(operatorRoute(all))} />}
           {agent && hasTerminal(agent) && route.at === 'agent' && <Item value="act terminal" /* lang:ok: command id */ words={[t('Terminal'), t('Chat')]} mark={<SquareTerminal />} name={route.view === 'terminal' ? t('Chat') : t('Terminal')} onSelect={to({ ...route, view: route.view === 'terminal' ? undefined : 'terminal' })} />}
           <Item value="act notifications" /* lang:ok: command id */ words={[t('Notifications')]} mark={<Bell />} name={t('Notifications')} onSelect={run(() => bellOpen.setState({ open: true }))} />
           {offer && <Item value="act install" /* lang:ok: command id */ words={[t('Install'), t('home screen')]} mark={<Download />} name={offer === 'ios' ? t('Add to the Home Screen') : t('Install as an app')} onSelect={run(() => (offer === 'ios' ? app.notify(t('In Safari, tap Share, then Add to Home Screen. It opens without the browser’s bars.')) : void install()))} />}
-          {agent && place.at && !place.lead?.run.setup && place.at.host.store.getState().daemon?.capabilities.includes('delete_run') && <Item value="act delete" /* lang:ok: command id */ words={[t('Delete')]} danger mark={<Trash2 />} name={isLead(agent) ? t('Delete this lead') : t('Delete this agent')} onSelect={run(() => deleteOne(app, place.at!, agent))} />}
+          {agent && place.at && !(place.lead && place.lead.run.id === place.at.lists.operator?.run.id) && place.at.host.store.getState().daemon?.capabilities.includes('delete_run') && <Item value="act delete" /* lang:ok: command id */ words={[t('Delete')]} danger mark={<Trash2 />} name={isLead(agent) ? t('Delete this lead') : t('Delete this agent')} onSelect={run(() => deleteOne(app, place.at!, agent))} />}
         </Command.Group>
         <Command.Group heading={t("Pages")} className={GROUP}>
-          {PAGES.filter((p) => !p.of || (p.of === 'agent' ? agent : project)).map((p) => <Item key={p.id} value={`page ${p.id}`} /* lang:ok: command id */ words={[tr(p.name)]} mark={<p.icon />} name={tr(p.name)} note={p.of === 'project' ? project!.name : ''} onSelect={to({ at: 'page', page: p.id, sub: p.of === 'agent' ? `${at!.host.info.id}:${agent!.id}` : p.of ? project!.key : undefined })} />)}
+          {PAGES.filter((p) => !p.of || (p.of === 'agent' ? agent : project && (!project.general || p.id === 'history'))).map((p) => <Item key={p.id} value={`page ${p.id}`} /* lang:ok: command id */ words={[tr(p.name)]} mark={<p.icon />} name={tr(p.name)} note={p.of === 'project' ? project!.name : ''} onSelect={to({ at: 'page', page: p.id, sub: p.of === 'agent' ? `${at!.host.info.id}:${agent!.id}` : p.of ? project!.key : undefined })} />)}
         </Command.Group>
         <Agents all={all} to={to} />
       </Command.List>

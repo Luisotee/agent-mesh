@@ -31,7 +31,9 @@ function listTime(ms: number): string {
 
 /** The projects across the top, all leads first; the open one's tab stands on the page under it. */
 export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route; open?: string }) {
-  const { tiles, others } = useRail(all, open)
+  const { tiles: shown, others } = useRail(all, open)
+  const homes = all.flatMap((at) => (at.lists.general ? [{ at, project: at.lists.general }] : []))
+  const tiles = [...homes, ...shown]
   const projects = everyProject(all)
   const needs = all.reduce((n, h) => n + h.lists.asking.size, 0)
   const here = useRef<HTMLAnchorElement>(null)
@@ -59,7 +61,7 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
           return (
             <a key={x.key} href={href(projectRoute(x))} data-project={x.key} ref={picked ? here : undefined} style={toneStyle(x, projects)} aria-current={picked ? 'page' : undefined} className={tab(picked)}>
               {mark}
-              <span className={cn(name, picked ? 'text-tone' : 'text-muted-foreground')}>{x.name}</span>
+              <span className={cn(name, picked ? 'text-tone' : 'text-muted-foreground')}>{x.general && homes.length > 1 ? all.find((h) => h.host.info.id === x.hostId)?.host.info.name : x.name}</span>
             </a>
           )
         }
@@ -107,7 +109,7 @@ export function LeadsList({ all }: { all: HostLists[] }) {
   rows.sort((a, b) => Number(b.lead.needs > 0) - Number(a.lead.needs > 0) || b.lead.wrote - a.lead.wrote || b.lead.created - a.lead.created)
   // One answer counts for all the user's computers, so one card asks.
   const asks = all.find((h) => h.up && h.host.store.getState().settings[TRUST]?.isSet === false)
-  const setup = all.find((h) => h.up && !h.lists.operator?.agent)
+  const setup = all.find((h) => h.up && !h.lists.general && !h.lists.operator?.agent)
   // The leads that are over, of every project: a project with nothing running has no tab of its own.
   const earlier = all.flatMap((at) => at.lists.projects.flatMap((project) => project.earlier.map((lead) => ({ at, project, lead })))).sort((a, b) => b.lead.last - a.lead.last)
   return (

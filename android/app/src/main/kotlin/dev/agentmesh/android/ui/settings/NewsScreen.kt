@@ -48,14 +48,14 @@ const val RELEASES_PAGE = "https://github.com/Luisotee/agent-mesh/releases" // l
 /** The release's own page, where its notes and files are. */
 fun releaseUrl(version: String): String = "$RELEASES_PAGE/tag/v${version.removePrefix("v")}"
 
-/** What "Ask the Operator" sends for a version; the Operator reads the notes on the host (`daemon/share/notes`). The link
+/** What "Ask about this" sends for a version; the lead reads the notes on the host (`daemon/share/notes`). The link
  * is there for a host older than the app that has no notes file yet. */
 fun askReleaseText(r: NoteRelease): String =
     "What changed in agent-mesh ${r.version}? Its release notes are in daemon/share/notes/${r.version}.md on this host, and at ${r.url}. Tell me what changed that matters for this setup, and which new or changed settings are worth a look. Don't change any setting unless I ask." // lang:ok: read by the agent
 
 /**
  * What's new: the notes of each release this app carries (`shared/notes/notes.json`), newest first, with every version
- * since the one last used on this phone marked new. One tap asks a connected host's Operator about a version.
+ * since the one last used on this phone marked new. One tap asks a connected host about a version: a new lead in General, or the Operator of a host from before it.
  */
 @Composable
 fun NewsScreen(onBack: () -> Unit, onAsk: (hostId: String, request: String) -> Unit) {
@@ -73,6 +73,7 @@ fun NewsScreen(onBack: () -> Unit, onAsk: (hostId: String, request: String) -> U
         val st = runtimes[h.id]?.state?.value
         st != null && st.conn is ConnState.Ready && !isReadOnlyDevice(st)
     }?.id
+    val general = ask?.let { runtimes[it]?.state?.value?.generalPath }.orEmpty().isNotEmpty()
     val shown = cycle?.let { Notes.shown(releases, it) }.orEmpty()
     Scaffold(topBar = {
         PageBar(t("What's new"), onBack, actions = { TextButton(onClick = { uri.openUri(RELEASES_PAGE) }, Modifier.testTag("all-releases")) { Text(t("All releases")) } })
@@ -82,14 +83,14 @@ fun NewsScreen(onBack: () -> Unit, onAsk: (hostId: String, request: String) -> U
         } else LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("news")) {
             items(shown, key = { it.version }) { r ->
                 val fresh = cycle?.let { Notes.isNew(releases, it, r.version) } == true
-                ReleaseCard(r, fresh, if (ask != null) ({ onAsk(ask, askReleaseText(r)) }) else null)
+                ReleaseCard(r, fresh, general, if (ask != null) ({ onAsk(ask, askReleaseText(r)) }) else null)
             }
         }
     }
 }
 
 @Composable
-private fun ReleaseCard(r: NoteRelease, fresh: Boolean, onAsk: (() -> Unit)?) {
+private fun ReleaseCard(r: NoteRelease, fresh: Boolean, general: Boolean, onAsk: (() -> Unit)?) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).background(rail.field, RoundedCornerShape(20.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -101,9 +102,9 @@ private fun ReleaseCard(r: NoteRelease, fresh: Boolean, onAsk: (() -> Unit)?) {
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary,
             )
             Box(Modifier.weight(1f))
-            if (onAsk != null) TextButton(onClick = onAsk, Modifier.testTag("ask-operator-${r.version}")) {
+            if (onAsk != null) TextButton(onClick = onAsk, Modifier.testTag("ask-about-${r.version}")) {
                 Icon(Lucide.Sparkles, null, Modifier.size(16.dp))
-                Text(t("Ask the Operator"), Modifier.padding(start = 6.dp))
+                Text(if (general) t("Ask about this") else t("Ask the Operator"), Modifier.padding(start = 6.dp))
             }
         }
         MarkdownText(tr(r.headline))

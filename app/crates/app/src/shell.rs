@@ -437,6 +437,7 @@ impl Shell {
         parts::set_still(false, cx);
         let me = cx.entity();
         cx.observe_in(&me, window, |this, _, window, cx| {
+            this.sync_general(window, cx);
             this.sync_terminal(window, cx);
             this.sync_side(cx);
             this.sync_side_terminal(window, cx);
@@ -709,6 +710,9 @@ impl Shell {
     }
 
     pub(crate) fn icon_of(&self, entry: &Entry<'_>) -> IconName {
+        if entry.general {
+            return IconName::Waypoints;
+        }
         look::icon_at(self.icons.get(&entry.key).copied().unwrap_or_else(|| entry.preferred_icon()))
     }
 
@@ -754,7 +758,36 @@ impl Shell {
         self.drawn.tone
     }
 
-    pub(crate) fn open_operator(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+    /// The [`Entry::key`] of the open host's General; none on a host from before it.
+    pub(crate) fn general_key(&self) -> Option<String> {
+        let slot = self.slot().filter(|s| !s.state.general_path().is_empty())?;
+        Some(format!("{}:{}", slot.host.id(), slot.state.general_path()))
+    }
+
+    /// The open project is General.
+    pub(crate) fn in_general(&self) -> bool {
+        self.nav.project.is_some() && self.nav.project == self.general_key()
+    }
+
+    /// The Operator's page is the first start's on a host that has General: once nothing is asked there, General opens.
+    fn sync_general(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.nav.page == Page::Operator
+            && !self.nav.all_projects
+            && !self.operator_starting
+            && self.state().synced
+            && !self.is_welcoming()
+            && let Some(key) = self.general_key()
+        {
+            self.open_project(&key, window, cx);
+        }
+    }
+
+    /// Opens General, or an older host's Operator.
+    pub(crate) fn open_operator(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(key) = self.general_key() {
+            self.open_project(&key, window, cx);
+            return;
+        }
         self.nav = Nav { page: Page::Operator, host: self.nav.host.take(), run: self.state().lists.setup.as_ref().map(|l| l.run.id.clone()), ..Nav::default() };
         cx.notify();
     }

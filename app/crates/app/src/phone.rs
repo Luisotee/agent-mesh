@@ -17,11 +17,20 @@ use crate::theme::Rail;
 /// The website's page with the app and how to allow installing it.
 const ANDROID_PAGE: &str = "https://agent-mesh.luisotee.com/android";
 
-/// A phone can be added from here: this is the host's own app, or the host runs in a WSL distro of this computer, where
-/// the app makes the link with `mesh pair`.
+/// A phone can be added from here: the host runs on this computer, or lets a paired device that may act make the link.
 pub fn is_offered(state: &HostState) -> bool {
+    is_at_hand(state) || (is_ready_device(state) && !state.general_path().is_empty())
+}
+
+fn is_ready_device(state: &HostState) -> bool {
     let device = state.daemon.as_ref().and_then(|d| d.actor.as_ref()).is_some_and(|a| a.class() == ActorClass::Device);
-    state.connection == Connection::Ready && device && (is_local(state) || state.distro.is_some())
+    state.connection == Connection::Ready && device
+}
+
+/// This is the host's own app, or the host runs in a WSL distro of this computer, where the app makes the link with
+/// `mesh pair`.
+pub fn is_at_hand(state: &HostState) -> bool {
+    is_ready_device(state) && (is_local(state) || state.distro.is_some())
 }
 
 /// Why no phone reaches this computer through its relay now, once a try to connect to it failed.
@@ -79,6 +88,10 @@ impl Phone {
     fn blocked(&self) -> Option<String> {
         let state = self.host.state();
         let daemon = state.daemon.as_deref()?;
+        // Only the host's own device may read its Tailscale: on another, the host itself says why it can't make a link.
+        if self.android && !is_at_hand(&state) {
+            return None;
+        }
         // A way the user chose needs no relay; the web client's code always does.
         if !self.android && daemon.relay_state() == RelayState::Off {
             return Some(t!("The browser way needs the relay, which is off on this computer.").into());

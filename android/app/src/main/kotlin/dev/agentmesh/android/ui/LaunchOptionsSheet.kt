@@ -14,6 +14,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +36,7 @@ import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tr
 
 /** What the sheet hands back: the arguments, the branch to start from, and whether to keep the arguments for the project. */
-data class LaunchChoice(val args: List<String>, val base: String, val remember: Boolean)
+data class LaunchChoice(val args: List<String>, val base: String, val remember: Boolean, /** Only a chat with the CLI, not a lead. */ val plain: Boolean = false)
 
 /**
  * The launch options of an agent (`mesh spawn --launch`, the desktop's `launch-options.tsx`): toggles for the flags the host
@@ -48,12 +49,14 @@ data class LaunchChoice(val args: List<String>, val base: String, val remember: 
 fun LaunchOptionsSheet(
     kind: String, initial: List<String>, onDismiss: () -> Unit, onApply: suspend (LaunchChoice) -> String?,
     applyLabel: String = t("Use these"), note: String = "", base: String? = null, canRemember: Boolean = false,
+    /** Whether a draft lead is to be only a chat with its CLI; null where that is no choice. */ plain: Boolean? = null, /** It starts in General. */ general: Boolean = false,
 ) {
     val flags = LAUNCH_FLAGS[kind].orEmpty()
     var on by remember { mutableStateOf(flags.filter { it.flag in initial }.map { it.flag }.toSet()) }
     var other by remember { mutableStateOf(joinArgs(initial.filter { a -> flags.none { it.flag == a } })) }
     var from by remember { mutableStateOf(base.orEmpty()) }
     var keep by remember { mutableStateOf(false) }
+    var chat by remember { mutableStateOf(plain == true) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -66,7 +69,7 @@ fun LaunchOptionsSheet(
         scope.launch {
             try {
                 // Toggles first, in the list's order, then what was typed.
-                val why = onApply(LaunchChoice(flags.filter { it.flag in on }.map { it.flag } + extra, from.trim(), keep))
+                val why = onApply(LaunchChoice(flags.filter { it.flag in on }.map { it.flag } + extra, from.trim(), keep, chat))
                 if (why == null) onDismiss() else error = why
             } catch (e: CancellationException) {
                 throw e
@@ -95,7 +98,14 @@ fun LaunchOptionsSheet(
             if (base != null) OutlinedTextField(from, { from = it }, Modifier.fillMaxWidth().testTag("launch-base"), label = { Text(t("Start from (a branch or commit)")) }, singleLine = true, placeholder = { Text(t("the repo's default branch")) })
             if (canRemember) Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(keep, { keep = it }, modifier = Modifier.testTag("launch-remember"))
-                Text(t("Use these for every {cli} agent of this project", "cli" to cliName(kind)))
+                Text(if (general) t("Use these for every {cli} agent in {repo}", "cli" to cliName(kind), "repo" to t("General")) else t("Use these for every {cli} agent of this project", "cli" to cliName(kind)))
+            }
+            if (plain != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(t("Only a chat with {cli}", "cli" to cliName(kind)))
+                    Text(t("Your own conversation, as in a terminal. It leads no agents."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(chat, { chat = it }, Modifier.testTag("launch-plain"))
             }
             if (error.isNotEmpty()) Text(error, Modifier.testTag("launch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             Button(onClick = ::apply, enabled = typed != null && !busy, modifier = Modifier.fillMaxWidth().testTag("launch-apply")) { Text(applyLabel) }

@@ -29,7 +29,7 @@ export function useProjectMenu(at: HostLists, p: Project): { entries: MenuEntry[
   // A super project is kept in sight through its repos.
   const repos = p.repo ? [p.repo] : p.parts.map((x) => x.repo)
   const start = () => go(newRoute(p))
-  const together = p.group || p.repo ? () => shelf.setState({ picking: { hostId: p.hostId, project: p } }) : undefined
+  const together = !p.general && (p.group || p.repo) ? () => shelf.setState({ picking: { hostId: p.hostId, project: p } }) : undefined
   // The rail types a super project's name in place; without a rail, and for a project, a dialog asks.
   const rename = () =>
     p.group && matchMedia('(min-width: 768px)').matches
@@ -38,7 +38,8 @@ export function useProjectMenu(at: HostLists, p: Project): { entries: MenuEntry[
   const within = p.within
   const out = within && (() => ask({ title: t('Take {name} out of {group}?', { name: p.name, group: within.name }), text: within.parts.length === 2 ? t('{group} then has one project left, so it is no longer a super project. The leads stay as they are.', { group: within.name }) : t('Its own leads stay with it. A lead across {group} that already runs keeps it.', { group: within.name }), action: t('Take out'), run: () => takeOut(host, p.repo) }))
   const folded = useFolded(p)
-  const entries: MenuEntry[] = [
+  // General has no repo, and is always in its place.
+  const entries: MenuEntry[] = p.general ? [{ label: t('New lead'), hint: 'N', onSelect: start }] : [
     { label: p.group ? t('New lead across {name}', { name: p.name }) : t('New lead'), hint: 'N', onSelect: start },
     ...(p.group ? [{ label: t('Add projects…'), hint: 'G', onSelect: together! }] : within ? [{ label: t('Take out of {group}', { group: within.name }), hint: 'Del', /* lang:ok: key name */ onSelect: out! }] : together ? [{ label: t('Group with…'), hint: 'G', onSelect: together }] : []),
     'separator',
@@ -64,7 +65,7 @@ export function useProjectMenu(at: HostLists, p: Project): { entries: MenuEntry[
   /** The menu's keys, on the focused tile. */
   const keys = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
-    const act = ({ n: start, g: p.within ? undefined : together, F2: p.repo || p.group ? rename : undefined, Delete: out, ArrowLeft: p.group && !folded ? () => fold(p, true) : undefined, ArrowRight: p.group && folded ? () => fold(p, false) : undefined } as Record<string, (() => void) | undefined>)[e.key]
+    const act = ({ n: start, g: p.within ? undefined : together, F2: !p.general && (p.repo || p.group) ? rename : undefined, Delete: out, ArrowLeft: p.group && !folded ? () => fold(p, true) : undefined, ArrowRight: p.group && folded ? () => fold(p, false) : undefined } as Record<string, (() => void) | undefined>)[e.key]
     if (act) (e.preventDefault(), act())
   }
   return { entries, settings, keys }

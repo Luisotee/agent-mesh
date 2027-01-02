@@ -9,7 +9,7 @@ import { t, tr } from '@/lang'
 import { refusal } from '@/models'
 import { ask } from './ask'
 import { finding } from './chat/find'
-import { isAlive, shortName, type Lead } from './lists'
+import { isAlive, isOperator, shortName, type Lead } from './lists'
 import { PANELS, showRight } from './right/state'
 import { openForm } from './pages/form'
 import { go, projectRoute, routeNow, type Route } from './router'
@@ -148,8 +148,9 @@ export function chatMenu(app: AppModel, at: HostLists, a: Agent, lead: Lead | un
   const { client, info, store } = at.host
   const s = store.getState()
   const mine = lead && isLead(a) ? lead : undefined
-  const key = projectOf(at, a.runId)?.key ?? (a.repo ? `${info.id}:${a.repo}` : undefined)
-  const operator = mine?.run.setup
+  const project = projectOf(at, a.runId)
+  const key = project?.general ? undefined : (project?.key ?? (a.repo ? `${info.id}:${a.repo}` : undefined))
+  const operator = isOperator(s, mine?.run)
   const say = (e: unknown) => app.notify(refusal(e), 'error')
   return [
     ...(wide ? [] : (['overview', 'agents', 'changes'] as const).filter((v) => lead || v === 'changes').map((view) => ({ label: tr(PANELS.find((p) => p.id === view)!.name), onSelect: () => go({ ...agentRoute(info.id, a), view } as Route) }))),

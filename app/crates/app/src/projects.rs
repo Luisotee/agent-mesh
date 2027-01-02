@@ -75,10 +75,11 @@ impl Shell {
     }
 
     /// The rail's tiles, in its order; a super project's repos are in it. The open project's stays, whatever goes on there.
+    /// General's own tile stands above these.
     pub(crate) fn on_rail<'a>(&self, entries: &'a [Entry<'a>]) -> Vec<&'a Entry<'a>> {
         let mut shown: Vec<&Entry<'_>> = entries
             .iter()
-            .filter(|e| e.within.is_none() && (e.all().any(|e| e.needs > 0) || (!self.hidden.contains(&e.key) && (!e.is_quiet() || self.nav.project.as_deref() == Some(&e.key)))))
+            .filter(|e| !e.general && e.within.is_none() && (e.all().any(|e| e.needs > 0) || (!self.hidden.contains(&e.key) && (!e.is_quiet() || self.nav.project.as_deref() == Some(&e.key)))))
             .collect();
         shown.sort_by_cached_key(|e| {
             let pins = self.pins(e.host);
@@ -126,6 +127,7 @@ impl Shell {
         let pins = self.pins(entry.host);
         let (pinned, hidden) = (folders(entry).iter().any(|f| pins.contains(f)), self.hidden.contains(&entry.key));
         let (is_group, folded, alone) = (entry.group.is_some(), self.is_folded(entry), !entry.repo.is_empty() && entry.within.is_none());
+        let general = entry.general;
         let (key, name, within) = (entry.key.clone(), entry.name.to_owned(), entry.within.map(|g| g.title.clone()));
         move |menu, me, rail| {
             let (muted, red) = (rail.muted, rail.del);
@@ -147,6 +149,9 @@ impl Shell {
                 None => t!("New lead").to_owned(),
             };
             let menu = menu.item(row(new, "N", IconName::Plus, rail.accent, |this, key, _, cx| this.new_lead_in(key, cx)));
+            if general {
+                return menu.item(row(t!("Earlier runs").to_owned(), "", IconName::Clock, rail.muted, |this, key, window, cx| this.open_of(key, Screen::Earlier, window, cx)));
+            }
             let menu = if is_group {
                 menu.item(row(t!("Add projects…").to_owned(), "G", IconName::FolderPlus, rail.accent, |this, key, window, cx| this.open_grouping(key, window, cx)))
             } else if alone {

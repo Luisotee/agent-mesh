@@ -75,6 +75,7 @@ import dev.agentmesh.android.derive.Pace
 import dev.agentmesh.android.derive.label
 import dev.agentmesh.android.derive.modeOf
 import dev.agentmesh.android.derive.paceOf
+import dev.agentmesh.android.derive.placeName
 import dev.agentmesh.android.derive.projectKey
 import dev.agentmesh.android.derive.startAtWork
 import dev.agentmesh.android.derive.setupOf
@@ -109,7 +110,10 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     // Opened from no project, it asks for one: the host starts nothing without.
     val asksProject = asked.role != DraftRole.Worker && asked.repo.isEmpty() && asked.group.isEmpty()
     val where = remember { Where(asked.repo, asked.group).also { if (asked.newProject && it.ask == null && !it.known) it.pick(PlaceAsk()) } }
-    val spec = asked.copy(repo = where.repo, group = where.group)
+    // A lead's launch options can make it only a chat with its CLI, in a place the host has.
+    var plain by rememberSaveable { mutableStateOf(false) }
+    val canChat = asked.role == DraftRole.Lead && where.known
+    val spec = asked.copy(repo = where.repo, group = where.group, role = if (plain && canChat) DraftRole.Agent else asked.role)
     val text = rememberTextFieldState()
     // The host makes the project and starts the lead by itself (`StartProject`); this follows it, also when opened again later.
     var startId by rememberSaveable { mutableStateOf(asked.start) }
@@ -219,7 +223,8 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
         }
     }
 
-    val wherePlace = spec.group.ifEmpty { dev.agentmesh.android.derive.repoName(spec.repo) }.ifEmpty { if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.title.orEmpty() else "" }
+    val wherePlace = spec.group.ifEmpty { state.placeName(spec.repo) }.ifEmpty { if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.title.orEmpty() else "" }
+    val general = spec.repo.isNotEmpty() && spec.repo == state.generalPath
     val hostPlace = runtime.host?.name.orEmpty()
     val place = when {
         wherePlace.isNotEmpty() && hostPlace.isNotEmpty() -> t("{where} on {host}", "where" to wherePlace, "host" to hostPlace)
@@ -256,7 +261,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                     }
                     if (making) MakingProject(start!!, onEdit = { end(true) }) { end(false) }
                     else {
-                        if (asksProject) WhereField(runtime, where, known, !busy, reposOnly = spec.role == DraftRole.Agent)
+                        if (asksProject) WhereField(runtime, where, known, !busy, reposOnly = asked.role == DraftRole.Agent)
                         if (spec.role == DraftRole.Lead && setup != null && setup.blocked) {
                             SetupCard(runtime, runtime.host?.name.orEmpty(), setup, onRun = onSetup, modifier = Modifier.padding(top = 10.dp), hideSkip = true)
                         }
@@ -314,9 +319,12 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
         onDismiss = { picking = false },
     )
     if (options) LaunchOptionsSheet(
-        kind, shownLaunch, onDismiss = { options = false }, base = if (spec.repo.isNotEmpty() && spec.group.isEmpty()) base else null, canRemember = spec.repo.isNotEmpty() && spec.group.isEmpty(),
+        kind, shownLaunch, onDismiss = { options = false }, base = if (spec.repo.isNotEmpty() && !general && spec.group.isEmpty()) base else null, canRemember = spec.repo.isNotEmpty() && spec.group.isEmpty(),
+        plain = if (canChat) plain else null, general = general,
         onApply = { c ->
-            launch = c.args
+            // Arguments left as they were stay the project's or the host's own.
+            if (launch != null || c.args != shownLaunch) launch = c.args
+            plain = c.plain
             base = c.base
             if (c.remember) {
                 try { runtime.setSetting("launch.projects", withProjectLaunch(project, spec.repo, kind, c.args).toValue()); null } catch (e: CancellationException) { throw e } catch (e: Exception) { say(e) }

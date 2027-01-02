@@ -19,7 +19,7 @@ import type { Project } from '../lists'
 import { Action, Empty } from '../parts/bits'
 import { Chip, EffortChip, RuleChip, normalizePace } from '../parts/chips'
 import { go, newRoute } from '../router'
-import { SetupCard } from '../setup'
+import { SetupCard, useSetupCard } from '../setup'
 import { TrustCard } from '../trust'
 import type { HostLists, Place } from '../use'
 import { leadTitle } from '../words'
@@ -30,7 +30,7 @@ import { AUTOMATIC, NO_MORE, startLead, startWorker, type Pick } from './start'
 import { StartCard, isWorker, starts } from './starts'
 import { PlaceNotes, Where, canStartProject, useChecked, type Picked } from './where'
 import { t, tr } from '@/lang'
-import { useAskOperator } from '../operator'
+import { FirstChips, FirstSteps, useAskOperator } from '../operator'
 
 /** What the host would start on, and the menus to choose something else. */
 function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pick: Pick, setPick: (p: Pick) => void) {
@@ -135,6 +135,9 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
   const off = useHostState(host, (s) => JSON.stringify(kindsOff(s.settings)))
   const setup = useMemo(() => setupOf(daemon, JSON.parse(off) as string[]), [daemon, off])
   const blocked = !!setup?.blocked
+  // General is where someone new starts: what this computer lacks is said there.
+  const card = useSetupCard(host)
+  const first = !!project?.general && project.leads.length + project.earlier.length === 0
 
   const written = !!box.text.trim() || box.files.length > 0
   const ready = written && !busy && at.up && !on.problem && !blocked && (project || (asked && checked.place && !checked.problem && !checked.loading))
@@ -178,7 +181,7 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
       box={box} host={host} kind={on.kind} field={field} language={more.language || undefined}
       label={t('Task')} placeholder={asNewProject ? t('Describe the project') : t('Describe the task')}
       onSend={() => void start()}
-      chips={<>{on.chips}{!more.plain && rules.chips}<MoreButton host={host} more={more} onMore={setMore} kind={on.kind} repo={repo} /></>}
+      chips={<>{on.chips}{!more.plain && rules.chips}<MoreButton host={host} more={more} onMore={setMore} kind={on.kind} repo={repo} general={project?.general} /></>}
       send={<Action type="button" fill={project ? 'tone' : 'accent'} disabled={!ready} onClick={() => void start()} title={t('Enter starts it')} className="ml-1 h-[38px] rounded-[11px] px-[18px] text-[15px] max-md:rounded-full">{busy ? t('Starting…') : t('Start')}</Action>}
     />
   )
@@ -211,8 +214,10 @@ export function NewLead({ all, projects, place, phone, newProject = false }: { a
           )}
           {asked && <PlaceNotes ask={asked} checked={checked} onAsk={(a) => setOther({ at, ask: a })} />}
           {blocked && setup && <SetupCard host={host} setup={setup} hideSkip className="bg-card" />}
+          {!blocked && first && card && <SetupCard host={host} setup={card} className="bg-card" />}
           {!phone && message}
           {!phone && said}
+          {!blocked && first && <><FirstChips onWrite={(text) => (box.setText(text), field.current?.focus())} /><FirstSteps at={at} /></>}
           {!phone && !blocked && host && <TrustCard host={host} />}
         </div>
       </div>
