@@ -162,10 +162,65 @@ func (d *Daemon) noteWord(ctx context.Context, by *v1.Actor, agentID string) {
 
 func (d *Daemon) putWord(ctx context.Context, agentID string, at time.Time) {
 	if err := d.store.Write(context.WithoutCancel(ctx), nil, "", func(tx *store.Tx) error {
-		return personWordTx(tx, agentID, at)
+		return wordTx(tx, agentID, at)
 	}); err != nil {
 		d.log.Warn("noting a person's word", "agent", agentID, "err", err)
 	}
+}
+
+// noteWordSent is noteWord for a queued prompt typed later: the word counts for the agent (and lifts a refusal) when
+// it is typed, but for its run's order when the user sent it, so the row does not move while agents work.
+func (d *Daemon) noteWordSent(ctx context.Context, by *v1.Actor, agentID string, sentAt time.Time) {
+	if !isUser(d.store.Read(ctx), by) {
+		return
+	}
+	if err := d.store.Write(context.WithoutCancel(ctx), nil, "", func(tx *store.Tx) error {
+		if err := personWordTx(tx, agentID, d.now()); err != nil {
+			return err
+		}
+		return runWordTx(tx, agentID, sentAt)
+	}); err != nil {
+		d.log.Warn("noting a person's word", "agent", agentID, "err", err)
+	}
+}
+
+// wordTx notes a person's word at an agent and, when the agent leads its run, that the user wrote to the run.
+func wordTx(tx *store.Tx, agentID string, at time.Time) error {
+	if err := runWordTx(tx, agentID, at); err != nil {
+		return err
+	}
+	return personWordTx(tx, agentID, at)
+}
+
+// runWordTx moves a run's `user_wrote_at` to at when the user wrote to its lead, and tells the apps. Writing to
+// anyone else in the run does not move it: the order is by when the user last wrote to the lead.
+func runWordTx(tx *store.Tx, agentID string, at time.Time) error {
+	a, err := tx.GetAgent(agentID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+		return nil
+	}
+	run, err := tx.GetRun(a.RunId)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if run.UserWroteAt != nil && at.UnixMilli() <= run.UserWroteAt.AsTime().UnixMilli() {
+		return nil
+	}
+	if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: agentID, Payload: &v1.Event_RunUserWrote{
+		RunUserWrote: &v1.RunUserWrote{At: timestamppb.New(at)}}}); err != nil {
+		return err
+	}
+	run.UserWroteAt = timestamppb.New(at)
+	return tx.UpdateRun(run)
 }
 
 func personWordTx(tx *store.Tx, agentID string, at time.Time) error {
@@ -182,6 +237,43 @@ func personWordTx(tx *store.Tx, agentID string, at time.Time) error {
 		return nil // nothing to lift, or refused after that word
 	}
 	return tx.PutMeta(standingRefusal+agentID, "")
+}
+
+// runUserWroteFilled marks the one-time fill of each run's `user_wrote_at` from the last word its leads were
+// written to before the field existed, done at start beside migrateLocalPins (daemon.go).
+const runUserWroteFilled = "run_user_wrote_filled"
+
+// fillUserWrote sets every run's `user_wrote_at` from the newest last word of its root agents, once. It goes
+// through runWordTx, so the events are sent too and an app reconnecting by cursor gets them.
+func (d *Daemon) fillUserWrote(ctx context.Context) {
+	if v, err := d.store.Read(ctx).Meta(runUserWroteFilled); err == nil && v != "" {
+		return
+	}
+	if err := d.store.Write(context.WithoutCancel(ctx), nil, "", func(tx *store.Tx) error {
+		runs, err := tx.ListRuns(true)
+		if err != nil {
+			return err
+		}
+		for _, run := range runs {
+			agents, err := tx.ListAgents(run.Id)
+			if err != nil {
+				return err
+			}
+			for _, a := range agents {
+				if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+					continue
+				}
+				if w := lastWord(tx.Reader, a.Id); !w.IsZero() {
+					if err := runWordTx(tx, a.Id, w); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return tx.PutMeta(runUserWroteFilled, "1")
+	}); err != nil {
+		d.log.Warn("filling runs' user_wrote_at", "err", err)
+	}
 }
 
 // lastWord is when a person last wrote to an agent, zero when never.

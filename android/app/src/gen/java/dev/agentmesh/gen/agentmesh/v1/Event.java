@@ -81,6 +81,7 @@ public  final class Event extends
     READ_MARKED(58),
     AGENT_STEP_CHANGED(59),
     AGENT_WAITS_CHANGED(60),
+    RUN_USER_WROTE(61),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -147,6 +148,7 @@ public  final class Event extends
         case 58: return READ_MARKED;
         case 59: return AGENT_STEP_CHANGED;
         case 60: return AGENT_WAITS_CHANGED;
+        case 61: return RUN_USER_WROTE;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -3061,6 +3063,56 @@ public  final class Event extends
    */
   private void clearAgentWaitsChanged() {
     if (payloadCase_ == 60) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int RUN_USER_WROTE_FIELD_NUMBER = 61;
+  /**
+   * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+   */
+  @java.lang.Override
+  public boolean hasRunUserWrote() {
+    return payloadCase_ == 61;
+  }
+  /**
+   * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.RunUserWrote getRunUserWrote() {
+    if (payloadCase_ == 61) {
+       return (dev.agentmesh.gen.agentmesh.v1.RunUserWrote) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.RunUserWrote.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+   */
+  private void setRunUserWrote(dev.agentmesh.gen.agentmesh.v1.RunUserWrote value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 61;
+  }
+  /**
+   * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+   */
+  private void mergeRunUserWrote(dev.agentmesh.gen.agentmesh.v1.RunUserWrote value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 61 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.RunUserWrote.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.RunUserWrote.newBuilder((dev.agentmesh.gen.agentmesh.v1.RunUserWrote) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 61;
+  }
+  /**
+   * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+   */
+  private void clearRunUserWrote() {
+    if (payloadCase_ == 61) {
       payloadCase_ = 0;
       payload_ = null;
     }
@@ -5990,6 +6042,54 @@ public  final class Event extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+     */
+    @java.lang.Override
+    public boolean hasRunUserWrote() {
+      return instance.hasRunUserWrote();
+    }
+    /**
+     * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.RunUserWrote getRunUserWrote() {
+      return instance.getRunUserWrote();
+    }
+    /**
+     * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+     */
+    public Builder setRunUserWrote(dev.agentmesh.gen.agentmesh.v1.RunUserWrote value) {
+      copyOnWrite();
+      instance.setRunUserWrote(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+     */
+    public Builder setRunUserWrote(
+        dev.agentmesh.gen.agentmesh.v1.RunUserWrote.Builder builderForValue) {
+      copyOnWrite();
+      instance.setRunUserWrote(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+     */
+    public Builder mergeRunUserWrote(dev.agentmesh.gen.agentmesh.v1.RunUserWrote value) {
+      copyOnWrite();
+      instance.mergeRunUserWrote(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+     */
+    public Builder clearRunUserWrote() {
+      copyOnWrite();
+      instance.clearRunUserWrote();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Event)
   }
   @java.lang.Override
@@ -6067,16 +6167,18 @@ public  final class Event extends
             dev.agentmesh.gen.agentmesh.v1.ReadMarked.class,
             dev.agentmesh.gen.agentmesh.v1.AgentStepChanged.class,
             dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged.class,
+            dev.agentmesh.gen.agentmesh.v1.RunUserWrote.class,
           };
           java.lang.String info =
-              "\u0000:\u0001\u0001\u0001<:\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
+              "\u0000;\u0001\u0001\u0001=;\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0208\u0005\u0208\u0006\u1009\u0001\u0007\u0208\n<\u0000\u000b<\u0000" +
               "\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011<\u0000\u0012<\u0000" +
               "\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000\u0018<\u0000\u0019" +
               "<\u0000\u001a<\u0000\u001b<\u0000\u001c<\u0000\u001d<\u0000\u001e<\u0000\u001f<\u0000" +
               " <\u0000!<\u0000\"<\u0000#<\u0000$<\u0000%<\u0000&<\u0000\'<\u0000(<\u0000)<\u0000" +
               "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u00002<\u00003<\u0000" +
-              "4<\u00005<\u00006<\u00007<\u00008<\u00009<\u0000:<\u0000;<\u0000<<\u0000";
+              "4<\u00005<\u00006<\u00007<\u00008<\u00009<\u0000:<\u0000;<\u0000<<\u0000=<\u0000" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -45,7 +45,7 @@ import { SetupDialog } from './setup'
 import { Forms } from './pages/form'
 import { Rail, everyProject } from './shell/rail'
 import { PhoneTop, TitleBar } from './shell/title-bar'
-import { ProjectPane, ranked } from './shell/tree'
+import { ProjectPane, latest } from './shell/tree'
 import { lookByName, wear, RAIL } from './theme'
 import { useLists, useOlderRuns, usePlace, type HostLists } from './use'
 import { t } from '@/lang'
@@ -283,7 +283,7 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
   useEffect(() => setPane(route.at === 'project'), [picked, route.at])
   // The client opens at the Operator, as the app does; a project at its first lead, or at a new one: its leads are beside the chat.
   const first = route.at === 'home' && !all.some((h) => h.loading) ? operatorRoute(all)
-    : !narrow && route.at === 'project' && place.at && place.project ? firstOf(place.at, place.project) : undefined
+    : !narrow && route.at === 'project' && place.at && place.project ? firstOf(place.project) : undefined
   const firstTo = first && href(first)
   useEffect(() => void (first && go(first, true)), [firstTo])
   const at = place.at ?? all.find((h) => h.lists.projects.some((p) => p === project))
@@ -425,9 +425,9 @@ function Gone({ route, at }: { route: Route; at?: HostLists }) {
   }
   return <PickOne />
 }
-/** Where a project opens: at the lead that comes first in its list, else at a new one. */
-function firstOf(at: HostLists, p: Project): Route {
-  const [lead] = ranked(at, p).filter((l) => l.agent)
+/** Where a project opens: at the lead the user last wrote to, else at a new one. */
+function firstOf(p: Project): Route {
+  const [lead] = latest({ ...p, leads: p.leads.filter((l) => l.agent) })
   return lead?.agent ? { at: 'agent', host: p.hostId, agent: lead.agent.id } : newRoute(p)
 }
 const PickOne = () => <Empty title={t("Pick a lead")} />

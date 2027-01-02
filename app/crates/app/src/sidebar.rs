@@ -644,13 +644,14 @@ impl Shell {
             .into_any_element()
     }
 
-    /// Every lead of every project, beside the list of projects: what needs the user first, then what works, then the idle.
+    /// Every lead of every project, beside the list of projects: what needs the user first, then by when the user
+    /// last wrote to its lead, newest first — the same key as a project's own list.
     pub(crate) fn render_all_leads(&self, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let entries = self.entries();
         let mut leads: Vec<(u8, &Entry<'_>, &Lead)> =
-            entries.iter().flat_map(|e| e.leads.iter().map(move |l| (ORDER[usize::from(rank(e, l))], e, *l))).filter(|(_, _, l)| !self.deleting.contains(&l.run.id)).collect();
-        leads.sort_by_key(|(order, _, l)| (*order, std::cmp::Reverse(l.run.created_at.as_ref().map(|t| (t.seconds, t.nanos)))));
+            entries.iter().flat_map(|e| e.leads.iter().map(move |l| (u8::from(rank(e, l) != 0), e, *l))).filter(|(_, _, l)| !self.deleting.contains(&l.run.id)).collect();
+        leads.sort_by(|(a_order, _, a), (b_order, _, b)| a_order.cmp(b_order).then_with(|| b.wrote.cmp(&a.wrote)).then_with(|| b.created.cmp(&a.created)));
         self.held.keep(self.held_now, "all-leads", &mut leads, |(_, _, l)| &l.run.id);
         let rows: Vec<AnyElement> = leads
             .into_iter()
@@ -720,9 +721,6 @@ impl Shell {
             .into_any_element()
     }
 }
-
-/// The order of the ranks of [`look::lead_rank`] here: needs the user, works, idle, the rest.
-const ORDER: [u8; 4] = [0, 2, 1, 3];
 
 fn rank(e: &Entry<'_>, lead: &Lead) -> u8 {
     let view = lead.agent.as_ref().and_then(|a| e.lists.agents.get(&a.id));

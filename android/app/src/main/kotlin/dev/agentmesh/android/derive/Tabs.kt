@@ -193,8 +193,8 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
     return LeadItem(r, line, asks.size, fresh = r.run.newsSeq > r.run.readSeq, busy = live.count { it.working && waits[it.agent.id]?.reported != true }, agents = live.distinctBy { it.agent.id }, done = done.distinctBy { it.agent.id }, wait = wait, who = who)
 }
 
-/** What needs the user first, then what is new to them; the latest word first in each. */
-val LeadOrder: Comparator<LeadItem> = compareBy<LeadItem> { if (it.asks > 0) 0 else 1 }.thenBy { if (it.fresh) 0 else 1 }.thenByDescending { if (it.line.atMs > 0) it.line.atMs else it.row.created }.thenBy { it.key }
+/** What needs the user first, then by when the user last wrote to its lead (its start when they have not). */
+val LeadOrder: Comparator<LeadItem> = compareBy<LeadItem> { if (it.asks > 0) 0 else 1 }.thenByDescending { maxOf(it.row.wrote, it.row.created) }.thenBy { it.key }
 
 /**
  * The tabs of every host: pinned projects first, then the newest run's, as [buildHosts] orders them. A project stays while a

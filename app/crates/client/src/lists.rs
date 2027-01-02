@@ -149,9 +149,11 @@ pub struct Lead {
     pub needs: usize,
     /// The run has something new for the user that no device of theirs has read.
     pub unread: bool,
-    /// The run's latest activity and when it was made (ms). The order is by `created`: a row does not move as its agents work.
+    /// The run's latest activity and when it was made (ms). `last` moves as its agents work; the order is by `wrote`.
     pub last: i64,
     pub created: i64,
+    /// When the user last wrote to the run's lead (ms), or its start when they have not: the order of the leads.
+    pub wrote: i64,
     /// Closed, or nothing in it is alive.
     pub earlier: bool,
 }
@@ -515,6 +517,7 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
             unread: run.news_seq > run.read_seq,
             last: 0,
             created: millis(run.created_at),
+            wrote: millis(run.created_at).max(millis(run.user_wrote_at)),
             earlier: false,
         };
         let mut in_tree: HashSet<&str> = HashSet::new();

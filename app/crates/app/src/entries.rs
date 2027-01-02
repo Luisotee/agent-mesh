@@ -325,7 +325,7 @@ impl Shell {
         } else {
             let entries = self.entries();
             let entry = entries.iter().find(|e| self.nav.project.as_deref() == Some(&e.key));
-            let next = entry.and_then(|e| self.ranked(e, &e.leads).into_iter().find(|l| !self.deleting.contains(&l.run.id)).map(|l| l.run.id.clone()));
+            let next = entry.and_then(|e| self.latest(&e.leads).into_iter().find(|l| !self.deleting.contains(&l.run.id)).map(|l| l.run.id.clone()));
             drop(entries);
             match next {
                 Some(run) => self.open_agent(&run, None, cx),

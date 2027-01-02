@@ -663,5 +663,16 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.AgentWaitsChanged getAgentWaitsChanged();
 
+  /**
+   * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+   * @return Whether the runUserWrote field is set.
+   */
+  boolean hasRunUserWrote();
+  /**
+   * <code>.agentmesh.v1.RunUserWrote run_user_wrote = 61 [json_name = "runUserWrote"];</code>
+   * @return The runUserWrote.
+   */
+  dev.agentmesh.gen.agentmesh.v1.RunUserWrote getRunUserWrote();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }

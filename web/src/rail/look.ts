@@ -155,7 +155,7 @@ export function leadAt(l: Lead, lists: Lists): LeadAt {
 /** The part of its task a worker is at; only a worker's task has parts. The host says it from the review on, the phase before. */
 export const stepOf = (a: Agent): AgentStep | undefined => (a.role === AgentRole.WORKER ? Math.max(a.step, a.phase === AgentPhase.PLANNING ? AgentStep.PLAN : AgentStep.BUILD) : undefined)
 
-/** The order of a project's leads: what needs the user, what is idle, what goes on, then the rest. */
+/** What a lead is at (0: needs the user), for the counts and the needs test: the list order is by when the user last wrote to the lead (`ranked`). */
 export function rank(l: Lead, v: View | undefined): number {
   if (l.needs > 0 || v?.stage === 'needs') return 0
   if (v?.bucket === 'idle') return 1

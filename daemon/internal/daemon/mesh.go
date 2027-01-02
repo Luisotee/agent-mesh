@@ -1366,7 +1366,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			msg.PersonRecord, msg.PersonRefused, out.PersonRecord = record, refused, record
 		}
 		if !IsAgent(actor.Class) && isUser(t.Reader, actor) {
-			if err := personWordTx(t, to.Id, t.Now()); err != nil {
+			if err := wordTx(t, to.Id, t.Now()); err != nil {
 				return err
 			}
 		}

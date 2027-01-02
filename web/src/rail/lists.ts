@@ -58,6 +58,8 @@ export interface Lead {
   unread: boolean
   last: number
   created: number
+  /** When the user last wrote to the run's lead (ms), or its start when they have not: the order of the leads. */
+  wrote: number
   /** Closed, or nothing in it is alive. */
   earlier: boolean
 }
@@ -283,7 +285,7 @@ function leadsOf(hostId: string, s: HostState, asking: ReadonlySet<string>): Lea
     const row: Lead = {
       hostId, run, agent: lead, ledBy: run.leadId ? s.agents[run.leadId] : undefined,
       helpers: [...first.helpers, ...rest.helpers], workers: [...first.workers, ...rest.workers],
-      finished: [], needs: 0, unread: run.newsSeq > run.readSeq, last: 0, created: ms(run.createdAt), earlier: false,
+      finished: [], needs: 0, unread: run.newsSeq > run.readSeq, last: 0, created: ms(run.createdAt), wrote: Math.max(ms(run.createdAt), ms(run.userWroteAt)), earlier: false,
     }
     const shown = leadAgents(row)
     const inTree = new Set(shown.map((a) => a.id))

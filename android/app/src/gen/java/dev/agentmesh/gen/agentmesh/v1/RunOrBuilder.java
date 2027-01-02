@@ -439,4 +439,25 @@ public interface RunOrBuilder extends
    * @return The byAgent.
    */
   boolean getByAgent();
+
+  /**
+   * <pre>
+   * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+   * and open a project's leads by it (newest first), so a row does not move as its agents work.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+   * @return Whether the userWroteAt field is set.
+   */
+  boolean hasUserWroteAt();
+  /**
+   * <pre>
+   * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+   * and open a project's leads by it (newest first), so a row does not move as its agents work.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+   * @return The userWroteAt.
+   */
+  com.google.protobuf.Timestamp getUserWroteAt();
 }
