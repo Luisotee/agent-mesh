@@ -38,12 +38,17 @@ async function startWith(app: ReturnType<typeof useApp>, host: HostRuntime, text
   return agent
 }
 
+/** The computers a question is on its way to: a second press must not start a second lead. */
+const asked = new Set<string>() // lang:ok: types
+
 /** Asks for something on this computer, and opens the chat: a new lead in General, or an older host's Operator, started when none runs. */
 export function useAskOperator(host: HostRuntime) {
   const app = useApp()
   return (request: string, kind?: string, step?: SetupStepName) => {
     // Installing and signing in need no agent where the host can run them itself.
     if (kind && step && host.store.getState().daemon?.capabilities.includes('setup_terminal')) return openSetup(app.api, host, kind, step)
+    if (asked.has(host.info.id)) return
+    asked.add(host.info.id)
     void (async () => {
       const general = listsOf(host.info.id, host.store.getState(), app.store.getState().pins[host.info.id]).general
       if (general) {
@@ -54,7 +59,7 @@ export function useAskOperator(host: HostRuntime) {
       }
       const agent = await startWith(app, host, request)
       go({ at: 'agent', host: host.info.id, agent: agent.id }, true)
-    })().catch((e: unknown) => app.notify(refusal(e), 'error'))
+    })().catch((e: unknown) => app.notify(refusal(e), 'error')).finally(() => asked.delete(host.info.id))
   }
 }
 

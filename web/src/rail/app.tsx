@@ -43,7 +43,7 @@ import { HostedSignIn, ServedSignIn } from './sign-in'
 import { PageAt } from './pages'
 import { SetupDialog } from './setup'
 import { Forms } from './pages/form'
-import { Rail, everyProject } from './shell/rail'
+import { Rail, everyProject, hasOperator, operatorHost } from './shell/rail'
 import { PhoneTop, TitleBar } from './shell/title-bar'
 import { ProjectPane, latest } from './shell/tree'
 import { lookByName, wear, RAIL } from './theme'
@@ -283,14 +283,15 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
   useEffect(() => setPane(route.at === 'project'), [picked, route.at])
   // The client opens at General (an older host's Operator), as the app does; a project at its first lead, or at a new one: its leads are beside the chat.
   const first = route.at === 'home' && !all.some((h) => h.loading) ? homeOf(all)
-    : route.at === 'page' && route.page === 'operator' && all.some((h) => h.lists.general) ? homeOf(all)
+    : route.at === 'page' && route.page === 'operator' && !all.some((h) => h.loading) && !hasOperator(all) && all.some((h) => h.lists.general) ? homeOf(all)
     : !narrow && route.at === 'project' && place.at && place.project ? firstOf(place.project) : undefined
   const firstTo = first && href(first)
   useEffect(() => void (first && go(first, true)), [firstTo])
   const at = place.at ?? all.find((h) => h.lists.projects.some((p) => p === project))
   const setup = !!place.lead && place.lead.run.id === place.at?.lists.operator?.run.id
   const operator = setup || (route.at === 'page' && route.page === 'operator')
-  const content = route.at === 'all' ? <AllProjects all={all} /> : at && project ? <ProjectPane at={at} project={project} projects={projects} open={picked} /> : operator && (setup ? place.at : all[0]) ? <OperatorPane at={(setup ? place.at : all[0])!} /> : undefined
+  const operatorAt = setup ? place.at : (operatorHost(all) ?? all[0])
+  const content = route.at === 'all' ? <AllProjects all={all} /> : at && project ? <ProjectPane at={at} project={project} projects={projects} open={picked} /> : operator && operatorAt ? <OperatorPane at={operatorAt} /> : undefined
   // The project's leads are open over the chat.
   // All projects and all leads are one page: the list keeps its place at any width.
   const docked = !narrow || route.at === 'all'
@@ -354,7 +355,7 @@ function Side({ open, route, room, narrow }: { open: Open; route: Extract<Route,
 /** The page that starts something: a lead, an agent of one, or the Operator. */
 function Start({ all, route, place, projects, phone }: { all: HostLists[]; route: Route; place: ReturnType<typeof usePlace>; projects: Project[]; phone: boolean }) {
   if (route.at === 'page') {
-    const old = all.find((h) => h.up && !h.lists.general) ?? all[0]
+    const old = operatorHost(all) ?? all[0]
     return old ? <OperatorStart at={old} /> : null
   }
   if (route.at === 'new' && route.run) return <AddAgent place={place} phone={phone} />

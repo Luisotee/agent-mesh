@@ -88,6 +88,10 @@ impl Phone {
     fn blocked(&self) -> Option<String> {
         let state = self.host.state();
         let daemon = state.daemon.as_deref()?;
+        // Only the host's own device may read its Tailscale: on another, the host itself says why it can't make a link.
+        if self.android && !is_at_hand(&state) {
+            return None;
+        }
         // A way the user chose needs no relay; the web client's code always does.
         if !self.android && daemon.relay_state() == RelayState::Off {
             return Some(t!("The browser way needs the relay, which is off on this computer.").into());

@@ -39,8 +39,12 @@ const useSign = (host: string, leads: Project['leads'], needs: number) => {
   return sign && needs > 0 ? 'asks' : sign
 }
 
-/** A computer from before General is connected: its Operator has a place of its own. */
-export const hasOperator = (all: HostLists[]) => all.some((h) => !h.lists.general && (!!h.lists.operator || !!h.host.store.getState().daemon))
+/** The computer from before General whose Operator has a place of its own: a connected one first. */
+export const operatorHost = (all: HostLists[]) => {
+  const old = all.filter((h) => !h.lists.general && (!!h.lists.operator || !!h.host.store.getState().daemon))
+  return old.find((h) => h.up) ?? old[0]
+}
+export const hasOperator = (all: HostLists[]) => !!operatorHost(all)
 
 /** Every project of the computers, for what is given out among them (colours, icons). */
 export const everyProject = (all: HostLists[]) => all.flatMap((h) => h.lists.projects)

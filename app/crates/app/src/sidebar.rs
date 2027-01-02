@@ -627,7 +627,7 @@ impl Shell {
                 let mark = parts::mark(28., &self.marks_of(e), cx);
                 let within = e.within.map(|g| line(t!("in {group}", group = g.title), 12.5, 450., rail.muted).w_auto().flex_none());
                 let counts = counts(e);
-                let off = (!on_rail.contains(&e.key.as_str())).then(|| line(t!("Not on the rail"), 12., 450., rail.muted).w_auto().flex_none());
+                let off = (!e.general && !on_rail.contains(&e.key.as_str())).then(|| line(t!("Not on the rail"), 12., 450., rail.muted).w_auto().flex_none());
                 let row = parts::plain(SharedString::from(format!("all-{key}")), 10., None, cx)
                     .accessibility_label(SharedString::from(format!("{}, {counts}", e.name)))
                     .w_full()

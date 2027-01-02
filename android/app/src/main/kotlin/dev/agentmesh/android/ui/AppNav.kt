@@ -402,10 +402,14 @@ private fun Routed(
         composable(Routes.NEWS) {
             val askScope = rememberCoroutineScope()
             val ctx = LocalContext.current
+            // A second press while the first is on its way must not start a second lead.
+            var asking by remember { mutableStateOf(false) }
             dev.agentmesh.android.ui.settings.NewsScreen(
                 onBack = { nav.back() },
                 onAsk = ask@{ hostId, request ->
                     val rt = runtimes[hostId] ?: return@ask
+                    if (asking) return@ask
+                    asking = true
                     askScope.launch {
                         try {
                             val general = rt.state.value.generalPath
@@ -423,6 +427,8 @@ private fun Routed(
                             throw e
                         } catch (e: Exception) {
                             onProblem(dev.agentmesh.android.chat.say(e))
+                        } finally {
+                            asking = false
                         }
                     }
                 },
