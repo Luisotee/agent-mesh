@@ -2128,9 +2128,28 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			probe.ParentId = actor.Id
 		}
 	}
-	// No task text is read for a plan here: `--plan` plans (reviveAs picks on its tier), `--direct` or any
-	// other task runs directly and ends a plan phase it was coming back to, and no task at all keeps its
-	// stored phase (a pending reopen to planning stands, with its effort).
+	// No task wording asks for a plan here, and none ends one either: `--plan` plans (reviveAs picks on its
+	// tier), an explicit direct (`--direct`, or a device's own `Direct task` marker) runs directly, and any
+	// other task to a worker in a stored plan phase keeps that phase — it comes back planning, on its plan
+	// tier (or `strong`), with a pending reopen's effort, as it was coming back to one. A stored plan phase
+	// ends only by an approval or that explicit direct, never because a device's task said nothing. No task
+	// at all likewise keeps its stored phase (a pending reopen to planning stands, with its effort).
+	deviceDirect := !IsAgent(actor.Class) && isDirectTask(task) // a device's own marker is an explicit direct
+	if task != "" && !m.Plan && !m.Direct && !deviceDirect && a0.Role == v1.AgentRole_AGENT_ROLE_WORKER &&
+		a0.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && !isReadOnlyTask(task) {
+		m = proto.CloneOf(m)
+		m.Plan = true
+		if m.Tier == "" {
+			if tier := routeKey(a0.Tier, a0.Profile); tier != "" {
+				m.Tier = tier
+			} else {
+				m.Tier = "strong"
+			}
+		}
+		if m.Effort == "" && a0.PendingReopen != nil {
+			m.Effort = a0.PendingReopen.Effort // the plan phase it is coming back to, as it was asked for
+		}
+	}
 	spec := reviveSpec{task: task != "", plan: m.Plan, tier: m.Tier, model: m.Model, effort: m.Effort, why: m.Why,
 		compact: m.Compact, focus: strings.TrimSpace(m.Focus), taskText: task, capShared: capShared(ctx)}
 	if task != "" && a0.Role != v1.AgentRole_AGENT_ROLE_ROOT {
