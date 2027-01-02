@@ -791,7 +791,6 @@ func (d *Daemon) decided(ctx context.Context, p *pendingPermission, none *connec
 	}
 }
 
-// DecidePermission answers a pending prompt: the agent's parent, or a device.
 // wroteText reports whether a permission answer carries words the answerer wrote themselves (a reason, a typed
 // "other" answer, or elicitation values), as opposed to a bare allow/deny tap.
 func wroteText(m *v1.DecidePermissionRequest) bool {
@@ -806,6 +805,7 @@ func wroteText(m *v1.DecidePermissionRequest) bool {
 	return false
 }
 
+// DecidePermission answers a pending prompt: the agent's parent, or a device.
 func (d *Daemon) DecidePermission(ctx context.Context, req *connect.Request[v1.DecidePermissionRequest]) (*connect.Response[v1.DecidePermissionResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	m := req.Msg
