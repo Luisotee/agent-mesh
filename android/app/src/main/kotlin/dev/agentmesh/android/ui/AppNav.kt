@@ -181,9 +181,9 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             "pr" -> if (v.agentId in state.agents) openAgent(ask.hostId, v.agentId, Tab.Details)
             "run" -> state.runs[v.target]?.let { dev.agentmesh.android.derive.leaderOf(it, state.agents) }
                 ?.let { openAgent(ask.hostId, it.id, Tab.Details) }
+            "pair" -> nav.navigate(Routes.pairDevice(ask.hostId)) { launchSingleTop = true }
             // `key` names one setting to mark; `target` (a section) is where to land without one. The desktop
             // filters by the target as a search query; this screen has no search box, so it scrolls to the section.
-            "pair" -> nav.navigate(Routes.pairDevice(ask.hostId)) { launchSingleTop = true }
             "settings" -> nav.navigate(Routes.hostSettings(ask.hostId, v.key, v.target)) { launchSingleTop = true }
             else -> nav.navigate(Routes.login(ask.hostId, v.target)) { popUpTo(Routes.HOME); launchSingleTop = true }
         }
