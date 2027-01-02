@@ -187,7 +187,7 @@ impl Shell {
             .child(
                 parts::plain("terminal", 10., Some(if self.nav.terminal { rail.accent } else { rail.soft }), cx)
                     .accessibility_label(t!("Terminal"))
-                    .tip(t!("Terminal (Ctrl+Shift+J)"))
+                    .tip(if cfg!(target_os = "macos") { t!("Terminal (⌘⇧J)") } else { t!("Terminal (Ctrl+Shift+J)") })
                     .selected(self.nav.terminal)
                     .size(px(38.))
                     .on_click(cx.listener(|this, _, _, cx| {

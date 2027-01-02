@@ -24,6 +24,11 @@ func (d *Daemon) repoTop(ctx context.Context, arg string) (string, error) {
 
 // repoTopR is repoTop on a reader the caller already holds, for callers inside a store transaction.
 func (d *Daemon) repoTopR(ctx context.Context, r store.Reader, arg string) (string, error) {
+	// General's folder is made at its first spawn (generalRepo); a read that names it before then (the model
+	// choices New lead asks for) resolves to the folder itself, without creating it.
+	if d.isGeneral(arg) {
+		return d.generalDir(), nil
+	}
 	if !repoarg.IsBareName(arg) && !repoarg.IsOwnerName(arg) {
 		return topOf(ctx, arg)
 	}

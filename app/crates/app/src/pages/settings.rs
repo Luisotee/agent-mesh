@@ -235,7 +235,7 @@ impl View {
                 let shown = match (recording, chord.is_empty()) {
                     (true, _) => t!("Press keys…").to_owned(),
                     (false, true) => t!("None").to_owned(),
-                    (false, false) => chord,
+                    (false, false) => crate::palette::shown_chord(&chord),
                 };
                 kit::button(SharedString::from(format!("keys-{key}")), shown, None, cx)
                     .accessibility_label(SharedString::from(t!("{name}: change shortcut", name = name)))

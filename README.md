@@ -94,7 +94,7 @@
 | Antigravity or Gemini CLI | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Codex and Grok Build | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Desktop app | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Desktop app on macOS | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Desktop app on macOS | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Phone app | Android | iOS, Android | iOS, Android | ❌ | iOS, Android | ❌ | ❌ |
 | Agents on other machines | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Plan approved before any edit (by the lead or you) | ✅ | opt-in | ✅ | ❌ | opt-in | opt-in | ❌ |
@@ -130,7 +130,7 @@ It tells you what it will change and waits for your yes. Or by hand: the [instal
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`: they can run any command on your machine without asking, held by their worktree and branch, a deny list for read-only agents, and a rule never to merge or deploy. Turn it off with `mesh set --key skip_permissions --value false`. [Details](docs/install.md#requirements).
 
-The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. On a Mac use the daemon with the web client (no desktop app). Downloads: [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) ([every file](docs/releases.md)).
+The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. The desktop app and daemon both run on a Mac (tested on GitHub's hosted Macs, not a personal one: [the app's first open](docs/install.md#the-desktop-app-on-macos)). Downloads: [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) ([every file](docs/releases.md)).
 
 - **Check it:** `mesh hello` ([if not](docs/install.md#check-that-it-works)).
 - **Open the desktop app or web client** (optional; the CLI works alone): a lead in [General](docs/install.md#first-run-general) adapts settings to your CLIs. Phone: `mesh pair`; without the app, `mesh set --key repos.dir --value '["~/projects"]'`.
@@ -153,7 +153,7 @@ Copilot runs only when you name it. Codex is picked like any other once it is in
 
 ## Before you try it
 
-- **Linux, WSL, macOS (not run on a Mac yet) and native Windows, and early.** Every file's checksum is signed; the APK also carries the app's key ([verify](docs/releases.md)).
+- **Linux, WSL, macOS and native Windows, and early.** The Mac builds were tested on GitHub's hosted Macs, not on a personal one: please report problems. Every file's checksum is signed; the APK also carries the app's key ([verify](docs/releases.md)).
 - **It spends your subscription:** every worker and reviewer is a full agent session ([how it is kept down](docs/configuration.md#what-it-costs)).
 - **Remote access is on by default:** a fresh daemon joins the hosted relay (encrypted, nothing kept; it sees IPs, timing and volume — [privacy](docs/relay-privacy.md); off in Remote access settings).
 - **Bug reports are opt-in:** if you turn them on, a bug in agent-mesh is filed here, redacted, under your `gh` login ([what is sent](docs/configuration.md#bug-reports)).

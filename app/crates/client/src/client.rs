@@ -338,6 +338,19 @@ impl Client {
         self.0.updates.restart_program()
     }
 
+    /// Brings the app's window to the front, from outside the window (macOS: the Dock icon, `on_reopen`).
+    pub fn activate(&self) {
+        let _ = self.0.events.send(Event::Activate);
+    }
+
+    /// A URL the operating system handed the app (macOS: an `agentmesh://` link, `on_open_urls`): a pairing
+    /// link is offered for confirmation, anything else is ignored.
+    pub fn open_url(&self, url: &str) {
+        if let Ok(link) = PairingLink::parse(url) {
+            let _ = self.0.events.send(Event::Link(link));
+        }
+    }
+
     /// What changed since the version last used on this device.
     pub fn notes(&self) -> Option<crate::notes::Cycle> {
         self.0.store.get(crate::notes::KEY)

@@ -28,5 +28,25 @@ with the command and its error; there is no need to work around anything.
    `<state>/update/result.json` says the install succeeded. This was not tried on a hosted Mac: a checkout build
    never self-updates, and a real one needs a signed release archive.
 
-The desktop app's own Mac checks (Gatekeeper's Open Anyway, menus, traffic lights, notifications, sounds, voice,
-self-update) join this list with the macOS app build.
+## The desktop app (add to the ten minutes above)
+
+7. **Download and Gatekeeper.** Download the `.dmg` (arm64 on Apple Silicon, x64 on Intel) from the latest
+   release in Safari or Chrome, drag `agent-mesh.app` to Applications, and open it. On macOS 15 the first open
+   is refused: System Settings → Privacy & Security → **Open Anyway** (or `xattr -cr /Applications/agent-mesh.app`).
+   It should open at once afterwards, with no further warnings.
+8. **Window and menus.** The traffic lights sit centred in the title bar and clear of the logo, in a normal
+   window and in fullscreen. The menu bar has agent-mesh, Edit and Window: `Cmd+Q` quits, `Cmd+W` closes the
+   window while the app stays alive (clicking the Dock icon brings it back), `Cmd+,` opens Settings, `Cmd+K`
+   opens the palette, and Cut/Copy/Paste work in a message box and the terminal. The tray icon in the menu bar
+   shows both ways round.
+9. **Notifications, sound and presence.** With the window in the background, trigger a question: a macOS
+   notification banner appears (clicking it focuses the window) and the chime plays. Lock the Mac
+   (`Ctrl+Cmd+Q`): the phone should start ringing for questions again within a minute.
+10. **Voice and meeting recording.** Dictate a short message (approve the Microphone prompt) and record a
+    meeting snippet (approve System Audio on macOS 14.2+); both tracks should hold real audio. After the app
+    updates itself, macOS may ask for these permissions once more: that is the ad-hoc signature changing, and
+    expected without a Developer ID.
+11. **A pairing link.** `open "agentmesh://pair?..."` with a link `mesh pair` printed: the app should come to
+    the front and offer the pairing for confirmation.
+12. **Self-update.** Once two macOS releases exist, press Restart to update in the older one: the app swaps
+    its own `.app`, reopens in the new version, and shows no Gatekeeper prompt.

@@ -167,7 +167,13 @@ impl Client {
         }
         // Still where it was: say so, rather than showing the same card as if nothing had happened.
         let in_file = id == NATIVE && (cfg!(windows) || detached());
-        let log = if in_file { state_dir()?.join("meshd.log").display().to_string() } else { "journalctl --user -u agent-mesh".into() };
+        let log = if cfg!(target_os = "macos") && id == NATIVE {
+            home()?.join("Library/Logs/agent-mesh/meshd.log").display().to_string()
+        } else if in_file {
+            state_dir()?.join("meshd.log").display().to_string()
+        } else {
+            "journalctl --user -u agent-mesh".into()
+        };
         Err(Error::unreachable(match fix {
             LocalFix::Start => t!("Started it, but the daemon still isn't answering. Look at its log: {log}", log = log),
             LocalFix::Listen => t!("Restarted it, but the daemon isn't listening yet. Look at its log: {log}", log = log),
@@ -403,6 +409,15 @@ fn service_file() -> Result<PathBuf> {
 }
 
 fn computer_name() -> String {
+    // macOS: the name the person gave this Mac, not the hostname (COMPUTERNAME is Windows').
+    #[cfg(target_os = "macos")]
+    if let Ok(out) = std::process::Command::new("/usr/sbin/scutil").args(["--get", "ComputerName"]).output()
+        && out.status.success()
+        && let Ok(name) = String::from_utf8(out.stdout)
+        && !name.trim().is_empty()
+    {
+        return name.trim().to_owned();
+    }
     let name = std::env::var("COMPUTERNAME").ok().or_else(|| std::fs::read_to_string("/proc/sys/kernel/hostname").ok());
     name.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()).unwrap_or_else(|| t!("This computer").to_owned())
 }

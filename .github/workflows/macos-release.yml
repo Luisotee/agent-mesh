@@ -1,0 +1,134 @@
+# Builds the macOS desktop app (.dmg, ad-hoc signed) on hosted Macs, by hand only (workflow_dispatch): never on
+# a pull request or a push, and zero secrets (public runners, public logs; the dmgs are signed with minisign
+# later, on the maintainer's machine, by scripts/release.sh). scripts/release.sh --apps finds or starts this
+# workflow's run for the release commit and refuses dmgs that did not come from a successful run of it at
+# exactly that commit.
+name: macos-release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: macos (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+            zig_arch: aarch64
+            zig_sha: 3cc2bab367e185cdfb27501c4b30b1b0653c28d9f73df8dc91488e66ece5fa6b
+          - os: macos-15-intel
+            arch: x64
+            zig_arch: x86_64
+            zig_sha: 375b6909fc1495d16fc2c7db9538f707456bfc3373b14ee83fdd3e22b3d43f7f
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache: false
+      - name: Rust (stable) and Zig 0.15.2, pinned
+        run: |
+          command -v rustup >/dev/null || curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustc --version; cargo --version
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/0.15.2/zig-${{ matrix.zig_arch }}-macos-0.15.2.tar.xz"
+          echo "${{ matrix.zig_sha }}  zig.tar.xz" | shasum -a 256 -c
+          tar -xf zig.tar.xz
+          echo "$RUNNER_TEMP/zig-${{ matrix.zig_arch }}-macos-0.15.2" >> "$GITHUB_PATH"
+          echo "PATH=$HOME/.cargo/bin:$PATH" >> "$GITHUB_ENV"
+      # Cargo's downloaded sources only (registry and git checkouts), kept between runs per arch: cargo
+      # verifies them against Cargo.lock's checksums. app/target is deliberately not cached: a restored
+      # target dir would let cargo reuse another run's compiled dependencies by fingerprint instead of
+      # compiling this commit's, and the signed binary must be built from this commit's sources.
+      - id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: macos-release-${{ matrix.os }}-${{ hashFiles('app/Cargo.lock') }}
+          restore-keys: |
+            macos-release-${{ matrix.os }}-
+      - name: Build the app (release)
+        run: |
+          export PATH="$HOME/.cargo/bin:$RUNNER_TEMP/zig-${{ matrix.zig_arch }}-macos-0.15.2:$PATH"
+          version=$(cat release/VERSION)
+          echo "version: $version"
+          AGENT_MESH_APP_VERSION="$version" cargo build --release --locked --manifest-path app/Cargo.toml -p agent-mesh-app
+          ls -la app/target/release/agent-mesh-app
+      - if: steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+      # No icon tooling step: the .icns is committed (package.sh copies it), so nothing is fetched or
+      # installed between the compiler and codesign on either architecture.
+      - name: Pack the .dmg (ad-hoc signed)
+        run: |
+          version=$(cat release/VERSION)
+          bash app/packaging/macos/package.sh app/target/release/agent-mesh-app "$version" "$RUNNER_TEMP/out"
+          ls -la "$RUNNER_TEMP/out"
+      - name: The .dmg mounts and its app passes codesign; ditto copies it (the updater's swap, rehearsed)
+        run: |
+          version=$(cat release/VERSION)
+          dmg="$RUNNER_TEMP/out/agent-mesh-$version-mac-${{ matrix.arch }}.dmg"
+          mount="$RUNNER_TEMP/mnt"; mkdir -p "$mount"
+          hdiutil attach -nobrowse -readonly -noverify -mountpoint "$mount" "$dmg"
+          ls -la "$mount"
+          codesign --verify --deep --strict "$mount/agent-mesh.app"
+          codesign -dvv "$mount/agent-mesh.app" 2>&1 | head -n 20
+          plutil -p "$mount/agent-mesh.app/Contents/Info.plist" | head -n 40
+          ditto "$mount/agent-mesh.app" "$RUNNER_TEMP/swapped.app"
+          test -x "$RUNNER_TEMP/swapped.app/Contents/MacOS/agent-mesh-app" && echo "ditto swap copy: ok"
+          hdiutil detach "$mount"
+      - name: "See the app: launch it against a daemon on this Mac and photograph the window"
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          /bin/bash ./install.sh
+          mesh hello | head -n 5
+          mkdir -p "$RUNNER_TEMP/appdata"
+          # Through LaunchServices (open -n), so the app becomes the frontmost app: our menu bar shows and
+          # the traffic lights are coloured, as for a person opening it. Direct exec draws the window but
+          # leaves Finder frontmost (seen in an earlier run's screenshot).
+          if open -n --env AGENT_MESH_APP_DATA="$RUNNER_TEMP/appdata" --env AGENT_MESH_APP_STATE="$HOME/.local/state/agent-mesh-daemon" "$RUNNER_TEMP/swapped.app" 2>"$RUNNER_TEMP/open.log"; then
+            echo "opened via LaunchServices"
+          else
+            cat "$RUNNER_TEMP/open.log" || true
+            AGENT_MESH_APP_DATA="$RUNNER_TEMP/appdata" AGENT_MESH_APP_STATE="$HOME/.local/state/agent-mesh-daemon" \
+              nohup "$RUNNER_TEMP/swapped.app/Contents/MacOS/agent-mesh-app" >"$RUNNER_TEMP/app.log" 2>&1 &
+          fi
+          sleep 25
+          pgrep -x agent-mesh-app >/dev/null || { echo "app is not running after 25s:"; cat "$RUNNER_TEMP/app.log" 2>/dev/null || true; exit 1; }
+          echo "app still running after 25s"
+          screencapture -x "$RUNNER_TEMP/shot-full.png" || echo "screencapture failed (no window server?)"
+          ls -la "$RUNNER_TEMP"/*.png 2>/dev/null || true
+          killall agent-mesh-app 2>/dev/null || true
+          sleep 3
+          cat "$RUNNER_TEMP/app.log" 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos-release-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/out/agent-mesh-*-mac-${{ matrix.arch }}.dmg
+            ${{ runner.temp }}/shot-full.png
+            ${{ runner.temp }}/app.log
+          if-no-files-found: error
+          retention-days: 7
