@@ -4,10 +4,24 @@
 # checkout of this repo on that host. arm64 and x86-64 are both handled; the root-only parts (the user itself, box64 for
 # the Android resource compiler on arm64) are in docs/releases.md, "Build host".
 #
-#   scripts/setup-build-host.sh
+#   scripts/setup-build-host.sh [daemon|linux-x86_64|linux-aarch64|windows|android]...
+# With part names it installs only what those release jobs need (the GitHub release workflow);
+# with none it installs everything, as before.
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+need_go=0 need_node=0 need_buf=0 need_rust=0 need_android=0
+requested=("$@")
+for p in ${requested[@]+"${requested[@]}"}; do
+  case "$p" in
+    daemon) need_go=1 need_node=1 ;;
+    linux-x86_64|linux-aarch64) need_go=1 need_node=1 need_rust=1 ;;
+    windows) need_go=1 need_node=1 need_rust=1 ;;
+    android) need_go=1 need_buf=1 need_android=1 ;;
+    *) echo "setup-build-host.sh: unknown part: $p (daemon, linux-x86_64, linux-aarch64, windows or android)" >&2; exit 2 ;;
+  esac
+done
+if [[ ${#requested[@]} == 0 ]]; then need_go=1; need_node=1; need_buf=1; need_rust=1; need_android=1; fi
 opt="$HOME/.local/opt"
 mkdir -p "$opt/dl" "$HOME/.local/bin"
 case "$(uname -m)" in
@@ -23,6 +37,7 @@ fetch() { # fetch <url> <sha256> <file>: download into dl/ unless there, verify
 }
 
 # Go, the version daemon/go.mod asks for, checksum from go.dev's own listing.
+if [[ "$need_go" == 1 ]]; then
 gov="$(sed -n 's/^go \(.*\)$/\1/p' "$repo/daemon/go.mod" | head -1)"
 if [[ "$("$HOME/.local/go/bin/go" env GOVERSION 2>/dev/null || true)" != "go$gov" ]]; then
   sum="$(curl -fsSL 'https://go.dev/dl/?mode=json&include=all' | GOV="go$gov" GOARCH_="$goarch" python3 -I -c '
@@ -37,25 +52,29 @@ for r in json.load(sys.stdin):
   rm -rf "$HOME/.local/go" && tar -xzf "$opt/dl/go$gov.linux-$goarch.tar.gz" -C "$HOME/.local"
   rm -f "$opt/dl/go$gov.linux-$goarch.tar.gz"
 fi
-
-# Node 22 LTS (pinned) and pnpm through corepack.
-nodev=22.24.0
-if [[ "$("$opt/node/bin/node" -v 2>/dev/null || true)" != "v$nodev" ]]; then
-  case "$nodearch" in
-    arm64) nodesum=2c80687029b236cb3db838be270e061391b6cee0bf32ac9aa303a3f15c405152 ;;
-    *) nodesum=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2 ;;
-  esac
-  tarball="node-v$nodev-linux-$nodearch.tar.xz"
-  fetch "https://nodejs.org/dist/v$nodev/$tarball" "$nodesum" "$tarball"
-  rm -rf "$opt/node" && mkdir -p "$opt/node" && tar -xJf "$opt/dl/$tarball" -C "$opt/node" --strip-components=1
-  rm -f "$opt/dl/$tarball"
 fi
-export PATH="$opt/node/bin:$HOME/.local/go/bin:$PATH"
-corepack enable --install-directory "$opt/node/bin" pnpm
+
+# Node 22 LTS (pinned) and pnpm through corepack, pinned too.
+pnpmv=11.24.0
+if [[ "$need_node" == 1 ]]; then
+  nodev=22.24.0
+  if [[ "$("$opt/node/bin/node" -v 2>/dev/null || true)" != "v$nodev" ]]; then
+    case "$nodearch" in
+      arm64) nodesum=2c80687029b236cb3db838be270e061391b6cee0bf32ac9aa303a3f15c405152 ;;
+      *) nodesum=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2 ;;
+    esac
+    tarball="node-v$nodev-linux-$nodearch.tar.xz"
+    fetch "https://nodejs.org/dist/v$nodev/$tarball" "$nodesum" "$tarball"
+    rm -rf "$opt/node" && mkdir -p "$opt/node" && tar -xJf "$opt/dl/$tarball" -C "$opt/node" --strip-components=1
+    rm -f "$opt/dl/$tarball"
+  fi
+  export PATH="$opt/node/bin:$HOME/.local/go/bin:$PATH"
+  corepack enable --install-directory "$opt/node/bin" "pnpm@$pnpmv"
+fi
 
 # buf (the proto check).
 buf=1.75.0
-if [[ ! -x "$opt/buf/bin/buf" ]]; then
+if [[ "$need_buf" == 1 && ! -x "$opt/buf/bin/buf" ]]; then
   case "$bufarch" in
     aarch64) bufsum=0fe2cf43cff973e27a09219e611d98101cb22b0fee398f10f2be2256dd7f892e ;;
     *) bufsum=7168a06e29bd5eb8d1530848f242264f7a86b9b8af3b2e811570fbea0c929a30 ;;
@@ -67,9 +86,10 @@ fi
 
 # Rust for the desktop app (app/), through a pinned rustup, and the other tools its packages are built with (a clang for
 # every target, Zig, the Debian libraries, makensis: app/packaging/tools.sh, about 1.2 GB in ~/.cache). The C compiler, cmake and
-# pkg-config are the system's (docs/releases.md, "Build host").
-rust=1.100.1 rustup=1.29.4
-if [[ "$("$HOME/.cargo/bin/rustc" -V 2>/dev/null | cut -d' ' -f2)" != "$rust" ]]; then
+# pkg-config are the system's (docs/releases.md, "Build host"). The Rust version is pinned once, in release/rust-version,
+# shared with the macOS job (app/packaging/macos/build.sh).
+rust="$(cat "$repo/release/rust-version")" rustup=1.29.4
+if [[ "$need_rust" == 1 && "$("$HOME/.cargo/bin/rustc" -V 2>/dev/null | cut -d' ' -f2)" != "$rust" ]]; then
   if [[ ! -x "$HOME/.cargo/bin/rustup" ]]; then
     case "$rustarch" in
       aarch64) rustsum=62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125 ;;
@@ -83,26 +103,30 @@ if [[ "$("$HOME/.cargo/bin/rustc" -V 2>/dev/null | cut -d' ' -f2)" != "$rust" ]]
   "$HOME/.cargo/bin/rustup" toolchain install "$rust" --profile minimal --component clippy --component rustfmt
   "$HOME/.cargo/bin/rustup" default "$rust"
 fi
-for tool in cargo cargo-clippy cargo-fmt clippy-driver rustc rustfmt rustup; do ln -sf "$HOME/.cargo/bin/$tool" "$HOME/.local/bin/$tool"; done
-for tool in cc cmake pkg-config; do
-  command -v "$tool" >/dev/null || echo "warning: $tool is not installed: the desktop app can't be built here (docs/releases.md, \"Build host\")" >&2
-done
-"$repo/app/packaging/tools.sh" >/dev/null
+if [[ "$need_rust" == 1 ]]; then
+  for tool in cargo cargo-clippy cargo-fmt clippy-driver rustc rustfmt rustup; do ln -sf "$HOME/.cargo/bin/$tool" "$HOME/.local/bin/$tool"; done
+  for tool in cc cmake pkg-config; do
+    command -v "$tool" >/dev/null || echo "warning: $tool is not installed: the desktop app can't be built here (docs/releases.md, \"Build host\")" >&2
+  done
+  "$repo/app/packaging/tools.sh" >/dev/null
+fi
 
 # The Android toolchain: its own setup script (a JDK of this machine's arch, the SDK, Gradle).
-"$repo/android/scripts/setup.sh"
+if [[ "$need_android" == 1 ]]; then "$repo/android/scripts/setup.sh"; fi
 
 # An idle Gradle daemon keeps gigabytes for 3 hours, and builds with other settings start their own beside it: close them
 # after 10 minutes, in both Gradle homes the builds here use.
-for home in "$opt/gradle-home" "$HOME/.gradle"; do
-  mkdir -p "$home"
-  grep -qs '^org.gradle.daemon.idletimeout=' "$home/gradle.properties" || echo "org.gradle.daemon.idletimeout=600000" >> "$home/gradle.properties"
-done
+if [[ "$need_android" == 1 ]]; then
+  for home in "$opt/gradle-home" "$HOME/.gradle"; do
+    mkdir -p "$home"
+    grep -qs '^org.gradle.daemon.idletimeout=' "$home/gradle.properties" || echo "org.gradle.daemon.idletimeout=600000" >> "$home/gradle.properties"
+  done
+fi
 
 # On arm64 AGP's resource compiler (aapt2) is an x86-64 program: run it through box64 (installed by root, docs/releases.md).
 # The jar is the one android/gradle/verification-metadata.xml pins, fetched from Google's Maven; the wrapper is named in the
 # Gradle home's gradle.properties, which the Android scripts use (android/scripts/env.sh), so the check and the release both run it.
-if [[ "$(uname -m)" == aarch64 ]]; then
+if [[ "$need_android" == 1 && "$(uname -m)" == aarch64 ]]; then
   if command -v box64 >/dev/null; then
     ver="$(sed -n 's/.*<component group="com.android.tools.build" name="aapt2" version="\([^"]*\)".*/\1/p' "$repo/android/gradle/verification-metadata.xml" | head -1)"
     sum="$(grep -A2 "<artifact name=\"aapt2-$ver-linux.jar\"" "$repo/android/gradle/verification-metadata.xml" | sed -n 's/.*<sha256 value="\([0-9a-f]*\)".*/\1/p')"
@@ -136,5 +160,16 @@ for f in "$HOME/.profile" "$HOME/.bash_profile" "$HOME/.bash_login"; do
     } >> "$f"
   fi
 done
+# On a GitHub runner the login-shell PATH above does not carry into later steps: hand the same folders to the job.
+if [[ -n "${GITHUB_PATH:-}" ]]; then
+  for d in "$opt/node/bin" "$HOME/.local/go/bin" "$opt/buf/bin" "$HOME/.cargo/bin" "$HOME/.local/bin" "$opt/jdk-21/bin"; do
+    [[ -d "$d" ]] && echo "$d" >> "$GITHUB_PATH"
+  done
+fi
 rmdir "$opt/dl" 2>/dev/null || true
-echo "setup-build-host.sh: done (go $(go version | cut -d' ' -f3), node $(node -v), pnpm $(pnpm -v), rust $rust)"
+done_line="setup-build-host.sh: done"
+[[ "$need_go" == 1 ]] && done_line="$done_line (go $($HOME/.local/go/bin/go version | cut -d' ' -f3)"
+[[ "$need_node" == 1 ]] && done_line="$done_line, node $($opt/node/bin/node -v), pnpm $($opt/node/bin/pnpm -v 2>/dev/null || echo '?')"
+[[ "$need_rust" == 1 ]] && done_line="$done_line, rust $rust"
+[[ "$need_go" == 1 || "$need_node" == 1 || "$need_rust" == 1 ]] && done_line="$done_line)"
+echo "$done_line"

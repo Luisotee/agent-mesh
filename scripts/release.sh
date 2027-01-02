@@ -7,11 +7,16 @@
 # the Android APK signed with the release keystore, and the app bundle (AAB) Play takes, signed with the same one. It publishes nothing: tags and GitHub Releases are the maintainer's.
 #
 #   scripts/release.sh --version v1.2.3 --out DIR [--sign-key ~/.config/agent-mesh-release/minisign.key] [--no-sign] [--allow-dirty]
-#       [--apps --android-keystore FILE --android-password-file FILE] [--macos-run ID | --macos-dir DIR]
+#       [--apps --android-keystore FILE --android-password-file FILE] [--run ID | --macos-dir DIR]
 #
-# The macOS .dmgs (--apps) come only from this repo's macos-release.yml: a successful run at exactly the release
-# commit, found or started and waited for below. --macos-dir is a test-build convenience (with --no-sign or a
-# stage build); a signed release refuses it, so it cannot be a way around the workflow.
+# --github (the way a release is built now, docs/releases.md "Build on GitHub's runners") has GitHub's hosted
+# runners build every file from the release commit (.github/workflows/release-build.yml); this machine only
+# fetches, checks (scripts/release-github.sh), signs and verifies. --run ID names that workflow's run (with a
+# local or --remote build it is the run the .dmgs are taken from, parts=macos as --macos-run used to be);
+# --stage --part NAME builds one part into --out with no key, as a runner job does. The macOS .dmgs (--apps,
+# without --github) still come only from that workflow: a successful run at exactly the release commit, found
+# or started and waited for below. --macos-dir is a test-build convenience (with --no-sign or a stage build);
+# a signed release refuses it, so it cannot be a way around the workflow.
 #   scripts/release.sh --verify DIR [--pubkey release/minisign.pub]
 #
 # --remote HOST (a host of the knowledge store, `mesh ssh --host`) builds on that host instead of here, so a release does not
@@ -31,10 +36,10 @@ module="github.com/Luisotee/agent-mesh/daemon"
 tags="ts_omit_logtail,ts_omit_peerapiserver"
 version="" out="dist" sign_key="" no_sign=0 allow_dirty=0 verify_dir="" pubkey="${AGENT_MESH_MINISIGN_PUB:-}"
 apps=0 android_keystore="${AGENT_MESH_ANDROID_KEYSTORE:-}" android_pw_file=""
-remote="" remote_user="" stage_only=0 sign_secret="" android_secret="" macos_dir="" macos_run_id=""
+remote="" remote_user="" stage_only=0 sign_secret="" android_secret="" macos_dir="" github=0 part="" github_run_id=""
 
 usage() {
-  sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit "${1:-2}"
 }
 
@@ -49,7 +54,10 @@ while [[ $# -gt 0 ]]; do
     --verify) verify_dir="$2"; shift 2 ;;
     --apps) apps=1; shift ;;
     --macos-dir) macos_dir="$2"; shift 2 ;;
-    --macos-run) macos_run_id="$2"; shift 2 ;;
+    --github) github=1; shift ;;
+    --run) github_run_id="$2"; shift 2 ;;
+    --macos-run) github_run_id="$2"; shift 2 ;; # the old name for --run, kept accepted
+    --part) part="$2"; shift 2 ;;
     --android-keystore) android_keystore="$2"; shift 2 ;;
     --android-password-file) android_pw_file="$2"; shift 2 ;;
     --remote) remote="$2"; shift 2 ;;
@@ -82,6 +90,10 @@ host_arch() {
     *) echo "" ;;
   esac
 }
+# The GitHub fetch: github_parts (dispatch/find the release-build.yml run, wait, fetch, checks 1-4) and
+# part_files (each part's exact file names). Sourced, not run: its functions use this script's globals.
+# shellcheck source=release-github.sh
+source "$repo/scripts/release-github.sh"
 
 verify() {
   local dir="$1" arch
@@ -148,6 +160,25 @@ fi
 if ! [[ "$version" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
   echo "release.sh: version $version: use a tag like v1.2.3 or 1.2.3-rc1" >&2; exit 2
 fi
+case "$part" in
+  ""|daemon|linux-x86_64|linux-aarch64|windows|android|macos-arm64|macos-x64) ;;
+  *) echo "release.sh: --part $part: use daemon, linux-x86_64, linux-aarch64, windows, android, macos-arm64 or macos-x64" >&2; exit 2 ;;
+esac
+if [[ -n "$part" && "$stage_only" == 0 ]]; then
+  echo "release.sh: --part builds one part into --out with no key (a runner job does this): give --stage" >&2; exit 2
+fi
+if [[ "$github" == 1 && -n "$remote" ]]; then
+  echo "release.sh: --github and --remote are two ways to build the whole release: give one (the fallback for --github is a whole --remote or local build)" >&2; exit 2
+fi
+if [[ "$github" == 1 && "$stage_only" == 1 ]]; then
+  echo "release.sh: --github fetches the parts a runner built and signs here: it is not a --stage build" >&2; exit 2
+fi
+if [[ "$github" == 1 && -n "$part" ]]; then
+  echo "release.sh: --github fetches the whole release (or the daemon alone without --apps): --part is for a --stage build" >&2; exit 2
+fi
+if [[ "$github" == 1 && -n "$macos_dir" ]]; then
+  echo "release.sh: --github takes the .dmgs from the workflow too: --macos-dir would bypass it" >&2; exit 2
+fi
 if [[ -n "$(git -C "$repo" status --porcelain)" && "$allow_dirty" == 0 ]]; then
   echo "release.sh: the tree is dirty: commit or set aside the changes, or pass --allow-dirty for a test build" >&2; exit 1
 fi
@@ -177,7 +208,7 @@ if [[ "$apps" == 1 ]]; then
   android_v="$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' "$repo/android/app/build.gradle.kts" | head -1)"
   [[ "$repo_v" == "$plain" ]] || { echo "release.sh: release/VERSION is $repo_v, not $plain" >&2; exit 1; }
   [[ "$android_v" == "$plain" ]] || { echo "release.sh: android/app/build.gradle.kts versionName is $android_v, not $plain" >&2; exit 1; }
-  command -v pnpm >/dev/null || [[ -n "$remote" ]] || { echo "release.sh: --apps needs pnpm (the web client in the Windows files)" >&2; exit 1; }
+  command -v pnpm >/dev/null || [[ -n "$remote" || "$github" == 1 ]] || { echo "release.sh: --apps needs pnpm (the web client in the Windows files)" >&2; exit 1; }
 fi
 if [[ "$apps" == 1 && "$stage_only" == 0 && -z "$android_secret" ]]; then
   [[ -n "$android_keystore" && -f "$android_keystore" ]] || {
@@ -194,7 +225,7 @@ if [[ "$apps" == 1 && "$stage_only" == 0 && -z "$android_secret" ]]; then
   android_keystore="$(cd "$(dirname "$android_keystore")" && pwd)/$(basename "$android_keystore")"
 fi
 if [[ "$apps" == 1 && "$stage_only" == 0 && -n "$android_secret" ]]; then
-  [[ -n "$remote" ]] || { echo "release.sh: --android-secret signs what a --remote build brings back: give --remote too (a local build signs with --android-keystore)" >&2; exit 1; }
+  [[ -n "$remote" || "$github" == 1 ]] || { echo "release.sh: --android-secret signs what a --remote or --github build brings back: give one of them too (a local build signs with --android-keystore)" >&2; exit 1; }
   command -v mesh >/dev/null || { echo "release.sh: --android-secret needs mesh on PATH" >&2; exit 1; }
 fi
 
@@ -215,8 +246,10 @@ ldflags="-s -w -X ${module}/internal/version.Version=${version} -X ${module}/int
 # The web client (web/dist-web) goes beside bin/ and share/ in every archive: meshd serves it from <lib>/web.
 # A --remote build gets the archives, the desktop app and the unsigned Android files from the build host.
 targets=(linux_amd64 linux_arm64 darwin_amd64 darwin_arm64) win_archs=(amd64 arm64)
-[[ -z "$remote" ]] || { targets=() win_archs=(); }
-[[ -n "$remote" ]] || web="$("$repo/web/scripts/build-web.sh")"
+# A --remote or --github build gets the archives from the host or the runners; a --stage --part build makes only its part.
+if [[ -n "$remote" || "$github" == 1 || ( -n "$part" && "$part" != daemon ) ]]; then targets=() win_archs=(); fi
+web=""
+if [[ -z "$remote" && "$github" == 0 && ( -z "$part" || "$part" == daemon ) ]]; then web="$("$repo/web/scripts/build-web.sh")"; fi
 for target in ${targets[@]+"${targets[@]}"}; do
   goos="${target%_*}" arch="${target#*_}"
   name="agent-mesh_${version}_${target}"
@@ -224,7 +257,7 @@ for target in ${targets[@]+"${targets[@]}"}; do
   rm -rf "$stage" "$out/$name.tar.gz"
   mkdir -p "$stage/bin"
   echo "building $name..."
-  (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS="$goos" GOARCH="$arch" "$go_bin" build -trimpath -tags "$tags" \
+  (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS="$goos" GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
     -ldflags "$ldflags" -o "$stage/bin/" ./cmd/meshd ./cmd/mesh ./cmd/mesh-term ./cmd/mesh-relay)
   cp -R "$repo/daemon/share" "$stage/share"
   cp -R "$web" "$stage/web"
@@ -245,9 +278,9 @@ for arch in ${win_archs[@]+"${win_archs[@]}"}; do
   rm -rf "$stage" "$out/$name.zip"
   mkdir -p "$stage/bin"
   echo "building $name..."
-  (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -tags "$tags" \
+  (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
     -ldflags "$ldflags -H windowsgui" -o "$stage/bin/" ./cmd/meshd ./cmd/mesh-term \
-    && env CGO_ENABLED=0 GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -tags "$tags" \
+    && env CGO_ENABLED=0 GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
     -ldflags "$ldflags" -o "$stage/bin/" ./cmd/mesh)
   cp -R "$repo/daemon/share" "$stage/share"
   cp -R "$web" "$stage/web"
@@ -358,15 +391,38 @@ remote_cleanup() {
 if [[ -n "$remote" ]]; then
   remote_build
 fi
-if [[ "$apps" == 1 && -z "$remote" ]]; then
-  echo "building the desktop app (Linux and Windows)..."
-  app_out="$(mktemp -d)"
-  "$repo/app/scripts/package.sh" --version "$version" --out "$app_out"
-  for f in "$app_out"/*; do take "$f"; done
-  rm -rf "${app_out:?}"
+if [[ "$github" == 1 ]]; then
+  # Every file from GitHub's runners at this commit, checked before signing (scripts/release-github.sh).
+  if [[ "$apps" == 1 ]]; then
+    github_parts daemon linux-x86_64 linux-aarch64 windows android macos-arm64 macos-x64
+  else
+    github_parts daemon
+  fi
 fi
-if [[ "$apps" == 1 && -n "$remote" && "$stage_only" == 0 ]]; then
-  # The build host left unsigned Android files: sign them here, with the stored secret or the key files.
+if [[ "$apps" == 1 && -z "$remote" && "$github" == 0 ]]; then
+  if [[ -z "$part" ]]; then
+    echo "building the desktop app (Linux and Windows)..."
+    app_out="$(mktemp -d)"
+    "$repo/app/scripts/package.sh" --version "$version" --out "$app_out"
+    for f in "$app_out"/*; do take "$f"; done
+    rm -rf "${app_out:?}"
+  elif [[ "$part" == linux-* || "$part" == windows ]]; then
+    echo "building the desktop app ($part)..."
+    app_out="$(mktemp -d)"
+    "$repo/app/scripts/package.sh" --version "$version" --out "$app_out" "$part"
+    for f in "$app_out"/*; do take "$f"; done
+    rm -rf "${app_out:?}"
+  elif [[ "$part" == macos-* ]]; then
+    [[ "$(uname -s)" == Darwin ]] || { echo "release.sh: --part $part is built on a Mac (app/packaging/macos/build.sh)" >&2; exit 1; }
+    echo "building the desktop app ($part)..."
+    app_out="$(mktemp -d)"; app_pic="$(mktemp -d)"
+    "$repo/app/packaging/macos/build.sh" "$app_out" "$app_pic"
+    while read -r f; do take "$app_out/$f"; done < <(part_files "$part")
+    rm -rf "${app_out:?}" "${app_pic:?}"
+  fi
+fi
+if [[ "$apps" == 1 && ( -z "$part" || "$part" == android ) && ( -n "$remote" || "$github" == 1 ) && "$stage_only" == 0 ]]; then
+  # The build host (or GitHub's runner) left unsigned Android files: sign them here, with the stored secret or the key files.
   echo "signing the Android APK and bundle here..."
   if [[ -n "$android_secret" ]]; then
     mesh secret run --name "$android_secret" -- "$repo/scripts/release-sign.sh" android "$out" "$version"
@@ -374,14 +430,14 @@ if [[ "$apps" == 1 && -n "$remote" && "$stage_only" == 0 ]]; then
     AGENT_MESH_ANDROID_KEYSTORE="$android_keystore" "$repo/scripts/release-sign.sh" android "$out" "$version"
   fi
   app_assets+=("agent-mesh_${version}_android.apk" "agent-mesh_${version}_android.aab")
-elif [[ "$apps" == 1 && "$stage_only" == 1 ]]; then
+elif [[ "$apps" == 1 && ( -z "$part" || "$part" == android ) && "$stage_only" == 1 ]]; then
   echo "building the Android APK and bundle, unsigned (the caller signs)..."
   for task in assembleRelease bundleRelease; do
     (cd "$repo/android" && source scripts/env.sh >/dev/null && ./gradlew --no-daemon -q "$task")
   done
   cp -f "$repo/android/app/build/outputs/apk/release/app-release-unsigned.apk" "$out/agent-mesh_${version}_android-unsigned.apk"
   cp -f "$repo/android/app/build/outputs/bundle/release/app-release.aab" "$out/agent-mesh_${version}_android-unsigned.aab"
-elif [[ "$apps" == 1 ]]; then
+elif [[ "$apps" == 1 && -z "$part" ]]; then
   echo "building the Android APK (signed with the release keystore)..."
   apk="$repo/android/app/build/outputs/apk/release/app-release.apk"
   rm -f "$apk"
@@ -415,20 +471,16 @@ elif [[ "$apps" == 1 ]]; then
   cp -f "$aab" "$out/agent-mesh_${version}_android.aab"
   app_assets+=("agent-mesh_${version}_android.aab")
 fi
-# macos_dmgs: the macOS .dmgs, from this repo's macos-release.yml only. A run counts when it is that
-# workflow, successful, and its head is exactly the commit being released; anything else is refused, so a
-# .dmg of unknown origin never reaches SHA256SUMS. With no run id given, this release's run is found, or
-# started on the current branch and waited for. --macos-dir skips the workflow and is refused for a signed
-# release (above): it exists for test builds.
+# macos_dmgs: the macOS .dmgs, from this repo's release-build.yml only (its macos parts, found or started
+# and waited for by github_parts): a successful run at exactly the release commit, or the .dmgs are refused,
+# so a .dmg of unknown origin never reaches SHA256SUMS. --macos-dir skips the workflow and is refused for a
+# signed release (above): it exists for test builds. With --github the caller has already fetched them.
 macos_dmgs() {
-  gh_repo() { (cd "$repo" && gh "$@"); }
-  local plain="${version#v}" full tmp id
-  full="$(git -C "$repo" rev-parse HEAD)"
+  local plain="${version#v}" f
   local -a want=("agent-mesh-$plain-mac-arm64.dmg" "agent-mesh-$plain-mac-x64.dmg")
   if [[ -n "$macos_dir" ]]; then
     [[ "$no_sign" == 0 && "$stage_only" == 0 ]] && {
-      echo "release.sh: --macos-dir would bypass macos-release.yml: a signed release takes its .dmgs from that workflow (pass --macos-run, or none and let --apps fetch them)" >&2; exit 1; }
-    command -v gh >/dev/null || true
+      echo "release.sh: --macos-dir would bypass release-build.yml: a signed release takes its .dmgs from that workflow (pass --run, or none and let --apps fetch them)" >&2; exit 1; }
     for f in "${want[@]}"; do
       [[ -f "$macos_dir/$f" && -s "$macos_dir/$f" ]] || { echo "release.sh: --macos-dir has no $f" >&2; exit 1; }
       take "$macos_dir/$f"
@@ -436,52 +488,9 @@ macos_dmgs() {
     echo "macOS .dmgs: taken from --macos-dir $macos_dir (test build only)"
     return 0
   fi
-  command -v gh >/dev/null || { echo "release.sh: the macOS .dmgs come from GitHub Actions (macos-release.yml): gh is needed (install it and run gh auth login), or pass --macos-dir with --no-sign" >&2; exit 1; }
-  id="$macos_run_id"
-  if [[ -z "$id" ]]; then
-    id="$(gh_repo run list --workflow macos-release.yml --commit "$full" --status success --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)"
-  fi
-  if [[ -z "$id" || "$id" == null ]]; then
-    local branch
-    branch="$(git -C "$repo" branch --show-current)"
-    [[ -n "$branch" && -f "$repo/.github/workflows/macos-release.yml" ]] \
-      || { echo "release.sh: no successful macos-release.yml run for $full and this checkout has no branch or workflow to start one from: push the release commit on a branch, or pass --macos-run <id>" >&2; exit 1; }
-    git -C "$repo" fetch -q origin "$branch" 2>/dev/null || true
-    [[ -n "$(git -C "$repo" branch -r --contains "$full" 2>/dev/null)" ]] \
-      || { echo "release.sh: $full is on no remote branch: push it first, so macos-release.yml can be started for it" >&2; exit 1; }
-    echo "starting macos-release.yml for $full on $branch..."
-    before_ids="$(gh_repo run list --workflow macos-release.yml --commit "$full" --json databaseId --jq '.[].databaseId' 2>/dev/null || true)"
-    gh_repo workflow run macos-release.yml --ref "$branch" || { echo "release.sh: gh could not start macos-release.yml (is it on that branch, and are you signed in?): see docs/releases.md, \"The macOS app\"" >&2; exit 1; }
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-      # The run just started, not an older failed or cancelled one at this commit: ids known before dispatch don't count.
-      id="$(gh_repo run list --workflow macos-release.yml --commit "$full" --json databaseId --jq '.[].databaseId' 2>/dev/null | grep -vxF -f <(printf '%s\n' "$before_ids") | head -n 1 || true)"
-      [[ -n "$id" && "$id" != null ]] && break
-      sleep 6
-    done
-    [[ -n "$id" && "$id" != null ]] || { echo "release.sh: macos-release.yml started but its run for $full never appeared: watch it with 'gh run list --workflow macos-release.yml', then re-run with --macos-run <id>" >&2; exit 1; }
-    gh_repo run watch "$id" --exit-status || { echo "release.sh: macos-release.yml run $id failed: see its log ('gh run view $id --log-failed')" >&2; exit 1; }
-  fi
-  # Provenance, checked again on the run we are about to take files from.
-  local meta
-  meta="$(gh_repo run view "$id" --json workflowName,headSha,conclusion --jq '"\(.workflowName) \(.headSha) \(.conclusion)"' 2>/dev/null)" \
-    || { echo "release.sh: gh cannot read run $id (signed in as the repo?): cannot take .dmgs from an run it cannot check" >&2; exit 1; }
-  [[ "$meta" == "macos-release $full success" ]] \
-    || { echo "release.sh: run $id is not a successful macos-release.yml run at $full (it is: $meta): refusing its .dmgs" >&2; exit 1; }
-  tmp="$(mktemp -d)"
-  for a in arm64 x64; do
-    gh_repo run download "$id" --name "macos-release-$a" --dir "$tmp/$a" \
-      || { echo "release.sh: run $id has no macos-release-$a artifact" >&2; rm -rf "$tmp"; exit 1; }
-  done
-  for f in "${want[@]}"; do
-    local found
-    found="$(find "$tmp" -maxdepth 2 -name "$f" | head -1)"
-    [[ -n "$found" && -s "$found" ]] || { echo "release.sh: the macos-release.yml artifacts hold no $f: refusing" >&2; rm -rf "$tmp"; exit 1; }
-    take "$found"
-  done
-  rm -rf "$tmp"
-  echo "macOS .dmgs: from macos-release.yml run $id at $full"
+  github_parts macos-arm64 macos-x64
 }
-if [[ ( "$apps" == 1 || -n "$macos_dir$macos_run_id" ) && "$stage_only" == 0 ]]; then
+if [[ ( "$apps" == 1 || -n "$macos_dir$github_run_id" ) && "$stage_only" == 0 && "$github" == 0 ]]; then
   macos_dmgs
 fi
 # Copies under names that never change, which the website's download buttons point at (site/src/content.ts).
