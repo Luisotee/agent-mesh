@@ -20,8 +20,14 @@ pub enum Control {
         whole: bool,
         min: f64,
         max: Option<f64>,
+        seconds: bool,
+        unit: String,
+        zero: String,
     },
-    Text,
+    Text {
+        unit: String,
+        zero: String,
+    },
     /// One of these.
     Select(Vec<String>),
     /// One entry a line; the order matters.
@@ -50,19 +56,25 @@ fn is_auto(kind: &str) -> bool {
 impl Control {
     pub fn of(s: &Setting) -> Self {
         let choices = s.schema.as_ref().map(|s| s.choices.clone()).unwrap_or_default();
-        let number = |whole, min, max| Self::Number { whole, min, max };
+        let (unit, zero) = s
+            .schema
+            .as_ref()
+            .map(|x| (x.unit.clone(), x.zero.clone()))
+            .unwrap_or_default();
         match type_of(s) {
             "bool" => Self::Switch,
-            "int" => number(true, 0.0, None),
-            "signed_int" => number(true, -2.0, Some(2.0)),
-            "percent" => number(true, 0.0, Some(100.0)),
-            "seconds" => number(false, 0.0, Some(1e9)),
+            "int" => Self::Number { whole: true, min: 0.0, max: None, seconds: false, unit, zero },
+            "signed_int" => Self::Number { whole: true, min: -2.0, max: Some(2.0), seconds: false, unit: String::new(), zero },
+            "percent" => Self::Number { whole: true, min: 0.0, max: Some(100.0), seconds: false, unit: if unit.is_empty() { "percent".into() } else { unit }, zero },
+            "seconds" => Self::Number { whole: false, min: 0.0, max: Some(1e9), seconds: true, unit: if unit.is_empty() { "seconds".into() } else { unit }, zero },
             "effort" if choices.is_empty() => Self::Select(EFFORTS.map(Into::into).into()),
             "effort" => Self::Select(choices),
             "kinds" if !choices.is_empty() => Self::Many(choices),
             "kinds" | "strings" | "chain" => Self::Lines,
             "string" if !choices.is_empty() => Self::Select(choices),
-            "string" | "mb_or_auto" | "int_or_auto" => Self::Text,
+            "string" => Self::Text { unit: String::new(), zero },
+            "mb_or_auto" => Self::Text { unit: if unit.is_empty() { "MB".into() } else { unit }, zero },
+            "int_or_auto" => Self::Text { unit, zero },
             "shortcut" => Self::Shortcut { bare: false },
             "chat_key" => Self::Shortcut { bare: true },
             _ => Self::Json,
@@ -102,15 +114,79 @@ pub fn is_empty_value(v: &Value) -> bool {
     }
 }
 
+fn num_text(n: f64) -> String {
+    if n.fract() == 0.0 && n.abs() < 1e15 {
+        format!("{}", n as i64)
+    } else {
+        format!("{n}")
+    }
+}
+
+/// Seconds as read: "90 s" is "1 min 30 s".
+pub fn span(seconds: f64) -> String {
+    if !(seconds >= 60.0) {
+        return t!("{n} s", n = num_text(seconds));
+    }
+    let mut parts: Vec<String> = Vec::new();
+    let mut left = seconds;
+    for (size, say) in [(86400.0, "d"), (3600.0, "h"), (60.0, "min")] {
+        if left >= size {
+            parts.push(t!("{n} {say}", n = num_text((left / size).floor()), say = say));
+        }
+        left %= size;
+    }
+    if left > 0.0 {
+        parts.push(t!("{n} s", n = num_text(left)));
+    }
+    parts.join(" ")
+}
+
+/// The unit (and what 0 means) a numeric control carries, for its field's label; "" when it carries neither.
+pub fn unit_hint(control: &Control) -> String {
+    let (unit, zero) = match control {
+        Control::Number { unit, zero, .. } => (unit.as_str(), zero.as_str()),
+        Control::Text { unit, zero } => (unit.as_str(), zero.as_str()),
+        _ => ("", ""),
+    };
+    if unit.is_empty() && zero.is_empty() {
+        return String::new();
+    }
+    let shown = match unit {
+        "percent" => "%".to_owned(),
+        "seconds" => t!("Seconds").to_owned(),
+        other => tr(other).into_owned(),
+    };
+    if zero.is_empty() {
+        shown
+    } else {
+        t!("{unit} (0: {zero})", unit = shown, zero = tr(zero))
+    }
+}
+
 /// Short single-line preview of `v`, or empty when `v` holds nothing.
 pub fn value_preview(control: &Control, v: &Value) -> String {
     if is_empty_value(v) {
         return String::new();
     }
-    let raw = match (control, v) {
-        (Control::Lines, Value::Array(list)) => list.iter().map(plain).collect::<Vec<_>>().join(", "),
-        (Control::Json, _) => serde_json::to_string(v).unwrap_or_default(),
-        _ => to_text(control, v),
+    // A number with a unit shows it ("72 hours", "15%"); 0 shows what it means where the host says 0 is
+    // off, automatic or no limit, never a bare "0" with a unit.
+    let (unit, zero, seconds) = match control {
+        Control::Number { unit, zero, seconds, .. } => (unit.as_str(), zero.as_str(), *seconds),
+        Control::Text { unit, zero } => (unit.as_str(), zero.as_str(), false),
+        _ => ("", "", false),
+    };
+    let num = v.as_f64().filter(|_| matches!(control, Control::Number { .. } | Control::Text { .. }));
+    let raw = match num {
+        Some(n) if n == 0.0 && !zero.is_empty() => tr(zero).into_owned(),
+        Some(n) if seconds => span(n),
+        Some(n) if unit == "percent" => format!("{}%", num_text(n)),
+        Some(n) if !unit.is_empty() && unit != "seconds" => format!("{} {unit}", num_text(n)),
+        Some(n) => num_text(n),
+        None => match (control, v) {
+            (Control::Lines, Value::Array(list)) => list.iter().map(plain).collect::<Vec<_>>().join(", "),
+            (Control::Json, _) => serde_json::to_string(v).unwrap_or_default(),
+            _ => to_text(control, v),
+        },
     };
     let one_line: String = raw.split_whitespace().collect::<Vec<_>>().join(" ");
     if one_line.chars().count() > 80 {
@@ -148,7 +224,7 @@ pub fn from_text(s: &Setting, control: &Control, text: &str) -> Result<Value, St
         Control::Number { .. } => number(text).ok_or_else(|| t!("not a number").to_owned()),
         Control::Lines => Ok(text.lines().map(str::trim).filter(|l| !l.is_empty()).collect()),
         Control::Json => serde_json::from_str(text).map_err(|e| t!("not valid JSON: {e}", e = e)),
-        Control::Text if is_auto(type_of(s)) => Ok(number(text).unwrap_or_else(|| text.trim().into())),
+        Control::Text { .. } if is_auto(type_of(s)) => Ok(number(text).unwrap_or_else(|| text.trim().into())),
         _ => Ok(text.into()),
     }
 }

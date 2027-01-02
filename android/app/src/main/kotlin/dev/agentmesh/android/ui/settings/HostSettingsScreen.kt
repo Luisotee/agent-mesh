@@ -149,10 +149,14 @@ fun labelOf(s: Setting): String = tr(s.schema.label.ifEmpty { s.key })
 
 /** What else already has a chord, by its label: a composer key and a window shortcut act apart, each clashing only with its own kind. */
 private fun takenBy(all: Collection<Setting>, s: Setting, chord: String): String? =
-    all.firstOrNull { it.key != s.key && it.schema.type == s.schema.type && sameChord(toText(Control.Text, it.value.toJson()), chord) }?.let(::labelOf)
+    all.firstOrNull { it.key != s.key && it.schema.type == s.schema.type && sameChord(toText(Control.Text(), it.value.toJson()), chord) }?.let(::labelOf)
 
 private fun valueText(s: Setting): String {
-    val c = controlFor(s.schema.type, s.schema.choicesList)
+    val c = controlFor(s.schema.type, s.schema.choicesList, s.schema.unit, s.schema.zero)
+    if (c is Control.Number || c is Control.Text) {
+        val shown = valuePreview(c, s.value.toJson())
+        if (shown.isNotEmpty()) return shown
+    }
     val raw = toText(c, s.value.toJson())
     if (c is Control.Chord) return if (raw.isEmpty()) t("Not bound") else displayChord(raw)
     val line = raw.replace('\n', ' ')
@@ -179,7 +183,7 @@ private sealed interface SettingConfirm {
 }
 
 private fun resetReason(s: Setting): String {
-    val control = controlFor(s.schema.type, s.schema.choicesList)
+    val control = controlFor(s.schema.type, s.schema.choicesList, s.schema.unit, s.schema.zero)
     val current = valuePreview(control, s.value.toJson(), ::displayChord)
     val fallback = valuePreview(control, s.default.toJson(), ::displayChord)
     val maintainers = s.defaultSource.startsWith("maintainers:")
@@ -226,7 +230,7 @@ private fun clearReason(s: Setting, current: String): String = if (isSecretName(
 
 @Composable
 private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Setting>, keyboard: Boolean, onClose: () -> Unit) {
-    val control = remember(s.key) { controlFor(s.schema.type, s.schema.choicesList) }
+    val control = remember(s.key) { controlFor(s.schema.type, s.schema.choicesList, s.schema.unit, s.schema.zero) }
     var text by remember(s.key) { mutableStateOf(toText(control, s.value.toJson())) }
     var flag by remember(s.key) { mutableStateOf(s.value.toJson().asBool()) }
     var picked by remember(s.key) { mutableStateOf(s.value.toJson().asStrings().toSet()) }
@@ -274,9 +278,12 @@ private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Sett
                     else OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true)
                     else -> OutlinedTextField(
                         text, { text = it }, Modifier.fillMaxWidth().padding(top = 12.dp),
-                        singleLine = control is Control.Number || control == Control.Text,
+                        singleLine = control is Control.Number || control is Control.Text,
                         minLines = if (control == Control.Lines || control == Control.RawJson) 3 else 1,
-                        supportingText = { if (control == Control.Lines) Text(t("One entry per line")) },
+                        supportingText = {
+                            val hint = unitHint(control)
+                            if (control == Control.Lines) Text(t("One entry per line")) else if (hint != null) Text(hint)
+                        },
                     )
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }

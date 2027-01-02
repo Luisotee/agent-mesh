@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use agent_mesh_client::models::{cli_name, effort_label, efforts_of, lead_cli, model_label, route_pick, shown_effort, shown_model};
 use agent_mesh_client::proto::AgentRole;
-use agent_mesh_client::proto::{Agent, CliModels, ListModelChoicesRequest, RouteModelRequest, SetModeRequest, SwitchAgentRequest};
+use agent_mesh_client::proto::{Agent, CliModels, ListModelChoicesRequest, PlaceKind, RouteModelRequest, SetModeRequest, SwitchAgentRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -17,6 +17,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
+use crate::projects::folder;
 use crate::model_list::{model_count, model_list};
 use crate::parts;
 use crate::shell::Shell;
@@ -53,9 +54,13 @@ pub struct Picker {
     /// Of the plans that wait, by their agent.
     pub(crate) plans: HashMap<String, Draft>,
     no_plan: Draft,
-    /// The host's models, what they were read for, and its pick for one more worker.
-    choices: Option<(Target, Arc<Vec<CliModels>>, Option<String>)>,
-    asked: Option<Target>,
+    /// The host's models, what they were read for, and its routed pick (with its effort) for a draft.
+    choices: Option<(Target, Arc<Vec<CliModels>>, Option<(String, String)>)>,
+    /// What was asked for: the target with the repo, mode and pace its pick was routed under, so a change
+    /// of any of them asks again.
+    asked: Option<(Target, String, String, String)>,
+    /// How many choice reads have started: a late answer applies only while it is still the newest.
+    route_seq: u64,
     /// Whose list of models is open.
     pub(crate) open: Option<Target>,
     pub(crate) search: Option<(Entity<InputState>, Subscription)>,
@@ -126,10 +131,37 @@ impl Picker {
 }
 
 impl Shell {
+    /// The repo, mode and pace a draft's automatic pick is routed under: the same inputs its start uses
+    /// (the picked repo -- General's folder included -- and the draft's mode and pace; a run's own for one
+    /// more worker of it).
+    fn route_inputs(&self, target: &Target) -> (String, String, String) {
+        match target {
+            Target::Worker(run) => {
+                let repo = self.state().agents.values().find(|a| a.run_id == *run && a.role() == AgentRole::Root).map(|a| a.repo.clone()).unwrap_or_default();
+                let (mode, pace) = self.state().runs.get(run).map_or_else(Default::default, |r| (r.mode.clone(), r.pace.clone()));
+                (repo, mode, pace)
+            }
+            Target::New => {
+                let repo = match &self.whereto.pick {
+                    Some(pick) if matches!(pick.place.kind(), PlaceKind::Repo | PlaceKind::Folder) => pick.place.path.clone(),
+                    _ => {
+                        let entries = self.entries();
+                        self.entry(&entries).map_or_else(String::new, |e| folder(&e.key).unwrap_or_default().to_owned())
+                    }
+                };
+                (repo, self.picker.draft.mode.clone(), self.picker.draft.pace.clone())
+            }
+            _ => Default::default(),
+        }
+    }
+
     /// Reads the models `target` may run on, unless they are the ones already asked for.
     pub(crate) fn want_choices(&mut self, target: Target, cx: &mut Context<Self>) {
-        if self.picker.asked.as_ref() != Some(&target) {
-            self.load_choices(target, cx);
+        let target = target.read_as();
+        let (repo, mode, pace) = self.route_inputs(&target);
+        let asked = (target, repo, mode, pace);
+        if self.picker.asked.as_ref() != Some(&asked) {
+            self.load_choices(asked, cx);
         }
     }
 
@@ -138,17 +170,20 @@ impl Shell {
         self.picker.asked = None;
     }
 
-    fn load_choices(&mut self, target: Target, cx: &mut Context<Self>) {
-        let target = target.read_as();
-        self.picker.asked = Some(target.clone());
+    fn load_choices(&mut self, asked: (Target, String, String, String), cx: &mut Context<Self>) {
+        let (target, repo, mode, pace) = asked.clone();
+        self.picker.asked = Some(asked);
+        self.picker.route_seq += 1;
+        let seq = self.picker.route_seq;
         let Some(slot) = self.slot() else { return };
         let mut route = None;
         let request = match &target {
             Target::Agent(id) | Target::Plan(id) => ListModelChoicesRequest { agent: id.clone(), ..Default::default() },
-            Target::New => ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() },
-            Target::Worker(run) => {
-                let repo = self.state().agents.values().find(|a| a.run_id == *run && a.role() == AgentRole::Root).map(|a| a.repo.clone()).unwrap_or_default();
-                let (mode, pace) = self.state().runs.get(run).map_or_else(Default::default, |r| (r.mode.clone(), r.pace.clone()));
+            Target::New => {
+                route = Some(slot.host.api().route_model(RouteModelRequest { job: "lead".to_owned(), repo: repo.clone(), mode, pace, ..Default::default() }));
+                ListModelChoicesRequest { role: "lead".to_owned(), repo, ..Default::default() }
+            }
+            Target::Worker(_) => {
                 route = Some(slot.host.api().route_model(RouteModelRequest { job: "worker".to_owned(), repo: repo.clone(), mode, pace, ..Default::default() }));
                 ListModelChoicesRequest { role: "worker".to_owned(), repo, ..Default::default() }
             }
@@ -157,12 +192,14 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             if let Ok(r) = call.await {
                 let pick = match route {
-                    Some(route) => route.await.ok().map(|r| r.pick).filter(|p| !p.is_empty()),
+                    Some(route) => route.await.ok().and_then(|r| if r.pick.is_empty() { None } else { Some((r.pick, r.effort)) }),
                     None => None,
                 };
                 let _ = this.update(cx, |this, cx| {
-                    this.picker.choices = Some((target, Arc::new(r.clis), pick));
-                    cx.notify();
+                    if this.picker.route_seq == seq {
+                        this.picker.choices = Some((target, Arc::new(r.clis), pick));
+                        cx.notify();
+                    }
                 });
             }
         })
@@ -187,16 +224,22 @@ impl Shell {
     /// [`Shell::on`], with what the host would take in the blanks of a draft that leaves them to it.
     pub(crate) fn runs_on(&self, target: &Target) -> (String, String, String) {
         let (mut kind, mut model, mut effort) = self.on(target);
-        let read = self.picker.choices.as_ref().filter(|c| c.0 == *target && !matches!(target, Target::Agent(_)));
+        let read = self.picker.choices.as_ref().filter(|c| c.0 == target.read_as() && !matches!(target, Target::Agent(_)));
         let Some((_, clis, pick)) = read else { return (kind, model, effort) };
+        let mut routed_effort = String::new();
         if kind.is_empty() {
-            if let Some((k, m)) = pick.as_deref().map(route_pick) {
+            if let Some((p, eff)) = pick {
+                let (k, m) = route_pick(p);
                 (kind, model) = (k.to_owned(), m.to_owned());
+                routed_effort.clone_from(eff);
             } else if *target == Target::New
                 && let Some(c) = lead_cli(clis, self.state().setting("leads.chain").as_ref())
             {
                 kind.clone_from(&c.kind);
             }
+        }
+        if effort.is_empty() && !routed_effort.is_empty() {
+            effort.clone_from(&routed_effort);
         }
         if let Some(default) = clis.iter().find(|c| c.kind == kind).and_then(|c| c.default.as_ref()) {
             if model.is_empty() {

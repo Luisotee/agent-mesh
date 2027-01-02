@@ -1,6 +1,7 @@
 package dev.agentmesh.android.ui.settings
 
 import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 import dev.agentmesh.gen.agentmesh.v1.Setting
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -14,8 +15,8 @@ import kotlinx.serialization.json.doubleOrNull
 /** How a setting is edited, from its schema's type. Nothing here knows any setting by name (the desktop's `settings-form.ts`). */
 sealed interface Control {
     data object Bool : Control
-    data class Number(val integer: Boolean, val min: Double, val max: Double? = null) : Control
-    data object Text : Control
+    data class Number(val integer: Boolean, val min: Double, val max: Double? = null, val seconds: Boolean = false, val unit: String = "", val zero: String = "") : Control
+    data class Text(val unit: String = "", val zero: String = "") : Control
     data class Select(val choices: List<String>) : Control
 
     /** One entry per line: a list of strings where order matters (a chain of models). */
@@ -31,18 +32,19 @@ sealed interface Control {
 
 private val EFFORTS = listOf("low", "medium", "high", "xhigh", "max")
 
-fun controlFor(type: String, choices: List<String>): Control = when (type) {
+fun controlFor(type: String, choices: List<String>, unit: String = "", zero: String = ""): Control = when (type) {
     "bool" -> Control.Bool
-    "int" -> Control.Number(true, 0.0)
-    "signed_int" -> Control.Number(true, -2.0, 2.0)
-    "percent" -> Control.Number(true, 0.0, 100.0)
-    "seconds" -> Control.Number(false, 0.0, 1e9)
+    "int" -> Control.Number(true, 0.0, unit = unit, zero = zero)
+    "signed_int" -> Control.Number(true, -2.0, 2.0, zero = zero)
+    "percent" -> Control.Number(true, 0.0, 100.0, unit = unit.ifEmpty { "percent" }, zero = zero)
+    "seconds" -> Control.Number(false, 0.0, 1e9, seconds = true, unit = unit.ifEmpty { "seconds" }, zero = zero)
     "effort" -> Control.Select(choices.ifEmpty { EFFORTS })
     "kinds" -> if (choices.isNotEmpty()) Control.Multi(choices) else Control.Lines
     "strings", "chain" -> Control.Lines
     // A string with choices is one of them (the host refuses any other).
-    "string" -> if (choices.isNotEmpty()) Control.Select(choices) else Control.Text
-    "mb_or_auto", "int_or_auto" -> Control.Text
+    "string" -> if (choices.isNotEmpty()) Control.Select(choices) else Control.Text()
+    "mb_or_auto" -> Control.Text(unit = unit.ifEmpty { "MB" }, zero = zero)
+    "int_or_auto" -> Control.Text(unit = unit, zero = zero)
     "shortcut" -> Control.Chord(bare = false)
     "chat_key" -> Control.Chord(bare = true)
     // slots, json, and any type a newer host has that this app doesn't know: raw JSON is always right.
@@ -55,8 +57,8 @@ private val pretty = Json { prettyPrint = true }
 fun toText(c: Control, v: JsonElement): String = when (c) {
     Control.Lines -> (v as? JsonArray)?.joinToString("\n") { (it as? JsonPrimitive)?.content.orEmpty() }.orEmpty()
     Control.RawJson -> pretty.encodeToString(JsonElement.serializer(), v)
-    is Control.Number -> (v as? JsonPrimitive)?.doubleOrNull?.let { d -> if (d == Math.rint(d) && Math.abs(d) < 1e15) d.toLong().toString() else d.toString() }.orEmpty()
-    Control.Text, is Control.Select, is Control.Chord -> (v as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty()
+    is Control.Number -> (v as? JsonPrimitive)?.doubleOrNull?.let { numText(it) }.orEmpty()
+    is Control.Text, is Control.Select, is Control.Chord -> (v as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty()
     Control.Bool -> if (v.asBool()) t("on") else t("off")
     is Control.Multi -> v.asStrings().joinToString(", ").ifEmpty { t("none") }
 }
@@ -85,7 +87,7 @@ fun fromText(type: String, c: Control, text: String): Parsed = when (c) {
     } catch (e: Exception) {
         Parsed.Bad(t("not valid JSON: {error}", "error" to e.message?.lineSequence()?.firstOrNull()))
     }
-    Control.Text -> {
+    is Control.Text -> {
         val t = text.trim()
         // mb_or_auto and int_or_auto are "auto" or a whole number.
         val autoOrNumber = type == "mb_or_auto" || type == "int_or_auto"
@@ -104,7 +106,7 @@ fun isSecretName(s: Setting): Boolean {
 /** Whether resetting [s] can lose something the user typed or bound, or a secret's name. */
 fun asksOnReset(s: Setting): Boolean {
     if (isSecretName(s)) return true
-    val c = controlFor(s.schema.type, s.schema.choicesList)
+    val c = controlFor(s.schema.type, s.schema.choicesList, s.schema.unit, s.schema.zero)
     return c !is Control.Bool && c !is Control.Select && c !is Control.Multi
 }
 
@@ -116,10 +118,48 @@ fun isEmptyValue(v: JsonElement): Boolean = when (v) {
     is JsonObject -> v.isEmpty()
 }
 
+fun numText(d: Double): String = if (d == Math.rint(d) && Math.abs(d) < 1e15) d.toLong().toString() else d.toString()
+
+/** Seconds as read: "90 s" is "1 min 30 s" (the web client's span). */
+fun span(seconds: Double): String {
+    if (!(seconds >= 60)) return t("{n} s", "n" to numText(seconds))
+    val parts = mutableListOf<String>()
+    var left = seconds
+    for ((size, say) in listOf(86400.0 to "d", 3600.0 to "h", 60.0 to "min")) {
+        if (left >= size) parts.add(t("{n} $say", "n" to numText(Math.floor(left / size))))
+        left %= size
+    }
+    if (left > 0) parts.add(t("{n} s", "n" to numText(left)))
+    return parts.joinToString(" ")
+}
+
+/** The unit (and what 0 means) a numeric control carries, for its field's supporting text; null when it carries neither. */
+fun unitHint(c: Control): String? {
+    val unit = when (c) { is Control.Number -> c.unit; is Control.Text -> c.unit; else -> "" }
+    val zero = when (c) { is Control.Number -> c.zero; is Control.Text -> c.zero; else -> "" }
+    if (unit.isEmpty() && zero.isEmpty()) return null
+    val shown = when (unit) { "percent" -> "%"; "seconds" -> t("Seconds"); else -> tr(unit) }
+    return if (zero.isEmpty()) shown else t("{unit} (0: {zero})", "unit" to shown, "zero" to tr(zero))
+}
+
 /** Short single-line preview of [v], or empty when [v] holds nothing. */
 fun valuePreview(c: Control, v: JsonElement, formatChord: (String) -> String = { it }): String {
     if (isEmptyValue(v)) return ""
-    val raw = when (c) {
+    // A number with a unit shows it ("72 hours", "15%"); 0 shows what it means where the host says 0 is
+    // off, automatic or no limit, never a bare "0" with a unit.
+    val prim = v as? JsonPrimitive
+    val num = prim?.doubleOrNull ?: prim?.takeIf { it.isString }?.content?.toDoubleOrNull()
+    val unit = when (c) { is Control.Number -> c.unit; is Control.Text -> c.unit; else -> "" }
+    val zero = when (c) { is Control.Number -> c.zero; is Control.Text -> c.zero; else -> "" }
+    val raw = if ((c is Control.Number || c is Control.Text) && num != null) {
+        when {
+            num == 0.0 && zero.isNotEmpty() -> tr(zero)
+            c is Control.Number && c.seconds -> span(num)
+            unit == "percent" -> "${numText(num)}%"
+            unit.isNotEmpty() && unit != "seconds" -> "${numText(num)} $unit"
+            else -> numText(num)
+        }
+    } else when (c) {
         Control.Lines -> v.asStrings().joinToString(", ")
         Control.RawJson -> Json.encodeToString(JsonElement.serializer(), v)
         is Control.Chord -> formatChord(toText(c, v))
