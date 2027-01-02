@@ -8,6 +8,9 @@
 # Claude Code gets the skills from the agent-mesh plugin instead when it is installed at user scope, or with
 # --plugin (before installing it).
 set -euo pipefail
+# bash 5.2+ expands an unquoted & in a ${var//pat/rep} replacement to the matched text, which corrupts the
+# plist escaping below (seen on 5.3; bash 3.2 has no such option and never did it). Off where it exists.
+shopt -u patsub_replacement 2>/dev/null || true
 
 if [[ -f "${BASH_SOURCE[0]:-}" ]]; then
   REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -394,9 +397,8 @@ systemd_install() { # systemd_install <unit source folder>: the two user units a
 }
 
 xml_escape() { # xml_escape <text>: & < > " ' as entities, in bash alone (a clean Mac's python3 is a stub that opens a dialog)
-  # The replacements are quoted: since bash 5.2 an unquoted & in a replacement means the matched text.
   local t="$1"
-  t="${t//&/'&amp;'}"; t="${t//</'&lt;'}"; t="${t//>/'&gt;'}"; t="${t//\"/'&quot;'}"; t="${t//\'/'&apos;'}"
+  t="${t//&/&amp;}"; t="${t//</&lt;}"; t="${t//>/&gt;}"; t="${t//\"/&quot;}"; t="${t//\'/&apos;}"
   printf '%s' "$t"
 }
 
@@ -406,8 +408,8 @@ launchd_render() { # launchd_render <template> <output>: the plist with this use
   path_esc="$(xml_escape "$(service_path)")"
   : >"$2" || return 1
   while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line//@HOME@/"$home_esc"}"
-    line="${line//@PATH@/"$path_esc"}"
+    line="${line//@HOME@/$home_esc}"
+    line="${line//@PATH@/$path_esc}"
     printf '%s\n' "$line" >>"$2"
   done <"$1"
 }

@@ -84,20 +84,19 @@ jobs:
           echo "install.sh under bash 3.2: passed" >> "$RESULTS"
       - name: launchd_render escaping under bash 3.2 and a modern bash (5.2 changed & in replacements)
         run: |
-          sed -n '/^xml_escape()/,/^}/p;/^launchd_render()/,/^}/p' install.sh > "$RUNNER_TEMP/install-fns.sh"
+          sed -n '/patsub_replacement/p;/^xml_escape()/,/^}/p;/^launchd_render()/,/^}/p' install.sh > "$RUNNER_TEMP/install-fns.sh"
           cat "$RUNNER_TEMP/install-fns.sh"
           for b in /bin/bash /opt/homebrew/bin/bash /usr/local/bin/bash; do
             [ -x "$b" ] || continue
             echo "testing with $b:"; "$b" --version | head -n 1
             # shellcheck disable=SC2016
             HOME='/tmp/a&b<c>' "$b" -c '
-              set -x
               source "$1"
               service_path() { printf "%s" "/x&y:<z>"; }
               launchd_render daemon/packaging/launchd/dev.agentmesh.meshd.plist "$2"
             ' _ "$RUNNER_TEMP/install-fns.sh" "$RUNNER_TEMP/rendered.plist" || exit 1
             echo "--- rendered (first 40 lines) ---"; head -n 40 "$RUNNER_TEMP/rendered.plist"
-            grep -F '/tmp/a&amp;b&lt;c&gt;.local/lib/agent-mesh/current/bin/meshd' "$RUNNER_TEMP/rendered.plist" || exit 1
+            grep -F '/tmp/a&amp;b&lt;c&gt;/.local/lib/agent-mesh/current/bin/meshd' "$RUNNER_TEMP/rendered.plist" || exit 1
             grep -F '<string>/x&amp;y:&lt;z&gt;</string>' "$RUNNER_TEMP/rendered.plist" || exit 1
             if grep -F '/tmp/a&b<c>' "$RUNNER_TEMP/rendered.plist"; then echo "unescaped HOME leaked into the plist"; exit 1; fi
             plutil -lint "$RUNNER_TEMP/rendered.plist"
