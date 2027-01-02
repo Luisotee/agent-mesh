@@ -20,7 +20,7 @@ pub struct View {
     ctx: Ctx,
 }
 
-/// What "Ask the Operator" sends for a version; the Operator reads the notes on the host (`daemon/share/notes`). The link
+/// What "Ask about this" sends for a version; the lead reads the notes on the host (`daemon/share/notes`). The link
 /// is there for a host older than the app that has no notes file yet.
 fn ask_text(release: &Release) -> String {
     format!(
@@ -42,14 +42,14 @@ impl View {
     fn release(&self, i: usize, release: &'static Release, is_new: bool, can_ask: bool, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let headline = lang::tr(&release.headline);
+        let general = !self.ctx.state().general_path().is_empty();
         let ask = can_ask.then(|| {
             let shell = self.ctx.shell.clone();
             let text = ask_text(release);
             let id = SharedString::from(format!("ask-operator-{}", release.version));
-            kit::button(id, t!("Ask the Operator"), Some(IconName::Sparkles), cx).on_click(move |_, window, cx| {
+            kit::button(id, if general { t!("Ask about this") } else { t!("Ask the Operator") }, Some(IconName::Sparkles), cx).on_click(move |_, window, cx| {
                 let text = text.clone();
                 let _ = shell.update(cx, |shell, cx| {
-                    shell.open_operator(window, cx);
                     shell.ask_operator(text, window, cx);
                 });
             })

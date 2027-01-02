@@ -325,8 +325,8 @@ impl Shell {
             let text = format!("{} {}", e.name, e.repos.join(" ")).to_lowercase();
             words.iter().all(|w| text.contains(w.as_str()))
         };
-        // Those of the rail first, in its order, then the repos of the super projects.
-        let rail = self.on_rail(&entries);
+        // General first, then those of the rail in its order, then the repos of the super projects.
+        let rail: Vec<&Entry<'_>> = entries.iter().filter(|e| e.general).chain(self.on_rail(&entries)).collect();
         let rest = entries.iter().filter(|e| !rail.iter().any(|r| r.key == e.key));
         let known = rail.iter().copied().chain(rest).filter(|e| has(e) || (is_path(&typed) && e.repo == typed));
         let mut out: Vec<Choice> = known.map(|e| Choice::Known { host: e.host.to_owned(), key: e.key.clone() }).collect();
@@ -1037,6 +1037,9 @@ impl Shell {
                 Choice::Known { key, host } => {
                     let Some(entry) = by_key.get(key.as_str()) else { continue };
                     let mut notes = Vec::new();
+                    if entry.general {
+                        notes.push(t!("no project").to_owned());
+                    }
                     if let Some(group) = entry.within {
                         notes.push(t!("in {group}", group = group.title));
                     }

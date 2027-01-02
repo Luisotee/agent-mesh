@@ -87,7 +87,7 @@ fn set(host: &Host, key: &str, value: &Value) -> agent_mesh_client::Call<agent_m
 }
 
 fn has_projects(state: &HostState) -> bool {
-    !state.lists.projects.is_empty() || !state.lists.groups.is_empty()
+    state.lists.projects.iter().any(|p| !p.general || !p.leads.is_empty() || !p.earlier.is_empty()) || !state.lists.groups.is_empty()
 }
 
 fn shown(state: &HostState) -> Vec<String> {
@@ -121,6 +121,11 @@ impl Shell {
         let state = &slot.state;
         let welcomed: Vec<String> = self.client.store().get(DONE).unwrap_or_default();
         matches!(state.connection, Connection::Ready) && state.synced && is_supported(state) && !has_projects(state) && state.lists.setup.is_none() && !welcomed.iter().any(|h| h == slot.host.id())
+    }
+
+    /// The questions of a first start are up, or due.
+    pub(crate) fn is_welcoming(&self) -> bool {
+        self.welcome.is_some() || self.first_start()
     }
 
     /// Asks which repos to show, then the other questions of a first start.
@@ -159,7 +164,7 @@ impl Shell {
     /// The question after the computer is ready.
     fn after_ready(&self) -> Step {
         // A WSL distro of this computer is found a moment after its host: the step waits for it.
-        if phone::is_offered(self.state()) || self.slot().is_some_and(|s| s.host.info().here) { Step::Phone } else { Step::Repos }
+        if phone::is_at_hand(self.state()) || self.slot().is_some_and(|s| s.host.info().here) { Step::Phone } else { Step::Repos }
     }
 
     /// Goes past a step that is no question of the Operator's: the card, or the phone.
@@ -474,7 +479,7 @@ impl Shell {
             phone::open(this.client.clone(), host, window, cx);
             this.go_on(Step::Repos, cx);
         }));
-        let waits = !phone::is_offered(self.state());
+        let waits = !phone::is_at_hand(self.state());
         let set_up = kit::off(set_up, waits);
         let skip = kit::button("welcome-no-phone", t!("Not now"), None, cx).on_click(cx.listener(|this, _, _, cx| this.go_on(Step::Repos, cx)));
         v_flex()

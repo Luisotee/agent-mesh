@@ -17,11 +17,20 @@ use crate::theme::Rail;
 /// The website's page with the app and how to allow installing it.
 const ANDROID_PAGE: &str = "https://agent-mesh.luisotee.com/android";
 
-/// A phone can be added from here: this is the host's own app, or the host runs in a WSL distro of this computer, where
-/// the app makes the link with `mesh pair`.
+/// A phone can be added from here: the host runs on this computer, or lets a paired device that may act make the link.
 pub fn is_offered(state: &HostState) -> bool {
+    is_at_hand(state) || (is_ready_device(state) && !state.general_path().is_empty())
+}
+
+fn is_ready_device(state: &HostState) -> bool {
     let device = state.daemon.as_ref().and_then(|d| d.actor.as_ref()).is_some_and(|a| a.class() == ActorClass::Device);
-    state.connection == Connection::Ready && device && (is_local(state) || state.distro.is_some())
+    state.connection == Connection::Ready && device
+}
+
+/// This is the host's own app, or the host runs in a WSL distro of this computer, where the app makes the link with
+/// `mesh pair`.
+pub fn is_at_hand(state: &HostState) -> bool {
+    is_ready_device(state) && (is_local(state) || state.distro.is_some())
 }
 
 /// Why no phone reaches this computer through its relay now, once a try to connect to it failed.

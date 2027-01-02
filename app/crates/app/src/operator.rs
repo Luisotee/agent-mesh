@@ -1,9 +1,10 @@
-//! The Operator: the agent without a project, which sets things up. Until one runs, its page
-//! offers what it does and starts it with the first message.
+//! The Operator of a host from before General: the agent without a project, which sets things up. Until one runs, its
+//! page offers what it does and starts it with the first message. General took its place; what both show is here too: the
+//! changes of the settings, and what someone new may want first.
 
 use agent_mesh_client::HostState;
 use agent_mesh_client::changes::said;
-use agent_mesh_client::launch::{Upload, with_attachments};
+use agent_mesh_client::launch::{NewAgent, Spawned, Upload, with_attachments};
 use agent_mesh_client::proto::{PromptAgentRequest, ResetSettingRequest, SetSettingRequest, SettingChanged, StartSetupRequest};
 use agent_mesh_client::setup as machine;
 use agent_mesh_client::state::Connection;
@@ -16,13 +17,15 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::chat_view::COLUMN;
+use crate::composer::NEW_LEAD;
 use crate::composer::frame;
 use crate::files::{FileBox, Tile};
-use crate::pages::Screen;
-use crate::pages::kit;
+use crate::pages::{self, Ctx, Screen, kit};
 use crate::parts::{self, Avatar, Tip as _};
+use crate::shell::Page;
 use crate::shell::Shell;
 use crate::theme::Rail;
+use crate::toast::Toast;
 use crate::toast::Toasting as _;
 use crate::welcome;
 
@@ -31,7 +34,7 @@ const ACTIONS: [(&str, &str, IconName); 2] = [("setting", en!("Change a setting"
 /// How many changes the panel lists.
 const CHANGES: usize = 40;
 
-/// A line of the Operator's "Changes": what, when (ms), and the setting to put back to undo it.
+/// A line of "Changes": what, when (ms), and the setting to put back to undo it.
 struct Entry {
     text: String,
     /// What it was and what it is, in full.
@@ -63,41 +66,46 @@ impl Shell {
     /// The Operator's side panel: what it and the user changed on this host.
     pub(crate) fn render_changes(&self, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0)) + self.state().clock_skew_ms;
-        let list = entries(self.state());
-        let none = list.is_empty().then(|| div().px(px(10.)).text_size(px(13.5)).text_color(rail.muted).child(t!("What you or the Operator change shows here")));
         v_flex()
             .size_full()
             .min_h_0()
             .gap(px(10.))
             .child(div().px(px(10.)).text_size(px(26.)).line_height(px(29.)).font_weight(FontWeight(750.)).child(t!("Operator")))
             .child(div().px(px(10.)).text_size(px(13.5)).font_weight(FontWeight::BOLD).text_color(rail.muted).child(t!("Changes")))
-            .children(none)
-            .child(v_flex().id("changes").flex_1().min_h_0().gap(px(12.)).overflow_y_scroll().children(list.into_iter().enumerate().map(|(i, e)| {
-                let when = if now - e.at < 120_000 { t!("Now").to_owned() } else { short_time(e.at) };
-                let undo = e.undo.map(|u| {
-                    parts::plain("undo-change", 10., Some(rail.soft), cx)
-                        .accessibility_label(t!("Undo"))
-                        .on_click(cx.listener(move |this, _, window, cx| this.undo_change(&u, window, cx)))
-                        .child(h_flex().gap(px(6.)).items_center().px(px(10.)).h(px(30.)).text_size(px(13.5)).child(parts::icon(IconName::Undo2, 14.)).child(t!("Undo")))
-                });
-                h_flex()
-                    .flex_none()
-                    .items_start()
-                    .gap(px(8.))
-                    .px(px(10.))
-                    .child(
-                        v_flex()
-                            .id(("change", i))
-                            .flex_1()
-                            .min_w_0()
-                            .when_some(e.full, |el, full| el.tip(full))
-                            .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(e.text))
-                            .child(div().text_size(px(12.5)).text_color(rail.muted).child(when)),
-                    )
-                    .children(undo)
-            })))
+            .child(self.render_change_list(t!("What you or the Operator change shows here"), cx))
             .into_any_element()
+    }
+
+    /// What the user and the leads changed in the open host's settings, the latest first.
+    pub(crate) fn render_change_list(&self, none: &'static str, cx: &mut Context<Self>) -> Div {
+        let rail = Rail::of(cx);
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0)) + self.state().clock_skew_ms;
+        let list = entries(self.state());
+        let none = list.is_empty().then(|| div().px(px(10.)).text_size(px(13.5)).text_color(rail.muted).child(none));
+        v_flex().flex_1().w_full().min_h_0().children(none).child(v_flex().id("changes").flex_1().min_h_0().gap(px(12.)).overflow_y_scroll().children(list.into_iter().enumerate().map(|(i, e)| {
+            let when = if now - e.at < 120_000 { t!("Now").to_owned() } else { short_time(e.at) };
+            let undo = e.undo.map(|u| {
+                parts::plain("undo-change", 10., Some(rail.soft), cx)
+                    .accessibility_label(t!("Undo"))
+                    .on_click(cx.listener(move |this, _, window, cx| this.undo_change(&u, window, cx)))
+                    .child(h_flex().gap(px(6.)).items_center().px(px(10.)).h(px(30.)).text_size(px(13.5)).child(parts::icon(IconName::Undo2, 14.)).child(t!("Undo")))
+            });
+            h_flex()
+                .flex_none()
+                .items_start()
+                .gap(px(8.))
+                .px(px(10.))
+                .child(
+                    v_flex()
+                        .id(("change", i))
+                        .flex_1()
+                        .min_w_0()
+                        .when_some(e.full, |el, full| el.tip(full))
+                        .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(e.text))
+                        .child(div().text_size(px(12.5)).text_color(rail.muted).child(when)),
+                )
+                .children(undo)
+        })))
     }
 
     fn undo_change(&mut self, change: &SettingChanged, window: &mut Window, cx: &mut Context<Self>) {
@@ -117,9 +125,49 @@ impl Shell {
 }
 
 impl Shell {
-    /// Starts the operator, or finds it running, and gives it `text`.
+    /// Starts a lead in General with `text`; on a host from before it, starts the operator, or finds it running, and gives
+    /// it `text`.
     pub(crate) fn ask_operator(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(key) = self.general_key() {
+            self.ask_general(&key, text, window, cx);
+            return;
+        }
+        self.open_operator(window, cx);
         self.ask_operator_with(text, Vec::new(), window, cx);
+    }
+
+    fn ask_general(&mut self, key: &str, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
+        // The page shows that one starts, and until then takes no other.
+        if !self.starting.insert(NEW_LEAD.to_owned()) {
+            return;
+        }
+        self.new_lead_in(key, cx);
+        let call = host.start(NewAgent { text, repo: host.state().general_path().to_owned(), ..Default::default() });
+        let key = key.to_owned();
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = call.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.starting.remove(NEW_LEAD);
+                match answer {
+                    Ok(Spawned::Waiting(start)) => this.start_begun(host, *start, window, cx),
+                    Ok(Spawned::Running(started)) => {
+                        if started.unsent.is_some() {
+                            window.toast(Toast::said(t!("It started, but refused its first message")), cx);
+                        }
+                        // Not over what the user went to meanwhile.
+                        if this.nav.page == Page::NewLead && this.nav.project.as_ref() == Some(&key) {
+                            this.nav.run = Some(started.agent.run_id);
+                            this.nav.agent = None;
+                            this.nav.page = Page::Chat;
+                        }
+                    }
+                    Err(e) => window.toast(kit::failed(&e.message), cx),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn ask_operator_with(&mut self, text: String, tiles: Vec<Tile>, window: &mut Window, cx: &mut Context<Self>) {
@@ -195,7 +243,32 @@ impl Shell {
         self.ask_operator_with(text, tiles, window, cx);
     }
 
+    /// What someone new may want first; the first of them starts the message of `input`.
+    pub(crate) fn first_chips(input: &Entity<TextareaState>, cx: &mut Context<Self>) -> Div {
+        let rail = Rail::of(cx);
+        h_flex().flex_wrap().justify_center().gap(px(10.)).children(ACTIONS.map(|(id, label, icon)| {
+            let input = input.clone();
+            parts::plain(id, 100., Some(rail.soft), cx)
+                .accessibility_label(lang::tr(label).into_owned())
+                .on_click(cx.listener(move |this, _, window, cx| match id {
+                    "account" => this.open_screen(Screen::Accounts, window, cx),
+                    _ => input.update(cx, |input, cx| {
+                        input.set_value(t!("Change this setting: "), window, cx);
+                        input.focus(window, cx);
+                    }),
+                }))
+                .child(
+                    h_flex().px(px(16.)).py(px(9.)).gap(px(9.)).items_center().font_weight(FontWeight::MEDIUM).child(parts::icon(icon, 16.).text_color(rail.muted)).child(lang::tr(label).into_owned()),
+                )
+        }))
+    }
+
     pub(crate) fn render_operator_start(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        // Whether it has General is not known before it answers.
+        if self.slot().is_some_and(|s| s.state.daemon.is_none() || (self.general_key().is_some() && !self.is_welcoming())) {
+            let ctx = Ctx { client: self.client.clone(), host: self.slot().map(|s| s.host.clone()), project: None, run: None, agent: None, section: None, shell: cx.weak_entity() };
+            return pages::unavailable(&ctx, cx).unwrap_or_else(pages::loading);
+        }
         let rail = Rail::of(cx);
         let input = self.composer("operator", t!("Message the operator"), window, cx);
         let send = input.clone();
@@ -225,28 +298,7 @@ impl Shell {
                 .gap(px(22.))
                 .child(Avatar::new(84., IconName::Waypoints, rail.fg, rail.bg).busy(self.operator_starting))
                 .child(div().text_size(px(30.)).font_weight(FontWeight::BOLD).child(if self.operator_starting { t!("Starting") } else { t!("Operator") }))
-                .child(h_flex().flex_wrap().justify_center().gap(px(10.)).children(ACTIONS.map(|(id, label, icon)| {
-                    let input = input.clone();
-                    parts::plain(id, 100., Some(rail.soft), cx)
-                        .accessibility_label(lang::tr(label).into_owned())
-                        .on_click(cx.listener(move |this, _, window, cx| match id {
-                            "account" => this.open_screen(Screen::Accounts, window, cx),
-                            _ => input.update(cx, |input, cx| {
-                                input.set_value(t!("Change this setting: "), window, cx);
-                                input.focus(window, cx);
-                            }),
-                        }))
-                        .child(
-                            h_flex()
-                                .px(px(16.))
-                                .py(px(9.))
-                                .gap(px(9.))
-                                .items_center()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(parts::icon(icon, 16.).text_color(rail.muted))
-                                .child(lang::tr(label).into_owned()),
-                        )
-                })))
+                .child(Self::first_chips(&input, cx))
                 .into_any_element(),
         };
         // Nor beside the questions of a first start: a message opens the Operator's chat, and they would not come back.

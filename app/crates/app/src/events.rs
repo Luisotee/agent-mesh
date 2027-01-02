@@ -25,6 +25,8 @@ enum Show {
     Details(Target),
     /// A host's settings, at a key.
     Settings(String, String),
+    /// A host's pairing screen, where the user presses: no agent makes a code.
+    Pair(String),
     /// A sign-in's terminal.
     Login(String, String),
 }
@@ -81,6 +83,7 @@ impl Shell {
                 Some(lead) => Show::Chat(to(lead, false)),
                 None => return,
             },
+            "pair" => Show::Pair(host.clone()),
             "settings" => Show::Settings(host.clone(), if request.key.is_empty() { target.clone() } else { request.key.clone() }),
             _ => return,
         };
@@ -166,6 +169,7 @@ impl Shell {
             Show::Details(t) => t!("a pull request of {name}", name = self.agent_name(t).unwrap_or_default()),
             Show::Settings(_, key) if key.is_empty() => t!("the settings").to_owned(),
             Show::Settings(_, key) => t!("the settings ({key})", key = key),
+            Show::Pair(_) => t!("the screen that pairs a device").to_owned(),
             Show::Login(..) => t!("a sign-in").to_owned(),
         }
     }
@@ -181,6 +185,15 @@ impl Shell {
                 self.nav.host = Some(host);
                 self.section = (!key.is_empty()).then_some(key);
                 self.open_screen(Screen::Settings, window, cx);
+            }
+            Show::Pair(host) => {
+                let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };
+                let (of, offered) = (slot.host.clone(), crate::phone::is_offered(&slot.state));
+                self.nav.host = Some(host);
+                self.open_screen(Screen::Hosts, window, cx);
+                if offered {
+                    crate::phone::open(self.client.clone(), of, window, cx);
+                }
             }
             Show::Login(host, terminal) => {
                 let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };

@@ -307,7 +307,7 @@ impl Shell {
                     cx.stop_propagation();
                 }
             }));
-        if e.group.is_some() || e.within.is_some() || e.repo.is_empty() {
+        if e.general || e.group.is_some() || e.within.is_some() || e.repo.is_empty() {
             return el;
         }
         let tile = Dragged { key: key.clone(), host: e.host.to_owned(), repo: e.repo.to_owned(), name: e.name.to_owned(), marks: self.marks_of(e) };
@@ -321,7 +321,7 @@ impl Shell {
 
     /// Lets a dragged project be dropped on `el`: on one of its own to group the two, on a super project to join it.
     pub(crate) fn takes_drop(&self, e: &Entry<'_>, el: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
-        if e.within.is_some() || (e.group.is_none() && e.repo.is_empty()) {
+        if e.general || e.within.is_some() || (e.group.is_none() && e.repo.is_empty()) {
             return el;
         }
         let (tiles, key, host) = (self.tiles.clone(), e.key.clone(), e.host.to_owned());
@@ -372,8 +372,8 @@ impl Shell {
     }
 
     fn tile_key(&mut self, key: &str, pressed: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let of = self.on_entry(key, |e| (e.group.is_some(), e.within.map(|g| format!("{}:group:{}", e.host, g.name)), e.host.to_owned()));
-        let Some((is_group, within, _)) = of else { return false };
+        let of = self.on_entry(key, |e| (e.group.is_some(), e.within.map(|g| format!("{}:group:{}", e.host, g.name)), e.general));
+        let Some((is_group, within, general)) = of else { return false };
         match pressed {
             "up" | "down" => {
                 let next = {
@@ -391,6 +391,7 @@ impl Shell {
                 self.focus_tile(&group, window, cx);
             }
             "n" => self.new_lead_in(key, cx),
+            "g" | "f2" if general => return false,
             "g" if within.is_none() => self.open_grouping(key, window, cx),
             "f2" => self.rename_project(key, window, cx),
             "delete" | "backspace" if within.is_some() => self.take_out(key, window, cx),
@@ -659,7 +660,7 @@ impl Shell {
         let mine: Vec<&Entry<'_>> = entries.iter().filter(|e| e.host == g.host).collect();
         let known = mine
             .iter()
-            .filter(|e| e.group.is_none() && e.within.is_none() && e.key != g.key && !e.repo.is_empty() && (g.repos.is_empty() || g.repos.iter().any(|(path, _)| path == e.repo)))
+            .filter(|e| !e.general && e.group.is_none() && e.within.is_none() && e.key != g.key && !e.repo.is_empty() && (g.repos.is_empty() || g.repos.iter().any(|(path, _)| path == e.repo)))
             .map(|e| {
                 let note = match e.leads.len() {
                     _ if self.hidden.contains(&e.key) => t!("hidden").to_owned(),

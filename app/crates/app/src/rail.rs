@@ -1,4 +1,4 @@
-//! The rail: the Operator pinned on top, then every project that has something running, then the
+//! The rail: General on top (an older host's Operator), then every project that has something running, then the
 //! way to the quiet ones.
 
 use agent_mesh_client::lists::{Bucket, Lead, Lists, Stage};
@@ -217,7 +217,9 @@ impl Shell {
                             .children(bubble),
                     )
                     .children(of.iter().any(|e| !e.leads.is_empty()).then(|| self.lead_badges(&of, fit.badges(), cx)))
-                    .child(caption(name, fit.caption(), if on { tone.color } else { rail.muted }, if on { 700. } else { 600. })),
+                    .child(caption(name, fit.caption(), if on { tone.color } else { rail.muted }, if on { 700. } else { 600. }))
+                    // Each computer has its own.
+                    .children(self.computer_name(Some(e.host)).filter(|_| e.general).map(|computer| caption(computer, 11.5, rail.muted, 500.))),
             );
         let weight = if on { 700. } else { 600. };
         // Several leads are named with their states; one, only its project's name when that is cut.
@@ -304,7 +306,10 @@ impl Shell {
         let setup = state.lists.setup.as_ref().and_then(|l| l.agent.as_ref());
         let status = setup.map(|a| look::status(a, state.lists.agents.get(&a.id).map(AsRef::as_ref), true));
         let shown = self.on_rail(&entries);
-        let others = entries.len() - shown.iter().map(|e| e.all().count()).sum::<usize>();
+        let homes: Vec<&Entry<'_>> = entries.iter().filter(|e| e.general).collect();
+        let others = entries.len() - homes.len() - shown.iter().map(|e| e.all().count()).sum::<usize>();
+        // Of a host from before General; one not heard from yet is not known to be.
+        let has_operator = self.slot().is_none_or(|s| s.state.daemon.is_some() && s.state.general_path().is_empty());
         let me = cx.weak_entity();
         // New lead's own page is not a project's, whatever is picked there.
         let open = self.nav.project.as_deref().filter(|_| !self.whereto.bare);
@@ -377,6 +382,7 @@ impl Shell {
             tiles.order.clear();
             tiles.icons.clear();
         }
+        let homes: Vec<AnyElement> = homes.into_iter().map(|e| self.render_tile(e, Fit::Alone, false, open, cx)).collect();
         let tiles: Vec<AnyElement> =
             shown.iter().map(|e| if e.group.is_some() && !self.is_folded(e) { self.render_shelf(e, open, cx) } else { self.render_tile(e, Fit::Alone, false, open, cx) }).collect();
 
@@ -395,11 +401,12 @@ impl Shell {
                 this.on_rail = *over;
                 cx.notify();
             }))
-            .child(operator)
+            .children(homes)
+            .children(has_operator.then_some(operator))
             .child(new_lead)
             .child(div().h(px(1.)).flex_none().mx(px(22.)).mt(px(5.)).mb(px(6.)).bg(rail.line))
             .children(tiles)
-            .when(!entries.is_empty(), |el| {
+            .when(entries.iter().any(|e| !e.general), |el| {
                 // The way to every project: those not on the rail, and the filter over all of them.
                 let label = SharedString::from(if others > 0 { t!("{n} more", n = others) } else { t!("All").to_owned() });
                 el.child(

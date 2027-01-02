@@ -4,6 +4,7 @@
 mod about;
 mod accounts;
 mod agent;
+mod changes;
 mod earlier;
 mod guidance;
 mod history;
@@ -51,6 +52,7 @@ pub enum Screen {
     Secrets,
     Guidance,
     Plugins,
+    Changes,
     Recording,
     About,
     News,
@@ -64,8 +66,9 @@ pub enum Screen {
 
 impl Screen {
     /// The screens of the app, in the order the side pane lists them.
-    pub const APP: [Self; 10] = [Self::Settings, Self::Accounts, Self::Hosts, Self::Services, Self::Knowledge, Self::Secrets, Self::Guidance, Self::Plugins, Self::Recording, Self::About];
-    pub const ALL: [Self; 17] = [
+    pub const APP: [Self; 11] =
+        [Self::Settings, Self::Accounts, Self::Hosts, Self::Services, Self::Knowledge, Self::Secrets, Self::Guidance, Self::Plugins, Self::Changes, Self::Recording, Self::About];
+    pub const ALL: [Self; 18] = [
         Self::Settings,
         Self::Accounts,
         Self::Hosts,
@@ -74,6 +77,7 @@ impl Screen {
         Self::Secrets,
         Self::Guidance,
         Self::Plugins,
+        Self::Changes,
         Self::Recording,
         Self::About,
         Self::News,
@@ -95,6 +99,7 @@ impl Screen {
             Self::Secrets => t!("Secrets"),
             Self::Guidance => t!("Guidance"),
             Self::Plugins => t!("Plugins"),
+            Self::Changes => t!("Changes"),
             Self::Recording => t!("Recording"),
             Self::About => t!("About"),
             Self::News => t!("What's new"),
@@ -117,6 +122,7 @@ impl Screen {
             Self::Secrets => IconName::KeyRound,
             Self::Guidance => IconName::Compass,
             Self::Plugins => IconName::Puzzle,
+            Self::Changes => IconName::Undo2,
             Self::Recording => IconName::AudioLines,
             Self::About => IconName::Info,
             Self::News => IconName::Sparkles,
@@ -139,6 +145,7 @@ impl Screen {
             Self::Secrets => "screen-secrets",
             Self::Guidance => "screen-guidance",
             Self::Plugins => "screen-plugins",
+            Self::Changes => "screen-changes",
             Self::Recording => "screen-recording",
             Self::About => "screen-about",
             Self::News => "screen-news",
@@ -166,6 +173,7 @@ impl Screen {
             Self::Secrets => cx.new(|cx| secrets::View::new(ctx, window, cx)).into(),
             Self::Guidance => cx.new(|cx| guidance::View::new(ctx, window, cx)).into(),
             Self::Plugins => cx.new(|cx| plugins::View::new(ctx, window, cx)).into(),
+            Self::Changes => cx.new(|cx| changes::View::new(ctx, cx)).into(),
             Self::Recording => cx.new(|cx| recording::View::new(ctx, window, cx)).into(),
             Self::About => cx.new(|cx| about::View::new(ctx, window, cx)).into(),
             Self::News => cx.new(|cx| news::View::new(ctx, window, cx)).into(),
