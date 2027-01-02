@@ -125,10 +125,9 @@ fun span(seconds: Double): String {
     if (!(seconds >= 60)) return t("{n} s", "n" to numText(seconds))
     val parts = mutableListOf<String>()
     var left = seconds
-    for ((size, say) in listOf(86400.0 to "d", 3600.0 to "h", 60.0 to "min")) {
-        if (left >= size) parts.add(t("{n} $say", "n" to numText(Math.floor(left / size))))
-        left %= size
-    }
+    if (left >= 86400.0) { parts.add(t("{n} d", "n" to numText(Math.floor(left / 86400.0)))); left %= 86400.0 }
+    if (left >= 3600.0) { parts.add(t("{n} h", "n" to numText(Math.floor(left / 3600.0)))); left %= 3600.0 }
+    if (left >= 60.0) { parts.add(t("{n} min", "n" to numText(Math.floor(left / 60.0)))); left %= 60.0 }
     if (left > 0) parts.add(t("{n} s", "n" to numText(left)))
     return parts.joinToString(" ")
 }
