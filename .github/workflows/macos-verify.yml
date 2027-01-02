@@ -136,6 +136,27 @@ jobs:
           for f in "$HOME"/.claude/sessions/*.json; do [ -e "$f" ] || continue; echo "$f"; grep -o '"procStart"[^,]*' "$f" || true; done
           echo "Keychain item presence (existence only, value never read):"
           security find-generic-password -s "Claude Code-credentials" >/dev/null 2>&1 && echo "present" || echo "absent (quota then comes from ~/.claude.json cache and mesh statusline, never a Keychain read)"
+      - name: A bare free-model run answers at all (before any mesh step)
+        run: |
+          export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
+          command -v opencode || { echo "opencode models (bare run): FAILED (no opencode)"; echo "bare opencode run: FAILED" >> "$RESULTS"; exit 0; }
+          tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          tmo 60 opencode models >"$HOME/opencode-models.txt" 2>&1 || true
+          chosen=""
+          for m in crux-alpha-free deepseek-v4.1-flash-free big-pickle muse-ember-1.1-free; do
+            grep -qx "opencode/$m" "$HOME/opencode-models.txt" || continue
+            echo "trying opencode/$m:"
+            if tmo 90 opencode run --model "opencode/$m" "Reply with exactly: pong" >"$RUNNER_TEMP/bare-$m.txt" 2>&1 && grep -qi pong "$RUNNER_TEMP/bare-$m.txt"; then
+              chosen="opencode/$m"; break
+            fi
+            head -n 20 "$RUNNER_TEMP/bare-$m.txt" || true
+          done
+          if [ -n "$chosen" ]; then
+            echo "$chosen" > "$HOME/free-model.txt"
+            echo "bare opencode run ($chosen): passed" >> "$RESULTS"
+          else
+            echo "bare opencode run: FAILED (no listed free model answered in 90s each)" >> "$RESULTS"
+          fi
       - name: A delegated OpenCode run on a free model, in a throwaway repo
         run: |
           export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
@@ -146,7 +167,8 @@ jobs:
           tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           tmo 60 opencode models >"$HOME/opencode-models.txt" 2>&1 || true
           head -n 30 "$HOME/opencode-models.txt"
-          free_model=$(grep -i free "$HOME/opencode-models.txt" | head -n 1 || true)
+          free_model=$([ -f "$HOME/free-model.txt" ] && cat "$HOME/free-model.txt" || true)
+          [ -n "$free_model" ] || free_model=$(grep -i free "$HOME/opencode-models.txt" | head -n 1 || true)
           free_model="${free_model%% *}"
           [ -n "$free_model" ] || free_model=$(head -n 1 "$HOME/opencode-models.txt" | awk '{print $1}')
           echo "model: $free_model"
@@ -174,7 +196,8 @@ jobs:
           # task it with the exact spawn command, and poll for the worker's commit plus its done to that lead.
           # Two attempts: a free model can error out at the start (one did on macos-15).
           mesh spawn --format json --run-id "$run_id" --repo "$HOME/work/smoke" --kind opencode --model "$free_model" \
-            --plain --role root --slug lead --why "hosted macOS verification lead" >"$HOME/delegated-lead.json"; cat "$HOME/delegated-lead.json"
+            --direct --role root --slug lead --why "hosted macOS verification lead" \
+            --task "You are only a dispatcher for a check on this Mac. Run exactly this shell command, verbatim, before anything else. Do not edit SMOKE.txt yourself; do not add flags or change any word: mesh spawn --direct --repo $HOME/work/smoke --kind opencode --model $free_model --slug smoke --why 'hosted macOS verification worker' --task 'Append the line smoke-ok to SMOKE.txt in this worktree, commit it, then report done to your parent with mesh send parent --type done mentioning smoke-ok and the commit hash.' Then send your parent an info saying the worker is spawned, and end your turn." >"$HOME/delegated-lead.json"; cat "$HOME/delegated-lead.json"
           lead=$(python3 -c '
           import json,sys
           d=json.load(open(sys.argv[1]))
@@ -187,13 +210,28 @@ jobs:
           for a in walk(d): print(a["name"]); break' "$HOME/delegated-lead.json")
           echo "lead: $lead"
           [ -n "$lead" ] || { echo "no lead agent spawned"; exit 1; }
-          sleep 30
           committed=0; reported=0; wbranch=""; worker=""
           for attempt in 1 2; do
             slug=smoke; [ "$attempt" = 2 ] && slug=smoke-b
-            mesh send "$lead" --type task --body "Run exactly this shell command, verbatim, before anything else. Do not edit SMOKE.txt yourself; do not add flags or change any word: mesh spawn --direct --repo $HOME/work/smoke --kind opencode --model $free_model --slug $slug --why 'hosted macOS verification worker' --task 'Append the line smoke-ok to SMOKE.txt in this worktree, commit it, then report done to your parent with mesh send parent --type done mentioning smoke-ok and the commit hash.' Then wait for that worker's done report and stop."
-            for _ in $(seq 1 40); do
+            if [ "$attempt" = 2 ]; then mesh send "$lead" --type task --body "Run exactly this shell command, verbatim, before anything else. Do not edit SMOKE.txt yourself; do not add flags or change any word: mesh spawn --direct --repo $HOME/work/smoke --kind opencode --model $free_model --slug $slug --why 'hosted macOS verification worker' --task 'Append the line smoke-ok to SMOKE.txt in this worktree, commit it, then report done to your parent with mesh send parent --type done mentioning smoke-ok and the commit hash.' Then wait for that worker's done report and stop."; fi
+            idle_polls=0; last_act=""
+            for _ in $(seq 1 24); do
               mesh agents >"$HOME/delegated-agents.json" 2>/dev/null || true
+              act=$(python3 -c '
+          import json,sys
+          try: d=json.load(open(sys.argv[1]))
+          except Exception: sys.exit(0)
+          def walk(o):
+              if isinstance(o,dict):
+                  if "name" in o and "kind" in o: yield o
+                  for v in o.values(): yield from walk(v)
+              if isinstance(o,list):
+                  for v in o: yield from walk(v)
+          for a in walk(d):
+              if a.get("name") == sys.argv[2]: print(a.get("lastActivity",""), a.get("state","")); break' "$HOME/delegated-agents.json" "$lead")
+              if [ -n "$act" ] && [ "$act" = "$last_act" ] && [ -z "$worker" ]; then idle_polls=$((idle_polls + 1)); else idle_polls=0; fi
+              last_act="$act"
+              if [ "$idle_polls" -ge 6 ]; then echo "lead $lead shows no activity ($act) and no worker appeared: stopping this attempt early"; break; fi
               worker=$(python3 -c '
           import json,sys
           try: d=json.load(open(sys.argv[1]))
@@ -257,11 +295,14 @@ jobs:
           else
             echo "delegated opencode run (commit on worker branch + its done reached its parent): FAILED" >> "$RESULTS"
             [ -n "$worker" ] && mesh transcript "$worker" >"$HOME/delegated-transcript.txt" 2>&1 || true
+            mesh transcript "$lead" >"$HOME/delegated-lead-transcript.txt" 2>&1 || true
+            echo "--- lead transcript (tail) ---"; tail -n 40 "$HOME/delegated-lead-transcript.txt" 2>/dev/null || true
             echo "--- worker transcript (tail) ---"; tail -n 60 "$HOME/delegated-transcript.txt" 2>/dev/null || true
             echo "--- run messages (tail) ---"; tail -n 40 "$HOME/delegated-messages.json" || true
             exit 1
           fi
       - name: browse drives a real page in its dedicated headless Firefox (no extension pairing)
+        if: always()
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           npx -y @opencode/browse install --agent none 2>&1 | tail -n 20
@@ -279,11 +320,13 @@ jobs:
           grep -qi example "$HOME/browse-snapshot.txt" || { echo "snapshot does not show example.com"; echo "browse drives example.com: FAILED" >> "$RESULTS"; exit 1; }
           echo "browse drives example.com: passed" >> "$RESULTS"
       - name: Daemon self-update on macOS
+        if: always()
         run: |
           # A checkout install is a -dev build, which never self-updates, and a real update needs a signed
           # release archive (the signature is checked against the built-in key): not tried here, by design.
           echo "daemon self-update (apply_darwin): not tried (dev build; needs a signed release)" >> "$RESULTS"
       - name: Uninstall removes what the install put in the runner HOME
+        if: always()
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           [ -f "$HOME/meshd-direct.pid" ] && kill "$(cat "$HOME/meshd-direct.pid")" 2>/dev/null || true
