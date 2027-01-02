@@ -12,6 +12,10 @@ name: release-build
 run-name: release-build (${{ inputs.parts }}, ${{ inputs.version }})
 
 on:
+  # TEMPORARY (removed before the first real run): registers this new workflow with GitHub so it
+  # can be dispatched; jobs skip themselves on a push (their if: needs the dispatch inputs).
+  push:
+    branches: [mesh/rpjo6we/github-release-builds-exec]
   workflow_dispatch:
     inputs:
       parts:
