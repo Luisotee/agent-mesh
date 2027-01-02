@@ -90,11 +90,15 @@ export interface Project {
   colour: string
   /** The user keeps it in the rail with nothing running (`projects.shown`). */
   shown: boolean
+  /** General, the place for work of no project: always there, and with no repo of the user's. */
+  general?: boolean
 }
 
 export interface Lists {
   projects: Project[]
-  /** The first-run assistant's run, the Operator: a chat of its own, not a project. */
+  /** General; none on a host from before it, which has an Operator. */
+  general?: Project
+  /** On such a host, the first-run assistant's run: a chat of its own, not a project. */
   operator?: Lead
   views: Record<string, View>
   /** Which agents wait on the user, at a dialog of their terminal too. */
@@ -316,6 +320,11 @@ export function looksOf(s: HostState): Looks {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Looks) : {}
 }
 
+/** General's folder on a host that has it. */
+export const generalPath = (s: HostState): string => (s.daemon?.capabilities.includes('general') ? s.daemon.generalPath : '')
+/** A run is the Operator only on a host from before General: a newer one keeps the mark for older apps. */
+export const isOperator = (s: HostState, run?: Run): boolean => !!run?.setup && !generalPath(s)
+
 function projectsOf(hostId: string, s: HostState, leads: Lead[], pinned: string[]): Project[] {
   const looks = looksOf(s)
   const shown = [...new Set([...pinsOf(s), ...pinned])]
@@ -328,6 +337,8 @@ function projectsOf(hostId: string, s: HostState, leads: Lead[], pinned: string[
     }
     return p
   }
+  const home = generalPath(s)
+  if (home) by.set(home, { ...get(home), name: t('General'), general: true, shown: false })
   shown.forEach(get)
   const elsewhere = (rows: Worker[]): string[] => rows.flatMap((w) => [...(w.elsewhere ? [w.agent.repo] : []), ...elsewhere(w.workers)])
   for (const l of leads) {
@@ -364,7 +375,7 @@ function projectsOf(hostId: string, s: HostState, leads: Lead[], pinned: string[
   }
   // A run with no agent says no place to work in (a lead that could not start): there is no project to name or open.
   const named = [...by.values()].filter((p) => !held.has(p.repo) && (p.repo || p.needs > 0 || p.leads.some((l) => leadAgents(l).length > 0)))
-  return [...groups.sort(newest), ...named.sort(newest)]
+  return [...named.filter((p) => p.general), ...groups.sort(newest), ...named.filter((p) => !p.general).sort(newest)]
 }
 
 /** How many of its agents wait for the user, those of the repos of a super project too. */
@@ -378,13 +389,14 @@ const NO_PINS: string[] = []
 
 /** A host's lists, made again only when something they read changed. */
 export function listsOf(hostId: string, s: HostState, pinned: string[] = NO_PINS): Lists {
-  const of = [s.agents, s.runs, s.waiting, s.permissions, s.agentWaits, s.leadLastMessages, s.pullRequests, s.messages, s.messageLoad, s.settings, pinned]
+  const of = [s.agents, s.runs, s.waiting, s.permissions, s.agentWaits, s.leadLastMessages, s.pullRequests, s.messages, s.messageLoad, s.settings, s.daemon, pinned]
   const hit = cache.get(hostId)
   if (hit && Date.now() < hit.until && hit.of.every((x, i) => x === of[i])) return hit.lists
   const views = viewsOf(s)
   const asking = new Set(Object.keys(views).filter((id) => views[id]!.bucket === 'needs' || views[id]!.stage === 'needs'))
   const leads = leadsOf(hostId, s, asking)
-  const lists: Lists = { views, asking, operator: leads.find((l) => l.run.setup && l.run.status !== RunStatus.CLOSED), projects: projectsOf(hostId, s, leads.filter((l) => !l.run.setup), pinned) }
+  const projects = projectsOf(hostId, s, leads.filter((l) => !isOperator(s, l.run)), pinned)
+  const lists: Lists = { views, asking, general: projects.find((p) => p.general), operator: leads.find((l) => isOperator(s, l.run) && l.run.status !== RunStatus.CLOSED), projects }
   cache.set(hostId, { of, lists, until: Math.min(...Object.values(s.agentWaits).map((w) => waitUntil(w) ?? Infinity)) })
   return lists
 }

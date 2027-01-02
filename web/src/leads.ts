@@ -1,7 +1,8 @@
+import type { HelloResponse } from './gen/agentmesh/v1/mesh_pb'
 import { AgentState, RunStatus, type Agent, type Run } from './gen/agentmesh/v1/types_pb'
 import { isLead, leadOf } from './derive'
 
-type Held = { runs: Record<string, Run>; agents: Record<string, Agent> }
+type Held = { runs: Record<string, Run>; agents: Record<string, Agent>; daemon?: HelloResponse }
 
 const live = (a: Agent) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
 
@@ -19,7 +20,7 @@ export function leadChoices(s: Held, runId: string): Agent[] {
   return Object.values(s.agents)
     .filter((a) => {
       const own = s.runs[a.runId]
-      return isLead(a) && live(a) && a.id !== now?.id && !!own && own.id !== runId && own.status === RunStatus.OPEN && !own.setup && !own.leadId
+      return isLead(a) && live(a) && a.id !== now?.id && !!own && own.id !== runId && own.status === RunStatus.OPEN && !(own.setup && !s.daemon?.capabilities.includes('general')) && !own.leadId
     })
     .sort((a, b) => a.name.localeCompare(b.name))
 }

@@ -142,7 +142,7 @@ export function endedWords(ended: number, failed: number): string {
   return ''
 }
 
-export const leadTitle = (l: Lead, lists: Lists): string => (l.run.setup ? t('Operator') : l.run.title || (l.agent && lists.views[l.agent.id]?.name) || t('New run'))
+export const leadTitle = (l: Lead, lists: Lists): string => (l.run.id === lists.operator?.run.id ? t('Operator') : l.run.title || (l.agent && lists.views[l.agent.id]?.name) || t('New run'))
 
 type Deed = 'run' | 'read' | 'edit' | 'search' | 'web' | 'ask' | 'plan' | 'question' | 'other'
 const TOOLS: Record<Exclude<Deed, 'other'>, string> = {

@@ -43,7 +43,7 @@ function Pick({ at, project: p }: { at: HostLists; project: Project }) {
   const close = () => shelf.setState({ picking: undefined })
 
   const here = p.group ? p.parts.map((x) => x.repo) : [p.repo]
-  const known = at.lists.projects.filter((x) => x.repo && !here.includes(x.repo) && !isGroupFolder(x.repo, x.name))
+  const known = at.lists.projects.filter((x) => x.repo && !x.general && !here.includes(x.repo) && !isGroupFolder(x.repo, x.name))
   const note = (x: Project) => (x.within ? t('in {project}', { project: x.within.name }) : hidden?.includes(hiddenKey(x)) ? t('hidden') : x.leads.length > 0 ? tn('{n} lead', '{n} leads', x.leads.length) : isQuiet(x) ? t('nothing running') : t('idle'))
   const rows: Row[] = [
     ...known.map((x) => ({ repo: x.repo, name: x.name, project: x, note: note(x) })),

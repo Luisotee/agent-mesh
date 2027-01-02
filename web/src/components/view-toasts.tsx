@@ -22,6 +22,8 @@ export function describeView(r: ViewRequestRow, agentName: (hostId: string, id: 
       return t("{name}'s plan", { name: agentName(r.hostId, v.target) ?? t('an agent') })
     case 'pr':
       return t('pull request {pr}', { pr: /\/pull\/(\d+)/.exec(v.target)?.[1] ? '#' + /\/pull\/(\d+)/.exec(v.target)![1] : v.target })
+    case 'pair':
+      return t('the screen that pairs a device')
     case 'run': {
       const title = runTitle(r.hostId, v.target) ?? ''
       return title ? t('the run {title}', { title }) : t('the run')

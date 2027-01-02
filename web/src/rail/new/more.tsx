@@ -24,7 +24,7 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((a): a is
 const TITLE = 60
 
 /** What a new agent starts with beyond its message: where its branch starts, its CLI's arguments, and what a lead may do alone. */
-export function MoreButton({ host, more, onMore, kind, repo, worker }: { host: HostRuntime; more: More; onMore: (m: More) => void; /** The CLI it starts on. */ kind: string; /** The folder it works in; empty for one that is not there yet. */ repo: string; worker?: boolean }) {
+export function MoreButton({ host, more, onMore, kind, repo, general, worker }: { /** It starts in General, which has no branches. */ general?: boolean; host: HostRuntime; more: More; onMore: (m: More) => void; /** The CLI it starts on. */ kind: string; /** The folder it works in; empty for one that is not there yet. */ repo: string; worker?: boolean }) {
   const [open, setOpen] = useState(false)
   const n = moreCount(more, kind)
   return (
@@ -34,13 +34,13 @@ export function MoreButton({ host, more, onMore, kind, repo, worker }: { host: H
         <span className="max-md:sr-only">{t('More')}</span>{n > 0 && <span className="tabular-nums">{n}</span>}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        {open && <Form {...{ host, more, kind, repo, worker }} onMore={(m) => (onMore(m), setOpen(false))} />}
+        {open && <Form {...{ host, more, kind, repo, general, worker }} onMore={(m) => (onMore(m), setOpen(false))} />}
       </Dialog>
     </>
   )
 }
 
-function Form({ host, more, onMore, kind, repo, worker }: { host: HostRuntime; more: More; onMore: (m: More) => void; kind: string; repo: string; worker?: boolean }) {
+function Form({ host, more, onMore, kind, repo, general, worker }: { general?: boolean; host: HostRuntime; more: More; onMore: (m: More) => void; kind: string; repo: string; worker?: boolean }) {
   const settings = useHostState(host, (s) => s.settings)
   const flags = LAUNCH_FLAGS[kind] ?? []
   const inForce = projectLaunch(jsonOf(settings['launch.projects']), repo, kind) ?? strings(jsonOf(settings[`launch.args.${kind}`]))
@@ -53,10 +53,10 @@ function Form({ host, more, onMore, kind, repo, worker }: { host: HostRuntime; m
   const [hosts, setHosts] = useState<{ name: string; unreachable: boolean }[]>([])
   useEffect(() => {
     let live = true
-    if (repo) listProjects(host.client, repo).then((r) => live && setProject(r.projects[0]), (e: unknown) => live && setError(refusal(e)))
+    if (repo && !general) listProjects(host.client, repo).then((r) => live && setProject(r.projects[0]), (e: unknown) => live && setError(refusal(e)))
     if (worker) listHosts(host.client).then((r) => live && setHosts(r.hosts.filter((h) => h.name)), () => {})
     return () => void (live = false)
-  }, [host, repo, worker])
+  }, [host, repo, general, worker])
   const set = (part: Partial<More>) => setNow((cur) => ({ ...cur, ...part }))
   const always = askBeforeOf(settings)
   const refs = [...(project?.pullRequests ?? []).filter((p) => p.headRef).map((p) => p.headRef), ...(project?.branches ?? [])]
@@ -70,7 +70,7 @@ function Form({ host, more, onMore, kind, repo, worker }: { host: HostRuntime; m
   return (
     <DialogContent title={kind ? t('More options for {cli}', { cli: cliName(kind) }) : t('More options')} className="rounded-2xl">
       <form className="flex flex-col gap-4" onSubmit={(e) => (e.preventDefault(), done())}>
-        {repo && (
+        {repo && !general && (
           <>
             <Field label={t('Start from')}>
               <Select value={refs.includes(now.base) ? now.base : ''} onChange={(e) => set({ base: e.target.value })}>
@@ -94,7 +94,7 @@ function Form({ host, more, onMore, kind, repo, worker }: { host: HostRuntime; m
           <>
             {flags.map((f) => <SwitchRow key={f.flag} label={tr(f.label)} note={f.flag} on={on.includes(f.flag)} onChange={(v) => setOn((cur) => (v ? [...cur, f.flag] : cur.filter((x) => x !== f.flag)))} />)}
             <Field label={t('Other launch arguments')} hint={t('Quote an argument that has a space.')}><Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="--add-dir /path" spellCheck={false} autoCapitalize="none" className="font-mono" /></Field>
-            {repo && <SwitchRow label={t('Use these for every {cli} agent in {repo}', { cli: cliName(kind), repo: repoName(repo) })} on={now.remember} onChange={(remember) => set({ remember })} />}
+            {repo && <SwitchRow label={t('Use these for every {cli} agent in {repo}', { cli: cliName(kind), repo: general ? t('General') : repoName(repo) })} on={now.remember} onChange={(remember) => set({ remember })} />}
           </>
         )}
         {!worker && !now.plain && (

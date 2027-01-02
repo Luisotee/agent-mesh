@@ -200,7 +200,7 @@ function Frame({ layout }: { layout: ReturnType<typeof useViewportLayout> }) {
   // The project stays open while one of the pages shows over it.
   const last = useRef<string>(undefined)
   if (place.project) last.current = place.project.key
-  else if (route.at === 'agent' && place.lead?.run.setup) last.current = undefined
+  else if (route.at === 'agent' && place.lead && place.lead.run.id === place.at?.lists.operator?.run.id) last.current = undefined
   const projects = everyProject(all)
   const project = place.project ?? (route.at === 'page' ? projects.find((p) => p.key === last.current) : undefined)
   const style = toneStyle(project, projects)
@@ -281,13 +281,14 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
   const [pane, setPane] = useState(false)
   const picked = route.at === 'agent' ? route.agent : ''
   useEffect(() => setPane(route.at === 'project'), [picked, route.at])
-  // The client opens at the Operator, as the app does; a project at its first lead, or at a new one: its leads are beside the chat.
-  const first = route.at === 'home' && !all.some((h) => h.loading) ? operatorRoute(all)
+  // The client opens at General (an older host's Operator), as the app does; a project at its first lead, or at a new one: its leads are beside the chat.
+  const first = route.at === 'home' && !all.some((h) => h.loading) ? homeOf(all)
+    : route.at === 'page' && route.page === 'operator' && all.some((h) => h.lists.general) ? homeOf(all)
     : !narrow && route.at === 'project' && place.at && place.project ? firstOf(place.project) : undefined
   const firstTo = first && href(first)
   useEffect(() => void (first && go(first, true)), [firstTo])
   const at = place.at ?? all.find((h) => h.lists.projects.some((p) => p === project))
-  const setup = !!place.lead?.run.setup
+  const setup = !!place.lead && place.lead.run.id === place.at?.lists.operator?.run.id
   const operator = setup || (route.at === 'page' && route.page === 'operator')
   const content = route.at === 'all' ? <AllProjects all={all} /> : at && project ? <ProjectPane at={at} project={project} projects={projects} open={picked} /> : operator && (setup ? place.at : all[0]) ? <OperatorPane at={(setup ? place.at : all[0])!} /> : undefined
   // The project's leads are open over the chat.
@@ -352,7 +353,10 @@ function Side({ open, route, room, narrow }: { open: Open; route: Extract<Route,
 
 /** The page that starts something: a lead, an agent of one, or the Operator. */
 function Start({ all, route, place, projects, phone }: { all: HostLists[]; route: Route; place: ReturnType<typeof usePlace>; projects: Project[]; phone: boolean }) {
-  if (route.at === 'page') return all[0] ? <OperatorStart at={all[0]} /> : null
+  if (route.at === 'page') {
+    const old = all.find((h) => h.up && !h.lists.general) ?? all[0]
+    return old ? <OperatorStart at={old} /> : null
+  }
   if (route.at === 'new' && route.run) return <AddAgent place={place} phone={phone} />
   const newProject = route.at === 'new-project'
   return <NewLead key={newProject ? 'new-project' : 'new'} newProject={newProject} all={all} projects={projects} place={place} phone={phone} />
@@ -424,6 +428,11 @@ function Gone({ route, at }: { route: Route; at?: HostLists }) {
     return <Empty title={route.at === 'agent' ? t('This agent is gone') : t('This project is gone')} action={<Action onClick={() => go({ at: 'all' })}>{t('All projects')}</Action>}>{t('It was deleted, or its lead was.')}</Empty>
   }
   return <PickOne />
+}
+/** Where the client opens: in General, or at the Operator when no computer has it. */
+function homeOf(all: HostLists[]): Route {
+  const general = (all.find((h) => h.up && h.lists.general) ?? all.find((h) => h.lists.general))?.lists.general
+  return general ? firstOf(general) : operatorRoute(all)
 }
 /** Where a project opens: at the lead the user last wrote to, else at a new one. */
 function firstOf(p: Project): Route {

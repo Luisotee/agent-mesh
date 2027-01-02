@@ -4,6 +4,7 @@ import { RowsSkeleton } from './kit'
 // Each page loads when it is first opened: the chat, which most visits are for, does not wait for them.
 const AboutPage = lazy(() => import('./about').then((m) => ({ default: m.AboutPage })))
 const AccountsPage = lazy(() => import('./accounts').then((m) => ({ default: m.AccountsPage })))
+const ChangesPage = lazy(() => import('./changes').then((m) => ({ default: m.ChangesPage })))
 const GuidancePage = lazy(() => import('./guidance').then((m) => ({ default: m.GuidancePage })))
 const DetailsPage = lazy(() => import('./details').then((m) => ({ default: m.DetailsPage })))
 const EarlierPage = lazy(() => import('./earlier').then((m) => ({ default: m.EarlierPage })))
@@ -38,6 +39,7 @@ export function PageAt({ page, sub }: { page: string; sub?: string }): ReactNode
       case 'details': return <DetailsPage sub={sub} />
       case 'recording': return <RecordingPage />
       case 'about': return <AboutPage />
+      case 'changes': return <ChangesPage />
       case 'news': return <NewsPage />
       default: return null
     }

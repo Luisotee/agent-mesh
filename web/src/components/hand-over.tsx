@@ -8,6 +8,7 @@ import { AgentState, RunStatus, type Agent, type Run } from '@/gen/agentmesh/v1/
 import { leadChoices, leaderOf } from '@/leads'
 import type { AppModel, HostRuntime } from '@/model'
 import { t, tr } from '@/lang'
+import { isOperator } from '@/rail/lists'
 import { AgentStateIcon } from './state-icon'
 
 const reason = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
@@ -40,7 +41,7 @@ export async function giveBack(app: AppModel, h: HostRuntime, run: Run): Promise
 /** What a run's menu offers about who leads it. */
 export function leadEntries(app: AppModel, hostId: string, run: Run): Array<{ label: string; onSelect: () => void; disabled?: boolean }> {
   const h = hostOf(app, hostId)
-  if (!h || !canHandOver(h) || run.status !== RunStatus.OPEN || run.setup) return []
+  if (!h || !canHandOver(h) || run.status !== RunStatus.OPEN || isOperator(h.store.getState(), run)) return []
   const s = h.store.getState()
   const own = leadOf(Object.values(s.agents).filter((a) => a.runId === run.id))
   return [

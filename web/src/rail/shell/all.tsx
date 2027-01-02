@@ -45,7 +45,7 @@ export function AllProjects({ all }: { all: HostLists[] }) {
                         {p.parts.length > 0 && <span className="block truncate text-[13px] text-muted-foreground">{p.parts.map((x) => x.name).join(', ')}</span>}
                         <span className={cn('block truncate text-[13px]', needsOf(p) > 0 ? 'font-medium text-needtx' : 'text-muted-foreground')}>{counts(at, p)}</span>
                       </span>
-                      {!tiles.some((x) => x.project === p) && <span className="shrink-0 text-[12px] text-muted-foreground">{t('Not on the rail')}</span>}
+                      {!p.general && !tiles.some((x) => x.project === p) && <span className="shrink-0 text-[12px] text-muted-foreground">{t('Not on the rail')}</span>}
                     </a>
                   </li>
                 ))}
@@ -54,7 +54,7 @@ export function AllProjects({ all }: { all: HostLists[] }) {
           )
         })}
         {projects.length > 0 && !projects.some(fits) && <p className="px-2 py-6 text-sm text-muted-foreground">{t('No project matches “{filter}”.', { filter })}</p>}
-        {projects.length === 0 && !all.some((h) => h.loading) && <Empty title={t("No projects yet")}>{t('A project appears once a lead has worked in it.')}</Empty>}
+        {projects.every((p) => p.general) && !all.some((h) => h.loading) && <Empty title={t("No projects yet")}>{t('A project appears once a lead has worked in it.')}</Empty>}
       </div>
     </section>
   )

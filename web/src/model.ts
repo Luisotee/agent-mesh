@@ -303,6 +303,9 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
       }
       return
     }
+    case 'pair':
+      go({ at: 'page', page: 'hosts', sub: hostId })
+      return
     case 'settings':
       // A named key filters to its row and marks it: the user lands on the setting, not a search box.
       go({ at: 'page', page: 'settings', sub: v.key || undefined })

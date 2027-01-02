@@ -68,8 +68,12 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
           <h1 className={cn('truncate leading-tight font-bold tracking-tight text-tone', phone ? 'text-[28px]' : 'text-[26px]')}>{project.name}</h1>
           {project.parts.length > 0 && <p className="mt-0.5 text-[13px] text-muted-foreground">{leadsAcross(project.parts.length)}</p>}
         </div>
-        <IconButton icon={SlidersHorizontal} label={t("Project settings")} onClick={menu.settings} />
-        <ActionMenu align="end" entries={menu.entries} trigger={<IconButton icon={Ellipsis} label={t("More")} />} />
+        {!project.general && (
+          <>
+            <IconButton icon={SlidersHorizontal} label={t("Project settings")} onClick={menu.settings} />
+            <ActionMenu align="end" entries={menu.entries} trigger={<IconButton icon={Ellipsis} label={t("More")} />} />
+          </>
+        )}
       </header>
       <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', phone ? '-mx-1 px-1 pb-28' : '-mr-2 pr-2 pb-4')}>
         {!phone && (
@@ -117,6 +121,7 @@ function leadsAcross(n: number): string {
 }
 
 function nothing(p: Project): string {
+  if (p.general && p.earlier.length === 0) return t('For work that belongs to no project: a search, your browser or mail, this computer, agent-mesh itself.')
   if (p.group) return t('No lead works across these projects yet.')
   return p.earlier.length > 0 ? t('Nothing is running here.') : t('No lead yet. A lead takes a task, splits it and hands parts to other agents.')
 }

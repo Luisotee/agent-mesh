@@ -61,7 +61,7 @@ const icons = new Given('agent-mesh.rail.icons', PROJECT_ICONS.length)
 const leadIcons = new Given('agent-mesh.rail.lead-icons', LEAD_ICONS.length)
 
 /** Nothing runs in it, nothing waits and the user did not ask to keep it in sight. One in a super project is in sight with it. */
-export const isQuiet = (p: Project) => !p.group && !p.within && p.leads.length === 0 && p.also.length === 0 && p.needs === 0 && !p.shown
+export const isQuiet = (p: Project) => !p.general && !p.group && !p.within && p.leads.length === 0 && p.also.length === 0 && p.needs === 0 && !p.shown
 
 /** Which of the colours a project wears; a super project its first repo's, unless the user gave it one. */
 function colourOf(p: Project, all: Project[]): number | 'quiet' {
@@ -84,11 +84,12 @@ export function toneStyle(p: Project | undefined, all: Project[]): CSSProperties
   return { '--rail-tone': `var(--tone-${n})`, '--rail-tint': `var(--tint-${n})`, '--rail-lead': p?.parts.length ? slices(p, all) : `var(--tone-${n})` } as CSSProperties
 }
 
-export const projectIcon = (p: Project, all: Project[]): LucideIcon => PROJECT_ICONS[icons.take(p.key, p.repo ? repoName(p.repo) : p.name, all.map((o) => o.key).sort())]!
+export const projectIcon = (p: Project, all: Project[]): LucideIcon => p.general ? Waypoints : PROJECT_ICONS[icons.take(p.key, p.repo ? repoName(p.repo) : p.name, all.map((o) => o.key).sort())]!
 
 /** A lead's icon, given per project, the oldest lead's first. */
 export function leadIcon(l: Lead, p: Project | undefined): LucideIcon {
-  if (l.run.setup) return Waypoints
+  // The Operator of an older host is in no project.
+  if (l.run.setup && !p) return Waypoints
   const beside = [...(p?.leads ?? [])].sort((a, b) => a.created - b.created).map((x) => x.run.id)
   for (const id of beside) leadIcons.take(id, id, beside)
   return LEAD_ICONS[leadIcons.take(l.run.id, l.run.id, beside)]!
