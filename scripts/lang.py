@@ -653,7 +653,7 @@ def models(command: str, rest: list[str]) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import lang_translate
 
-    opts = {"--draft": "", "--check": "", "--texts": "", "--out": "", "--minutes": "", "--parts": ""}
+    opts: dict[str, str | None] = {"--draft": "", "--check": "", "--texts": "", "--out": "", "--minutes": "", "--parts": None}
     tags: list[str] = []
     args = iter(rest)
     for a in args:
@@ -661,10 +661,13 @@ def models(command: str, rest: list[str]) -> int:
             opts[a] = next(args, "")
         else:
             tags.append(a)
-    chosen = opts["--parts"].split(",") if opts["--parts"] else list(PARTS)
-    if opts["--parts"] and any(p not in PARTS for p in chosen):
-        print(f"lang.py: --parts names parts among {', '.join(PARTS)}", file=sys.stderr)
-        return 2
+    # None means the flag was not given; an empty value names no part and is refused rather than read as every part.
+    chosen = list(PARTS)
+    if opts["--parts"] is not None:
+        chosen = opts["--parts"].split(",")
+        if not opts["--parts"] or any(p not in PARTS for p in chosen):
+            print(f"lang.py: --parts needs parts among {', '.join(PARTS)}", file=sys.stderr)
+            return 2
     if tags == ["all"] or (command in ("missing", "fixed") and not tags):
         tags = list(lang_translate.TAGS)
     if not tags or any(t not in lang_translate.TAGS for t in tags):

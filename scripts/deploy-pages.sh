@@ -83,8 +83,14 @@ export WRANGLER_SEND_METRICS=false
 # The hosted parts ship complete or not at all (docs/languages.md): only web, site and the daemon's notices and
 # settings (release notes included) gate a deploy, so an unreleased app or Android string cannot block a page fix.
 # Pure Python over repo files: no mesh calls, and it never gets the token (as under `mesh secret run`).
-env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID python3 "$repo/scripts/lang.py" missing --parts web,site,daemon >&2 \
-  || { echo "deploy-pages.sh: translations are missing: scripts/lang.py translate all --parts web,site,daemon, commit, then deploy" >&2; exit 1; }
+command -v python3 >/dev/null || { echo "deploy-pages.sh: python3 is not on PATH (needed to check translations)" >&2; exit 1; }
+gate_rc=0
+env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID python3 "$repo/scripts/lang.py" missing --parts web,site,daemon >&2 || gate_rc=$?
+if [[ $gate_rc -eq 1 ]]; then
+  echo "deploy-pages.sh: translations are missing: scripts/lang.py translate all --parts web,site,daemon, commit, then deploy" >&2; exit 1
+elif [[ $gate_rc -ne 0 ]]; then
+  echo "deploy-pages.sh: the translation check failed (exit $gate_rc): fix it, then deploy" >&2; exit 1
+fi
 # The build runs code from node_modules: it never gets the token.
 page="$(env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID "$repo/web/scripts/build-hosted.sh")"
 [[ -f "$page/_headers" ]] || { echo "deploy-pages.sh: $page/_headers is missing: the page would go out without its CSP" >&2; exit 1; }
