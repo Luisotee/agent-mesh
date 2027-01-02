@@ -69,7 +69,8 @@ if [[ "$need_node" == 1 ]]; then
     rm -f "$opt/dl/$tarball"
   fi
   export PATH="$opt/node/bin:$HOME/.local/go/bin:$PATH"
-  corepack enable --install-directory "$opt/node/bin" "pnpm@$pnpmv"
+  corepack enable --install-directory "$opt/node/bin" pnpm
+  corepack prepare "pnpm@$pnpmv" --activate
 fi
 
 # buf (the proto check).

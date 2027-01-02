@@ -70,7 +70,9 @@ PY
 
 github_validate_run() { # github_validate_run <id>: check 1 (run level): this repo's workflow, this commit
   local id="$1" tmp problems
-  tmp="$(mktemp)"; trap 'rm -f "$tmp"' RETURN
+  # The RETURN traps in this file clear themselves: a set RETURN trap stays set for later returns,
+  # where the function's locals (and `set -u`) would make it fire on an unbound name.
+  tmp="$(mktemp)"; trap 'rm -f "$tmp"; trap - RETURN' RETURN
   gh_api "repos/$gh_slug/actions/runs/$id" > "$tmp" 2>/dev/null || {
     echo "release.sh: gh cannot read run $id (signed in as the repo?): refusing files from a run it cannot check" >&2; return 1; }
   problems="$(python3 -I - "$tmp" "$gh_slug" "$gh_full" <<'PY'
@@ -99,23 +101,29 @@ PY
     printf '%s\n' "$problems" >&2; return 1; }
 }
 
-github_dispatch() { # github_dispatch <all|macos|daemon>: start a run and print its id
-  local partsarg="$1" branch ref="" before_ids resp="" id="" body tmp
+# github_choose_ref: set gh_ref (and gh_temp_branch when it is a temporary one) in this shell.
+# It runs in github_parts, not in a command substitution, so the temporary branch name survives
+# for the EXIT trap that deletes it (a subshell's variables die with the subshell).
+github_choose_ref() {
+  local branch
   branch="$(git -C "$repo" branch --show-current 2>/dev/null || true)"
   if [[ -n "$branch" ]]; then git -C "$repo" fetch -q origin "$branch" 2>/dev/null || true; fi
   if [[ -n "$branch" && "$(git -C "$repo" rev-parse "origin/$branch" 2>/dev/null || true)" == "$gh_full" ]]; then
-    ref="$branch"
-  else
-    # The branch has moved on (or this is a detached checkout): dispatch on a temporary branch at
-    # exactly this commit, deleted after the fetch. The commit's head_sha is checked either way.
-    gh_temp_branch="release-build/${version#v}-${gh_full:0:12}"
-    git -C "$repo" push -q origin "$gh_full:refs/heads/$gh_temp_branch" || {
-      echo "release.sh: cannot push $gh_full to a temporary release-build branch to start the workflow" >&2; return 1; }
-    ref="$gh_temp_branch"
-    echo "release-build.yml started on the temporary branch $ref (deleted after the fetch)..." >&2
+    gh_ref="$branch"; gh_temp_branch=""; return 0
   fi
+  # The branch has moved on (or this is a detached checkout): dispatch on a temporary branch at
+  # exactly this commit, deleted after the fetch. The commit's head_sha is checked either way.
+  gh_temp_branch="release-build/${version#v}-${gh_full:0:12}"
+  gh_ref="$gh_temp_branch"
+  git -C "$repo" push -q origin "$gh_full:refs/heads/$gh_temp_branch" || {
+    echo "release.sh: cannot push $gh_full to a temporary release-build branch to start the workflow" >&2; return 1; }
+  echo "release-build.yml will run on the temporary branch $gh_ref (deleted after the fetch)..." >&2
+}
+
+github_dispatch() { # github_dispatch <all|macos|daemon> <ref>: start a run on the ref and print its id
+  local partsarg="$1" ref="$2" before_ids resp="" id="" body
   before_ids="$(github_run_ids_at "$gh_full")"
-  body="$(mktemp)"; trap 'rm -f "$body"' RETURN
+  body="$(mktemp)"; trap 'rm -f "$body"; trap - RETURN' RETURN
   python3 -I -c 'import json, sys; json.dump({"ref": sys.argv[1], "inputs": {"parts": sys.argv[2], "version": sys.argv[3]}}, open(sys.argv[4], "w"))' \
     "$ref" "$partsarg" "$version" "$body"
   resp="$(gh_api -X POST "repos/$gh_slug/actions/workflows/release-build.yml/dispatches" --input "$body" 2>/dev/null || true)"
@@ -145,7 +153,7 @@ github_wait_run() {
   local id="$1"; shift
   local -a parts=("$@")
   local reruns_never=0 reruns_failed=0 start noticed=" " tmpd state jobs_json notices cls never failed never_names failed_names
-  tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"' RETURN
+  tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"; trap - RETURN' RETURN
   start="$(date +%s)"
   while :; do
     while :; do
@@ -205,7 +213,7 @@ PY
 github_fetch_part() { # github_fetch_part <id> <part>: check 2 (the artifact's digest) and 3 (exact contents), then take the files
   local id="$1" part="$2" tmp aid digest got f
   local -a expected_files=()
-  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
+  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"; trap - RETURN' RETURN
   gh_api "repos/$gh_slug/actions/runs/$id/artifacts?per_page=100" > "$tmp/artifacts.json" 2>/dev/null || {
     echo "release.sh: gh cannot list run $id's artifacts" >&2; return 1; }
   read -r aid digest <<<"$(python3 -I - "$tmp/artifacts.json" "release-$part" <<'PY'
@@ -272,7 +280,7 @@ PY
 # here byte for byte. A mismatch stops the release before signing.
 github_check_daemon() {
   local tmp mismatch=0 a top gov
-  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
+  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"; trap - RETURN' RETURN
   local d
   cmp_against() { # cmp_against <archive file> <repo path> <archive path>
     if ! diff -r "$2" "$3" > "$tmp/diff.out" 2>&1; then
@@ -292,6 +300,17 @@ github_check_daemon() {
       *.zip) python3 -I -m zipfile -e "$out/$a" "$d" || { echo "release.sh: cannot unpack $a" >&2; mismatch=1; continue; } ;;
     esac
     [[ -d "$top" ]] || { echo "release.sh: $a does not hold one top folder" >&2; mismatch=1; continue; }
+    # Nothing beside the one top folder, and nothing in it but plain files and folders: cmp and diff
+    # follow links, so a linked bin/meshd could compare equal to the rebuilt program while the signed
+    # archive holds a link out of the folder (and install-release.sh takes a folder beside the top one).
+    if [[ "$(cd "$d" && ls -A)" != "${a%.tar.gz}" && "$(cd "$d" && ls -A)" != "${a%.zip}" ]]; then
+      echo "release.sh: $a holds more than its one top folder beside it: $(cd "$d" && ls -A | paste -sd' ' -)" >&2; mismatch=1; continue
+    fi
+    local badtypes
+    badtypes="$(find "$d" ! -type f ! -type d -print | head -5)"
+    if [[ -n "$badtypes" ]]; then
+      echo "release.sh: $a holds entries that are not plain files or folders (links?): $badtypes" >&2; mismatch=1; continue
+    fi
     # Exactly the entries release.sh packs, no more: an extra file in the archive would be signed too.
     local want_top want_bin got_top got_bin
     want_top="LICENSE README.md bin rules share web"
@@ -361,6 +380,8 @@ github_parts() {
   gh_slug="$(github_slug)" || { echo "release.sh: cannot tell which GitHub repo this is (origin must be a public https GitHub URL)" >&2; exit 1; }
   gh_full="$(git -C "$repo" rev-parse HEAD)"
   gh_temp_branch=""
+  # The temporary branch (github_choose_ref) goes when this script ends, however it ends.
+  trap 'if [[ -n "${gh_temp_branch:-}" ]]; then git -C "$repo" push -q origin ":refs/heads/$gh_temp_branch" >/dev/null 2>&1 || true; fi' EXIT
   partsarg=all
   if [[ ${#parts[@]} == 1 && "${parts[0]}" == daemon ]]; then partsarg=daemon
   elif [[ ${#parts[@]} == 2 && "${parts[0]}" == macos-arm64 && "${parts[1]}" == macos-x64 ]]; then partsarg=macos; fi
@@ -370,7 +391,8 @@ github_parts() {
     [[ "$id" == null ]] && id=""
   fi
   if [[ -z "$id" ]]; then
-    id="$(github_dispatch "$partsarg")" || exit 1
+    github_choose_ref || exit 1
+    id="$(github_dispatch "$partsarg" "$gh_ref")" || exit 1
   fi
   echo "release-build.yml run $id at $gh_full (parts: ${parts[*]}): watch it with 'gh run view $id'" >&2
   github_validate_run "$id" || { echo "release.sh: refusing every file of run $id" >&2; exit 1; }
@@ -389,7 +411,8 @@ except Exception:
     if github_classify "$pre_tmp/jobs.json" "${parts[@]}" | grep -q '^MISSING '; then
       echo "release.sh: run $id was dispatched for other parts: starting a new run for ${parts[*]}" >&2
       rm -rf "$pre_tmp"
-      id="$(github_dispatch "$partsarg")" || exit 1
+      github_choose_ref || exit 1
+      id="$(github_dispatch "$partsarg" "$gh_ref")" || exit 1
       github_validate_run "$id" || { echo "release.sh: refusing every file of run $id" >&2; exit 1; }
     else
       rm -rf "$pre_tmp"
@@ -406,6 +429,7 @@ except Exception:
   if [[ -n "$gh_temp_branch" ]]; then
     git -C "$repo" push -q origin ":refs/heads/$gh_temp_branch" >/dev/null 2>&1 || true
     echo "temporary branch $gh_temp_branch deleted" >&2
+    gh_temp_branch="" # the EXIT trap would only delete it again
   fi
   echo "GitHub release files: taken from release-build.yml run $id at $gh_full (parts: ${parts[*]})"
 }
