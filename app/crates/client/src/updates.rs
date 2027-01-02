@@ -83,11 +83,19 @@ impl Installed {
     }
 }
 
-/// The `.app` bundle this app runs from, when replacing it beside itself is possible: the bundle's folder
-/// is writable, and the app was not translocated to a read-only mount.
+/// The `.app` bundle this app runs from, when replacing it beside itself is possible: this user may write
+/// to the bundle's folder and to the bundle (access(2)'s W_OK, the real uid's answer — not the owner's
+/// write bit, which a standard user passes in a root-owned /Applications and then fails the swap at quit),
+/// and the app was not translocated to a read-only mount.
 #[cfg(target_os = "macos")]
 fn own_app_bundle() -> Option<PathBuf> {
-    use std::os::unix::fs::PermissionsExt as _;
+    #[allow(unsafe_code)]
+    fn writable(path: &Path) -> bool {
+        let Ok(c) = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()) else { return false };
+        // SAFETY: c is a NUL-terminated path that outlives the call.
+        let rc = unsafe { libc::access(c.as_ptr(), libc::W_OK) };
+        rc == 0
+    }
     let exe = std::env::current_exe().ok()?;
     if exe.to_string_lossy().contains("/AppTranslocation/") {
         return None;
@@ -99,9 +107,7 @@ fn own_app_bundle() -> Option<PathBuf> {
         }
         dir = dir.parent()?;
     };
-    let parent = bundle.parent()?;
-    let writable = std::fs::metadata(parent).is_ok_and(|m| m.permissions().mode() & 0o200 != 0);
-    writable.then_some(bundle)
+    (writable(bundle.parent()?) && writable(&bundle)).then_some(bundle)
 }
 
 /// The AppImage this app runs from. A program started from another AppImage has that one's variables: this one must run
@@ -326,47 +332,42 @@ impl Updates {
 }
 
 /// Replaces the running `.app` with the one inside a downloaded `.dmg`, as the app quits: mount it
-/// read-only, `ditto` the new bundle beside the old, and swap the folders by rename (each rename is whole
-/// or not at all; the old bundle goes back if the new one will not land).
+/// read-only in a private temp folder (never beside the app in Applications, and removed afterwards on
+/// every path), `ditto` the new bundle beside the old, and swap the folders by rename (each rename is
+/// whole or not at all; the old bundle goes back if the new one will not land).
 #[cfg(target_os = "macos")]
 fn install_app_bundle(dmg: &Path, bundle: &Path) -> std::io::Result<()> {
     use std::process::Command;
-    let mount = bundle.with_extension("mount");
+    let mount = std::env::temp_dir().join(format!("agent-mesh-update-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&mount);
-    std::fs::create_dir_all(&mount)?;
-    let mounted = Command::new("/usr/bin/hdiutil").args(["attach", "-nobrowse", "-readonly", "-noverify", "-mountpoint"]).arg(&mount).arg(dmg).status().is_ok_and(|s| s.success());
-    let detach = |mount: &Path| {
-        let _ = Command::new("/usr/bin/hdiutil").arg("detach").arg(mount).status();
-    };
+    let result = swap_app_bundle(dmg, bundle, &mount);
+    let _ = Command::new("/usr/bin/hdiutil").arg("detach").arg(&mount).status();
+    let _ = std::fs::remove_dir_all(&mount);
+    result
+}
+
+#[cfg(target_os = "macos")]
+fn swap_app_bundle(dmg: &Path, bundle: &Path, mount: &Path) -> std::io::Result<()> {
+    use std::process::Command;
+    std::fs::create_dir_all(mount)?;
+    let mounted = Command::new("/usr/bin/hdiutil").args(["attach", "-nobrowse", "-readonly", "-noverify", "-mountpoint"]).arg(mount).arg(dmg).status().is_ok_and(|s| s.success());
     if !mounted {
-        detach(&mount);
         return Err(std::io::Error::other(t!("the update image could not be opened")));
     }
-    let found = std::fs::read_dir(&mount).map(|rd| rd.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "app")));
-    let new_app = match found {
-        Ok(Some(app)) => app,
-        Ok(None) => {
-            detach(&mount);
-            return Err(std::io::Error::other(t!("the update image holds no app")));
-        }
-        Err(e) => {
-            detach(&mount);
-            return Err(e);
-        }
-    };
+    let new_app =
+        std::fs::read_dir(mount)?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "app")).ok_or_else(|| std::io::Error::other(t!("the update image holds no app")))?;
     let staged = bundle.with_extension("new.app");
     let _ = std::fs::remove_dir_all(&staged);
     if !Command::new("/usr/bin/ditto").arg(&new_app).arg(&staged).status().is_ok_and(|s| s.success()) {
         let _ = std::fs::remove_dir_all(&staged);
-        detach(&mount);
         return Err(std::io::Error::other(t!("the update could not be copied into place")));
     }
-    detach(&mount);
     let old = bundle.with_extension("old.app");
     let _ = std::fs::remove_dir_all(&old);
     std::fs::rename(bundle, &old)?;
     if let Err(e) = std::fs::rename(&staged, bundle) {
         let _ = std::fs::rename(&old, bundle);
+        let _ = std::fs::remove_dir_all(&staged);
         return Err(e);
     }
     let _ = std::fs::remove_dir_all(&old);

@@ -232,7 +232,7 @@ export function Page() {
                     Intel
                   </a>
                 </div>
-                <p className={WAY_NOTE}>{t("Not notarized yet: on first open, choose Open Anyway in System Settings → Privacy & Security. Tested on GitHub's hosted Macs, not a personal one: please report problems.")}</p>
+                <p className={WAY_NOTE}>{t("Not notarized by Apple: on first open, choose Open Anyway in System Settings → Privacy & Security. Tested on GitHub's hosted Macs, not a personal one: please report problems.")}</p>
               </Way>
               <Way title={t("macOS, WSL or a server")}>
                 {/* The prompt as a message you send: the same block as docs/install.md. */}
