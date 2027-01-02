@@ -26,20 +26,16 @@ cp "$program" "$app/Contents/MacOS/agent-mesh-app"
 chmod 755 "$app/Contents/MacOS/agent-mesh-app"
 sed "s/@VERSION@/$version/g" "$here/Info.plist.in" > "$app/Contents/Info.plist"
 
-iconset="$work/agent.iconset"; mkdir -p "$iconset"
-if command -v rsvg-convert >/dev/null; then
-  for spec in "16 icon_16x16" "32 icon_16x16@2x" "32 icon_32x32" "64 icon_32x32@2x" \
-              "128 icon_128x128" "256 icon_128x128@2x" "256 icon_256x256" "512 icon_256x256@2x" \
-              "512 icon_512x512" "1024 icon_512x512@2x"; do
-    set -- $spec
-    rsvg-convert -w "$1" -h "$1" "$here/../linux/agent-mesh-desktop.svg" -o "$iconset/$2.png"
-  done
+# The committed .icns (makeicon.py regenerates it from agent-mesh-desktop.svg): no icon tooling and no
+# network fetch in a release build, so nothing unpinned runs between the compiler and codesign.
+if [[ -f "$here/agent-mesh.icns" ]]; then
+  cp "$here/agent-mesh.icns" "$app/Contents/Resources/agent-mesh.icns"
 else
-  # Pillow into a temp folder, never the system python (PEP 668 refuses --user installs on recent Macs).
+  iconset="$work/agent.iconset"; mkdir -p "$iconset"
   python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --target "$work/pylib" pillow
   PYTHONPATH="$work/pylib${PYTHONPATH:+:$PYTHONPATH}" python3 "$here/makeicon.py" "$iconset"
+  iconutil -c icns "$iconset" -o "$app/Contents/Resources/agent-mesh.icns"
 fi
-iconutil -c icns "$iconset" -o "$app/Contents/Resources/agent-mesh.icns"
 
 codesign --force --deep --sign - --identifier dev.agentmesh.desktop "$app"
 codesign --verify --deep --strict "$app"

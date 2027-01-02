@@ -51,13 +51,14 @@ jobs:
           tar -xf zig.tar.xz
           echo "$RUNNER_TEMP/zig-${{ matrix.zig_arch }}-macos-0.15.2" >> "$GITHUB_PATH"
           echo "PATH=$HOME/.cargo/bin:$PATH" >> "$GITHUB_ENV"
-      # Cargo's registry and target dir, kept between runs per arch: the dependency build is most of the time
-      # (about 15 minutes cold), and everything cached is recompiled or relinked from this commit's sources.
+      # Cargo's downloaded sources only (registry and git checkouts), kept between runs per arch: cargo
+      # verifies them against Cargo.lock's checksums. app/target is deliberately not cached: a restored
+      # target dir would let cargo reuse another run's compiled dependencies by fingerprint instead of
+      # compiling this commit's, and the signed binary must be built from this commit's sources.
       - id: cargo-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            app/target
             ~/.cargo/registry
             ~/.cargo/git
           key: macos-release-${{ matrix.os }}-${{ hashFiles('app/Cargo.lock') }}
@@ -74,12 +75,11 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            app/target
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
-      # No librsvg step: Homebrew no longer bottles it for Intel (it compiles from source for over an hour
-      # there). package.sh draws the icon with Pillow into a temp folder on both architectures.
+      # No icon tooling step: the .icns is committed (package.sh copies it), so nothing is fetched or
+      # installed between the compiler and codesign on either architecture.
       - name: Pack the .dmg (ad-hoc signed)
         run: |
           version=$(cat release/VERSION)

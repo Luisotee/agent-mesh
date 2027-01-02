@@ -189,13 +189,8 @@ fn main() {
         let error = std::process::Command::new(&program).args(std::env::args_os().skip(1)).env_remove("APPIMAGE").env_remove("APPDIR").exec();
         eprintln!("agent-mesh: couldn't start again after updating: {error}");
     }
-    // The new bundle is in place and this process has ended: open it again.
-    #[cfg(target_os = "macos")]
-    if let Some(bundle) = after.restart_program()
-        && let Err(e) = std::process::Command::new("/usr/bin/open").args(["-n", "--"]).arg(&bundle).spawn()
-    {
-        eprintln!("agent-mesh: couldn't start again after updating: {e}");
-    }
+    // macOS never reaches here after an update: terminate: exits inside run(), so the reopen helper is
+    // spawned from the quit handler instead (run_app, above).
 }
 
 fn run_app(client: Client, events: agent_mesh_client::Events, link: Option<PairingLink>, cx: &mut gpui_kit::App) {
@@ -211,6 +206,20 @@ fn run_app(client: Client, events: agent_mesh_client::Events, link: Option<Pairi
     let quit = client.clone();
     cx.on_app_quit(move |_| {
         quit.quit();
+        // macOS quits by [NSApp terminate:], which exits the process inside GPUI's run loop: nothing after
+        // run() executes (Linux restarts there instead). So the reopen is arranged here, in the last act:
+        // a detached helper waits for this pid to end, then opens the new bundle.
+        #[cfg(target_os = "macos")]
+        if let Some(bundle) = quit.restart_program() {
+            let pid = std::process::id().to_string();
+            let _ = std::process::Command::new("/bin/sh")
+                .args(["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open -n -- \"$2\"", "sh", &pid]) // lang:ok: a helper's shell script, never shown
+                .arg(&bundle)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
+        }
         async {}
     })
     .detach();
@@ -246,10 +255,12 @@ mod macmenu {
                 MenuItem::action(t!("Quit agent-mesh"), QuitApp),
             ]),
             Menu::new(t!("Edit")).items([
-                MenuItem::os_action(t!("Cut"), NoAction, OsAction::Cut),
-                MenuItem::os_action(t!("Copy"), NoAction, OsAction::Copy),
-                MenuItem::os_action(t!("Paste"), NoAction, OsAction::Paste),
-                MenuItem::os_action(t!("Select All"), NoAction, OsAction::SelectAll),
+                // The kit input's own actions, not NoAction: the macOS platform sends cut:/copy:/… to its
+                // delegate, which dispatches the item's stored action to the focused input.
+                MenuItem::os_action(t!("Cut"), gpui_kit::component::input::Cut, OsAction::Cut),
+                MenuItem::os_action(t!("Copy"), gpui_kit::component::input::Copy, OsAction::Copy),
+                MenuItem::os_action(t!("Paste"), gpui_kit::component::input::Paste, OsAction::Paste),
+                MenuItem::os_action(t!("Select All"), gpui_kit::component::input::SelectAll, OsAction::SelectAll),
             ]),
             Menu::new(t!("Window")).items([
                 MenuItem::action(t!("Minimize"), MinimizeWindow),

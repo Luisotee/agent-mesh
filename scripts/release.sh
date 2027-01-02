@@ -450,9 +450,11 @@ macos_dmgs() {
     [[ -n "$(git -C "$repo" branch -r --contains "$full" 2>/dev/null)" ]] \
       || { echo "release.sh: $full is on no remote branch: push it first, so macos-release.yml can be started for it" >&2; exit 1; }
     echo "starting macos-release.yml for $full on $branch..."
+    before_ids="$(gh_repo run list --workflow macos-release.yml --commit "$full" --json databaseId --jq '.[].databaseId' 2>/dev/null || true)"
     gh_repo workflow run macos-release.yml --ref "$branch" || { echo "release.sh: gh could not start macos-release.yml (is it on that branch, and are you signed in?): see docs/releases.md, \"The macOS app\"" >&2; exit 1; }
     for _ in 1 2 3 4 5 6 7 8 9 10; do
-      id="$(gh_repo run list --workflow macos-release.yml --commit "$full" --json databaseId,status --jq '.[0].databaseId' 2>/dev/null || true)"
+      # The run just started, not an older failed or cancelled one at this commit: ids known before dispatch don't count.
+      id="$(gh_repo run list --workflow macos-release.yml --commit "$full" --json databaseId --jq '.[].databaseId' 2>/dev/null | grep -vxF -f <(printf '%s\n' "$before_ids") | head -n 1 || true)"
       [[ -n "$id" && "$id" != null ]] && break
       sleep 6
     done
