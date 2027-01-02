@@ -484,6 +484,11 @@ func (d *Daemon) readClaudeCachedFallback(claudeJSON string) *hook.ClaudeUsageSn
 	}
 }
 
+// On macOS Claude Code keeps its OAuth token in the Keychain (`Claude Code-credentials`), not in
+// .credentials.json, so this file read finds nothing there and the cached/statusline readings below are
+// what quota comes from. The Keychain is deliberately never read: `security find-generic-password` can
+// open an approval prompt on the user's screen for a reader Claude Code did not allow, and no silent
+// read could be shown on a hosted Mac without a signed-in Claude Code.
 func fetchClaudeOAuthUsage(ctx context.Context, credsPath string, now time.Time) (*hook.ClaudeUsageSnapshot, error) {
 	if credsPath == "" {
 		return nil, nil

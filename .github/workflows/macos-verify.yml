@@ -1,0 +1,360 @@
+# A real run of the daemon, the installer and the CLIs on hosted macOS runners (arm64 and Intel), by hand only
+# (workflow_dispatch): never on a pull request or a push, and no secrets ever (public runners, public logs). What
+# this cannot prove (a logged-in paid CLI, Chrome pairing, daemon self-update) goes to
+# docs/macos-real-mac-checklist.md. Every part records passed/FAILED/not tried in a summary at the end; a FAILED
+# part fails the job there, so no step can go green whatever happened.
+name: macos-verify
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: macos (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache: false
+      - name: Put the CLI folders on PATH for later steps
+        run: |
+          echo "RESULTS=$RUNNER_TEMP/macos-results.txt" >> "$GITHUB_ENV"
+          : > "$RUNNER_TEMP/macos-results.txt"
+          for d in "$HOME/.local/bin" "$HOME/.opencode/bin" "$HOME/.grok/bin" "$HOME/.npm-global/bin" "$HOME/.bun/bin" "$HOME/bin" /opt/homebrew/bin /usr/local/bin; do
+            mkdir -p "$d" 2>/dev/null || true; echo "$d" >> "$GITHUB_PATH"
+          done
+      - name: Install OpenCode (no account needed for its free models)
+        run: |
+          if curl -fsSL https://opencode.ai/install | bash; then echo "install opencode: passed" >> "$RESULTS"; else echo "install opencode: FAILED" >> "$RESULTS"; fi
+      - name: Install Claude Code (binary only; no login on the runner)
+        run: |
+          if curl -fsSL https://claude.ai/install.sh | bash; then echo "install claude: passed" >> "$RESULTS"; else echo "install claude: FAILED" >> "$RESULTS"; fi
+      - name: Install Antigravity (binary only; never run logged-out agy further than --version under timeout)
+        run: |
+          if curl -fsSL https://antigravity.google/cli/install.sh | bash; then echo "install agy: passed" >> "$RESULTS"; else echo "install agy: FAILED" >> "$RESULTS"; fi
+      - name: Install Codex (binary only)
+        run: |
+          if npm install -g @openai/codex; then echo "install codex: passed" >> "$RESULTS"; else echo "install codex: FAILED" >> "$RESULTS"; fi
+      - name: Install Grok Build (binary only)
+        run: |
+          if curl -fsSL https://x.ai/cli/install.sh | bash; then echo "install grok: passed" >> "$RESULTS"; else echo "install grok: FAILED" >> "$RESULTS"; fi
+      - name: Install Copilot (binary only)
+        run: |
+          if npm install -g @github/copilot; then echo "install copilot: passed" >> "$RESULTS"; else echo "install copilot: FAILED" >> "$RESULTS"; fi
+      - name: Which CLIs are here, and whether each answers --version
+        run: |
+          # macOS has no GNU timeout: perl's alarm is the portable one.
+          tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          for c in claude agy opencode codex grok copilot; do
+            if command -v "$c" >/dev/null; then
+              echo "$c: $(command -v "$c")"
+              if tmo 20 "$c" --version >"$RUNNER_TEMP/$c-version.txt" 2>&1; then
+                head -n 2 "$RUNNER_TEMP/$c-version.txt"; echo "version $c: passed" >> "$RESULTS"
+              else
+                cat "$RUNNER_TEMP/$c-version.txt"; echo "version $c: FAILED" >> "$RESULTS"
+              fi
+            else echo "$c: NOT INSTALLED"; echo "version $c: not installed" >> "$RESULTS"; fi
+          done
+          echo "opencode models (free ones first if any):"
+          if tmo 60 opencode models >"$RUNNER_TEMP/opencode-models.txt" 2>&1; then head -n 30 "$RUNNER_TEMP/opencode-models.txt"; else echo "opencode models: FAILED" >> "$RESULTS"; cat "$RUNNER_TEMP/opencode-models.txt"; fi
+      - name: Install with /bin/bash 3.2 (what a Mac ships)
+        run: |
+          /bin/bash --version | head -n 1
+          /bin/bash ./install.sh
+          echo "install.sh under bash 3.2: passed" >> "$RESULTS"
+      - name: launchd_render escaping under bash 3.2 and a modern bash (5.2 changed & in replacements)
+        run: |
+          sed -n '/patsub_replacement/p;/^xml_escape()/,/^}/p;/^launchd_render()/,/^}/p' install.sh > "$RUNNER_TEMP/install-fns.sh"
+          cat "$RUNNER_TEMP/install-fns.sh"
+          if [ "$(uname -m)" = arm64 ] && [ ! -x /opt/homebrew/bin/bash ]; then
+            echo "no modern bash on this runner yet: brew install bash (for the 5.x half of this test)"
+            brew install bash || echo "note: brew install bash failed; only /bin/bash is tested here"
+          fi
+          # Intel: Homebrew no longer bottles bash (it builds from source for ~12 min); the 5.x half is
+          # covered on the arm64 runner and on Linux bash 5.3, so Intel tests /bin/bash 3.2 only.
+          for b in /bin/bash /opt/homebrew/bin/bash /usr/local/bin/bash; do
+            [ -x "$b" ] || continue
+            echo "testing with $b:"; "$b" --version | head -n 1
+            # shellcheck disable=SC2016
+            HOME='/tmp/a&b<c>' "$b" -c '
+              source "$1"
+              service_path() { printf "%s" "/x&y:<z>"; }
+              launchd_render daemon/packaging/launchd/dev.agentmesh.meshd.plist "$2"
+            ' _ "$RUNNER_TEMP/install-fns.sh" "$RUNNER_TEMP/rendered.plist" || exit 1
+            echo "--- rendered (first 40 lines) ---"; head -n 40 "$RUNNER_TEMP/rendered.plist"
+            grep -F '/tmp/a&amp;b&lt;c&gt;/.local/lib/agent-mesh/current/bin/meshd' "$RUNNER_TEMP/rendered.plist" || exit 1
+            grep -F '<string>/x&amp;y:&lt;z&gt;</string>' "$RUNNER_TEMP/rendered.plist" || exit 1
+            if grep -F '/tmp/a&b<c>' "$RUNNER_TEMP/rendered.plist"; then echo "unescaped HOME leaked into the plist"; exit 1; fi
+            plutil -lint "$RUNNER_TEMP/rendered.plist"
+          done
+          echo "launchd_render escaping: passed (every bash present)" >> "$RESULTS"
+      - name: The LaunchAgent plists are valid and meshd is loaded
+        run: |
+          for p in "$HOME"/Library/LaunchAgents/dev.agentmesh.*.plist; do echo "$p"; plutil -lint "$p"; done
+          if launchctl print "gui/$(id -u)/dev.agentmesh.meshd" >"$RUNNER_TEMP/launchctl-print.txt" 2>&1; then
+            head -n 20 "$RUNNER_TEMP/launchctl-print.txt"; echo "launchagent loaded: passed" >> "$RESULTS"
+          else
+            cat "$RUNNER_TEMP/launchctl-print.txt"; echo "launchagent loaded: FAILED" >> "$RESULTS"
+          fi
+      - name: mesh answers (starting meshd directly if launchd could not)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          mesh version || true
+          if ! mesh hello >/dev/null 2>&1; then
+            echo "starting meshd directly (no usable gui session)"
+            nohup "$HOME/.local/lib/agent-mesh/current/bin/meshd" \
+              --state "$HOME/.local/state/agent-mesh-daemon" \
+              --policy-file "$HOME/.config/agent-mesh.json" >"$HOME/meshd-direct.log" 2>&1 &
+            echo $! >"$HOME/meshd-direct.pid"
+          fi
+          for _ in $(seq 1 15); do if mesh hello >/dev/null 2>&1; then break; else sleep 2; fi; done
+          mesh hello
+          mesh agents || true
+      - name: Claude Code session record, if one was made without a login
+        run: |
+          ls -la "$HOME/.claude/sessions" 2>/dev/null || echo "no ~/.claude/sessions"
+          for f in "$HOME"/.claude/sessions/*.json; do [ -e "$f" ] || continue; echo "$f"; grep -o '"procStart"[^,]*' "$f" || true; done
+          echo "Keychain item presence (existence only, value never read):"
+          security find-generic-password -s "Claude Code-credentials" >/dev/null 2>&1 && echo "present" || echo "absent (quota then comes from ~/.claude.json cache and mesh statusline, never a Keychain read)"
+      - name: A bare free-model run answers at all (before any mesh step)
+        run: |
+          export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
+          command -v opencode || { echo "opencode models (bare run): FAILED (no opencode)"; echo "bare opencode run: FAILED" >> "$RESULTS"; exit 0; }
+          tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          tmo 60 opencode models >"$HOME/opencode-models.txt" 2>&1 || true
+          chosen=""
+          for m in crux-alpha-free deepseek-v4.1-flash-free big-pickle muse-ember-1.1-free; do
+            grep -qx "opencode/$m" "$HOME/opencode-models.txt" || continue
+            echo "trying opencode/$m:"
+            if tmo 90 opencode run --model "opencode/$m" "Reply with exactly: pong" >"$RUNNER_TEMP/bare-$m.txt" 2>&1 && grep -qi pong "$RUNNER_TEMP/bare-$m.txt"; then
+              chosen="opencode/$m"; break
+            fi
+            head -n 20 "$RUNNER_TEMP/bare-$m.txt" || true
+          done
+          if [ -n "$chosen" ]; then
+            echo "$chosen" > "$HOME/free-model.txt"
+            echo "bare opencode run ($chosen): passed" >> "$RESULTS"
+          else
+            echo "bare opencode run: FAILED (no listed free model answered in 90s each)" >> "$RESULTS"
+          fi
+      - name: A delegated OpenCode run on a free model, in a throwaway repo
+        run: |
+          export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
+          command -v opencode || { echo "opencode missing: delegated run skipped (recorded above)"; exit 0; }
+          mkdir -p "$HOME/work/smoke" && cd "$HOME/work/smoke"
+          git init -q -b main; git config user.email runner@example.invalid; git config user.name runner
+          printf 'smoke\n' > SMOKE.txt; git add .; git commit -qm init
+          tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          tmo 60 opencode models >"$HOME/opencode-models.txt" 2>&1 || true
+          head -n 30 "$HOME/opencode-models.txt"
+          free_model=$([ -f "$HOME/free-model.txt" ] && cat "$HOME/free-model.txt" || true)
+          [ -n "$free_model" ] || free_model=$(grep -i free "$HOME/opencode-models.txt" | head -n 1 || true)
+          free_model="${free_model%% *}"
+          [ -n "$free_model" ] || free_model=$(head -n 1 "$HOME/opencode-models.txt" | awk '{print $1}')
+          echo "model: $free_model"
+          [ -n "$free_model" ] || { echo "no opencode model listed"; exit 1; }
+          mesh start-run --title "macos smoke" >"$HOME/start-run.json"; echo "start-run:"; cat "$HOME/start-run.json"
+          run_id=$(python3 -c '
+          import json,sys
+          def find(o):
+              if isinstance(o,dict):
+                  for k in ("runId","run_id","id"):
+                      if k in o and isinstance(o[k],str) and o[k]: return o[k]
+                  for v in o.values():
+                      r=find(v)
+                      if r: return r
+              if isinstance(o,list):
+                  for v in o:
+                      r=find(v)
+                      if r: return r
+              return ""
+          print(find(json.load(open(sys.argv[1]))))' "$HOME/start-run.json")
+          echo "run: $run_id"
+          [ -n "$run_id" ] || { echo "start-run gave no run id"; exit 1; }
+          # A device-spawned worker has no parent agent, so `mesh send parent` is refused for it (seen on the
+          # runners): the worker must be spawned by a lead in this run, as in real use. Start a plain lead,
+          # task it with the exact spawn command, and poll for the worker's commit plus its done to that lead.
+          # Two attempts: a free model can error out at the start (one did on macos-15).
+          mesh spawn --format json --run-id "$run_id" --repo "$HOME/work/smoke" --kind opencode --model "$free_model" \
+            --direct --role root --slug lead --why "hosted macOS verification lead" \
+            --task "You are only a dispatcher for a check on this Mac. Run exactly this shell command, verbatim, before anything else. Do not edit SMOKE.txt yourself; do not add flags or change any word: mesh spawn --direct --repo $HOME/work/smoke --kind opencode --model $free_model --slug smoke --why 'hosted macOS verification worker' --task 'Append the line smoke-ok to SMOKE.txt in this worktree, commit it, then report done to your parent with mesh send parent --type done mentioning smoke-ok and the commit hash.' Then send your parent an info saying the worker is spawned, and end your turn." >"$HOME/delegated-lead.json"; cat "$HOME/delegated-lead.json"
+          lead=$(python3 -c '
+          import json,sys
+          d=json.load(open(sys.argv[1]))
+          def walk(o):
+              if isinstance(o,dict):
+                  if "name" in o and "kind" in o: yield o
+                  for v in o.values(): yield from walk(v)
+              if isinstance(o,list):
+                  for v in o: yield from walk(v)
+          for a in walk(d): print(a["name"]); break' "$HOME/delegated-lead.json")
+          echo "lead: $lead"
+          [ -n "$lead" ] || { echo "no lead agent spawned"; exit 1; }
+          committed=0; reported=0; wbranch=""; worker=""
+          for attempt in 1 2; do
+            slug=smoke; [ "$attempt" = 2 ] && slug=smoke-b
+            if [ "$attempt" = 2 ]; then mesh send "$lead" --type task --body "Run exactly this shell command, verbatim, before anything else. Do not edit SMOKE.txt yourself; do not add flags or change any word: mesh spawn --direct --repo $HOME/work/smoke --kind opencode --model $free_model --slug $slug --why 'hosted macOS verification worker' --task 'Append the line smoke-ok to SMOKE.txt in this worktree, commit it, then report done to your parent with mesh send parent --type done mentioning smoke-ok and the commit hash.' Then wait for that worker's done report and stop."; fi
+            idle_polls=0; last_act=""
+            for _ in $(seq 1 24); do
+              mesh agents >"$HOME/delegated-agents.json" 2>/dev/null || true
+              act=$(python3 -c '
+          import json,sys
+          try: d=json.load(open(sys.argv[1]))
+          except Exception: sys.exit(0)
+          def walk(o):
+              if isinstance(o,dict):
+                  if "name" in o and "kind" in o: yield o
+                  for v in o.values(): yield from walk(v)
+              if isinstance(o,list):
+                  for v in o: yield from walk(v)
+          for a in walk(d):
+              if a.get("name") == sys.argv[2]: print(a.get("lastActivity",""), a.get("state","")); break' "$HOME/delegated-agents.json" "$lead")
+              if [ -n "$act" ] && [ "$act" = "$last_act" ] && [ -z "$worker" ]; then idle_polls=$((idle_polls + 1)); else idle_polls=0; fi
+              last_act="$act"
+              if [ "$idle_polls" -ge 6 ]; then echo "lead $lead shows no activity ($act) and no worker appeared: stopping this attempt early"; break; fi
+              worker=$(python3 -c '
+          import json,sys
+          try: d=json.load(open(sys.argv[1]))
+          except Exception: sys.exit(0)
+          def walk(o):
+              if isinstance(o,dict):
+                  if "name" in o and "kind" in o: yield o
+                  for v in o.values(): yield from walk(v)
+              if isinstance(o,list):
+                  for v in o: yield from walk(v)
+          names=[a["name"] for a in walk(d) if a.get("name","").startswith("smoke-") and a.get("name") != sys.argv[2]]
+          print(names[-1] if names else "")' "$HOME/delegated-agents.json" "$lead")
+              wstate=$(python3 -c '
+          import json,sys
+          try: d=json.load(open(sys.argv[1]))
+          except Exception: sys.exit(0)
+          def walk(o):
+              if isinstance(o,dict):
+                  if "name" in o and "kind" in o: yield o
+                  for v in o.values(): yield from walk(v)
+              if isinstance(o,list):
+                  for v in o: yield from walk(v)
+          for a in walk(d):
+              if a.get("name") == sys.argv[2]: print(a.get("state","")); break' "$HOME/delegated-agents.json" "$worker")
+              for b in $(git -C "$HOME/work/smoke" branch --format='%(refname:short)' | grep -v '^main$'); do
+                body=$(git -C "$HOME/work/smoke" show "$b:SMOKE.txt" 2>/dev/null || true)
+                case "$body" in *smoke-ok*) committed=1; wbranch="$b" ;; esac
+              done
+              mesh messages --run-id "$run_id" >"$HOME/delegated-messages.json" 2>/dev/null || true
+              if python3 -c '
+          import json,sys
+          def walk(o):
+              if isinstance(o,dict):
+                  yield o
+                  for v in o.values(): yield from walk(v)
+              if isinstance(o,list):
+                  for v in o: yield from walk(v)
+          try: d=json.load(open(sys.argv[1]))
+          except Exception: sys.exit(1)
+          for m in walk(d):
+              frm=(m.get("from") or {}).get("name","")
+              if m.get("type")=="MESSAGE_TYPE_DONE" and frm.startswith("smoke-") and "smoke" in str(m.get("body","")).lower():
+                  print("found done from", frm, "to", m.get("toName"), ":", str(m.get("body",""))[:300]); sys.exit(0)
+          sys.exit(1)' "$HOME/delegated-messages.json" >"$HOME/delegated-done.txt" 2>/dev/null; then reported=1; fi
+              if [ "$committed" = 1 ] && [ "$reported" = 1 ]; then break; fi
+              if [ -n "$worker" ] && [ "$wstate" = "AGENT_STATE_ERROR" ] && [ "$committed" = 0 ]; then
+                echo "worker $worker is in ERROR before any commit: next attempt"; break
+              fi
+              sleep 15
+            done
+            if [ "$committed" = 1 ] && [ "$reported" = 1 ]; then break; fi
+            echo "attempt $attempt not proved (committed=$committed reported=$reported worker=$worker)"
+          done
+          echo "== proof =="
+          echo "lead: $lead worker: $worker branch: $wbranch"
+          [ -n "$wbranch" ] && git -C "$HOME/work/smoke" log --oneline "main..$wbranch" && git -C "$HOME/work/smoke" show "$wbranch:SMOKE.txt"
+          cat "$HOME/delegated-done.txt" 2>/dev/null || true
+          [ -n "$worker" ] && mesh agent "$worker" >"$HOME/delegated-agent.txt" 2>&1 || true; grep -E '"name"|"state"|"lastActivity"' "$HOME/delegated-agent.txt" 2>/dev/null || true
+          if [ "$committed" = 1 ] && [ "$reported" = 1 ]; then
+            echo "delegated opencode run (commit on worker branch + its done reached its parent): passed" >> "$RESULTS"
+          else
+            echo "delegated opencode run (commit on worker branch + its done reached its parent): FAILED" >> "$RESULTS"
+            [ -n "$worker" ] && mesh transcript "$worker" >"$HOME/delegated-transcript.txt" 2>&1 || true
+            mesh transcript "$lead" >"$HOME/delegated-lead-transcript.txt" 2>&1 || true
+            echo "--- lead transcript (tail) ---"; tail -n 40 "$HOME/delegated-lead-transcript.txt" 2>/dev/null || true
+            echo "--- worker transcript (tail) ---"; tail -n 60 "$HOME/delegated-transcript.txt" 2>/dev/null || true
+            echo "--- run messages (tail) ---"; tail -n 40 "$HOME/delegated-messages.json" || true
+            exit 1
+          fi
+      - name: browse drives a real page in its dedicated headless Firefox (no extension pairing)
+        if: always()
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          npx -y @opencode/browse install --agent none 2>&1 | tail -n 20
+          command -v browse || { echo "browse: FAILED (not installed)"; echo "browse drives example.com: FAILED" >> "$RESULTS"; exit 1; }
+          browse --help 2>&1 | head -n 40 || true
+          browse firefox --help 2>&1 | head -n 60 || true
+          tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          tmo 120 browse firefox --dedicated --headless 2>&1 | tail -n 20
+          browse status 2>&1 | tail -n 20 || true
+          tmo 90 browse navigate https://example.com | tee "$HOME/browse-nav.txt"
+          tab=$(sed -n 's/.*"tab"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$HOME/browse-nav.txt" | head -n 1)
+          echo "tab: $tab"
+          tmo 90 browse snapshot --tab "$tab" >"$HOME/browse-snapshot.txt" 2>&1 || tmo 90 browse snapshot >"$HOME/browse-snapshot.txt" 2>&1
+          head -n 60 "$HOME/browse-snapshot.txt"
+          grep -qi example "$HOME/browse-snapshot.txt" || { echo "snapshot does not show example.com"; echo "browse drives example.com: FAILED" >> "$RESULTS"; exit 1; }
+          echo "browse drives example.com: passed" >> "$RESULTS"
+      - name: Daemon self-update on macOS
+        if: always()
+        run: |
+          # A checkout install is a -dev build, which never self-updates, and a real update needs a signed
+          # release archive (the signature is checked against the built-in key): not tried here, by design.
+          echo "daemon self-update (apply_darwin): not tried (dev build; needs a signed release)" >> "$RESULTS"
+      - name: Uninstall removes what the install put in the runner HOME
+        if: always()
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          [ -f "$HOME/meshd-direct.pid" ] && kill "$(cat "$HOME/meshd-direct.pid")" 2>/dev/null || true
+          /bin/bash ./install.sh --uninstall
+          test ! -e "$HOME/.local/lib/agent-mesh/current" && echo "current link gone"
+          ls "$HOME/Library/LaunchAgents"/dev.agentmesh.*.plist 2>/dev/null && exit 1 || echo "LaunchAgent plists gone"
+          echo "uninstall: passed" >> "$RESULTS"
+      - name: Summary — fail the job if anything that should work did not
+        if: always()
+        run: |
+          echo "===== macOS verification summary (${{ matrix.os }}) ====="
+          cat "$RESULTS" || true
+          echo "not tried (hosted runner limits): signed-in CLIs, mesh adopt, Chrome extension pairing, daemon self-update"
+          # Copilot's x64 binary crashes in dyld on the Intel runner (unsupported thread-local): reported in
+          # the table, not a job failure - it is the may-lag CLI, and arm64 answers fine.
+          if grep FAILED "$RESULTS" | grep -v "version copilot:"; then echo "summary: FAILED items above"; exit 1; fi
+          grep "version copilot:" "$RESULTS" || true
+          for need in "install opencode" "version claude" "version agy" "version opencode" "version codex" "version grok" "launchd_render escaping" "launchagent loaded" "delegated opencode run" "browse drives example.com" "uninstall"; do
+            grep -q "$need.*passed" "$RESULTS" || { echo "summary: missing a passed line for: $need"; exit 1; }
+          done
+          echo "summary: all required parts passed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos-verify-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/meshd.log
+            /Users/runner/Library/Logs/agent-mesh/meshd.log
+            /Users/runner/meshd-direct.log
+            /Users/runner/delegated-messages.json
+            /Users/runner/delegated-transcript.txt
+            /Users/runner/delegated-agent.txt
+            /Users/runner/browse-snapshot.txt
+          if-no-files-found: ignore
+          retention-days: 7
