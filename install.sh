@@ -34,7 +34,7 @@ SYSTEMD_DEFAULT_PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/b
 # Append the usual CLI folders: the units and the skills links then find claude, agy or opencode, and nothing moves ahead
 # of what the caller's PATH already resolves.
 mkdir -p "$BIN_DIR"  # before the units' PATH is written: the CLIs' own installers put their programs there
-for _d in "$BIN_DIR" /usr/local/bin /opt/homebrew/bin; do
+for _d in "$BIN_DIR" /usr/local/bin /opt/homebrew/bin "$HOME/.opencode/bin" "$HOME/.grok/bin" "$HOME/.npm-global/bin" "$HOME/.bun/bin" "$HOME/bin"; do
   [[ -d "$_d" && ":$PATH:" != *":$_d:"* ]] && PATH="$PATH:$_d"
 done
 unset _d
@@ -64,10 +64,18 @@ use_systemctl() {
   [[ "$(head -c 2 "$sc" 2>/dev/null)" == "#!" ]]
 }
 
+canon() { # canon <path>: the path with symlinks resolved where the path exists (BSD realpath has no -m, and macOS has no getent)
+  realpath "$1" 2>/dev/null || echo "$1"
+}
+
 own_home() { # whether HOME is the user's home, or the system can't say
-  local real_home
-  real_home=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)
-  [[ -z "$real_home" ]] || [[ "$(realpath -m "$HOME" 2>/dev/null || echo "$HOME")" == "$(realpath -m "$real_home" 2>/dev/null || echo "$real_home")" ]]
+  local real_home=""
+  if has getent; then
+    real_home=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)
+  elif [[ "$MACOS" == 1 ]] && has dscl; then
+    real_home=$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | awk '{print $2}')
+  fi
+  [[ -z "$real_home" ]] || [[ "$(canon "$HOME")" == "$(canon "$real_home")" ]]
 }
 
 # start_detached: meshd by itself, on a Linux with no systemd running (a container, WSL without it). The terminal host
@@ -85,7 +93,7 @@ start_detached() {
   pid=$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$state/meshd.json" 2>/dev/null | head -n 1) || pid="" # none ran here yet
   if [[ -n "$pid" ]]; then
     exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || exe="" # it has ended
-    if [[ "${exe% (deleted)}" == "$(realpath -m "$DAEMON_LIB")"/releases/*/bin/meshd ]]; then
+    if [[ "${exe% (deleted)}" == "$(canon "$DAEMON_LIB")"/releases/*/bin/meshd ]]; then
       kill "$pid" 2>/dev/null || true
       for _ in $(seq 50); do [[ -d "/proc/$pid" ]] || break; sleep 0.2; done
     fi
@@ -385,14 +393,22 @@ systemd_install() { # systemd_install <unit source folder>: the two user units a
   fi
 }
 
+xml_escape() { # xml_escape <text>: & < > " ' as entities, in bash alone (a clean Mac's python3 is a stub that opens a dialog)
+  local t="$1"
+  t="${t//&/&amp;}"; t="${t//</&lt;}"; t="${t//>/&gt;}"; t="${t//\"/&quot;}"; t="${t//\'/&apos;}"
+  printf '%s' "$t"
+}
+
 launchd_render() { # launchd_render <template> <output>: the plist with this user's HOME and service_path in it
-  python3 - "$1" "$2" "$HOME" "$(service_path)" <<'PY'
-import sys
-from xml.sax.saxutils import escape
-src, dst, home, path = sys.argv[1:5]
-text = open(src, encoding="utf-8").read().replace("@HOME@", escape(home)).replace("@PATH@", escape(path))
-open(dst, "w", encoding="utf-8").write(text)
-PY
+  local home_esc path_esc line
+  home_esc="$(xml_escape "$HOME")"
+  path_esc="$(xml_escape "$(service_path)")"
+  : >"$2" || return 1
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line//@HOME@/$home_esc}"
+    line="${line//@PATH@/$path_esc}"
+    printf '%s\n' "$line" >>"$2"
+  done <"$1"
 }
 
 launchd_install() { # launchd_install <plist source folder>: the two LaunchAgents, then (re)start meshd
@@ -402,12 +418,14 @@ launchd_install() { # launchd_install <plist source folder>: the two LaunchAgent
   for label in "${LAUNCH_LABELS[@]}"; do
     plist="$LAUNCH_DIR/$label.plist"
     launchd_render "$src/$label.plist" "$plist.new" \
-      || { echo "install.sh: python3 is needed to write the LaunchAgent plists; nothing was started" >&2; rm -f "$plist.new"; return 1; }
+      || { echo "install.sh: could not write the LaunchAgent plists; nothing was started" >&2; rm -f "$plist.new"; return 1; }
     if [[ "$label" == dev.agentmesh.term ]]; then same "$plist.new" "$plist" || TERM_CHANGED=1; fi
     mv -f "$plist.new" "$plist" || return 1
     echo "installed $plist"
   done
-  if has launchctl; then
+  if ! own_home; then
+    echo "note: HOME ($HOME) is not your home, so the live LaunchAgents were left alone: load them yourself (launchctl bootstrap gui/$uid $LAUNCH_DIR/dev.agentmesh.meshd.plist)" >&2
+  elif has launchctl; then
     # The terminal host is only loaded when it isn't (a loaded one keeps its terminals); meshd is booted out and in again,
     # which restarts it on the new binary and plist.
     launchctl enable "gui/$uid/dev.agentmesh.term" >/dev/null 2>&1 || true
@@ -671,7 +689,7 @@ daemon_uninstall() {
   done
   if use_systemctl; then systemctl --user daemon-reload || true; fi
   for label in "${LAUNCH_LABELS[@]}"; do  # macOS: stop and unload each LaunchAgent, then remove its plist
-    if has launchctl; then launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true; fi
+    if own_home && has launchctl; then launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true; fi
     rm -f "$LAUNCH_DIR/$label.plist"
   done
   unlink_if_into "$BIN_DIR/meshctl" "$DAEMON_LIB"

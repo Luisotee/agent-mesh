@@ -3,6 +3,7 @@
 **Use it**
 
 - [Installing](install.md): requirements, what the installer writes, upgrading.
+- [macOS on a real Mac](macos-real-mac-checklist.md): the ten-minute check a hosted Mac runner cannot do.
 - [User guide](guide.md): what to ask for (change or ask about another repo, a backlog, reviews, peer projects, super projects, skills), autonomy, modes and quota, voice and recordings, schedules, remote machines, notifications, the web, desktop and Android apps, plugins.
 - [Configuration, costs and privacy](configuration.md): the mode and settings, your guidance and knowledge store, what it costs, what bug reports and feature requests send.
 - [Languages](languages.md): which the interfaces carry, how a text is written so it can be translated, and what checks it.

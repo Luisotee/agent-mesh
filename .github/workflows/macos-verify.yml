@@ -1,0 +1,174 @@
+# A real run of the daemon, the installer and the CLIs on hosted macOS runners (arm64 and Intel), by hand only
+# (workflow_dispatch): never on a pull request or a push, and no secrets ever (public runners, public logs). What
+# this cannot prove (a logged-in paid CLI, Chrome pairing) goes to docs/macos-real-mac-checklist.md.
+name: macos-verify
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: macos (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache: false
+      - name: Put the CLI folders on PATH for later steps
+        run: |
+          for d in "$HOME/.local/bin" "$HOME/.opencode/bin" "$HOME/.grok/bin" "$HOME/.npm-global/bin" "$HOME/.bun/bin" "$HOME/bin" /opt/homebrew/bin /usr/local/bin; do
+            mkdir -p "$d" 2>/dev/null || true; echo "$d" >> "$GITHUB_PATH"
+          done
+      - name: Install OpenCode (no account needed for its free models)
+        continue-on-error: true
+        run: curl -fsSL https://opencode.ai/install | bash
+      - name: Install Claude Code (binary only; no login on the runner)
+        continue-on-error: true
+        run: curl -fsSL https://claude.ai/install.sh | bash
+      - name: Install Antigravity (binary only; never run logged-out agy further than --version under timeout)
+        continue-on-error: true
+        run: curl -fsSL https://antigravity.google/cli/install.sh | bash
+      - name: Install Codex (binary only)
+        continue-on-error: true
+        run: npm install -g @openai/codex
+      - name: Install Grok Build (binary only)
+        continue-on-error: true
+        run: curl -fsSL https://x.ai/cli/install.sh | bash
+      - name: Which CLIs are here
+        run: |
+          # macOS has no GNU timeout: perl's alarm is the portable one.
+          tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          for c in claude agy opencode codex grok copilot; do
+            if command -v "$c" >/dev/null; then echo "$c: $(command -v "$c")"; tmo 20 "$c" --version 2>&1 | head -n 2 || true
+            else echo "$c: NOT INSTALLED"; fi
+          done
+          echo "opencode models (free ones first if any):"
+          tmo 30 opencode models 2>&1 | head -n 30 || true
+      - name: Install with /bin/bash 3.2 (what a Mac ships)
+        run: |
+          /bin/bash --version | head -n 1
+          /bin/bash ./install.sh
+      - name: The LaunchAgent plists are valid plists
+        run: |
+          for p in "$HOME"/Library/LaunchAgents/dev.agentmesh.*.plist; do echo "$p"; plutil -lint "$p"; done
+          launchctl print "gui/$(id -u)/dev.agentmesh.meshd" 2>&1 | head -n 20 || echo "note: no gui session loaded meshd (expected on a headless runner; checklist covers it)"
+      - name: mesh answers (starting meshd directly if launchd could not)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          mesh version || true
+          if ! mesh hello >/dev/null 2>&1; then
+            echo "starting meshd directly (no usable gui session)"
+            nohup "$HOME/.local/lib/agent-mesh/current/bin/meshd" \
+              --state "$HOME/.local/state/agent-mesh-daemon" \
+              --policy-file "$HOME/.config/agent-mesh.json" >"$HOME/meshd-direct.log" 2>&1 &
+            echo $! >"$HOME/meshd-direct.pid"
+          fi
+          for _ in $(seq 1 15); do if mesh hello >/dev/null 2>&1; then break; else sleep 2; fi; done
+          mesh hello
+          mesh agents || true
+      - name: Claude Code session record, if one was made without a login
+        run: |
+          ls -la "$HOME/.claude/sessions" 2>/dev/null || echo "no ~/.claude/sessions"
+          for f in "$HOME"/.claude/sessions/*.json; do [ -e "$f" ] || continue; echo "$f"; grep -o '"procStart"[^,]*' "$f" || true; done
+          echo "Keychain item presence (existence only, value never read):"
+          security find-generic-password -s "Claude Code-credentials" >/dev/null 2>&1 && echo "present" || echo "absent (quota then comes from ~/.claude.json cache and mesh statusline, never a Keychain read)"
+      - name: A delegated OpenCode run on a free model, in a throwaway repo
+        run: |
+          export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
+          command -v opencode || { echo "opencode missing: delegated run skipped (recorded above)"; exit 0; }
+          mkdir -p "$HOME/work/smoke" && cd "$HOME/work/smoke"
+          git init -q -b main; git config user.email runner@example.invalid; git config user.name runner
+          printf 'smoke\n' > SMOKE.txt; git add .; git commit -qm init
+          tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          tmo 60 opencode models >"$HOME/opencode-models.txt" 2>&1 || true
+          head -n 30 "$HOME/opencode-models.txt"
+          free_model=$(grep -i free "$HOME/opencode-models.txt" | head -n 1 || true)
+          free_model="${free_model%% *}"
+          [ -n "$free_model" ] || free_model=$(head -n 1 "$HOME/opencode-models.txt" | awk '{print $1}')
+          echo "model: $free_model"
+          [ -n "$free_model" ] || { echo "no opencode model listed"; exit 1; }
+          mesh start-run --title "macos smoke" >"$HOME/start-run.json"; echo "start-run:"; cat "$HOME/start-run.json"
+          run_id=$(python3 -c '
+          import json,sys
+          def find(o):
+              if isinstance(o,dict):
+                  for k in ("runId","run_id","id"):
+                      if k in o and isinstance(o[k],str) and o[k]: return o[k]
+                  for v in o.values():
+                      r=find(v)
+                      if r: return r
+              if isinstance(o,list):
+                  for v in o:
+                      r=find(v)
+                      if r: return r
+              return ""
+          print(find(json.load(open(sys.argv[1]))))' "$HOME/start-run.json")
+          echo "run: $run_id"
+          [ -n "$run_id" ] || { echo "start-run gave no run id"; exit 1; }
+          mesh spawn --format json --run-id "$run_id" --repo "$HOME/work/smoke" --kind opencode --model "$free_model" \
+            --direct --slug smoke --why "hosted macOS verification on a free model" \
+            --task "Append the line smoke-ok to SMOKE.txt in this worktree, commit it, then run: mesh send parent --type done --body \"smoke-ok committed\"" || true
+          mesh agents --run-id "$run_id" || true
+          ok=0
+          for _ in $(seq 1 30); do
+            if grep -rq smoke-ok "$HOME/work" "$HOME/.local/state/agent-mesh-daemon" --exclude-dir=.git 2>/dev/null; then ok=1; break; fi
+            for b in $(git -C "$HOME/work/smoke" branch --format='%(refname:short)'); do
+              body=$(git -C "$HOME/work/smoke" show "$b:SMOKE.txt" 2>/dev/null || true)
+              case "$body" in *smoke-ok*) ok=1; break ;; esac
+            done
+            if [ "$ok" = 1 ]; then break; fi
+            sleep 10
+          done
+          mesh agents --run-id "$run_id" || true
+          [ "$ok" = 1 ] || { echo "delegated run did not edit SMOKE.txt in 5 minutes"; exit 1; }
+          echo "delegated run edited the throwaway repo"
+      - name: browse drives a real page in its dedicated headless Firefox (no extension pairing)
+        continue-on-error: true
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          npx -y @opencode/browse install --agent none 2>&1 | tail -n 20 || true
+          command -v browse || { echo "browse not installed"; exit 0; }
+          browse --help 2>&1 | head -n 40 || true
+          browse firefox --help 2>&1 | head -n 60 || true
+          tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          tmo 120 browse firefox --dedicated --headless 2>&1 | tail -n 20
+          browse status 2>&1 | tail -n 20 || true
+          tmo 90 browse navigate https://example.com | tee "$HOME/browse-nav.txt"
+          tab=$(sed -n 's/.*"tab"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$HOME/browse-nav.txt" | head -n 1)
+          echo "tab: $tab"
+          tmo 90 browse snapshot --tab "$tab" >"$HOME/browse-snapshot.txt" 2>&1 || tmo 90 browse snapshot >"$HOME/browse-snapshot.txt" 2>&1
+          head -n 60 "$HOME/browse-snapshot.txt"
+          grep -qi example "$HOME/browse-snapshot.txt" || { echo "snapshot does not show example.com"; exit 1; }
+      - name: Uninstall removes what the install put in the runner HOME
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          [ -f "$HOME/meshd-direct.pid" ] && kill "$(cat "$HOME/meshd-direct.pid")" 2>/dev/null || true
+          /bin/bash ./install.sh --uninstall
+          test ! -e "$HOME/.local/lib/agent-mesh/current" && echo "current link gone"
+          ls "$HOME/Library/LaunchAgents"/dev.agentmesh.*.plist 2>/dev/null && exit 1 || echo "LaunchAgent plists gone"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos-verify-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/meshd.log
+            /Users/runner/Library/Logs/agent-mesh/meshd.log
+            /Users/runner/meshd-direct.log
+          if-no-files-found: ignore
+          retention-days: 7
