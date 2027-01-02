@@ -7,6 +7,9 @@
 # sources (a restored Cargo target dir or Go build cache could reuse another run's output by
 # fingerprint). The seven jobs run in parallel; the slowest sets the wait.
 name: release-build
+# The run name carries the inputs, so release.sh --github can tell a run for this version and
+# these parts from another run dispatched at the same commit (an rc test, a parts=macos run).
+run-name: release-build (${{ inputs.parts }}, ${{ inputs.version }})
 
 on:
   workflow_dispatch:

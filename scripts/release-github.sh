@@ -43,6 +43,18 @@ github_run_ids_at() { # github_run_ids_at <commit>: every release-build.yml run 
   (cd "$repo" && gh run list --workflow release-build.yml --commit "$1" --json databaseId --jq '.[].databaseId' 2>/dev/null || true)
 }
 
+github_find_run() { # github_find_run <run-name>: the newest run at $gh_full with exactly that run-name, or empty
+  (cd "$repo" && gh run list --workflow release-build.yml --commit "$gh_full" --json databaseId,name 2>/dev/null || true) \
+    | python3 -I -c 'import json, sys
+try:
+    rows = json.load(sys.stdin)
+except Exception:
+    rows = []
+for r in rows:
+    if r.get("name") == sys.argv[1]:
+        print(r["databaseId"]); break' "$1" | head -n 1 || true
+}
+
 # github_classify <jobs.json> <part...>: one line per part: SUCCESS, NEVER (cancelled with no
 # steps: no runner ever acquired the job, so it never started rather than failed), FAILED,
 # PENDING or MISSING.
@@ -59,6 +71,8 @@ for part in sys.argv[2:]:
         print("MISSING", part)
     elif j.get("conclusion") == "success":
         print("SUCCESS", part)
+    elif j.get("conclusion") == "skipped":
+        print("MISSING", part)  # switched off by its if: this run was dispatched for other parts
     elif j.get("conclusion") == "cancelled" and not j.get("steps"):
         print("NEVER", part)
     elif j.get("conclusion") is None:
@@ -106,13 +120,17 @@ PY
 # for the EXIT trap that deletes it (a subshell's variables die with the subshell).
 github_choose_ref() {
   local branch
+  git -C "$repo" fetch -q origin 2>/dev/null || true
   branch="$(git -C "$repo" branch --show-current 2>/dev/null || true)"
-  if [[ -n "$branch" ]]; then git -C "$repo" fetch -q origin "$branch" 2>/dev/null || true; fi
   if [[ -n "$branch" && "$(git -C "$repo" rev-parse "origin/$branch" 2>/dev/null || true)" == "$gh_full" ]]; then
     gh_ref="$branch"; gh_temp_branch=""; return 0
   fi
   # The branch has moved on (or this is a detached checkout): dispatch on a temporary branch at
   # exactly this commit, deleted after the fetch. The commit's head_sha is checked either way.
+  # Only a commit already on a remote branch: pushing a local-only commit to a temporary branch
+  # would publish it, and deleting the branch after would not unpublish it.
+  [[ -n "$(git -C "$repo" branch -r --contains "$gh_full" 2>/dev/null)" ]] || {
+    echo "release.sh: $gh_full is on no remote branch: push it first (the temporary release-build branch must not publish a local-only commit)" >&2; return 1; }
   gh_temp_branch="release-build/${version#v}-${gh_full:0:12}"
   gh_ref="$gh_temp_branch"
   git -C "$repo" push -q origin "$gh_full:refs/heads/$gh_temp_branch" || {
@@ -152,14 +170,16 @@ except Exception:
 github_wait_run() {
   local id="$1"; shift
   local -a parts=("$@")
-  local reruns_never=0 reruns_failed=0 start noticed=" " tmpd state jobs_json notices cls never failed never_names failed_names
+  local reruns_never=0 reruns_failed=0 start noticed=" " tmpd state attempt_now=0 want_attempt=0 jobs_json notices cls never failed never_names failed_names
   tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"; trap - RETURN' RETURN
   start="$(date +%s)"
   while :; do
     while :; do
       gh_api "repos/$gh_slug/actions/runs/$id" > "$tmpd/run.json" 2>/dev/null || {
         echo "release.sh: gh cannot read run $id: is it still there, and are you signed in?" >&2; return 1; }
-      state="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("status") or "")' "$tmpd/run.json")"
+      read -r state attempt_now <<<"$(python3 -I -c 'import json, sys
+r = json.load(open(sys.argv[1])); print(r.get("status") or "", r.get("run_attempt") or 0)' "$tmpd/run.json" 2>/dev/null || true)"
+      [[ "$attempt_now" =~ ^[0-9]+$ ]] || attempt_now=0
       jobs_json="$tmpd/jobs.json"
       gh_api "repos/$gh_slug/actions/runs/$id/jobs?per_page=100" > "$jobs_json" 2>/dev/null || echo '{"jobs":[]}' > "$jobs_json"
       notices="$(python3 -I - "$jobs_json" "$(date +%s)" <<'PY'
@@ -180,7 +200,8 @@ PY
             echo "release.sh: job $jn has been queued over 10 minutes without a runner. If it never starts, GitHub gives up on it (about 15 minutes for a Mac job) and this script re-runs it; the fallback is the whole build with --remote HOST (the Mac .dmgs then still come from this workflow), or a local build" >&2 ;;
         esac
       done
-      [[ "$state" == completed ]] && break
+      # Completed for an attempt we did not ask for (the API still showing the pre-rerun run) is not done.
+      [[ "$state" == completed && "$attempt_now" -ge "$want_attempt" ]] && break
       echo "release-build run $id: $state ($(( ($(date +%s) - start) / 60 )) min elapsed; parts: ${parts[*]})" >&2
       sleep 30
     done
@@ -194,6 +215,7 @@ PY
       reruns_failed=1
       echo "release.sh: job(s) failed: $failed_names. Re-running the failed jobs once. Note: gh run rerun --failed needs the whole run to have ended, so the other jobs finished first." >&2
       (cd "$repo" && gh run rerun "$id" --failed) || { echo "release.sh: gh could not re-run run $id: see 'gh run view $id --log-failed'" >&2; return 1; }
+      want_attempt=$((attempt_now + 1)); sleep 15
       continue
     fi
     if [[ "$never" -gt 0 && "$reruns_never" -lt 3 ]]; then
@@ -201,7 +223,14 @@ PY
       echo "release.sh: job(s) never got a runner (cancelled with no steps, so never started, not a failed build): $never_names. Re-running the failed jobs after a pause (attempt $reruns_never of 3). Note: gh run rerun --failed needs the whole run to have ended, so the other jobs finished first." >&2
       sleep 60
       (cd "$repo" && gh run rerun "$id" --failed) || { echo "release.sh: gh could not re-run run $id" >&2; return 1; }
+      want_attempt=$((attempt_now + 1))
       continue
+    fi
+    if grep -q '^MISSING ' <<<"$cls"; then
+      # Nothing to re-run: the run was dispatched for other parts (its other jobs are skipped).
+      # Return 2 so the caller dispatches a run for these parts instead of failing every retry.
+      echo "release.sh: release-build run $id has no job for: $(grep '^MISSING ' <<<"$cls" | cut -d' ' -f2 | paste -sd' ' -)" >&2
+      return 2
     fi
     echo "release.sh: release-build run $id did not finish clean:" >&2
     printf '%s\n' "$cls" >&2
@@ -216,15 +245,22 @@ github_fetch_part() { # github_fetch_part <id> <part>: check 2 (the artifact's d
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"; trap - RETURN' RETURN
   gh_api "repos/$gh_slug/actions/runs/$id/artifacts?per_page=100" > "$tmp/artifacts.json" 2>/dev/null || {
     echo "release.sh: gh cannot list run $id's artifacts" >&2; return 1; }
-  read -r aid digest <<<"$(python3 -I - "$tmp/artifacts.json" "release-$part" <<'PY'
+  local wr_id wr_sha
+  read -r aid digest wr_id wr_sha <<<"$(python3 -I - "$tmp/artifacts.json" "release-$part" <<'PY'
 import json, sys
 for a in json.load(open(sys.argv[1]))["artifacts"]:
     if a["name"] == sys.argv[2] and not a.get("expired"):
-        print(a["id"], a.get("digest") or "")
+        wr = a.get("workflow_run") or {}
+        print(a["id"], a.get("digest") or "", wr.get("id") or "", wr.get("head_sha") or "")
         break
 PY
 )" || true
   [[ -n "${aid:-}" ]] || { echo "release.sh: run $id has no release-$part artifact (its job succeeded but uploaded nothing?): refusing" >&2; return 1; }
+  # The artifacts were listed under this run, so its id matches by construction; check its head anyway when the API reports it.
+  if [[ -n "${wr_id:-}" && "$wr_id" != "$id" ]]; then
+    echo "release.sh: the release-$part artifact belongs to run $wr_id, not run $id: refusing" >&2; return 1; fi
+  if [[ -n "${wr_sha:-}" && "$wr_sha" != "$gh_full" ]]; then
+    echo "release.sh: the release-$part artifact's run is at $wr_sha, not $gh_full: refusing" >&2; return 1; fi
   gh_api "repos/$gh_slug/actions/artifacts/$aid/zip" > "$tmp/artifact.zip" 2>/dev/null || {
     echo "release.sh: gh cannot download the release-$part artifact of run $id" >&2; return 1; }
   if [[ "${digest:-}" == sha256:* ]]; then
@@ -340,17 +376,20 @@ github_check_daemon() {
   # runner builds; pure Go, CGO_ENABLED=0, so cross-building is cheap), must be byte-identical to
   # the fetched archives'. The web/ folder is not compared (docs/releases.md, "Trust").
   local t2 goos arch bname suffix
+  # Build with daemon/go.mod's Go, whatever this machine's own is: a newer local Go would rebuild
+  # different programs and fail every release (GOTOOLCHAIN downloads the pinned one when needed).
+  gov="$(sed -n 's/^go \(.*\)$/\1/p' "$repo/daemon/go.mod" | head -1)"
   for t2 in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64 windows_amd64 windows_arm64; do
     goos="${t2%_*}"; arch="${t2#*_}"; suffix=""
     [[ "$goos" != windows ]] || suffix=.exe
     mkdir -p "$tmp/rebuilt-$t2"
     if [[ "$goos" == windows ]]; then
-      (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
+      (cd "$repo/daemon" && env CGO_ENABLED=0 GOTOOLCHAIN="go$gov" GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
         -ldflags "$ldflags -H windowsgui" -o "$tmp/rebuilt-$t2/" ./cmd/meshd ./cmd/mesh-term \
-        && env CGO_ENABLED=0 GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
+        && env CGO_ENABLED=0 GOTOOLCHAIN="go$gov" GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
         -ldflags "$ldflags" -o "$tmp/rebuilt-$t2/" ./cmd/mesh) || mismatch=1
     else
-      (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS="$goos" GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
+      (cd "$repo/daemon" && env CGO_ENABLED=0 GOTOOLCHAIN="go$gov" GOOS="$goos" GOARCH="$arch" "$go_bin" build -trimpath -buildvcs=false -tags "$tags" \
         -ldflags "$ldflags" -o "$tmp/rebuilt-$t2/" ./cmd/meshd ./cmd/mesh ./cmd/mesh-term ./cmd/mesh-relay) || mismatch=1
     fi
     top="$tmp/agent-mesh_${version}_$t2/agent-mesh_${version}_$t2"
@@ -362,8 +401,7 @@ github_check_daemon() {
     done
   done
   if [[ "$mismatch" != 0 ]]; then
-    gov="$(sed -n 's/^go \(.*\)$/\1/p' "$repo/daemon/go.mod" | head -1)"
-    echo "release.sh: check 4 failed: the GitHub-built daemon does not match this commit. Local Go: $("$go_bin" version). The runner installs go$gov (daemon/go.mod, scripts/setup-build-host.sh)." >&2
+    echo "release.sh: check 4 failed: the GitHub-built daemon does not match this commit. The rebuild used Go $gov (daemon/go.mod, GOTOOLCHAIN; this machine's own Go is $(cd "$repo/daemon" && "$go_bin" version)). The runner installs the same go$gov (scripts/setup-build-host.sh)." >&2
     echo "Stopping before signing: nothing from this run is signed." >&2
     exit 1
   fi
@@ -387,7 +425,8 @@ github_parts() {
   elif [[ ${#parts[@]} == 2 && "${parts[0]}" == macos-arm64 && "${parts[1]}" == macos-x64 ]]; then partsarg=macos; fi
   id="${github_run_id:-}"
   if [[ -z "$id" ]]; then
-    id="$(github_run_ids_at "$gh_full" | head -n 1 || true)"
+    # Only a run dispatched for this version and these parts (its run-name says both).
+    id="$(github_find_run "release-build (${partsarg}, ${version})")"
     [[ "$id" == null ]] && id=""
   fi
   if [[ -z "$id" ]]; then
@@ -420,7 +459,17 @@ except Exception:
   else
     rm -rf "$pre_tmp"
   fi
-  github_wait_run "$id" "${parts[@]}" || exit 1
+  local wait_rc=0
+  github_wait_run "$id" "${parts[@]}" || wait_rc=$?
+  if [[ "$wait_rc" == 2 ]]; then
+    echo "release.sh: starting a new run for ${parts[*]}..." >&2
+    github_choose_ref || exit 1
+    id="$(github_dispatch "$partsarg" "$gh_ref")" || exit 1
+    github_validate_run "$id" || { echo "release.sh: refusing every file of run $id" >&2; exit 1; }
+    github_wait_run "$id" "${parts[@]}" || exit 1
+  elif [[ "$wait_rc" != 0 ]]; then
+    exit 1
+  fi
   github_validate_run "$id" || { echo "release.sh: refusing every file of run $id" >&2; exit 1; }
   for f in "${parts[@]}"; do github_fetch_part "$id" "$f" || exit 1; done
   for f in "${parts[@]}"; do
