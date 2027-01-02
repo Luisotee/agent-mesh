@@ -71,15 +71,13 @@ function counts(at: HostLists, p: Project): string {
   return n > 0 ? tn('{n} lead', '{n} leads', n) : p.earlier.length > 0 ? t('{n} finished', { n: p.earlier.length }) : t('No lead yet')
 }
 
-/** Needs the user, then working, then idle, then the rest. */
-const ORDER = [0, 2, 1, 3]
-
-/** Every lead of every project, beside the list of projects. */
+/** Every lead of every project, beside the list of projects: what needs the user first, then by when the user
+ * last wrote to its lead, newest first — the same key as a project's own list. */
 export function AllLeads({ all }: { all: HostLists[] }) {
   const projects = everyProject(all)
   const rows = all.flatMap((at) => at.lists.projects.flatMap((project) => project.leads.map((lead) => ({ at, project, lead }))))
-  const order = (r: (typeof rows)[number]) => ORDER[rank(r.lead, r.at.lists.views[r.lead.agent?.id ?? ''])]!
-  rows.sort((a, b) => order(a) - order(b) || b.lead.created - a.lead.created)
+  const needs = (r: (typeof rows)[number]) => Number(rank(r.lead, r.at.lists.views[r.lead.agent?.id ?? '']) !== 0)
+  rows.sort((a, b) => needs(a) - needs(b) || b.lead.wrote - a.lead.wrote || b.lead.created - a.lead.created)
   const [held, hold] = useHeldOrder(rows, (r) => `${r.lead.hostId}:${r.lead.run.id}`)
   if (rows.length === 0) return <Empty title={t('No lead is running')} />
   return (

@@ -97,14 +97,14 @@ export function NewLeadButton({ route }: { route: Route }) {
   )
 }
 
-/** Every lead of every project, what waits for the user first, then the newest. */
+/** Every lead of every project, what waits for the user first, then by when the user last wrote to its lead. */
 export function LeadsList({ all }: { all: HostLists[] }) {
   const projects = everyProject(all)
   const rows = all.flatMap((at) => [
     ...at.lists.projects.flatMap((project) => project.leads.map((lead) => ({ at, project: project as Project | undefined, lead }))),
     ...(at.lists.operator?.agent && !at.lists.operator.earlier ? [{ at, project: undefined, lead: at.lists.operator }] : []),
   ])
-  rows.sort((a, b) => Number(b.lead.needs > 0) - Number(a.lead.needs > 0) || Number(b.lead.unread) - Number(a.lead.unread) || b.lead.last - a.lead.last)
+  rows.sort((a, b) => Number(b.lead.needs > 0) - Number(a.lead.needs > 0) || b.lead.wrote - a.lead.wrote || b.lead.created - a.lead.created)
   // One answer counts for all the user's computers, so one card asks.
   const asks = all.find((h) => h.up && h.host.store.getState().settings[TRUST]?.isSet === false)
   const setup = all.find((h) => h.up && !h.lists.operator?.agent)

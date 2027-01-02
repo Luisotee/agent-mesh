@@ -60,7 +60,7 @@ data class LeadRow(
     val needs: Int,
     /** The run's latest activity (ms). */
     val last: Long,
-    /** When the run was made (ms): rows are ordered by this, so a row does not move as its agents work. */
+    /** When the run was made (ms): the fallback order for a host that sends no `user_wrote_at`. */
     val created: Long = 0,
     /** Closed, or nothing in it is alive: it folds under "Earlier". */
     val earlier: Boolean,
@@ -74,6 +74,8 @@ data class LeadRow(
     val ledBy: Agent? = null,
     /** The agents its leader has in other runs: an idle leader waits on them too. */
     val elsewhere: List<Agent> = emptyList(),
+    /** When the user last wrote to the run's lead (ms), or its start when they have not: the order of the leads. */
+    val wrote: Long = 0,
 ) {
     /** Who leads the run now. */
     val leader: Agent? get() = ledBy ?: lead
@@ -238,6 +240,7 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
                 needs = all.count { it.id in h.waiting },
                 last = maxOf(t.run.createdMs(), all.maxOfOrNull(::activity) ?: 0L),
                 created = t.run.createdMs(),
+                wrote = maxOf(t.run.createdMs(), if (t.run.hasUserWroteAt()) t.run.userWroteAt.toMillis() else 0L),
                 earlier = t.run.status == RunStatus.RUN_STATUS_CLOSED || (!crashed && all.isNotEmpty() && all.none { alive(it) || comesBack(it) } && ledBy?.let { alive(it) || comesBack(it) } != true),
                 working = all.count { it.state == AgentState.AGENT_STATE_WORKING || it.state == AgentState.AGENT_STATE_STARTING || comesBack(it) },
                 merged = all.sumOf { a -> h.pullRequests[a.id]?.pullRequestsList?.count { it.state == "merged" } ?: 0 },

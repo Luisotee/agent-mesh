@@ -82,6 +82,9 @@ message Run {
   bool unattended = 23;
   // An agent started this run, and the user has not written to its lead yet: that lead starts no further project.
   bool by_agent = 24;
+  // When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+  // and open a project's leads by it (newest first), so a row does not move as its agents work.
+  google.protobuf.Timestamp user_wrote_at = 25;
 }
 
 // What a take-over waits for before the run changes lead.
@@ -638,12 +641,18 @@ message Event {
     ReadMarked read_marked = 58;
     AgentStepChanged agent_step_changed = 59;
     AgentWaitsChanged agent_waits_changed = 60;
+    RunUserWrote run_user_wrote = 61;
   }
 }
 
 // The run has something new for the user (`Run.news_seq` is this event's number): its lead ended a turn the user's own
 // word started, an agent wrote to the user, the run finished, or its lead crashed. What agents say to each other never does.
 message RunNews {}
+
+// The user wrote to this run's lead (`Run.user_wrote_at` is `at`): the apps order a project's leads by it.
+message RunUserWrote {
+  google.protobuf.Timestamp at = 1;
+}
 
 // The user has read up to `seq`: of the event's run (`Run.read_seq`), or, with no run, of the notices of every run
 // (`Snapshot.activity_read`).

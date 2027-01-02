@@ -770,14 +770,14 @@ impl Shell {
         cx.notify();
     }
 
-    /// Opens a project on the lead that wants the user most, or on a new lead when it has none.
+    /// Opens a project on the lead the user last wrote to, or on a new lead when it has none.
     pub(crate) fn open_project(&mut self, key: &str, _: &mut Window, cx: &mut Context<Self>) {
         let entries = self.entries();
         let Some(entry) = entries.iter().find(|e| e.key == key) else {
             return;
         };
         let host = entry.host.to_owned();
-        let run = self.ranked(entry, &entry.leads).first().map(|l| l.run.id.clone());
+        let run = self.latest(&entry.leads).first().map(|l| l.run.id.clone());
         self.whereto.pick = None;
         self.whereto.bare = false;
         self.nav = Nav { host: Some(host), page: if run.is_some() { Page::Chat } else { Page::NewLead }, project: Some(key.to_owned()), run, ..Nav::default() };
@@ -806,12 +806,32 @@ impl Shell {
         self.nav.project = project;
     }
 
-    /// The leads in the design's order: what needs the user, what is idle, then the rest.
+    /// The leads in their list order: what needs the user first, then by when the user last wrote to its lead
+    /// (its start when they have not), newest first. An older host sends no `user_wrote_at`, so that is its start.
     pub(crate) fn ranked<'a>(&self, entry: &Entry<'a>, leads: &[&'a Lead]) -> Vec<&'a Lead> {
-        let mut out = leads.to_vec();
-        out.sort_by_key(|l| {
+        let needs = |l: &Lead| {
             let view = l.agent.as_ref().and_then(|a| entry.lists.agents.get(&a.id));
-            look::lead_rank(l.agent.as_deref(), view.map(AsRef::as_ref), l.needs)
+            u8::from(look::lead_rank(l.agent.as_deref(), view.map(AsRef::as_ref), l.needs) != 0)
+        };
+        let mut out = leads.to_vec();
+        out.sort_by(|a, b| needs(a).cmp(&needs(b)).then_with(|| b.wrote.cmp(&a.wrote)).then_with(|| b.created.cmp(&a.created)));
+        out
+    }
+
+    /// The leads by when the user last wrote to them, newest first, for where a project opens and where a delete
+    /// leaves off: a run nobody asked for goes last while another lead is here — but only until the user has
+    /// written to it (`user_wrote_at` set), whatever its `unattended` rights still are.
+    pub(crate) fn latest<'a>(&self, leads: &[&'a Lead]) -> Vec<&'a Lead> {
+        let last = |l: &Lead| l.run.unattended && l.run.user_wrote_at.is_none();
+        let attended = leads.iter().any(|l| !last(l));
+        let with_agent = leads.iter().any(|l| l.agent.is_some());
+        let mut out = leads.to_vec();
+        out.sort_by(|a, b| {
+            u8::from(attended && last(a))
+                .cmp(&u8::from(attended && last(b)))
+                .then_with(|| u8::from(with_agent && a.agent.is_none()).cmp(&u8::from(with_agent && b.agent.is_none())))
+                .then_with(|| b.wrote.cmp(&a.wrote))
+                .then_with(|| b.created.cmp(&a.created))
         });
         out
     }

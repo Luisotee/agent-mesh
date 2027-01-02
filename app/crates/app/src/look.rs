@@ -271,7 +271,8 @@ pub fn at_work(lists: &Lists, lead: &Lead) -> bool {
     })
 }
 
-/// The order of the leads of a project: what needs the user, then what is idle, then the rest.
+/// What a lead is at, for the counts and for whether it needs the user (rank 0): the list order itself is by when
+/// the user last wrote to the lead (`Shell::ranked`).
 pub fn lead_rank(agent: Option<&Agent>, view: Option<&AgentView>, needs: usize) -> u8 {
     if needs > 0 {
         return 0;

@@ -98,7 +98,7 @@ func (d *Daemon) typeQueuedPrompt(ctx context.Context, a *v1.Agent) (typed bool,
 		}
 		d.setPromptHeld(a.Id, "")
 		at := d.now()
-		d.noteWord(ctx, p.From, a.Id) // their word goes in now: it ends a refusal of theirs (refusal.go)
+		d.noteWordSent(ctx, p.From, a.Id, p.CreatedAt.AsTime()) // their word goes in now: it ends a refusal of theirs (refusal.go); for the run's order it counts when they sent it
 		if err := d.typePrompt(ctx, a, p.Text); err != nil {
 			if writeDidNotHappen(err) {
 				// Nothing reached the terminal: back in its place, typed at a later pass.

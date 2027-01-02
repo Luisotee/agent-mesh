@@ -1512,6 +1512,78 @@ public  final class Run extends
     byAgent_ = false;
   }
 
+  public static final int USER_WROTE_AT_FIELD_NUMBER = 25;
+  private com.google.protobuf.Timestamp userWroteAt_;
+  /**
+   * <pre>
+   * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+   * and open a project's leads by it (newest first), so a row does not move as its agents work.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+   */
+  @java.lang.Override
+  public boolean hasUserWroteAt() {
+    return ((bitField0_ & 0x00000020) != 0);
+  }
+  /**
+   * <pre>
+   * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+   * and open a project's leads by it (newest first), so a row does not move as its agents work.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getUserWroteAt() {
+    return userWroteAt_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : userWroteAt_;
+  }
+  /**
+   * <pre>
+   * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+   * and open a project's leads by it (newest first), so a row does not move as its agents work.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+   */
+  private void setUserWroteAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    userWroteAt_ = value;
+    bitField0_ |= 0x00000020;
+  }
+  /**
+   * <pre>
+   * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+   * and open a project's leads by it (newest first), so a row does not move as its agents work.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeUserWroteAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (userWroteAt_ != null &&
+        userWroteAt_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      userWroteAt_ =
+        com.google.protobuf.Timestamp.newBuilder(userWroteAt_).mergeFrom(value).buildPartial();
+    } else {
+      userWroteAt_ = value;
+    }
+    bitField0_ |= 0x00000020;
+  }
+  /**
+   * <pre>
+   * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+   * and open a project's leads by it (newest first), so a row does not move as its agents work.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+   */
+  private void clearUserWroteAt() {
+    userWroteAt_ = null;
+    bitField0_ = (bitField0_ & ~0x00000020);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Run parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -3141,6 +3213,83 @@ public  final class Run extends
       return this;
     }
 
+    /**
+     * <pre>
+     * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+     * and open a project's leads by it (newest first), so a row does not move as its agents work.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+     */
+    @java.lang.Override
+    public boolean hasUserWroteAt() {
+      return instance.hasUserWroteAt();
+    }
+    /**
+     * <pre>
+     * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+     * and open a project's leads by it (newest first), so a row does not move as its agents work.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getUserWroteAt() {
+      return instance.getUserWroteAt();
+    }
+    /**
+     * <pre>
+     * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+     * and open a project's leads by it (newest first), so a row does not move as its agents work.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+     */
+    public Builder setUserWroteAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setUserWroteAt(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+     * and open a project's leads by it (newest first), so a row does not move as its agents work.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+     */
+    public Builder setUserWroteAt(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setUserWroteAt(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+     * and open a project's leads by it (newest first), so a row does not move as its agents work.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+     */
+    public Builder mergeUserWroteAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergeUserWroteAt(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+     * and open a project's leads by it (newest first), so a row does not move as its agents work.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_wrote_at = 25 [json_name = "userWroteAt"];</code>
+     */
+    public Builder clearUserWroteAt() {  copyOnWrite();
+      instance.clearUserWroteAt();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Run)
   }
   @java.lang.Override
@@ -3182,13 +3331,14 @@ public  final class Run extends
             "scheduleId_",
             "unattended_",
             "byAgent_",
+            "userWroteAt_",
           };
           java.lang.String info =
-              "\u0000\u0018\u0000\u0001\u0001\u0018\u0018\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0019\u0000\u0001\u0001\u0019\u0019\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\f\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u0007\u0007\u0007\b\u1009\u0002" +
               "\t\u0208\n\u1009\u0003\u000b\u0002\f\u0208\r\u0208\u000e\u0208\u000f\u0208\u0010" +
               "\u0208\u0011\u1009\u0004\u0012\u021a\u0013\u0002\u0014\u0002\u0015\u021a\u0016\u0208" +
-              "\u0017\u0007\u0018\u0007";
+              "\u0017\u0007\u0018\u0007\u0019\u1009\u0005";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -468,7 +468,7 @@ impl HostState {
 
     fn event(&mut self, e: &Event) {
         // What is new and what was read change nothing a view reads again.
-        if !e.run_id.is_empty() && !matches!(e.payload, Some(Payload::RunNews(_) | Payload::ReadMarked(_))) {
+        if !e.run_id.is_empty() && !matches!(e.payload, Some(Payload::RunNews(_) | Payload::RunUserWrote(_) | Payload::ReadMarked(_))) {
             *Arc::make_mut(&mut self.run_epoch).entry(e.run_id.clone()).or_default() += 1;
         }
         let Some(payload) = &e.payload else { return };
@@ -477,6 +477,7 @@ impl HostState {
         match payload {
             Payload::RunStarted(p) => self.put_run(p.run.as_ref()),
             Payload::RunNews(_) => run(self, &|r| r.news_seq = e.seq),
+            Payload::RunUserWrote(p) => run(self, &|r| r.user_wrote_at = p.at.or(r.user_wrote_at)),
             Payload::ReadMarked(p) if !p.notices.is_empty() => self.drop_notices(&p.notices),
             Payload::ReadMarked(p) => self.marked_read(&e.run_id, p.seq),
             // Another lead took the run, gave it back, or asks to.

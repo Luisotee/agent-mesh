@@ -546,6 +546,10 @@ pub struct Run {
     /// An agent started this run, and the user has not written to its lead yet: that lead starts no further project.
     #[prost(bool, tag = "24")]
     pub by_agent: bool,
+    /// When the user last wrote to this run's lead, on any of their devices; unset until they first do. The apps list
+    /// and open a project's leads by it (newest first), so a row does not move as its agents work.
+    #[prost(message, optional, tag = "25")]
+    pub user_wrote_at: ::core::option::Option<::prost_types::Timestamp>,
 }
 /// One lead asking to lead another run.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1122,7 +1126,7 @@ pub struct Event {
     /// The mutation id of the write that caused it, if any.
     #[prost(string, tag = "7")]
     pub mutation_id: ::prost::alloc::string::String,
-    #[prost(oneof = "event::Payload", tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26, 23, 24, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60")]
+    #[prost(oneof = "event::Payload", tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26, 23, 24, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61")]
     pub payload: ::core::option::Option<event::Payload>,
 }
 /// Nested message and enum types in `Event`.
@@ -1231,12 +1235,20 @@ pub mod event {
         AgentStepChanged(super::AgentStepChanged),
         #[prost(message, tag = "60")]
         AgentWaitsChanged(super::AgentWaitsChanged),
+        #[prost(message, tag = "61")]
+        RunUserWrote(super::RunUserWrote),
     }
 }
 /// The run has something new for the user (`Run.news_seq` is this event's number): its lead ended a turn the user's own
 /// word started, an agent wrote to the user, the run finished, or its lead crashed. What agents say to each other never does.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RunNews {
+}
+/// The user wrote to this run's lead (`Run.user_wrote_at` is `at`): the apps order a project's leads by it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RunUserWrote {
+    #[prost(message, optional, tag = "1")]
+    pub at: ::core::option::Option<::prost_types::Timestamp>,
 }
 /// The user has read up to `seq`: of the event's run (`Run.read_seq`), or, with no run, of the notices of every run
 /// (`Snapshot.activity_read`).

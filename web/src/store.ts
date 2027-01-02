@@ -240,6 +240,10 @@ function applyEvent(s: HostState, e: Event): HostState {
   const cursor: Cursor = { $typeName: 'agentmesh.v1.Cursor', generation: e.generation, seq: e.seq }
   // What is new for the user and what they read change nothing a view reads again.
   if (e.payload.case === 'runNews') return withRun({ ...s, cursor }, e.runId, (r) => ({ ...r, newsSeq: e.seq }))
+  if (e.payload.case === 'runUserWrote') {
+    const at = e.payload.value.at
+    return withRun({ ...s, cursor }, e.runId, (r) => ({ ...r, userWroteAt: at ?? r.userWroteAt }))
+  }
   if (e.payload.case === 'readMarked') return e.payload.value.notices.length > 0 ? dropNotices({ ...s, cursor }, e.payload.value.notices) : markedRead({ ...s, cursor }, e.runId, e.payload.value.seq)
   // Every event of a run may change its overview (an agent's state, a plan, a report, a pull request): an open overview
   // reads it again, debounced, when this moves (never on a timer).

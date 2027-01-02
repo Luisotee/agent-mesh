@@ -16,8 +16,18 @@ import type { HostLists } from '../use'
 import { doing, endedWords, lastWord, leadLine, leadTitle } from '../words'
 import { t, tn, tr } from '@/lang'
 
-/** A project's leads in their order: what needs the user, what is idle, then the rest. */
-export const ranked = (at: HostLists, p: Project): Lead[] => [...p.leads].sort((a, b) => rank(a, at.lists.views[a.agent?.id ?? '']) - rank(b, at.lists.views[b.agent?.id ?? '']) || b.created - a.created)
+/** A project's leads in their list order: what needs the user first, then by when the user last wrote to its lead
+ * (its start when they have not, as on an older host), newest first. */
+export const ranked = (at: HostLists, p: Project): Lead[] => [...p.leads].sort((a, b) => Number(rank(a, at.lists.views[a.agent?.id ?? '']) !== 0) - Number(rank(b, at.lists.views[b.agent?.id ?? '']) !== 0) || b.wrote - a.wrote || b.created - a.created)
+
+/** A project's leads by when the user last wrote to them, newest first, for where it opens: a run nobody asked
+ * for goes last while another lead is here — but only until the user has written to it (`userWroteAt` set),
+ * whatever its `unattended` rights still are. */
+export const latest = (p: Project): Lead[] => {
+  const last = (l: Lead) => l.run.unattended && !l.run.userWroteAt
+  const attended = p.leads.some((l) => !last(l))
+  return [...p.leads].sort((a, b) => Number(attended && last(a)) - Number(attended && last(b)) || b.wrote - a.wrote || b.created - a.created)
+}
 
 /**
  * A list's order, held while the pointer or the keyboard is in it, so no row moves away from under a click: new rows go to

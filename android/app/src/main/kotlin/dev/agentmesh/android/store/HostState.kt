@@ -229,11 +229,13 @@ private fun applyEvent(s: HostState, e: Event): HostState {
     val next = s.copy(
         cursor = Cursor.newBuilder().setGeneration(e.generation).setSeq(e.seq).build(),
         // What is new and what was read change nothing a screen reads again.
-        runEpoch = if (e.runId.isNotEmpty() && !e.hasRunNews() && !e.hasReadMarked()) s.runEpoch + (e.runId to ((s.runEpoch[e.runId] ?: 0) + 1)) else s.runEpoch,
+        runEpoch = if (e.runId.isNotEmpty() && !e.hasRunNews() && !e.hasRunUserWrote() && !e.hasReadMarked()) s.runEpoch + (e.runId to ((s.runEpoch[e.runId] ?: 0) + 1)) else s.runEpoch,
     )
     return when (e.payloadCase) {
         // Something new for the user in this run: its white dot.
         Event.PayloadCase.RUN_NEWS -> next.runs[e.runId]?.let { next.copy(runs = next.runs + (e.runId to it.toBuilder().setNewsSeq(e.seq).build())) } ?: next
+        // The user wrote to this run's lead: its place in the leads' order.
+        Event.PayloadCase.RUN_USER_WROTE -> if (e.runUserWrote.hasAt()) next.runs[e.runId]?.let { next.copy(runs = next.runs + (e.runId to it.toBuilder().setUserWroteAt(e.runUserWrote.at).build())) } ?: next else next
         // Read or cleared on some device. What was only seen stays.
         Event.PayloadCase.READ_MARKED -> when {
             e.readMarked.seenCount > 0 -> next

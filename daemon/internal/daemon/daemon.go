@@ -473,6 +473,7 @@ func New(cfg Config) (*Daemon, error) {
 	d.importPolicyAtStart(context.Background())
 	// The local engines, before any call or resume reads them (localengines.go), the old form moved to them first.
 	d.migrateLocalPins(context.Background())
+	d.fillUserWrote(context.Background())
 	d.syncLocal(d.store.Read(context.Background()))
 	d.syncRulesBlocks(context.Background()) // removes an older install's private-files block from the user's rules files
 	ok = true
