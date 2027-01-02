@@ -11,7 +11,7 @@ import { MarkdownField } from '@/components/ui/markdown-field'
 import { Tip } from '@/components/ui/tooltip'
 import { VoiceButton } from '@/components/voice-button'
 import { useApp, useAppState, useHostState } from '@/context'
-import { asksUser, isLead } from '@/derive'
+import { asksUser, isAsleep, isLead } from '@/derive'
 import { AgentPhase, AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { isMac, matches, parseChord } from '@/keys'
 import { loadDraft, saveDraft } from '@/layout'
@@ -144,14 +144,13 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
   const [confirmingNow, setConfirmingNow] = useState(false)
   const assist = useComposerAssist({
     host, agentId, kind: agent?.kind ?? '', state: agent?.state, text, setText, field: fieldRef,
-    disabled: readOnly || !agent || agent.state === AgentState.EXITED || agent.state === AgentState.RETIRED || (!agent.terminalId && agent.adoptedPid === 0 && agent.state !== AgentState.IDLE),
+    disabled: readOnly || !agent || agent.state === AgentState.EXITED || agent.state === AgentState.RETIRED || (!agent.terminalId && agent.adoptedPid === 0 && !isAsleep(agent)),
   })
   if (!agent) return null
   // A session the user adopted has no terminal of the daemon's: it is live while its process is (`adoptedPid`), and the
   // host takes a prompt through its inbox socket, not by typing into a terminal.
   const adopted = agent.adoptedPid > 0
-  // An idle agent with no terminal sleeps since the computer restarted: a message wakes it.
-  const gone = agent.state === AgentState.EXITED || agent.state === AgentState.RETIRED || (!agent.terminalId && !adopted && agent.state !== AgentState.IDLE)
+  const gone = agent.state === AgentState.EXITED || agent.state === AgentState.RETIRED || (!agent.terminalId && !adopted && !isAsleep(agent))
   const atPrompt = agent.state === AgentState.NEEDS_INPUT
   // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays.
   const working = agent.state === AgentState.WORKING || agent.state === AgentState.UNKNOWN || atPrompt

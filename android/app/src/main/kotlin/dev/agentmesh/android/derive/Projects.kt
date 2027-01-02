@@ -142,6 +142,9 @@ fun projectKey(hostId: String, repo: String) = "$hostId\n$repo"
 private fun alive(a: Agent) = a.state != AgentState.AGENT_STATE_EXITED && a.state != AgentState.AGENT_STATE_RETIRED
 private fun retired(a: Agent) = a.state == AgentState.AGENT_STATE_RETIRED
 
+/** An agent that was finished when the computer restarted: idle, with no process until a message or a look at its terminal wakes it. */
+fun isAsleep(a: Agent) = a.state == AgentState.AGENT_STATE_IDLE && a.terminalId.isEmpty() && a.adoptedPid == 0 && !a.bridge && a.hostId.isEmpty() && a.remoteId.isEmpty()
+
 /** A run's lead: a root that is not a plain agent (a plain agent is the user's own conversation, with no run to lead). */
 fun isLead(a: Agent) = a.role == AgentRole.AGENT_ROLE_ROOT && !a.plain
 

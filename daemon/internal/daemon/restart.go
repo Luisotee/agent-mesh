@@ -123,9 +123,15 @@ const (
 	bootAsleep                // no process until something is for it
 )
 
+// bootFate is an agent's way back, and why, for the log.
+type bootFate struct {
+	way bootWay
+	why string
+}
+
 // atBoot is how each agent the daemon had comes back, as of `asOf` (when it went down). It is read before any exit is
 // recorded, since recording one moves the agent's state and last activity.
-func (d *Daemon) atBoot(r store.Reader, asOf time.Time) map[string]bootWay {
+func (d *Daemon) atBoot(r store.Reader, asOf time.Time) map[string]bootFate {
 	d.rt.mu.Lock()
 	d.rt.boot.asOf = asOf
 	d.rt.mu.Unlock()
@@ -148,13 +154,13 @@ func (d *Daemon) atBoot(r store.Reader, asOf time.Time) map[string]bootWay {
 			}
 		}
 	}
-	ways := map[string]bootWay{}
+	fates := map[string]bootFate{}
 	for _, a := range agents {
 		if stopped(a) {
 			continue
 		}
 		if d.courierCollecting(r, a) {
-			ways[a.Id] = bootQuiet
+			fates[a.Id] = bootFate{bootQuiet, "the daemon collects its answer"}
 			continue
 		}
 		why := "its review round or ask is open"
@@ -162,12 +168,12 @@ func (d *Daemon) atBoot(r store.Reader, asOf time.Time) map[string]bootWay {
 			why = d.unfinished(r, a, asOf)
 		}
 		if why == "" {
-			ways[a.Id] = bootAsleep
+			fates[a.Id] = bootFate{way: bootAsleep}
 		} else {
-			d.log.Info("unfinished when the daemon went down", "agent", a.Name, "why", why)
+			fates[a.Id] = bootFate{bootWoken, why}
 		}
 	}
-	return ways
+	return fates
 }
 
 // unfinished is what an agent still had to do when the daemon went down, in words for the log; "" when it was through.
@@ -320,8 +326,13 @@ func (d *Daemon) wakeAsleep(ctx context.Context, a *v1.Agent) error {
 		return err
 	}
 	if len(prompts) == 0 {
-		if msgs, err := r.Undelivered(a.Id); err != nil || len(ringable(msgs)) == 0 {
+		msgs, err := r.Undelivered(a.Id)
+		if err != nil {
 			return err
+		}
+		if len(ringable(msgs)) == 0 {
+			d.wakeTried.Delete(a.Id) // what it was refused for was taken back
+			return nil
 		}
 	}
 	by := meshdActor
@@ -338,7 +349,14 @@ func (d *Daemon) wakeAsleep(ctx context.Context, a *v1.Agent) error {
 		}
 		_, err = d.revive(tx, cur, reviveSpec{why: "something for it, asleep since a restart"})
 		if err == nil {
-			d.wakeTried.Delete(cur.Id)
+			// Another agent may have taken its shared server while it slept.
+			if note, dropped, err := d.dropHeldExclusiveMCP(tx.Reader, cur); err != nil {
+				return err
+			} else if dropped {
+				if _, err := tellTx(tx, cur, note); err != nil {
+					return err
+				}
+			}
 			return tx.PutAgent(cur)
 		}
 		if w := roomWait(err); w != nil {

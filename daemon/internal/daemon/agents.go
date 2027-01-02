@@ -386,7 +386,7 @@ func (d *Daemon) adopt(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	ways := d.atBoot(d.store.Read(ctx), d.lastAliveAt(ctx)) // before the loop records any exit (restart.go)
+	fates := d.atBoot(d.store.Read(ctx), d.lastAliveAt(ctx)) // before the loop records any exit (restart.go)
 	var adoptSweeps []*v1.Agent
 	for _, a := range agents {
 		if claimed[a.TerminalId] {
@@ -416,13 +416,14 @@ func (d *Daemon) adopt(ctx context.Context) error {
 		switch {
 		case !ok:
 			if want, rank := d.wantsBootResume(d.store.Read(ctx), a); want {
-				if ways[a.Id] == bootAsleep {
+				if fates[a.Id].way == bootAsleep {
 					if err := d.sleepLost(ctx, a); err != nil {
 						return err
 					}
 					continue
 				}
-				d.noteBootResume(a, rank, ways[a.Id] == bootQuiet) // its exit alert waits for the resume (restart.go)
+				d.log.Info("coming back after the restart", "agent", a.Name, "why", fates[a.Id].why)
+				d.noteBootResume(a, rank, fates[a.Id].way == bootQuiet) // its exit alert waits for the resume (restart.go)
 			}
 			if err := d.recordExit(ctx, a.TerminalId, "", "", -1, 0, "lost"); err != nil {
 				return err
@@ -1029,9 +1030,6 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 	a.StateBeforeCompact = s.BeforeCompact
 	prevAtis := a.Atis
 	noteHookEvents(a, evs, tx.Now())
-	if err := noteOpenWork(tx, a, evs); err != nil { // what goes on after the turn (running.go)
-		return err
-	}
 	if !s.LastActivity.IsZero() {
 		a.LastActivity = timestamppb.New(s.LastActivity)
 	}
@@ -1208,6 +1206,9 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 			if err := userWroteTx(tx, a); err != nil { // the user typed it in the terminal (userSpoke)
 				return err
 			}
+		}
+		if err := noteOpenWork(tx, a, events); err != nil { // what goes on after the turn (running.go)
+			return err
 		}
 		if err := d.applyEvents(tx, a, events); err != nil {
 			return err

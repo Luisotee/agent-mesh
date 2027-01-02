@@ -544,6 +544,9 @@ func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) erro
 		return err
 	}
 	if away {
+		if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, eff, "re-planning "+a.Name, isReviewer(a)); err != nil {
+			return err
+		}
 		return tx.PutAgent(a)
 	}
 	if model != cm || eff != ce || !cd {
@@ -2601,6 +2604,7 @@ func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen,
 	if err := d.mayLaunch(tx.Reader, "resuming "+a.Name, a.Id, spec.capShared...); err != nil {
 		return nil, err
 	}
+	d.wakeTried.Delete(a.Id)
 	waits := a.Waits
 	a.Waits = nil
 	rv, err := d.reviveAs(tx, a, spec)

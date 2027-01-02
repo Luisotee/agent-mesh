@@ -127,7 +127,8 @@ func (w runningWork) lines(at time.Time) []string {
 
 // ── what the CLI says ──
 
-// noteOpenWork keeps what an agent's CLI says goes on after the turn that ended, in place of what it said before. A CLI
+// noteOpenWork keeps what an agent's CLI says goes on after the turn that ended, in place of what it said before. For a
+// hook's events only: a turn the daemon itself calls ended (an interrupt) says nothing of what goes on. A CLI
 // started again has lost all but the timers it restores; one that only compacted has lost nothing.
 func noteOpenWork(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEvent) error {
 	for _, ev := range evs {
@@ -275,11 +276,32 @@ func runningNow(agents []*v1.Agent, snap procSnapshot, known map[int]envOwner) (
 		if _, live := out[id]; !live || keepsOthers(p) || !topOfItsWork(p, byPID, owners) {
 			continue
 		}
-		if cmd := shownWork(strings.Join(p.Argv, " ")); !slices.Contains(out[id], cmd) {
+		if cmd := shownWork(quotedArgv(p.Argv)); !slices.Contains(out[id], cmd) {
 			out[id] = append(out[id], cmd)
 		}
 	}
 	return out, owners
+}
+
+// quotedArgv is a process's arguments as one line, the value of several words in quotes, so that shownWork sees where a
+// secret ends.
+func quotedArgv(argv []string) string {
+	out := make([]string, len(argv))
+	for i, arg := range argv {
+		name := ""
+		if at := strings.IndexByte(arg, '='); at > 0 && !strings.ContainsAny(arg[:at], " \t\n") {
+			name, arg = arg[:at+1], arg[at+1:]
+		}
+		if strings.ContainsAny(arg, " \t\n") {
+			if strings.Contains(arg, `"`) {
+				arg = "'" + arg + "'"
+			} else {
+				arg = `"` + arg + `"`
+			}
+		}
+		out[i] = name + arg
+	}
+	return strings.Join(out, " ")
 }
 
 // topOfItsWork reports whether a detached process of an agent is the one to name: no helper server, nor below one or
@@ -383,12 +405,16 @@ func withoutToolServers(table []proc.Info, pid int) []proc.Info {
 // or a flag named for one, a header, a user with a password. Each hides its last group. They hide too much rather than
 // too little: the line only has to remind the agent what it ran.
 var workSecrets = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)\b[a-z0-9_]*(?:pass|pwd|secret|token|key|credential|auth)[a-z0-9_]*=("[^"]*"?|'[^']*'?|[^\s"']+)`),
-	regexp.MustCompile(`(?i)(?:^|\s)--?[a-z0-9-]*(?:pass|pwd|secret|token|key|credential|auth)[a-z0-9-]*[\s=]+("[^"]*"?|'[^']*'?|[^\s"']+)`),
+	regexp.MustCompile(`(?i)\b(?:[a-z0-9_]*(?:pass|pwd|secret|token|key|credential|auth)[a-z0-9_]*|(?:[a-z0-9_]*_)?pw)=("[^"]*"?|'[^']*'?|[^\s"']+)`),
+	regexp.MustCompile(`(?i)(?:^|\s)--?(?:[a-z0-9-]*(?:pass|pwd|secret|token|key|credential|auth)[a-z0-9-]*|pw)[\s=]+("[^"]*"?|'[^']*'?|[^\s"']+)`),
 	regexp.MustCompile(`(?i)\b(?:cookie|[a-z_-]*(?:pass|pwd|secret|token|key|credential|auth)[a-z_-]*)[\\"']*\s*:\s*(\\"[^"]*"?|"[^"]*"?|'[^']*'?|[^"'\n]+)`),
-	regexp.MustCompile(`://[^\s/@]*:([^\s/@]+)@`),
+	regexp.MustCompile(`://(?:[^\s/@:]*:)?([^\s/@]+)@`),
 	regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY[A-Z ]*-----([\s\S]+)`),
-	regexp.MustCompile(`\becho\s+(?:-n\s+)?("[^"]*"?|'[^']*'?|[^\s"']+)\s*\|\s*sudo\b`),
+	regexp.MustCompile(`\b(?:echo|printf)\s+((?:"[^"]*"|'[^']*'|[^|"'\n])+)\|[^|\n]*(?:sudo|login|stdin|passwd|with-token)`),
+	regexp.MustCompile(`<<<\s*("[^"]*"?|'[^']*'?|[^\s"']+)`),
+	regexp.MustCompile(`\bredis-cli\b[^|;&\n]*?\s-a\s*("[^"]*"?|'[^']*'?|[^\s"']+)`),
+	regexp.MustCompile(`\blogin\b[^|;&\n]*?\s-p\s*("[^"]*"?|'[^']*'?|[^\s"']+)`),
+	regexp.MustCompile(`\b(?:7z[a-z]*|rar|unrar|zip|unzip)\b[^|;&\n]*?\s-(?:h?p|P)\s*("[^"]*"?|'[^']*'?|[^\s"']+)`),
 	regexp.MustCompile(`(?i)(?:^|\s)(?:-u|--user|--proxy-user)[\s=]*("[^"]*"?|'[^']*'?|[^\s"':]+:[^\s"']+)`),
 	regexp.MustCompile(`\bsshpass\s+-p\s*("[^"]*"?|'[^']*'?|[^\s"']+)`),
 	regexp.MustCompile(`\b(?:mysql|mysqldump|mysqladmin|mariadb|mariadb-dump)\b[^|;&\n]*?\s-p("[^"]*"?|'[^']*'?|[^\s"']+)`),
@@ -470,6 +496,18 @@ func (d *Daemon) leadWaits(ctx context.Context, procedure string, req *connect.R
 		return nil, err
 	}
 	return connect.NewResponse(out), nil
+}
+
+// moveLeadJob gives a lead's declared job to its successor.
+func moveLeadJob(tx *store.Tx, from, to string) error {
+	was, err := readRunning(tx.Reader, from)
+	if err != nil || was.Job == nil {
+		return nil // one that can't be read is no reason to refuse the move
+	}
+	if err := editRunning(tx, to, func(w *runningWork) { w.Job = was.Job }); err != nil {
+		return err
+	}
+	return editRunning(tx, from, func(w *runningWork) { w.Job = nil })
 }
 
 // leadJobWait is a lead's declared job as what it waits on, nil for none.
