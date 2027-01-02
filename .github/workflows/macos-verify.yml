@@ -86,6 +86,10 @@ jobs:
         run: |
           sed -n '/patsub_replacement/p;/^xml_escape()/,/^}/p;/^launchd_render()/,/^}/p' install.sh > "$RUNNER_TEMP/install-fns.sh"
           cat "$RUNNER_TEMP/install-fns.sh"
+          if [ ! -x /opt/homebrew/bin/bash ] && [ ! -x /usr/local/bin/bash ]; then
+            echo "no modern bash on this runner yet: brew install bash (for the 5.x half of this test)"
+            brew install bash || echo "note: brew install bash failed; only /bin/bash is tested here"
+          fi
           for b in /bin/bash /opt/homebrew/bin/bash /usr/local/bin/bash; do
             [ -x "$b" ] || continue
             echo "testing with $b:"; "$b" --version | head -n 1
@@ -165,8 +169,8 @@ jobs:
           [ -n "$run_id" ] || { echo "start-run gave no run id"; exit 1; }
           mesh spawn --format json --run-id "$run_id" --repo "$HOME/work/smoke" --kind opencode --model "$free_model" \
             --direct --slug smoke --why "hosted macOS verification on a free model" \
-            --task "Append the line smoke-ok to SMOKE.txt in this worktree, commit it, then run: mesh send parent --type done --body \"smoke-ok committed\""
-          mesh agents --run-id "$run_id" --format json >"$HOME/delegated-agents.json"; cat "$HOME/delegated-agents.json"
+            --task "Append the line smoke-ok to SMOKE.txt in this worktree, commit it, then run: mesh send parent --type done --body \"smoke-ok committed\"" \
+            >"$HOME/delegated-agents.json"; cat "$HOME/delegated-agents.json"
           worker=$(python3 -c '
           import json,sys
           d=json.load(open(sys.argv[1]))
@@ -260,7 +264,7 @@ jobs:
           # the table, not a job failure - it is the may-lag CLI, and arm64 answers fine.
           if grep FAILED "$RESULTS" | grep -v "version copilot:"; then echo "summary: FAILED items above"; exit 1; fi
           grep "version copilot:" "$RESULTS" || true
-          for need in "install opencode" "version claude" "version agy" "version opencode" "version codex" "version grok" "launchd_render" "launchagent loaded" "delegated opencode run" "browse drives example.com" "uninstall"; do
+          for need in "install opencode" "version claude" "version agy" "version opencode" "version codex" "version grok" "launchd_render escaping" "launchagent loaded" "delegated opencode run" "browse drives example.com" "uninstall"; do
             grep -q "$need: passed" "$RESULTS" || { echo "summary: missing a passed line for: $need"; exit 1; }
           done
           echo "summary: all required parts passed"
