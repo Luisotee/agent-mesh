@@ -12,8 +12,8 @@ android {
         applicationId = "dev.agentmesh.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 56
-        versionName = "0.14.0"
+        versionCode = 57
+        versionName = "0.15.0"
         // What Settings' About says besides the version; empty where git can't say (a source archive).
         // The check passes -PnoCommit: a hash that changes with every commit would recompile all the Kotlin each time.
         val commit = if (providers.gradleProperty("noCommit").isPresent) "" else runCatching { providers.exec { commandLine("git", "rev-parse", "--short=12", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.get().trim() }.getOrDefault("")

@@ -1,6 +1,40 @@
 {
  "releases": [
   {
+   "version": "0.15.0",
+   "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.15.0",
+   "headline": "agent-mesh runs on Macs, and General is a place for work that belongs to no project.",
+   "sections": [
+    {
+     "title": "New",
+     "items": [
+      "**macOS:** the daemon, the command line and the desktop app, for Apple chips and for Intel. The app is not signed by Apple, so the first time you open it, macOS asks you to allow it: the steps are on the install page. We have no Mac of our own and tested on GitHub's, so please report what goes wrong on yours.",
+      "**General:** a place beside your projects for work without one, such as a search, your browser or mail, this computer, or agent-mesh itself. You start and read leads there as in any project. It replaces the Operator."
+     ]
+    },
+    {
+     "title": "Better",
+     "items": [
+      "**A project opens the lead you last wrote to,** and its leads are listed in that order. One that needs you stays on top.",
+      "**After a restart** of the computer or the daemon, only agents with something unfinished start again. The others sleep, without using memory or tokens, until you write to them or open their terminal.",
+      "**Plans are asked for, not guessed:** a lead says for each task whether the worker plans first, and a worker can decide to plan midway.",
+      "**Hard questions get a strong model:** asking another agent at a higher tier no longer picks a model meant for quick lookups.",
+      "**Settings show their units:** \"10 min\" instead of \"600\"."
+     ]
+    },
+    {
+     "title": "Fixed",
+     "items": [
+      "New lead showed one model and started another. On Android it even started the one it showed.",
+      "While recording a voice message, the stop button moved to a line of its own.",
+      "An alert said that a plan had no answer after it had been approved and handed on.",
+      "Some Gemini reviews of large pull requests were never collected.",
+      "A call to a model at its limit waited until its time ran out, even when the limit ended days later."
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.14.0",
    "url": "https://github.com/Luisotee/agent-mesh/releases/tag/v0.14.0",
    "headline": "What a lead asks you now stands once in the chat, agents keep their thread after a long conversation is compacted, and a repo can be made ready for agents.",
