@@ -456,7 +456,7 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 	var viewed map[string]bool
 	for _, a := range agents {
 		if !atPrompt(a.State) || a.Role == v1.AgentRole_AGENT_ROLE_ROOT || a.PendingReopen != nil ||
-			a.TerminalId == "" {
+			a.TerminalId == "" && !asleep(a) {
 			continue
 		}
 		report, err := lastReport(r, a)

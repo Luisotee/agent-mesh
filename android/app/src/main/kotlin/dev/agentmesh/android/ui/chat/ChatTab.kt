@@ -91,6 +91,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.graphics.compositeOver
 import dev.agentmesh.android.derive.cliName
+import dev.agentmesh.android.derive.isAsleep
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.notify.Tab
@@ -233,7 +234,8 @@ fun promptRefusal(agent: Agent, readOnly: Boolean, asksUser: Boolean): String = 
     agent.hasWaits() -> ""
     // A stopped lead that asked the user something takes the answer, which brings it back.
     asksUser -> ""
-    agent.state == AgentState.AGENT_STATE_EXITED || agent.state == AgentState.AGENT_STATE_RETIRED || (agent.terminalId.isEmpty() && agent.adoptedPid == 0) ->
+    agent.state == AgentState.AGENT_STATE_EXITED || agent.state == AgentState.AGENT_STATE_RETIRED ||
+        (agent.terminalId.isEmpty() && agent.adoptedPid == 0 && !isAsleep(agent)) ->
         t("The agent has stopped. Bring it back from its details (⋯) to go on where it was.")
     else -> ""
 }

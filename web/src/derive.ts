@@ -54,6 +54,9 @@ export function isStandbyPlanner(a: Pick<Agent, 'phase' | 'state' | 'executorId'
 /** A run's lead: a root that is not a plain agent (a plain agent is the user's own conversation, with no run to lead). */
 export const isLead = (a: Pick<Agent, 'role' | 'plain'>) => a.role === AgentRole.ROOT && !a.plain
 
+/** An agent that was finished when the computer restarted: idle, with no process until a message or a look at its terminal wakes it. */
+export const isAsleep = (a: Agent) => a.state === AgentState.IDLE && !a.terminalId && a.adoptedPid === 0 && !a.bridge && !a.hostId && !a.remoteId
+
 /** A plain sentence for what an agent is doing, for the tree row. */
 export type ExitKind = 'finished' | 'stopped' | 'failed'
 

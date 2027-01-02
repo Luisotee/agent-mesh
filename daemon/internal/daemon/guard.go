@@ -94,8 +94,26 @@ func hasProcess(a *v1.Agent) bool {
 	return !stopped(a) || a.PendingReopen != nil
 }
 
+// runs is hasProcess for what goes by a process that is really there, or about to be: an asleep agent has none.
+func runs(a *v1.Agent) bool { return hasProcess(a) && !asleep(a) }
+
+// mayStart is the guards of a launch for a change of an agent (a switch, an approval) that is asleep: its reopen adds a
+// process, where that of an agent that runs only replaces one. Nothing is reserved, as for any such change.
+func (d *Daemon) mayStart(r store.Reader, a *v1.Agent, what string) error {
+	if !asleep(a) {
+		return nil
+	}
+	if err := d.hasProcessOnSessionOrWorktree(r, a); err != nil {
+		return err
+	}
+	if err := d.capGuard(r, what+" "+a.Name, a.Id); err != nil {
+		return err
+	}
+	return d.checkMemoryGuard(r, what+" "+a.Name)
+}
+
 // liveAgents counts the agent processes of every run, except the agent named (the one being resumed: it adds one
-// process, however many reopens it has pending).
+// process, however many reopens it has pending). An asleep agent has none.
 func liveAgents(r store.Reader, except string, shared ...string) (int, error) {
 	agents, err := r.ListAgents("")
 	if err != nil {
@@ -103,7 +121,7 @@ func liveAgents(r store.Reader, except string, shared ...string) (int, error) {
 	}
 	n := 0
 	for _, a := range agents {
-		if a.Id != except && hasProcess(a) && !isAdopted(a) && !slices.Contains(shared, a.Id) { // an adopted session is the user's own process
+		if a.Id != except && runs(a) && !isAdopted(a) && !slices.Contains(shared, a.Id) { // an adopted session is the user's own process
 			n++
 		}
 	}

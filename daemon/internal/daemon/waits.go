@@ -107,6 +107,9 @@ func (w *waitReader) work(a *v1.Agent) *v1.AgentWait {
 	case v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED, v1.AgentWaitKind_AGENT_WAIT_KIND_ANSWER:
 		return said
 	}
+	if job := leadJobWait(w.r, a, w.now); job != nil {
+		return job
+	}
 	if ask := w.ask(a); ask != nil {
 		return ask
 	}

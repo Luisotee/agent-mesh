@@ -482,6 +482,50 @@ type payload struct {
 		Level string `json:"level"`
 	} `json:"effort"`
 	TranscriptPath string `json:"transcript_path"`
+	// On a Stop: what still runs in the session and will wake it, and the timers it has set. Raw, so that a shape this
+	// adapter doesn't know never fails the Stop itself.
+	BackgroundTasks json.RawMessage `json:"background_tasks"`
+	SessionCrons    json.RawMessage `json:"session_crons"`
+}
+
+type backgroundTask struct {
+	Type        string `json:"type"`
+	Status      string `json:"status"`
+	Description string `json:"description"`
+	Command     string `json:"command"`
+}
+
+type sessionCron struct {
+	Schedule string `json:"schedule"`
+	Prompt   string `json:"prompt"`
+}
+
+// openWork is what a Stop says goes on after the turn.
+func openWork(p payload) []*adapterv1.OpenWork {
+	var out []*adapterv1.OpenWork
+	var tasks []backgroundTask
+	if len(p.BackgroundTasks) > 0 && json.Unmarshal(p.BackgroundTasks, &tasks) != nil {
+		out = append(out, &adapterv1.OpenWork{What: "a background task"}) // unreadable: said, so it is not taken for none
+	}
+	for _, t := range tasks {
+		switch t.Status {
+		case "completed", "failed", "killed", "stopped", "cancelled":
+			continue
+		}
+		what := orDefault(t.Command, t.Description)
+		if t.Type != "" && t.Type != "shell" {
+			what = strings.TrimSuffix(t.Type+": "+what, ": ")
+		}
+		out = append(out, &adapterv1.OpenWork{What: orDefault(what, "a background task")})
+	}
+	var crons []sessionCron
+	if len(p.SessionCrons) > 0 && json.Unmarshal(p.SessionCrons, &crons) != nil {
+		out = append(out, &adapterv1.OpenWork{What: "a timer", Timer: true})
+	}
+	for _, c := range crons {
+		out = append(out, &adapterv1.OpenWork{What: fmt.Sprintf("timer (%s): %s", c.Schedule, c.Prompt), Timer: true})
+	}
+	return out
 }
 
 // DecodeHook turns a hook's payload into neutral events. A hook from another conversation is dropped, except
@@ -520,7 +564,7 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: reason}}})
 		}
 	case "Stop":
-		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: lastModel(p.TranscriptPath), Atis: lastAtis(p.TranscriptPath)}}})
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: lastModel(p.TranscriptPath), Atis: lastAtis(p.TranscriptPath), Open: openWork(p)}}})
 	case "StopFailure":
 		fired := time.Now()
 		if m.FiredAt != nil {

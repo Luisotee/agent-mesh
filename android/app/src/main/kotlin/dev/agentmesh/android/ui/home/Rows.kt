@@ -61,6 +61,7 @@ import dev.agentmesh.android.derive.effortLabel
 import dev.agentmesh.android.derive.Act
 import dev.agentmesh.android.derive.ActKind
 import dev.agentmesh.android.derive.actOf
+import dev.agentmesh.android.derive.isAsleep
 import dev.agentmesh.android.derive.isWorking
 import dev.agentmesh.android.derive.stepOf
 import dev.agentmesh.android.derive.leadWords
@@ -343,7 +344,7 @@ fun AgentMenu(hostId: String, agent: Agent, canAct: Boolean, a: HomeActions, dis
     val live = agent.state != AgentState.AGENT_STATE_EXITED && agent.state != AgentState.AGENT_STATE_RETIRED
     fun act(action: AgentAction) { dismiss(); ask(hostId, action) }
     if (canAct) {
-        MenuItem(t("Terminal"), Lucide.SquareTerminal, enabled = live && agent.terminalId.isNotEmpty(), tag = "menu-terminal") { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }
+        MenuItem(t("Terminal"), Lucide.SquareTerminal, enabled = live && (agent.terminalId.isNotEmpty() || isAsleep(agent)), tag = "menu-terminal") { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }
         if (live) {
             if (agent.adoptedPid == 0) MenuItem(t("Shut down…"), Lucide.Square, tag = "menu-stop-agent") { act(AgentAction.StopAgent(agent.id, shortName(agent))) }
             MenuItem(t("Retire…"), Lucide.Moon, tag = "menu-retire-agent") { act(AgentAction.RetireAgent(agent.id, shortName(agent))) }

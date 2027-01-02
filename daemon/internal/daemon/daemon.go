@@ -287,6 +287,11 @@ type Daemon struct {
 	helloCLIs     helloPart[helloCLIInfo]
 	helloEngines  helloPart[[]*v1.LocalEngine]
 
+	wakeTried     sync.Map         // asleep agent id -> time.Time: since when it is refused a wake that may yet pass (restart.go)
+	envOwners     map[int]envOwner // pid -> the agent its environment names: lookRunning's own (running.go)
+	patientKept   string           // the lead reminders of patientWait as last stored: patientReminderPass's own (pace.go)
+	patientLoaded bool             // the stored ones were read back (pace.go)
+
 	speed atomic.Pointer[speedSnap] // the urgent pace's measured times (speed.go), rebuilt every ten minutes
 
 	remoteDown     sync.Map       // paired host's row id -> time.Time: a host unreachable past `hosts.unreachable_after`; its mirrors read as unknown (remote.go)

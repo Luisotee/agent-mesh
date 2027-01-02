@@ -221,8 +221,8 @@ func (d *Daemon) promptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	if err != nil {
 		return nil, err
 	}
-	if stopped(a) && a.Waits != nil {
-		// It comes back once there is room, and takes this then.
+	if stopped(a) && a.Waits != nil || asleep(a) {
+		// It comes back once there is room, or at once when it is asleep, and takes this then.
 		return d.queuePrompt(ctx, actor, req.Msg.Meta, a, text, "", "")
 	}
 	if !isAdopted(a) && (a.TerminalId == "" || d.rt.term == nil) {

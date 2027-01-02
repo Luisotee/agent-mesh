@@ -409,6 +409,11 @@ func (d *Daemon) moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, ha
 			return left, err
 		}
 	}
+	if !handOver { // the job it waits on is its own, and goes where its conversation's work goes
+		if err := moveLeadJob(tx, from.Id, to.Id); err != nil {
+			return left, err
+		}
+	}
 	agents, err := tx.ListAgents(runID)
 	if err != nil {
 		return left, err

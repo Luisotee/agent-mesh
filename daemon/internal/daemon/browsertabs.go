@@ -317,7 +317,7 @@ func (d *Daemon) browserHeldByLiveOther(r store.Reader, name, exceptID string) b
 		return true
 	}
 	for _, o := range all {
-		if o.Id == exceptID || !hasProcess(o) {
+		if o.Id == exceptID || !runs(o) {
 			continue
 		}
 		if slices.Contains(o.Mcp, name) || everyServer(o.McpAll, o.McpConnectors) {
@@ -366,7 +366,7 @@ func (d *Daemon) browserTabsLoop(ctx context.Context) {
 }
 
 // sweepBrowserTabs retries the cleanup of every stopped agent whose baseline is still recorded. An agent with
-// a process (or a reopen pending: hasProcess counts it) keeps its baseline untouched.
+// a process (or a reopen pending: runs counts it) keeps its baseline untouched.
 func (d *Daemon) sweepBrowserTabs(ctx context.Context) {
 	r := d.store.Read(ctx)
 	all, err := r.ListAgents("")
@@ -375,7 +375,7 @@ func (d *Daemon) sweepBrowserTabs(ctx context.Context) {
 		return
 	}
 	for _, a := range all {
-		if hasProcess(a) {
+		if runs(a) {
 			continue
 		}
 		if len(d.browserBaselines(r, a.Id)) > 0 {

@@ -457,7 +457,7 @@ func (d *Daemon) keepAgentWait(ctx context.Context, id string, w *v1.StartWait) 
 // resumeWaiting resumes an agent there is room for: as the person who asked, else as the daemon. It reports whether
 // the agent was asked back.
 func (d *Daemon) resumeWaiting(ctx context.Context, a *v1.Agent) bool {
-	if !stopped(a) || a.PendingReopen != nil {
+	if !stopped(a) && !asleep(a) || a.PendingReopen != nil {
 		d.keepAgentWait(ctx, a.Id, nil)
 		return false
 	}

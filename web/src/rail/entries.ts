@@ -1,7 +1,7 @@
 import { archiveAgent, deleteAgent, deleteRun, openInEditor, renameRun, retireAgent, ringAgent, sendMessage, startSetup, stopRun, switchToNextModel } from '@/actions'
 import type { MenuEntry } from '@/components/ui/menu'
 import { leadEntries, resume, stopped } from '@/components/hand-over'
-import { isLead, repoName } from '@/derive'
+import { isAsleep, isLead, repoName } from '@/derive'
 import { AgentRole, AgentState, MessageType, RunStatus, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { WorktreeOutcome } from '@/gen/agentmesh/v1/mesh_pb'
 import type { AppModel } from '@/model'
@@ -125,13 +125,16 @@ function plannerChat(at: HostLists, a: Agent): MenuEntry[] {
   return planner ? [{ label: t('Planner’s chat'), onSelect: () => go(agentRoute(at.host.info.id, planner)) }] : []
 }
 
+/** Whether an agent's terminal can be opened: opening a sleeping one's wakes it. */
+export const hasTerminal = (a: Agent) => !!a.terminalId || isAsleep(a)
+
 /** The menu of a row in a list. */
 export function rowMenu(app: AppModel, at: HostLists, a: Agent | undefined, lead?: Lead): MenuEntry[] {
   const id = at.host.info.id
   if (lead) return [...(a ? [{ label: t('Terminal'), onSelect: () => go(agentRoute(id, a, 'terminal')) }] : []), rename(at, lead), addTo(at, lead), pulls(at, lead.run.id), ...(a ? ['separator' as const, remove(app, at, a)] : [])]
   if (!a) return []
   return [
-    ...(a.terminalId ? [{ label: t('Terminal'), onSelect: () => go(agentRoute(id, a, 'terminal')) }] : []),
+    ...(hasTerminal(a) ? [{ label: t('Terminal'), onSelect: () => go(agentRoute(id, a, 'terminal')) }] : []),
     { label: t('Details'), onSelect: page('details', `${id}:${a.id}`) },
     ...plannerChat(at, a),
     message(app, at, a),

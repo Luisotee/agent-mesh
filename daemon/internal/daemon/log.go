@@ -440,6 +440,9 @@ func logEntryFromEvent(ev *v1.Event, agentNames map[string]string, filterID, fil
 		}
 		entry.Who = nameOf(ev.AgentId)
 		entry.Detail = "terminal=" + p.AgentAdopted.TerminalId
+		if p.AgentAdopted.TerminalId == "" {
+			entry.Kind, entry.Detail = "asleep", "finished before a restart" // restart.go
+		}
 	case *v1.Event_AgentCompacted:
 		if !matches(ev.AgentId) {
 			return nil, false

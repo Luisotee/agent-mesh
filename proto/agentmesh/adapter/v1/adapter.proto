@@ -371,6 +371,17 @@ message TurnEnded {
   string model = 1;
   // The `atis` the transcript latches now, when the adapter can read it (Claude Code); empty otherwise.
   string atis = 2;
+  // What the CLI says goes on after the turn: the commands, subagents and timers that will wake the agent. Empty when
+  // nothing does, or the CLI does not say.
+  repeated OpenWork open = 3;
+}
+
+// Something of an agent's that outlives its turn.
+message OpenWork {
+  // What it is, in a line: a command, a subagent's job, a timer's prompt.
+  string what = 1;
+  // A timer, which the CLI may set again when it resumes the conversation.
+  bool timer = 2;
 }
 
 message Compacting {}

@@ -110,7 +110,7 @@ func (d *Daemon) taskWork(ctx context.Context, tx *store.Tx, a *v1.Agent, task s
 			return err
 		}
 	}
-	if len(a.AddedTools) != had && !stopped(a) && a.PendingReopen == nil && a.SessionId != "" {
+	if len(a.AddedTools) != had && !stopped(a) && !asleep(a) && a.PendingReopen == nil && a.SessionId != "" {
 		model, effort, deny := target(a)
 		if _, err := requestReopen(tx, a, model, effort, deny, "launch", ""); err != nil {
 			return err

@@ -817,7 +817,7 @@ func (d *Daemon) localAgentsOn(r store.Reader, v localView, except string, patie
 			on = append(on, a)
 			continue
 		}
-		if !d.servedBy(a.Kind, a.Model, v) || stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED {
+		if !d.servedBy(a.Kind, a.Model, v) || stopped(a) || asleep(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED {
 			continue
 		}
 		if d.courierCollecting(r, a) {

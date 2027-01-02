@@ -456,6 +456,9 @@ func (d *Daemon) moveConversation(tx *store.Tx, agentID, session, how string) (r
 		return false, err
 	}
 	model, effort, deny := target(a)
+	if err := d.mayStart(tx.Reader, a, "rewinding"); err != nil {
+		return false, err
+	}
 	switch {
 	case session == "":
 		if _, err := requestReopenWith(tx, a, model, effort, deny, "rewound", how, true); err != nil {
