@@ -8,7 +8,7 @@ import { Link } from "@/components/link"
 import { Logo } from "@/components/logo"
 import { Mark } from "@/components/marks"
 import { buttonVariants } from "@/components/ui/button"
-import { AUTHOR, COST, INSTALL, LINUX_APPIMAGE, LINUX_DEB, NEEDS, PERMISSIONS, PROMPT, RELAY, RELEASES, SYSTEMS, WEB_APP, WINDOWS_SETUP, doc } from "@/content"
+import { AUTHOR, COST, INSTALL, LINUX_APPIMAGE, LINUX_DEB, MACOS_ARM64, MACOS_X64, NEEDS, PERMISSIONS, PROMPT, RELAY, RELEASES, SYSTEMS, WEB_APP, WINDOWS_SETUP, doc } from "@/content"
 import { CLIS, TASKS, ember, sonnet } from "@/facts"
 import { androidOf, currentLanguage, en, privacyOf, t, tr, tx } from "@/lang"
 import { cn } from "@/lib/utils"
@@ -193,7 +193,7 @@ export function Page() {
             {/* lang:ok */}
             <h2 className="text-4xl font-bold tracking-tight sm:text-6xl">{tx("Install {name}", { name: <span className="whitespace-nowrap">agent-mesh</span> })}</h2>
             {/* The three ways side by side; the prompt is the widest, being a message rather than a button. */}
-            <div className="mt-12 grid gap-x-10 gap-y-12 lg:grid-cols-[1fr_1fr_1.7fr]">
+            <div className="mt-12 grid gap-x-10 gap-y-12 lg:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1.7fr]">
               {/* lang:ok */}
               <Way title="Windows">
                 <a href={WINDOWS_SETUP} data-count="download windows" className={DOWNLOAD}>
@@ -217,6 +217,22 @@ export function Page() {
                   </a>
                 </div>
                 <p className={WAY_NOTE}>{tx("For x86-64. Arm builds and checksums are in the {link}.", { link: <Link href={RELEASES}>{t("latest release")}</Link> })}</p>
+              </Way>
+              {/* lang:ok */}
+              <Way title="macOS">
+                <div className="flex flex-wrap gap-2.5">
+                  <a href={MACOS_ARM64} data-count="download macos arm" className={DOWNLOAD}>
+                    <Download aria-hidden />
+                    {/* lang:ok */}
+                    Apple Silicon
+                  </a>
+                  <a href={MACOS_X64} data-count="download macos intel" className={DOWNLOAD}>
+                    <Download aria-hidden />
+                    {/* lang:ok */}
+                    Intel
+                  </a>
+                </div>
+                <p className={WAY_NOTE}>{t("Not notarized yet: on first open, choose Open Anyway in System Settings → Privacy & Security. Tested on GitHub's hosted Macs, not a personal one: please report problems.")}</p>
               </Way>
               <Way title={t("macOS, WSL or a server")}>
                 {/* The prompt as a message you send: the same block as docs/install.md. */}
