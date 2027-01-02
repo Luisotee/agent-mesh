@@ -76,7 +76,7 @@ jobs:
             else echo "$c: NOT INSTALLED"; echo "version $c: not installed" >> "$RESULTS"; fi
           done
           echo "opencode models (free ones first if any):"
-          if tmo 30 opencode models >"$RUNNER_TEMP/opencode-models.txt" 2>&1; then head -n 30 "$RUNNER_TEMP/opencode-models.txt"; else echo "opencode models: FAILED" >> "$RESULTS"; cat "$RUNNER_TEMP/opencode-models.txt"; fi
+          if tmo 60 opencode models >"$RUNNER_TEMP/opencode-models.txt" 2>&1; then head -n 30 "$RUNNER_TEMP/opencode-models.txt"; else echo "opencode models: FAILED" >> "$RESULTS"; cat "$RUNNER_TEMP/opencode-models.txt"; fi
       - name: Install with /bin/bash 3.2 (what a Mac ships)
         run: |
           /bin/bash --version | head -n 1
@@ -167,32 +167,49 @@ jobs:
           print(find(json.load(open(sys.argv[1]))))' "$HOME/start-run.json")
           echo "run: $run_id"
           [ -n "$run_id" ] || { echo "start-run gave no run id"; exit 1; }
+          # A device-spawned worker has no parent agent, so `mesh send parent` is refused for it (seen on the
+          # runners): the worker must be spawned by a lead in this run, as in real use. Start a plain lead,
+          # task it with the exact spawn command, and poll for the worker's commit plus its done to that lead.
+          # Two attempts: a free model can error out at the start (one did on macos-15).
           mesh spawn --format json --run-id "$run_id" --repo "$HOME/work/smoke" --kind opencode --model "$free_model" \
-            --direct --slug smoke --why "hosted macOS verification on a free model" \
-            --task "Append the line smoke-ok to SMOKE.txt in this worktree, commit it, then run: mesh send parent --type done --body \"smoke-ok committed\"" \
-            >"$HOME/delegated-agents.json"; cat "$HOME/delegated-agents.json"
-          worker=$(python3 -c '
+            --plain --slug lead --why "hosted macOS verification lead" >"$HOME/delegated-lead.json"; cat "$HOME/delegated-lead.json"
+          lead=$(python3 -c '
           import json,sys
           d=json.load(open(sys.argv[1]))
-          def agents(o):
+          def walk(o):
               if isinstance(o,dict):
-                  if "name" in o and ("state" in o or "kind" in o): yield o
-                  for v in o.values(): yield from agents(v)
+                  if "name" in o and "kind" in o: yield o
+                  for v in o.values(): yield from walk(v)
               if isinstance(o,list):
-                  for v in o: yield from agents(v)
-          for a in agents(d): print(a.get("name","")); break' "$HOME/delegated-agents.json")
-          echo "worker: $worker"
-          # Proof means both: the worker's own branch carries the commit (not the task text stored in the state
-          # folder, which matches at once), and the worker's done is among its parent's messages (a DONE message
-          # from this worker, not the task that told it to send one).
-          committed=0; reported=0; wbranch=""
-          for _ in $(seq 1 40); do
-            for b in $(git -C "$HOME/work/smoke" branch --format='%(refname:short)' | grep -v '^main$'); do
-              body=$(git -C "$HOME/work/smoke" show "$b:SMOKE.txt" 2>/dev/null || true)
-              case "$body" in *smoke-ok*) committed=1; wbranch="$b" ;; esac
-            done
-            mesh messages --run-id "$run_id" >"$HOME/delegated-messages.json" 2>/dev/null || true
-            if [ -n "$worker" ] && python3 -c '
+                  for v in o: yield from walk(v)
+          for a in walk(d): print(a["name"]); break' "$HOME/delegated-lead.json")
+          echo "lead: $lead"
+          [ -n "$lead" ] || { echo "no lead agent spawned"; exit 1; }
+          sleep 30
+          committed=0; reported=0; wbranch=""; worker=""
+          for attempt in 1 2; do
+            slug=smoke; [ "$attempt" = 2 ] && slug=smoke-b
+            mesh send "$lead" --type task --body "Run exactly this shell command, verbatim, before anything else. Do not edit SMOKE.txt yourself; do not add flags or change any word: mesh spawn --direct --repo $HOME/work/smoke --kind opencode --model $free_model --slug $slug --why 'hosted macOS verification worker' --task 'Append the line smoke-ok to SMOKE.txt in this worktree, commit it, then report done to your parent with mesh send parent --type done mentioning smoke-ok and the commit hash.' Then wait for that worker's done report and stop."
+            for _ in $(seq 1 40); do
+              mesh agents >"$HOME/delegated-agents.json" 2>/dev/null || true
+              worker=$(python3 -c '
+          import json,sys
+          try: d=json.load(open(sys.argv[1]))
+          except Exception: sys.exit(0)
+          def walk(o):
+              if isinstance(o,dict):
+                  if "name" in o and "kind" in o: yield o
+                  for v in o.values(): yield from walk(v)
+              if isinstance(o,list):
+                  for v in o: yield from walk(v)
+          names=[a["name"] for a in walk(d) if a.get("name","").startswith("smoke-")]
+          print(names[-1] if names else "")' "$HOME/delegated-agents.json")
+              for b in $(git -C "$HOME/work/smoke" branch --format='%(refname:short)' | grep -v '^main$'); do
+                body=$(git -C "$HOME/work/smoke" show "$b:SMOKE.txt" 2>/dev/null || true)
+                case "$body" in *smoke-ok*) committed=1; wbranch="$b" ;; esac
+              done
+              mesh messages --run-id "$run_id" >"$HOME/delegated-messages.json" 2>/dev/null || true
+              if python3 -c '
           import json,sys
           def walk(o):
               if isinstance(o,dict):
@@ -203,24 +220,30 @@ jobs:
           try: d=json.load(open(sys.argv[1]))
           except Exception: sys.exit(1)
           for m in walk(d):
-              vals=[str(v) for v in m.values()]
-              if any("DONE" in v for v in vals) and any("smoke-ok committed" in v for v in vals) and any(sys.argv[2] in v for v in vals):
-                  print("found:", {k: m[k] for k in m if k in ("type","from","fromId","toId","body","id")}); sys.exit(0)
-          sys.exit(1)' "$HOME/delegated-messages.json" "$worker" >"$HOME/delegated-done.txt" 2>/dev/null; then reported=1; fi
+              frm=(m.get("from") or {}).get("name","")
+              if m.get("type")=="MESSAGE_TYPE_DONE" and frm.startswith("smoke-") and "smoke" in str(m.get("body","")).lower():
+                  print("found done from", frm, "to", m.get("toName"), ":", str(m.get("body",""))[:300]); sys.exit(0)
+          sys.exit(1)' "$HOME/delegated-messages.json" >"$HOME/delegated-done.txt" 2>/dev/null; then reported=1; fi
+              if [ "$committed" = 1 ] && [ "$reported" = 1 ]; then break; fi
+              if [ -n "$worker" ] && grep -q "AGENT_STATE_ERROR" "$HOME/delegated-agents.json" && [ "$committed" = 0 ]; then
+                echo "worker $worker is in ERROR before any commit: next attempt"; break
+              fi
+              sleep 15
+            done
             if [ "$committed" = 1 ] && [ "$reported" = 1 ]; then break; fi
-            sleep 15
+            echo "attempt $attempt not proved (committed=$committed reported=$reported worker=$worker)"
           done
           echo "== proof =="
-          echo "worker branch: $wbranch"
+          echo "lead: $lead worker: $worker branch: $wbranch"
           [ -n "$wbranch" ] && git -C "$HOME/work/smoke" log --oneline "main..$wbranch" && git -C "$HOME/work/smoke" show "$wbranch:SMOKE.txt"
           cat "$HOME/delegated-done.txt" 2>/dev/null || true
-          mesh agent "$worker" >"$HOME/delegated-agent.txt" 2>&1 || true; grep -E '"name"|"state"|"lastActivity"' "$HOME/delegated-agent.txt" || true
+          [ -n "$worker" ] && mesh agent "$worker" >"$HOME/delegated-agent.txt" 2>&1 || true; grep -E '"name"|"state"|"lastActivity"' "$HOME/delegated-agent.txt" 2>/dev/null || true
           if [ "$committed" = 1 ] && [ "$reported" = 1 ]; then
             echo "delegated opencode run (commit on worker branch + its done reached its parent): passed" >> "$RESULTS"
           else
             echo "delegated opencode run (commit on worker branch + its done reached its parent): FAILED" >> "$RESULTS"
-            mesh transcript "$worker" >"$HOME/delegated-transcript.txt" 2>&1 || true
-            echo "--- worker transcript (tail) ---"; tail -n 60 "$HOME/delegated-transcript.txt" || true
+            [ -n "$worker" ] && mesh transcript "$worker" >"$HOME/delegated-transcript.txt" 2>&1 || true
+            echo "--- worker transcript (tail) ---"; tail -n 60 "$HOME/delegated-transcript.txt" 2>/dev/null || true
             echo "--- run messages (tail) ---"; tail -n 40 "$HOME/delegated-messages.json" || true
             exit 1
           fi
