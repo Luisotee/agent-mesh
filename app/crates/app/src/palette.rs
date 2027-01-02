@@ -74,11 +74,7 @@ const SHORTCUTS: [(&str, &str, Do); 20] = [
 
 /// A chord as Settings shows it: the host writes the platform key as `Mod`, which on macOS is Cmd.
 pub fn shown_chord(chord: &str) -> String {
-    if cfg!(target_os = "macos") {
-        chord.replace("Mod+", "Cmd+")
-    } else {
-        chord.to_owned()
-    }
+    if cfg!(target_os = "macos") { chord.replace("Mod+", "Cmd+") } else { chord.to_owned() }
 }
 
 pub fn shortcut_supported(key: &str) -> bool {

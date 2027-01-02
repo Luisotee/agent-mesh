@@ -225,8 +225,8 @@ fn run_app(client: Client, events: agent_mesh_client::Events, link: Option<Pairi
 /// keymap bindings below (that is also where gpui_platform_macos reads them for the menu items).
 #[cfg(target_os = "macos")]
 mod macmenu {
-    use gpui_kit::*;
     use agent_mesh_client::t;
+    use gpui_kit::*;
 
     use crate::pages::Screen;
 

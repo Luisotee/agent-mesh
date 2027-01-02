@@ -334,12 +334,7 @@ fn install_app_bundle(dmg: &Path, bundle: &Path) -> std::io::Result<()> {
     let mount = bundle.with_extension("mount");
     let _ = std::fs::remove_dir_all(&mount);
     std::fs::create_dir_all(&mount)?;
-    let mounted = Command::new("/usr/bin/hdiutil")
-        .args(["attach", "-nobrowse", "-readonly", "-noverify", "-mountpoint"])
-        .arg(&mount)
-        .arg(dmg)
-        .status()
-        .is_ok_and(|s| s.success());
+    let mounted = Command::new("/usr/bin/hdiutil").args(["attach", "-nobrowse", "-readonly", "-noverify", "-mountpoint"]).arg(&mount).arg(dmg).status().is_ok_and(|s| s.success());
     let detach = |mount: &Path| {
         let _ = Command::new("/usr/bin/hdiutil").arg("detach").arg(mount).status();
     };

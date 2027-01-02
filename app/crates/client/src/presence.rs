@@ -169,7 +169,8 @@ mod os {
             });
         // The lock state sits in the session dictionary, whose lookup is unsafe in the bindings: read the
         // same key through ioreg, on this look's own cadence.
-        let locked = std::process::Command::new("/usr/sbin/ioreg").args(["-n", "Root", "-d1"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("\"CGSSessionScreenIsLocked\" = Yes")); // lang:ok: ioreg's key
+        let locked =
+            std::process::Command::new("/usr/sbin/ioreg").args(["-n", "Root", "-d1"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("\"CGSSessionScreenIsLocked\" = Yes")); // lang:ok: ioreg's key
         Machine { idle, locked, shows: true }
     }
 }
