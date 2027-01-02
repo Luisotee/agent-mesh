@@ -266,6 +266,9 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 	for _, was := range old {
 		d.leaveSetup(ctx, was)
 	}
+	if i := strings.Index(res.Msg.Note, localPassedStart); i >= 0 { // a local model that did not load: the rest is a lead's to read
+		note = strings.TrimSpace(note + " " + res.Msg.Note[i:])
+	}
 	return connect.NewResponse(&v1.StartSetupResponse{Agent: res.Msg.Agent, Run: run, Note: note}), nil
 }
 
