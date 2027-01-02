@@ -2115,8 +2115,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if at, ok := d.capFreed.Load(a0.Id); ok && d.nowTime().Sub(at.(time.Time)) < capFreedFor {
 		ctx = withCapReplacing(ctx, a0.Id)
 	}
-	// What this call asks for beside the task, before the plan its words imply: a repeat that asks for nothing else leaves
-	// the pending resume as it is.
+	// What this call asks for beside the task: a repeat that asks for nothing else leaves the pending resume as it is.
 	asksMore := m.Plan || m.Direct || m.Tier != "" || m.Model != "" || m.Effort != "" || m.Compact != "" || m.Focus != "" ||
 		m.Launch != nil || hasMCPFlag || len(services) > 0 || broughtBackBy
 	// An asker or reviewer that this task makes a worker (takeChange, or the cross-run follow-up below) is prepared as
