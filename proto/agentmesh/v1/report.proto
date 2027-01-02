@@ -414,7 +414,8 @@ message RouteModelRequest {
   // The repository (a path, or a bare name of a folder of the repos.dir setting): its mode and its free-model
   // policy apply. Empty uses the caller's run's repo, then the host's mode.
   string repo = 6;
-  // For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+  // For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+  // tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
   string question = 7;
   // The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
   string mode = 8;

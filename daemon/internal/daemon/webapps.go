@@ -856,7 +856,7 @@ func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, jobName, rep
 		// the ranking judged is the one the app is told to use. A research candidate's picker is ranked at the job's level
 		// (`research.<level>` in routing.order).
 		tier := ""
-		if jobName == "research" {
+		if jobName == "research" || jobName == "critique" { // a critique ranks as research at the ask's level
 			tier = level.String()
 		}
 		choices, _, err := d.webappChoices(r, w, webappRank{Job: rankJob(jobName), Tier: tier, Band: ln.band, Pace: ln.pace, Mode: ln.mode})

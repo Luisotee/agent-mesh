@@ -111,13 +111,18 @@ func (d *Daemon) effortsMap(r store.Reader) map[string]map[string]string {
 }
 
 // effortJobAliases are the `models.efforts` job names that read as job, after job itself: the old
-// size names for a review, and `trivial` for a build.
+// size names for a review, `trivial` for a build, and `research` for a lookup or understand (and the
+// two new jobs for an old `research` record).
 func effortJobAliases(job string) []string {
 	switch job {
 	case "review":
 		return []string{"review_small", "review_large", "review_risky"}
 	case "build":
 		return []string{"trivial"}
+	case "lookup", "understand":
+		return []string{"research"}
+	case "research":
+		return []string{"lookup", "understand"}
 	case "review_small", "review_large", "review_risky":
 		return []string{"review"}
 	case "trivial":
@@ -330,7 +335,7 @@ func (d *Daemon) effortForAgent(ctx context.Context, r store.Reader, a *v1.Agent
 // and research, standard reviews), never plan or the risky review that carries the security pass.
 func goodEnoughJob(job string) bool {
 	switch job {
-	case "build", "build_ui", "trivial", "research", "review", "review_small", "review_large":
+	case "build", "build_ui", "trivial", "lookup", "understand", "research", "review", "review_small", "review_large":
 		return true
 	}
 	return settings.IsJudgeKind(job)

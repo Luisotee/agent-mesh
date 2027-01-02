@@ -64,8 +64,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	if role == "understand" || role == "researcher" {
 		askJob = "research"
 	}
-	// Every asker role takes the `models.efforts` research job for its effort and skip test (kept):
-	// ranking uses the role's true catalog kind, effort/skip use this job.
+	// Ranking uses the role's true catalog kind; effort/skip use the role's own effort job.
 	effortJob := roleEffortJob(role)
 	ln = d.leanNow(ctx, r, d.leanOr(r, ln, runID, repo))
 	mode := ln.mode
@@ -83,7 +82,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	switch {
 	case web && only == "" && job.Kind == routing.Research && role == "researcher":
 		webCands = d.webappCandidates(r, job.Kind, "research", repo, ln, job.Level)
-	case web && only == "" && critique && role == "asker":
+	case web && only == "" && critique && role == "understand":
 		webCands = d.webappCandidates(r, job.Kind, "critique", repo, ln, job.Level)
 	}
 	ranked, notes := d.rankedCandidatesWith(ctx, r, job, only, repo, ln, webCands)
@@ -373,15 +372,22 @@ func roleDefaultLevel(role string) routing.Level {
 	}
 }
 
-// roleEffortJob is the models.efforts job used by asker/understand/researcher roles.
-// Kept as "research" so existing effort/skip pins and reserve checks apply; a judge takes the effort job of its own
-// kind (`models.efforts` names `judge_rubric` and the others like any job).
+// roleEffortJob is the models.efforts job used by asker/understand/researcher roles: a lookup's own job,
+// understand's, and research for a researcher. `research` is an alias of the first two in effortJobAliases, so
+// existing effort/skip pins still apply; a judge takes the effort job of its own kind (`models.efforts` names
+// `judge_rubric` and the others like any job).
 func roleEffortJob(role string) string {
 	if role == courierRole {
 		return string(routing.JudgeApp)
 	}
 	if settings.IsJudgeKind(role) {
 		return role
+	}
+	switch role {
+	case "understand":
+		return "understand"
+	case "asker":
+		return "lookup"
 	}
 	return "research"
 }
@@ -607,8 +613,23 @@ func spawnJobOf(role string, plan bool) string {
 
 // askerRole is the role a question type picks: `asker` for a lookup (the default), `understand`.
 func askerRole(question string) string {
+	return askerRoleAt(question, "")
+}
+
+// askerRoleAt is the role a question type picks at a tier (a profile counts by its base tier): a judge or
+// courier keeps its own kind, an explicit `lookup` stays a lookup at any tier, `understand` and `critique`
+// rank as understand, and a tier above `light` on a plain ask means the ask is hard, not a lookup.
+// No tier, or `light`, stays a lookup. A stored role (`asker`) is already decided, so it stays a lookup:
+// deriving twice from a normalized role would upgrade a plain lookup at a tier above `light`.
+func askerRoleAt(question, tier string) string {
+	if question == "lookup" || question == "asker" {
+		return "asker"
+	}
 	if question == "understand" || question == courierRole || settings.IsJudgeKind(question) {
 		return question
+	}
+	if question == "critique" || (tier != "" && levelOfTier(tier) != routing.Light) {
+		return "understand"
 	}
 	return "asker"
 }

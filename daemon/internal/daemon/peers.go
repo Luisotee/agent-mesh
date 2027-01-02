@@ -931,7 +931,7 @@ func (d *Daemon) askPeers(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 		askTier = row.Tier
 	}
 	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name, Kind: v1.AskKind_ASK_KIND_PEERS,
-		Status: v1.AskStatus_ASK_STATUS_OPEN, Tier: askTier, Body: body, Collected: true, CreatedAt: timestamppb.New(now), AskerRole: askerRole(m.Question),
+		Status: v1.AskStatus_ASK_STATUS_OPEN, Tier: askTier, Body: body, Collected: true, CreatedAt: timestamppb.New(now), AskerRole: askerRoleAt(m.Question, askTier),
 		AnswersPath: filepath.Join(d.paths.RunDir(actor.RunId), "reports", "peers-"+stamp(now)+".md"), Deadline: timestamppb.New(now.Add(timeout))}
 	// The spec a stuck asker's replacement is started with: its role, profile, tier, kind, model, effort and
 	// `--no-refresh` (the meta is per request and not replayed).
@@ -1065,7 +1065,7 @@ func (d *Daemon) startPeerFrom(ctx context.Context, actor *v1.Actor, p *v1.Peer,
 		}
 		kind, account = mine.Kind, mine.Account
 	}
-	role := askerRole(m.Question)
+	role := askerRoleAt(m.Question, storedTier)
 	if from != nil && from.AskerRole != "" {
 		role = from.AskerRole // the asker it replaces answered this way
 	}
@@ -1078,7 +1078,7 @@ func (d *Daemon) startPeerFrom(ctx context.Context, actor *v1.Actor, p *v1.Peer,
 			skip["agy"] = why
 		}
 		tierKey := routeKey(storedTier, profRef)
-		if kind, model, effort, account, err = d.askerFor(ctx, r, askerRole(m.Question), actor.RunId, p.Repo, kind, tierKey, m.Model, m.Effort, "asking "+p.Name, skip); err != nil {
+		if kind, model, effort, account, err = d.askerFor(ctx, r, role, actor.RunId, p.Repo, kind, tierKey, m.Model, m.Effort, "asking "+p.Name, skip); err != nil {
 			var ce *connect.Error
 			msg := err.Error()
 			if errors.As(err, &ce) {
@@ -1412,7 +1412,7 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 	token := auth.NewToken()
 	now := d.now()
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: actor.RunId, Name: name, Role: v1.AgentRole_AGENT_ROLE_ASKER, ParentId: actor.Id,
-		Kind: kind, Account: account, Repo: p.Repo, Worktree: p.Worktree, BaseCommit: p.Seen, Model: model, Effort: effort, Tier: tier, Profile: profile, Job: "research",
+		Kind: kind, Account: account, Repo: p.Repo, Worktree: p.Worktree, BaseCommit: p.Seen, Model: model, Effort: effort, Tier: tier, Profile: profile, Job: roleEffortJob(role),
 		AskerRole: role,
 		State:     v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		DenyEdits: true, Peer: true, SessionId: session}

@@ -157,8 +157,8 @@ message Ask {
   // A peers ask's request (an encoded AskRequest), kept so a stuck asker's place is taken by one started with the
   // same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
   bytes peer_request = 29;
-  // The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
-  // replacement answers the same way.
+  // The question type the ask's fresh askers answer (`lookup`, `understand`, `critique` or a judge kind), kept
+  // with the spec above so a replacement answers the same way, at the same tier or profile.
   string asker_role = 30;
   // A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
   // worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
@@ -203,6 +203,7 @@ message AskRequest {
   string size = 6;
   // The tier the reviewers (or a fresh agent) run on. A review without one takes `review.tier.<size>`. A question
   // (or peers) that names no tier and no model runs on the asker role (`roles.asker.*`; a kind narrows it to that CLI).
+  // A plain question naming a tier above `light` runs as understand; `--question lookup` stays a lookup at any tier.
   string tier = 7;
   // The CLI of a fresh agent; a round chooses its own.
   string kind = 8;
@@ -251,12 +252,13 @@ message AskRequest {
   // the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
   string profile = 20;
   // The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-  // role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
-  // `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
-  // (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
-  // A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_<kind>`),
-  // judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
-  // that names no tier, model or profile; refused on a review.
+  // role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`), `critique`
+  // (the strongest objection to given material; ranks as understand) or a judge: `judge_classify` (a fast label from
+  // explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui` (given screenshots or video) or
+  // `judge_app` (one agent that uses the app or site itself and judges as it goes). A judge is one fresh read-only
+  // agent on the model the catalog ranks for its kind (`mesh route --job judge_<kind>`), judging the material in
+  // the body, never `peers` or research. May name a tier, profile or model (a judge may name none of a tier or
+  // profile); refused on a review.
   string question = 21;
   // The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
   // to. A device sends it, and only with `peers`; an agent asks in its own run and leaves it out, or names another run it

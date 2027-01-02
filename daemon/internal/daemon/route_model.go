@@ -167,11 +167,13 @@ type routePick struct {
 func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo string, ln lean) (routePick, error) {
 	switch job {
 	case "asker", "understand", "researcher", "judge_classify", "judge_rubric", "judge_ui", "judge_app": // a judge is an asker role
-		role := job
-		if m.Question != "" {
-			role = askerRole(m.Question)
-		}
 		tier := strings.TrimSpace(m.Tier)
+		role := job
+		if m.Question != "" || job == "asker" {
+			// A plain `asker` preview follows the same rule as an ask: a tier above `light` is understand,
+			// an explicit `lookup` stays a lookup. An explicitly named role job keeps its role.
+			role = askerRoleAt(m.Question, tier)
+		}
 		catKind := roleCatalogKind(role)
 		effJob := roleEffortJob(role)
 		if m.Model == "" {

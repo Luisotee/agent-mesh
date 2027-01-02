@@ -38,7 +38,7 @@ first look, the courier is a pending member of that review, so its author record
 reviewer's (`mesh verdict --reviewer <courier>`); a solely asked courier (`--review --webapp`) keeps no record to judge.
 
 **Critique.** `mesh ask --question critique --body @plan.md` asks for the strongest objection to the material given: a fresh
-read-only asker on a CLI, or the app's courier (a plain chat, no tool) when the app ranks first for `critique` (its recipe lists it).
+read-only asker on a CLI, or the app's courier (a plain chat, no tool) when the app ranks first for `critique` (its recipe lists it). A critique ranks as understand, so its app model is picked at the ask's level (a tier above `light`, or the profile's base tier).
 
 **Routing.** A root's or worker's research ask ranks the app beside the CLIs by the same rules as any pool (the job's
 level, the mode, the pace, cost, holds): when the app ranks first, the ask starts a courier for a chat with the app's

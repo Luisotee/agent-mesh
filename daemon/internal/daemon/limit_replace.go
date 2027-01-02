@@ -218,7 +218,13 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 		actx := withDaemonPick(auth.WithActor(withoutWebApp(ctx), actor)) // routing's pick, not the caller's
 		research := a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER
 		actx, services := d.stillConnected(actx, r, a)
-		res, err := d.askFresh(actx, &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a), Question: questionOf(a), Profile: a.Profile,
+		// Carry the tier (or profile) and the stored question type, so a strong or critique ask restarts at its
+		// level, not as a light lookup; a judge names no tier or profile.
+		repTier, repProfile := a.Tier, a.Profile
+		if settings.IsJudgeKind(questionOfAsk(ask, a)) {
+			repTier, repProfile = "", ""
+		}
+		res, err := d.askFresh(actx, &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a), Question: questionOfAsk(ask, a), Tier: repTier, Profile: repProfile,
 			Mcp: slices.Concat(a.Mcp, services)}, ask.Body, research) // with the user's services it was given
 		if err != nil {
 			d.rerunUntry(a.Id) // no CLI usable now: the next pass tries again
@@ -424,6 +430,15 @@ func questionOf(a *v1.Agent) string {
 		return a.AskerRole
 	}
 	return ""
+}
+
+// questionOfAsk is the stored question type a replacement asks: the ask record's as named ("" for a plain ask,
+// which then follows the agent's role), else the agent's role.
+func questionOfAsk(ask *v1.Ask, a *v1.Agent) string {
+	if ask != nil && ask.AskerRole != "" {
+		return ask.AskerRole
+	}
+	return questionOf(a)
 }
 
 // namedByCaller is whether the caller named an agent's CLI or model, so it is not moved off it. `Pinned` is not

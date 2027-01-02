@@ -1337,12 +1337,16 @@ func renderAsk(m proto.Message, w io.Writer) {
 	r := m.(*v1.AskResponse)
 	if a := r.Ask; a != nil {
 		fmt.Fprintln(w, askHead(a))
+		byID := map[string]*v1.Agent{}
+		for _, ag := range r.Agents {
+			byID[ag.Id] = ag
+		}
 		for _, mem := range a.Members {
-			how := mem.Kind
-			if mem.How != "" {
-				how += ", " + mem.How
+			how, model, effort, job, tier := mem.How, mem.Model, "", "", mem.Tier
+			if ag := byID[mem.AgentId]; ag != nil {
+				model, effort, job, tier = orStr(ag.Model, model), ag.Effort, ag.Job, orStr(ag.Tier, tier)
 			}
-			line := fmt.Sprintf("  %s (%s): %s", mem.Name, how, enumLower(mem.Status, "ASK_MEMBER_STATUS_"))
+			line := fmt.Sprintf("  %s %s: %s", mem.Name, pickParen(mem.Kind, model, effort, job, tier, how), enumLower(mem.Status, "ASK_MEMBER_STATUS_"))
 			if mem.Line != "" {
 				line += ": " + mem.Line
 			}
@@ -1353,7 +1357,7 @@ func renderAsk(m proto.Message, w io.Writer) {
 		}
 	} else {
 		for _, ag := range r.Agents {
-			fmt.Fprintf(w, "asked %s (%s)\n", ag.Name, ag.Kind)
+			fmt.Fprintf(w, "asked %s %s\n", ag.Name, pickParen(ag.Kind, ag.Model, ag.Effort, ag.Job, ag.Tier, "fresh"))
 		}
 		if r.Message != nil {
 			fmt.Fprintln(w, "task "+r.Message.Id)
@@ -1371,6 +1375,39 @@ func renderAsk(m proto.Message, w io.Writer) {
 	if r.Hint != "" {
 		fmt.Fprintln(w, r.Hint)
 	}
+}
+
+// pickParen is the parenthetical of an ask's pick: `opencode/<model> at high effort, for understand at strong, fresh`,
+// omitting any part the pick does not name (a bare kind when there is nothing more).
+func pickParen(kind, model, effort, job, tier, how string) string {
+	if model == "" && effort == "" && job == "" && how == "" {
+		return "(" + kind + ")"
+	}
+	parts := []string{kind}
+	if model != "" {
+		parts[0] = kind + "/" + model
+	}
+	if effort != "" {
+		parts = append(parts, "at "+effort+" effort")
+	}
+	if job != "" {
+		forJob := "for " + job
+		if tier != "" {
+			forJob += " at " + tier
+		}
+		parts = append(parts, forJob)
+	}
+	if how != "" {
+		parts = append(parts, how)
+	}
+	return "(" + strings.Join(parts, ", ") + ")"
+}
+
+func orStr(s, fallback string) string {
+	if s != "" {
+		return s
+	}
+	return fallback
 }
 
 // defaultLine is what a spawn or an ask prints when the caller picked another model than the daemon's default.

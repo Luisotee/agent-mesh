@@ -300,6 +300,8 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 		effortJob = c.job
 	} else if effortJob == "ask" {
 		effortJob = roleEffortJob("asker")
+	} else if c.job == string(routing.Understand) {
+		effortJob = "understand"
 	}
 	c.effortJob = effortJob
 	c.tier = strings.ToLower(strings.TrimSpace(m.Tier))

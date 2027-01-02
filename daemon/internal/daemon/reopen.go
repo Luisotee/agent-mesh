@@ -3363,9 +3363,15 @@ func agentJobKind(a *v1.Agent, job string) routing.Kind {
 	return catKindOfJob(job, isReviewer(a))
 }
 
-// switchJob is the `models.efforts` job a worker runs after a switch to tier: a build moves to trivial on the
-// light tier and back on any other; a plan, UI work, a review or an asker's research keeps its job.
+// switchJob is the `models.efforts` job an agent runs after a switch to tier: a build moves to trivial on the
+// light tier and back on any other; an asker's stored role is already decided at its spawn (a plain ask at a
+// tier above `light` was stored as understand, an explicit lookup as asker), so a switch does not re-derive it.
+// A plan, UI work or a review keeps its job.
 func switchJob(a *v1.Agent, tier string) string {
+	if a.Role == v1.AgentRole_AGENT_ROLE_ASKER {
+		a.AskerRole = askerRoleAt(a.AskerRole, tier)
+		return roleEffortJob(a.AskerRole)
+	}
 	if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || (a.Job != "build" && a.Job != "trivial") {
 		return a.Job
 	}
@@ -3393,7 +3399,7 @@ func catKindOfJob(job string, reviewer bool) routing.Kind {
 		return routing.Research
 	case "understand":
 		return routing.Understand
-	case "ask", "asker":
+	case "ask", "asker", "lookup":
 		return routing.Lookup
 	}
 	if settings.IsJudgeKind(job) {

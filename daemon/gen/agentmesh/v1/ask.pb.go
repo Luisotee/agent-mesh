@@ -588,8 +588,8 @@ type Ask struct {
 	// A peers ask's request (an encoded AskRequest), kept so a stuck asker's place is taken by one started with the
 	// same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
 	PeerRequest []byte `protobuf:"bytes,29,opt,name=peer_request,json=peerRequest,proto3" json:"peer_request,omitempty"`
-	// The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
-	// replacement answers the same way.
+	// The question type the ask's fresh askers answer (`lookup`, `understand`, `critique` or a judge kind), kept
+	// with the spec above so a replacement answers the same way, at the same tier or profile.
 	AskerRole string `protobuf:"bytes,30,opt,name=asker_role,json=askerRole,proto3" json:"asker_role,omitempty"`
 	// A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
 	// worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
@@ -980,6 +980,7 @@ type AskRequest struct {
 	Size string `protobuf:"bytes,6,opt,name=size,proto3" json:"size,omitempty"`
 	// The tier the reviewers (or a fresh agent) run on. A review without one takes `review.tier.<size>`. A question
 	// (or peers) that names no tier and no model runs on the asker role (`roles.asker.*`; a kind narrows it to that CLI).
+	// A plain question naming a tier above `light` runs as understand; `--question lookup` stays a lookup at any tier.
 	Tier string `protobuf:"bytes,7,opt,name=tier,proto3" json:"tier,omitempty"`
 	// The CLI of a fresh agent; a round chooses its own.
 	Kind   string `protobuf:"bytes,8,opt,name=kind,proto3" json:"kind,omitempty"`
@@ -1028,12 +1029,13 @@ type AskRequest struct {
 	// the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
 	Profile string `protobuf:"bytes,20,opt,name=profile,proto3" json:"profile,omitempty"`
 	// The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-	// role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
-	// `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
-	// (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
-	// A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_<kind>`),
-	// judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
-	// that names no tier, model or profile; refused on a review.
+	// role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`), `critique`
+	// (the strongest objection to given material; ranks as understand) or a judge: `judge_classify` (a fast label from
+	// explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui` (given screenshots or video) or
+	// `judge_app` (one agent that uses the app or site itself and judges as it goes). A judge is one fresh read-only
+	// agent on the model the catalog ranks for its kind (`mesh route --job judge_<kind>`), judging the material in
+	// the body, never `peers` or research. May name a tier, profile or model (a judge may name none of a tier or
+	// profile); refused on a review.
 	Question string `protobuf:"bytes,21,opt,name=question,proto3" json:"question,omitempty"`
 	// The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
 	// to. A device sends it, and only with `peers`; an agent asks in its own run and leaves it out, or names another run it

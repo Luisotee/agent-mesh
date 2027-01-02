@@ -620,7 +620,7 @@ public interface SpawnAgentRequestOrBuilder extends
   /**
    * <pre>
    * The `models.efforts` job this agent is for (plan, build, build_ui, trivial, review_small, review_large,
-   * review_risky, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
+   * review_risky, lookup, understand, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
    * the plan phase and the tier.
    * </pre>
    *
@@ -631,7 +631,7 @@ public interface SpawnAgentRequestOrBuilder extends
   /**
    * <pre>
    * The `models.efforts` job this agent is for (plan, build, build_ui, trivial, review_small, review_large,
-   * review_risky, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
+   * review_risky, lookup, understand, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
    * the plan phase and the tier.
    * </pre>
    *

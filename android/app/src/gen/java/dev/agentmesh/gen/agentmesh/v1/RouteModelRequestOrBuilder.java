@@ -122,7 +122,8 @@ public interface RouteModelRequestOrBuilder extends
 
   /**
    * <pre>
-   * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+   * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+   * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
    * </pre>
    *
    * <code>string question = 7 [json_name = "question"];</code>
@@ -131,7 +132,8 @@ public interface RouteModelRequestOrBuilder extends
   java.lang.String getQuestion();
   /**
    * <pre>
-   * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+   * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+   * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
    * </pre>
    *
    * <code>string question = 7 [json_name = "question"];</code>

@@ -5141,7 +5141,7 @@ type SpawnAgentRequest struct {
 	// line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
 	Ui *bool `protobuf:"varint,29,opt,name=ui,proto3,oneof" json:"ui,omitempty"`
 	// The `models.efforts` job this agent is for (plan, build, build_ui, trivial, review_small, review_large,
-	// review_risky, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
+	// review_risky, lookup, understand, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
 	// the plan phase and the tier.
 	Job string `protobuf:"bytes,30,opt,name=job,proto3" json:"job,omitempty"`
 	// Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is

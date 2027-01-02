@@ -154,8 +154,11 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	if settings.IsJudgeKind(m.Question) && (m.Peers != "" || m.Research) {
 		return nil, invalid("a judge is one fresh agent judging the material in the body, in the repo you name: not for peers or research")
 	}
-	if m.Question != "" && (m.Review != "" || m.Agent != "" || m.Continue || m.Tier != "" || m.Model != "" || m.Profile != "") {
-		return nil, invalid("question picks the role of a fresh asker that names no tier, model or profile: it is not for a review, an existing agent, --continue or a named tier, model or profile")
+	if m.Question != "" && (m.Review != "" || m.Agent != "" || m.Continue) {
+		return nil, invalid("question picks the role of a fresh asker: it is not for a review, an existing agent or --continue")
+	}
+	if settings.IsJudgeKind(m.Question) && (m.Tier != "" || m.Profile != "") {
+		return nil, invalid("a judge ranks on its own kind, not a tier or profile: `mesh ask --question %s` names no tier or profile", m.Question)
 	}
 	if m.Security && (m.Review == "" || m.Agent != "" || m.Peers != "" || m.Relay || m.Reviewers != "" ||
 		m.Profile != "" || m.Effort != "" || m.Size != "" || len(m.Mcp) > 0) {
@@ -302,31 +305,35 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	// if any (the user's MCP servers are Claude's, a connected service is any CLI's); research runs on `roles.researcher.*`.
 	kind, model, effort := m.Kind, m.Model, m.Effort
 	account := ""
-	roleForPick := askerRole(m.Question)
 	roleLabel := "an asker in " + top
 	taskPrefix := askPrefix
-	spawnJob := "" // the agent's `models.efforts` job: an asker's own (research) unless it is a judge's
 	if settings.IsJudgeKind(m.Question) {
 		roleLabel = "a judge in " + top
 		taskPrefix = judgePrefix(m.Question)
-		spawnJob = roleEffortJob(roleForPick)
 	}
 	if m.Question == "critique" {
 		taskPrefix = critiquePrefix
 		roleLabel = "a critic in " + top
 	}
 	if research {
-		roleForPick = "researcher"
 		roleLabel = "a researcher in " + top
 		taskPrefix = researchPrefix
 	}
+	profileTier := ""
 	if m.Profile != "" {
 		row, err := d.pickProfile(d.store.Read(ctx), m.Kind, m.Profile)
 		if err != nil {
 			return nil, err
 		}
-		kind = row.Kind
+		kind, profileTier = row.Kind, row.Tier
 	}
+	// A tier above light (a profile counts by its base tier) means understand, not a lookup; critique ranks as
+	// understand too. Research keeps its own role.
+	roleForPick := askerRoleAt(m.Question, orDefault(m.Tier, profileTier))
+	if research {
+		roleForPick = "researcher"
+	}
+	spawnJob := roleEffortJob(roleForPick)
 	if kind, err = d.askKindFor(ctx, d.store.Read(ctx), kind, model); err != nil {
 		return nil, err
 	}
@@ -337,16 +344,21 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	fresh := !d.spawnReplays(ctx, actor, meta)
 	if fresh {
 		r := d.store.Read(ctx)
-		if research && m.Tier != "" && m.Model == "" && m.Profile == "" && m.Kind == "" {
-			// A research ask with a named tier may take a web app too, ranked at that tier; the CLI path below serves every other
-			// outcome (a walk that fails included), and an MCP server named keeps the ask off the web apps (as the unnamed path does).
+		if (research || m.Question == "critique") && m.Tier != "" && m.Model == "" && m.Profile == "" && m.Kind == "" {
+			// A research ask or a critique with a named tier may take a web app too, ranked at that tier; the CLI path
+			// below serves every other outcome (a walk that fails included), and an MCP server named keeps the ask off
+			// the web apps (as the unnamed path does).
 			if _, _, _, err := jobLevelOf(routing.Kind("plan"), strings.ToLower(strings.TrimSpace(m.Tier)), ""); err != nil {
 				return nil, err
 			}
 			secret := webappSecretRefusal(body)
 			web := secret == "" && len(mcpNames) == 0 && !noWebApp(ctx) && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER)
-			if pick, err := d.askerWalk(ctx, r, "researcher", actor.RunId, top, "", m.Effort, roleLabel, nil, lean{web: web, tier: m.Tier}, ""); err == nil && pick.Kind == webappPickCLI {
-				return d.webappPickAsk(ctx, actor, m, body, top, pick, true, false)
+			walkRole := "researcher"
+			if m.Question == "critique" {
+				walkRole = "understand"
+			}
+			if pick, err := d.askerWalk(ctx, r, walkRole, actor.RunId, top, "", m.Effort, roleLabel, nil, lean{web: web, tier: m.Tier, critique: m.Question == "critique"}, ""); err == nil && pick.Kind == webappPickCLI {
+				return d.webappPickAsk(ctx, actor, m, body, top, pick, research, m.Question == "critique")
 			}
 		}
 		if m.Tier == "" && m.Model == "" && m.Profile == "" {
@@ -400,7 +412,9 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: meta, Repo: top, Slug: slug,
 		Role: agentRole, Kind: kind, Model: model, Effort: effort, Tier: m.Tier, Profile: m.Profile,
-		AskerRole: roleForPick, Job: spawnJob,
+		// The raw question type, not roleForPick: the spawn derives the role once from question + tier,
+		// so an explicit `lookup` at a tier above `light` stays a lookup there too.
+		AskerRole: m.Question, Job: spawnJob,
 		Task: taskPrefix + "\n\n" + body, Mcp: mcpNames, About: about}))
 	if err != nil {
 		return nil, err
@@ -456,8 +470,10 @@ func (d *Daemon) storeQuestion(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if research || ag.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 		kind = v1.AskKind_ASK_KIND_RESEARCH
 	}
+	// Keep the question type as named ("" for a plain ask): a plain ask at a tier above `light` runs as
+	// understand, so recording it as `lookup` would make a limit replacement restart it as a lookup.
 	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
-		Kind: kind, Status: v1.AskStatus_ASK_STATUS_FINISHED, Repo: ag.Repo, Body: body,
+		Kind: kind, Status: v1.AskStatus_ASK_STATUS_FINISHED, Repo: ag.Repo, Body: body, AskerRole: m.Question,
 		CreatedAt: timestamppb.New(now), FinishedAt: timestamppb.New(now),
 		Members: []*v1.AskMember{{AgentId: ag.Id, Name: ag.Name, Kind: ag.Kind, How: how, Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING,
 			Line: "asked alone: its `done` comes to you directly", Model: ag.Model, Tier: ag.Tier, Effort: ag.Effort}}}
@@ -1864,8 +1880,8 @@ func (d *Daemon) webappPickAsk(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	deep := false
 	switch {
 	case critique:
-		// A critique is a plain chat: no tool, the same words a CLI asker is given.
-		pk.Job, pk.Tier, cbody = "critique", "", critiquePrefix+"\n\n"+body
+		// A critique is a plain chat: no tool, the same words a CLI asker is given, ranked at the ask's level.
+		pk.Job, pk.Tier, cbody = "critique", pick.Level.String(), critiquePrefix+"\n\n"+body
 	default:
 		// Deep Research when the walk ranked it and its tool is free; a held or missing one falls to the app's chat
 		// candidate next (the same app, its Search tool), saying why, never to a CLI.
