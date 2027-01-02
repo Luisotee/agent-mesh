@@ -330,10 +330,34 @@ remote_build() {
       date +%s > ~/$run/started
       setsid nohup bash -lc 'echo \$\$ > ~/$run/pid; export TMPDIR=~/$run/tmp GOTMPDIR=~/$run/tmp TEMP=~/$run/tmp TMP=~/$run/tmp; cd ~/$run/src && scripts/release.sh $flags --allow-dirty; echo \$? > ~/$run/rc' > ~/$run/log 2>&1 < /dev/null &
     fi"
-  local off=0 chunk rc
+  local off=0 chunk rc lost=0 prc
   chunk="$(mktemp)"
   while :; do
-    rsh "if [ -f ~/$run/rc ]; then echo \"DONE \$(cat ~/$run/rc)\"; elif [ -f ~/$run/pid ] && ! kill -0 \$(cat ~/$run/pid) 2>/dev/null; then echo DEAD; else echo RUNNING; fi; tail -c +$((off + 1)) ~/$run/log" > "$chunk" || { echo "release.sh: lost the connection to $remote (the build goes on there: run the same command to re-attach)" >&2; rm -f "$chunk"; exit 1; }
+    prc=0
+    rsh "if [ -f ~/$run/rc ]; then echo \"DONE \$(cat ~/$run/rc)\"; elif [ -f ~/$run/pid ] && ! kill -0 \$(cat ~/$run/pid) 2>/dev/null; then echo DEAD; else echo RUNNING; fi; tail -c +$((off + 1)) ~/$run/log" > "$chunk" 2> "$chunk.err" || prc=$?
+    if (( prc != 0 )); then
+      # A lost connection is not the end of the build, which goes on there detached: try again (the log tail is
+      # re-read from the same offset), and only fail after a run of losses in a row. A failure that is not a lost
+      # connection (an unknown host, a refused guard, a host key that no longer matches, a remote error) fails at
+      # once, with ssh's own words: retrying it ten times would only bury the real cause. ssh says nothing when
+      # its server-alive probes time out, which is why an empty stderr at ssh's own exit code retries too.
+      if ! grep -Eiq 'connection|timed out|kex_exchange|not responding|reset by peer|network is unreachable|no route to host' "$chunk.err" && ! { (( prc == 255 )) && [[ ! -s "$chunk.err" ]]; }; then
+        echo "release.sh: polling $remote failed: $(cat "$chunk.err")" >&2
+        rm -f "$chunk" "$chunk.err"
+        exit 1
+      fi
+      lost=$((lost + 1))
+      cat "$chunk.err" >&2
+      rm -f "$chunk"
+      if (( lost >= 10 )); then
+        echo "release.sh: lost the connection to $remote $lost times in a row (the build goes on there: run the same command to re-attach)" >&2
+        exit 1
+      fi
+      echo "release.sh: lost the connection to $remote (attempt $lost/10; the build goes on there: trying again)" >&2
+      sleep 30
+      continue
+    fi
+    lost=0
     state="$(head -1 "$chunk")"
     tail -n +2 "$chunk" >&2 # not `tee /dev/stderr`: that reopens a log file from its start and overwrites it
     tail -n +2 "$chunk" | wc -c > "$chunk.n"
@@ -342,7 +366,7 @@ remote_build() {
     [[ "$state" == RUNNING ]] || break
     sleep 30
   done
-  rm -f "$chunk" "$chunk.n"
+  rm -f "$chunk" "$chunk.n" "$chunk.err"
   if [[ "$state" == DEAD ]]; then
     remote_host_clean
     echo "release.sh: the build on $remote ended without a result (the host rebooted or the build was killed): see ~/$run/log there, remove ~/$run to rebuild" >&2
