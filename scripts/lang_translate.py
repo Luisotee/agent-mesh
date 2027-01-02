@@ -17,6 +17,10 @@ from pathlib import Path
 import lang
 
 BATCH = 60
+# One `mesh llm` call waits at most this long: a hung cloud model fails over in 5 minutes instead of 15.
+# A local engine gets 10: three threads share one GPU slot and keep the caller's pace (commit 99bd0cfb0).
+CLOUD_TIMEOUT = 300
+LOCAL_TIMEOUT = 600
 GLOSSARY = lang.LANG / "glossary.json"
 # tag: (its English name, the plural categories a count can fall in)
 TAGS = {
@@ -79,8 +83,13 @@ class Deadline(Exception):
     """The run's `--minutes` ran out mid-batch."""
 
 
-def llm(pick: str, system: str, prompt: str, schema: dict, timeout: int = 900) -> tuple[dict, str]:
+def _cap(pick: str) -> int:
+    return LOCAL_TIMEOUT if "local/" in pick else CLOUD_TIMEOUT
+
+
+def llm(pick: str, system: str, prompt: str, schema: dict, timeout: int = CLOUD_TIMEOUT) -> tuple[dict, str]:
     """One `mesh llm` call: the answer and the family of the model that gave it."""
+    timeout = min(timeout, _cap(pick))
     cmd = ["mesh", "llm", *shlex.split(pick), "--job", "understand", "--label", "lang:translate", "--format", "json",
            "--timeout-seconds", str(max(1, timeout)), "--system", system, "--schema", json.dumps(schema), "--prompt", "@-"]
     if "local/" not in pick:
@@ -190,9 +199,9 @@ def try_picks(picks: list[str], system: str, prompt: str, schema: dict,
     for pick in picks:
         if _cooled(pick) or pick_family(pick) in exclude_families:
             continue
-        timeout = 900
+        timeout = _cap(pick)
         if deadline is not None:
-            timeout = int(deadline - time.monotonic())
+            timeout = min(timeout, int(deadline - time.monotonic()))
             if timeout <= 0:
                 raise Deadline("out of time")
         try:
@@ -501,22 +510,11 @@ def existing_value(catalog: dict, item: dict) -> object | None:
     return None
 
 
-def _seed_into(catalog: dict, seed: dict, items: list[dict]) -> None:
-    """Take what `catalog` lacks from a seed catalog, by key, through `existing_value`/`has_item`."""
-    for item in items:
-        if not has_item(catalog, item) and (val := existing_value(seed, item)) is not None:
-            for section, key in sections_of(item):
-                catalog.setdefault(section, {})[key] = val
-
-
 def _translate_tag(tag: str, items: list[dict], keep: dict[str, set[str]], keys: set[str],
-                   out: Path, draft: str, check: str, prune: bool, deadline: float | None,
-                   seed: Path | None) -> str:
+                   out: Path, draft: str, check: str, prune: bool, deadline: float | None) -> str:
     """One language. Returns `complete`, `no_pair`, `time` or `left`."""
     path = out / f"{tag}.json"
     catalog = load(path)
-    if seed and (seed_path := seed / f"{tag}.json").exists():
-        _seed_into(catalog, load(seed_path), items)
     # Mirror any dual-use or say.N singular value already translated in one section into its other required section(s).
     for item in items:
         if not has_item(catalog, item) and (val := existing_value(catalog, item)) is not None:
@@ -559,7 +557,7 @@ def _translate_tag(tag: str, items: list[dict], keep: dict[str, set[str]], keys:
 
 
 def translate(tags: list[str], texts: list[lang.Text], out: Path, draft: str, check: str, prune: bool,
-              minutes: float | None = None, seed: Path | None = None) -> int:
+              minutes: float | None = None) -> int:
     """Exit 0 complete, 3 a language left (no usable pair or no usable translation), 4 out of time."""
     import concurrent.futures
 
@@ -572,11 +570,13 @@ def translate(tags: list[str], texts: list[lang.Text], out: Path, draft: str, ch
     out.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + minutes * 60 if minutes else None
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        futures = [pool.submit(_translate_tag, tag, items, keep, keys, out, draft, check, prune, deadline, seed)
+        futures = [pool.submit(_translate_tag, tag, items, keep, keys, out, draft, check, prune, deadline)
                    for tag in tags]
         statuses = [f.result() for f in futures]
     for model, (sent, got) in SPENT.items():
         print(f"the run so far: {model} {sent} in, {got} out")
+    if incomplete := [tag for tag, s in zip(tags, statuses) if s != "complete"]:
+        print(f"lang.py: incomplete: {', '.join(incomplete)}: run again; completed batches are saved on disk and only what is left is translated")
     if "time" in statuses:
         return 4
     return 3 if any(s != "complete" for s in statuses) else 0
