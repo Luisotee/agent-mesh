@@ -10,15 +10,17 @@ package daemon
 // the memory floor, the quota reserve) is tried again for a while, since memory is tight just after a boot; what is
 // still refused then goes into its parent's one summary of the pass (and a pending ask member settles `lost`).
 //
-// Telling an agent costs a model turn (the restart info), so one that was idle for `restart.resume_idle` when the
-// daemon went down, with nothing unfinished, comes back quietly instead (quietAtBoot): its CLI reopens on its
-// conversation with no prompt typed, ready for the next message. Idleness is measured as of the last-alive stamp
-// (stampLastAlive), never at boot, so the time the machine was off does not count against it.
+// Only an agent with something unfinished comes back so, told what died, which costs a model turn. One that was finished
+// falls asleep instead (atBoot, sleepLost): its row stays as it was, idle, but with no process and no terminal, and the
+// next message, prompt or look at its terminal starts it again (wakeAsleep). What counts as unfinished is read from what
+// the store holds (unfinished, and running.go for the commands that died with the machine); where that can't be read or
+// says both, the agent is woken, because lost work is worse than a turn.
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -26,6 +28,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -42,22 +45,26 @@ const (
 	restartWindow = 10 * time.Minute
 )
 
+// wakeWait is how long a look at an asleep agent's terminal waits for it.
+const wakeWait = 20 * time.Second
+
 // bootResumes is the agents recorded lost at this boot that a resume is wanted for, in the order they are brought back.
 type bootResumes struct {
 	ids     []string
 	rank    map[string]int
 	skip    map[string]bool // told the parent nothing yet: the exit alert waits for the resume's outcome
-	quiet   map[string]bool // resumed with no prompt typed: no model turn spent (quietAtBoot)
+	quiet   map[string]bool // resumed with no prompt typed: no model turn spent (bootQuiet)
+	asOf    time.Time       // when the daemon that had them went down (atBoot)
 	running bool            // a resume pass owns the recorded ids (single-flight, restart.go)
 }
 
 // lastAliveKey is the meta stamp of when meshd was last alive, written about once a minute and once on a graceful
 // close (stampLastAlive), so a boot can tell how idle an agent was when the daemon went down, not how long the
-// machine was then off.
+// machine was then off (`unfinished`).
 const lastAliveKey = "restart.last_alive"
 
-// stampLastAlive records that meshd is alive now. A failure only degrades the quiet/wake split at the next boot to
-// measuring idleness at boot time, as before.
+// stampLastAlive records that meshd is alive now. A failure only makes the next boot measure idleness from an older
+// moment.
 func (d *Daemon) stampLastAlive(ctx context.Context) {
 	if d.store == nil {
 		return
@@ -86,7 +93,8 @@ func (d *Daemon) lastAliveAt(ctx context.Context) time.Time {
 	return t
 }
 
-// restartAliveLoop stamps the last-alive meta about once a minute while the daemon runs.
+// restartAliveLoop records about once a minute what a restart would lose: that the daemon is alive, and what the agents
+// have running (running.go).
 func (d *Daemon) restartAliveLoop(ctx context.Context) {
 	d.stampLastAlive(ctx) // adopt already read the previous boot's stamp
 	t := time.NewTicker(time.Minute)
@@ -97,91 +105,285 @@ func (d *Daemon) restartAliveLoop(ctx context.Context) {
 			return
 		case <-t.C:
 			d.stampLastAlive(ctx)
+			d.lookRunning(ctx)
 		}
 	}
 }
 
-// quietAtBoot is the agents of the open runs that come back quietly: idle for `restart.resume_idle` as of `asOf` (when
-// the daemon went down), with nothing unfinished (inUse), and no agent below them (a remote mirror included) that is
-// in use — an ancestor of a waking agent wakes too. It is read before any exit is recorded, since recording one moves
-// the agent's state and last activity.
-func (d *Daemon) quietAtBoot(r store.Reader, asOf time.Time) map[string]bool {
-	limit := d.secondsLeaf(r, "restart.resume_idle")
-	if limit == 0 {
-		return nil
-	}
-	agents, err := r.ListAgents("")
+// bootWay is how an agent a restart lost comes back.
+type bootWay int
+
+const (
+	bootWoken  bootWay = iota // its process again, told what died: it had something unfinished, or nothing says it had not
+	bootQuiet                 // its process again with no prompt typed: a courier whose collection the daemon goes on with
+	bootAsleep                // no process until something is for it
+)
+
+// atBoot is how each agent the daemon had comes back, as of `asOf` (when it went down). It is read before any exit is
+// recorded, since recording one moves the agent's state and last activity.
+func (d *Daemon) atBoot(r store.Reader, asOf time.Time) map[string]bootWay {
+	d.rt.mu.Lock()
+	d.rt.boot.asOf = asOf
+	d.rt.mu.Unlock()
+	r = r.WithMessageCache()
+	agents, err := r.AgentsWithTerminals()
 	if err != nil {
-		d.log.Warn("reading the agents for a restart: none comes back quietly", "err", err)
+		d.log.Warn("reading the agents for a restart: all of them are woken", "err", err)
 		return nil
 	}
-	pending := map[string]bool{} // members of an open ask: leaving one stopped would settle it lost or replace it
-	if asks, err := r.OpenAsks(); err == nil {
-		for _, ask := range asks {
-			for _, m := range ask.Members {
-				if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
-					pending[m.AgentId] = true
-				}
+	pending := map[string]bool{} // members of an open ask: one that sleeps would leave its round waiting
+	asks, err := r.OpenAsks()
+	if err != nil {
+		d.log.Warn("reading the open asks for a restart: all agents are woken", "err", err)
+		return nil
+	}
+	for _, ask := range asks {
+		for _, m := range ask.Members {
+			if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+				pending[m.AgentId] = true
 			}
 		}
 	}
-	since := asOf.Add(-limit)
-	parent := map[string]string{}
+	ways := map[string]bootWay{}
 	for _, a := range agents {
-		parent[a.Id] = a.ParentId
-	}
-	active := map[string]bool{}
-	for _, a := range agents {
-		// A collecting courier comes back without a turn (quiet): the daemon resumes its collection from the
-		// stored record, so neither it nor its ancestors are woken for it (webapp_collect.go).
-		if stopped(a) || d.courierCollecting(r, a) || !pending[a.Id] && !d.inUse(r, a, since) {
+		if stopped(a) {
 			continue
 		}
-		for id := a.Id; id != "" && !active[id]; id = parent[id] {
-			active[id] = true
+		if d.courierCollecting(r, a) {
+			ways[a.Id] = bootQuiet
+			continue
+		}
+		why := "its review round or ask is open"
+		if !pending[a.Id] {
+			why = d.unfinished(r, a, asOf)
+		}
+		if why == "" {
+			ways[a.Id] = bootAsleep
+		} else {
+			d.log.Info("unfinished when the daemon went down", "agent", a.Name, "why", why)
 		}
 	}
-	quiet := map[string]bool{}
-	for _, a := range agents {
-		if !active[a.Id] {
-			quiet[a.Id] = true
+	return ways
+}
+
+// unfinished is what an agent still had to do when the daemon went down, in words for the log; "" when it was through.
+// What the daemon itself keeps and brings (a question or plan that waits for its answer, a promise, a schedule, a wait on
+// a PR, an ask of its own) is nothing of the agent's to go on with: its news wakes the agent. So is what the agents below
+// it do: their reports wake it.
+func (d *Daemon) unfinished(r store.Reader, a *v1.Agent, asOf time.Time) string {
+	if a.State != v1.AgentState_AGENT_STATE_IDLE {
+		return "state " + a.State.String()
+	}
+	if a.PendingReopen != nil || a.PendingCompaction != nil || a.PendingReset != nil {
+		return "a reopen, compaction or reset was under way"
+	}
+	unread, err := r.Inbox(a.Id, false)
+	if err != nil {
+		return "its mail can't be read: " + err.Error()
+	}
+	if slices.ContainsFunc(unread, func(m *v1.Message) bool { return !m.Quiet && m.Type != v1.MessageType_MESSAGE_TYPE_WAIT }) {
+		return "unread mail"
+	}
+	if prompts, err := r.QueuedPrompts(a.Id); err != nil || len(prompts) > 0 {
+		return "a queued prompt"
+	}
+	reported := false
+	if a.ParentId != "" {
+		msgs, err := r.RunMessages(a.RunId, "", -1)
+		if err != nil {
+			return "its messages can't be read: " + err.Error()
+		}
+		report, wait := reportAndWait(msgs, a)
+		switch {
+		case wait != nil && !wakesByItself(wait):
+			return "a wait it declared"
+		case wait == nil && report == nil:
+			return "no report yet"
+		}
+		reported = wait == nil && (report.Type == v1.MessageType_MESSAGE_TYPE_DONE || report.Type == v1.MessageType_MESSAGE_TYPE_FAILED)
+	}
+	if reported {
+		return "" // what still runs after the report is a leftover
+	}
+	running, err := readRunning(r, a.Id)
+	if err != nil {
+		return "what it ran can't be read: " + err.Error()
+	}
+	if lines := running.lines(asOf); len(lines) > 0 {
+		return "it had running: " + lines[0]
+	}
+	idle := d.secondsLeaf(r, "restart.resume_idle")
+	if idle == 0 {
+		return "`restart.resume_idle` is 0"
+	}
+	if !seesAllWork(a.Kind) && !a.LastActivity.AsTime().Before(asOf.Add(-idle)) {
+		return "active lately, and its CLI can run something the daemon does not see"
+	}
+	return ""
+}
+
+// reportAndWait is an agent's newest report to its parent since its last task or answer, and the wait it declared after
+// that; nil for none.
+func reportAndWait(msgs []*v1.Message, a *v1.Agent) (report, wait *v1.Message) {
+	for _, m := range msgs {
+		switch {
+		case foreignMsg(m):
+		case m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER):
+			report, wait = nil, nil
+		case m.From.GetId() != a.Id || m.ToId != a.ParentId:
+		case isReport(m.Type):
+			report, wait = m, nil
+		case m.Type == v1.MessageType_MESSAGE_TYPE_WAIT:
+			wait = m
 		}
 	}
-	return quiet
+	return report, wait
 }
 
-// inUse reports whether an agent was active since then or had something unfinished: a turn, a prompt it was stopped
-// at, a usage limit it waits out (only a live one is continued at the reset), or a declared wait with no report.
-// A collecting courier is not in use: the daemon resumes its collection without a turn (webapp_collect.go).
-func (d *Daemon) inUse(r store.Reader, a *v1.Agent, since time.Time) bool {
-	if d.courierCollecting(r, a) {
-		return false
-	}
-	switch a.State {
-	case v1.AgentState_AGENT_STATE_STARTING, v1.AgentState_AGENT_STATE_WORKING,
-		v1.AgentState_AGENT_STATE_NEEDS_INPUT, v1.AgentState_AGENT_STATE_LIMITED:
-		return true
-	}
-	if !a.LastActivity.AsTime().Before(since) {
-		return true
-	}
-	if declaredWait(r, a).IsZero() {
-		return false
-	}
-	report, err := lastReport(r, a)
-	return err != nil || report == nil
+// wakesByItself reports whether a declared wait ends in a message to the agent: on a pull request, which the daemon
+// reads, or on a person, who answers.
+func wakesByItself(wait *v1.Message) bool {
+	return wait.WaitOnPr != "" && wait.WaitEnded == "" || wait.WaitOn == waitOnPerson
 }
 
-// bootQuiet reports whether an agent lost at this boot comes back quietly (no prompt typed).
-func (d *Daemon) bootQuiet(id string) bool {
+// ── asleep ──
+
+// asleep reports whether an agent is finished and has had no process since a restart: idle, with no terminal and nothing
+// bringing it back. It is shown as the idle agent it is, and wakes at the next thing for it.
+func asleep(a *v1.Agent) bool {
+	return a.State == v1.AgentState_AGENT_STATE_IDLE && a.TerminalId == "" && a.PendingReopen == nil && a.SessionId != "" &&
+		!isAdopted(a) && !a.Bridge && a.RemoteId == "" && a.HostId == ""
+}
+
+// sleepLost lets a finished agent whose terminal is gone sleep: no exit is recorded, so nothing about it changes but that
+// it has no terminal.
+func (d *Daemon) sleepLost(ctx context.Context, a *v1.Agent) error {
+	err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAgent(a.Id)
+		if err != nil || cur.TerminalId != a.TerminalId {
+			return err
+		}
+		if err := undeliverLost(tx, cur.Id); err != nil {
+			return err
+		}
+		cur.TerminalId = ""
+		if err := tx.PutAgent(cur); err != nil {
+			return err
+		}
+		if _, err := tx.AppendEvent(&v1.Event{RunId: cur.RunId, AgentId: cur.Id,
+			Payload: &v1.Event_AgentAdopted{AgentAdopted: &v1.AgentAdopted{}}}); err != nil {
+			return err
+		}
+		return tx.RevokeTokens(cur.Id)
+	})
+	if err != nil {
+		return err
+	}
+	d.rt.guard.release(a.Id)
+	d.closeAgentTabs(ctx, a.Id)
+	d.log.Info("asleep since the restart", "agent", a.Name)
+	return nil
+}
+
+// wakeAsleep brings an asleep agent back when a message or a prompt waits for it. Its caller, deliver, holds the agent's
+// lock. Short of room it waits for some, as any start does (start_wait.go); one that can't come back at all is recorded
+// stopped, with the reason, so that what waits for it is not held in silence.
+func (d *Daemon) wakeAsleep(ctx context.Context, a *v1.Agent) error {
+	if a.Waits != nil {
+		return nil // startWaiting brings it back
+	}
+	r := d.store.Read(ctx)
+	prompts, err := r.QueuedPrompts(a.Id)
+	if err != nil {
+		return err
+	}
+	if len(prompts) == 0 {
+		if msgs, err := r.Undelivered(a.Id); err != nil || len(ringable(msgs)) == 0 {
+			return err
+		}
+	}
+	by := meshdActor
+	if len(prompts) > 0 {
+		by = prompts[0].From // a person's prompt waits for room as a person's start
+	}
+	d.warmKept(ctx, a)
+	var alert *v1.Message
+	gaveUp := false
+	err = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAgent(a.Id)
+		if err != nil || !asleep(cur) {
+			return err
+		}
+		_, err = d.revive(tx, cur, reviveSpec{why: "something for it, asleep since a restart"})
+		if err == nil {
+			return tx.PutAgent(cur)
+		}
+		if w := roomWait(err); w != nil {
+			return d.waitForRoomTx(tx, cur, w, by)
+		}
+		if c := connect.CodeOf(err); c != connect.CodeFailedPrecondition && c != connect.CodeResourceExhausted {
+			return err // tried again at the next look (retryDoorbells)
+		}
+		reason := "could not be woken: " + errReason(err)
+		d.log.Warn("an asleep agent could not be woken", "agent", cur.Name, "reason", reason)
+		gaveUp = true
+		if alert, err = d.recordStopped(tx, cur, ""); err != nil {
+			return err
+		}
+		return setExitDetail(tx, cur, reason)
+	})
+	if err != nil {
+		return err
+	}
+	d.ringMsg(alert)
+	if !gaveUp {
+		d.deliverSoon(a.Id) // the reopen it now has
+	}
+	return nil
+}
+
+// wakeToOpen is an agent with its terminal, for someone about to look at it: an asleep one is woken first, with no
+// prompt typed, and waited for.
+func (d *Daemon) wakeToOpen(ctx context.Context, a *v1.Agent) (*v1.Agent, error) {
+	if !asleep(a) || d.rt.term == nil {
+		return a, nil
+	}
+	if !d.reg.Has("terminal.input", auth.ActorFrom(ctx).GetClass()) {
+		return nil, failedPrecondition("%s is asleep since the computer restarted: a message wakes it", a.Name)
+	}
+	if _, err := d.resumeAgent(auth.WithActor(ctx, meshdActor), connect.NewRequest(&v1.ResumeAgentRequest{Agent: a.Id, Compact: "no"}), false); err != nil {
+		// Two looks at once: the first one's reopen is under way.
+		if cur, gerr := d.store.Read(ctx).GetAgent(a.Id); gerr != nil || asleep(cur) {
+			return nil, err
+		}
+	}
+	for end := time.Now().Add(wakeWait); time.Now().Before(end); {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+		cur, err := d.store.Read(ctx).GetAgent(a.Id)
+		if err != nil {
+			return nil, err
+		}
+		if cur.TerminalId != "" || stopped(cur) {
+			return cur, nil
+		}
+	}
+	return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s is waking up; try again in a moment", a.Name))
+}
+
+// comesQuietly reports whether an agent lost at this boot comes back quietly (no prompt typed).
+func (d *Daemon) comesQuietly(id string) bool {
 	d.rt.mu.Lock()
 	defer d.rt.mu.Unlock()
 	return d.rt.boot.quiet[id]
 }
 
 // wantsBootResume reports whether an agent whose terminal is gone at boot should be brought back, and its place in the
-// order (0 the root, 1 a worker, 2 a member of an open ask). Every agent that was live comes back, reported or not:
-// a long-idle one quietly, the rest told what died. Nothing is brought back that the daemon may not resume: an adopted
+// order (0 the root, 1 a worker, 2 a member of an open ask). How it comes back,
+// or that it sleeps, is atBoot's to say. Nothing is brought back that the daemon may not resume: an adopted
 // session of the user's, a closed run, an agent with no conversation.
 func (d *Daemon) wantsBootResume(r store.Reader, a *v1.Agent) (bool, int) {
 	if on, err := d.Setting(r, "restart.resume"); err != nil || on != true {
@@ -318,7 +520,7 @@ func (d *Daemon) resumePass(ctx context.Context, ids []string, rank map[string]i
 	results := map[string]resumeResult{}
 	var order []string
 	try := func(id string) error {
-		quiet := d.bootQuiet(id) // captured before revive releases the hold (and its quiet mark)
+		quiet := d.comesQuietly(id) // captured before revive releases the hold (and its quiet mark)
 		kind, err := d.resumeLost(ctx, id, quiet)
 		if err == nil && kind != "" {
 			results[id] = resumeResult{kind: kind}
@@ -485,11 +687,24 @@ func (d *Daemon) resumeSummary(ctx context.Context, results map[string]resumeRes
 	}
 }
 
-// restartInfo is what a resumed agent is told: what died with the machine.
-func restartInfo(a *v1.Agent, ask *v1.Ask) string {
+// restartShown is how many of the things an agent had running its restart note names.
+const restartShown = 5
+
+// restartInfo is what a resumed agent is told: what died with the machine, as far as the daemon recorded it.
+func restartInfo(running []string, ask *v1.Ask) string {
 	text := restartTag + " The machine (or meshd's terminal host) restarted and your process died; your conversation is resumed. " +
-		"Anything you had running is gone: a gate, a build, a test run, a background job, a command you were waiting on. " +
-		"Re-run it, and treat any wait you had declared as over."
+		"Anything you had running on it is gone: a gate, a build, a test run, a background job, a command you were waiting on. "
+	if len(running) > 0 {
+		text += "What agent-mesh saw of yours:\n"
+		for _, cmd := range running[:min(len(running), restartShown)] {
+			text += "- " + codeSpan(cmd) + "\n"
+		}
+		if more := len(running) - restartShown; more > 0 {
+			text += fmt.Sprintf("- and %d more\n", more)
+		}
+	}
+	text += "Set up again what you still need, watches too, and treat any wait you had declared as over. A job on another machine may " +
+		"still be running: check before you start it again. Your CLI may have restored its own timers."
 	if ask != nil {
 		text += " Your review round (ask " + ask.Id + ") is still open: finish it and send your `done`."
 	}
@@ -499,10 +714,13 @@ func restartInfo(a *v1.Agent, ask *v1.Ask) string {
 // resumeLost requests the resume of one agent lost at boot. The kind returned is "woken" (told what died, a model
 // turn), "quiet" (its CLI reopened on its conversation with no prompt typed: no turn spent) or "" when it needed
 // none (resumed by hand, retired meanwhile, gone, or its parent was retired). An error: a guard refused, and it is
-// tried again. quiet is the caller's bootQuiet capture, taken before revive releases the hold.
+// tried again. quiet is the caller's comesQuietly capture, taken before revive releases the hold.
 func (d *Daemon) resumeLost(ctx context.Context, id string, quiet bool) (string, error) {
 	var rings []*v1.Message
 	kind := ""
+	d.rt.mu.Lock()
+	asOf := d.rt.boot.asOf
+	d.rt.mu.Unlock()
 	if a, err := d.store.Read(ctx).GetAgent(id); err == nil {
 		d.warmKept(ctx, a)
 	}
@@ -552,7 +770,11 @@ func (d *Daemon) resumeLost(ctx context.Context, id string, quiet bool) (string,
 				}
 			}
 		}
-		told, err := tellTx(tx, cur, restartInfo(cur, member))
+		running, err := readRunning(tx.Reader, cur.Id)
+		if err != nil {
+			d.log.Warn("reading what an agent had running", "agent", cur.Name, "err", err)
+		}
+		told, err := tellTx(tx, cur, restartInfo(running.lines(asOf), member))
 		if err != nil {
 			return err
 		}

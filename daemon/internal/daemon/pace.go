@@ -10,7 +10,9 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -523,6 +525,64 @@ func (d *Daemon) patientRemind(runID string, rem patientReminder) {
 	}
 }
 
+// patientRemindersKey is the meta row of the leads still to be told that a local slot is free.
+const patientRemindersKey = "patient.reminders"
+
+// storedReminder is a patientReminder of a run's refused spawn that its lead was not told about yet.
+type storedReminder struct {
+	Local string    `json:"local"`
+	Run   string    `json:"run"`
+	Repo  string    `json:"repo,omitempty"`
+	At    time.Time `json:"at"`
+}
+
+// loadPatientReminders takes back, once, what the daemon before this one still had to tell.
+func (d *Daemon) loadPatientReminders(r store.Reader) {
+	if d.patientLoaded {
+		return
+	}
+	d.patientLoaded = true
+	v, err := r.Meta(patientRemindersKey)
+	if err != nil || v == "" {
+		return
+	}
+	d.patientKept = v
+	var kept []storedReminder
+	if err := json.Unmarshal([]byte(v), &kept); err != nil {
+		d.log.Warn("reading the leads that wait for a local slot", "err", err)
+		return
+	}
+	for _, k := range kept {
+		d.patientWait.LoadOrStore(k.Run, patientReminder{local: k.Local, run: k.Run, repo: k.Repo, at: k.At})
+	}
+}
+
+// keepPatientReminders stores them when they changed since the last pass.
+func (d *Daemon) keepPatientReminders(ctx context.Context) {
+	var keep []storedReminder
+	d.patientWait.Range(func(key, v any) bool {
+		if rem := v.(patientReminder); key == rem.run && !rem.notified {
+			keep = append(keep, storedReminder{Local: rem.local, Run: rem.run, Repo: rem.repo, At: rem.at})
+		}
+		return true
+	})
+	now := ""
+	if len(keep) > 0 {
+		slices.SortFunc(keep, func(a, b storedReminder) int { return strings.Compare(a.Run, b.Run) })
+		b, err := json.Marshal(keep)
+		if err != nil {
+			return
+		}
+		now = string(b)
+	}
+	if now == d.patientKept {
+		return
+	}
+	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(patientRemindersKey, now) }); err == nil {
+		d.patientKept = now
+	}
+}
+
 // agentWaitKey is the patientWait key of a running agent's wait.
 func agentWaitKey(a *v1.Agent) string { return "agent:" + a.Id }
 
@@ -587,11 +647,13 @@ func (d *Daemon) localHeldForPatient(r store.Reader, model, runID string) bool {
 }
 
 // patientReminderPass tells a run's root, once, that the local slot it was refused for is free, and drops the waits
-// that no longer keep a slot. The slot stays kept for the run until it takes it or the window ends. In memory only: a
-// daemon restart forgets it.
+// that no longer keep a slot. The slot stays kept for the run until it takes it or the window ends. What a
+// lead is still to be told outlives the daemon (keepPatientReminders); the other waits are stored by their own passes.
 func (d *Daemon) patientReminderPass(ctx context.Context) {
 	r := d.store.Read(ctx)
 	now := d.now()
+	d.loadPatientReminders(r)
+	defer d.keepPatientReminders(ctx)
 	d.patientWait.Range(func(key, v any) bool {
 		rem := v.(patientReminder)
 		if !d.patientLive(r, key.(string), rem, now) {

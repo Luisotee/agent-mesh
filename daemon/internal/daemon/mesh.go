@@ -774,6 +774,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_NOTIFY {
 		return nil, invalid("a notify is only for the user: `mesh send user --type notify`")
 	}
+	if isLeadWait(d.store.Read(ctx), auth.ActorFrom(ctx), req.Msg) {
+		return d.leadWaits(ctx, agentmeshv1connect.MeshServiceSendMessageProcedure, req) // no parent reads it: kept for a restart (running.go)
+	}
 	if strings.TrimSpace(req.Msg.About) != "" && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_TASK {
 		return nil, invalid("--about goes with a task (to change an agent's line alone: `mesh about <agent> --text …`)")
 	}

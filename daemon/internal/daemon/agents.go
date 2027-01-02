@@ -386,7 +386,7 @@ func (d *Daemon) adopt(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	quiet := d.quietAtBoot(d.store.Read(ctx), d.lastAliveAt(ctx)) // before the loop records any exit (restart.go)
+	ways := d.atBoot(d.store.Read(ctx), d.lastAliveAt(ctx)) // before the loop records any exit (restart.go)
 	var adoptSweeps []*v1.Agent
 	for _, a := range agents {
 		if claimed[a.TerminalId] {
@@ -416,7 +416,13 @@ func (d *Daemon) adopt(ctx context.Context) error {
 		switch {
 		case !ok:
 			if want, rank := d.wantsBootResume(d.store.Read(ctx), a); want {
-				d.noteBootResume(a, rank, quiet[a.Id]) // its exit alert waits for the resume (restart.go)
+				if ways[a.Id] == bootAsleep {
+					if err := d.sleepLost(ctx, a); err != nil {
+						return err
+					}
+					continue
+				}
+				d.noteBootResume(a, rank, ways[a.Id] == bootQuiet) // its exit alert waits for the resume (restart.go)
 			}
 			if err := d.recordExit(ctx, a.TerminalId, "", "", -1, 0, "lost"); err != nil {
 				return err
@@ -1023,6 +1029,9 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 	a.StateBeforeCompact = s.BeforeCompact
 	prevAtis := a.Atis
 	noteHookEvents(a, evs, tx.Now())
+	if err := noteOpenWork(tx, a, evs); err != nil { // what goes on after the turn (running.go)
+		return err
+	}
 	if !s.LastActivity.IsZero() {
 		a.LastActivity = timestamppb.New(s.LastActivity)
 	}
@@ -2764,6 +2773,15 @@ func (d *Daemon) StopAgent(ctx context.Context, req *connect.Request[v1.StopAgen
 			if err := tx.PutAgent(cur); err != nil {
 				return err
 			}
+		} else if asleep(cur) { // no process to stop (restart.go): it is stopped by saying so
+			if cur.Waits != nil {
+				if err := setWaitsTx(tx, cur, nil); err != nil {
+					return err
+				}
+			}
+			if alert, err = d.recordStopped(tx, cur, words); err != nil {
+				return err
+			}
 		}
 		a, out.Agent = cur, d.view(cur)
 		return nil
@@ -2843,6 +2861,9 @@ func (d *Daemon) OpenTerminal(ctx context.Context, req *connect.Request[v1.OpenT
 	}
 	if IsAgent(actor.Class) && a.RunId != actor.RunId {
 		return nil, denied("an agent opens terminals only in its own run")
+	}
+	if a, err = d.wakeToOpen(ctx, a); err != nil {
+		return nil, err
 	}
 	if a.TerminalId == "" || d.rt.term == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s has no terminal", a.Name))

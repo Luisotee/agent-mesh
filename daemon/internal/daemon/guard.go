@@ -94,7 +94,7 @@ func hasProcess(a *v1.Agent) bool {
 	return !stopped(a) || a.PendingReopen != nil
 }
 
-// liveAgents counts the agent processes of every run, except the agent named (the one being resumed: it adds one
+// liveAgents counts the agent processes of every run (an asleep agent has none), except the agent named (the one being resumed: it adds one
 // process, however many reopens it has pending).
 func liveAgents(r store.Reader, except string, shared ...string) (int, error) {
 	agents, err := r.ListAgents("")
@@ -103,7 +103,7 @@ func liveAgents(r store.Reader, except string, shared ...string) (int, error) {
 	}
 	n := 0
 	for _, a := range agents {
-		if a.Id != except && hasProcess(a) && !isAdopted(a) && !slices.Contains(shared, a.Id) { // an adopted session is the user's own process
+		if a.Id != except && hasProcess(a) && !asleep(a) && !isAdopted(a) && !slices.Contains(shared, a.Id) { // an adopted session is the user's own process
 			n++
 		}
 	}

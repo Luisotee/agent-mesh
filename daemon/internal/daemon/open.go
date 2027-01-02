@@ -50,6 +50,9 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		if a.PendingReopen != nil && a.TerminalId == "" {
 			return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s is reopening; try again in a moment", a.Name))
 		}
+		if a, err = d.wakeToOpen(ctx, a); err != nil {
+			return nil, err
+		}
 		if a.TerminalId == "" || d.rt.term == nil {
 			return nil, failedPrecondition("%s has no terminal", a.Name)
 		}

@@ -2025,7 +2025,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		!isReadOnlyTask(task) && (a0.Role == v1.AgentRole_AGENT_ROLE_WORKER || d.becomesWorker(r0, a0, task)) {
 		return nil, invalid("%s", planOrDirectWanted)
 	}
-	if !stopped(a0) {
+	if !stopped(a0) && !asleep(a0) {
 		return nil, failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a0.Name)
 	}
 	if err := d.replacedLeadRefusal(r0, a0); err != nil {
@@ -2077,7 +2077,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if err := mayResume(r1, actor, a0, targetRunID); err != nil {
 		return nil, err
 	}
-	if !stopped(a0) {
+	if !stopped(a0) && !asleep(a0) {
 		return nil, failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a0.Name)
 	}
 	// Same run only: a cross-run resume gives the follow-up the resumer as its parent, so a retired parent in the
@@ -2194,7 +2194,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			if err := mayResume(tx.Reader, tx.Actor, a, targetRunID); err != nil {
 				return err
 			}
-			if !stopped(a) {
+			if !stopped(a) && !asleep(a) {
 				return failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a.Name)
 			}
 			if err := d.replacedLeadRefusal(tx.Reader, a); err != nil {

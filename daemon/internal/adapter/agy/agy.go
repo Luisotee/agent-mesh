@@ -965,6 +965,7 @@ type payload struct {
 	Error              string `json:"error"`
 	InvocationNum      int    `json:"invocationNum"`
 	ContinuationActive bool   `json:"continuationActive"`
+	FullyIdle          *bool  `json:"fullyIdle"`
 	ToolCall           struct {
 		Name string `json:"name"`
 	} `json:"toolCall"`
@@ -1050,7 +1051,11 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 			}})
 			break
 		}
-		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+		end := &adapterv1.TurnEnded{}
+		if p.FullyIdle != nil && !*p.FullyIdle { // it says that something of its own still runs, not what
+			end.Open = []*adapterv1.OpenWork{{What: "something it started in the background"}}
+		}
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: end}})
 	}
 	return connect.NewResponse(out), nil
 }

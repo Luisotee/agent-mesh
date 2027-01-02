@@ -1261,7 +1261,7 @@ func (d *Daemon) peakPass(ctx context.Context, auto string) {
 	})
 	for _, a := range agents {
 		root := a.Role == v1.AgentRole_AGENT_ROLE_ROOT
-		if a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil ||
+		if a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil || asleep(a) ||
 			root && (a.Plain || leadEntryOf(a) == "") || !root && a.SessionId == "" {
 			continue
 		}
@@ -1327,8 +1327,8 @@ func (d *Daemon) moveIdleSkip(ctx context.Context, agentID, reason, why string, 
 	var paidNote string
 	err = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		a, err := tx.GetAgent(agentID)
-		if err != nil || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
-			return err
+		if err != nil || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil || asleep(a) {
+			return err // an asleep one picks its model again when it wakes (revive)
 		}
 		if d.courierCollecting(tx.Reader, a) {
 			return nil // a move would start the turn the daemon's collection exists to avoid (webapp_collect.go)
@@ -1394,7 +1394,7 @@ func (d *Daemon) leadReservePass(ctx context.Context, auto string) {
 	warmed := map[string]bool{}
 	for _, a := range agents {
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || a.Plain || leadEntryOf(a) == "" ||
-			a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
+			a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil || asleep(a) {
 			continue
 		}
 		key := a.Kind + "\x00" + a.Account

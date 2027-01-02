@@ -233,7 +233,9 @@ fun promptRefusal(agent: Agent, readOnly: Boolean, asksUser: Boolean): String = 
     agent.hasWaits() -> ""
     // A stopped lead that asked the user something takes the answer, which brings it back.
     asksUser -> ""
-    agent.state == AgentState.AGENT_STATE_EXITED || agent.state == AgentState.AGENT_STATE_RETIRED || (agent.terminalId.isEmpty() && agent.adoptedPid == 0) ->
+    // An idle agent with no terminal sleeps since the computer restarted: a message wakes it.
+    agent.state == AgentState.AGENT_STATE_EXITED || agent.state == AgentState.AGENT_STATE_RETIRED ||
+        (agent.terminalId.isEmpty() && agent.adoptedPid == 0 && agent.state != AgentState.AGENT_STATE_IDLE) ->
         t("The agent has stopped. Bring it back from its details (⋯) to go on where it was.")
     else -> ""
 }
