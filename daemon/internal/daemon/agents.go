@@ -1286,16 +1286,16 @@ func roleEnvName(r v1.AgentRole) string {
 }
 
 // spawnAskerRole is the asker role a spawn runs as: "researcher" for a researcher (so a later fallback
-// reads `roles.researcher.<kind>`), else the one named.
-func spawnAskerRole(m *v1.SpawnAgentRequest, role v1.AgentRole) string {
+// reads `roles.researcher.<kind>`), else the one named, at the tier (a profile counts by its base tier).
+func spawnAskerRole(m *v1.SpawnAgentRequest, role v1.AgentRole, tier string) string {
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 		if m.AskerRole == courierRole {
 			return courierRole // a web app's courier is a researcher that falls back on the cheap `judge_app` ranking
 		}
 		return "researcher"
 	}
-	if m.AskerRole != "" {
-		return m.AskerRole
+	if role == v1.AgentRole_AGENT_ROLE_ASKER {
+		return askerRoleAt(m.AskerRole, tier)
 	}
 	return ""
 }
@@ -1749,7 +1749,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 		}
 		defJob := spawnCLIJob(role, m.Plan, work.isUI())
 		if role == v1.AgentRole_AGENT_ROLE_ASKER {
-			defJob = roleDefaultJob(askerRole(m.AskerRole))
+			defJob = roleDefaultJob(askerRoleAt(m.AskerRole, orDefault(m.Tier, profileTier)))
 		} else if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 			defJob = roleDefaultJob("researcher")
 		}
@@ -1900,6 +1900,9 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	// The job (`models.efforts`) this agent runs for its whole life: the effort is picked per model for it, and a
 	// reviewer falls back to its review effort (the map sits between a named effort and that fallback).
 	spawnJob := effortJobOf(roleEnvName(role), m.Plan, tierForPick, work.isUI(), m.Job)
+	if role == v1.AgentRole_AGENT_ROLE_ASKER {
+		spawnJob = roleEffortJob(askerRoleAt(m.AskerRole, tierForPick))
+	}
 	revFallback := spawnFallback(ctx)
 	if role == v1.AgentRole_AGENT_ROLE_REVIEWER && revFallback == "" {
 		revFallback, _ = d.reviewEffort(r, kind, route, false)
@@ -1933,7 +1936,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 			spawnLean := d.leanNow(ctx, r, d.leanFor(r, runID, modeRepo))
 			catKind := catKindOfJob(spawnJob, role == v1.AgentRole_AGENT_ROLE_REVIEWER)
 			if role == v1.AgentRole_AGENT_ROLE_ASKER {
-				catKind = roleCatalogKind(askerRole(m.AskerRole))
+				catKind = roleCatalogKind(askerRoleAt(m.AskerRole, tierForPick))
 			} else if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 				catKind = roleCatalogKind("researcher")
 			}
@@ -2198,7 +2201,7 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	}
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind, Account: account, AccountPinned: accountPinned, PinWhy: pinWhy, PinBy: pinBy,
 		Repo: top, Worktree: worktree, Branch: branch, BaseCommit: baseCommit, Model: model, Effort: effort, Tier: tier, Job: spawnJob,
-		Profile: profileField, AskerRole: spawnAskerRole(m, role), AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
+		Profile: profileField, AskerRole: spawnAskerRole(m, role, tier), AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
 		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, Connectors: services, LaunchArgs: launchArgs, ReviewBy: m.Reviews, ReviewRisk: strings.TrimSpace(m.Risk), Security: m.Security && securityForcedBy(actor),

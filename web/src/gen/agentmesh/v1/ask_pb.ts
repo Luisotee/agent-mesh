@@ -419,8 +419,8 @@ export type Ask = Message<"agentmesh.v1.Ask"> & {
   peerRequest: Uint8Array;
 
   /**
-   * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
-   * replacement answers the same way.
+   * The question type the ask's fresh askers answer (`lookup`, `understand`, `critique` or a judge kind), kept
+   * with the spec above so a replacement answers the same way, at the same tier or profile.
    *
    * @generated from field: string asker_role = 30;
    */
@@ -563,6 +563,7 @@ export type AskRequest = Message<"agentmesh.v1.AskRequest"> & {
   /**
    * The tier the reviewers (or a fresh agent) run on. A review without one takes `review.tier.<size>`. A question
    * (or peers) that names no tier and no model runs on the asker role (`roles.asker.*`; a kind narrows it to that CLI).
+   * A plain question naming a tier above `light` runs as understand; `--question lookup` stays a lookup at any tier.
    *
    * @generated from field: string tier = 7;
    */
@@ -684,12 +685,13 @@ export type AskRequest = Message<"agentmesh.v1.AskRequest"> & {
 
   /**
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-   * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
-   * `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
-   * (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
-   * A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_<kind>`),
-   * judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
-   * that names no tier, model or profile; refused on a review.
+   * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`), `critique`
+   * (the strongest objection to given material; ranks as understand) or a judge: `judge_classify` (a fast label from
+   * explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui` (given screenshots or video) or
+   * `judge_app` (one agent that uses the app or site itself and judges as it goes). A judge is one fresh read-only
+   * agent on the model the catalog ranks for its kind (`mesh route --job judge_<kind>`), judging the material in
+   * the body, never `peers` or research. May name a tier, profile or model (a judge may name none of a tier or
+   * profile); refused on a review.
    *
    * @generated from field: string question = 21;
    */

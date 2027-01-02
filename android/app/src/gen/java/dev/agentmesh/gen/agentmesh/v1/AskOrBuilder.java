@@ -404,8 +404,8 @@ public interface AskOrBuilder extends
 
   /**
    * <pre>
-   * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
-   * replacement answers the same way.
+   * The question type the ask's fresh askers answer (`lookup`, `understand`, `critique` or a judge kind), kept
+   * with the spec above so a replacement answers the same way, at the same tier or profile.
    * </pre>
    *
    * <code>string asker_role = 30 [json_name = "askerRole"];</code>
@@ -414,8 +414,8 @@ public interface AskOrBuilder extends
   java.lang.String getAskerRole();
   /**
    * <pre>
-   * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
-   * replacement answers the same way.
+   * The question type the ask's fresh askers answer (`lookup`, `understand`, `critique` or a judge kind), kept
+   * with the spec above so a replacement answers the same way, at the same tier or profile.
    * </pre>
    *
    * <code>string asker_role = 30 [json_name = "askerRole"];</code>

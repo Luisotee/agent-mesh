@@ -3719,8 +3719,9 @@ public  final class Agent extends
    * <pre>
    * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
    * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
-   * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
-   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * (research on the run's own repo: paid research-grade models, `roles.researcher`). A plain ask naming a
+   * tier above `light` (a profile counts by its base tier) is understand; an explicit lookup stays a lookup.
+   * Empty on a reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
    * </pre>
    *
    * <code>string asker_role = 62 [json_name = "askerRole"];</code>
@@ -3734,8 +3735,9 @@ public  final class Agent extends
    * <pre>
    * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
    * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
-   * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
-   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * (research on the run's own repo: paid research-grade models, `roles.researcher`). A plain ask naming a
+   * tier above `light` (a profile counts by its base tier) is understand; an explicit lookup stays a lookup.
+   * Empty on a reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
    * </pre>
    *
    * <code>string asker_role = 62 [json_name = "askerRole"];</code>
@@ -3750,8 +3752,9 @@ public  final class Agent extends
    * <pre>
    * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
    * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
-   * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
-   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * (research on the run's own repo: paid research-grade models, `roles.researcher`). A plain ask naming a
+   * tier above `light` (a profile counts by its base tier) is understand; an explicit lookup stays a lookup.
+   * Empty on a reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
    * </pre>
    *
    * <code>string asker_role = 62 [json_name = "askerRole"];</code>
@@ -3767,8 +3770,9 @@ public  final class Agent extends
    * <pre>
    * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
    * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
-   * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
-   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * (research on the run's own repo: paid research-grade models, `roles.researcher`). A plain ask naming a
+   * tier above `light` (a profile counts by its base tier) is understand; an explicit lookup stays a lookup.
+   * Empty on a reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
    * </pre>
    *
    * <code>string asker_role = 62 [json_name = "askerRole"];</code>
@@ -3781,8 +3785,9 @@ public  final class Agent extends
    * <pre>
    * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
    * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
-   * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
-   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * (research on the run's own repo: paid research-grade models, `roles.researcher`). A plain ask naming a
+   * tier above `light` (a profile counts by its base tier) is understand; an explicit lookup stays a lookup.
+   * Empty on a reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
    * </pre>
    *
    * <code>string asker_role = 62 [json_name = "askerRole"];</code>
@@ -4064,7 +4069,7 @@ public  final class Agent extends
   /**
    * <pre>
    * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
-   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * `review_large`, `review_risky`, `lookup`, `understand` or `research`. Set at spawn and rewritten when an approval moves a planner
    * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
    * </pre>
    *
@@ -4078,7 +4083,7 @@ public  final class Agent extends
   /**
    * <pre>
    * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
-   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * `review_large`, `review_risky`, `lookup`, `understand` or `research`. Set at spawn and rewritten when an approval moves a planner
    * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
    * </pre>
    *
@@ -4093,7 +4098,7 @@ public  final class Agent extends
   /**
    * <pre>
    * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
-   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * `review_large`, `review_risky`, `lookup`, `understand` or `research`. Set at spawn and rewritten when an approval moves a planner
    * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
    * </pre>
    *
@@ -4109,7 +4114,7 @@ public  final class Agent extends
   /**
    * <pre>
    * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
-   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * `review_large`, `review_risky`, `lookup`, `understand` or `research`. Set at spawn and rewritten when an approval moves a planner
    * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
    * </pre>
    *
@@ -4122,7 +4127,7 @@ public  final class Agent extends
   /**
    * <pre>
    * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
-   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * `review_large`, `review_risky`, `lookup`, `understand` or `research`. Set at spawn and rewritten when an approval moves a planner
    * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
    * </pre>
    *
@@ -9029,8 +9034,9 @@ public  final class Agent extends
      * <pre>
      * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
      * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
-     * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
-     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * (research on the run's own repo: paid research-grade models, `roles.researcher`). A plain ask naming a
+     * tier above `light` (a profile counts by its base tier) is understand; an explicit lookup stays a lookup.
+     * Empty on a reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
      * </pre>
      *
      * <code>string asker_role = 62 [json_name = "askerRole"];</code>
@@ -9044,8 +9050,9 @@ public  final class Agent extends
      * <pre>
      * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
      * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
-     * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
-     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * (research on the run's own repo: paid research-grade models, `roles.researcher`). A plain ask naming a
+     * tier above `light` (a profile counts by its base tier) is understand; an explicit lookup stays a lookup.
+     * Empty on a reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
      * </pre>
      *
      * <code>string asker_role = 62 [json_name = "askerRole"];</code>
@@ -9060,8 +9067,9 @@ public  final class Agent extends
      * <pre>
      * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
      * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
-     * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
-     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * (research on the run's own repo: paid research-grade models, `roles.researcher`). A plain ask naming a
+     * tier above `light` (a profile counts by its base tier) is understand; an explicit lookup stays a lookup.
+     * Empty on a reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
      * </pre>
      *
      * <code>string asker_role = 62 [json_name = "askerRole"];</code>
@@ -9078,8 +9086,9 @@ public  final class Agent extends
      * <pre>
      * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
      * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
-     * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
-     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * (research on the run's own repo: paid research-grade models, `roles.researcher`). A plain ask naming a
+     * tier above `light` (a profile counts by its base tier) is understand; an explicit lookup stays a lookup.
+     * Empty on a reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
      * </pre>
      *
      * <code>string asker_role = 62 [json_name = "askerRole"];</code>
@@ -9094,8 +9103,9 @@ public  final class Agent extends
      * <pre>
      * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
      * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
-     * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
-     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * (research on the run's own repo: paid research-grade models, `roles.researcher`). A plain ask naming a
+     * tier above `light` (a profile counts by its base tier) is understand; an explicit lookup stays a lookup.
+     * Empty on a reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
      * </pre>
      *
      * <code>string asker_role = 62 [json_name = "askerRole"];</code>
@@ -9384,7 +9394,7 @@ public  final class Agent extends
     /**
      * <pre>
      * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
-     * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+     * `review_large`, `review_risky`, `lookup`, `understand` or `research`. Set at spawn and rewritten when an approval moves a planner
      * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
      * </pre>
      *
@@ -9398,7 +9408,7 @@ public  final class Agent extends
     /**
      * <pre>
      * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
-     * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+     * `review_large`, `review_risky`, `lookup`, `understand` or `research`. Set at spawn and rewritten when an approval moves a planner
      * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
      * </pre>
      *
@@ -9413,7 +9423,7 @@ public  final class Agent extends
     /**
      * <pre>
      * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
-     * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+     * `review_large`, `review_risky`, `lookup`, `understand` or `research`. Set at spawn and rewritten when an approval moves a planner
      * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
      * </pre>
      *
@@ -9430,7 +9440,7 @@ public  final class Agent extends
     /**
      * <pre>
      * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
-     * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+     * `review_large`, `review_risky`, `lookup`, `understand` or `research`. Set at spawn and rewritten when an approval moves a planner
      * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
      * </pre>
      *
@@ -9445,7 +9455,7 @@ public  final class Agent extends
     /**
      * <pre>
      * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
-     * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+     * `review_large`, `review_risky`, `lookup`, `understand` or `research`. Set at spawn and rewritten when an approval moves a planner
      * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
      * </pre>
      *

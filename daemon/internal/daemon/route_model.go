@@ -167,11 +167,11 @@ type routePick struct {
 func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo string, ln lean) (routePick, error) {
 	switch job {
 	case "asker", "understand", "researcher", "judge_classify", "judge_rubric", "judge_ui", "judge_app": // a judge is an asker role
+		tier := strings.TrimSpace(m.Tier)
 		role := job
 		if m.Question != "" {
-			role = askerRole(m.Question)
+			role = askerRoleAt(m.Question, tier)
 		}
-		tier := strings.TrimSpace(m.Tier)
 		catKind := roleCatalogKind(role)
 		effJob := roleEffortJob(role)
 		if m.Model == "" {

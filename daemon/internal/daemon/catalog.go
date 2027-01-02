@@ -746,7 +746,9 @@ func catalogEffortJob(kind routing.Kind, level routing.Level) string {
 		return "review"
 	case routing.Lookup:
 		return roleEffortJob("asker")
-	case routing.Understand, routing.Research:
+	case routing.Understand:
+		return "understand"
+	case routing.Research:
 		return "research"
 	}
 	if settings.IsJudgeKind(string(kind)) {
@@ -798,6 +800,10 @@ func effortJobCatalog(job string) (string, []string) {
 		return "review", []string{"mid", "strong", "light"}
 	case "review_small", "review":
 		return "review", []string{"light", "mid", "strong"}
+	case "lookup":
+		return "lookup", []string{"light", "mid", "strong"}
+	case "understand":
+		return "understand", []string{"mid", "strong", "light"}
 	case "research":
 		return "research", []string{"mid", "strong", "light"}
 	case "build":

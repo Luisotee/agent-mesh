@@ -819,8 +819,9 @@ pub struct Agent {
     pub mcp_connectors: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     /// The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
     /// `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
-    /// (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
-    /// reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+    /// (research on the run's own repo: paid research-grade models, `roles.researcher`). A plain ask naming a
+    /// tier above `light` (a profile counts by its base tier) is understand; an explicit lookup stays a lookup.
+    /// Empty on a reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
     #[prost(string, tag = "62")]
     pub asker_role: ::prost::alloc::string::String,
     /// The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
@@ -841,7 +842,7 @@ pub struct Agent {
     #[prost(string, tag = "66")]
     pub review_risk: ::prost::alloc::string::String,
     /// The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
-    /// `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+    /// `review_large`, `review_risky`, `lookup`, `understand` or `research`. Set at spawn and rewritten when an approval moves a planner
     /// to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
     #[prost(string, tag = "67")]
     pub job: ::prost::alloc::string::String,
@@ -2617,8 +2618,8 @@ pub struct Ask {
     /// same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
     #[prost(bytes = "bytes", tag = "29")]
     pub peer_request: ::prost::bytes::Bytes,
-    /// The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
-    /// replacement answers the same way.
+    /// The question type the ask's fresh askers answer (`lookup`, `understand`, `critique` or a judge kind), kept
+    /// with the spec above so a replacement answers the same way, at the same tier or profile.
     #[prost(string, tag = "30")]
     pub asker_role: ::prost::alloc::string::String,
     /// A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
@@ -2680,6 +2681,7 @@ pub struct AskRequest {
     pub size: ::prost::alloc::string::String,
     /// The tier the reviewers (or a fresh agent) run on. A review without one takes `review.tier.<size>`. A question
     /// (or peers) that names no tier and no model runs on the asker role (`roles.asker.*`; a kind narrows it to that CLI).
+    /// A plain question naming a tier above `light` runs as understand; `--question lookup` stays a lookup at any tier.
     #[prost(string, tag = "7")]
     pub tier: ::prost::alloc::string::String,
     /// The CLI of a fresh agent; a round chooses its own.
@@ -2743,12 +2745,13 @@ pub struct AskRequest {
     #[prost(string, tag = "20")]
     pub profile: ::prost::alloc::string::String,
     /// The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-    /// role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
-    /// `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
-    /// (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
-    /// A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_<kind>`),
-    /// judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
-    /// that names no tier, model or profile; refused on a review.
+    /// role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`), `critique`
+    /// (the strongest objection to given material; ranks as understand) or a judge: `judge_classify` (a fast label from
+    /// explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui` (given screenshots or video) or
+    /// `judge_app` (one agent that uses the app or site itself and judges as it goes). A judge is one fresh read-only
+    /// agent on the model the catalog ranks for its kind (`mesh route --job judge_<kind>`), judging the material in
+    /// the body, never `peers` or research. May name a tier, profile or model (a judge may name none of a tier or
+    /// profile); refused on a review.
     #[prost(string, tag = "21")]
     pub question: ::prost::alloc::string::String,
     /// The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
@@ -6279,7 +6282,8 @@ pub struct RouteModelRequest {
     /// policy apply. Empty uses the caller's run's repo, then the host's mode.
     #[prost(string, tag = "6")]
     pub repo: ::prost::alloc::string::String,
-    /// For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+    /// For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+    /// tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
     #[prost(string, tag = "7")]
     pub question: ::prost::alloc::string::String,
     /// The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
@@ -9345,7 +9349,7 @@ pub struct SpawnAgentRequest {
     #[prost(bool, optional, tag = "29")]
     pub ui: ::core::option::Option<bool>,
     /// The `models.efforts` job this agent is for (plan, build, build_ui, trivial, review_small, review_large,
-    /// review_risky, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
+    /// review_risky, lookup, understand, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
     /// the plan phase and the tier.
     #[prost(string, tag = "30")]
     pub job: ::prost::alloc::string::String,

@@ -32,6 +32,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -1908,6 +1909,21 @@ func (d *Daemon) nextOnChainSkip(r store.Reader, a *v1.Agent, model, effort stri
 	if len(chain) == 0 {
 		return pickOn{}, refused, nil
 	}
+	// Level floor: an unanswered, caller-unpinned asker or researcher that a fresh ask can replace does not
+	// move to a model rated below its level; the replacement asks on another CLI instead. A follow-up, a
+	// named CLI/model, a profile chain, or a replacement already tried moves as today.
+	if need, ok := d.limitLevelFloor(r, a); ok {
+		kept := chain[:0]
+		for _, m := range chain {
+			if lvl, rated, _ := d.catalogRating(r, a.Kind, m, agentCatKind(a)); !rated || lvl >= need {
+				kept = append(kept, m)
+			}
+		}
+		if len(kept) == 0 {
+			return pickOn{}, nil, nil
+		}
+		chain = kept
+	}
 	wasIn := index(chain, model) >= 0
 	chain, patient := d.patientAgentChain(r, a, chain, pin)
 	if effort == "" {
@@ -1924,6 +1940,33 @@ func (d *Daemon) nextOnChainSkip(r store.Reader, a *v1.Agent, model, effort stri
 		i = -1 // as above
 	}
 	return d.nextFreeJobSkip(slotFirst, r, a.Kind, effort, chain, i, isReviewer(a), a.Job, a.Account, pin, tried), nil, nil
+}
+
+// limitLevelFloor is the level an asker or researcher must not move below on a limit move, when a fresh
+// ask can still replace it. Pinned tiers/roles and profile chains are not filtered (the caller names them).
+func (d *Daemon) limitLevelFloor(r store.Reader, a *v1.Agent) (routing.Level, bool) {
+	if (a.Role != v1.AgentRole_AGENT_ROLE_ASKER && a.Role != v1.AgentRole_AGENT_ROLE_RESEARCHER) ||
+		isCourier(a) || a.RemoteId != "" || a.Profile != "" || a.ExecProfile != "" || namedByCaller(a) {
+		return 0, false
+	}
+	if rep, err := lastReport(r, a); err != nil || rep != nil {
+		return 0, false // answered (a follow-up), or unreadable: move as today
+	}
+	if ask, _, err := collecting(r, a.Id, a.ParentId); err == nil && ask != nil {
+		return 0, false // a round's member: the round replaces it
+	}
+	if d.courierRerun(r, a) || d.rerunTriedFor(a.Id) {
+		return 0, false // replacement already tried: do not strand it
+	}
+	need, ok := workLevel(a)
+	return need, ok && need > routing.Light
+}
+
+// rerunTriedFor is whether a replacement was already tried for an agent, without marking a new try.
+func (d *Daemon) rerunTriedFor(id string) bool {
+	d.rerunMu.Lock()
+	defer d.rerunMu.Unlock()
+	return d.rerunTried[id]
 }
 
 // nextAfterUnavailable moves an agent off a named model that cannot be served at all: it walks its kind's strong

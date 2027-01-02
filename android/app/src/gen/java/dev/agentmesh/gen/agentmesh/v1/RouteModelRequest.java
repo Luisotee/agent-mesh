@@ -414,7 +414,8 @@ public  final class RouteModelRequest extends
   private java.lang.String question_;
   /**
    * <pre>
-   * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+   * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+   * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
    * </pre>
    *
    * <code>string question = 7 [json_name = "question"];</code>
@@ -426,7 +427,8 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+   * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+   * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
    * </pre>
    *
    * <code>string question = 7 [json_name = "question"];</code>
@@ -439,7 +441,8 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+   * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+   * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
    * </pre>
    *
    * <code>string question = 7 [json_name = "question"];</code>
@@ -453,7 +456,8 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+   * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+   * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
    * </pre>
    *
    * <code>string question = 7 [json_name = "question"];</code>
@@ -464,7 +468,8 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+   * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+   * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
    * </pre>
    *
    * <code>string question = 7 [json_name = "question"];</code>
@@ -1338,7 +1343,8 @@ public  final class RouteModelRequest extends
 
     /**
      * <pre>
-     * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+     * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+     * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
      * </pre>
      *
      * <code>string question = 7 [json_name = "question"];</code>
@@ -1350,7 +1356,8 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+     * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+     * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
      * </pre>
      *
      * <code>string question = 7 [json_name = "question"];</code>
@@ -1363,7 +1370,8 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+     * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+     * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
      * </pre>
      *
      * <code>string question = 7 [json_name = "question"];</code>
@@ -1378,7 +1386,8 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+     * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+     * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
      * </pre>
      *
      * <code>string question = 7 [json_name = "question"];</code>
@@ -1391,7 +1400,8 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+     * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+     * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
      * </pre>
      *
      * <code>string question = 7 [json_name = "question"];</code>

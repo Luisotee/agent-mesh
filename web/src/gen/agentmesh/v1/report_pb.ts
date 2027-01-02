@@ -1590,7 +1590,8 @@ export type RouteModelRequest = Message<"agentmesh.v1.RouteModelRequest"> & {
   repo: string;
 
   /**
-   * For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+   * For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+   * tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
    *
    * @generated from field: string question = 7;
    */

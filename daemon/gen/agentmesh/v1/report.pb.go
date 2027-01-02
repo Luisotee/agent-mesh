@@ -2758,7 +2758,8 @@ type RouteModelRequest struct {
 	// The repository (a path, or a bare name of a folder of the repos.dir setting): its mode and its free-model
 	// policy apply. Empty uses the caller's run's repo, then the host's mode.
 	Repo string `protobuf:"bytes,6,opt,name=repo,proto3" json:"repo,omitempty"`
-	// For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+	// For the asker and understand jobs: "lookup", "understand" or "critique" (the job decides when empty). With a
+	// tier above `light`, a plain ask previews as understand; an explicit lookup stays a lookup.
 	Question string `protobuf:"bytes,7,opt,name=question,proto3" json:"question,omitempty"`
 	// The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
 	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
